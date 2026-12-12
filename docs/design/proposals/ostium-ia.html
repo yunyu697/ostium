@@ -341,6 +341,11 @@ body{
 .secgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
 .secgrid .card{margin-bottom:0;min-width:0;grid-column:1/-1}
 .secgrid .card.half{grid-column:span 1}
+/* DNS 指标四栏：趋势占两栏，状态 / 延迟各一栏，第二行四个排行各一栏 */
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
+.pgrid .card{margin-bottom:0;min-width:0;grid-column:span 1}
+.pgrid .card.w2{grid-column:span 2}
+.pfoot{padding:0 2px 8px;font-size:12px;color:var(--text3)}
 .ch{display:flex;align-items:center;gap:8px;padding:16px var(--pad) 0}
 .ch .t{font-size:16px;font-weight:600;position:relative;padding-left:calc(var(--headbar) * 12px)}
 .ch .t::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:calc(var(--headbar) * 3px);height:16px;
@@ -523,6 +528,18 @@ body{
 .ht i.d{left:0;background:var(--primary);opacity:.85}
 .ht i.u{background:var(--series-2);opacity:.85}
 .hsub{font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 单值横条：状态分布 / 延迟分布 / 排行共用，只读一条轨，不堆第二种序列 */
+.blist{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.blist .brow{display:flex;flex-direction:column;gap:6px;min-width:0}
+.blist .bhead{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--text2);min-width:0}
+.blist .bhead b{font-weight:600;color:var(--text);font-size:12.5px;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blist .bhead .sp{flex:0 0 8px}
+.blist .bhead em{font-style:normal;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.blist .bhead i{font-style:normal;color:var(--text3);font-size:10.5px;white-space:nowrap}
+.blist .bt{position:relative;height:6px;border-radius:999px;background:var(--field);overflow:hidden}
+.blist .bt.thin{height:3px}
+.blist .bt i{position:absolute;top:0;bottom:0;left:0;border-radius:999px;background:var(--primary);opacity:.85}
+.blist .bsub{font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 可用性时间条：每格 5 分钟，24 小时一行 */
 .ustrip{display:flex;flex-direction:column;gap:16px;margin-top:12px}
 .urow{display:flex;flex-direction:column;gap:6px}
@@ -650,9 +667,13 @@ body{
   .ifacts .btn,.facts .btn{flex:1 1 auto;white-space:nowrap}
 } @media (max-width:1180px){
   .secgrid .card.io{grid-column:1/-1}
+  .pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pgrid .card.w2{grid-column:1/-1}
 } @media (max-width:560px){
   .secgrid{grid-template-columns:minmax(0,1fr)}
   .secgrid .card,.secgrid .card.half{grid-column:1/-1}
+  .pgrid{grid-template-columns:minmax(0,1fr)}
+  .pgrid .card,.pgrid .card.w2{grid-column:1/-1}
   .stats{grid-template-columns:repeat(2,1fr)}
   .spk{display:none}
   .ifsrv{grid-template-columns:1fr}
@@ -1162,6 +1183,85 @@ P.monitor = {
       ],
       cap:'<span class="dot gray"></span>真实字段来自 <span class="mono">/api/v1/metrics/connections/connects_info</span>；目标排行归「目的 IP」维度，不在概览或本页重复铺第二份 CPU / 内存 / 带宽。' }
   ]
+};
+
+/* —— DNS 指标 —— */
+P.dnsmetric = {
+  t:'DNS 指标', demo:1, grid:'dns',
+  lede:'只看 DNS 自身的查询量、命中、拦截与延迟；带宽、CPU、连接不在这一页重复。',
+  stats:[
+    { k:'总查询量', v:'1,284', ic:'dns', tone:'mint', f:'近 5 分钟 · 域名不存在 6 · 规则过滤 3 · 错误 2' },
+    { k:'缓存命中率', v:'72.4%', ic:'metrics', tone:'prim', f:'V4 71.3% · V6 76.4% · 其他 68.0%' },
+    { k:'拦截率', v:'4.1%', ic:'dns', tone:'amber', f:'拦截 53 次 · 规则命中后本地回 0.0.0.0' },
+    { k:'查询延迟', v:'18.4<span class="u">ms</span>', ic:'clock', tone:'prim', f:'平均 · P50 12 · P95 31 · P99 48 · 最大 210' }
+  ],
+  sec:[
+    { t:'最近五分钟查询趋势', n:'按分钟 · Flow 全部', kind:'line', span:2,
+      xlabels:['20:12','20:13','20:14','20:15','20:16','20:17'],
+      spanNote:'近 5 分钟 · 6 个采样点',
+      series:[
+        { n:'总查询量', c:'mint', v:[188,203,221,214,236,222] },
+        { n:'命中（缓存）', c:'primary', v:[130,145,161,158,177,159] },
+        { n:'拦截', c:'amber', v:[7,9,8,10,9,10] },
+        { n:'错误', c:'coral', v:[0,1,0,0,1,0] }
+      ],
+      cap:'<span class="dot gray"></span>按分钟聚合，窗口固定为最近 5 分钟；不做 24 小时长趋势，避免把慢查询淹在总量里。' },
+    { t:'查询状态分布', n:'当前筛选 · 按状态计数', kind:'barlist', span:1, unit:' 次',
+      items:[
+        ['正常',284,'mint'],
+        ['命中（缓存）',930,'primary'],
+        ['本地',61,'gray'],
+        ['域名不存在',6,'amber'],
+        ['拦截',53,'amber'],
+        ['规则过滤',3,'gray'],
+        ['错误',2,'coral']
+      ],
+      cap:'<span class="dot gray"></span>分母为当前筛选的总查询量；命中与拦截不是互斥口径。' },
+    { t:'上游延迟分布', n:'290 次', kind:'barlist', span:1, unit:' 次',
+      items:[
+        ['0–10 ms',100,'mint'],
+        ['11–50 ms',140,'primary'],
+        ['51–100 ms',34,'amber'],
+        ['101–500 ms',12,'coral'],
+        ['501–1000 ms',3,'gray'],
+        ['> 1000 ms',1,'gray']
+      ],
+      cap:'<span class="dot gray"></span>命中缓存不计入延迟；零样本时整组显示 0，不把 0 ms 读成极低延迟。' },
+    { t:'热门查询域名', kind:'barlist', span:1, thin:1, unit:' 次',
+      items:[
+        ['api.github.com',42,'primary'],
+        ['www.google.com',31,'primary'],
+        ['cdn.jsdelivr.net',24,'primary'],
+        ['api.openai.com',18,'primary'],
+        ['www.bilibili.com',15,'primary']
+      ],
+      cap:'<span class="dot gray"></span>近 5 分钟查询次数 · 前 10 项' },
+    { t:'活跃客户端', kind:'barlist', span:1, thin:1, unit:' 次',
+      items:[
+        ['MacBook-Air',122,'primary','10.0.0.50'],
+        ['Tyler-PC',96,'primary','192.168.5.1'],
+        ['iPhone',72,'primary','10.0.0.23'],
+        ['LivingRoom-TV',48,'primary','192.168.5.14']
+      ],
+      cap:'<span class="dot gray"></span>客户端名优先取设备库，取不到时回落源 IP' },
+    { t:'延迟热点', n:'平均延迟 · 至少 3 个样本', kind:'barlist', span:1, unit:' ms',
+      items:[
+        ['api.openai.com',86,'amber','18 个样本'],
+        ['www.google.com',54,'primary','12 个样本'],
+        ['api.github.com',41,'primary','9 个样本'],
+        ['cdn.jsdelivr.net',33,'primary','7 个样本']
+      ],
+      cap:'<span class="dot gray"></span>只排上游实际查询，缓存命中不参与；样本少于 3 个不入榜。' },
+    { t:'热门拦截', kind:'barlist', span:1, thin:1, unit:' 次',
+      items:[
+        ['doubleclick.net',12,'coral'],
+        ['www.facebook.com',8,'coral'],
+        ['analytics.google.com',5,'coral'],
+        ['ad.doubleclick.net',3,'coral']
+      ],
+      cap:'<span class="dot gray"></span>命中拦截规则的域名，按次数排序' }
+  ],
+  foot:'排名显示前 10 项；域名或客户端较多时，排行计数为近似值。DNS 历史与原始查询记录在「历史」分页，不在实时页重复铺第二份。'
 };
 
 /* —— 分流策略 —— */
@@ -2645,6 +2745,23 @@ function renderHbars(o) {
     ${rows}</div>`;
 }
 
+/* 单值横条：items = [[名称, 数值, 色标, 副注]...]，按第一名归一到 100% */
+function renderBarlist(o) {
+  const unit = o.unit || '';
+  const items = o.items || [];
+  const mx = Math.max(1, ...items.map(it => +it[1] || 0));
+  const rows = items.map(([n, v, tone, sub]) => {
+    const pct = Math.min(100, (+v / mx) * 100).toFixed(1);
+    return `<div class="brow">
+      <div class="bhead"><span class="dot ${tone || 'prim'}"></span><b>${n}</b><span class="sp"></span>
+        <em>${fmtN(+v)}</em><i>${unit.trim()}</i></div>
+      <div class="bt${o.thin ? ' thin' : ''}"><i style="width:${pct}%;background:var(--${tone || 'prim'})"></i></div>
+      ${sub ? `<div class="bsub">${sub}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="blist">${rows}</div>`;
+}
+
 /* 可用性时间条：每格 5 分钟；states 0 正常 / 1 抖动 / 2 中断 / -1 未启用 */
 const hmOf = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
 function renderUptime(o) {
@@ -2752,7 +2869,7 @@ function renderLine(o) {
   return `<div class="lc">
     <div class="lchead">
       ${o.series.map(s => `<span class="lgd"><i style="background:var(--${s.c})"></i>${s.n}<b>${s.v[n - 1].toFixed(1)}${o.unit || ''}</b></span>`).join('')}
-      <div class="lcmeta"><span>峰值<b>${peak.toFixed(1)}${o.unit || ''}</b></span><span>均值<b>${mean.toFixed(1)}${o.unit || ''}</b></span><span>${o.span || ''}</span></div>
+      <div class="lcmeta"><span>峰值<b>${peak.toFixed(1)}${o.unit || ''}</b></span><span>均值<b>${mean.toFixed(1)}${o.unit || ''}</b></span><span>${o.spanNote || ''}</span></div>
     </div>
     <div class="lplate">
       <div class="lax">${[top, top * 0.75, top * 0.5, top * 0.25, 0].map(t => `<span>${fmtN(t)}</span>`).join('')}</div>
@@ -2775,7 +2892,7 @@ function renderLine(o) {
         <div class="ltip"></div>
       </div>
     </div>
-    <div class="lxrow"><span>-${n}s</span><span>-${Math.round(n * 0.75)}s</span><span>-${Math.round(n * 0.5)}s</span><span>-${Math.round(n * 0.25)}s</span><span>现在</span></div>
+    <div class="lxrow">${o.xlabels ? o.xlabels.map(x => `<span>${x}</span>`).join('') : `<span>-${n}s</span><span>-${Math.round(n * 0.75)}s</span><span>-${Math.round(n * 0.5)}s</span><span>-${Math.round(n * 0.25)}s</span><span>现在</span>`}</div>
   </div>`;
 }
 
@@ -2885,6 +3002,8 @@ function sectionCard(s) {
     body = renderRing(s.pct, s.rows, s.label);
   } else if (s.kind === 'hbars') {
     body = renderHbars(s);
+  } else if (s.kind === 'barlist') {
+    body = renderBarlist(s);
   } else if (s.kind === 'uptime') {
     body = renderUptime(s);
   } else if (s.kind === 'range') {
@@ -2893,7 +3012,7 @@ function sectionCard(s) {
     body = renderHeat(s);
   }
   const cap = s.cap ? `<div class="cap">${s.cap}</div>` : '';
-  return `<div class="card${s.span === 1 ? ' half' : ''}${s.io ? ' io' : ''}"${s.kind === 'ifdetail' ? ' id="ifdet"' : ''}>${head}<div class="cb">${body}${cap}</div></div>`;
+  return `<div class="card${s.span === 1 ? ' half' : ''}${s.span === 2 ? ' w2' : ''}${s.io ? ' io' : ''}"${s.kind === 'ifdetail' ? ' id="ifdet"' : ''}>${head}<div class="cb">${body}${cap}</div></div>`;
 }
 
 function render(id) {
@@ -2931,7 +3050,8 @@ function render(id) {
   </div>`;
 
   const secHtml = p.sec.map(sectionCard).join('');
-  $('#page').innerHTML = head + stats + (id === 'overview' ? `<div class="secgrid">${secHtml}</div>` : secHtml) + (p.split ? renderSplit(p.split) : '');
+  const pgrid = p.grid === 'dns' ? `<div class="pgrid">${secHtml}</div>` : (id === 'overview' ? `<div class="secgrid">${secHtml}</div>` : secHtml);
+  $('#page').innerHTML = head + stats + pgrid + (p.split ? renderSplit(p.split) : '') + (p.foot ? `<div class="pfoot">${p.foot}</div>` : '');
   $('#page').querySelectorAll('[data-ifmode]').forEach(b => {
     b.onclick = () => { IFMODE = b.dataset.ifmode; IFMODEMAN = 1; render(id); };
   });
