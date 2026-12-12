@@ -5,6 +5,7 @@ import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
+import EgressScopes from "@/views/status/EgressScopes.vue";
 import Docker from "@/views/Docker.vue";
 import Apps from "@/views/Apps.vue";
 import AppDetail from "@/views/apps/AppDetail.vue";
@@ -76,6 +77,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/flow",
     name: "routes.flow",
     component: Flow,
+  },
+  {
+    path: "/egress",
+    name: "routes.egress-scopes",
+    component: EgressScopes,
   },
   {
     path: "/docker",
