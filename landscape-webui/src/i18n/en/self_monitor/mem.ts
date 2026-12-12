@@ -1,5 +1,5 @@
 export default {
-  title: "Self-Monitor · Memory",
+  title: "Runtime diagnostics · Panel memory",
   page_lede:
     "Panel memory attributed per subsystem: live curves for the last 5 minutes, history for any window you pick.",
   rss_note: "Current resident set of the panel process",

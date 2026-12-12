@@ -3,7 +3,6 @@ import PageFresh from "@/components/layout/PageFresh.vue";
 import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMetricAutoRefresh } from "@/composables/useMetricAutoRefresh";
-import { Renew } from "@vicons/carbon";
 import {
   HelpCircleOutline,
   PulseOutline,
@@ -561,12 +560,6 @@ onMounted(() => {
             :disabled="liveLoading"
             @update:value="refreshLive"
           />
-          <n-button :loading="liveLoading" @click="refreshLive">
-            <template #icon>
-              <n-icon><Renew /></n-icon>
-            </template>
-            {{ t("self_monitor.mem.refresh") }}
-          </n-button>
           <n-tooltip trigger="hover">
             <template #trigger>
               <span class="mem-help">

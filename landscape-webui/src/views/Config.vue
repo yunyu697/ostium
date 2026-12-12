@@ -69,6 +69,23 @@ onMounted(async () => {
         :content-style="{ visibility: loading ? 'hidden' : 'visible' }"
       >
         <n-space vertical size="large">
+          <n-card id="diag-config" size="small" class="diag-card">
+            <div class="diag-card__row">
+              <div class="diag-card__text">
+                <div class="diag-card__title">
+                  {{ t("config.diagnostics_title") }}
+                </div>
+                <div class="diag-card__desc">
+                  {{ t("config.diagnostics_desc") }}
+                </div>
+              </div>
+              <router-link to="/self-monitor/memory">
+                <n-button size="small" secondary type="primary">
+                  {{ t("config.diagnostics_open") }}
+                </n-button>
+              </router-link>
+            </div>
+          </n-card>
           <UIConfigCard />
           <DNSConfigCard />
           <TimeConfigCard />
@@ -89,6 +106,11 @@ onMounted(async () => {
       <div class="config-toc">
         <div class="config-toc__title">{{ t("config.directory") }}</div>
         <n-anchor :bound="24" :ignore-gap="true" listen-to=".main-body">
+          <n-anchor-link
+            v-if="capabilities.HAS('mem_track')"
+            :title="t('config.diagnostics_title')"
+            href="#diag-config"
+          />
           <n-anchor-link :title="t('config.ui_title')" href="#ui-config" />
           <n-anchor-link :title="t('config.dns_title')" href="#dns-config" />
           <n-anchor-link :title="t('config.doh_title')" href="#doh-config" />
@@ -140,6 +162,33 @@ onMounted(async () => {
 .main-content {
   flex: 1;
   min-width: 0; /* 防止内容撑破 flex 容器 */
+}
+
+.diag-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.diag-card__text {
+  min-width: 0;
+}
+.diag-card__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.diag-card__desc {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-text3);
+}
+@media (max-width: 640px) {
+  .diag-card__row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 /* 236 = 目录最长项 "DNS over HTTPS（DoH）"（文本实测 179px）+ 链接内距 28 + 目录内距 16

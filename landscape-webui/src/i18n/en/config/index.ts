@@ -11,6 +11,10 @@ import ui from "./ui";
 export default {
   directory: "Config Directory",
   welcome: "Welcome, {username}",
+  diagnostics_title: "Runtime diagnostics",
+  diagnostics_desc:
+    "Panel process memory, per-subsystem attribution and history. Read-only; host CPU / memory stay in Overview.",
+  diagnostics_open: "Open panel memory",
 
   default_enabled: "Default (enabled)",
   default_disabled: "Default (disabled)",

@@ -1127,6 +1127,9 @@ const NAV = [
   { g:'工具', leaf:1, items:[ {id:'about', ic:'about', label:'关于', demo:1} ] }
 ];
 const ALL = NAV.flatMap(g => g.items.map(i => ({ ...i, group:g.g })));
+/* Flow 详情是从「分流策略」列表点「查看」进入的二级页：不占侧栏条目，
+ * 但要让面包屑能显示「分流与出口 › Flow 详情」而不是退回概览。 */
+ALL.push({ id:'flowdetail', group:'分流与出口', label:'Flow 详情' });
 
 /* ============ 页面内容 ============ */
 const P = {};
@@ -1297,10 +1300,34 @@ P.routing = {
       widths:[170,70,150,80,105,160],
       rows:[
         ['AI 出站 #3 <span class="chip primary" style="margin-left:8px">应用托管 · mihomo</span>','1','mihomo TUN','已启用','12-12 18:06',{a:'查看　在应用管理'}],
-        ['办公网 #9','2','已删除链路 ×2','已启用','12-12 20:53',{a:'查看　编辑　⋯'}],
+        ['办公网 #9','2','已删除链路 ×2','已启用','12-12 20:53',{a:'<a href="#/flowdetail" style="color:inherit;text-decoration:none">查看</a>　编辑　⋯'}],
         ['待启用 #12','0','—','已停用','12-11 22:40',{a:'查看　编辑　⋯'}]
       ],
       cap:'<span class="dot gray"></span>应用托管的 Flow 显示「应用托管」标记，整行只读，修改与删除都回应用页完成。' }
+  ]
+};
+
+/* —— Flow 详情（二级页，从列表「查看」进入） —— */
+P.flowdetail = {
+  t:'Flow 详情', demo:1, lede:'命中分布、入口规则、DNS 重定向与目标 IP 规则汇总；应用托管的 Flow 在本页只读。',
+  stats:[
+    { k:'规则总数', v:'3', ic:'split', tone:'prim', f:'入口 + DNS + 目标 IP + 兜底' },
+    { k:'近 1 小时命中', v:'—', ic:'metrics', tone:'mint', f:'后端逐规则计数器接入后显示' },
+    { k:'出口目标', v:'1', ic:'exit', tone:'gray', f:'mihomo TUN' },
+    { k:'最近保存', v:'12-12 20:53', ic:'clock', tone:'gray', f:'取该 Flow 的 update_at' }
+  ],
+  sec:[
+    { t:'命中分布', n:'近 1 小时 · 按规则类型', kind:'bars', values:[0,0,0], unit:' 次',
+      labels:['MAC','CIDR','MATCH'],
+      cap:'<span class="dot gray"></span>后端目前只有规则配置，没有逐规则命中计数器；这里不画示意数字，计数接口上线后自动按类型汇总' },
+    { t:'规则列表', n:'共 3 条 · 命中数未采集', kind:'table',
+      cols:['#','类型','匹配','动作','命中','编辑'],
+      rows:[
+        ['1','<span class="chip gray">MAC</span>','<span class="mono">02:00:00:00:00:99</span>','归属本 Flow','—',{a:'编辑'}],
+        ['2','<span class="chip gray">CIDR</span>','<span class="mono">10.0.0.99/32</span>','归属本 Flow','—',{a:'编辑'}],
+        ['3','<span class="chip gray">MATCH</span>','—','其余流量 → mihomo TUN','—',{a:'只读'}]
+      ],
+      cap:'<span class="dot gray"></span>规则列表聚合入口规则、DNS 重定向、目标 IP 与兜底；应用托管整行只读，修改回应用管理' }
   ]
 };
 

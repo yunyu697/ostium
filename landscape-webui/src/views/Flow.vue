@@ -18,7 +18,6 @@ import { useRouter } from "vue-router";
 
 import FlowEditModal from "@/components/flow/FlowEditModal.vue";
 import DefaultFlowConfigCard from "@/components/flow/DefaultFlowConfigCard.vue";
-import FlowConfigCard from "@/components/flow/FlowConfigCard.vue";
 import DnsRuleDrawer from "@/components/dns/DnsRuleDrawer.vue";
 import WanIpRuleDrawer from "@/components/flow/wan/WanIpRuleDrawer.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
@@ -45,8 +44,6 @@ const lastUpdated = ref<number | null>(null);
 
 const showEdit = ref(false);
 const editId = ref<string | undefined>(undefined);
-const showDetail = ref(false);
-const detail = ref<FlowConfig | null>(null);
 const showDns = ref(false);
 const showIp = ref(false);
 const activeFlowId = ref(0);
@@ -147,8 +144,7 @@ function openEdit(flow: FlowConfig) {
 }
 
 function openDetail(flow: FlowConfig) {
-  detail.value = flow;
-  showDetail.value = true;
+  router.push(`/flow/${flow.flow_id}`);
 }
 
 function openDns(flow: FlowConfig) {
@@ -337,11 +333,6 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
     render: (row) => rowActions(row),
   },
 ]);
-
-const detailTitle = computed(() => {
-  if (!detail.value) return t("flow.page.detail_title");
-  return `${flowName(detail.value)} · #${detail.value.flow_id}`;
-});
 </script>
 
 <template>
@@ -484,12 +475,6 @@ const detailTitle = computed(() => {
       />
       <DnsRuleDrawer v-model:show="showDns" :flow_id="activeFlowId" />
       <WanIpRuleDrawer v-model:show="showIp" :flow_id="activeFlowId" />
-
-      <n-drawer v-model:show="showDetail" :width="560" placement="right">
-        <n-drawer-content :title="detailTitle" closable>
-          <FlowConfigCard v-if="detail" :config="detail" :show_action="false" />
-        </n-drawer-content>
-      </n-drawer>
     </div>
   </n-layout>
 </template>

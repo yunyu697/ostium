@@ -11,6 +11,10 @@ import ui from "./ui";
 export default {
   directory: "配置目录",
   welcome: "欢迎, {username}",
+  diagnostics_title: "运行诊断",
+  diagnostics_desc:
+    "面板进程的内存、各子系统占用与历史曲线，只读；主机 CPU / 内存仍在系统概览。",
+  diagnostics_open: "查看面板内存",
 
   default_enabled: "默认（启用）",
   default_disabled: "默认（禁用）",

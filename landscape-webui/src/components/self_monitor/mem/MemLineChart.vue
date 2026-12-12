@@ -148,7 +148,7 @@ const option = computed<ECOption>(() => ({
     type: "scroll",
     top: 8,
     left: 16,
-    right: 112,
+    right: 176,
     selected: legendSelected.value,
     textStyle: {
       color: themeVars.value.textColor2,
