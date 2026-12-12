@@ -38,9 +38,9 @@ int reuseport_dns_dispatcher(struct sk_reuseport_md *reuse_md) {
 
         // PRINT_MAC_ADDR(match_key.mac.mac);
 
-        u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-        if (flow_id_ptr != NULL) {
-            flow_id = *flow_id_ptr;
+        struct flow_match_value *mac_value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+        if (mac_value != NULL) {
+            flow_id = mac_value->flow_id;
         }
     }
 
@@ -68,9 +68,9 @@ int reuseport_dns_dispatcher(struct sk_reuseport_md *reuse_md) {
         // ld_log("src ip: %pI6", &match_key.src_addr);
     }
 
-    u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-    if (flow_id_ptr != NULL) {
-        flow_id = *flow_id_ptr;
+    struct flow_match_value *ip_value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+    if (ip_value != NULL) {
+        flow_id = ip_value->flow_id;
     }
 
     // Keep UDP, DoH, and plain TCP sockets in separate key spaces:

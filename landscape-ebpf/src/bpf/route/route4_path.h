@@ -275,11 +275,12 @@ tc_route4_lan_redirect_check_in_wan_egress(struct __sk_buff *skb, u32 current_l3
 }
 
 static __always_inline int route4_flow_verdict(struct __sk_buff *skb, u32 current_l3_offset,
-                                               struct route4_context *context, u32 *init_flow_id_) {
+                                               struct route4_context *context, u32 *init_flow_id_,
+                                               int count_hits) {
     volatile u32 flow_id = *init_flow_id_ & 0xff;
     u8 flow_action;
 
-    if (match_flow_id_v4(skb, current_l3_offset, context->saddr, (u32 *)&flow_id)) {
+    if (match_flow_id_v4(skb, current_l3_offset, context->saddr, (u32 *)&flow_id, count_hits)) {
         return TC_ACT_SHOT;
     }
 

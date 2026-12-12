@@ -45,6 +45,14 @@ pub fn init_tc_lan_route(
         "tc_lan_route pin flow_match_map"
     )?;
     crate::bpf_ctx!(
+        pin_and_reuse_map(&mut open_skel.maps.flow_entry_hits, &paths.flow_entry_hits),
+        "tc_lan_route pin flow_entry_hits"
+    )?;
+    crate::bpf_ctx!(
+        pin_and_reuse_map(&mut open_skel.maps.flow_total_hits, &paths.flow_total_hits),
+        "tc_lan_route pin flow_total_hits"
+    )?;
+    crate::bpf_ctx!(
         pin_and_reuse_map(&mut open_skel.maps.rt4_lan_map, &paths.rt4_lan_map),
         "tc_lan_route pin rt4_lan_map"
     )?;

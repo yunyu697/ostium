@@ -166,7 +166,7 @@ int tc_route4_wan_egress(struct __sk_buff *skb) {
         return ret;
     }
 
-    ret = route4_flow_verdict(skb, current_l3_offset, &context, &flow_mark);
+    ret = route4_flow_verdict(skb, current_l3_offset, &context, &flow_mark, 0);
     if (ret != TC_ACT_OK) {
         return ret;
     }
@@ -240,7 +240,7 @@ int tc_route6_wan_egress(struct __sk_buff *skb) {
         return ret;
     }
 
-    ret = route6_flow_verdict(skb, current_l3_offset, &context, &flow_mark);
+    ret = route6_flow_verdict(skb, current_l3_offset, &context, &flow_mark, 0);
     if (ret != TC_ACT_OK) {
         return ret;
     }

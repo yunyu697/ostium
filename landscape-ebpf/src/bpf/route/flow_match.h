@@ -55,18 +55,71 @@ struct flow_match_key {
     };
 };
 
+/* Value of one configured entry rule. `prefixlen` is the rule's own LPM
+ * prefix (80 for MAC, 32 + IP prefix for IPv4, 32 + 128 for IPv6), so the
+ * counter map can address the exact rule that matched instead of the packet's
+ * full-length lookup key. */
+struct flow_match_value {
+    u32 flow_id;
+    u32 prefixlen;
+};
+
 struct {
     __uint(type, BPF_MAP_TYPE_LPM_TRIE);
     __type(key, struct flow_match_key);
-    __type(value, u32);
+    __type(value, struct flow_match_value);
     __uint(max_entries, 65536);
     __uint(pinning, LIBBPF_PIN_BY_NAME);
     __uint(map_flags, BPF_F_NO_PREALLOC | BPF_F_RDONLY_PROG);
 } flow_match_map SEC(".maps");
 
+/* Packet hits per exact entry key (MAC or IP/CIDR). The key is the same
+ * `flow_match_key` used by the LPM lookup above, including its full prefix
+ * length, so user space can address one configured rule directly. */
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __type(key, struct flow_match_key);
+    __type(value, u64);
+    __uint(max_entries, 65536);
+    __uint(map_flags, BPF_F_NO_PREALLOC);
+} flow_entry_hits SEC(".maps");
+
+/* Packet hits per resolved flow id, including the default flow. This covers
+ * traffic that reached the flow without matching an entry rule (DNS / dest-IP
+ * / fallback), which the per-entry map cannot attribute. */
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __type(key, u32);
+    __type(value, u64);
+    __uint(max_entries, 1024);
+    __uint(map_flags, BPF_F_NO_PREALLOC);
+} flow_total_hits SEC(".maps");
+
+static __always_inline void flow_hit_add_entry(struct flow_match_key *key) {
+    u64 *hits = bpf_map_lookup_elem(&flow_entry_hits, key);
+    if (hits) {
+        __sync_fetch_and_add(hits, 1);
+        return;
+    }
+    u64 init = 1;
+    bpf_map_update_elem(&flow_entry_hits, key, &init, BPF_NOEXIST);
+}
+
+static __always_inline void flow_hit_add_total(u32 flow_id) {
+    u64 *hits = bpf_map_lookup_elem(&flow_total_hits, &flow_id);
+    if (hits) {
+        __sync_fetch_and_add(hits, 1);
+        return;
+    }
+    u64 init = 1;
+    bpf_map_update_elem(&flow_total_hits, &flow_id, &init, BPF_NOEXIST);
+}
+
 static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l3_offset,
-                                            __be32 saddr, u32 *default_flow_id_) {
+                                            __be32 saddr, u32 *default_flow_id_, int count_hits) {
     struct flow_match_key match_key = {0};
+    struct flow_match_key hit_key = {0};
+    int hit_stage = 0;
     u32 ret_flow_id = *default_flow_id_;
 
     if (current_l3_offset != 0) {
@@ -78,9 +131,12 @@ static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l
         match_key.prefixlen = FLOW_MAC_MATCH_LEN;
         match_key.is_match_ip = FLOW_ENTRY_MODE_MAC;
 
-        u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-        if (flow_id_ptr != NULL) {
-            ret_flow_id = *flow_id_ptr;
+        struct flow_match_value *value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+        if (value != NULL) {
+            ret_flow_id = value->flow_id;
+            hit_key = match_key;
+            hit_key.prefixlen = value->prefixlen;
+            hit_stage = 1;
             // if (ret_flow_id == 201) {
             //     ld_log("find flow_id by MAC: %u, ip: %pI4", ret_flow_id, &saddr);
             //     PRINT_MAC_ADDR(match_key.mac.mac);
@@ -93,9 +149,12 @@ static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l
     match_key.prefixlen = FLOW_IP_IPV4_MATCH_LEN;
     match_key.src_addr.in6_u.u6_addr32[0] = saddr;
 
-    u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-    if (flow_id_ptr != NULL) {
-        ret_flow_id = *flow_id_ptr;
+    struct flow_match_value *ip_value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+    if (ip_value != NULL) {
+        ret_flow_id = ip_value->flow_id;
+        hit_key = match_key;
+        hit_key.prefixlen = ip_value->prefixlen;
+        hit_stage = 2;
         // if (ret_flow_id == 201) {
         //     ld_log("find flow_id: %u, ip: %pI4", ret_flow_id,
         //     match_key.src_addr.in6_u.u6_addr32);
@@ -109,14 +168,22 @@ static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l
         // }
     }
 
+    if (count_hits) {
+        if (hit_stage) flow_hit_add_entry(&hit_key);
+        flow_hit_add_total(ret_flow_id);
+    }
+
     *default_flow_id_ = ret_flow_id;
     // ld_log("flow_id: %u", ret_flow_id);
     return TC_ACT_OK;
 }
 
 static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l3_offset,
-                                            const struct in6_addr *saddr, u32 *default_flow_id_) {
+                                            const struct in6_addr *saddr, u32 *default_flow_id_,
+                                            int count_hits) {
     struct flow_match_key match_key = {0};
+    struct flow_match_key hit_key = {0};
+    int hit_stage = 0;
     u32 ret_flow_id = *default_flow_id_;
 
     if (current_l3_offset != 0) {
@@ -131,6 +198,8 @@ static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l
         u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
         if (flow_id_ptr != NULL) {
             ret_flow_id = *flow_id_ptr;
+            hit_key = match_key;
+            hit_stage = 1;
             // ld_log("find flow_id by MAC: %u", ret_flow_id);
             // PRINT_MAC_ADDR(match_key.mac.mac);
         }
@@ -141,9 +210,12 @@ static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l
     match_key.prefixlen = FLOW_IP_IPV6_MATCH_LEN;
     COPY_ADDR_FROM(match_key.src_addr.in6_u.u6_addr32, saddr->in6_u.u6_addr8);
 
-    u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-    if (flow_id_ptr != NULL) {
-        ret_flow_id = *flow_id_ptr;
+    struct flow_match_value *ip_value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+    if (ip_value != NULL) {
+        ret_flow_id = ip_value->flow_id;
+        hit_key = match_key;
+        hit_key.prefixlen = ip_value->prefixlen;
+        hit_stage = 2;
         // if (context->l3_protocol == LANDSCAPE_IPV4_TYPE) {
         //     ld_log("find flow_id: %u, ip: %pI4", ret_flow_id,
         //     match_key.src_addr.in6_u.u6_addr32);
@@ -151,6 +223,11 @@ static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l
         //     ld_log("find flow_id: %u, ip: %pI6", ret_flow_id,
         //     match_key.src_addr.in6_u.u6_addr32);
         // }
+    }
+
+    if (count_hits) {
+        if (hit_stage) flow_hit_add_entry(&hit_key);
+        flow_hit_add_total(ret_flow_id);
     }
 
     *default_flow_id_ = ret_flow_id;

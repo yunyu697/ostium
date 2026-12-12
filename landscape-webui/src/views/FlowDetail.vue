@@ -18,6 +18,7 @@ import { get_all_wan_links } from "@/api/services/wan_link";
 import { link_label, type WanLink } from "@/lib/wan/wan_link";
 import { get_app_wirings, type AppWiring } from "@/api/wiring";
 import { list_apps } from "@/api/apps";
+import { get_flow_hits, type FlowHits } from "@/api/flow_hits";
 import { flow_app_owners } from "@/lib/flow/owner";
 import { useFrontEndStore } from "@/stores/front_end_config";
 
@@ -36,6 +37,7 @@ const ipRules = ref<WanIpRuleConfig[]>([]);
 const wanLinks = ref<WanLink[]>([]);
 const appWirings = ref<AppWiring[]>([]);
 const appNames = ref<Record<string, string>>({});
+const hits = ref<FlowHits | null>(null);
 const lastUpdated = ref<number | null>(null);
 
 const showEdit = ref(false);
@@ -134,6 +136,7 @@ type RuleRow = {
   action: string;
   editable: boolean;
   source: "entry" | "dns" | "ip" | "fallback";
+  entryIndex?: number;
 };
 
 const ruleRows = computed<RuleRow[]>(() => {
@@ -151,6 +154,7 @@ const ruleRows = computed<RuleRow[]>(() => {
         action: t("flow.detail.entry_action"),
         editable: !readOnly.value,
         source: "entry",
+        entryIndex: index,
       });
       return;
     }
@@ -162,6 +166,7 @@ const ruleRows = computed<RuleRow[]>(() => {
         action: t("flow.detail.entry_action"),
         editable: !readOnly.value,
         source: "entry",
+        entryIndex: index,
       });
       return;
     }
@@ -172,6 +177,7 @@ const ruleRows = computed<RuleRow[]>(() => {
       action: t("flow.detail.entry_action"),
       editable: !readOnly.value,
       source: "entry",
+      entryIndex: index,
     });
   });
 
@@ -230,29 +236,65 @@ const ruleRows = computed<RuleRow[]>(() => {
   return rows;
 });
 
-const kindCounts = computed(() => {
-  const map = new Map<string, number>();
-  for (const row of ruleRows.value) {
-    map.set(row.kind, (map.get(row.kind) ?? 0) + 1);
+const ruleTotal = computed(() => ruleRows.value.length);
+
+const hitsAvailable = computed(() => hits.value?.available === true);
+
+const hitByIndex = computed(() => {
+  const map = new Map<number, number>();
+  for (const entry of hits.value?.entries ?? []) {
+    if (entry.hits != null) map.set(entry.index, entry.hits);
   }
-  return [...map.entries()]
-    .map(([kind, count]) => ({ kind, count }))
-    .sort((a, b) => b.count - a.count);
+  return map;
 });
 
-const ruleTotal = computed(() => ruleRows.value.length);
+function rowHits(row: RuleRow): string {
+  if (row.entryIndex == null) return "—";
+  const n = hitByIndex.value.get(row.entryIndex);
+  return n == null ? "—" : String(n);
+}
+
+const hitBars = computed(() => {
+  const mac = hits.value?.entries
+    .filter((entry) => entry.kind === "MAC")
+    .reduce((sum, entry) => sum + (entry.hits ?? 0), 0);
+  const cidr = hits.value?.entries
+    .filter((entry) => entry.kind === "CIDR")
+    .reduce((sum, entry) => sum + (entry.hits ?? 0), 0);
+  const other = hits.value?.other ?? 0;
+  const bars = [
+    { kind: "MAC", label: "MAC", hits: mac ?? 0 },
+    { kind: "CIDR", label: "CIDR", hits: cidr ?? 0 },
+    { kind: "OTHER", label: t("flow.detail.hits_kind_other"), hits: other },
+  ];
+  const max = Math.max(1, ...bars.map((bar) => bar.hits));
+  return bars.map((bar) => ({
+    ...bar,
+    pct: bar.hits ? Math.max(4, (bar.hits / max) * 100) : 0,
+  }));
+});
+
+const hitsEmptyTitle = computed(() =>
+  hitsAvailable.value
+    ? t("flow.detail.hits_empty_title")
+    : t("flow.detail.hits_unavailable_title"),
+);
 
 async function refresh() {
   loading.value = true;
   try {
-    const [nextFlow, links, wirings, apps, dns, ips] = await Promise.all([
-      getFlowRuleByFlowId(flowId.value),
-      get_all_wan_links().catch(() => [] as WanLink[]),
-      get_app_wirings().catch(() => [] as AppWiring[]),
-      list_apps().catch(() => []),
-      get_dns_redirects().catch(() => [] as DNSRedirectRule[]),
-      get_flow_dst_ip_rules(flowId.value).catch(() => [] as WanIpRuleConfig[]),
-    ]);
+    const [nextFlow, links, wirings, apps, dns, ips, nextHits] =
+      await Promise.all([
+        getFlowRuleByFlowId(flowId.value),
+        get_all_wan_links().catch(() => [] as WanLink[]),
+        get_app_wirings().catch(() => [] as AppWiring[]),
+        list_apps().catch(() => []),
+        get_dns_redirects().catch(() => [] as DNSRedirectRule[]),
+        get_flow_dst_ip_rules(flowId.value).catch(
+          () => [] as WanIpRuleConfig[],
+        ),
+        get_flow_hits(flowId.value).catch(() => null),
+      ]);
     flow.value = nextFlow ?? null;
     wanLinks.value = links;
     appWirings.value = wirings;
@@ -261,6 +303,7 @@ async function refresh() {
     );
     dnsRules.value = dns;
     ipRules.value = ips;
+    hits.value = nextHits;
     lastUpdated.value = Date.now();
   } catch {
     message.error(t("flow.select.get_list_failed"));
@@ -359,7 +402,9 @@ function openEdit() {
             </span>
             <span class="k">{{ t("flow.detail.stat_hits") }}</span>
           </div>
-          <div class="v is-text">—</div>
+          <div class="v" :class="{ 'is-text': !hitsAvailable }">
+            {{ hitsAvailable ? (hits?.total ?? 0) : "—" }}
+          </div>
           <div class="f">{{ t("flow.detail.stat_hits_foot") }}</div>
         </div>
 
@@ -397,17 +442,27 @@ function openEdit() {
           <template #header-extra>
             <span class="hit-map__sub">{{ t("flow.detail.hits_sub") }}</span>
           </template>
-          <div v-if="kindCounts.length" class="hit-map__kinds">
-            <span v-for="item in kindCounts" :key="item.kind" class="kind-chip">
-              {{ item.kind }} · {{ item.count }} 条
-            </span>
-          </div>
-          <div class="hit-map__empty">
-            <div class="hit-map__empty-title">
-              {{ t("flow.detail.hits_empty_title") }}
+          <div v-if="hitsAvailable" class="hit-bars">
+            <div v-for="bar in hitBars" :key="bar.kind" class="hit-bar">
+              <div class="hit-bar__head">
+                <span class="hit-bar__kind">{{ bar.label }}</span>
+                <span class="hit-bar__count">{{ bar.hits }}</span>
+              </div>
+              <div class="hit-bar__track">
+                <span
+                  class="hit-bar__fill"
+                  :style="{ width: `${bar.pct}%` }"
+                ></span>
+              </div>
             </div>
+            <div v-if="(hits?.total ?? 0) === 0" class="hit-bars__empty">
+              {{ t("flow.detail.hits_zero_desc") }}
+            </div>
+          </div>
+          <div v-else class="hit-map__empty">
+            <div class="hit-map__empty-title">{{ hitsEmptyTitle }}</div>
             <div class="hit-map__empty-desc">
-              {{ t("flow.detail.hits_empty_desc") }}
+              {{ t("flow.detail.hits_unavailable_desc") }}
             </div>
           </div>
         </n-card>
@@ -456,7 +511,7 @@ function openEdit() {
                   <span class="rule-match">{{ row.match }}</span>
                 </td>
                 <td class="rule-table__action">{{ row.action }}</td>
-                <td class="rule-table__hit">—</td>
+                <td class="rule-table__hit">{{ rowHits(row) }}</td>
                 <td class="rule-table__edit">
                   <n-button
                     v-if="row.editable"
@@ -546,19 +601,43 @@ function openEdit() {
   font-size: 12px;
   color: var(--hig-text3);
 }
-.hit-map__kinds {
+.hit-bars {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+  flex-direction: column;
+  gap: 12px;
 }
-.kind-chip {
-  padding: 3px 10px;
+.hit-bar__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.hit-bar__kind {
+  font-family: "Fira Code", monospace;
+  font-size: 11px;
+  color: var(--hig-text2);
+}
+.hit-bar__count {
+  font-family: "Fira Code", monospace;
+  font-size: 12px;
+  color: var(--hig-text1);
+}
+.hit-bar__track {
+  height: 6px;
   border-radius: 999px;
   background: var(--hig-fill);
+  overflow: hidden;
+}
+.hit-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--hig-primary);
+}
+.hit-bars__empty {
   font-size: 12px;
-  color: var(--hig-text2);
-  line-height: 18px;
+  line-height: 19px;
+  color: var(--hig-text3);
 }
 .hit-map__empty {
   padding: 18px 16px;

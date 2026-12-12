@@ -47,9 +47,9 @@ static __always_inline int xdp_match_flow_id_v4(struct xdp_md *ctx, __be32 saddr
     match_key.prefixlen = FLOW_MAC_MATCH_LEN;
     match_key.is_match_ip = FLOW_ENTRY_MODE_MAC;
 
-    u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-    if (flow_id_ptr != NULL) {
-        ret_flow_id = *flow_id_ptr;
+    struct flow_match_value *value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+    if (value != NULL) {
+        ret_flow_id = value->flow_id;
     }
 
     match_key.l3_protocol = LANDSCAPE_IPV4_TYPE;
@@ -57,9 +57,9 @@ static __always_inline int xdp_match_flow_id_v4(struct xdp_md *ctx, __be32 saddr
     match_key.prefixlen = FLOW_IP_IPV4_MATCH_LEN;
     match_key.src_addr.in6_u.u6_addr32[0] = saddr;
 
-    flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-    if (flow_id_ptr != NULL) {
-        ret_flow_id = *flow_id_ptr;
+    value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+    if (value != NULL) {
+        ret_flow_id = value->flow_id;
     }
 
     *default_flow_id_ = ret_flow_id;
@@ -80,9 +80,9 @@ static __always_inline int xdp_match_flow_id_v6(struct xdp_md *ctx, const struct
     match_key.prefixlen = FLOW_MAC_MATCH_LEN;
     match_key.is_match_ip = FLOW_ENTRY_MODE_MAC;
 
-    u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-    if (flow_id_ptr != NULL) {
-        ret_flow_id = *flow_id_ptr;
+    struct flow_match_value *value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+    if (value != NULL) {
+        ret_flow_id = value->flow_id;
     }
 
     match_key.l3_protocol = LANDSCAPE_IPV6_TYPE;
@@ -90,9 +90,9 @@ static __always_inline int xdp_match_flow_id_v6(struct xdp_md *ctx, const struct
     match_key.prefixlen = FLOW_IP_IPV6_MATCH_LEN;
     COPY_ADDR_FROM(match_key.src_addr.in6_u.u6_addr32, saddr->in6_u.u6_addr8);
 
-    flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-    if (flow_id_ptr != NULL) {
-        ret_flow_id = *flow_id_ptr;
+    value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+    if (value != NULL) {
+        ret_flow_id = value->flow_id;
     }
 
     *default_flow_id_ = ret_flow_id;

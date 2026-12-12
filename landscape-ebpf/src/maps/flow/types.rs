@@ -1,4 +1,4 @@
-//! Flow-match LPM key (`flow_match_map`, value is a plain `u32` flow_id).
+//! Flow-match LPM key/value (`flow_match_map`).
 
 use std::net::Ipv6Addr;
 
@@ -31,6 +31,14 @@ impl FlowMatchKey {
     pub fn set_src_ipv6(&mut self, addr: Ipv6Addr) {
         self.addr.set_ipv6(addr);
     }
+}
+
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, FromBytes, IntoBytes, Immutable, PartialEq, Eq)]
+pub(crate) struct FlowMatchValue {
+    pub flow_id: u32,
+    /// Rule's own LPM prefix: 80 for MAC, `32 + prefix` for IPv4 / IPv6.
+    pub prefixlen: u32,
 }
 
 #[cfg(test)]
@@ -77,5 +85,12 @@ mod tests {
         expected[5] = 1;
         expected[8..12].copy_from_slice(&[203, 0, 113, 1]);
         assert_eq!(key.as_bytes(), &expected);
+    }
+
+    #[test]
+    fn flow_match_value_layout_matches_skel() {
+        assert_size!(FlowMatchValue, share::flow_match_value);
+        assert_field!(FlowMatchValue, share::flow_match_value, flow_id);
+        assert_field!(FlowMatchValue, share::flow_match_value, prefixlen);
     }
 }

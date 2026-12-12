@@ -18,7 +18,8 @@ use crate::{
     maps::{
         FlowDnsMatchKeyV4, FlowDnsMatchKeyV6, FlowDnsMatchValueV4, FlowDnsMatchValueV6,
         FlowIpTrieKeyV4, FlowIpTrieKeyV6, FlowIpTrieValueV4, FlowIpTrieValueV6, FlowMatchKey,
-        LandscapeMapPath, Route4CacheKey, Route4CacheValue, Route6CacheKey, Route6CacheValue,
+        FlowMatchValue, LandscapeMapPath, Route4CacheKey, Route4CacheValue, Route6CacheKey,
+        Route6CacheValue,
     },
 };
 const FLOW_ENTRY_MODE_MAC: u8 = 0;
@@ -73,7 +74,7 @@ pub fn trace_flow_match(paths: &LandscapeMapPath, req: FlowMatchRequest) -> Flow
         key.set_src_mac(mac.octets());
 
         match flow_match_map.lookup(key.as_bytes(), MapFlags::ANY) {
-            Ok(Some(val)) => u32::read_from_bytes(&val).ok(),
+            Ok(Some(val)) => FlowMatchValue::read_from_bytes(&val).ok().map(|v| v.flow_id),
             _ => None,
         }
     } else {
@@ -89,7 +90,7 @@ pub fn trace_flow_match(paths: &LandscapeMapPath, req: FlowMatchRequest) -> Flow
         key.set_src_ipv4_be(ipv4.to_bits());
 
         match flow_match_map.lookup(key.as_bytes(), MapFlags::ANY) {
-            Ok(Some(val)) => u32::read_from_bytes(&val).ok(),
+            Ok(Some(val)) => FlowMatchValue::read_from_bytes(&val).ok().map(|v| v.flow_id),
             _ => None,
         }
     } else {
@@ -105,7 +106,7 @@ pub fn trace_flow_match(paths: &LandscapeMapPath, req: FlowMatchRequest) -> Flow
         key.set_src_ipv6(*ipv6);
 
         match flow_match_map.lookup(key.as_bytes(), MapFlags::ANY) {
-            Ok(Some(val)) => u32::read_from_bytes(&val).ok(),
+            Ok(Some(val)) => FlowMatchValue::read_from_bytes(&val).ok().map(|v| v.flow_id),
             _ => None,
         }
     } else {

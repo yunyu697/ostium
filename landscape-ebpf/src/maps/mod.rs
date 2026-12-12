@@ -552,6 +552,8 @@ pub(crate) fn init_path(paths: &LandscapeMapPath) {
 
     // flow match / dns socket map
     flow::init_flow_match_map(&paths.flow_match_map).expect("init flow_match_map failed");
+    flow::init_flow_hit_maps(&paths.flow_entry_hits, &paths.flow_total_hits)
+        .expect("init flow hit maps failed");
     dns::init_dns_flow_socks(&paths.dns_flow_socks).expect("init dns_flow_socks failed");
 
     // route: LAN prefix maps and target slots are rebuilt every boot (their
@@ -612,6 +614,8 @@ pub(crate) fn init_maps_for_test(paths: &LandscapeMapPath) {
     firewall::init_firewall_block_ip6_map(&paths.firewall_ipv6_block)
         .expect("test init firewall_block_ip6_map");
     flow::init_flow_match_map(&paths.flow_match_map).expect("test init flow_match_map");
+    flow::init_flow_hit_maps(&paths.flow_entry_hits, &paths.flow_total_hits)
+        .expect("test init flow hit maps");
     dns::init_dns_flow_socks(&paths.dns_flow_socks).expect("test init dns_flow_socks");
 
     route::init_rt4_lan_map(&paths.rt4_lan_map).expect("test init rt4_lan_map");

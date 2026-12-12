@@ -3,6 +3,7 @@ use landscape_common::flow::{
 };
 use zerocopy::IntoBytes;
 
+use super::types::FlowMatchValue;
 use crate::bpf_error::LdEbpfResult;
 use crate::maps::{FlowMatchKey, LandscapeMapPath};
 use crate::{LANDSCAPE_IPV4_TYPE, LANDSCAPE_IPV6_TYPE};
@@ -50,7 +51,8 @@ pub fn build_flow_match_entries(configs: &[RuntimeFlowConfig]) -> RawEbpfMapEntr
     for config in configs {
         for rule in &config.flow_match_rules {
             let key = flow_match_key_from_rule(rule);
-            entries.insert(key.as_bytes().to_vec(), config.flow_id.as_bytes().to_vec());
+            let value = FlowMatchValue { flow_id: config.flow_id, prefixlen: key.prefixlen };
+            entries.insert(key.as_bytes().to_vec(), value.as_bytes().to_vec());
         }
     }
     entries
@@ -66,6 +68,7 @@ pub fn reconcile_flow_match_entries(
     let changed = !diff.is_empty();
     apply_raw_map_diff(&flow_match_map, diff)?;
     if changed {
+        super::hits::clear_flow_hit_counters(paths);
         crate::maps::route::cache::recreate_route_lan_cache_inner_map(paths);
     }
     Ok(())
