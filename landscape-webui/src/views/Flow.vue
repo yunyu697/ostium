@@ -511,7 +511,9 @@ const detailTitle = computed(() => {
 }
 .flow-body {
   display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  /* 与上方四张统计卡共用同一套网格：默认 Flow 占第 1 列，列表吃第 2–4 列。
+   * 固定 360px 的左栏会比统计卡窄 18px，两张卡的四边就对不齐。 */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   align-items: stretch;
   min-width: 0;
@@ -519,12 +521,14 @@ const detailTitle = computed(() => {
 .flow-aside {
   display: flex;
   min-width: 0;
+  grid-column: 1;
 }
 .flow-aside :deep(.n-card) {
   flex: 1;
 }
 .flow-list {
   min-width: 0;
+  grid-column: 2 / -1;
 }
 .flow-list__count {
   font-size: 12px;
@@ -599,6 +603,10 @@ const detailTitle = computed(() => {
 @media (max-width: 1100px) {
   .flow-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .flow-aside,
+  .flow-list {
+    grid-column: 1 / -1;
   }
 }
 

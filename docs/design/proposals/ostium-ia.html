@@ -345,9 +345,11 @@ body{
 .pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
 .pgrid .card{margin-bottom:0;min-width:0;grid-column:span 1}
 .pgrid .card.w2{grid-column:span 2}
-/* 分流策略：默认 Flow 窄栏 + Flow 列表主栏，与实机一致 */
-.flowgrid{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
-.flowgrid .card{margin-bottom:0;min-width:0;grid-column:auto}
+/* 分流策略：与上方四张统计卡共用网格，默认 Flow 占第 1 列，列表吃第 2–4 列 */
+.flowgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
+.flowgrid .card{margin-bottom:0;min-width:0}
+.flowgrid .card:nth-child(1){grid-column:1}
+.flowgrid .card:nth-child(2){grid-column:2/-1}
 .fempty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;text-align:center}
 .fempty .fico{display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin-bottom:10px;color:var(--text3)}
 .fempty .fico svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -679,6 +681,7 @@ body{
   .pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pgrid .card.w2{grid-column:1/-1}
   .flowgrid{grid-template-columns:minmax(0,1fr)}
+  .flowgrid .card{grid-column:1/-1}
 } @media (max-width:560px){
   .secgrid{grid-template-columns:minmax(0,1fr)}
   .secgrid .card,.secgrid .card.half{grid-column:1/-1}
