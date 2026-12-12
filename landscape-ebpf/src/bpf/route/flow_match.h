@@ -144,6 +144,10 @@ static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l
         }
     }
 
+    /* Drop the MAC read above from the IP/LPM key. The LPM lookup only
+     * compares `prefixlen` bits, but the counter is a HASH keyed by the
+     * whole struct, so a leftover MAC would make the entry unreachable. */
+    __builtin_memset(&match_key.mac, 0, sizeof(match_key.mac));
     match_key.l3_protocol = LANDSCAPE_IPV4_TYPE;
     match_key.is_match_ip = FLOW_ENTRY_MODE_IP;
     match_key.prefixlen = FLOW_IP_IPV4_MATCH_LEN;
@@ -205,6 +209,7 @@ static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l
         }
     }
 
+    __builtin_memset(&match_key.mac, 0, sizeof(match_key.mac));
     match_key.l3_protocol = LANDSCAPE_IPV6_TYPE;
     match_key.is_match_ip = FLOW_ENTRY_MODE_IP;
     match_key.prefixlen = FLOW_IP_IPV6_MATCH_LEN;

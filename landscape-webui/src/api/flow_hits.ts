@@ -22,8 +22,11 @@ export interface FlowHits {
 
 /** Packet counters since the current flow rule map was applied. */
 export async function get_flow_hits(flow_id: number): Promise<FlowHits> {
-  const resp = await flowAxios.get<{ data: FlowHits }>(
+  // `applyInterceptors` already unwraps the Axios response, so at runtime this
+  // resolves to the `{ data: FlowHits }` envelope; the cast keeps that honest
+  // without teaching the shared interceptor a second response type.
+  const resp = (await flowAxios.get<{ data: FlowHits }>(
     `/rules/flow_id/${flow_id}/hits`,
-  );
-  return resp.data.data;
+  )) as unknown as { data: FlowHits };
+  return resp.data;
 }
