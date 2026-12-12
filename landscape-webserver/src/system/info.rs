@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use arc_swap::ArcSwap;
 use axum::extract::Path;
@@ -11,23 +11,32 @@ use landscape_common::dev::{LandscapeInterface, get_interface_index_by_name};
 use landscape_common::service::ServiceConfigError;
 use landscape_common::sys_service::capability::Capability;
 use landscape_common::sys_service::info::{
-    LAND_SYS_BASE_INFO, LandscapeStatus, LandscapeSystemInfo, LandscapeUnitState,
-    XdpRedirectAbleInfo,
+    HostMetricHistory, LAND_SYS_BASE_INFO, LandscapeStatus, LandscapeSystemInfo,
+    LandscapeUnitState, XdpRedirectAbleInfo,
 };
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
-/// API state for the sysinfo router: live status snapshots plus the eBPF
-/// map paths (for redirect-able queries).
-type SysStatus = (Arc<ArcSwap<LandscapeStatus>>, Arc<LandscapeMapPath>);
+/// API state for the sysinfo router: live status snapshots, the CPU / memory
+/// history ring, plus the eBPF map paths (for redirect-able queries).
+#[derive(Clone)]
+pub struct SysStatusState {
+    latest: Arc<ArcSwap<LandscapeStatus>>,
+    history: Arc<Mutex<HostMetricHistory>>,
+    ebpf_paths: Arc<LandscapeMapPath>,
+}
+
+/// OpenAPI generation only needs the type, not the state value.
+type SysStatus = SysStatusState;
 
 /// Build the OpenApiRouter for spec generation only (no state applied).
 pub fn build_sysinfo_openapi_router() -> OpenApiRouter<SysStatus> {
     OpenApiRouter::new()
         .routes(routes!(basic_sys_info))
         .routes(routes!(interval_fetch_info))
+        .routes(routes!(host_metric_history))
         .routes(routes!(get_cpu_count))
         .routes(routes!(net_dev))
         .routes(routes!(get_capabilities))
@@ -38,18 +47,19 @@ pub fn build_sysinfo_openapi_router() -> OpenApiRouter<SysStatus> {
 
 /// return SYS base info — actual router with shared status state
 pub fn get_sys_info_route(ebpf_paths: Arc<LandscapeMapPath>) -> Router {
-    let watchs = get_sys_running_status();
+    let (latest, history) = get_sys_running_status();
 
     Router::new()
         .route("/info", get(basic_sys_info))
         .route("/info/interval", get(interval_fetch_info))
+        .route("/info/metrics/history", get(host_metric_history))
         .route("/info/cpu_count", get(get_cpu_count))
         .route("/info/net_dev", get(net_dev))
         .route("/info/capabilities", get(get_capabilities))
         .route("/info/service", get(service_unit_state))
         .route("/info/xdp_redirect_able", get(get_xdp_redirect_able_all))
         .route("/info/xdp_redirect_able/{ifname}", get(get_xdp_redirect_able))
-        .with_state((watchs, ebpf_paths))
+        .with_state(SysStatusState { latest, history, ebpf_paths })
 }
 
 #[utoipa::path(
@@ -141,7 +151,22 @@ async fn service_unit_state() -> LandscapeApiResult<LandscapeUnitState> {
 async fn interval_fetch_info(
     State(state): State<SysStatus>,
 ) -> LandscapeApiResult<LandscapeStatus> {
-    LandscapeApiResp::success(state.0.load_full().as_ref().clone())
+    LandscapeApiResp::success(state.latest.load_full().as_ref().clone())
+}
+
+/// CPU / 内存的常驻历史。刷新或切页都读同一份环形缓冲，不会从头重新积累。
+#[utoipa::path(
+    get,
+    path = "/info/metrics/history",
+    tag = "System Info",
+    operation_id = "get_host_metric_history",
+    responses((status = 200, description = "Success", body = CommonApiResp<HostMetricHistory>))
+)]
+async fn host_metric_history(
+    State(state): State<SysStatus>,
+) -> LandscapeApiResult<HostMetricHistory> {
+    let history = state.history.lock().map(|h| h.clone()).unwrap_or_default();
+    LandscapeApiResp::success(history)
 }
 
 #[utoipa::path(
@@ -152,7 +177,7 @@ async fn interval_fetch_info(
     responses((status = 200, description = "Success", body = CommonApiResp<usize>))
 )]
 async fn get_cpu_count(State(state): State<SysStatus>) -> LandscapeApiResult<usize> {
-    let cpu_count = state.0.load().cpus.len();
+    let cpu_count = state.latest.load().cpus.len();
     LandscapeApiResp::success(cpu_count)
 }
 
@@ -168,8 +193,10 @@ async fn get_xdp_redirect_able_all(
 ) -> LandscapeApiResult<Vec<XdpRedirectAbleInfo>> {
     let devs = landscape::get_all_devices().await;
     let ifindexes: Vec<u32> = devs.iter().map(|d| d.index).collect();
-    let able_map =
-        landscape_ebpf::maps::redirect_able::batch_query_xdp_redirect_able(&state.1, &ifindexes);
+    let able_map = landscape_ebpf::maps::redirect_able::batch_query_xdp_redirect_able(
+        &state.ebpf_paths,
+        &ifindexes,
+    );
     let redirect_able = devs
         .into_iter()
         .map(|dev| XdpRedirectAbleInfo {
@@ -200,6 +227,6 @@ async fn get_xdp_redirect_able(
     let ifindex = get_interface_index_by_name(&ifname)
         .ok_or_else(|| ServiceConfigError::IfaceNotFound { iface_name: ifname.clone() })?;
     let redirect_able =
-        landscape_ebpf::maps::redirect_able::is_xdp_redirect_able(&state.1, ifindex);
+        landscape_ebpf::maps::redirect_able::is_xdp_redirect_able(&state.ebpf_paths, ifindex);
     LandscapeApiResp::success(XdpRedirectAbleInfo { ifname, redirect_able })
 }

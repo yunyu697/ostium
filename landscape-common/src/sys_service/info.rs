@@ -144,6 +144,61 @@ impl From<sysinfo::LoadAvg> for LoadAvg {
     }
 }
 
+/// 主机级单值历史点，给概览 CPU / 内存曲线用。
+///
+/// 时间戳是采样时刻的 Unix 毫秒，前端不按轮询次数推算，避免切页后
+/// 用“现在”重新铺一条假曲线。
+#[derive(Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct HostMetricSample {
+    /// 采样时刻（Unix 毫秒）
+    pub at: u64,
+    /// 全局 CPU 使用率（%）
+    pub cpu: f32,
+    /// 内存使用率（%）
+    pub mem: f32,
+}
+
+/// 后端常驻的 CPU / 内存环形历史。
+///
+/// `interval_ms` 与 `capacity` 一起告诉前端“一条曲线覆盖多长”，
+/// 前端不再自己决定 20 点 × 3 秒这种隐式窗口。
+#[derive(Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct HostMetricHistory {
+    /// 采样间隔（毫秒）
+    pub interval_ms: u64,
+    /// 环形缓冲容量
+    pub capacity: usize,
+    /// 按时间递增的样本
+    pub samples: Vec<HostMetricSample>,
+}
+
+impl HostMetricHistory {
+    pub fn new(interval_ms: u64, capacity: usize) -> Self {
+        Self {
+            interval_ms,
+            capacity: capacity.max(1),
+            samples: Vec::new(),
+        }
+    }
+
+    /// 追加一个样本并按容量截尾；同一毫秒重复采样直接覆盖最后一点。
+    pub fn push(&mut self, sample: HostMetricSample) {
+        if let Some(last) = self.samples.last_mut()
+            && last.at == sample.at
+        {
+            *last = sample;
+            return;
+        }
+        self.samples.push(sample);
+        let overflow = self.samples.len().saturating_sub(self.capacity);
+        if overflow > 0 {
+            self.samples.drain(0..overflow);
+        }
+    }
+}
+
 /// Ostium Runtime Status
 #[derive(Clone, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -161,4 +216,42 @@ pub struct LandscapeStatus {
     pub uptime: u64,
     /// Load Average Information
     pub load_avg: LoadAvg,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(at: u64, cpu: f32, mem: f32) -> HostMetricSample {
+        HostMetricSample { at, cpu, mem }
+    }
+
+    #[test]
+    fn history_capacity_keeps_newest_samples() {
+        let mut history = HostMetricHistory::new(3_000, 2);
+        history.push(sample(1, 10.0, 20.0));
+        history.push(sample(2, 11.0, 21.0));
+        history.push(sample(3, 12.0, 22.0));
+
+        assert_eq!(history.samples.len(), 2);
+        assert_eq!(history.samples[0].at, 2);
+        assert_eq!(history.samples[1].at, 3);
+    }
+
+    #[test]
+    fn history_same_millisecond_overwrites_last_point() {
+        let mut history = HostMetricHistory::new(3_000, 4);
+        history.push(sample(1, 10.0, 20.0));
+        history.push(sample(1, 40.0, 50.0));
+
+        assert_eq!(history.samples.len(), 1);
+        assert_eq!(history.samples[0].cpu, 40.0);
+        assert_eq!(history.samples[0].mem, 50.0);
+    }
+
+    #[test]
+    fn history_capacity_is_never_zero() {
+        let history = HostMetricHistory::new(3_000, 0);
+        assert_eq!(history.capacity, 1);
+    }
 }

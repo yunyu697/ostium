@@ -29,7 +29,7 @@ export default {
   "geo-ip": "GeoIP Data",
   config: "System Settings",
   "metric-group": "Monitoring & Analytics",
-  "connect-live": "Monitoring",
+  "connect-live": "Connection metrics",
   "connect-iface": "Interface Traffic",
   "connect-history": "Connection History",
   "connect-src": "Src IP Stats",

@@ -337,6 +337,10 @@ body{
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh);
   backdrop-filter:var(--blur);margin-bottom:var(--gap);transition:box-shadow var(--t4) var(--ease)}
 .card:hover{box-shadow:var(--sh-h)}
+/* 概览的两栏卡片容器：整栏卡默认 span 2，半栏卡用 class=half */
+.secgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
+.secgrid .card{margin-bottom:0;min-width:0;grid-column:1/-1}
+.secgrid .card.half{grid-column:span 1}
 .ch{display:flex;align-items:center;gap:8px;padding:16px var(--pad) 0}
 .ch .t{font-size:16px;font-weight:600;position:relative;padding-left:calc(var(--headbar) * 12px)}
 .ch .t::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:calc(var(--headbar) * 3px);height:16px;
@@ -430,6 +434,7 @@ body{
 .xlab{display:flex;gap:8px;margin-top:8px;font-size:11px;color:var(--text3)}
 .xlab span{flex:1;text-align:center}
 .cap{display:block;font-size:12px;color:var(--text3);line-height:1.6;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.cap .lnk{color:var(--primary);font-weight:500;cursor:pointer}
 .swhint{font-size:11px;color:var(--text3);padding:0 var(--pad) calc(var(--pad) - 2px)}
 /* 时间线 */
 .tl{display:flex;flex-direction:column;margin-top:12px}
@@ -643,7 +648,11 @@ body{
   .cb{overflow-x:auto}
   .tbl{min-width:720px}
   .ifacts .btn,.facts .btn{flex:1 1 auto;white-space:nowrap}
+} @media (max-width:1180px){
+  .secgrid .card.io{grid-column:1/-1}
 } @media (max-width:560px){
+  .secgrid{grid-template-columns:minmax(0,1fr)}
+  .secgrid .card,.secgrid .card.half{grid-column:1/-1}
   .stats{grid-template-columns:repeat(2,1fr)}
   .spk{display:none}
   .ifsrv{grid-template-columns:1fr}
@@ -1056,7 +1065,7 @@ const sv = (k) => `<svg viewBox="0 0 24 24">${I[k] || I.dashboard}</svg>`;
  */
 const NAV = [
   { g:'概览', items:[ {id:'overview', ic:'dashboard', label:'系统概览'},
-                      {id:'monitor', ic:'metrics', label:'监控分析', demo:1},
+                      {id:'monitor', ic:'metrics', label:'连接指标', demo:1},
                       {id:'dnsmetric', ic:'dns', label:'DNS 指标', demo:1} ] },
   { g:'分流与出口', items:[ {id:'routing', ic:'split', label:'分流策略'},
                             {id:'egress', ic:'exit', label:'出口与双活'},
@@ -1092,68 +1101,66 @@ const P = {};
 P.overview = {
   t:'系统概览', lede:'这台旁路路由器的运行状态、机型信息、服务健康与最近事件。',
   stats:[
-    { k:'运行状态', v:'正常', ic:'firewall', tone:'mint', f:'<span class="chip mint"><span class="dot mint"></span>无告警</span> 近 1 小时无重启' },
-    { k:'运行时长', v:'3 天 4 小时', ic:'clock', tone:'prim', f:'上次启动 12-07 07:42' },
-    { k:'版本', v:'0.29.3', ic:'layers', tone:'prim', f:'git 086d229af · 静态页 12768a1c' },
+    { k:'运行状态', v:'正常', ic:'firewall', tone:'mint', f:'<span class="chip mint"><span class="dot mint"></span>无告警</span> 服务启动于 12-12 17:00' },
+    { k:'运行时长', v:'28 分钟', ic:'clock', tone:'prim', f:'上次启动 12-12 17:00' },
+    { k:'版本', v:'0.29.3', ic:'layers', tone:'prim', f:'git 5ee3d6bbc · 静态页 e109e7ba' },
     { k:'当前出口', v:'mihomo', ic:'exit', tone:'mint', f:'mihomo-tun · 198.18.0.1/30' }
   ],
   sec:[
-    { t:'实时带宽', n:'近 60 秒 · 1 s 采样 · mihomo-tun 与 br-lan 合计', kind:'line',
+    { t:'CPU', n:'2 核心 · Intel(R) Celeron(R) J4125 CPU @ 2.00GHz', kind:'line', span:1,
+      series:[{n:'使用率',c:'primary',v:wv(20,7,2.5,1)}], unit:' %', max:100,
+      cap:'总使用率 7.0% · 温度 N/A · 平均负载 1m 0.02 / 5m 0.04' },
+    { t:'内存', n:'0.43 / 1.93 GB', kind:'line', span:1,
+      series:[{n:'内存使用率',c:'series-2',v:wv(20,23,2,2)}], unit:' %', max:100,
+      cap:'已用 0.43 GB · 剩余 1.49 GB · Swap 0.0%' },
+    { t:'实时带宽', n:'近 60 秒 · 1 s 采样 · 有采样的接口合计', kind:'line',
       series:[{n:'下行',c:'primary',v:wv(60,38,12,2)},{n:'上行',c:'series-2',v:wv(60,7,3,9)}],
       unit:' Mbps', max:64,
-      cap:'<span class="dot gray"></span>形状为示意：真机 <span class="mono">/api/v1/interfaces</span> 目前没有 rx/tx 计数，要先补 per-interface 采样才接得上这条曲线' },
-    { t:'带宽占用 · 前 5 位', n:'近 1 小时 · 按目标域名归集 · 下行与上行分开统计', kind:'hbars',
-      items:[['youtube.com','38.4','3.2'],['github.com','3.1','9.5'],['docker.io','9.2','0.6'],
-             ['cdn.metacubex.dev','5.9','0.5'],['其他目标','3.4','1.8']],
-      unit:' Mbps',
-      cap:'<span class="dot gray"></span>顺序与占比为示意：<span class="mono">/api/v1/flow</span> 只有命中与连接计数，没有按域名/进程的字节统计，接真数据要先补流量计量接口' },
-    { t:'分流拓扑', n:'当前作用域与出口的单跳链路 · 只读', kind:'topo' },
-    { t:'服务健康', n:'来源 /api/v1/app-wirings 与 systemctl', kind:'table',
-      cols:['服务','接口','地址','状态','操作'],
-      rows:[
-        ['mihomo','mihomo-tun','198.18.0.1/30 · :7890',{chip:'正常',tone:'mint'},{a:'详情'}],
-        ['sing-box','singbox-tun','无 TUN 设备',{chip:'未启用',tone:'gray',sub:'订阅无节点'},{a:'详情'}],
-        ['landscape','panel',':6443 · :8443',{chip:'active',tone:'mint'},{a:'详情'}]
-      ] },
-    { t:'最近事件', n:'来源 /api/v1/failover-events', kind:'tl',
+      cap:'<span class="dot mint"></span>真实采样：来源 <span class="mono">/api/v1/metrics/connections/iface_stats</span>；页内保留最近 60 个 1 s 样本，当前只有 WAN 有采样时不伪造其他接口' },
+    { t:'最近事件', n:'来源 /api/v1/failover-events', kind:'tl', span:1, io:1,
       rows:[
         ['12-10 11:31','维护窗口结束','作用域默认局域网回到主用出口 · downtime 2.5s','mint'],
         ['12-10 11:28','维护窗口开始','sing-box 备位接管 · fallback_action=drop','amber'],
         ['12-09 20:14','内核升级','mihomo 换装 0.29.3 · 数据面无损','mint']
-      ] }
+      ] },
+    { t:'服务健康', n:'来源 /api/v1/app-wirings 与 systemctl · 默认只展开异常项', kind:'table', span:1, io:1,
+      cols:['服务','接口','地址','状态','操作'],
+      rows:[
+        ['sing-box','singbox-tun','无 TUN 设备',{chip:'未启用',tone:'gray',sub:'订阅无节点'},{a:'详情'}]
+      ],
+      cap:'仅显示异常项 · <span class="lnk">展开正常项 2 项</span>' },
+    { t:'分流拓扑', n:'当前作用域与出口的单跳链路 · 只读', kind:'topo' }
   ]
 };
 
-/* —— 监控分析 —— */
+/* —— 连接指标 —— */
 P.monitor = {
-  t:'监控分析', demo:1, lede:'面板自身与出口链路的采样。曲线只画有真实采样的指标。',
+  t:'连接指标', demo:1, lede:'当前活跃连接的实时采样，按连接 / 网卡 / 源 IP / 目的 IP 切换维度，五秒刷新一次。',
   stats:[
-    { k:'CPU', v:'12%', ic:'metrics', tone:'prim', f:'4 核 · 负载 0.31', spark:wv(24,12,3,1) },
-    { k:'内存', v:'38%', ic:'layers', tone:'prim', f:'1.5 GB / 4 GB', spark:wv(24,38,4,5) },
-    { k:'连接数', v:'128', ic:'plug', tone:'mint', f:'CONNECT 引擎计量', spark:wv(24,128,26,9) },
-    { k:'采样间隔', v:'5 s', ic:'clock', tone:'gray', f:'保留 1 小时' }
+    { k:'活跃连接', v:'4', ic:'plug', tone:'mint', f:'当前过滤条件 4 条', spark:wv(24,4,1.2,3) },
+    { k:'总上行', v:'24.48 Kbps', ic:'metrics', tone:'prim', f:'包速率 34 pps' },
+    { k:'总下行', v:'24.96 Kbps', ic:'metrics', tone:'prim', f:'包速率 35 pps' },
+    { k:'采样间隔', v:'5 s', ic:'clock', tone:'gray', f:'实时刷新 · 历史需持久化' }
   ],
   sec:[
-    { t:'实时带宽', n:'近 60 秒 · 1 s 采样 · 面板自身不计入', kind:'line',
-      series:[{n:'下行',c:'primary',v:wv(60,42,13,5)},{n:'上行',c:'series-2',v:wv(60,8,3,13)}],
-      unit:' Mbps', max:80,
-      cap:'<span class="dot gray"></span>示意曲线 · 真机需先补 per-interface 采样接口' },
-    { t:'出口延迟', n:'近 60 秒 · 每 1 s 一次探测', kind:'line',
-      series:[{n:'mihomo',c:'primary',v:wv(60,11,5,7)},{n:'sing-box',c:'text3',v:Array.from({length:60},()=>0)}],
-      unit:' ms', max:48,
-      cap:'<span class="dot gray"></span>sing-box 未启用，全程 0 ms；延迟采集接口尚未实现，这条只表达"断线平线"的画法' },
-    { t:'面板内存', n:'近 1 小时 · 每 5 分钟', kind:'bars', values:[30,32,31,34,36,35,33,34,37,38,37,38], labels:['-60','-50','-40','-30','-20','-10','now'],
-      unit:'%', thr:80,
-      cap:'<span class="dot gray"></span>数据来自 self-monitor 采样；出口延迟曲线尚需新增采集接口' },
-    { t:'流量热力图 · 近 24 小时', n:'每小时一格 · 按通道分开 · 色阶按当日峰值归一', kind:'heat',
-      rows:[
-        { n:'mihomo 下行', vals:[2,1,1,1,2,5,11,17,21,19,16,18,23,27,32,38,45,52,48,43,37,29,15,5] },
-        { n:'mihomo 上行', vals:[1,1,1,1,1,2,3,5,6,5,4,5,6,7,8,9,11,13,12,10,9,7,4,2] },
-        { n:'直连 下行', vals:[0,0,0,0,0,0,0,0,1,2,0,0,0,0,1,0,0,0,2,0,0,0,0,0] },
-        { n:'局域网内', vals:[1,1,1,1,1,2,3,4,5,4,3,4,5,6,7,8,9,11,10,9,8,6,3,1] }
+    { t:'目的 IP 流量 Top 5', n:'目的 IP 维度 · 近 60 秒均值 · 下行与上行分列', kind:'hbars', unit:' Kbps',
+      items:[
+        ['45.32.139.184',18.4,3.2],
+        ['223.5.5.5',2.8,1.1],
+        ['10.0.0.50',0.4,0.6],
+        ['192.168.5.1',0.2,0.1],
+        ['其余 3 个目标',0.6,0.2]
       ],
-      unit:' Mbps', axis:['00:00','06:00','12:00','18:00','24:00'],
-      cap:'<span class="dot gray"></span>格子高低为示意：要画真热力图，同样得先有按通道的小时级流量聚合（现在是 <span class="mono">/api/v1/interfaces</span> 无计数）' }
+      cap:'<span class="dot gray"></span>只在该页「目的 IP」维度出现；20 点 × 3 s 采样取均值，排行不跟着瞬时值闪。' },
+    { t:'连接列表', n:'按最近上报排序 · 只读采样', kind:'table',
+      cols:['最近上报','源地址·源端口','目的地址','协议 / Flow','上行流速','下行流速','操作'],
+      rows:[
+        ['18:29:12','<span class="mono">192.168.5.1:22</span>','<span class="mono">10.0.0.50:58316</span>','TCP IPv4 IN<br><span class="sub">Flow 0 · IF 2</span>','24.48 Kbps<br><span class="sub">34 pps</span>','24.96 Kbps<br><span class="sub">35 pps</span>',{a:'详情'}],
+        ['18:29:10','<span class="mono">192.168.5.1:6443</span>','<span class="mono">10.0.0.50:53011</span>','TCP IPv4 IN<br><span class="sub">Flow 0 · IF 2</span>','0 bps<br><span class="sub">0 pps</span>','0 bps<br><span class="sub">0 pps</span>',{a:'详情'}],
+        ['18:29:08','<span class="mono">192.168.5.1:6443</span>','<span class="mono">10.0.0.50:52631</span>','TCP IPv4 IN<br><span class="sub">Flow 0 · IF 2</span>','0 bps<br><span class="sub">0 pps</span>','0 bps<br><span class="sub">0 pps</span>',{a:'详情'}],
+        ['18:28:18','<span class="mono">10.0.0.220:37216</span>','<span class="mono">45.32.139.184:33320</span>','TCP IPv4<br><span class="sub">Flow 0 · IF 2</span>','0 bps<br><span class="sub">0 pps</span>','0 bps<br><span class="sub">0 pps</span>',{a:'详情'}]
+      ],
+      cap:'<span class="dot gray"></span>真实字段来自 <span class="mono">/api/v1/metrics/connections/connects_info</span>；目标排行归「目的 IP」维度，不在概览或本页重复铺第二份 CPU / 内存 / 带宽。' }
   ]
 };
 
@@ -2886,7 +2893,7 @@ function sectionCard(s) {
     body = renderHeat(s);
   }
   const cap = s.cap ? `<div class="cap">${s.cap}</div>` : '';
-  return `<div class="card"${s.kind === 'ifdetail' ? ' id="ifdet"' : ''}>${head}<div class="cb">${body}${cap}</div></div>`;
+  return `<div class="card${s.span === 1 ? ' half' : ''}${s.io ? ' io' : ''}"${s.kind === 'ifdetail' ? ' id="ifdet"' : ''}>${head}<div class="cb">${body}${cap}</div></div>`;
 }
 
 function render(id) {
@@ -2923,7 +2930,8 @@ function render(id) {
       : `<div class="meta"><span>更新于 11:56:54</span><button class="btn"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 6v5h-5"/></svg>刷新</button></div>`}
   </div>`;
 
-  $('#page').innerHTML = head + stats + p.sec.map(sectionCard).join('') + (p.split ? renderSplit(p.split) : '');
+  const secHtml = p.sec.map(sectionCard).join('');
+  $('#page').innerHTML = head + stats + (id === 'overview' ? `<div class="secgrid">${secHtml}</div>` : secHtml) + (p.split ? renderSplit(p.split) : '');
   $('#page').querySelectorAll('[data-ifmode]').forEach(b => {
     b.onclick = () => { IFMODE = b.dataset.ifmode; IFMODEMAN = 1; render(id); };
   });

@@ -419,6 +419,9 @@ export function apply_ip_form(link: WanLink, form: IpConfigForm): void {
         ipv6: form.ip_model.ipv6,
         default_router: form.ip_model.default_router,
         default_router_ip: form.ip_model.default_router_ip,
+        // 表单不渲染 v6 下一跳，但 schema 要求该键存在：沿用旧模型，
+        // 首次从 nothing 切成 static 时落到 null。
+        ipv6_default_router_ip: prev?.ipv6_default_router_ip ?? null,
       };
       break;
     }

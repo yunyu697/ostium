@@ -1,111 +1,193 @@
 <script setup lang="ts">
 import PageFresh from "@/components/layout/PageFresh.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Add, ChevronDown, ChevronUp, Edit, Close } from "@vicons/carbon";
 
-import CPUUsage from "@/components/sysinfo/CPUUsage.vue";
-import MemUsage from "@/components/sysinfo/MemUsage.vue";
-import DnsStatusCard from "@/components/dns/DnsStatusCard.vue";
-import SystemInfo from "@/components/sysinfo/SystemInfo.vue";
-import MihomoSummaryCard from "@/components/overview/MihomoSummaryCard.vue";
+import type {
+  LandscapeSystemInfo,
+  ServiceStatus,
+} from "@landscape-router/types/api/schemas";
+import type { LandscapeUnitState, LandscapeVersionInfo } from "@/api/sys";
+import type { AppSummary } from "@/api/apps";
+import type { AppWiring, EgressScope, FailoverEvent } from "@/api/wiring";
+import type { TrafficSample } from "@/lib/overview";
+
 import OverviewStats from "@/components/overview/OverviewStats.vue";
-import { get_overview_cards, save_overview_cards } from "@/api/prefs";
-import { useMobileLayout } from "@/composables/useMobileLayout";
+import CpuUsageCard from "@/components/overview/CpuUsageCard.vue";
+import MemoryUsageCard from "@/components/overview/MemoryUsageCard.vue";
+import BandwidthChart from "@/components/overview/BandwidthChart.vue";
+import ScopeTopology from "@/components/overview/ScopeTopology.vue";
+import ServicesHealth from "@/components/overview/ServicesHealth.vue";
+import RecentEvents from "@/components/overview/RecentEvents.vue";
 
-const { t } = useI18n();
-const mobile = useMobileLayout();
-const showDetails = ref(false);
-const compact = computed(() => mobile.value && !showDetails.value);
+import { get_sysinfo, get_version_info, get_service_state } from "@/api/sys";
+import { list_apps } from "@/api/apps";
+import {
+  get_app_wirings,
+  get_scope_snapshot,
+  get_failover_events,
+} from "@/api/wiring";
+import { get_iface_stats, get_metric_status } from "@/api/metric";
+import { appendSample, sumIfaceStats, wiringHealthy } from "@/lib/overview";
 
-/**
- * 概览只有一张卡片画布，卡可以增减——布局不是固定的四格。
- * 摆法以后端为准（换浏览器、换机器都一致），localStorage 只做首屏缓存，
- * 免得等接口那一下先闪一版默认布局。
- */
-const CARDS = [
-  { id: "system", label: "系统信息" },
-  { id: "cpu", label: "CPU" },
-  { id: "mem", label: "内存" },
-  { id: "dns", label: "DNS" },
-  { id: "mihomo", label: "mihomo" },
-] as const;
-type CardId = (typeof CARDS)[number]["id"];
+const { t } = useI18n({ useScope: "global" });
 
-const STORAGE_KEY = "landscape.overview.cards";
-const DEFAULT_CARDS: CardId[] = ["system", "cpu", "mem", "dns", "mihomo"];
+const info = ref<LandscapeSystemInfo>();
+const versionInfo = ref<LandscapeVersionInfo | null>(null);
+const service = ref<LandscapeUnitState>();
+const metricState = ref<ServiceStatus>();
+const wirings = ref<AppWiring[]>([]);
+const scopes = ref<EgressScope[]>([]);
+const apps = ref<AppSummary[]>([]);
+const events = ref<FailoverEvent[]>([]);
+const samples = ref<TrafficSample[]>([]);
+const degraded = ref(false);
 
-function loadCards(): CardId[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [...DEFAULT_CARDS];
-    const list = JSON.parse(raw);
-    if (!Array.isArray(list)) return [...DEFAULT_CARDS];
-    const ids = list.filter((id: string) =>
-      CARDS.some((c) => c.id === id),
-    ) as CardId[];
-    return ids.length ? ids : [...DEFAULT_CARDS];
-  } catch {
-    return [...DEFAULT_CARDS];
-  }
-}
-
-const cards = ref<CardId[]>(loadCards());
-const editing = ref(false);
-
-/** 只认画布里真实存在的卡；不认识的 id 一律丢掉。 */
-function sanitize(list: string[]): CardId[] {
-  return list.filter((id) => CARDS.some((c) => c.id === id)) as CardId[];
-}
-
-let pushTimer: number | undefined;
-/// 改动频繁（连点增删）时合并成一次请求，250ms 内的操作只发最后一次。
-function pushCards() {
-  window.clearTimeout(pushTimer);
-  pushTimer = window.setTimeout(() => {
-    // 存后端失败不影响这一屏：本地缓存还在，只是换设备拿不到新摆法。不打扰用户。
-    save_overview_cards(cards.value).catch(() => {});
-  }, 250);
-}
-
-watch(
-  cards,
-  (v) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
-    pushCards();
-  },
-  { deep: true },
+const defaultScope = computed(
+  () =>
+    scopes.value.find((s) => s.scope_kind === "default_lan") ||
+    scopes.value[0] ||
+    null,
 );
 
-onMounted(async () => {
-  try {
-    const r = await get_overview_cards();
-    const remote = r?.cards ? sanitize(r.cards) : [];
-    if (remote.length) {
-      // 后端有记录就以它为准；watch 会把同一份再推回去，值相同，幂等。
-      cards.value = remote;
-      return;
-    }
-    // 后端还没有记录：把这台机器现在的摆法迁上去，之后别的浏览器也能拿到。
-    await save_overview_cards(cards.value);
-  } catch {
-    // 接口不可用就退化成纯本地，不影响使用。
-  }
+function appName(kind?: string | null) {
+  if (!kind) return "";
+  return apps.value.find((a) => a.kind === kind)?.name || kind;
+}
+
+const activeWiring = computed(
+  () =>
+    wirings.value.find(
+      (w) => w.wiring_id === defaultScope.value?.active_egress,
+    ) || null,
+);
+
+const exitName = computed(() => {
+  if (!activeWiring.value) return "—";
+  return `${appName(activeWiring.value.app_id)} · ${activeWiring.value.iface_name || "--"}`;
 });
 
-const addOptions = computed(() =>
-  CARDS.filter((c) => !cards.value.includes(c.id)).map((c) => ({
-    key: c.id,
-    label: c.label,
-  })),
+const exitSubtitle = computed(() => {
+  if (!activeWiring.value) return t("sysinfo.overview.not_wired");
+  const addr = activeWiring.value.subnet || "--";
+  return `${addr} · :${activeWiring.value.mixed_port ?? "--"}`;
+});
+
+const exitActive = computed(
+  () =>
+    Boolean(activeWiring.value) &&
+    wiringHealthy(activeWiring.value?.health_json) &&
+    defaultScope.value?.state !== "both_down",
 );
 
-function addCard(id: CardId) {
-  if (!cards.value.includes(id)) cards.value = [...cards.value, id];
+const panelRunning = computed(() => service.value?.active === "active");
+
+/**
+ * 卡片宽度不是写死的 1/2 栏：按实际内容决定。
+ * - CPU / 内存固定半栏，两张曲线卡并排；
+ * - 带宽、拓扑需要 1080 画布 / 长轴，固定整栏；
+ * - 最近事件与服务健康各半栏；
+ * - 目标流量排行不在概览重复展示，入口指向连接指标的「目的 IP」页。
+ */
+let tick: ReturnType<typeof setInterval> | undefined;
+let statusTick: ReturnType<typeof setInterval> | undefined;
+let eventTick: ReturnType<typeof setInterval> | undefined;
+
+async function load_static() {
+  try {
+    info.value = await get_sysinfo();
+  } catch {
+    /* 概览不因单卡接口失败而空白 */
+  }
+  try {
+    versionInfo.value = await get_version_info();
+  } catch {
+    /* 版本接口失败时退回 system/info 的版本号 */
+  }
+  try {
+    wirings.value = await get_app_wirings();
+  } catch {
+    /* 保留上一次接线快照 */
+  }
+  try {
+    const snapshot = await get_scope_snapshot();
+    scopes.value = snapshot.items;
+  } catch {
+    /* 保留上一次作用域快照 */
+  }
+  try {
+    apps.value = await list_apps();
+  } catch {
+    /* 应用目录不可用时只显示面板行 */
+  }
+  await load_events();
 }
-function removeCard(id: CardId) {
-  cards.value = cards.value.filter((x) => x !== id);
+
+async function load_status() {
+  const [svc, metric] = await Promise.all([
+    get_service_state().catch(() => null),
+    get_metric_status().catch(() => null),
+  ]);
+  if (svc) service.value = svc;
+  if (metric) metricState.value = metric;
 }
+
+async function load_events() {
+  const scopeId = defaultScope.value?.scope_id;
+  if (!scopeId) return;
+  try {
+    const page = await get_failover_events(scopeId, { limit: 20, offset: 0 });
+    events.value = page.items;
+  } catch {
+    /* 事件面板保留上一次结果 */
+  }
+}
+
+async function load_live() {
+  let failed = false;
+  const ifaceStats = await get_iface_stats().catch(() => {
+    failed = true;
+    return null;
+  });
+  degraded.value = failed;
+  if (!ifaceStats || !ifaceStats.length) return;
+
+  const raw = Math.max(
+    ...ifaceStats.map((item) => Number(item.last_report_time) || 0),
+  );
+  const at = raw > 0 ? (raw > 1e12 ? raw : raw * 1000) : Date.now();
+  const sum = sumIfaceStats(ifaceStats);
+  samples.value = appendSample(
+    samples.value,
+    {
+      at,
+      down: sum.down,
+      up: sum.up,
+      // 目标排行已归连接指标的「目的 IP」维度，概览只保留带宽曲线。
+      ips: [],
+    },
+    60,
+  );
+}
+
+async function refresh() {
+  await load_static();
+  await load_status();
+  await load_live();
+}
+
+onMounted(async () => {
+  await refresh();
+  tick = window.setInterval(load_live, 1000);
+  statusTick = window.setInterval(load_status, 10_000);
+  eventTick = window.setInterval(load_events, 30_000);
+});
+
+onBeforeUnmount(() => {
+  if (tick) window.clearInterval(tick);
+  if (statusTick) window.clearInterval(statusTick);
+  if (eventTick) window.clearInterval(eventTick);
+});
 </script>
 
 <template>
@@ -117,102 +199,100 @@ function removeCard(id: CardId) {
       </div>
       <PageFresh />
       <span class="pg-sp" />
-      <div class="pg-actions">
-        <n-dropdown
-          v-if="editing"
-          trigger="click"
-          placement="bottom-end"
-          :options="addOptions"
-          :disabled="!addOptions.length"
-          @select="addCard"
-        >
-          <n-button size="small" quaternary :disabled="!addOptions.length">
-            <template #icon><n-icon :component="Add" /></template>
-            添加卡片
-          </n-button>
-        </n-dropdown>
-        <n-button
-          size="small"
-          quaternary
-          :aria-pressed="editing"
-          :type="editing ? 'primary' : 'default'"
-          @click="editing = !editing"
-        >
-          <template #icon
-            ><n-icon :component="editing ? Close : Edit"
-          /></template>
-          {{ editing ? "完成" : "编辑卡片" }}
+      <RouterLink
+        class="ov-target-link"
+        :to="{ name: 'routes.connect-dst' }"
+        custom
+        v-slot="{ href, navigate }"
+      >
+        <n-button text tag="a" :href="href" @click="navigate">
+          {{ t("sysinfo.overview.open_targets") }}
         </n-button>
-        <n-button
-          v-if="mobile"
-          size="small"
-          quaternary
-          :aria-expanded="showDetails"
-          aria-controls="overview-cards"
-          @click="showDetails = !showDetails"
-        >
-          {{
-            showDetails ? t("common.hide_details") : t("common.show_details")
-          }}
-          <template #icon>
-            <n-icon :component="showDetails ? ChevronUp : ChevronDown" />
-          </template>
-        </n-button>
-      </div>
+      </RouterLink>
     </div>
 
-    <OverviewStats />
+    <OverviewStats
+      :info="info"
+      :service="service"
+      :version-info="versionInfo"
+      :metric-state="metricState"
+      :degraded="degraded"
+      :exit-name="exitName"
+      :exit-subtitle="exitSubtitle"
+      :exit-active="exitActive"
+    />
 
-    <div id="overview-cards" class="ov-stack">
-      <div v-for="id in cards" :key="id" class="ov-slot">
-        <SystemInfo v-if="id === 'system'" :compact="compact" />
-        <CPUUsage v-else-if="id === 'cpu'" :compact="compact" />
-        <MemUsage v-else-if="id === 'mem'" :compact="compact" />
-        <DnsStatusCard v-else-if="id === 'dns'" :compact="compact" />
-        <MihomoSummaryCard v-else :compact="compact" />
+    <div class="ov-grid">
+      <CpuUsageCard class="ov-span-1" />
+      <MemoryUsageCard class="ov-span-1" />
 
-        <button
-          v-if="editing"
-          class="card-remove"
-          type="button"
-          :aria-label="`移除 ${CARDS.find((c) => c.id === id)?.label}`"
-          @click="removeCard(id)"
-        >
-          ✕
-        </button>
-      </div>
+      <section class="ov-card ov-span-2">
+        <div class="ov-card-h">
+          <div class="t">{{ t("sysinfo.overview.bandwidth") }}</div>
+          <span class="n">{{ t("sysinfo.overview.bandwidth_note") }}</span>
+          <span class="sp"></span>
+        </div>
+        <div class="ov-card-b">
+          <BandwidthChart :samples="samples" />
+          <div class="ov-cap">
+            <span class="ov-dot is-mint"></span>
+            {{ t("sysinfo.overview.source_iface") }}
+          </div>
+        </div>
+      </section>
 
-      <div v-if="editing && !cards.length" class="overview-empty">
-        还没有卡片，点右上角「添加卡片」开始。
-      </div>
+      <section class="ov-card ov-span-1 ov-io-card">
+        <div class="ov-card-h">
+          <div class="t">{{ t("sysinfo.overview.events") }}</div>
+          <span class="n">{{ t("sysinfo.overview.events_note") }}</span>
+          <span class="sp"></span>
+        </div>
+        <div class="ov-card-b">
+          <RecentEvents :events="events" :wirings="wirings" :limit="3" />
+        </div>
+      </section>
+
+      <section class="ov-card ov-span-1 ov-io-card">
+        <div class="ov-card-h">
+          <div class="t">{{ t("sysinfo.overview.services") }}</div>
+          <span class="n">{{ t("sysinfo.overview.services_note") }}</span>
+          <span class="sp"></span>
+        </div>
+        <div class="ov-card-b">
+          <ServicesHealth
+            :wirings="wirings"
+            :apps="apps"
+            :panel-running="panelRunning"
+            :panel-port="6443"
+          />
+        </div>
+      </section>
+
+      <section class="ov-card ov-span-2">
+        <div class="ov-card-h">
+          <div class="t">{{ t("sysinfo.overview.topology") }}</div>
+          <span class="n">{{ t("sysinfo.overview.topology_note") }}</span>
+          <span class="sp"></span>
+        </div>
+        <div class="ov-card-b">
+          <ScopeTopology
+            :scope="defaultScope"
+            :wirings="wirings"
+            :apps="apps"
+          />
+        </div>
+      </section>
     </div>
   </n-flex>
 </template>
 
 <style scoped>
-/* 版面骨架（phead / stats / 竖排卡片 / kv / bar）在 hig.css 的「概览页构图」段，
- * 数值全部取自 d 档原型；这里只留这张画布自己的东西（编辑态与空态）。 */
-.card-remove {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--hig-subtle);
-  color: var(--hig-text2);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
+.ov-target-link {
+  flex: none;
 }
-.card-remove:hover {
-  background: color-mix(in srgb, var(--hig-err) 16%, var(--hig-card));
-  color: var(--hig-err);
-}
-.overview-empty {
-  padding: 40px 0;
-  text-align: center;
-  color: var(--hig-text3);
+@media (max-width: 600px) {
+  .ov-target-link {
+    display: none;
+  }
 }
 </style>

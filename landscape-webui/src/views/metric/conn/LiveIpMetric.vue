@@ -13,6 +13,7 @@ import { useAsyncState } from "@vueuse/core";
 import { formatRate, formatPackets } from "@/lib/util";
 import { Renew } from "@vicons/carbon";
 import IpStatsList from "@/components/metric/connect/live/IpStatsList.vue";
+import DstTopTalkers from "@/components/metric/connect/live/DstTopTalkers.vue";
 import ConnectViewSwitcher from "@/components/metric/connect/ConnectViewSwitcher.vue";
 import FlowSelect from "@/components/flow/FlowSelect.vue";
 
@@ -231,6 +232,8 @@ onMounted(() => {
         <div class="f">{{ $t("metric.connect.stat_packets_note") }}</div>
       </div>
     </div>
+
+    <DstTopTalkers v-if="direction === 'dst'" :stats="stats" />
 
     <IpStatsList
       :stats="stats"

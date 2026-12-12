@@ -30,7 +30,7 @@ export default {
   "geo-ip": "GeoIP 数据",
   config: "系统设置",
   "metric-group": "监控分析",
-  "connect-live": "监控分析",
+  "connect-live": "连接指标",
   "connect-iface": "网卡流量",
   "connect-history": "历史连接",
   "connect-src": "源 IP 统计",

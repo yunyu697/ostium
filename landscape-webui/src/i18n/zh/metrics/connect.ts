@@ -101,6 +101,8 @@ export default {
     filter_ingress_pkts: "过滤结果总入站",
     last_summary_time: "最后汇总时间",
     refresh_summary: "重新汇总",
+    dst_top: "目的 IP 流量 Top 5",
+    dst_top_note: "近 60 秒均值 · 下行与上行分列",
   },
   col: {
     last_report: "最近上报",

@@ -102,6 +102,8 @@ export default {
     filter_ingress_pkts: "Filtered Ingress Pkts",
     last_summary_time: "Last summary time",
     refresh_summary: "Recompute summary",
+    dst_top: "Top 5 destination IPs",
+    dst_top_note: "60 s average · ingress and egress split",
   },
   col: {
     last_report: "Last reported",
