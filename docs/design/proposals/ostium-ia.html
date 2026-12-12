@@ -345,6 +345,15 @@ body{
 .pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
 .pgrid .card{margin-bottom:0;min-width:0;grid-column:span 1}
 .pgrid .card.w2{grid-column:span 2}
+/* 分流策略：默认 Flow 窄栏 + Flow 列表主栏，与实机一致 */
+.flowgrid{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
+.flowgrid .card{margin-bottom:0;min-width:0;grid-column:auto}
+.fempty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;text-align:center}
+.fempty .fico{display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin-bottom:10px;color:var(--text3)}
+.fempty .fico svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fempty .ft{font-size:13.5px;line-height:20px;color:var(--text2)}
+.fempty .fs{font-size:13.5px;line-height:20px;color:var(--text2)}
+.fempty .facts{justify-content:center;margin-top:14px}
 .pfoot{padding:0 2px 8px;font-size:12px;color:var(--text3)}
 .ch{display:flex;align-items:center;gap:8px;padding:16px var(--pad) 0}
 .ch .t{font-size:16px;font-weight:600;position:relative;padding-left:calc(var(--headbar) * 12px)}
@@ -669,6 +678,7 @@ body{
   .secgrid .card.io{grid-column:1/-1}
   .pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pgrid .card.w2{grid-column:1/-1}
+  .flowgrid{grid-template-columns:minmax(0,1fr)}
 } @media (max-width:560px){
   .secgrid{grid-template-columns:minmax(0,1fr)}
   .secgrid .card,.secgrid .card.half{grid-column:1/-1}
@@ -1266,26 +1276,28 @@ P.dnsmetric = {
 
 /* —— 分流策略 —— */
 P.routing = {
-  t:'分流策略', lede:'按规则把流量分给不同出口。规则自上而下命中即停。',
+  t:'分流策略', lede:'自定义 Flow 先按入口规则匹配客户端，未命中的流量交给默认 Flow；DNS 与目标 IP 规则可在出口上继续重定向。', grid:'flow',
   stats:[
-    { k:'规则条数', v:'42', ic:'split', tone:'prim', f:'其中 Geo 规则 18 条' },
-    { k:'命中（近 1 小时）', v:'1,280', ic:'metrics', tone:'mint', f:'直连 62% · 代理 38%' },
-    { k:'默认动作', v:'直连', ic:'exit', tone:'gray', f:'未命中规则走默认' },
-    { k:'上次改动', v:'12-08 22:10', ic:'clock', tone:'gray', f:'操作者 root' }
+    { k:'Flow 总数', v:'4', ic:'split', tone:'prim', f:'默认 1 · 自定义 3 · 应用托管 1' },
+    { k:'入口规则', v:'3', ic:'split', tone:'mint', f:'仅统计自定义 Flow' },
+    { k:'出口目标', v:'3', ic:'exit', tone:'gray', f:'按目标条目计数，含权重重复项' },
+    { k:'最近保存', v:'12-12 20:53', ic:'clock', tone:'gray', f:'取自定义 Flow 的 update_at 最大值' }
   ],
   sec:[
-    { t:'命中分布', n:'近 1 小时 · 按规则类型', kind:'bars', values:[312,480,96,120,272], unit:' 次',
-      labels:['DOMAIN','GEOSITE','CIDR','GEOIP','MATCH'],
-      cap:'<span class="dot gray"></span>按命中次数排列；MATCH 为兜底规则，命中即代理' },
-    { t:'规则列表', n:'只读预览 · 拖拽排序后可保存', kind:'table',
-      cols:['#','类型','匹配','动作','命中',''],
+    { t:'默认 Flow', n:'未命中流量 · 只读', kind:'flowdefault', span:1,
+      chips:[{chip:'默认',tone:'gray'}],
+      line1:'未被其他 Flow 匹配的流量', line2:'将按默认 Flow 中的规则进行处理',
+      acts:['创建一个新 Flow','清理路由缓存','分流追踪'],
+      cap:'<span class="dot gray"></span>默认 Flow 的 DNS 与目标 IP 规则各自独立维护；应用托管的 Flow 不在此页编辑。' },
+    { t:'Flow 列表', n:'3 个 Flow · 1 个应用托管', kind:'table', span:2,
+      cols:['Flow','入口规则','出口','状态','最近保存',''],
+      widths:[170,70,150,80,105,160],
       rows:[
-        ['1','DOMAIN','api.local','直连','312',{a:'编辑'}],
-        ['2','GEOSITE','cn','直连','480',{a:'编辑'}],
-        ['3','CIDR','192.168.5.0/24','作用域·默认局域网','96',{a:'编辑'}],
-        ['4','GEOIP','private','直连','120',{a:'编辑'}],
-        ['5','MATCH','—','代理 · mihomo','272',{a:'编辑'}]
-      ] }
+        ['AI 出站 #3 <span class="chip primary" style="margin-left:8px">应用托管 · mihomo</span>','1','mihomo TUN','已启用','12-12 18:06',{a:'查看　在应用管理'}],
+        ['办公网 #9','2','已删除链路 ×2','已启用','12-12 20:53',{a:'查看　编辑　⋯'}],
+        ['待启用 #12','0','—','已停用','12-11 22:40',{a:'查看　编辑　⋯'}]
+      ],
+      cap:'<span class="dot gray"></span>应用托管的 Flow 显示「应用托管」标记，整行只读，修改与删除都回应用页完成。' }
   ]
 };
 
@@ -2972,7 +2984,8 @@ function sectionCard(s) {
       <div class="aacts">${c.acts.map((a, i) => `<button class="btn${i === 0 && c.chip !== '未安装' && c.chip !== '未启用' ? ' pri' : ''}">${a}</button>`).join('')}
         ${c.del ? `<span class="del">${c.del}</span>` : ''}</div></div>`).join('')}</div>`;
   } else if (s.kind === 'table') {
-    body = `<table class="tbl"><thead><tr>${s.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    const colgroup = s.widths ? `<colgroup>${s.widths.map(w => `<col style="width:${w}px">`).join('')}</colgroup>` : '';
+    body = `<table class="tbl"${s.widths ? ' style="table-layout:fixed;width:100%;min-width:720px"' : ''}>${colgroup}<thead><tr>${s.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
       <tbody>${s.rows.map(r => `<tr>${r.map(c => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   } else if (s.kind === 'form') {
     body = `<div class="form">${s.fields.map(([lb, v, w]) => `
@@ -2982,6 +2995,10 @@ function sectionCard(s) {
   } else if (s.kind === 'kv') {
     body = `<div class="kvlist">${s.items.map(([k, v, tone]) => `<div class="kv"><div class="k">${k}</div>
       <div class="v">${tone === 'mono' ? `<span class="mono">${v}</span>` : (tone ? `<span class="dot ${tone}"></span>${v}` : v)}</div></div>`).join('')}</div>`;
+  } else if (s.kind === 'flowdefault') {
+    body = `<div class="fempty"><div class="fico">${sv('gateway')}</div>
+      <div class="ft">${s.line1}</div><div class="fs">${s.line2}</div>
+      <div class="facts">${s.acts.map(a => `<button class="btn">${a}</button>`).join('')}</div></div>`;
   } else if (s.kind === 'tl') {
     body = `<div class="tl">${s.rows.map(([t, b, d, tone]) => `<div class="r"><div class="t">${t}</div>
       <div class="b"><b>${b}</b><span>${d}</span></div><span class="dot ${tone}"></span></div>`).join('')}</div>`;
@@ -3050,7 +3067,7 @@ function render(id) {
   </div>`;
 
   const secHtml = p.sec.map(sectionCard).join('');
-  const pgrid = p.grid === 'dns' ? `<div class="pgrid">${secHtml}</div>` : (id === 'overview' ? `<div class="secgrid">${secHtml}</div>` : secHtml);
+  const pgrid = p.grid === 'dns' ? `<div class="pgrid">${secHtml}</div>` : (p.grid === 'flow' ? `<div class="flowgrid">${secHtml}</div>` : (id === 'overview' ? `<div class="secgrid">${secHtml}</div>` : secHtml));
   $('#page').innerHTML = head + stats + pgrid + (p.split ? renderSplit(p.split) : '') + (p.foot ? `<div class="pfoot">${p.foot}</div>` : '');
   $('#page').querySelectorAll('[data-ifmode]').forEach(b => {
     b.onclick = () => { IFMODE = b.dataset.ifmode; IFMODEMAN = 1; render(id); };
