@@ -5,6 +5,10 @@ import { useI18n } from "vue-i18n";
 import AppIcon from "@/components/icons/AppIcon.vue";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
 
+const props = withDefaults(defineProps<{ hideAction?: boolean }>(), {
+  hideAction: false,
+});
+
 const { t } = useI18n();
 const fetchIntervalStore = useFetchIntervalStore();
 
@@ -23,6 +27,7 @@ const stamp = computed(() => {
       {{ t("common.updated_at") }} {{ stamp }}
     </span>
     <n-button
+      v-if="!props.hideAction"
       size="small"
       secondary
       class="pg-fresh__btn"

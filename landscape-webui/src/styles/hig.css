@@ -2024,6 +2024,26 @@ html[data-skin="hig"] .ov-tl-dot.is-coral {
     min-width: 720px;
   }
 }
+@media (max-width: 760px) {
+  html[data-skin="hig"] .pg-head {
+    flex-wrap: wrap;
+  }
+  html[data-skin="hig"] .pg-head > :first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  html[data-skin="hig"] .pg-head .pg-sp {
+    display: none;
+  }
+  html[data-skin="hig"] .pg-head .pg-fresh {
+    margin-left: auto;
+  }
+  html[data-skin="hig"] .pg-head .pg-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
 @media (max-width: 560px) {
   html[data-skin="hig"] .ov-grid {
     grid-template-columns: minmax(0, 1fr);
