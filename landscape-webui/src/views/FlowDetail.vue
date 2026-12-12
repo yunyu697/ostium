@@ -442,6 +442,7 @@ function openEdit() {
           <template #header-extra>
             <span class="hit-map__sub">{{ t("flow.detail.hits_sub") }}</span>
           </template>
+          <div class="hit-map__note">{{ t("flow.detail.hits_note") }}</div>
           <div v-if="hitsAvailable" class="hit-bars">
             <div v-for="bar in hitBars" :key="bar.kind" class="hit-bar">
               <div class="hit-bar__head">
@@ -599,6 +600,12 @@ function openEdit() {
 .hit-map__sub,
 .rule-list__sub {
   font-size: 12px;
+  color: var(--hig-text3);
+}
+.hit-map__note {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 18px;
   color: var(--hig-text3);
 }
 .hit-bars {

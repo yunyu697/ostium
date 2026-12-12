@@ -1309,19 +1309,19 @@ P.routing = {
 
 /* —— Flow 详情（二级页，从列表「查看」进入） —— */
 P.flowdetail = {
-  t:'Flow 详情', demo:1, lede:'命中分布、入口规则、DNS 重定向与目标 IP 规则汇总；应用托管的 Flow 在本页只读。',
+  t:'Flow 详情', demo:1, lede:'生效命中分布、入口规则、DNS 重定向与目标 IP 规则汇总；应用托管的 Flow 在本页只读。',
   stats:[
     { k:'规则总数', v:'3', ic:'split', tone:'prim', f:'入口 + DNS + 目标 IP + 兜底' },
-    { k:'近 1 小时命中', v:'—', ic:'metrics', tone:'mint', f:'后端逐规则计数器接入后显示' },
+    { k:'累计生效命中', v:'—', ic:'metrics', tone:'mint', f:'本次规则生效以来 · 只计最终生效入口' },
     { k:'出口目标', v:'1', ic:'exit', tone:'gray', f:'mihomo TUN' },
     { k:'最近保存', v:'12-12 20:53', ic:'clock', tone:'gray', f:'取该 Flow 的 update_at' }
   ],
   sec:[
-    { t:'命中分布', n:'近 1 小时 · 按规则类型', kind:'bars', values:[0,0,0], unit:' 次',
+    { t:'生效命中分布', n:'本次规则生效以来 · 按规则类型', kind:'bars', values:[0,0,0], unit:' 次',
       labels:['MAC','CIDR','MATCH'],
-      cap:'<span class="dot gray"></span>后端目前只有规则配置，没有逐规则命中计数器；这里不画示意数字，计数接口上线后自动按类型汇总' },
-    { t:'规则列表', n:'共 3 条 · 命中数未采集', kind:'table',
-      cols:['#','类型','匹配','动作','命中','编辑'],
+      cap:'<span class="dot gray"></span>只计最终生效入口；同包多规则命中时以 IP 规则为准，避免总命中大于实际包数' },
+    { t:'规则列表', n:'共 3 条 · 仅入口规则按最终生效入口计数', kind:'table',
+      cols:['#','类型','匹配','动作','生效命中','编辑'],
       rows:[
         ['1','<span class="chip gray">MAC</span>','<span class="mono">02:00:00:00:00:99</span>','归属本 Flow','—',{a:'编辑'}],
         ['2','<span class="chip gray">CIDR</span>','<span class="mono">10.0.0.99/32</span>','归属本 Flow','—',{a:'编辑'}],
