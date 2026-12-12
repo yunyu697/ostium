@@ -56,12 +56,21 @@ struct flow_match_key {
 };
 
 /* Value of one configured entry rule. `prefixlen` is the rule's own LPM
- * prefix (80 for MAC, 32 + IP prefix for IPv4, 32 + 128 for IPv6), so the
- * counter map can address the exact rule that matched instead of the packet's
- * full-length lookup key. */
+ * prefix (80 for MAC, 32 + IP prefix for IPv4, 32 + 128 for IPv6).
+ * `entry_index` is the rule's position in the flow config, so counters stay
+ * addressable when an IP/CIDR lookup returns a packet-specific address. */
 struct flow_match_value {
     u32 flow_id;
     u32 prefixlen;
+    u32 entry_index;
+};
+
+/* Stable counter key: one flow plus the configured entry position. Using the
+ * packet's lookup key would make every non-/32 rule unreachable, because LPM
+ * returns the full packet address while the config stores the network prefix. */
+struct flow_hit_key {
+    u32 flow_id;
+    u32 entry_index;
 };
 
 struct {
@@ -73,12 +82,12 @@ struct {
     __uint(map_flags, BPF_F_NO_PREALLOC | BPF_F_RDONLY_PROG);
 } flow_match_map SEC(".maps");
 
-/* Packet hits per exact entry key (MAC or IP/CIDR). The key is the same
- * `flow_match_key` used by the LPM lookup above, including its full prefix
- * length, so user space can address one configured rule directly. */
+/* Packet hits per configured entry rule. The key is `{flow_id, entry_index}`
+ * rather than the LPM lookup key, so a CIDR rule counts all packets in its
+ * prefix instead of only the exact source address. */
 struct {
     __uint(type, BPF_MAP_TYPE_HASH);
-    __type(key, struct flow_match_key);
+    __type(key, struct flow_hit_key);
     __type(value, u64);
     __uint(max_entries, 65536);
     __uint(map_flags, BPF_F_NO_PREALLOC);
@@ -95,7 +104,7 @@ struct {
     __uint(map_flags, BPF_F_NO_PREALLOC);
 } flow_total_hits SEC(".maps");
 
-static __always_inline void flow_hit_add_entry(struct flow_match_key *key) {
+static __always_inline void flow_hit_add_entry(struct flow_hit_key *key) {
     u64 *hits = bpf_map_lookup_elem(&flow_entry_hits, key);
     if (hits) {
         __sync_fetch_and_add(hits, 1);
@@ -118,7 +127,7 @@ static __always_inline void flow_hit_add_total(u32 flow_id) {
 static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l3_offset,
                                             __be32 saddr, u32 *default_flow_id_, int count_hits) {
     struct flow_match_key match_key = {0};
-    struct flow_match_key hit_key = {0};
+    struct flow_hit_key hit_key = {0};
     int hit_stage = 0;
     u32 ret_flow_id = *default_flow_id_;
 
@@ -134,8 +143,8 @@ static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l
         struct flow_match_value *value = bpf_map_lookup_elem(&flow_match_map, &match_key);
         if (value != NULL) {
             ret_flow_id = value->flow_id;
-            hit_key = match_key;
-            hit_key.prefixlen = value->prefixlen;
+            hit_key.flow_id = ret_flow_id;
+            hit_key.entry_index = value->entry_index;
             hit_stage = 1;
             // if (ret_flow_id == 201) {
             //     ld_log("find flow_id by MAC: %u, ip: %pI4", ret_flow_id, &saddr);
@@ -144,9 +153,8 @@ static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l
         }
     }
 
-    /* Drop the MAC read above from the IP/LPM key. The LPM lookup only
-     * compares `prefixlen` bits, but the counter is a HASH keyed by the
-     * whole struct, so a leftover MAC would make the entry unreachable. */
+    /* Zero the MAC bytes before the IP lookup: the union tail would otherwise
+     * survive in the LPM probe key (harmless for LPM, but confusing in logs). */
     __builtin_memset(&match_key.mac, 0, sizeof(match_key.mac));
     match_key.l3_protocol = LANDSCAPE_IPV4_TYPE;
     match_key.is_match_ip = FLOW_ENTRY_MODE_IP;
@@ -156,8 +164,8 @@ static __always_inline int match_flow_id_v4(struct __sk_buff *skb, u32 current_l
     struct flow_match_value *ip_value = bpf_map_lookup_elem(&flow_match_map, &match_key);
     if (ip_value != NULL) {
         ret_flow_id = ip_value->flow_id;
-        hit_key = match_key;
-        hit_key.prefixlen = ip_value->prefixlen;
+        hit_key.flow_id = ret_flow_id;
+        hit_key.entry_index = ip_value->entry_index;
         hit_stage = 2;
         // if (ret_flow_id == 201) {
         //     ld_log("find flow_id: %u, ip: %pI4", ret_flow_id,
@@ -186,7 +194,7 @@ static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l
                                             const struct in6_addr *saddr, u32 *default_flow_id_,
                                             int count_hits) {
     struct flow_match_key match_key = {0};
-    struct flow_match_key hit_key = {0};
+    struct flow_hit_key hit_key = {0};
     int hit_stage = 0;
     u32 ret_flow_id = *default_flow_id_;
 
@@ -199,10 +207,11 @@ static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l
         match_key.prefixlen = FLOW_MAC_MATCH_LEN;
         match_key.is_match_ip = FLOW_ENTRY_MODE_MAC;
 
-        u32 *flow_id_ptr = bpf_map_lookup_elem(&flow_match_map, &match_key);
-        if (flow_id_ptr != NULL) {
-            ret_flow_id = *flow_id_ptr;
-            hit_key = match_key;
+        struct flow_match_value *value = bpf_map_lookup_elem(&flow_match_map, &match_key);
+        if (value != NULL) {
+            ret_flow_id = value->flow_id;
+            hit_key.flow_id = ret_flow_id;
+            hit_key.entry_index = value->entry_index;
             hit_stage = 1;
             // ld_log("find flow_id by MAC: %u", ret_flow_id);
             // PRINT_MAC_ADDR(match_key.mac.mac);
@@ -218,8 +227,8 @@ static __always_inline int match_flow_id_v6(struct __sk_buff *skb, u32 current_l
     struct flow_match_value *ip_value = bpf_map_lookup_elem(&flow_match_map, &match_key);
     if (ip_value != NULL) {
         ret_flow_id = ip_value->flow_id;
-        hit_key = match_key;
-        hit_key.prefixlen = ip_value->prefixlen;
+        hit_key.flow_id = ret_flow_id;
+        hit_key.entry_index = ip_value->entry_index;
         hit_stage = 2;
         // if (context->l3_protocol == LANDSCAPE_IPV4_TYPE) {
         //     ld_log("find flow_id: %u, ip: %pI4", ret_flow_id,

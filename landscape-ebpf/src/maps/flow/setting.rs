@@ -49,9 +49,13 @@ fn flow_match_key_from_rule(rule: &ResolvedFlowEntryRule) -> FlowMatchKey {
 pub fn build_flow_match_entries(configs: &[RuntimeFlowConfig]) -> RawEbpfMapEntries {
     let mut entries = RawEbpfMapEntries::new();
     for config in configs {
-        for rule in &config.flow_match_rules {
+        for (entry_index, rule) in config.flow_match_rules.iter().enumerate() {
             let key = flow_match_key_from_rule(rule);
-            let value = FlowMatchValue { flow_id: config.flow_id, prefixlen: key.prefixlen };
+            let value = FlowMatchValue {
+                flow_id: config.flow_id,
+                prefixlen: key.prefixlen,
+                entry_index: entry_index as u32,
+            };
             entries.insert(key.as_bytes().to_vec(), value.as_bytes().to_vec());
         }
     }

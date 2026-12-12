@@ -379,7 +379,7 @@ pub(crate) fn seed_flow_match_mac<T: MapCore>(map: &T, mac: [u8; 6], flow_id: u3
     key.prefixlen = 80; // FLOW_MAC_MATCH_LEN
     key.is_match_ip = 0; // FLOW_ENTRY_MODE_MAC
     key.set_src_mac(mac);
-    let value = FlowMatchValue { flow_id, prefixlen: key.prefixlen };
+    let value = FlowMatchValue { flow_id, prefixlen: key.prefixlen, entry_index: 0 };
     map.update(as_bytes(&key), as_bytes(&value), MapFlags::ANY)
         .expect("insert flow_match mac entry");
 }
@@ -408,7 +408,7 @@ pub(crate) fn seed_flow_match_ip_v4<T: MapCore>(
     key.is_match_ip = 1; // FLOW_ENTRY_MODE_IP
     key.set_src_mac(mac); // mac[4..6] leak into the key tail (see note above)
     key.set_src_ipv4_be(addr.to_bits());
-    let value = FlowMatchValue { flow_id, prefixlen: key.prefixlen };
+    let value = FlowMatchValue { flow_id, prefixlen: key.prefixlen, entry_index: 0 };
     map.update(as_bytes(&key), as_bytes(&value), MapFlags::ANY)
         .expect("insert flow_match ip entry");
 }

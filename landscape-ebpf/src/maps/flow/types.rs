@@ -39,6 +39,8 @@ pub(crate) struct FlowMatchValue {
     pub flow_id: u32,
     /// Rule's own LPM prefix: 80 for MAC, `32 + prefix` for IPv4 / IPv6.
     pub prefixlen: u32,
+    /// Position of the rule in the flow config; the per-entry counter key.
+    pub entry_index: u32,
 }
 
 #[cfg(test)]
@@ -92,5 +94,6 @@ mod tests {
         assert_size!(FlowMatchValue, share::flow_match_value);
         assert_field!(FlowMatchValue, share::flow_match_value, flow_id);
         assert_field!(FlowMatchValue, share::flow_match_value, prefixlen);
+        assert_field!(FlowMatchValue, share::flow_match_value, entry_index);
     }
 }

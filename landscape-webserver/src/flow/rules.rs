@@ -113,8 +113,7 @@ async fn get_flow_rule_hits(
     let mut entry_total = 0u64;
     for (index, rule) in config.flow_match_rules.iter().enumerate() {
         let (kind, match_value) = entry_label(rule);
-        let key = landscape_ebpf::maps::flow::hits::flow_entry_rule_key_bytes(rule);
-        let hits = key.as_ref().and_then(|key| entry_hits.get(key)).copied().filter(|_| available);
+        let hits = entry_hits.get(&(id, index as u32)).copied().filter(|_| available);
         if let Some(n) = hits {
             entry_total = entry_total.saturating_add(n);
         }

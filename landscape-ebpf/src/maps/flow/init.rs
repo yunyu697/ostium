@@ -20,8 +20,8 @@ pub(crate) const FLOW_ENTRY_HITS_MAP_PIN: &str = "flow_entry_hits";
 pub(crate) const FLOW_TOTAL_HITS_MAP_PIN: &str = "flow_total_hits";
 
 /// `flow_match_map`: `BPF_MAP_TYPE_LPM_TRIE`, key `flow_match_key` (24),
-/// value `flow_match_value` (flow id + rule prefix), 65536 entries,
-/// `BPF_F_NO_PREALLOC | BPF_F_RDONLY_PROG`.
+/// value `flow_match_value` (flow id + rule prefix + entry index), 65536
+/// entries, `BPF_F_NO_PREALLOC | BPF_F_RDONLY_PROG`.
 pub(crate) const FLOW_MATCH_MAP_SPEC: MapCreateSpec = MapCreateSpec {
     map_type: MapType::LpmTrie,
     name: FLOW_MATCH_MAP_PIN,
@@ -37,12 +37,12 @@ pub fn init_flow_match_map(path: &Path) -> LdEbpfResult<MapHandle> {
     ensure_pinned_map(&FLOW_MATCH_MAP_SPEC, path)
 }
 
-/// `flow_entry_hits`: `BPF_MAP_TYPE_HASH`, key `flow_match_key` (24), value
-/// `u64` packet count, matching the C map in `flow_match.h`.
+/// `flow_entry_hits`: `BPF_MAP_TYPE_HASH`, key `{flow_id, entry_index}` (8),
+/// value `u64` packet count, matching the C map in `flow_match.h`.
 pub(crate) const FLOW_ENTRY_HITS_MAP_SPEC: MapCreateSpec = MapCreateSpec {
     map_type: MapType::Hash,
     name: FLOW_ENTRY_HITS_MAP_PIN,
-    key_size: size_of::<FlowMatchKey>() as u32,
+    key_size: 8,
     value_size: 8,
     max_entries: 65536,
     map_flags: libbpf_sys::BPF_F_NO_PREALLOC,

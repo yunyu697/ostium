@@ -362,7 +362,11 @@ fn seed_flow_match_ip(skel: &TcLanIngressRouteSkel<'_>, addr: Ipv6Addr, flow_id:
     key.l3_protocol = 1; // LANDSCAPE_IPV6_TYPE
     key.is_match_ip = 1; // FLOW_ENTRY_MODE_IP
     key.set_src_ipv6(addr);
-    let value = crate::maps::flow::types::FlowMatchValue { flow_id, prefixlen: key.prefixlen };
+    let value = crate::maps::flow::types::FlowMatchValue {
+        flow_id,
+        prefixlen: key.prefixlen,
+        entry_index: 0,
+    };
     skel.maps
         .flow_match_map
         .update(as_bytes(&key), as_bytes(&value), MapFlags::ANY)

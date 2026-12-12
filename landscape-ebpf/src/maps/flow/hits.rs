@@ -8,46 +8,17 @@
 use std::collections::HashMap;
 
 use libbpf_rs::MapCore as _;
-use zerocopy::IntoBytes;
-
-use landscape_common::flow::{FlowEntryMatchMode, FlowEntryRule};
 
 use crate::bpf_error::LdEbpfResult;
+use crate::maps::{LandscapeMapPath, snapshot_raw_map};
 
-/// Entry-key counters plus per-flow totals, as read from the two pinned maps.
-pub type FlowHitCounters = (HashMap<Vec<u8>, u64>, HashMap<u32, u64>);
-use crate::maps::{FlowMatchKey, LandscapeMapPath, snapshot_raw_map};
+/// `{flow_id, entry_index}` -> packets. Entry index is the rule's position in
+/// the flow config, so CIDR rules and device rules are addressable even though
+/// the data plane only knows the packet/ resolved MAC or IP it matched.
+pub type FlowEntryHitKey = (u32, u32);
 
-/// Bytes of a configured entry rule's map key, or `None` for a `Device` rule:
-/// the data plane only sees the MAC/IP it was resolved to, while the config
-/// still holds the device UUID, so there is no exact key to query.
-pub fn flow_entry_rule_key_bytes(rule: &FlowEntryRule) -> Option<Vec<u8>> {
-    let mut key = FlowMatchKey::default();
-    match &rule.mode {
-        FlowEntryMatchMode::Mac { mac_addr } => {
-            key.prefixlen = 80;
-            key.l3_protocol = 0;
-            key.is_match_ip = 0;
-            key.set_src_mac(mac_addr.octets());
-        }
-        FlowEntryMatchMode::Ip { ip, prefix_len } => {
-            key.prefixlen = 32 + *prefix_len as u32;
-            key.is_match_ip = 1;
-            match ip {
-                std::net::IpAddr::V4(ipv4_addr) => {
-                    key.l3_protocol = crate::LANDSCAPE_IPV4_TYPE;
-                    key.set_src_ipv4_be(ipv4_addr.to_bits());
-                }
-                std::net::IpAddr::V6(ipv6_addr) => {
-                    key.l3_protocol = crate::LANDSCAPE_IPV6_TYPE;
-                    key.set_src_ipv6(*ipv6_addr);
-                }
-            }
-        }
-        FlowEntryMatchMode::Device { .. } => return None,
-    }
-    Some(key.as_bytes().to_vec())
-}
+/// Entry counters plus per-flow totals, as read from the two pinned maps.
+pub type FlowHitCounters = (HashMap<FlowEntryHitKey, u64>, HashMap<u32, u64>);
 
 fn read_u64_map(path: &std::path::Path) -> LdEbpfResult<HashMap<Vec<u8>, u64>> {
     let map = libbpf_rs::MapHandle::from_pinned_path(path)?;
@@ -61,9 +32,18 @@ fn read_u64_map(path: &std::path::Path) -> LdEbpfResult<HashMap<Vec<u8>, u64>> {
     Ok(result)
 }
 
-/// Current counter snapshot: entry key -> packets, and flow id -> packets.
+/// Current counter snapshot: `(flow_id, entry_index)` -> packets, and flow id
+/// -> packets.
 pub fn read_flow_hit_counters(paths: &LandscapeMapPath) -> LdEbpfResult<FlowHitCounters> {
-    let entries = read_u64_map(&paths.flow_entry_hits)?;
+    let entries = read_u64_map(&paths.flow_entry_hits)?
+        .into_iter()
+        .filter_map(|(key, hits)| {
+            let bytes: [u8; 8] = key.as_slice().try_into().ok()?;
+            let flow_id = u32::from_ne_bytes(bytes[..4].try_into().unwrap());
+            let entry_index = u32::from_ne_bytes(bytes[4..].try_into().unwrap());
+            Some(((flow_id, entry_index), hits))
+        })
+        .collect();
     let totals = read_u64_map(&paths.flow_total_hits)?
         .into_iter()
         .filter_map(|(key, hits)| {
@@ -89,46 +69,13 @@ pub fn clear_flow_hit_counters(paths: &LandscapeMapPath) {
 
 #[cfg(test)]
 mod tests {
-    use std::net::{IpAddr, Ipv4Addr};
-
-    use landscape_common::net::MacAddr;
-
     use super::*;
 
     #[test]
-    fn entry_rule_key_is_byte_compatible_with_lpm_key() {
-        let rule = FlowEntryRule {
-            qos: None,
-            mode: FlowEntryMatchMode::Mac {
-                mac_addr: MacAddr(0x02, 0x11, 0x22, 0x33, 0x44, 0x55),
-            },
-        };
-        let key = flow_entry_rule_key_bytes(&rule).expect("mac key");
-        assert_eq!(key.len(), 24);
-        assert_eq!(u32::from_ne_bytes(key[..4].try_into().unwrap()), 80);
-        assert_eq!(key[5], 0);
-        assert_eq!(&key[8..14], &[0x02, 0x11, 0x22, 0x33, 0x44, 0x55]);
-
-        let rule = FlowEntryRule {
-            qos: None,
-            mode: FlowEntryMatchMode::Ip {
-                ip: IpAddr::V4(Ipv4Addr::new(10, 0, 0, 99)),
-                prefix_len: 32,
-            },
-        };
-        let key = flow_entry_rule_key_bytes(&rule).expect("ip key");
-        assert_eq!(u32::from_ne_bytes(key[..4].try_into().unwrap()), 64);
-        assert_eq!(key[4], crate::LANDSCAPE_IPV4_TYPE);
-        assert_eq!(key[5], 1);
-        assert_eq!(&key[8..12], &[10, 0, 0, 99]);
-    }
-
-    #[test]
-    fn device_rule_has_no_key() {
-        let rule = FlowEntryRule {
-            qos: None,
-            mode: FlowEntryMatchMode::Device { device_id: Default::default() },
-        };
-        assert!(flow_entry_rule_key_bytes(&rule).is_none());
+    fn entry_counter_key_is_flow_plus_entry_index() {
+        assert_eq!(std::mem::size_of::<FlowEntryHitKey>(), 8);
+        let key: FlowEntryHitKey = (3, 1);
+        assert_eq!(key.0, 3);
+        assert_eq!(key.1, 1);
     }
 }
