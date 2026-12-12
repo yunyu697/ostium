@@ -13,6 +13,9 @@ use zerocopy::IntoBytes;
 use landscape_common::flow::{FlowEntryMatchMode, FlowEntryRule};
 
 use crate::bpf_error::LdEbpfResult;
+
+/// Entry-key counters plus per-flow totals, as read from the two pinned maps.
+pub type FlowHitCounters = (HashMap<Vec<u8>, u64>, HashMap<u32, u64>);
 use crate::maps::{FlowMatchKey, LandscapeMapPath, snapshot_raw_map};
 
 /// Bytes of a configured entry rule's map key, or `None` for a `Device` rule:
@@ -59,9 +62,7 @@ fn read_u64_map(path: &std::path::Path) -> LdEbpfResult<HashMap<Vec<u8>, u64>> {
 }
 
 /// Current counter snapshot: entry key -> packets, and flow id -> packets.
-pub fn read_flow_hit_counters(
-    paths: &LandscapeMapPath,
-) -> LdEbpfResult<(HashMap<Vec<u8>, u64>, HashMap<u32, u64>)> {
+pub fn read_flow_hit_counters(paths: &LandscapeMapPath) -> LdEbpfResult<FlowHitCounters> {
     let entries = read_u64_map(&paths.flow_entry_hits)?;
     let totals = read_u64_map(&paths.flow_total_hits)?
         .into_iter()

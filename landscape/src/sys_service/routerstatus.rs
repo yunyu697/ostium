@@ -142,7 +142,7 @@ pub fn get_sys_running_status() -> (Arc<ArcSwap<LandscapeStatus>>, Arc<Mutex<Hos
 
             // 采样任务仍按 1 Hz 刷新瞬时快照，历史按 3 s 记一点，
             // 这样曲线窗口不变，页面也不需要自己数“第几次轮询”。
-            if sample_seq % 3 == 0 {
+            if sample_seq.is_multiple_of(3) {
                 let at = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .map(|d| d.as_millis() as u64)
