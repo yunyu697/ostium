@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { list_apps, type AppSummary } from "@/api/apps";
 import {
   get_app_wirings,
   get_egress_latency,
@@ -13,6 +14,7 @@ import {
   type EgressScope,
   type FailoverEvent,
 } from "@/api/wiring";
+import ScopeTopology from "@/components/overview/ScopeTopology.vue";
 
 type TagType = "default" | "success" | "warning" | "error" | "info";
 type HealthState = "ok" | "partial" | "down" | "unknown";
@@ -23,6 +25,7 @@ const loading = ref(true);
 const error = ref("");
 const wirings = ref<AppWiring[]>([]);
 const scopes = ref<EgressScope[]>([]);
+const apps = ref<AppSummary[]>([]);
 const events = ref<FailoverEvent[]>([]);
 const latency = ref<EgressLatencySnapshot>({
   window_secs: 3600,
@@ -46,14 +49,16 @@ async function load(silent = false) {
   if (!silent) loading.value = true;
   error.value = "";
   try {
-    const [nextWirings, nextScopes, nextLatency] = await Promise.all([
+    const [nextWirings, nextScopes, nextLatency, nextApps] = await Promise.all([
       get_app_wirings(),
       get_scope_snapshot(),
       get_egress_latency(),
+      list_apps(),
     ]);
     wirings.value = nextWirings;
     scopes.value = nextScopes.items;
     latency.value = nextLatency;
+    apps.value = nextApps;
     membership.value = nextScopes.membership;
     const scopeId = nextScopes.items[0]?.scope_id;
     const page = await get_failover_events(scopeId, {
@@ -149,17 +154,6 @@ function memberRows(scope: EgressScope): MemberRow[] {
 // 拓扑「来源」节点为空时的兜底文案（默认 scope 不填成员即覆盖整个 LAN）。
 function membersEmptyLabel(): string {
   return t("wiring.topo_lan_default");
-}
-
-// 拓扑节点只放「一眼能验」的值：网卡名、子网、代理端口，细节还在详情抽屉里。
-function egressFacts(id?: string | null): string {
-  const w = wiringOf(id);
-  if (!w) return "-";
-  const parts = [w.iface_name ?? t("wiring.none"), w.subnet ?? "-"];
-  if (w.mixed_port !== null && w.mixed_port !== undefined) {
-    parts.push(`${t("wiring.mixed")}:${w.mixed_port}`);
-  }
-  return parts.join(" · ");
 }
 
 // 备用与当前出口是同一个接线时，再把它当"另一条路"展示会让读的人误以为
@@ -582,83 +576,12 @@ const updatedText = computed(() =>
             :description="t('wiring.empty')"
             class="section-empty"
           />
-          <div v-else class="topo">
-            <div
-              v-for="scope in scopes"
-              :key="scope.scope_id"
-              class="topo-lane"
-            >
-              <div class="topo-node">
-                <div class="topo-k">{{ t("wiring.topo_lan") }}</div>
-                <div class="topo-v mono topo-wrap">
-                  <div v-if="memberRows(scope).length === 0">
-                    {{ membersEmptyLabel() }}
-                  </div>
-                  <div
-                    v-for="row in memberRows(scope)"
-                    :key="`${scope.scope_id}-${row.family}`"
-                    class="member-row"
-                  >
-                    <span v-if="row.label" class="member-family">
-                      {{ row.label }}
-                    </span>
-                    <span class="member-text">{{ row.text }}</span>
-                  </div>
-                </div>
-              </div>
-              <div class="topo-link" aria-hidden="true"></div>
-              <div class="topo-node topo-scope">
-                <div class="topo-k">{{ t("wiring.topo_scope") }}</div>
-                <div class="topo-v">
-                  {{ scopeLabel(scope) }} · {{ stateLabel(scope.state) }}
-                </div>
-                <div class="topo-sub">{{ reasonLabel(scope.last_reason) }}</div>
-              </div>
-              <div class="topo-link" aria-hidden="true"></div>
-              <div class="topo-node topo-active">
-                <div class="topo-k">{{ t("wiring.topo_egress") }}</div>
-                <div class="topo-v">{{ egressLabel(scope.active_egress) }}</div>
-                <div class="topo-sub mono">
-                  {{ egressFacts(scope.active_egress) }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="wirings.length" class="topo-pool">
-            <div class="topo-pool-k">{{ t("wiring.topo_pool") }}</div>
-            <div class="topo-chips">
-              <div
-                v-for="wiring in wirings"
-                :key="wiring.wiring_id"
-                class="topo-chip"
-              >
-                <span
-                  class="topo-dot"
-                  :class="`topo-dot-${healthTone(wiring)}`"
-                  aria-hidden="true"
-                ></span>
-                <span class="topo-chip-name">{{ wiring.app_id }}</span>
-                <span class="mono topo-chip-iface">
-                  {{ wiring.iface_name ?? "-" }}
-                </span>
-                <span class="topo-chip-state">{{ healthLabel(wiring) }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="topo-foot">
-            <span>
-              {{
-                t("wiring.topo_fallback", {
-                  action: fallbackLabel(
-                    firstScope?.system_flow?.fallback_action,
-                  ),
-                })
-              }}
-            </span>
-            <span>{{ t("wiring.topo_v6") }}</span>
-          </div>
+          <ScopeTopology
+            v-else
+            :scope="firstScope"
+            :wirings="wirings"
+            :apps="apps"
+          />
         </n-card>
 
         <n-grid cols="1 980:2" x-gap="16" y-gap="16">
@@ -1788,63 +1711,6 @@ const updatedText = computed(() =>
   text-align: right;
 }
 
-.topo {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* 三节点一条泳道：来源 → 作用域判定 → 当前出口，连接线用 CSS 画，不用字符箭头。 */
-.topo-lane {
-  display: grid;
-  grid-template-columns:
-    minmax(0, 1fr) 34px minmax(0, 1.05fr) 34px
-    minmax(0, 1.15fr);
-  align-items: stretch;
-}
-
-.topo-node {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 10px;
-  background: var(--n-color-embedded);
-}
-
-.topo-scope {
-  border-style: dashed;
-}
-
-.topo-active {
-  border-width: 2px;
-}
-
-.topo-k {
-  color: var(--n-text-color-3);
-  font-size: 11px;
-}
-
-.topo-v {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.topo-sub {
-  color: var(--n-text-color-3);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
-.topo-wrap {
-  font-weight: 500;
-  font-size: 12px;
-}
-
 /* 成员按家族分行：v4/v6 混在同一张 scope 表里，混着的时候才打家族标并固定标宽，
  * 让两行地址左边缘对齐；单一家族不渲染标，地址自然占满。
  * 字号、字形都跟宿主走（抽屉里是 .mono 的 11px，拓扑是 12px），不在这里另立一套。 */
@@ -1867,97 +1733,6 @@ const updatedText = computed(() =>
   /* 宿主 .mono 是 overflow-wrap:anywhere，会把 2408:…::d0/128 从冒号处劈成两截；
      地址优先在空格处换行，只有整条比容器还宽时才允许断在串内（窄屏保命）。 */
   overflow-wrap: break-word;
-}
-
-.topo-link {
-  position: relative;
-  align-self: center;
-  height: 1px;
-  background: var(--n-border-color);
-}
-
-.topo-link::after {
-  content: "";
-  position: absolute;
-  top: -3px;
-  right: -1px;
-  width: 0;
-  height: 0;
-  border-top: 4px solid transparent;
-  border-bottom: 4px solid transparent;
-  border-left: 5px solid var(--n-border-color);
-}
-
-.topo-pool {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--n-border-color);
-}
-
-.topo-pool-k {
-  color: var(--n-text-color-3);
-  font-size: 11px;
-}
-
-.topo-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.topo-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 999px;
-  font-size: 12px;
-}
-
-.topo-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--n-text-color-3);
-}
-
-.topo-dot-success {
-  background: #18a058;
-}
-
-.topo-dot-warning {
-  background: #f0a020;
-}
-
-.topo-dot-error {
-  background: #d03050;
-}
-
-.topo-chip-iface,
-.topo-chip-state {
-  color: var(--n-text-color-3);
-}
-
-.topo-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-top: 12px;
-  color: var(--n-text-color-3);
-  font-size: 11px;
-}
-
-@media (max-width: 760px) {
-  .topo-lane {
-    grid-template-columns: 1fr;
-  }
-
-  .topo-link {
-    display: none;
-  }
 }
 
 @media (max-width: 760px) {
