@@ -1130,6 +1130,7 @@ const ALL = NAV.flatMap(g => g.items.map(i => ({ ...i, group:g.g })));
 /* Flow 详情是从「分流策略」列表点「查看」进入的二级页：不占侧栏条目，
  * 但要让面包屑能显示「分流与出口 › Flow 详情」而不是退回概览。 */
 ALL.push({ id:'flowdetail', group:'分流与出口', label:'Flow 详情' });
+ALL.push({ id:'flowdetail0', group:'分流与出口', label:'默认 Flow 详情' });
 
 /* ============ 页面内容 ============ */
 const P = {};
@@ -1293,7 +1294,8 @@ P.routing = {
     { t:'默认 Flow', n:'未命中流量 · 只读', kind:'flowdefault', span:1,
       chips:[{chip:'默认',tone:'gray'}],
       line1:'未被其他 Flow 匹配的流量', line2:'将按默认 Flow 中的规则进行处理',
-      acts:['创建一个新 Flow','清理路由缓存','分流追踪'],
+      acts:['查看详情','创建一个新 Flow','清理路由缓存','分流追踪'],
+      actHref:'#/flowdetail0',
       cap:'<span class="dot gray"></span>默认 Flow 的 DNS 与目标 IP 规则各自独立维护；应用托管的 Flow 不在此页编辑。' },
     { t:'Flow 列表', n:'3 个 Flow · 1 个应用托管', kind:'table', span:2,
       cols:['Flow','入口规则','出口','状态','最近保存',''],
@@ -1328,6 +1330,29 @@ P.flowdetail = {
         ['3','<span class="chip gray">MATCH</span>','—','其余流量 → mihomo TUN','—',{a:'只读'}]
       ],
       cap:'<span class="dot gray"></span>规则列表聚合入口规则、DNS 重定向、目标 IP 与兜底；应用托管整行只读，修改回应用管理' }
+  ]
+};
+
+/* —— 默认 Flow 详情（二级页，从默认 Flow 卡「查看详情」进入） —— */
+P.flowdetail0 = {
+  t:'默认 Flow 详情', demo:1,
+  lede:'未命中任何自定义 Flow 的流量都会落到这里；出口跟随默认作用域，整页只读。',
+  stats:[
+    { k:'规则总数', v:'1', ic:'split', tone:'prim', f:'仅兜底规则 · DNS 与目标 IP 在分流策略页维护' },
+    { k:'累计生效命中', v:'0', ic:'metrics', tone:'mint', f:'默认 Flow 无入口规则，命中全部计入兜底' },
+    { k:'出口目标', v:'1', ic:'exit', tone:'gray', f:'mihomo TUN · 跟随 default_lan 当前出口' },
+    { k:'最近保存', v:'—', ic:'clock', tone:'gray', f:'默认 Flow 无保存记录' }
+  ],
+  sec:[
+    { t:'生效命中分布', n:'仅未命中流量 · 按规则类型', kind:'bars', values:[0,0,0], unit:' 次',
+      labels:['MAC','CIDR','MATCH'],
+      cap:'<span class="dot gray"></span>默认 Flow 没有入口规则；MAC / CIDR 两栏恒为 0，所有命中都落在兜底' },
+    { t:'规则列表', n:'共 1 条 · 未命中流量统一走兜底', kind:'table',
+      cols:['#','类型','匹配','动作','生效命中','编辑'],
+      rows:[
+        ['1','<span class="chip gray">MATCH</span>','—','其余流量 → mihomo TUN','0',{a:'只读'}]
+      ],
+      cap:'<span class="dot gray"></span>默认 Flow 不承载入口规则，也不能在本页编辑或删除；DNS 与目标 IP 规则回分流策略页维护' }
   ]
 };
 
@@ -3028,7 +3053,7 @@ function sectionCard(s) {
   } else if (s.kind === 'flowdefault') {
     body = `<div class="fempty"><div class="fico">${sv('gateway')}</div>
       <div class="ft">${s.line1}</div><div class="fs">${s.line2}</div>
-      <div class="facts">${s.acts.map(a => `<button class="btn">${a}</button>`).join('')}</div></div>`;
+      <div class="facts">${s.acts.map((a, i) => `<button class="btn"${i === 0 && s.actHref ? ` onclick="location.hash='${s.actHref}'"` : ''}>${a}</button>`).join('')}</div></div>`;
   } else if (s.kind === 'tl') {
     body = `<div class="tl">${s.rows.map(([t, b, d, tone]) => `<div class="r"><div class="t">${t}</div>
       <div class="b"><b>${b}</b><span>${d}</span></div><span class="dot ${tone}"></span></div>`).join('')}</div>`;

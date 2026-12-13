@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useRouter } from "vue-router";
 import { ModelBuilder } from "@vicons/carbon";
 import DnsRuleDrawer from "@/components/dns/DnsRuleDrawer.vue";
 import RouteTraceDrawer from "@/components/flow/RouteTraceDrawer.vue";
@@ -8,6 +9,7 @@ import { useI18n } from "vue-i18n";
 
 const emit = defineEmits(["create-flow"]);
 const { t } = useI18n();
+const router = useRouter();
 
 const show_dns_rule = ref(false);
 const show_ip_rule = ref(false);
@@ -31,6 +33,14 @@ async function clear_route_cache() {
   >
     <template #header-extra>
       <n-flex>
+        <n-button
+          text
+          type="primary"
+          @click="router.push('/flow/0')"
+          size="small"
+        >
+          {{ t("flow.default_card.detail") }}
+        </n-button>
         <n-button secondary @click="show_dns_rule = true" size="small">
           DNS
         </n-button>

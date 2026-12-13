@@ -47,7 +47,8 @@ const showIp = ref(false);
 const owners = computed(() =>
   flow.value ? flow_app_owners(flow.value, appWirings.value) : [],
 );
-const readOnly = computed(() => owners.value.length > 0);
+const isDefault = computed(() => flowId.value === 0);
+const readOnly = computed(() => owners.value.length > 0 || isDefault.value);
 
 const updatedLabel = computed(() => {
   if (!lastUpdated.value) return "--:--:--";
@@ -87,6 +88,12 @@ function targetText(target: FlowConfig["flow_targets"][number]) {
 function targetSummary(item: FlowConfig) {
   if (!item.flow_targets.length) return "—";
   return item.flow_targets.map((target) => targetText(target)).join(" / ");
+}
+
+function fallbackTarget(item: FlowConfig) {
+  const summary = targetSummary(item);
+  if (summary !== "—") return summary;
+  return isDefault.value ? t("flow.detail.default_no_target") : summary;
 }
 
 function geoKind(attributeKey: string | null) {
@@ -227,7 +234,7 @@ const ruleRows = computed<RuleRow[]>(() => {
     kind: "MATCH",
     match: "—",
     action: t("flow.detail.fallback_action", {
-      target: targetSummary(item),
+      target: fallbackTarget(item),
     }),
     editable: false,
     source: "fallback",
@@ -341,8 +348,11 @@ function openEdit() {
               {{ flow ? flowName(flow) : t("flow.detail.not_found") }}
             </span>
             <span v-if="flow" class="flow-id">#{{ flow.flow_id }}</span>
+            <n-tag v-if="isDefault" size="small" type="info" :bordered="false">
+              {{ t("flow.detail.default_tag") }}
+            </n-tag>
             <n-tag
-              v-if="readOnly && owners.length"
+              v-else-if="readOnly && owners.length"
               size="small"
               type="info"
               :bordered="false"
@@ -354,7 +364,11 @@ function openEdit() {
               }}
             </n-tag>
           </div>
-          <div class="pg-lede">{{ t("flow.detail.lede") }}</div>
+          <div class="pg-lede">
+            {{
+              isDefault ? t("flow.detail.default_lede") : t("flow.detail.lede")
+            }}
+          </div>
         </div>
         <span class="flow-fresh">
           {{ t("common.updated_at") }} {{ updatedLabel }}
@@ -379,7 +393,10 @@ function openEdit() {
         </div>
       </div>
 
-      <n-alert v-if="readOnly" type="info" :bordered="false">
+      <n-alert v-if="isDefault" type="info" :bordered="false">
+        {{ t("flow.detail.default_note") }}
+      </n-alert>
+      <n-alert v-else-if="readOnly" type="info" :bordered="false">
         {{ t("flow.page.app_note") }}
       </n-alert>
 
@@ -429,7 +446,13 @@ function openEdit() {
             <span class="k">{{ t("flow.detail.stat_updated") }}</span>
           </div>
           <div class="v is-text">{{ clock(flow?.update_at ?? 0) }}</div>
-          <div class="f">{{ t("flow.detail.stat_updated_foot") }}</div>
+          <div class="f">
+            {{
+              isDefault
+                ? t("flow.detail.stat_updated_foot_default")
+                : t("flow.detail.stat_updated_foot")
+            }}
+          </div>
         </div>
       </div>
 
@@ -475,7 +498,11 @@ function openEdit() {
         >
           <template #header-extra>
             <span class="rule-list__sub">
-              {{ t("flow.detail.rules_sub", { count: ruleTotal }) }}
+              {{
+                isDefault
+                  ? t("flow.detail.rules_sub_default", { count: ruleTotal })
+                  : t("flow.detail.rules_sub", { count: ruleTotal })
+              }}
             </span>
           </template>
 
@@ -544,7 +571,11 @@ function openEdit() {
       </div>
 
       <div class="flow-detail__note">
-        {{ t("flow.detail.coverage_note") }}
+        {{
+          isDefault
+            ? t("flow.detail.coverage_note_default")
+            : t("flow.detail.coverage_note")
+        }}
       </div>
 
       <FlowEditModal

@@ -77,11 +77,29 @@ async fn get_flow_rule_by_flow_id(
     State(state): State<LandscapeApp>,
     Path(id): Path<FlowId>,
 ) -> LandscapeApiResult<ApiFlowConfig> {
+    if id == 0 {
+        return LandscapeApiResp::success(default_flow_config().await);
+    }
     let result = state.managed.flow_rule_service.list_flow_configs(id).await?;
     if let Some(config) = result.into_iter().next() {
         LandscapeApiResp::success(config.into())
     } else {
         Err(FlowRuleError::NotFound(Default::default()))?
+    }
+}
+
+/// `flow_id = 0` is the implicit "everything else" Flow. It has no config row
+/// and no entry rules; its only target follows the active `default_lan` scope.
+async fn default_flow_config() -> ApiFlowConfig {
+    ApiFlowConfig {
+        id: uuid::Uuid::nil(),
+        enable: true,
+        flow_id: 0,
+        flow_match_rules: Vec::new(),
+        flow_targets: crate::apps::wiring::default_lan_flow_targets().await,
+        name: "默认 Flow".to_string(),
+        remark: "未命中任何自定义 Flow 的流量走这里；出口跟随默认作用域".to_string(),
+        update_at: 0.0,
     }
 }
 
@@ -96,6 +114,20 @@ async fn get_flow_rule_hits(
     State(state): State<LandscapeApp>,
     Path(id): Path<FlowId>,
 ) -> LandscapeApiResult<FlowHitsResp> {
+    if id == 0 {
+        let counters = landscape_ebpf::maps::flow::hits::read_flow_hit_counters(&state.ebpf_paths);
+        let available = counters.is_ok();
+        let (_, total_hits) = counters.unwrap_or_default();
+        let total = total_hits.get(&0).copied().unwrap_or(0);
+        return LandscapeApiResp::success(FlowHitsResp {
+            available,
+            total,
+            entry_total: 0,
+            other: total,
+            entries: Vec::new(),
+        });
+    }
+
     let config = state
         .managed
         .flow_rule_service

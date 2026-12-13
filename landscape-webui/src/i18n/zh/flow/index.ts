@@ -40,6 +40,12 @@ export default {
   detail: {
     back: "返回 Flow 列表",
     lede: "生效命中分布、入口规则、DNS 重定向与目标 IP 规则汇总；应用托管的 Flow 在本页只读。",
+    default_lede:
+      "未命中任何自定义 Flow 的流量都会落到这里；出口跟随默认作用域，整页只读。",
+    default_tag: "默认 Flow · 只读",
+    default_note:
+      "默认 Flow 是系统兜底，不保存入口规则，也不能在本页编辑或删除；DNS 与目标 IP 规则请回分流策略页维护。",
+    default_no_target: "默认作用域当前无可用出口",
     not_found: "找不到该 Flow",
     edit_flow: "编辑 Flow",
     stat_rules: "规则总数",
@@ -50,6 +56,7 @@ export default {
     stat_targets_foot: "按权重展开后的目标",
     stat_updated: "最近保存",
     stat_updated_foot: "取该 Flow 的 update_at",
+    stat_updated_foot_default: "默认 Flow 无保存记录",
     hits_title: "生效命中分布",
     hits_sub: "本次规则生效以来 · 按规则类型",
     hits_note: "同一包命中多条规则时，只计最终生效入口（IP 优先于 MAC）。",
@@ -62,6 +69,7 @@ export default {
       "后端读取 eBPF 计数 map 失败，常见于数据面未加载或 map 尚未创建。本页不显示猜测数字。",
     rules_title: "规则列表",
     rules_sub: "共 {count} 条 · 仅入口规则按最终生效入口计数",
+    rules_sub_default: "共 {count} 条 · 未命中流量统一走兜底",
     col_kind: "类型",
     col_match: "匹配",
     col_action: "动作",
@@ -77,9 +85,12 @@ export default {
     no_rules: "没有可展示的规则",
     coverage_note:
       "规则列表聚合本 Flow 的入口规则、DNS 重定向、目标 IP 与兜底规则；应用托管的 Flow 只读，修改请回应用管理。",
+    coverage_note_default:
+      "默认 Flow 只汇总 DNS 重定向与目标 IP 规则，兜底动作固定为「其余流量 → 默认作用域出口」；本页不提供编辑入口。",
   },
   default_card: {
     title: "默认 Flow",
+    detail: "详情",
     target_ip: "目标 IP",
     unmatched_traffic: "未被其他 Flow 匹配的流量",
     process_by_default: "将按默认 Flow 中的规则进行处理",

@@ -40,6 +40,12 @@ export default {
   detail: {
     back: "Back to Flow list",
     lede: "Effective hits, entry rules, DNS redirects and destination-IP rules in one view; app-managed flows are read-only here.",
+    default_lede:
+      "Every packet that matches no custom Flow lands here; egress follows the default scope and this page is read-only.",
+    default_tag: "Default Flow · read-only",
+    default_note:
+      "The default Flow is the system fallback. It has no entry rules and cannot be edited or deleted here; maintain DNS and destination-IP rules from the routing page.",
+    default_no_target: "The default scope has no available egress",
     not_found: "Flow not found",
     edit_flow: "Edit Flow",
     stat_rules: "Rules",
@@ -50,6 +56,7 @@ export default {
     stat_targets_foot: "Expanded by weight",
     stat_updated: "Last saved",
     stat_updated_foot: "update_at of this Flow",
+    stat_updated_foot_default: "The default Flow has no saved record",
     hits_title: "Effective hit distribution",
     hits_sub: "Since this rule map was applied · by rule type",
     hits_note:
@@ -63,6 +70,8 @@ export default {
       "The backend could not read the eBPF counter maps, usually because the data plane or its maps are not loaded. No guessed numbers are shown.",
     rules_title: "Rule list",
     rules_sub: "{count} rules · entry rules counted by winning entry only",
+    rules_sub_default:
+      "{count} rules · all unmatched traffic hits the fallback",
     col_kind: "Type",
     col_match: "Match",
     col_action: "Action",
@@ -78,9 +87,12 @@ export default {
     no_rules: "No rules to show",
     coverage_note:
       "The list combines this Flow's entry rules, DNS redirects, destination-IP rules and fallback. App-managed flows are read-only here; edit them in app management.",
+    coverage_note_default:
+      'The default Flow only aggregates DNS redirects and destination-IP rules; its fallback is fixed to "everything else → default scope egress". This page has no edit entry points.',
   },
   default_card: {
     title: "Default Flow",
+    detail: "Detail",
     target_ip: "Destination IP",
     unmatched_traffic: "Traffic not matched by other flows",
     process_by_default: "will be processed by rules in the default flow",

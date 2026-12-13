@@ -16,6 +16,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use landscape::get_iface_by_name;
 use landscape_apps::AppId;
+use landscape_common::flow::api::{ApiFlowTarget, ApiWeightedFlowTarget};
 use landscape_common::flow::config::FlowConfig;
 use landscape_common::flow::{FlowEntryMatchMode, FlowEntryRule, FlowTarget, WeightedFlowTarget};
 use landscape_common::service::controller::ConfigStoreController;
@@ -97,6 +98,41 @@ fn now_secs() -> i64 {
 
 fn db() -> Option<DatabaseConnection> {
     WIRING_DB.get().cloned()
+}
+
+/// Default Flow has no `flow_configs` row: its egress follows the active
+/// wiring of the provisioned `default_lan` scope. Resolve that wiring to the
+/// same `link_id` shape custom Flows use, so the read-only detail page can
+/// reuse the existing target renderer instead of inventing a second model.
+pub(crate) async fn default_lan_flow_targets() -> Vec<ApiWeightedFlowTarget> {
+    let Some(db) = db() else {
+        return Vec::new();
+    };
+    let Ok(Some(scope)) =
+        ScopeEntity::find().filter(ScopeColumn::ScopeKind.eq("default_lan")).one(&db).await
+    else {
+        return Vec::new();
+    };
+    let egress = scope
+        .active_egress
+        .clone()
+        .or(scope.preferred_primary_egress.clone())
+        .or(scope.standby_egress.clone());
+    let Some(wiring_id) = egress else {
+        return Vec::new();
+    };
+    let Ok(Some(wiring)) =
+        WiringEntity::find().filter(WiringColumn::WiringId.eq(wiring_id)).one(&db).await
+    else {
+        return Vec::new();
+    };
+    let Ok(link_id) = uuid::Uuid::parse_str(&wiring.link_id) else {
+        return Vec::new();
+    };
+    vec![ApiWeightedFlowTarget {
+        target: ApiFlowTarget::Interface { link_id },
+        weight: 1,
+    }]
 }
 
 /// 应用 TUN 由安装流程创建并锁定，接口层不允许再改它的区域或上级。
