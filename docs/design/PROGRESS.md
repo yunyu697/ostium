@@ -3,9 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-14 02:50（Docker 宿主生命周期 220 真机全链路跑通（装 → 禁 → 启 → 卸 → 再装），卸载保留 `/var/lib/docker` 并清残留 socket；顺带补齐全站语义色 CSS 变量桥接，`--n-success-color` 等不再缺定义退化成黑字黑边）
+最后更新：2026-12-14 07:02（Docker 宿主生命周期 220 真机全链路跑通（装 → 禁 → 启 → 卸 → 再装），卸载保留 `/var/lib/docker` 并清残留 socket；顺带补齐全站语义色 CSS 变量桥接，`--n-success-color` 等不再缺定义退化成黑字黑边）
 
-历史 2026-12-14 02:10（Docker 管理补宿主生命周期：部署 / 启用 / 禁用 / 卸载四个入口；状态与可用性取真实 systemd、包管理器与 docker --version，容器统计只在 daemon 运行时读取，未安装 / 未运行显示「—」）
+历史 2026-12-14 06:45（Docker 管理补宿主生命周期：部署 / 启用 / 禁用 / 卸载四个入口；状态与可用性取真实 systemd、包管理器与 docker --version，容器统计只在 daemon 运行时读取，未安装 / 未运行显示「—」）
 
 历史 2026-12-14 00:55（Docker 管理收口：四统计 + 容器表按原型重写；220 无 Docker 客户端时统计显示「—」而非 0，页面内联说明替代全局 toast；1440 / 900 / 390 复拍通过，第 21 页置 ✅）
 
@@ -113,7 +113,7 @@
 
 变更记录 2026-12-13 23:05：DDNS 表格在 900 宽下重排列宽（域名 240 / 类型 80 / 当前值 160 / 上次更新 118 / 状态 100 / 操作 162，scroll-x 860），操作列四按钮完整可见；窄列「立即同步」在表内收为「同步」，弹窗仍用「立即同步」。重新构建 `index-BvglBveh.js` 3,871.48 kB / `index-DUDEQE_o.css` 251.11 kB，`npm test` 18 文件 / 112 项全过；220 热替换引用缺失 0 / 孤儿 0，`started_at=1797159090` 未变；1440 / 900 / 390 三档重新实拍，`overflow=false`。
 
-变更记录 2026-12-14 02:50：Docker 宿主生命周期在 220 跑通全链路。① 四个入口到真实动作：部署按 apt / dnf / yum 安装后 `enable --now`，依次等服务 active、socket 出现、daemon API 可读再重建 Docker 客户端与监听器；启用等同 `enable --now`；禁用先停容器路由再 `disable --now` 并清客户端；卸载停监听 → 取消自启 → 包管理器 purge → 清残留 socket，明确保留 `/var/lib/docker`。② 真机发现两处：Debian 13 的 `docker.io` 不捆 CLI，`docker-cli` / `docker-buildx` / `containerd` 是独立包，卸载列表已补齐；`disable` 后 socket 文件仍存在会骗过「就绪」判断，改为 `docker version` 读服务端版本再 refresh。③ 220 实测：部署 32s → 禁用 → 启用 2s → 卸载 5s（`/var/lib/docker` 保留、`docker` 命令无残留）→ 再部署 16s，容器 / 镜像接口返回空数组。④ 页面修掉宿主卡被 `height:100%` 撑空、禁用按钮仍显主色、操作条黑边；并补齐全站 `--n-success-color` / `--n-warning-color` / `--n-error-color` 与边框、文本、嵌入底色到 HIG 调色板的 CSS 变量桥接，状态绿字、绿点和细边不再退化成 `currentColor` 黑色。验证：`vue-tsc` / `npm run build` 通过；220 热替换引用缺失 0 / 孤儿 0；1440 / 900 / 390 `pageOverflow=false`、`pageerror=[]`。计数保持 ✅ 22 · 🚧 1 · 待对稿 3。
+变更记录 2026-12-14 07:02：Docker 宿主生命周期在 220 跑通全链路。① 四个入口到真实动作：部署按 apt / dnf / yum 安装后 `enable --now`，依次等服务 active、socket 出现、daemon API 可读再重建 Docker 客户端与监听器；启用等同 `enable --now`；禁用先停容器路由再 `disable --now` 并清客户端；卸载停监听 → 取消自启 → 包管理器 purge → 清残留 socket，明确保留 `/var/lib/docker`。② 真机发现两处：Debian 13 的 `docker.io` 不捆 CLI，`docker-cli` / `docker-buildx` / `containerd` 是独立包，卸载列表已补齐；`disable` 后 socket 文件仍存在会骗过「就绪」判断，改为 `docker version` 读服务端版本再 refresh。③ 220 实测：部署 32s → 禁用 → 启用 2s → 卸载 5s（`/var/lib/docker` 保留、`docker` 命令无残留）→ 再部署 16s，容器 / 镜像接口返回空数组。④ 页面修掉宿主卡被 `height:100%` 撑空、禁用按钮仍显主色、操作条黑边；并补齐全站 `--n-success-color` / `--n-warning-color` / `--n-error-color` 与边框、文本、嵌入底色到 HIG 调色板的 CSS 变量桥接，状态绿字、绿点和细边不再退化成 `currentColor` 黑色。验证：`vue-tsc` / `npm run build` 通过；220 热替换引用缺失 0 / 孤儿 0；1440 / 900 / 390 `pageOverflow=false`、`pageerror=[]`。计数保持 ✅ 22 · 🚧 1 · 待对稿 3。
 
 变更记录 2026-12-14 00:55：Docker 管理按原型收口。① 页面由「状态卡 + 卡片网格」改为四统计（容器 / 镜像 / 端口冲突 / 最近创建）+ 五列容器表（名称 / 镜像 / 状态 / 端口 / 操作），页头保留服务状态、镜像抽屉与启停；原型的「最近操作 / root」无历史源改「最近创建 / 按容器创建时间」，「日志」无 logs API 改启动 / 停止 / 删除，不伪造动作。② `dockerPortText` 格式化 `IP:PublicPort → PrivatePort/Type`，`dockerPortConflicts` 按协议 + 宿主端口跨容器统计，同容器重复映射不计；新增 3 条单测。③ 220 实际 Docker 服务 `running`，但容器 / 镜像接口均 503 `docker.client_unavailable`：页面保留内联警告与真实空态，容器 / 镜像 / 冲突数值显示「—」，脚注改「读不到容器列表 / Docker 客户端不可用 / 无端口数据，未计算」，不再把未测数据画成 0；两接口加 `silent`，不再弹全局红 toast。验证：`vue-tsc` / `npm run build` 通过，`npm test` 19 文件 115 项全过；220 热替换引用缺失 0 / 孤儿 0，`started_at=1797159090` 未变；1440 / 900 / 390 `pageOverflow=false`、`pageerror=[]`，统计卡 276 / 422 / 179 ×131。计数改 ✅ 22 · 🚧 1 · 待对稿 3。
 
