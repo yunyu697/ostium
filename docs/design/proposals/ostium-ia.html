@@ -1314,13 +1314,13 @@ P.flowdetail = {
   t:'Flow 详情', demo:1, lede:'生效命中分布、入口规则、DNS 重定向与目标 IP 规则汇总；应用托管的 Flow 在本页只读。',
   stats:[
     { k:'规则总数', v:'3', ic:'split', tone:'prim', f:'入口 + DNS + 目标 IP + 兜底' },
-    { k:'累计生效命中', v:'—', ic:'metrics', tone:'mint', f:'本次规则生效以来 · 只计最终生效入口' },
+    { k:'累计生效命中', v:'8', ic:'metrics', tone:'mint', f:'本次规则生效以来 · 只计最终生效入口' },
     { k:'出口目标', v:'1', ic:'exit', tone:'gray', f:'mihomo TUN' },
     { k:'最近保存', v:'12-12 20:53', ic:'clock', tone:'gray', f:'取该 Flow 的 update_at' }
   ],
   sec:[
-    { t:'生效命中分布', n:'本次规则生效以来 · 按规则类型', kind:'bars', values:[0,0,0], unit:' 次',
-      labels:['MAC','CIDR','MATCH'],
+    { t:'生效命中分布', n:'本次规则生效以来 · 按规则类型', kind:'barlist', unit:' 次',
+      items:[['MAC',3,'primary'],['CIDR',5,'primary'],['MATCH',0,'primary']],
       cap:'<span class="dot gray"></span>只计最终生效入口；同包多规则命中时以 IP 规则为准，避免总命中大于实际包数' },
     { t:'规则列表', n:'共 3 条 · 仅入口规则按最终生效入口计数', kind:'table',
       cols:['#','类型','匹配','动作','生效命中','编辑'],
@@ -1339,18 +1339,18 @@ P.flowdetail0 = {
   lede:'未命中任何自定义 Flow 的流量都会落到这里；出口跟随默认作用域，整页只读。',
   stats:[
     { k:'规则总数', v:'1', ic:'split', tone:'prim', f:'仅兜底规则 · DNS 与目标 IP 在分流策略页维护' },
-    { k:'累计生效命中', v:'0', ic:'metrics', tone:'mint', f:'默认 Flow 无入口规则，命中全部计入兜底' },
+    { k:'累计生效命中', v:'12', ic:'metrics', tone:'mint', f:'默认 Flow 无入口规则，命中全部计入兜底' },
     { k:'出口目标', v:'1', ic:'exit', tone:'gray', f:'mihomo TUN · 跟随 default_lan 当前出口' },
     { k:'最近保存', v:'—', ic:'clock', tone:'gray', f:'默认 Flow 无保存记录' }
   ],
   sec:[
-    { t:'生效命中分布', n:'仅未命中流量 · 按规则类型', kind:'bars', values:[0,0,0], unit:' 次',
-      labels:['MAC','CIDR','其他'],
+    { t:'生效命中分布', n:'仅未命中流量 · 按规则类型', kind:'barlist', unit:' 次',
+      items:[['MAC',0,'primary'],['CIDR',0,'primary'],['其他',12,'primary']],
       cap:'<span class="dot gray"></span>默认 Flow 没有入口规则；MAC / CIDR 两栏恒为 0，所有命中都落在「其他」兜底' },
     { t:'规则列表', n:'共 1 条 · 未命中流量统一走兜底', kind:'table',
       cols:['#','类型','匹配','动作','生效命中','编辑'],
       rows:[
-        ['1','<span class="chip gray">MATCH</span>','—','其余流量 → mihomo TUN','0',{a:'只读'}]
+        ['1','<span class="chip gray">MATCH</span>','—','其余流量 → mihomo TUN','12',{a:'只读'}]
       ],
       cap:'<span class="dot gray"></span>默认 Flow 不承载入口规则，也不能在本页编辑或删除；DNS 与目标 IP 规则回分流策略页维护' }
   ]
