@@ -14,6 +14,8 @@ import {
   get_service_status_label,
   get_service_status_tag_type,
 } from "@/lib/network/services";
+import { list_apps, type AppSummary } from "@/api/apps";
+import { get_app_wirings, type AppWiring } from "@/api/wiring";
 
 import { Settings } from "@vicons/carbon";
 import { useTimeoutPoll } from "@vueuse/core";
@@ -22,6 +24,8 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 const rules = ref<HttpUpstreamRuleConfig[]>([]);
+const apps = ref<AppSummary[]>([]);
+const wirings = ref<AppWiring[]>([]);
 const status = ref<GatewayStatus>();
 let statusRequestId = 0;
 const gatewayEnabled = ref(false);
@@ -55,11 +59,32 @@ async function refresh_status() {
   if (requestId === statusRequestId) status.value = result;
 }
 
+/** DNS 入站的真实状态来自应用清单与接线探针；失败只影响这两张卡，不让整页报错。 */
+async function refresh_services() {
+  try {
+    const [appList, wiringList] = await Promise.all([
+      list_apps(),
+      get_app_wirings(),
+    ]);
+    apps.value = appList;
+    wirings.value = wiringList;
+  } catch (error) {
+    console.error("Failed to refresh gateway services", error);
+    apps.value = [];
+    wirings.value = [];
+  }
+}
+
 async function refreshAll() {
   loading.value = true;
   load_error.value = false;
   try {
-    await Promise.all([refresh_rules(), refresh_status(), refresh_config()]);
+    await Promise.all([
+      refresh_rules(),
+      refresh_status(),
+      refresh_config(),
+      refresh_services(),
+    ]);
   } catch (error) {
     load_error.value = true;
     throw error;
@@ -93,6 +118,64 @@ const gw_chip_tone = computed(() => {
   if (kind === "error") return "err";
   return "gray";
 });
+
+/** 面板端口取当前 URL 会在 SSH 隧道下失真，因此这里只报会话可用性。 */
+const dns_app = computed(() =>
+  apps.value.find((app) => app.kind === "sing-box"),
+);
+const dns_wiring = computed(() =>
+  wirings.value.find((wiring) => wiring.app_id === "sing-box"),
+);
+
+const dns_service = computed(() => {
+  const app = dns_app.value;
+  if (!app) {
+    return { tone: "gray", label: t("gateway.service_unknown") };
+  }
+  if (!app.enabled) {
+    return { tone: "gray", label: t("gateway.service_not_enabled") };
+  }
+  if (!app.running) {
+    return { tone: "warn", label: t("common.stopped") };
+  }
+  if (dns_wiring.value?.health_json?.dns_port_ok === false) {
+    return { tone: "warn", label: t("gateway.service_dns_not_listening") };
+  }
+  return { tone: "ok", label: t("common.running") };
+});
+
+const gateway_running = computed(() => status.value?.status.t === "running");
+
+const gateway_service = computed(() => {
+  if (status.value?.supported === false) {
+    return { tone: "gray", label: t("gateway.service_unsupported") };
+  }
+  return {
+    tone: gw_chip_tone.value,
+    label: gateway_status_label(status.value),
+  };
+});
+
+const running_service_count = computed(
+  () =>
+    1 +
+    (gateway_running.value ? 1 : 0) +
+    (dns_app.value?.enabled &&
+    dns_app.value.running &&
+    dns_wiring.value?.health_json?.dns_port_ok !== false
+      ? 1
+      : 0),
+);
+
+const gateway_entry = computed(() =>
+  gateway_running.value && status.value ? `${status.value.https_port}` : "—",
+);
+
+const gateway_entry_note = computed(() =>
+  status.value
+    ? `HTTP ${status.value.http_port} · HTTPS ${status.value.https_port}`
+    : t("gateway.stat_entry_off"),
+);
 
 async function saveGatewayConfig(showSuccess = true) {
   await update_gateway_config({
@@ -184,13 +267,7 @@ watch(
             {{ gateway_status_label(status) }}
           </span>
         </div>
-        <div class="pg-lede">
-          <template v-if="status">
-            HTTP {{ status.http_port }} · HTTPS {{ status.https_port }} ·
-            {{ t("gateway.rule_count") }} {{ status.rule_count }}
-          </template>
-          <template v-else>—</template>
-        </div>
+        <div class="pg-lede">{{ t("gateway.lede") }}</div>
       </div>
       <PageFresh />
       <span class="pg-sp" />
@@ -296,25 +373,182 @@ watch(
       </n-flex>
     </n-alert>
     <n-spin :show="loading" :description="t('common.loading')">
-      <div class="gateway-content">
-        <n-flex v-if="rules.length > 0">
-          <n-grid x-gap="12" y-gap="10" cols="1 600:2 1200:3 1600:3">
-            <n-grid-item v-for="rule in rules" :key="rule.id">
-              <GatewayRuleCard @refresh="refreshAll" :rule="rule" />
-            </n-grid-item>
-          </n-grid>
-        </n-flex>
-        <n-empty
-          v-else-if="load_error && !loading"
-          :description="t('common.load_error')"
-          style="padding: 48px 0"
-        />
-        <n-empty
-          v-else-if="!loading"
-          :description="t('gateway.rules_empty')"
-          style="padding: 48px 0"
-        />
-      </div>
+      <n-flex vertical :size="16">
+        <div class="pg-stats">
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="prim">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="6" rx="2" />
+                  <rect x="3" y="14" width="18" height="6" rx="2" />
+                  <path d="M7 7h.01M7 17h.01" />
+                </svg>
+              </span>
+              <span class="k">{{ t("gateway.stat_services") }}</span>
+            </div>
+            <div class="v">{{ running_service_count }}/3</div>
+            <div class="f">
+              {{
+                running_service_count === 3
+                  ? t("gateway.stat_services_all")
+                  : t("gateway.stat_services_partial", {
+                      n: 3 - running_service_count,
+                    })
+              }}
+            </div>
+          </div>
+
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="gray">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12h16" />
+                  <rect x="2" y="9" width="4" height="6" rx="1" />
+                  <rect x="18" y="9" width="4" height="6" rx="1" />
+                </svg>
+              </span>
+              <span class="k">{{ t("gateway.stat_entry") }}</span>
+            </div>
+            <div class="v">{{ gateway_entry }}</div>
+            <div class="f">{{ gateway_entry_note }}</div>
+          </div>
+
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="mint">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h10" />
+                </svg>
+              </span>
+              <span class="k">{{ t("gateway.stat_rules") }}</span>
+            </div>
+            <div class="v">
+              {{ status ? status.rule_count : "—" }}
+            </div>
+            <div class="f">{{ t("gateway.stat_rules_note") }}</div>
+          </div>
+
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="gray">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="14" rx="2" />
+                  <path d="M8 21h8M12 18v3" />
+                </svg>
+              </span>
+              <span class="k">{{ t("gateway.stat_panel") }}</span>
+            </div>
+            <div class="v">{{ t("gateway.panel_online") }}</div>
+            <div class="f">{{ t("gateway.stat_panel_note") }}</div>
+          </div>
+        </div>
+
+        <n-card class="m3-detail-card gw-card">
+          <template #header>
+            <div class="gw-sec-head">
+              <strong>{{ t("gateway.section_services") }}</strong>
+            </div>
+          </template>
+
+          <div class="gw-service-grid">
+            <div class="gw-service">
+              <div class="gw-svc-main">
+                <span class="gw-svc-icon" data-tone="gray">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="14" rx="2" />
+                    <path d="M8 21h8M12 18v3" />
+                  </svg>
+                </span>
+                <div class="gw-svc-text">
+                  <strong>{{ t("gateway.service_panel") }}</strong>
+                  <span>{{ t("gateway.service_panel_sub") }}</span>
+                </div>
+              </div>
+              <span class="gw-chip" data-tone="ok">
+                <i class="gw-chip-dot" />{{ t("common.running") }}
+              </span>
+            </div>
+
+            <div class="gw-service">
+              <div class="gw-svc-main">
+                <span class="gw-svc-icon" :data-tone="gateway_service.tone">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h16M4 12h10M4 17h16" />
+                    <circle cx="18" cy="12" r="2" />
+                  </svg>
+                </span>
+                <div class="gw-svc-text">
+                  <strong>{{ t("gateway.service_gateway") }}</strong>
+                  <span v-if="status">
+                    HTTP {{ status.http_port }} · HTTPS {{ status.https_port }}
+                  </span>
+                  <span v-else>
+                    {{ t("gateway.service_gateway_sub") }}
+                  </span>
+                </div>
+              </div>
+              <span class="gw-chip" :data-tone="gateway_service.tone">
+                <i class="gw-chip-dot" />{{ gateway_service.label }}
+              </span>
+            </div>
+
+            <div class="gw-service">
+              <div class="gw-svc-main">
+                <span class="gw-svc-icon" :data-tone="dns_service.tone">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+                  </svg>
+                </span>
+                <div class="gw-svc-text">
+                  <strong>{{ t("gateway.service_dns") }}</strong>
+                  <span v-if="dns_wiring?.dns_port">
+                    :{{ dns_wiring.dns_port }} · sing-box
+                  </span>
+                  <span v-else>
+                    {{ t("gateway.service_dns_sub") }}
+                  </span>
+                </div>
+              </div>
+              <span class="gw-chip" :data-tone="dns_service.tone">
+                <i class="gw-chip-dot" />{{ dns_service.label }}
+              </span>
+            </div>
+          </div>
+        </n-card>
+
+        <n-card class="m3-detail-card gw-card">
+          <template #header>
+            <div class="gw-sec-head">
+              <strong>{{ t("gateway.section_rules") }}</strong>
+              <span>{{ t("gateway.section_rules_hint") }}</span>
+            </div>
+          </template>
+
+          <div class="gateway-content">
+            <n-grid
+              v-if="rules.length > 0"
+              x-gap="12"
+              y-gap="10"
+              cols="1 600:2 1200:3 1600:3"
+            >
+              <n-grid-item v-for="rule in rules" :key="rule.id">
+                <GatewayRuleCard @refresh="refreshAll" :rule="rule" />
+              </n-grid-item>
+            </n-grid>
+            <n-empty
+              v-else-if="load_error && !loading"
+              :description="t('common.load_error')"
+              style="padding: 32px 0"
+            />
+            <n-empty
+              v-else-if="!loading"
+              :description="t('gateway.rules_empty')"
+              style="padding: 32px 0"
+            />
+          </div>
+        </n-card>
+      </n-flex>
     </n-spin>
 
     <GatewayRuleEditModal
@@ -335,6 +569,7 @@ watch(
 .gw-chip {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   height: 22px;
   padding: 0 9px;
   border-radius: 999px;
@@ -343,6 +578,14 @@ watch(
   line-height: 14px;
   background: var(--hig-subtle);
   color: var(--hig-text2);
+}
+.gw-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+  opacity: 0.85;
 }
 .gw-chip[data-tone="ok"] {
   background: color-mix(in srgb, var(--hig-ok) 14%, var(--hig-card));
@@ -359,8 +602,109 @@ watch(
 .gateway-content {
   min-height: 180px;
 }
+.gw-card {
+  height: auto;
+  flex: 0 0 auto;
+}
+.gw-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gw-sec-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.gw-sec-head span {
+  color: var(--hig-text3);
+  font-size: 12px;
+}
+.gw-service-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.gw-service {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 118px;
+  padding: 16px 18px;
+  border: 1px solid var(--hig-border);
+  border-radius: 10px;
+  background: var(--hig-subtle);
+}
+.gw-svc-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.gw-svc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  flex: 0 0 auto;
+  color: var(--hig-text2);
+  background: var(--hig-card);
+}
+.gw-svc-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gw-svc-icon[data-tone="ok"] {
+  color: var(--hig-ok);
+}
+.gw-svc-icon[data-tone="warn"] {
+  color: var(--hig-warn);
+}
+.gw-svc-icon[data-tone="err"] {
+  color: var(--hig-err);
+}
+.gw-svc-icon[data-tone="prim"] {
+  color: var(--hig-accent);
+}
+.gw-svc-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.gw-svc-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hig-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gw-svc-text span {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--hig-text3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .gateway-content :deep(.n-empty__description) {
   max-width: 520px;
   margin: 0 auto;
+}
+@media (max-width: 1100px) {
+  .gw-service-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
