@@ -3,7 +3,7 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-13 20:00（切换记录：`/switch-log` 只读事件流水落地，按作用域筛选、默认隐藏例行 Flow 发布、20 条/页；真实 255 条事件载入，1440 / 900 / 390 无溢出。另处置 220 软中断风暴：测试 veth 两端同挂 br-lan 形成二层环路，ksoftirqd 两核 80%+，删除 veth 后负载 3.6 → 0.24，服务未重启）
+最后更新：2026-12-13 20:15（对稿状态表纠偏：§1.1 按当前实现重排 28 行，应用接线 / 切换记录从占位改 ✅、NAT 与映射由「待改」改 ✅、补 Flow 详情两行，其余未核页统一标「待对稿」；DNS 与拦截完成首轮实机对稿，三档无溢出，修掉页头重复刷新。飞书镜像同步补表）
 
 历史 2026-12-13 19:35（应用接线：分流与出口的灰色占位落地为独立只读页 `/wiring`，复用真实 `app-wirings` + `scopes` + `apps`，按作用域判定在役；四项统计、接线表与只读技术详情；1440 / 900 / 390 无横向溢出。纯前端热替换，220 未重启）
 
@@ -57,41 +57,47 @@
 
 ## 1.1 对稿顺序（当前有效）
 
-> 口径：一次只改一页，没改好不动下一页。顺序取原型 NAV 的阅读序，唯一例外是把「网络拓扑」提到第 1 页（用户指定先做拓扑）。原型的两条占位入口（应用接线 / 切换记录）不排期，页面实现前两侧都保持灰色不可点。
+> 口径：一次只改一页，没改好不动下一页。顺序取原型 NAV 的阅读序，唯一例外是把「网络拓扑」提到第 1 页（用户指定先做拓扑）。**本表是唯一状态源：每轮收尾先改这里的状态与「最后核对」，再写 §2 / §5 流水；不再另起一张口述清单。**
 >
-> 同步视图（只读镜像，每轮更新状态列并回链）：<https://my.feishu.cn/docx/ZIZrdr11CoeT1nxXC4bcffDnnwc>。本表是唯一事实源，镜像与这里冲突时以本表为准。
+> 状态：✅ 已完成（按当前稿至少 1440 / 900 / 390 核过）· 🚧 进行中（主体已落，仍有明确缺口）· 待对稿（页面可达，未按当前稿逐项核）· 不排期（用户明确不做或未实现占位）。
+>
+> 同步视图（只读镜像，每轮随本表更新）：<https://my.feishu.cn/docx/ZIZrdr11CoeT1nxXC4bcffDnnwc>。镜像与这里冲突时以本表为准。
+>
+> 当前计数（2026-12-13 20:15）：✅ 17 · 🚧 1 · 待对稿 10。
 
-| # | 页面 | 路由名 | 状态 |
-|---|---|---|---|
-| 0 | 全局外壳（侧栏 / 顶栏 / 页头 / 统计卡字阶 / 更新于+刷新） | — | ✅ `08109646` + `9ff0f362` |
-| 1 | 网络拓扑 | `routes.topology` | ✅ 最小闭环（`c8069ade` + 接口设置内联表单 / VLAN 后端）：拓扑只读、应用 TUN 无连接点、接口管理迁入「内外网设置」；PPPoE 仅有创建链路，不实机（会断网） |
-| 2 | 系统概览 | `routes.dashboard` | ✅ 已收口（`098f77b5`）：两栏卡 / CPU / 内存读后端常驻历史 / 服务健康默认折叠异常项；不承担分析职责 |
-| 3 | 监控分析 | `routes.connect-live` | ✅ 已收口（`098f77b5`）：连接 / 网卡 / 源 IP / 目的 IP 四维；目的 IP 维度补 Top 5，概览不再重复 |
-| 4 | DNS 指标 | `routes.dns-metric` | ✅ 已收口（前端热替换，当前 220 无查询数据）：页头只留动作栏一个刷新；原型补 `P.dnsmetric` 四栏网格与单值横条；390 页头不再挤压标题 |
-| 5 | 分流策略 | `routes.flow` | ✅ 已收口（前端热替换，220 无自定义 Flow）：页头 + 四统计 + 默认 Flow / Flow 列表两栏；应用托管行按 `app-wiring.link_id` 只读，编辑 / 删除回应用页；原型 `P.routing` 同步两栏与表格口径 |
-| 6 | 出口与双活 | `routes.egress-scopes` | 🚧 进行中：延迟分位、分流拓扑、接线健康与切换记录已收口；出口池环图与近 24 小时可用性未实现 |
-| 7 | 设备管理 | `routes.mac-binding` | ✅ 已落地（`5660534a`）：新设备清单页 + 四统计；真实 `lan_devices` / `enrolled_devices` / scope 源 CIDR 归属，不套原型示例行 |
-| 8 | DHCP 与地址 | `routes.lan-devices` | ✅ 已落地：接口地址 / DHCP 角色 / 租约池 / 服务状态 + 静态绑定空态；WAN 静态不写客户端，静态绑定 0 不造示例行 |
-| 9 | 路由与转发 | `routes.routes` | ✅ 已落地：接口路由状态六行 + 路由表六行；真实 `routing/status` 6 条（IPv4 4 / IPv6 2），默认出口 `ens18`、`mihomo-tun` 仅 LAN，不套原型 14 / 2 条 / 12 |
-| 10 | IPv6 | `routes.ipv6-pd` | ✅ 已落地：接口 IPv6 状态六行 + 上游 PD / LAN 下发两栏；真实 `runtime-addresses` 逐口拉取，`ens18` 唯一持有全局 v6，`br-lan`/`ens19`/`mihomo-tun`/两条 veth 仅链路本地；PD 未下发、LAN IPv6 未配置，不套原型 `fd00::1/64`、`120s`、映射 2 |
-| 11 | 防火墙 | `routes.firewall` | ✅ 已落地并升级：接口防护范围六行 + WAN 入口黑名单规则表；规则表新增命中次数、最后命中、临时封禁到期，到期条目由控制面 30s 巡检自动移出数据面；eBPF 新增 `firewall_blacklist_hits`，复用 `FirewallAction.mark` 存规则槽位，不改变已 pin 的黑白名单 map 布局；真实 `ens18` WAN 链路防火墙未启用（WAN 防护 0 / 1），黑名单 0 条；LAN / 成员 / 应用 TUN 为不适用，两条 veth 标「测试口」；原型 18 条规则 / 246 拒绝 / 布防 12-09 无数据源不落。管理面白名单归「设备管理」、端口转发源/端口约束归「NAT 与映射」，本页不重复做 |
-| 12 | NAT 与映射 | `routes.nat` | 待改（原 IPv4 / IPv6 静态映射两入口合并，共用一张表） |
-| 13 | DNS 与拦截 | `routes.dns-upstream` | 待改（原「上游 DNS 配置」+「重定向 / 广告拦截」合并） |
-| 16 | DNS 服务商 | `routes.dns-provider-profiles` | 待改 |
-| 17 | DDNS | `routes.ddns` | 待改 |
-| 18 | ACME 账户 | `routes.cert-accounts` | 待改 |
-| 19 | 证书管理 | `routes.certs` | 待改 |
-| 20 | 应用管理 | `routes.apps` | 待改 |
-| 21 | Docker 管理 | `routes.docker` | 待改 |
-| 22 | 服务网关 | `routes.gateway` | 待改 |
-| 23 | GeoIP 数据 | `routes.geo-ip` | 待改 |
-| 24 | GeoSite 数据 | `routes.geo-domain` | 待改 |
-| 25 | 系统设置 | `routes.config` | 待改 |
-| 26 | 关于 | `routes.about` | 待改 |
-| — | 应用接线（占位） | 未绑路由 | 不排期 |
-| — | 切换记录（占位） | 未绑路由 | 不排期 |
+| # | 页面 | 路由名 | 状态 | 最后核对 / 下一动作 |
+|---|---|---|---|---|
+| 0 | 全局外壳（侧栏 / 顶栏 / 页头 / 统计卡字阶 / 更新于+刷新） | — | ✅ 12-12 | `08109646` + `9ff0f362` |
+| 1 | 网络拓扑 | `routes.topology` | ✅ 12-12 | `c8069ade`；拓扑只读、应用 TUN 无连接点、接口管理迁入内外网设置 |
+| 2 | 系统概览 | `routes.dashboard` | ✅ 12-12 | `098f77b5`；两栏卡 / CPU / 内存读后端常驻历史 / 服务健康默认折叠异常项 |
+| 3 | 连接指标（监控分析） | `routes.connect-live` | ✅ 12-12 | `098f77b5`；连接 / 网卡 / 源 IP / 目的 IP 四维，目的 IP 补 Top 5 |
+| 4 | DNS 指标 | `routes.dns-metric` | ✅ 12-12 | 热替换；四栏网格与单值横条，390 页头不再挤压标题 |
+| 5 | 分流策略 | `routes.flow` | ✅ 12-12 | `c3130278`；四统计 + 默认 Flow 窄栏 + Flow 列表，应用托管行只读 |
+| 5.1 | Flow 详情 | `routes.flow-detail` | ✅ 12-13 | 05:30；命中分布 / 规则列表 / 逐入口命中 |
+| 5.2 | 默认 Flow 详情 | `routes.flow-detail`（默认） | ✅ 12-13 | 09:05；只读兜底 Flow 详情 |
+| 6 | 出口与双活 | `routes.egress-scopes` | 🚧 12-13 | 延迟分位 / 分流拓扑 / 接线健康 / 切换记录已收口；近 24 小时可用性未做，出口池环图按用户决定不做 |
+| 7 | 设备管理 | `routes.mac-binding` | ✅ 12-13 | `5660534a`；设备清单 + 四统计 + 管理白名单，真实 `lan_devices` / scope 源 CIDR |
+| 8 | DHCP 与地址 | `routes.lan-devices` | ✅ 12-13 | 接口地址 / DHCP 角色 / 租约池 / 服务状态 + 静态绑定空态 |
+| 9 | 路由与转发 | `routes.routes` | ✅ 12-13 | 接口路由状态六行 + 路由表六行，真实 `routing/status` |
+| 10 | IPv6 | `routes.ipv6-pd` | ✅ 12-13 | 接口 IPv6 六行 + 上游 PD / LAN 下发；真实 `runtime-addresses` |
+| 11 | 防火墙 | `routes.firewall` | ✅ 12-13 | 接口防护六行 + 黑名单规则表；命中 / 到期 / 临时封禁已运营化 |
+| 12 | NAT 与映射 | `routes.nat-v4` | ✅ 12-13 | IPv4 来源 CIDR 已落地；v4 / v6 同页切换，端口约束不混进黑名单 |
+| 13 | DNS 与拦截 | `routes.dns-upstream` | ✅ 12-13 | 1440 / 900 / 390 核过；按实际保留上游 / 重定向两个视图，不合并原型表单；修掉页头重复刷新 |
+| 16 | DNS 服务商 | `routes.dns-provider-profiles` | 待对稿 | 实机表格式凭据管理；核四统计与凭据不回显明文的约束 |
+| 17 | DDNS | `routes.ddns` | 待对稿 | 核记录表、检查间隔与失败口径，不造示例域名 |
+| 18 | ACME 账户 | `routes.cert-accounts` | 待对稿 | 核账户表与目录地址，密钥类型按实机能力显示 |
+| 19 | 证书管理 | `routes.certs` | 待对稿 | 签发 / 到期真值已接；按当前稿核剩余天数与续期状态 |
+| 20 | 应用管理 | `routes.apps` | 待对稿 | 详情两栏已拆；核应用卡、只读接线与自定义应用入口 |
+| 21 | Docker 管理 | `routes.docker` | 待对稿 | 实机为状态卡 + 容器表；原型四指标按实际取舍，不硬套 |
+| 22 | 服务网关 | `routes.gateway` | 待对稿 | 核服务卡、入口端口与请求统计的真实数据源 |
+| 23 | GeoIP 数据 | `routes.geo-ip` | 待对稿 | 核版本 / 条目 / 体积与查询归属，左列表右详情 |
+| 24 | GeoSite 数据 | `routes.geo-domain` | 待对稿 | 与 GeoIP 同构；核分类条目与规则细节 |
+| 25 | 系统设置 | `routes.config` | 待对稿 | 按实机能力核外观 / 访问 / 数据 / 网络四组，不编数值 |
+| 26 | 关于 | `routes.about` | 待对稿 | 核版本 / 运行时 / 许可与贡献者信息 |
+| — | 应用接线 | `routes.wiring` | ✅ 12-13 | 只读页；真实 `app-wirings` + `scopes`，1440 / 900 / 390 核过 |
+| — | 切换记录 | `routes.failover-events` | ✅ 12-13 | 只读页；真实 255 条事件，默认隐藏例行 Flow 发布，详情含 `detail_json` |
 
-变更记录 2026-12-11 23:40：原表把「网络其余」折叠成一段，现按原型 NAV 逐页展开成 7–24；占位两条单列；系统设置 / 关于从"工具页"提到 25、26 位（原先没进顺序）。
+变更记录 2026-12-13 20:15：应用接线 / 切换记录从「占位·不排期」改为独立页并置 ✅；NAT 与映射由 12-11 的「待改」改 ✅；补 Flow 详情 / 默认 Flow 详情两行；DNS 与拦截完成实机首轮对稿并置 ✅；其余未核页统一由「待改」改「待对稿」，不再沿用 12-11 的旧结论。
 
 ## 2. 已完成（按轮次，只记结论）
 
@@ -195,6 +201,8 @@
 - 现役（2026-12-10 07:00 核对）：`086d229af`（63,455,872 B，`sha256=dcb2a2096b11…`，`/api/version git=086d229af version=0.29.3`，进程 `started_at` = 2026-12-10T06:58:06+0800）；本轮中间两版依次替换（`c240f3568` 63,454,528 B `e1331294…` ← `322f2e9c8` 63,449,408 B `e06ba843…`）；前端静态页本轮**热替换**到 `12768a1cab1ba1b8…`（`index.html` 850 B、引用 `assets/index-Cb8OuqBG.js` 3,641,758 B + `assets/index-D92NQLY3.css` 165,270 B + 3 份 woff2），8 个引用逐个 200、上一版 `index-6gA8_Gj8.js` / `index-BkBgrgo7.css` 两份孤儿已具名删除；`ServeDir` 每请求读盘，所以换静态页**不需要重启**——进程 `started_at` 仍 1796857086（06:58 那次启动），LAN 全程没断。回滚点 `bak-deploy-unknown-20261210-005737`（同版）+ `bak-deploy-286c1346f-20261210-002948` + `bak-deploy-302d6e508-20261209-212011`（异版 `4a53ef5b6`），轮转留 3 份。v6 现役口径：`2408:8256:1475:5ee4::220/64` + `default via fe80::be24:11ff:fef3:e5b0`（面板 `v4` 配置驱动，start 时自动重装）；v6 四张表基线 `rt6_slot_map` 16 条 / `rt6_lan_map` 1 条 / `rt6_lan_scope_map` 0 条 / `rt4_lan_scope_map` 0 条（无测试 scope 时），`rt6_lan_scope_map` map id 16016 且 `tc_route6_lan_ingress` 的 `map_ids` 含 16016；`systemctl is-active landscape` = active。
 
 ## 5. 最近流水（按时间从新到旧；更早的看 §2 与台账）
+- 2026-12-13 20:15 DNS 与拦截首轮实机对稿：`/dns/upstream` 与 `/dns/redirect` 两视图同页切换，真实数据为上游 1（AliDNS DoH，2 个 IP，IP 校验 0，源地址绑定 1）与重定向 0；1440 / 900 / 390 均 `overflow=false`、`pageerror=[]`，390 统计卡两列、上游卡单列。按实际保留两视图，不合并原型的「上游表单 + 拦截表」；原型的 fake-ip / 拦截命中无数据源，不造。修掉页头重复刷新：`PageFresh` 只留「更新于」，页头动作栏保留唯一刷新；本地刷新成功后回写 `fetch_interval.last_update`，时间戳不再停在全局轮询值。构建 `index-DCg6HOi2.js` / `index-CQsHIRSY.css`，`npm test` 18 文件 / 112 项全过；220 纯前端热替换，引用缺失 0 / 孤儿 0，`started_at=1797159090` 未变。
+- 2026-12-13 20:20 对稿状态表纠偏并盘点剩余页：§1.1 从 12-11 的旧结论重排为 28 行（0 + 1–13 + 5.1/5.2 + 16–26 + 两条已落地页），应用接线 / 切换记录由「占位·不排期」改 ✅，NAT 与映射由「待改」改 ✅，DNS 与拦截实机首轮对稿后改 ✅，补 Flow 详情 / 默认 Flow 详情，其余未核页统一改「待对稿」并写明下一动作。盘点结论：侧栏已无灰色占位；剩余 10 页全部可达但只有旧版实现，尚未按当前稿逐项核 1440 / 900 / 390；出口与双活仅剩「近 24 小时可用性」一个真实缺口（出口池环图按用户决定不做）。拓扑组件已统一：系统概览与出口与双活共用 `components/overview/ScopeTopology.vue`，网络拓扑页仍用既有 `topology` 组件族，不强行合并（对象与交互不同）。另抽检 7 个未对稿页（Docker / 证书账户 / 证书订单 / DDNS / DNS 服务商 / NAT v4 / NAT v6）仍有「PageFresh 自带刷新 + 页头动作栏刷新」双按钮，随各页对稿逐页收口，不在本轮批量改动。
 - 2026-12-13 19:05 防火墙升级第 2 / 4 条落地（管理面白名单 + 防锁死）：新建 `landscape-webserver/src/system/management_access.rs`，配置 `{enabled, ipv4_cidrs, ipv6_cidrs}` 持久化到 `<home_path>/management_access.json`，文件缺失或损坏降级为 disabled；CIDR 校验把裸 IPv4/IPv6 补成 /32、/128，非法输入返回中文错误。nft 表 `inet ostium_mgmt`：base chain `input` priority -10 policy accept，先放行 established/related 与 `lo`，再对 `tcp dport {22,6443}` 按 `mgmt4` / `mgmt6` interval 集合放行，最后 drop 管理端口；**只拒绝 22/6443，不做全量 INPUT 默认拒绝**，DNS/DHCP/转发等入站不受影响。API `GET/PUT /api/v1/system/config/management_access`（`system` 前缀由 `build_system_openapi_router` 挂载），GET 回带 `current_source`；PUT 先 normalize、再防锁死（enabled 且来源非 loopback 时必须命中新白名单，否则 409 `management_access.would_lock_out`）、再 apply、最后原子写文件，写失败用旧配置回滚 apply。启动 `run_system` 里 `system::management_access::init()` 失败只 warn，不阻塞面板。错误码新增 `ManagementAccessValidation`（400）/`ManagementAccessConflict`（409）/`ManagementAccessApply`（500）。前端 `DeviceManagement.vue` 设备清单卡后新增「管理访问白名单」卡（启用开关、每行一个 CIDR、当前来源提示、保存与结果提示），新增 `src/api/management_access.ts` 与中英 9 个文案 key。实机验收先抓到三个真 bug：前端 API 少了 `/system` 前缀导致 404；面板监听是双栈，IPv4 客户端来源以 `::ffff:10.0.0.x` 出现，`is_loopback()` 与 IPv4 CIDR 匹配都失效，启用会被 409 误挡；前端客户端又多做了一层 `data.data` 解包，卡片拿不到 `config` 直接报错。已加 `effective_source()` 先解 IPv4-mapped 地址、改回单层解包，并补 mapped 单测。已在 220 用临时表 `ostium_mgmt_test` 跑 `nft --check` 与 `nft -f`，规则顺序与集合元素正确，验完删除临时表无残留。实机验收：启用 `10.0.0.0/24` 后 `nft list table inet ostium_mgmt` 显示 `mgmt4 = { 10.0.0.0/24 }` 与五条规则顺序正确，面板 6443 仍 200；从本机非回环地址 `10.0.0.220` 发 `PUT` 改成 `192.168.99.0/24` 返回 409 `management_access.would_lock_out`，回读配置仍是 `10.0.0.0/24`，说明防锁死按真实来源生效；验收后关闭白名单，表已删除、`landscape` 仍 active。1440 / 900 / 390 三档无横向溢出，白名单卡在 1440 为全宽、390 单列。验证：`vue-tsc`、Prettier、`npm run build`（最终 `index-CGkymmus.js` 3,831.39 kB / `index-BaevdyxW.css` 244.76 kB）、官方 `release_220.sh` 14 项门禁全绿，产物 63,875,904 B、`sha256=57a41006…`，`/api/version.git=679a8410c`，回滚点 `bak-deploy-679a8410c-20261213-185046`。边界：白名单只管管理端口，不含 LAN 入站全量拒绝；未做 IPv6 静态映射来源约束；OpenAPI 类型未重生成。
 - 2026-12-13 16:37 NAT 静态映射来源约束落地（防火墙升级第 3 条）：`StaticNatMappingV4Config` 新增可空 `source_cidr`，空 = 任意来源，支持 `a.b.c.d/nn`（无掩码按 /32，前缀 >32 拒绝）；DB 迁移 `m20261213_010000_static_nat_v4_source_cidr` 加可空列，运行时解析成 `(Ipv4Addr,u8)`。eBPF 新增 `nat4_static_acl` HASH（key `(proto<<16)|wan_port`，value `{network,mask}`），TC 与 XDP 在 WAN 入口、端口合法后、NAPT 查表前校验来源，ICMP error 与非首片跳过；启动/规则变更按 protocol+port 灌 map，无条目即放行任意来源。220 实测创建 `SRC-ACL-VERIFY`（18080→18080，TCP，`203.0.113.0/24`）：API 回读一致，`bpftool map dump name nat4_static_acl` 得 key `411296`（6<<16|18080）、network `0xCB007100`、mask `0xFFFFFF00`，控制面→数据面注入正确；验完已 DELETE，220 恢复 3 条映射、map 回空。前端表加「来源限制」列（空值显示「任意来源」），编辑弹窗加「来源 CIDR 限制」并做前端格式校验；1440/900/390 三档无页面横向溢出，1440 表头八列全显、`203.0.113.0/24` 不再被操作列遮住。验证：`cargo check`、`cargo test -p landscape-common static_nat` 19 项、clippy、`vue-tsc`、`npm run build` 全过；官方产物 `sha256=55c5c2cc…`，`/api/version.git=078de0178`；静态页热替换 `index-BZgkZnta.js` / `index-CZH3YFB1.css`。边界：本轮只覆盖 IPv4 静态映射与单个来源 CIDR；IPv6 静态映射、来源多值、OpenAPI 类型重生成留待后续。
 - 2026-12-13 15:07 官方产物上机：`scripts/release_220.sh` 在 `~/landscape-build` 完成优化版构建，`output/landscape-webserver-x86_64` 63,764,192 B、`sha256=d15d841cf1b0a5aa…`，`deploy_220.sh` 上传后远端 sha 一致并重启；`started_at=1797145630`，黑名单仍 0 条。`/api/version.git=unknown`：副本是增量构建，带 `LANDSCAPE_GIT_SHA` 的 crate 未重编，二进制未嵌提交号，本轮以 sha256 认定产物身份；若要求 git 字段可 clean 后重编（约 16 分钟）。前端静态页 `index.html` sha `429a81ed85a833f4…` 与本地一致。

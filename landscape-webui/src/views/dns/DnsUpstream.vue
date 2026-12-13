@@ -4,15 +4,18 @@ import PageSubnav from "@/components/layout/PageSubnav.vue";
 import type { DnsUpstreamConfig } from "@landscape-router/types/api/schemas";
 import { computed, ref, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
+import { useFetchIntervalStore } from "@/stores/fetch_interval";
 
 const redirect_rules = ref<DnsUpstreamConfig[]>([]);
 const { t } = useI18n();
+const fetchIntervalStore = useFetchIntervalStore();
 const loading = ref(true);
 
 async function refresh_rules() {
   loading.value = true;
   try {
     redirect_rules.value = await get_dns_upstreams();
+    fetchIntervalStore.last_update = Date.now();
   } catch {
     redirect_rules.value = [];
   } finally {
@@ -41,7 +44,7 @@ const show_edit_modal = ref(false);
         <div class="pg-title">{{ t("dns.upstream_page_title") }}</div>
         <div class="pg-lede">{{ t("dns.upstream_page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh hide-action />
       <span class="pg-sp" />
       <div class="pg-actions">
         <n-button :loading="loading" @click="refresh_rules">{{
