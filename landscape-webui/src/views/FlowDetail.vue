@@ -658,19 +658,19 @@ function openEdit() {
 .hit-bar__count {
   font-family: "Fira Code", monospace;
   font-size: 12px;
-  color: var(--hig-text1);
+  color: var(--hig-text);
 }
 .hit-bar__track {
   height: 6px;
   border-radius: 999px;
-  background: var(--hig-fill);
+  background: var(--hig-subtle);
   overflow: hidden;
 }
 .hit-bar__fill {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--hig-primary);
+  background: var(--hig-accent);
 }
 .hit-bars__empty {
   font-size: 12px;
@@ -680,12 +680,12 @@ function openEdit() {
 .hit-map__empty {
   padding: 18px 16px;
   border-radius: 12px;
-  background: var(--hig-fill);
+  background: var(--hig-subtle);
 }
 .hit-map__empty-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--hig-text1);
+  color: var(--hig-text);
 }
 .hit-map__empty-desc {
   margin-top: 6px;
@@ -712,7 +712,7 @@ function openEdit() {
 }
 .rule-table td {
   padding: 11px 10px;
-  color: var(--hig-text1);
+  color: var(--hig-text);
   border-bottom: 1px solid var(--hig-separator);
   vertical-align: middle;
 }
@@ -747,7 +747,7 @@ function openEdit() {
   min-width: 56px;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--hig-fill);
+  background: var(--hig-subtle);
   font-family: "Fira Code", monospace;
   font-size: 11px;
   color: var(--hig-text2);
