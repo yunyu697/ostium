@@ -1,4 +1,8 @@
 export default {
+  page_title: "Geo 数据",
+  page_lede: "IP 归属库与分类域名库，分流规则按它匹配。",
+  view_ip: "IP 库",
+  view_site: "域名库",
   common: {
     search_key: "输入来源或关键词",
     refine_search: "最多显示 {count} 项，可继续输入以缩小范围",

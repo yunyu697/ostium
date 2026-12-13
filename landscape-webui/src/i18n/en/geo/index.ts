@@ -1,4 +1,9 @@
 export default {
+  page_title: "Geo Data",
+  page_lede:
+    "IP ownership and categorized domain databases that routing policies match against.",
+  view_ip: "IP library",
+  view_site: "Domain library",
   common: {
     search_key: "Search by source or key",
     refine_search:

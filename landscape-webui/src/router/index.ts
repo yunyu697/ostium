@@ -147,6 +147,9 @@ const inner_zone: Array<RouteRecordRaw> = [
     name: "routes.geo-domain",
     component: GeoDatabase,
     props: { kind: "site" },
+    // GeoIP / GeoSite 合并为一页「Geo 数据」，页内用 PageSubnav 切两库；
+    // 旧路由保留以兼容既有链接，侧栏与面包屑统一归到 geo-ip 入口。
+    meta: { activeMenu: "routes.geo-ip" },
   },
   {
     path: "/geo/ip",

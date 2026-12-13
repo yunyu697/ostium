@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageFresh from "@/components/layout/PageFresh.vue";
+import PageSubnav from "@/components/layout/PageSubnav.vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { geoDatabases, type GeoKind } from "@/api/geo";
@@ -86,8 +87,8 @@ const stats = computed(() => ({
   <div class="pg-page geo-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t(`geo.geo_${kind}.page_title`) }}</div>
-        <div class="pg-lede">{{ t(`geo.geo_${kind}.page_lede`) }}</div>
+        <div class="pg-title">{{ t("geo.page_title") }}</div>
+        <div class="pg-lede">{{ t("geo.page_lede") }}</div>
       </div>
       <PageFresh />
       <span class="pg-sp" />
@@ -116,6 +117,13 @@ const stats = computed(() => ({
         </n-popconfirm>
       </div>
     </div>
+
+    <PageSubnav
+      :items="[
+        { label: t('geo.view_ip'), name: 'routes.geo-ip' },
+        { label: t('geo.view_site'), name: 'routes.geo-domain' },
+      ]"
+    />
 
     <div class="pg-stats">
       <div class="pg-stat">

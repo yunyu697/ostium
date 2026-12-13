@@ -99,7 +99,6 @@ export const navigation: NavigationItem[] = [
       { name: "routes.docker", iconRole: "docker" },
       { name: "routes.gateway", iconRole: "gateway" },
       { name: "routes.geo-ip", iconRole: "layers" },
-      { name: "routes.geo-domain", iconRole: "dns" },
     ],
   },
   {

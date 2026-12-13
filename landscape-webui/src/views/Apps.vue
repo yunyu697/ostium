@@ -15,6 +15,7 @@ import {
 import { orderApps } from "@/lib/apps/order";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
+import AppMark from "@/components/apps/AppMark.vue";
 import { catSummary, catProbe } from "@/data/catalog-i18n";
 import { APP_ROUTE } from "@/router/navigation";
 
@@ -88,7 +89,6 @@ function phaseOf(app: AppSummary): Phase {
 }
 const phaseLabel = (p: Phase) => t(`apps.state_${p}`);
 const phaseClass = (p: Phase) => `is-${p}`;
-const initialOf = (name: string) => name.trim().charAt(0).toUpperCase();
 
 async function reload() {
   loading.value = true;
@@ -232,7 +232,7 @@ onMounted(reload);
       <n-grid-item v-for="app in ordered" :key="app.kind" style="display: flex">
         <div class="app-card">
           <div class="app-head">
-            <span class="app-avatar">{{ initialOf(app.name) }}</span>
+            <span class="app-avatar"><AppMark :kind="app.kind" /></span>
             <div class="app-title">
               <strong>{{ app.name }}</strong>
               <span>{{ t("apps.title") }}</span>
