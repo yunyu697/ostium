@@ -42,6 +42,7 @@ import netsetUi from "./netset/index";
 import notFoundUi from "./not_found/index";
 import unavailableUi from "./unavailable/index";
 import pppoeUi from "./pppoe/index";
+import ipv6StatusUi from "./ipv6_status/index";
 import routingForwardUi from "./routing_forward/index";
 import routeStatusUi from "./route_status/index";
 import sysinfoUi from "./sysinfo/index";
@@ -83,6 +84,7 @@ export default {
   not_found: notFoundUi,
   unavailable: unavailableUi,
   pppoe: pppoeUi,
+  ipv6_status: ipv6StatusUi,
   routing_forward: routingForwardUi,
   route_status: routeStatusUi,
   sysinfo: sysinfoUi,
