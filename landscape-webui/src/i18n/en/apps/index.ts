@@ -1,5 +1,7 @@
 export default {
-  title: "Apps",
+  page_title: "Apps",
+  page_subtitle: "App exits you can connect, plus custom apps.",
+  title: "App",
   subtitle:
     "A single place for common network apps. They are off by default so they do not compete with routing, DNS, or port allocation.",
   runtime_note:

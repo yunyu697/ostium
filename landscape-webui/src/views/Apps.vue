@@ -73,12 +73,6 @@ const open = ref(false);
 const current = ref<AppKind>("mihomo");
 const pending = ref<Record<string, boolean>>({});
 
-const accents: Record<string, { initial: string; color: string }> = {
-  mihomo: { initial: "M", color: "#316483" },
-  "sing-box": { initial: "S", color: "#386A20" },
-  tailscale: { initial: "T", color: "#0061A4" },
-};
-
 /**
  * 五态。运行态压过一切；再看装没装、启用没。
  * 判定只认二进制：装过才有「已启用 / 已停用」；没装时按有没有配置文件分成两种——
@@ -94,6 +88,7 @@ function phaseOf(app: AppSummary): Phase {
 }
 const phaseLabel = (p: Phase) => t(`apps.state_${p}`);
 const phaseClass = (p: Phase) => `is-${p}`;
+const initialOf = (name: string) => name.trim().charAt(0).toUpperCase();
 
 async function reload() {
   loading.value = true;
@@ -214,8 +209,8 @@ onMounted(reload);
   <n-flex vertical class="apps-page">
     <div class="apps-hero">
       <div class="apps-intro">
-        <h2>{{ t("apps.title") }}</h2>
-        <p>{{ t("apps.subtitle") }}</p>
+        <h1>{{ t("apps.page_title") }}</h1>
+        <p>{{ t("apps.page_subtitle") }}</p>
       </div>
       <div class="apps-summary">
         <div class="apps-metric">
@@ -226,58 +221,44 @@ onMounted(reload);
           <span>{{ t("apps.running") }}</span>
           <strong>{{ apps.filter((a) => a.running).length }}</strong>
         </div>
-        <div class="apps-metric apps-metric--wide">
+        <div class="apps-metric">
           <span>{{ t("apps.default_policy") }}</span>
           <strong>{{ t("apps.all_disabled") }}</strong>
         </div>
       </div>
     </div>
 
-    <n-grid x-gap="12" y-gap="12" cols="1 700:2 1200:3">
+    <n-grid x-gap="12" y-gap="12" cols="1 1100:2">
       <n-grid-item v-for="app in ordered" :key="app.kind" style="display: flex">
-        <n-card
-          class="m3-detail-card app-card"
-          content-style="display: flex; flex-direction: column; gap: 14px; flex: 1;"
-        >
-          <template #header>
-            <n-flex align="center" :size="12">
-              <n-avatar
-                round
-                :size="38"
-                :color="accents[app.kind]?.color"
-                class="app-avatar"
-              >
-                {{ accents[app.kind]?.initial }}
-              </n-avatar>
-              <div class="app-title">
-                <strong>{{ app.name }}</strong>
-                <span>{{ t("apps.title") }}</span>
-              </div>
-            </n-flex>
-          </template>
-          <template #header-extra>
-            <!-- 状态自己是一块色，不靠描边小标签 -->
+        <div class="app-card">
+          <div class="app-head">
+            <span class="app-avatar">{{ initialOf(app.name) }}</span>
+            <div class="app-title">
+              <strong>{{ app.name }}</strong>
+              <span>{{ t("apps.title") }}</span>
+            </div>
+            <span class="app-spacer" />
             <span class="app-state-chip" :class="phaseClass(phaseOf(app))">
               {{ phaseLabel(phaseOf(app)) }}
             </span>
-          </template>
+          </div>
 
           <p class="app-description">{{ catSummary(app.kind, app.summary) }}</p>
 
           <div class="app-meta">
-            <span class="app-meta-label">{{ t("apps.version") }}</span>
-            <span class="app-meta-value" :title="app.version ?? ''">
+            <span>{{ t("apps.version") }}</span>
+            <b :title="app.version ?? ''">
               {{
                 app.version ? shortVersion(app.version) : t("apps.default_off")
               }}
-            </span>
+            </b>
           </div>
 
-          <n-flex :size="6" class="app-probes" v-if="app.probes?.length">
+          <div class="app-tags" v-if="app.probes?.length">
             <span v-for="p in app.probes" :key="p.key" class="app-chip">{{
               catProbe(app.kind, p.key, p.label)
             }}</span>
-          </n-flex>
+          </div>
 
           <div class="app-foot">
             <n-button
@@ -304,7 +285,8 @@ onMounted(reload);
             <n-button
               v-else
               size="small"
-              class="app-btn app-btn--quiet"
+              class="app-btn"
+              type="primary"
               :loading="pending[app.kind]"
               @click="askDisable(app)"
             >
@@ -343,7 +325,7 @@ onMounted(reload);
               {{ t("apps.act_uninstall") }}
             </n-button>
           </div>
-        </n-card>
+        </div>
       </n-grid-item>
     </n-grid>
 
@@ -482,96 +464,126 @@ onMounted(reload);
 }
 .apps-hero {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: 12px;
   flex-wrap: wrap;
 }
-.apps-intro {
-  max-width: 720px;
-}
-.apps-intro h2 {
-  margin: 0 0 6px;
-  font-size: var(--hig-ts-17);
-  line-height: 22px;
-  font-weight: 600;
+.apps-intro h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: var(--m3-on-surface);
 }
 .apps-intro p {
-  margin: 0;
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--m3-on-surface-variant);
-  line-height: 1.6;
 }
 .apps-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(92px, auto)) minmax(150px, auto);
-  gap: 8px;
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
 }
 .apps-metric {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: var(--m3-surface-container);
+  gap: 3px;
+  text-align: right;
 }
 .apps-metric span {
   color: var(--m3-on-surface-variant);
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.3;
 }
 .apps-metric strong {
-  font-size: 20px;
-  font-weight: 500;
-}
-.apps-metric--wide strong {
-  font-size: 14px;
-  line-height: 1.5;
+  color: var(--m3-on-surface);
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .app-card {
-  min-height: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  padding: 16px 18px;
+  border: 1px solid var(--m3-outline-divider);
+  border-radius: 14px;
+  background: var(--m3-surface);
+}
+.app-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
 .app-avatar {
-  font-size: 18px;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--m3-primary-container);
+  color: var(--m3-primary);
+  font-size: 14px;
   font-weight: 600;
 }
 .app-title {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 .app-title strong {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.3;
+  color: var(--m3-on-surface);
 }
 .app-title span {
   color: var(--m3-on-surface-variant);
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+.app-spacer {
+  flex: 1;
 }
 .app-description {
   margin: 0;
-  min-height: 48px;
   color: var(--m3-on-surface-variant);
+  font-size: 12.5px;
   line-height: 1.6;
 }
 /* 状态容器：颜色只说明状态，不加描边、不做小圆点 */
 .app-state-chip {
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1.2;
-  background: var(--m3-surface-high);
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--m3-surface-container);
   color: var(--m3-on-surface-variant);
 }
 .app-state-chip.is-running {
   background: color-mix(
     in srgb,
-    var(--m3-success, #2f9e44) 16%,
-    var(--m3-surface-lowest)
+    var(--m3-success, #2f9e44) 14%,
+    var(--m3-surface)
   );
-  color: color-mix(in srgb, var(--m3-success, #2f9e44) 72%, #000);
+  color: color-mix(in srgb, var(--m3-success, #2f9e44) 74%, #000);
 }
 .app-state-chip.is-enabled {
-  background: color-mix(in srgb, #b26a00 16%, var(--m3-surface-lowest));
+  background: color-mix(in srgb, #b26a00 14%, var(--m3-surface));
   color: #7a4a00;
 }
 .app-state-chip.is-stopped {
@@ -590,37 +602,45 @@ onMounted(reload);
 .app-meta {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-}
-.app-meta-label {
-  color: var(--m3-on-surface-variant);
+  gap: 6px;
   font-size: 12px;
+  line-height: 1.5;
+  color: var(--m3-on-surface-variant);
 }
-.app-meta-value {
-  font-size: 13px;
+.app-meta b {
+  font-weight: 500;
+  color: var(--m3-on-surface-variant);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.app-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .app-chip {
-  padding: 4px 11px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
   background: var(--m3-surface-container);
   color: var(--m3-on-surface-variant);
-  font-size: 12px;
-  line-height: 1.2;
-}
-.app-probes {
-  flex-wrap: wrap;
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
 }
 .app-foot {
-  margin-top: auto;
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 2px;
 }
 .app-btn {
-  border-radius: 12px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 12px;
 }
 /* 停用是收缩动作，不用主色抢眼；卸载只是文字，靠红色说明后果 */
 .app-btn--quiet {
@@ -700,11 +720,12 @@ onMounted(reload);
     padding: 16px;
   }
   .apps-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
+    justify-content: space-between;
+    gap: 12px;
   }
-  .apps-metric--wide {
-    grid-column: 1 / -1;
+  .apps-metric {
+    text-align: left;
   }
 }
 </style>

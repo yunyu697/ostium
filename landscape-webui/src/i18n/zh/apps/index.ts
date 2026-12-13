@@ -1,4 +1,6 @@
 export default {
+  page_title: "应用管理",
+  page_subtitle: "可接入的应用出口与自定义应用。",
   title: "应用",
   subtitle:
     "常用网络应用统一放在这里，按需启用，默认关闭，避免与路由、DNS 和端口配置冲突。",
