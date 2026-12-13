@@ -2,6 +2,7 @@ import common from "./common";
 import routes from "./routes";
 
 import aboutUi from "./about/index";
+import appWiringUi from "./app_wiring/index";
 import appsUi from "./apps/index";
 import certUi from "./cert/index";
 import certErr from "./cert/error";
@@ -60,6 +61,7 @@ export default {
   common,
   routes,
   about: aboutUi,
+  app_wiring: appWiringUi,
   apps: appsUi,
   cert: certUi,
   ddns: ddnsUi,
