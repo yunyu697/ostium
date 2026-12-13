@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 import { get_current_ip_prefix_info } from "@/api/services/ipv6pd";
 import {
   cancel_ddns_job_sync,
@@ -29,6 +29,7 @@ import {
   NInput,
   NPopconfirm,
   NTag,
+  NTooltip,
   useMessage,
   type DataTableColumns,
 } from "naive-ui";
@@ -59,6 +60,15 @@ type SourceInputItem =
       wan_pd_link_id: string;
       family: "ipv6";
     };
+type RecordFamily = "ipv4" | "ipv6";
+type RecordRow = {
+  key: string;
+  job: DdnsJob;
+  record: DdnsRecordConfig;
+  family: RecordFamily;
+  domain: string;
+  runtime?: DdnsFamilyRuntime;
+};
 const loading = ref(true);
 const load_error = ref(false);
 const showModal = ref(false);
@@ -328,12 +338,6 @@ function statusType(status?: string) {
   }
 }
 
-function recordsSummary(job: DdnsJob) {
-  return (job.records ?? [])
-    .map((record) => frontEndStore.MASK_INFO(record.name))
-    .join(", ");
-}
-
 function getJobRuntime(job: DdnsJob) {
   return job.id ? runtimeMap.value.get(job.id) : undefined;
 }
@@ -371,28 +375,127 @@ function statusLabel(status?: string | null) {
   return t(`ddns.status_${status ?? "idle"}`);
 }
 
+function recordDomain(job: DdnsJob, record: DdnsRecordConfig) {
+  const name = normalizeRecordInput(record.name);
+  if (name === "@") return job.zone_name;
+  if (name === "*") return `*.${job.zone_name}`;
+  return `${name}.${job.zone_name}`;
+}
+
+function jobFamilies(job: DdnsJob): RecordFamily[] {
+  const families = new Set<RecordFamily>();
+  for (const source of job.sources ?? []) {
+    if (source.family === "ipv4" || source.family === "ipv6") {
+      families.add(source.family);
+    }
+  }
+  return families.size > 0 ? [...families] : ["ipv6"];
+}
+
+function recordRuntime(job: DdnsJob, recordName: string, family: RecordFamily) {
+  return getJobRuntime(job)?.records?.find(
+    (item) => item.name === recordName,
+  )?.[family];
+}
+
+const recordRows = computed<RecordRow[]>(() => {
+  const rows: RecordRow[] = [];
+  for (const job of items.value) {
+    const records =
+      job.records ??
+      getJobRuntime(job)?.records?.map((record) => ({
+        name: record.name,
+        enable: true,
+      })) ??
+      [];
+    const families = jobFamilies(job);
+    for (const record of records) {
+      if (record.enable === false) continue;
+      for (const family of families) {
+        rows.push({
+          key: `${job.id ?? job.name}:${record.name}:${family}`,
+          job,
+          record,
+          family,
+          domain: recordDomain(job, record),
+          runtime: recordRuntime(job, record.name, family),
+        });
+      }
+    }
+  }
+  return rows;
+});
+
 const query = ref("");
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
-  if (!q) {
-    return items.value;
-  }
-  return items.value.filter((job) =>
-    [job.name, job.zone_name]
-      .filter((part) => part !== undefined && part !== null)
+  if (!q) return recordRows.value;
+  return recordRows.value.filter((row) =>
+    [
+      row.domain,
+      row.job.name,
+      row.job.zone_name,
+      providerName(row.job.provider_profile_id),
+    ]
       .join(" ")
       .toLowerCase()
       .includes(q),
   );
 });
 
+function rowStatus(row: RecordRow) {
+  if (row.job.enable === false) {
+    return {
+      label: t("ddns.record_status_disabled"),
+      type: "default" as const,
+    };
+  }
+  const runtime = row.runtime;
+  if (!runtime) {
+    return { label: t("ddns.record_status_pending"), type: "default" as const };
+  }
+  if (runtime.status === "syncing" || runtime.reason === "publishing") {
+    return { label: t("ddns.record_status_syncing"), type: "warning" as const };
+  }
+  if (runtime.status === "error") {
+    return { label: t("ddns.record_status_error"), type: "error" as const };
+  }
+  if (runtime.reason === "published" || runtime.reason === "up_to_date") {
+    return { label: t("ddns.record_status_updated"), type: "success" as const };
+  }
+  if (
+    runtime.reason === "waiting_wan_ip" ||
+    runtime.reason === "waiting_lan_device_ip" ||
+    runtime.reason === "waiting_wan_pd_prefix"
+  ) {
+    return { label: t("ddns.record_status_waiting"), type: "warning" as const };
+  }
+  return { label: t("ddns.record_status_pending"), type: "default" as const };
+}
+
+function rowLastSync(row: RecordRow) {
+  return row.runtime?.last_sync_at ?? getJobRuntime(row.job)?.last_update_at;
+}
+
+function formatShortTimestamp(ts?: number | null) {
+  if (!ts) return "—";
+  const date = new Date(ts);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 const stats = computed(() => {
-  const list = items.value;
+  const rows = recordRows.value;
+  const latest = rows.reduce(
+    (max, row) => Math.max(max, rowLastSync(row) ?? 0),
+    0,
+  );
   return {
-    total: list.length,
-    enabled: list.filter((job) => job.enable !== false).length,
-    syncing: list.filter((job) => aggregateStatus(job) === "syncing").length,
-    error: list.filter((job) => aggregateStatus(job) === "error").length,
+    records: rows.length,
+    zones: new Set(rows.map((row) => row.job.zone_name)).size,
+    interval: 60,
+    lastUpdate: latest || null,
+    error: rows.filter((row) => rowStatus(row).type === "error").length,
   };
 });
 
@@ -619,129 +722,98 @@ async function cancelSync(id: string) {
   }
 }
 
-function phase_label(task: DdnsTaskProgress): string {
-  const parts = [t(`ddns.phase_${task.phase}`)];
-  if (task.phase_detail) {
-    parts.push(frontEndStore.MASK_INFO(task.phase_detail));
-  }
-  return parts.join(" · ");
-}
-
 function openDetailDrawer(job: DdnsJob) {
   detailJobId.value = job.id ?? null;
   showDetailDrawer.value = true;
 }
 
-const columns = computed<DataTableColumns<DdnsJob>>(() => [
+const columns = computed<DataTableColumns<RecordRow>>(() => [
   {
-    title: t("ddns.job_name"),
-    key: "name",
-    width: 110,
-    render: (row) => frontEndStore.MASK_INFO(row.name),
-  },
-  {
-    title: t("ddns.zone_name"),
-    key: "zone_name",
-    width: 130,
-    render: (row) => frontEndStore.MASK_INFO(row.zone_name),
-  },
-  {
-    title: t("ddns.records"),
-    key: "records",
-    width: 160,
-    render: (row) => recordsSummary(row) || "-",
-  },
-  {
-    title: t("ddns.source"),
-    key: "source",
-    width: 120,
-    render: (row) => sourceTags(row),
-  },
-  {
-    title: t("dns_provider.provider_profile"),
-    key: "provider_profile_id",
-    width: 120,
+    title: t("ddns.domain"),
+    key: "domain",
+    width: 240,
     render: (row) =>
-      frontEndStore.MASK_INFO(providerName(row.provider_profile_id)),
+      h("span", { class: "ddns-mono" }, frontEndStore.MASK_INFO(row.domain)),
   },
   {
-    title: t("common.enable"),
-    key: "enable",
-    width: 70,
+    title: t("ddns.record_type"),
+    key: "type",
+    width: 80,
     render: (row) =>
       h(
-        NTag,
-        { size: "small", type: row.enable ? "success" : "default" },
-        () => (row.enable ? t("common.enable") : t("common.disable")),
+        "span",
+        { class: "ddns-mono ddns-type" },
+        row.family === "ipv4" ? "A" : "AAAA",
       ),
   },
   {
-    title: t("common.status"),
-    key: "status",
-    width: 110,
+    title: t("ddns.current_value"),
+    key: "current_value",
+    width: 160,
     render: (row) => {
+      const ips = row.runtime?.last_published_ips ?? [];
+      return h(
+        "span",
+        { class: "ddns-mono" },
+        ips.length > 0
+          ? ips.map((ip) => frontEndStore.MASK_INFO(ip)).join(", ")
+          : "—",
+      );
+    },
+  },
+  {
+    title: t("ddns.last_update"),
+    key: "last_update",
+    width: 118,
+    render: (row) => formatShortTimestamp(rowLastSync(row)),
+  },
+  {
+    title: t("ddns.record_status"),
+    key: "status",
+    width: 100,
+    render: (row) => {
+      const status = rowStatus(row);
+      const detail =
+        row.runtime?.last_error ??
+        row.runtime?.message ??
+        runtimeReasonLabel(row.runtime?.reason);
       const tag = h(
         NTag,
-        { size: "small", type: statusType(aggregateStatus(row)) },
-        () => statusLabel(aggregateStatus(row)),
+        { size: "small", type: status.type, bordered: false },
+        () => status.label,
       );
-      const task = row.id ? taskProgress.value.get(row.id) : undefined;
-      if (!task) {
-        return tag;
-      }
-      return h(NFlex, { vertical: true, size: 2 }, () => [
-        tag,
-        h(
-          "span",
-          { style: "font-size: 12px; color: var(--n-text-color-disabled);" },
-          () => phase_label(task),
-        ),
-      ]);
+      if (!detail || detail === "-") return tag;
+      return h(
+        NTooltip,
+        { trigger: "hover" },
+        {
+          trigger: () => tag,
+          default: () => detail,
+        },
+      );
     },
   },
   {
     title: t("common.actions"),
     key: "actions",
-    width: 290,
+    width: 162,
     render: (row) => {
-      const buttons: any[] = [
-        h(
-          NButton,
-          {
-            size: "small",
-            secondary: true,
-            onClick: () => openDetailDrawer(row),
-          },
-          () => t("common.details"),
-        ),
-        h(
-          NButton,
-          {
-            size: "small",
-            type: "primary",
-            secondary: true,
-            style: "margin-left: 8px",
-            loading: row.id ? syncingIds.value.has(row.id) : false,
-            disabled: !row.enable,
-            onClick: () => row.id && syncNow(row.id),
-          },
-          () => t("ddns.sync_now"),
-        ),
-      ];
-      if (row.id && taskProgress.value.has(row.id)) {
+      const buttons: any[] = [];
+      const task = taskProgress.value.get(row.job.id ?? "");
+      if (task) {
         buttons.push(
           h(
             NPopconfirm,
-            { onPositiveClick: () => cancelSync(row.id!) },
+            { onPositiveClick: () => cancelSync(row.job.id!) },
             {
               trigger: () =>
                 h(
                   NButton,
                   {
-                    size: "small",
+                    size: "tiny",
+                    text: true,
                     type: "warning",
-                    secondary: true,
-                    style: "margin-left: 8px",
+                    loading: syncingIds.value.has(row.job.id ?? ""),
                   },
                   () => t("ddns.cancel_sync"),
                 ),
@@ -749,33 +821,59 @@ const columns = computed<DataTableColumns<DdnsJob>>(() => [
             },
           ),
         );
+      } else {
+        buttons.push(
+          h(
+            NButton,
+            {
+              size: "tiny",
+              text: true,
+              type: "primary",
+              loading: row.job.id ? syncingIds.value.has(row.job.id) : false,
+              disabled: row.job.enable === false,
+              onClick: () => row.job.id && syncNow(row.job.id),
+            },
+            () => t("ddns.sync_short"),
+          ),
+        );
+      }
+      const actions = [
+        { label: t("common.details"), run: () => openDetailDrawer(row.job) },
+        {
+          label: t("common.edit"),
+          run: () => {
+            resetForm(row.job);
+            showModal.value = true;
+          },
+        },
+      ];
+      for (const action of actions) {
+        buttons.push(
+          h(
+            NButton,
+            {
+              size: "tiny",
+              text: true,
+              style: "margin-left: 10px",
+              onClick: action.run,
+            },
+            () => action.label,
+          ),
+        );
       }
       buttons.push(
         h(
-          NButton,
-          {
-            size: "small",
-            secondary: true,
-            style: "margin-left: 8px",
-            onClick: () => {
-              resetForm(row);
-              showModal.value = true;
-            },
-          },
-          () => t("common.edit"),
-        ),
-        h(
           NPopconfirm,
-          { onPositiveClick: () => remove(row.id!) },
+          { onPositiveClick: () => remove(row.job.id!) },
           {
             trigger: () =>
               h(
                 NButton,
                 {
-                  size: "small",
+                  size: "tiny",
+                  text: true,
                   type: "error",
-                  secondary: true,
-                  style: "margin-left: 8px",
+                  style: "margin-left: 10px",
                 },
                 () => t("common.delete"),
               ),
@@ -783,7 +881,7 @@ const columns = computed<DataTableColumns<DdnsJob>>(() => [
           },
         ),
       );
-      return buttons;
+      return h(NFlex, { size: 0, wrap: false }, () => buttons);
     },
   },
 ]);
@@ -812,7 +910,7 @@ onMounted(async () => {
         <div class="pg-title">{{ t("ddns.ddns_jobs") }}</div>
         <div class="pg-lede">{{ t("ddns.page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh hide-action />
       <span class="pg-sp" />
       <div class="pg-actions">
         <n-button :loading="loading" @click="refresh">{{
@@ -834,47 +932,50 @@ onMounted(async () => {
         <div class="tp">
           <span class="ico" data-tone="prim">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path
-                d="M3 12h18M12 3c3 3.4 3 14.6 0 18M12 3c-3 3.4-3 14.6 0 18"
-              />
-            </svg>
-          </span>
-          <span class="k">{{ t("ddns.stat_total") }}</span>
-        </div>
-        <div class="v">{{ stats.total }}</div>
-        <div class="f">{{ t("ddns.stat_total_note") }}</div>
-      </div>
-      <div class="pg-stat">
-        <div class="tp">
-          <span class="ico" data-tone="ok">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12l4 4 10-10" />
-            </svg>
-          </span>
-          <span class="k">{{ t("ddns.stat_enabled") }}</span>
-        </div>
-        <div class="v">{{ stats.enabled }}</div>
-        <div class="f">{{ t("ddns.stat_enabled_note") }}</div>
-      </div>
-      <div class="pg-stat">
-        <div class="tp">
-          <span class="ico" data-tone="prim">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 12a8 8 0 1 1-2.3-5.6" />
               <path d="M20 4v4h-4" />
             </svg>
           </span>
-          <span class="k">{{ t("ddns.stat_syncing") }}</span>
+          <span class="k">{{ t("ddns.stat_records") }}</span>
         </div>
-        <div class="v">{{ stats.syncing }}</div>
-        <div class="f">{{ t("ddns.stat_syncing_note") }}</div>
+        <div class="v">{{ stats.records }}</div>
+        <div class="f">
+          {{ t("ddns.stat_records_note", { n: stats.zones }) }}
+        </div>
       </div>
       <div class="pg-stat">
         <div class="tp">
-          <span class="ico" data-tone="warn">
+          <span class="ico" data-tone="gray">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 4l8 14H4z" />
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span class="k">{{ t("ddns.stat_interval") }}</span>
+        </div>
+        <div class="v">
+          {{ t("ddns.interval_value", { n: stats.interval }) }}
+        </div>
+        <div class="f">{{ t("ddns.stat_interval_note") }}</div>
+      </div>
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="gray">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span class="k">{{ t("ddns.stat_last_update") }}</span>
+        </div>
+        <div class="v">{{ formatShortTimestamp(stats.lastUpdate) }}</div>
+        <div class="f">{{ t("ddns.stat_last_update_note") }}</div>
+      </div>
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" :data-tone="stats.error > 0 ? 'warn' : 'mint'">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l8 3v6c0 4.5-3.4 7.5-8 9-4.6-1.5-8-4.5-8-9V6z" />
               <path d="M12 9v4M12 15.5v.5" />
             </svg>
           </span>
@@ -915,7 +1016,7 @@ onMounted(async () => {
             :data="filtered"
             :bordered="false"
             :single-line="true"
-            :scroll-x="1110"
+            :scroll-x="860"
           >
             <template #empty>
               <n-empty
@@ -1164,6 +1265,15 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.ddns-mono {
+  font-family: var(--font-mono, "Fira Code", monospace);
+  font-size: 12px;
+}
+
+.ddns-type {
+  white-space: nowrap;
+}
+
 .table-empty :deep(.n-empty__description) {
   max-width: 520px;
   margin: 0 auto;
