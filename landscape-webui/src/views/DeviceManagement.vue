@@ -5,6 +5,10 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import EnrolledDeviceEditModal from "@/components/device/EnrolledDeviceEditModal.vue";
+import {
+  get_management_access,
+  update_management_access,
+} from "@/api/management_access";
 import { get_scope_snapshot, type EgressScope } from "@/api/wiring";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -29,6 +33,14 @@ const initial_values = ref<{
   iface_name?: string;
 }>({});
 
+const mgmt_enabled = ref(false);
+const mgmt_whitelist = ref("");
+const mgmt_source = ref("");
+const mgmt_loading = ref(false);
+const mgmt_saving = ref(false);
+const mgmt_error = ref("");
+const mgmt_saved = ref(false);
+
 async function refresh() {
   loading.value = true;
   error.value = "";
@@ -50,6 +62,7 @@ async function refresh() {
 let timer: number | null = null;
 onMounted(async () => {
   await refresh();
+  await loadManagementAccess();
   timer = window.setInterval(refresh, 30_000);
 });
 onUnmounted(() => {
@@ -255,6 +268,49 @@ function openAdd() {
   edit_rule_id.value = null;
   initial_values.value = {};
   show_edit_modal.value = true;
+}
+
+async function loadManagementAccess() {
+  mgmt_loading.value = true;
+  mgmt_error.value = "";
+  try {
+    const view = await get_management_access();
+    mgmt_enabled.value = view.config.enabled;
+    mgmt_source.value = view.current_source;
+    mgmt_whitelist.value = [
+      ...view.config.ipv4_cidrs,
+      ...view.config.ipv6_cidrs,
+    ].join("\n");
+  } catch (e) {
+    mgmt_error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    mgmt_loading.value = false;
+  }
+}
+
+async function saveManagementAccess() {
+  mgmt_saving.value = true;
+  mgmt_error.value = "";
+  mgmt_saved.value = false;
+  try {
+    const lines = mgmt_whitelist.value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const ipv4_cidrs = lines.filter((line) => !line.includes(":"));
+    const ipv6_cidrs = lines.filter((line) => line.includes(":"));
+    await update_management_access({
+      enabled: mgmt_enabled.value,
+      ipv4_cidrs,
+      ipv6_cidrs,
+    });
+    mgmt_saved.value = true;
+    await loadManagementAccess();
+  } catch (e) {
+    mgmt_error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    mgmt_saving.value = false;
+  }
 }
 </script>
 
@@ -488,6 +544,74 @@ function openAdd() {
             </div>
           </div>
         </n-card>
+
+        <n-card class="m3-detail-card dm-card">
+          <template #header>
+            <div class="dm-card-title">
+              <strong>{{ t("device_mgmt.mgmt_title") }}</strong>
+              <n-tag
+                size="small"
+                :type="mgmt_enabled ? 'success' : 'default'"
+                :bordered="false"
+              >
+                {{
+                  mgmt_enabled
+                    ? t("device_mgmt.mgmt_on")
+                    : t("device_mgmt.mgmt_off")
+                }}
+              </n-tag>
+            </div>
+          </template>
+
+          <n-spin :show="mgmt_loading">
+            <n-flex vertical :size="12">
+              <div class="dm-mgmt-switch">
+                <div>
+                  <div class="dm-mgmt-title">
+                    {{ t("device_mgmt.mgmt_enable") }}
+                  </div>
+                  <div class="dm-card-hint">
+                    {{ t("device_mgmt.mgmt_enable_hint") }}
+                  </div>
+                </div>
+                <n-switch
+                  v-model:value="mgmt_enabled"
+                  :disabled="mgmt_saving"
+                />
+              </div>
+
+              <n-input
+                v-model:value="mgmt_whitelist"
+                type="textarea"
+                :rows="3"
+                :disabled="!mgmt_enabled || mgmt_saving"
+                :placeholder="t('device_mgmt.mgmt_placeholder')"
+              />
+
+              <div class="dm-card-hint">
+                {{ t("device_mgmt.mgmt_source", { ip: mgmt_source || "—" }) }}
+              </div>
+
+              <n-alert v-if="mgmt_error" type="error" :bordered="false">
+                {{ mgmt_error }}
+              </n-alert>
+              <n-alert v-else-if="mgmt_saved" type="success" :bordered="false">
+                {{ t("device_mgmt.mgmt_saved") }}
+              </n-alert>
+
+              <n-flex justify="end">
+                <n-button
+                  type="primary"
+                  :loading="mgmt_saving"
+                  :disabled="mgmt_loading"
+                  @click="saveManagementAccess"
+                >
+                  {{ t("device_mgmt.mgmt_save") }}
+                </n-button>
+              </n-flex>
+            </n-flex>
+          </n-spin>
+        </n-card>
       </n-flex>
     </n-spin>
 
@@ -515,6 +639,18 @@ function openAdd() {
 
 .dm-card-title strong {
   font-size: 16px;
+  font-weight: 600;
+}
+
+.dm-mgmt-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dm-mgmt-title {
+  font-size: 14px;
   font-weight: 600;
 }
 

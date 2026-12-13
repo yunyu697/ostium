@@ -182,12 +182,13 @@ async fn run_system(
     time_service: SyncTimeService,
 ) -> Result<(), StartupError> {
     let bootstrap =
-        bootstrap::build_app(home_path, &config, db_store_provider, time_service).await?;
+        bootstrap::build_app(home_path.clone(), &config, db_store_provider, time_service).await?;
     let landscape_app_status = bootstrap.app;
     let auth_share = bootstrap.auth;
     let ebpf_paths = bootstrap.ebpf_paths;
 
     landscape_app_status.managed.gateway_rules.sync_dynamic_dns_redirects().await;
+    system::management_access::init(&home_path).await;
 
     // 初始化结束
     let tls_config = build_tls_server_config_with_shared_resolver(

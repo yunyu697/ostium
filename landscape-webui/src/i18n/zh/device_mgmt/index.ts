@@ -40,4 +40,15 @@ export default {
   retry: "重试",
   loading: "正在读取设备清单",
   updated: "更新于 {time}",
+  mgmt_title: "管理访问白名单",
+  mgmt_on: "已启用",
+  mgmt_off: "未启用",
+  mgmt_enable: "默认拒绝管理端口",
+  mgmt_enable_hint:
+    "仅允许白名单来源访问面板 6443 与 SSH 22；已建立的连接和本机回环不受影响。",
+  mgmt_placeholder: "每行一个 CIDR，例如 192.168.1.0/24 或 2001:db8::/64",
+  mgmt_source:
+    "当前请求来源：{ip}；保存时若它不在白名单内会被拒绝，避免把自己锁在门外。",
+  mgmt_save: "保存白名单",
+  mgmt_saved: "白名单已生效",
 };

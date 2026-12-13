@@ -89,6 +89,12 @@ pub enum LandscapeApiError {
     AppWiringReadonly { iface_name: String },
     #[error("app wiring store unavailable: {0}")]
     AppWiringStore(String),
+    #[error("management access whitelist invalid: {0}")]
+    ManagementAccessValidation(String),
+    #[error("management access change would lock out the current source: {0}")]
+    ManagementAccessConflict(String),
+    #[error("management access enforcement failed: {0}")]
+    ManagementAccessApply(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -127,6 +133,9 @@ impl LandscapeApiError {
             Self::Database(e) => e.error_id(),
             Self::AppWiringReadonly { .. } => "wiring.interface_readonly",
             Self::AppWiringStore(_) => "wiring.store_unavailable",
+            Self::ManagementAccessValidation(_) => "management_access.invalid",
+            Self::ManagementAccessConflict(_) => "management_access.would_lock_out",
+            Self::ManagementAccessApply(_) => "management_access.apply_failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -161,6 +170,9 @@ impl LandscapeApiError {
             Self::Database(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
             Self::AppWiringReadonly { .. } => StatusCode::CONFLICT,
             Self::AppWiringStore(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::ManagementAccessValidation(_) => StatusCode::BAD_REQUEST,
+            Self::ManagementAccessConflict(_) => StatusCode::CONFLICT,
+            Self::ManagementAccessApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -197,6 +209,9 @@ impl LandscapeApiError {
                 serde_json::json!({ "iface_name": iface_name })
             }
             Self::AppWiringStore(_) => serde_json::json!({}),
+            Self::ManagementAccessValidation(_)
+            | Self::ManagementAccessConflict(_)
+            | Self::ManagementAccessApply(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -237,6 +252,9 @@ impl LandscapeApiError {
                 format!("接口 {iface_name} 由应用接线托管，不能直接改区域或上级")
             }
             Self::AppWiringStore(_) => "应用接线库尚未初始化".to_string(),
+            Self::ManagementAccessValidation(message)
+            | Self::ManagementAccessConflict(message)
+            | Self::ManagementAccessApply(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }
