@@ -903,7 +903,7 @@ const updatedText = computed(() =>
           </n-grid-item>
         </n-grid>
 
-        <n-card class="m3-detail-card egress-card">
+        <n-card class="m3-detail-card egress-card latency-card">
           <template #header>
             <div class="section-title">
               <strong>{{ t("wiring.latency_title") }}</strong>
@@ -984,8 +984,20 @@ const updatedText = computed(() =>
                   </template>
                 </span>
               </div>
+              <div v-else class="lat-track lat-track-empty"></div>
             </div>
 
+            <div class="lat-legend">
+              <span
+                ><i class="solid"></i>{{ t("wiring.latency_legend_p50") }}</span
+              >
+              <span
+                ><i class="band"></i>{{ t("wiring.latency_legend_band") }}</span
+              >
+              <span
+                ><i class="tail"></i>{{ t("wiring.latency_legend_tail") }}</span
+              >
+            </div>
             <div class="lat-scale" aria-hidden="true">
               <span>0 ms</span>
               <span>{{ latencyScale }} ms</span>
@@ -1395,6 +1407,50 @@ const updatedText = computed(() =>
   opacity: 0.55;
 }
 
+.lat-track-empty {
+  opacity: 0.35;
+}
+
+.lat-legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--hig-text3);
+}
+
+.lat-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lat-legend i {
+  display: inline-block;
+  width: 18px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.lat-legend .solid {
+  background: var(--hig-accent);
+  opacity: 0.92;
+}
+
+.lat-legend .band {
+  background: var(--hig-accent);
+  opacity: 0.38;
+}
+
+.lat-legend .tail {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--hig-accent) 0 3px,
+    transparent 3px 7px
+  );
+  opacity: 0.55;
+}
+
 .lat-foot {
   display: flex;
   gap: 12px;
@@ -1421,6 +1477,25 @@ const updatedText = computed(() =>
   border-top: 1px solid var(--hig-separator);
   font-size: 11px;
   color: var(--hig-text3);
+}
+
+.latency-card .section-title {
+  flex-wrap: wrap;
+}
+
+.latency-card .section-title strong {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .latency-card .section-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .latency-card .section-hint {
+    text-align: left;
+  }
 }
 
 /* 行内次级动作：显式按钮，热区不低于 32px（DPP 可点击行口径）。 */

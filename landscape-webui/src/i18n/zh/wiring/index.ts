@@ -175,4 +175,7 @@ export default {
   latency_failures: "失败 {n}",
   latency_window: "窗口自面板启动起最多 1 小时",
   latency_probe: "探测：经 mixed 端口 CONNECT + 首字节",
+  latency_legend_p50: "实心 = p50",
+  latency_legend_band: "淡填 = p50–p95",
+  latency_legend_tail: "斜纹 = p95–max 长尾",
 };

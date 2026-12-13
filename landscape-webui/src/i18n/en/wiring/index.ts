@@ -180,4 +180,7 @@ export default {
   latency_failures: "{n} failed",
   latency_window: "Window starts with the panel and is capped at 1 hour",
   latency_probe: "Probe: CONNECT via mixed port + first byte",
+  latency_legend_p50: "Solid = p50",
+  latency_legend_band: "Fill = p50–p95",
+  latency_legend_tail: "Stripes = p95–max tail",
 };
