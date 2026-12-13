@@ -18,7 +18,7 @@ import About from "@/views/About.vue";
 import Login from "@/views/Login.vue";
 import StaticNatMappingV4 from "@/views/firewall/StaticNatMappingV4.vue";
 import StaticNatMappingV6 from "@/views/firewall/StaticNatMappingV6.vue";
-import EnrolledDevice from "@/views/EnrolledDevice.vue";
+import DeviceManagement from "@/views/DeviceManagement.vue";
 
 import DnsRedirect from "@/views/dns/DnsRedirect.vue";
 import DnsUpstream from "@/views/dns/DnsUpstream.vue";
@@ -150,7 +150,7 @@ const inner_zone: Array<RouteRecordRaw> = [
   {
     path: "/mac-binding",
     name: "routes.mac-binding",
-    component: EnrolledDevice,
+    component: DeviceManagement,
   },
   {
     path: "/domains/dns-providers",

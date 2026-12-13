@@ -11,6 +11,7 @@ import dnsProviderUi from "./dns_provider/index";
 import dnsProviderErr from "./dns_provider/error";
 import configUi from "./config/index";
 import deviceUi from "./device/index";
+import deviceMgmtUi from "./device_mgmt/index";
 import deviceErr from "./device/error";
 import dhcpV4Ui from "./dhcp_v4/index";
 import dhcpV4Err from "./dhcp_v4/error";
@@ -62,6 +63,7 @@ export default {
   dns_provider: dnsProviderUi,
   config: configUi,
   device: deviceUi,
+  device_mgmt: deviceMgmtUi,
   dhcp_v4: dhcpV4Ui,
   dns: dnsUi,
   docker: dockerUi,

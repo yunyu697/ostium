@@ -1,0 +1,700 @@
+<script lang="ts" setup>
+import type { LanDeviceView } from "@landscape-router/types/api/schemas";
+import { Add, Renew, Edit, Document } from "@vicons/carbon";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+
+import EnrolledDeviceEditModal from "@/components/device/EnrolledDeviceEditModal.vue";
+import { get_scope_snapshot, type EgressScope } from "@/api/wiring";
+import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
+import { useFrontEndStore } from "@/stores/front_end_config";
+import { useLanDeviceStore } from "@/stores/lan_device";
+
+const { t } = useI18n();
+const enrolledDeviceStore = useEnrolledDeviceStore();
+const lanDeviceStore = useLanDeviceStore();
+const frontEndStore = useFrontEndStore();
+
+const loading = ref(false);
+const error = ref("");
+const updatedAt = ref(0);
+const scopes = ref<EgressScope[]>([]);
+
+const show_edit_modal = ref(false);
+const edit_rule_id = ref<string | null>(null);
+const initial_values = ref<{
+  mac?: string;
+  ipv4?: string;
+  name?: string;
+  iface_name?: string;
+}>({});
+
+async function refresh() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const [snapshot] = await Promise.all([
+      get_scope_snapshot(),
+      lanDeviceStore.UPDATE_INFO(),
+      enrolledDeviceStore.UPDATE_INFO(),
+    ]);
+    scopes.value = snapshot.items;
+    updatedAt.value = Date.now();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    loading.value = false;
+  }
+}
+
+let timer: number | null = null;
+onMounted(async () => {
+  await refresh();
+  timer = window.setInterval(refresh, 30_000);
+});
+onUnmounted(() => {
+  if (timer) window.clearInterval(timer);
+});
+
+// ── IPv4/IPv6 CIDR matching: scope ownership is source-CIDR based. ──
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.trim().split(".");
+  if (parts.length !== 4) return null;
+  const nums = parts.map((part) => Number(part));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  return (
+    ((nums[0] << 24) >>> 0) +
+    ((nums[1] << 16) >>> 0) +
+    ((nums[2] << 8) >>> 0) +
+    nums[3]
+  );
+}
+
+function ipv4InCidr(ip: string, cidr: string): boolean {
+  const [base, bitsText] = cidr.trim().split("/");
+  const bits = bitsText === undefined ? 32 : Number(bitsText);
+  if (!Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+  const ipInt = ipv4ToInt(ip);
+  const baseInt = ipv4ToInt(base);
+  if (ipInt === null || baseInt === null) return false;
+  if (bits === 0) return true;
+  const mask = (0xffffffff << (32 - bits)) >>> 0;
+  return (ipInt & mask) === (baseInt & mask);
+}
+
+function ipv6InCidr(ip: string, cidr: string): boolean {
+  const [base, bitsText] = cidr.trim().split("/");
+  const bits = bitsText === undefined ? 128 : Number(bitsText);
+  if (!Number.isInteger(bits) || bits < 0 || bits > 128) return false;
+  try {
+    const ipValue = BigInt(`0x${expand(ip).replace(/:/g, "")}`);
+    const baseValue = BigInt(`0x${expand(base).replace(/:/g, "")}`);
+    if (bits === 0) return true;
+    const mask = ((1n << 128n) - 1n) ^ ((1n << BigInt(128 - bits)) - 1n);
+    return (ipValue & mask) === (baseValue & mask);
+  } catch {
+    return false;
+  }
+}
+
+function expand(ip: string): string {
+  const normalized = ip.trim().toLowerCase().split("%")[0];
+  const parts = normalized.split("::");
+  if (parts.length > 2) throw new Error("bad ipv6");
+  const head = parts[0] ? parts[0].split(":") : [];
+  const tail = parts[1] ? parts[1].split(":") : [];
+  const fill = parts.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0) throw new Error("bad ipv6");
+  const full = [...head, ...Array.from({ length: fill }, () => "0"), ...tail];
+  if (full.length !== 8) throw new Error("bad ipv6");
+  return full.map((part) => part.padStart(4, "0")).join(":");
+}
+
+function customScopeFor(device: LanDeviceView): EgressScope | null {
+  const ipv4 = device.ipv4?.ip;
+  for (const scope of scopes.value) {
+    if (scope.scope_kind === "default_lan") continue;
+    if (ipv4 && scope.ipv4_cidrs.some((c) => ipv4InCidr(ipv4, c))) {
+      return scope;
+    }
+    if (
+      device.ipv6_addrs.some((a) =>
+        scope.ipv6_cidrs.some((c) => ipv6InCidr(a.ip, c)),
+      )
+    ) {
+      return scope;
+    }
+  }
+  return null;
+}
+
+function defaultScope(): EgressScope | null {
+  return (
+    scopes.value.find((scope) => scope.scope_kind === "default_lan") ?? null
+  );
+}
+
+function scope_label(device: LanDeviceView): string {
+  const custom = customScopeFor(device);
+  if (custom) {
+    const id = (custom.scope_ref || custom.scope_id).slice(0, 8);
+    return t("device_mgmt.custom_scope", { id });
+  }
+  return defaultScope() ? t("device_mgmt.default_scope") : "—";
+}
+
+function deviceName(device: LanDeviceView): string {
+  return enrolledDeviceStore.GET_NAME_WITH_FALLBACK(
+    device.mac,
+    device.display_name || device.hostname || "",
+  );
+}
+
+function isNamed(device: LanDeviceView): boolean {
+  return Boolean(deviceName(device));
+}
+
+function primaryIpv6(device: LanDeviceView): string {
+  const rank = (source: string) =>
+    source === "static"
+      ? 0
+      : source === "dhcpv6"
+        ? 1
+        : source === "slaac"
+          ? 2
+          : 3;
+  return (
+    [...device.ipv6_addrs].sort((a, b) => rank(a.source) - rank(b.source))[0]
+      ?.ip ?? ""
+  );
+}
+
+function addressText(device: LanDeviceView): string {
+  const raw = device.ipv4?.ip || primaryIpv6(device);
+  return raw ? frontEndStore.MASK_INFO(raw) : "—";
+}
+
+function addressSource(device: LanDeviceView): string {
+  if (device.ipv4?.source) return device.ipv4.source;
+  const sorted = [...device.ipv6_addrs].sort((a, b) =>
+    a.source === "static" ? -1 : b.source === "static" ? 1 : 0,
+  );
+  return sorted[0]?.source ?? "";
+}
+
+function sourceLabel(device: LanDeviceView): string {
+  const source = addressSource(device);
+  return source ? t(`lan_device.source_${source}`) : "";
+}
+
+function deviceSubline(device: LanDeviceView): string {
+  const parts: string[] = [];
+  if (device.iface_name) parts.push(device.iface_name);
+  if (device.mac) parts.push(frontEndStore.MASK_INFO(device.mac));
+  return parts.join(" · ");
+}
+
+function agoText(ts: number): string {
+  if (!ts) return "—";
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 60) return t("device_mgmt.just_now");
+  const min = Math.floor(sec / 60);
+  if (min < 60) return t("device_mgmt.ago_minutes", { n: min });
+  const hour = Math.floor(min / 60);
+  if (hour < 24) return t("device_mgmt.ago_hours", { n: hour });
+  return t("device_mgmt.ago_days", { n: Math.floor(hour / 24) });
+}
+
+function seenText(device: LanDeviceView): string {
+  return device.online
+    ? t("device_mgmt.online_ago", { d: agoText(device.last_active) })
+    : t("device_mgmt.offline_ago", { d: agoText(device.last_active) });
+}
+
+const sortedDevices = computed(() => {
+  return [...lanDeviceStore.devices].sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    return (b.last_active ?? 0) - (a.last_active ?? 0);
+  });
+});
+
+const stats = computed(() => {
+  const list = lanDeviceStore.devices;
+  const online = list.filter((device) => device.online).length;
+  const onlyV6 = list.filter(
+    (device) => !device.ipv4 && device.ipv6_addrs.length > 0,
+  ).length;
+  const customBound = list.filter((device) => customScopeFor(device)).length;
+  const unnamed = list.filter((device) => !isNamed(device)).length;
+  const leases = list.filter((device) => device.dhcp_lease).length;
+  return { total: list.length, online, onlyV6, customBound, unnamed, leases };
+});
+
+const leaseFoot = computed(() =>
+  stats.value.leases > 0
+    ? t("device_mgmt.stat_lease_foot", { n: stats.value.leases })
+    : t("device_mgmt.stat_lease_foot_none"),
+);
+
+const updatedText = computed(() =>
+  updatedAt.value ? new Date(updatedAt.value).toLocaleTimeString() : "",
+);
+
+function openDetail(device: LanDeviceView) {
+  edit_rule_id.value = enrolledDeviceStore.GET_BINDING_ID(device.mac);
+  initial_values.value = {
+    mac: device.mac,
+    ipv4: device.ipv4?.ip,
+    name: deviceName(device),
+    iface_name: device.iface_name,
+  };
+  show_edit_modal.value = true;
+}
+
+function openAdd() {
+  edit_rule_id.value = null;
+  initial_values.value = {};
+  show_edit_modal.value = true;
+}
+</script>
+
+<template>
+  <div class="pg-page">
+    <div class="pg-head">
+      <div>
+        <div class="pg-title">{{ t("device_mgmt.title") }}</div>
+        <div class="pg-lede">{{ t("device_mgmt.lede") }}</div>
+      </div>
+      <span class="pg-sp" />
+      <div class="pg-actions">
+        <span v-if="updatedText" class="pg-updated">{{
+          t("device_mgmt.updated", { time: updatedText })
+        }}</span>
+        <n-button :loading="loading" @click="refresh">
+          <template #icon>
+            <n-icon><Renew /></n-icon>
+          </template>
+          {{ t("common.refresh") }}
+        </n-button>
+        <n-button type="primary" @click="openAdd">
+          <template #icon>
+            <n-icon><Add /></n-icon>
+          </template>
+          {{ t("device_mgmt.add") }}
+        </n-button>
+      </div>
+    </div>
+
+    <n-alert v-if="error" type="error" :title="t('device_mgmt.error')">
+      <n-flex align="center" justify="space-between" :size="12">
+        <span class="dm-error-text">{{ error }}</span>
+        <n-button size="tiny" @click="refresh">{{
+          t("device_mgmt.retry")
+        }}</n-button>
+      </n-flex>
+    </n-alert>
+
+    <n-spin :show="loading" :description="t('device_mgmt.loading')">
+      <n-flex vertical :size="16">
+        <div class="pg-stats">
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="ok">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12h16M8 2v6M16 2v6M8 16v6M16 16v6" />
+                </svg>
+              </span>
+              <span class="k">{{ t("device_mgmt.stat_online") }}</span>
+            </div>
+            <div class="v">{{ stats.online }}</div>
+            <div class="f">
+              {{
+                t("device_mgmt.stat_online_foot", {
+                  total: stats.total,
+                  v6: stats.onlyV6,
+                })
+              }}
+            </div>
+          </div>
+
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="prim">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </span>
+              <span class="k">{{ t("device_mgmt.stat_scope") }}</span>
+            </div>
+            <div class="v">{{ stats.customBound }}</div>
+            <div class="f">
+              {{
+                stats.customBound > 0
+                  ? t("device_mgmt.stat_scope_foot")
+                  : t("device_mgmt.stat_scope_foot_default")
+              }}
+            </div>
+          </div>
+
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="warn">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 4v9M12 17h.01M12 2a10 10 0 100 20 10 10 0 000-20z"
+                  />
+                </svg>
+              </span>
+              <span class="k">{{ t("device_mgmt.stat_unknown") }}</span>
+            </div>
+            <div class="v">{{ stats.unnamed }}</div>
+            <div class="f">
+              {{
+                stats.unnamed > 0
+                  ? t("device_mgmt.stat_unknown_foot")
+                  : t("device_mgmt.stat_unknown_foot_ok")
+              }}
+            </div>
+          </div>
+
+          <div class="pg-stat">
+            <div class="tp">
+              <span class="ico" data-tone="gray">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" />
+                </svg>
+              </span>
+              <span class="k">{{ t("device_mgmt.stat_lease") }}</span>
+            </div>
+            <div class="v">{{ stats.leases }}</div>
+            <div class="f">{{ leaseFoot }}</div>
+          </div>
+        </div>
+
+        <n-card class="m3-detail-card dm-card">
+          <template #header>
+            <div class="dm-card-title">
+              <strong>{{ t("device_mgmt.card_title") }}</strong>
+              <span class="dm-card-hint">{{ t("device_mgmt.card_hint") }}</span>
+            </div>
+          </template>
+
+          <n-empty
+            v-if="!loading && sortedDevices.length === 0"
+            :description="t('device_mgmt.empty')"
+            class="dm-empty"
+          >
+            <template #extra>
+              <div class="dm-empty-hint">{{ t("device_mgmt.empty_hint") }}</div>
+            </template>
+          </n-empty>
+
+          <div
+            v-else
+            class="dm-table"
+            role="table"
+            :aria-label="t('device_mgmt.title')"
+          >
+            <div class="dm-head" role="row">
+              <span role="columnheader">{{ t("device_mgmt.col_device") }}</span>
+              <span role="columnheader">{{ t("device_mgmt.col_addr") }}</span>
+              <span role="columnheader">{{ t("device_mgmt.col_scope") }}</span>
+              <span role="columnheader">{{ t("device_mgmt.col_online") }}</span>
+              <span role="columnheader" class="dm-head-ops">{{
+                t("device_mgmt.col_ops")
+              }}</span>
+            </div>
+
+            <div
+              v-for="device in sortedDevices"
+              :key="device.entry_id"
+              class="dm-row"
+              role="row"
+            >
+              <div class="dm-cell dm-device" role="cell">
+                <div class="dm-device-name">
+                  <span class="dm-dot" :data-online="device.online"></span>
+                  <span class="dm-name-text">
+                    {{ deviceName(device) || t("device_mgmt.unnamed") }}
+                  </span>
+                  <n-tag
+                    v-if="device.device_id"
+                    size="tiny"
+                    type="info"
+                    :bordered="false"
+                  >
+                    {{ t("device_mgmt.enrolled") }}
+                  </n-tag>
+                </div>
+                <div class="dm-device-sub">{{ deviceSubline(device) }}</div>
+              </div>
+
+              <div
+                class="dm-cell dm-addr"
+                role="cell"
+                :data-label="t('device_mgmt.col_addr')"
+              >
+                <span class="dm-mono">{{ addressText(device) }}</span>
+                <n-tag v-if="sourceLabel(device)" size="tiny" :bordered="false">
+                  {{ sourceLabel(device) }}
+                </n-tag>
+                <n-tag
+                  v-if="!device.ipv4 && device.ipv6_addrs.length > 0"
+                  size="tiny"
+                  :bordered="false"
+                >
+                  {{ t("device_mgmt.only_v6") }}
+                </n-tag>
+              </div>
+
+              <div
+                class="dm-cell dm-scope"
+                role="cell"
+                :data-label="t('device_mgmt.col_scope')"
+              >
+                <span
+                  class="dm-scope-chip"
+                  :data-custom="Boolean(customScopeFor(device))"
+                >
+                  {{ scope_label(device) }}
+                </span>
+              </div>
+
+              <div
+                class="dm-cell dm-seen"
+                role="cell"
+                :data-label="t('device_mgmt.col_online')"
+              >
+                <span class="dm-seen-text" :data-online="device.online">
+                  {{ seenText(device) }}
+                </span>
+              </div>
+
+              <div class="dm-cell dm-ops" role="cell">
+                <n-button text size="small" @click="openDetail(device)">
+                  <template #icon>
+                    <n-icon>
+                      <Edit v-if="!isNamed(device)" />
+                      <Document v-else />
+                    </n-icon>
+                  </template>
+                  {{
+                    isNamed(device)
+                      ? t("device_mgmt.action_detail")
+                      : t("device_mgmt.action_name")
+                  }}
+                </n-button>
+              </div>
+            </div>
+          </div>
+        </n-card>
+      </n-flex>
+    </n-spin>
+
+    <EnrolledDeviceEditModal
+      v-model:show="show_edit_modal"
+      :rule_id="edit_rule_id"
+      :initial-values="initial_values"
+      @refresh="refresh"
+    />
+  </div>
+</template>
+
+<style scoped>
+.dm-error-text {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.dm-card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dm-card-title strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.dm-card-hint {
+  color: var(--n-text-color-3);
+  font-size: 12px;
+}
+
+.dm-empty {
+  padding: 48px 0;
+}
+
+.dm-empty-hint {
+  color: var(--n-text-color-3);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.dm-table {
+  width: 100%;
+  border-top: 1px solid var(--n-border-color);
+}
+
+.dm-head,
+.dm-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 2.1fr) minmax(0, 1.7fr) minmax(0, 1.2fr)
+    minmax(0, 1.05fr) 96px;
+  align-items: center;
+  gap: 16px;
+}
+
+.dm-head {
+  padding: 9px 4px;
+  color: var(--n-text-color-3);
+  font-size: 12px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--n-border-color);
+}
+
+.dm-head-ops {
+  text-align: right;
+}
+
+.dm-row {
+  min-height: 62px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--n-border-color);
+}
+
+.dm-cell {
+  min-width: 0;
+}
+
+.dm-device-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dm-name-text {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-device-sub {
+  margin-top: 3px;
+  color: var(--n-text-color-3);
+  font-size: 12px;
+  font-family: var(--n-font-family-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--n-text-color-3);
+}
+
+.dm-dot[data-online="true"] {
+  background: var(--n-success-color);
+}
+
+.dm-addr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dm-mono {
+  font-family: var(--n-font-family-mono);
+  font-size: 13px;
+}
+
+.dm-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--n-action-color, rgba(0, 0, 0, 0.05));
+  color: var(--n-text-color-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-scope-chip[data-custom="true"] {
+  background: var(--n-color-embedded);
+  color: var(--n-text-color-1);
+  box-shadow: inset 0 0 0 1px var(--n-border-color);
+}
+
+.dm-seen-text {
+  font-size: 12px;
+  color: var(--n-text-color-3);
+}
+
+.dm-seen-text[data-online="true"] {
+  color: var(--n-text-color-2);
+}
+
+.dm-ops {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+  .dm-head {
+    display: none;
+  }
+
+  .dm-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 2px;
+  }
+
+  .dm-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .dm-device {
+    display: block;
+  }
+
+  .dm-addr,
+  .dm-scope,
+  .dm-seen {
+    font-size: 12px;
+    color: var(--n-text-color-2);
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .dm-addr::before,
+  .dm-scope::before,
+  .dm-seen::before {
+    content: attr(data-label);
+    flex: 0 0 64px;
+    color: var(--n-text-color-3);
+  }
+
+  .dm-ops {
+    justify-content: flex-start;
+    padding-top: 2px;
+  }
+}
+</style>
