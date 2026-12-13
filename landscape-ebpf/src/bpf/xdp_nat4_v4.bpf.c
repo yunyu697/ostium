@@ -18,6 +18,7 @@
 #include "chain/xdp_from_lan_exit_maps.h"
 #include "nat_v4/xdp_modify_head.h"
 #include "nat_v4/xdp_nat4.h"
+#include "nat_v4/nat4_static_acl.h"
 #include "reader/xdp_nat_read4.h"
 
 char LICENSE[] SEC("license") = "GPL";
@@ -104,6 +105,11 @@ static __always_inline int nat_v4_ingress(struct xdp_md *ctx) {
 
     bool is_icmp_error = view.icmp_inner_l4_offset != 0;
     bool non_initial = view.frag_code == LAND_FRAG_NON_INITIAL;
+
+    if (!is_icmp_error && !non_initial) {
+        __be16 external_port = view.l4_protocol == IPV4_PROTO_ICMP ? view.sport : view.dport;
+        if (!nat4_static_source_allowed(view.l4_protocol, external_port, src_addr)) return XDP_PASS;
+    }
 
     __be32 new_addr = 0;
     __be16 new_port = 0;

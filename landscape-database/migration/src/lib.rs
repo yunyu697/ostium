@@ -68,6 +68,7 @@ mod m20261209_010000_app_tun_iface_names;
 mod m20261210_120000_scope_cidr_family;
 mod m20261212_150000_iface_vlan;
 mod m20261213_000000_firewall_blacklist_expires;
+mod m20261213_010000_static_nat_v4_source_cidr;
 mod tables;
 
 pub struct Migrator;
@@ -142,6 +143,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261210_120000_scope_cidr_family::Migration),
             Box::new(m20261212_150000_iface_vlan::Migration),
             Box::new(m20261213_000000_firewall_blacklist_expires::Migration),
+            Box::new(m20261213_010000_static_nat_v4_source_cidr::Migration),
         ]
     }
 }

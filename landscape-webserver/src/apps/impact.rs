@@ -414,6 +414,7 @@ mod tests {
             mapping_pair_ports: vec![StaticMapPair { wan_port: 10001, lan_port }],
             lan_target: target,
             l4_protocols: vec![6],
+            source_cidr: None,
             update_at: 0.0,
         }
     }

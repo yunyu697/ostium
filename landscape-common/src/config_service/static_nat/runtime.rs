@@ -58,6 +58,8 @@ pub struct RuntimeStaticNatMappingV4Config {
     pub mapping_pair_ports: Vec<StaticMapPair>,
     pub lan_ipv4: Ipv4Addr,
     pub l4_protocols: Vec<u8>,
+    /// `(network, prefix_len)`; `None` accepts every WAN source.
+    pub source_cidr: Option<(Ipv4Addr, u8)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -179,6 +179,7 @@ impl ConfigCliArgs {
                 mapping_pair_ports: static_nat_pairs,
                 lan_target: Some(StaticNatV4Target::Local),
                 l4_protocols: vec![TCP_L4_PROTOCOL],
+                source_cidr: None,
                 update_at: now,
             };
             mapping

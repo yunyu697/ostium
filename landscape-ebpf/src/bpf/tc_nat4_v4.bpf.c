@@ -17,6 +17,7 @@
 #include "reader/tc_nat_view.h"
 #include "reader/tc_nat_read4.h"
 #include "nat_v4/tc_nat4_packet.h"
+#include "nat_v4/nat4_static_acl.h"
 #include "nat_v4/tc_nat4_rodata.h"
 #include "nat_v4/tc_modify_head.h"
 
@@ -123,6 +124,11 @@ int tc_v4_from_wan(struct __sk_buff *skb) {
         goto chain;
 
     if (!view.ports_valid) return TC_ACT_SHOT;
+
+    if (!napt_is_icmp_error(&view) && !napt_is_non_initial(&view)) {
+        __be16 external_port = view.l4_protocol == IPV4_PROTO_ICMP ? view.sport : view.dport;
+        if (!nat4_static_source_allowed(view.l4_protocol, external_port, src_addr)) goto chain;
+    }
 
     rc = napt_wan_state(skb, &view, src_addr, dst_addr, &new_addr, &new_port);
     if (rc == TC_ACT_SHOT) return TC_ACT_SHOT;

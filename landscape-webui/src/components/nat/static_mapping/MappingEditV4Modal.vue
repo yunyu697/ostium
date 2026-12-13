@@ -6,6 +6,10 @@ import type {
   PortConflictCheckResponse,
 } from "@landscape-router/types/api/schemas";
 
+type V4Rule = StaticNatMappingV4ConfigView & {
+  source_cidr?: string | null;
+};
+
 import { computed, ref, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import ConfigModal from "@/components/common/ConfigModal.vue";
@@ -35,7 +39,7 @@ const show = defineModel<boolean>("show", { required: true });
 
 const origin_rule_json = ref<string>("");
 
-const rule = ref<StaticNatMappingV4ConfigView>();
+const rule = ref<V4Rule>();
 const portInputRefs = ref<any[]>([]);
 
 const enrolledDeviceStore = useEnrolledDeviceStore();
@@ -170,6 +174,13 @@ const selectedDevice = computed(() =>
 const ipv4Pattern =
   /^(25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)){3}$/;
 
+function isValidIpv4Cidr(raw: string): boolean {
+  const [ip, prefix] = raw.split("/");
+  if (!ipv4Pattern.test(ip)) return false;
+  if (prefix === undefined) return true;
+  return /^\d{1,2}$/.test(prefix) && Number(prefix) <= 32;
+}
+
 const rules = {};
 
 async function enter() {
@@ -183,6 +194,7 @@ async function enter() {
       lan_target: { t: "device", device_id: "" },
       remark: "",
       l4_protocols: [6],
+      source_cidr: null,
     };
   }
   syncTargetFormFromRule();
@@ -253,6 +265,13 @@ async function saveRule() {
         message.error(t("nat.mapping.select_device_required"));
         return;
       }
+
+      const source_cidr = rule.value.source_cidr?.trim() ?? "";
+      if (source_cidr && !isValidIpv4Cidr(source_cidr)) {
+        message.error(t("nat.mapping.validation_source_cidr"));
+        return;
+      }
+      rule.value.source_cidr = source_cidr || null;
 
       commit_spin.value = true;
       syncRuleTarget();
@@ -393,6 +412,19 @@ const mappingPortsRule = {
                 </n-checkbox-group>
               </n-flex>
             </n-flex>
+          </n-form-item-gi>
+
+          <n-form-item-gi :label="t('nat.mapping.source_cidr')" :span="2">
+            <n-input
+              v-model:value="rule.source_cidr"
+              :placeholder="t('nat.mapping.source_cidr_placeholder')"
+              clearable
+            />
+            <template #feedback>
+              <span class="source-hint">{{
+                t("nat.mapping.source_cidr_hint")
+              }}</span>
+            </template>
           </n-form-item-gi>
 
           <n-form-item-gi

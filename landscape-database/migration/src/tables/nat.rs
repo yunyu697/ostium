@@ -53,6 +53,7 @@ pub enum StaticNatMappingV4Configs {
     LanIpv4,
     #[sea_orm(iden = "l4_protocols")]
     L4Protocols,
+    SourceCidr,
     UpdateAt,
 }
 

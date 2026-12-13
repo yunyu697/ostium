@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use landscape_common::config_service::enrolled_device::EnrolledDevice;
 use landscape_common::config_service::static_nat::config4::{
-    RuntimeStaticNatMappingV4Config, StaticNatMappingV4Config, StaticNatV4Target,
+    RuntimeStaticNatMappingV4Config, StaticNatMappingV4Config, StaticNatV4Target, parse_ipv4_cidr,
 };
 use landscape_common::config_service::static_nat::error::StaticNatError;
 use landscape_common::database::error::DbError;
@@ -158,10 +158,16 @@ fn resolve_static_nat_mapping_v4_config(
     devices: &HashMap<DBId, EnrolledDevice>,
 ) -> Option<RuntimeStaticNatMappingV4Config> {
     let lan_ipv4 = resolve_static_nat_v4_target(&config, devices)?;
+    let source_cidr = config
+        .source_cidr
+        .as_deref()
+        .filter(|raw| !raw.trim().is_empty())
+        .and_then(parse_ipv4_cidr);
     Some(RuntimeStaticNatMappingV4Config {
         mapping_pair_ports: config.mapping_pair_ports,
         lan_ipv4,
         l4_protocols: config.l4_protocols,
+        source_cidr,
     })
 }
 
@@ -288,6 +294,7 @@ mod tests {
             mapping_pair_ports: vec![StaticMapPair { wan_port, lan_port: 80 }],
             lan_target: Some(StaticNatV4Target::address(std::net::Ipv4Addr::new(192, 168, 1, 100))),
             l4_protocols: vec![proto],
+            source_cidr: None,
             update_at: 0.0,
         }
     }
@@ -495,6 +502,7 @@ mod tests {
             mapping_pair_ports: vec![StaticMapPair { wan_port: 80, lan_port: 80 }],
             lan_target: Some(StaticNatV4Target::Local),
             l4_protocols: vec![6],
+            source_cidr: None,
             update_at: 0.0,
         }
     }

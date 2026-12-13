@@ -98,6 +98,29 @@ fn seed_runtime_queues(skel: &TcNat4V4Skel<'_>, config: &NatConfig, reserved: &H
     );
 }
 
+#[repr(C)]
+struct Nat4StaticAclValue {
+    network: u32,
+    mask: u32,
+}
+
+/// Seed the optional per-forward WAN source restriction. A missing entry means
+/// "any source", so mappings without `source_cidr` keep legacy behaviour.
+fn seed_static_source_acl(skel: &TcNat4V4Skel<'_>, config: &RuntimeStaticNatMappingV4Config) {
+    let Some((ip, prefix)) = config.source_cidr else { return };
+    let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - u32::from(prefix)) };
+    let value = Nat4StaticAclValue { network: ip.to_bits() & mask, mask };
+    for &proto in &config.l4_protocols {
+        for pair in &config.mapping_pair_ports {
+            let key = (u32::from(proto) << 16) | u32::from(pair.wan_port);
+            skel.maps
+                .nat4_static_acl
+                .update(&key.to_ne_bytes(), as_bytes(&value), libbpf_rs::MapFlags::ANY)
+                .expect("seed nat4_static_acl");
+        }
+    }
+}
+
 /// Seed static LAN and WAN entries. Dynamic ports never overlap these; the
 /// reserved set also protects against a malformed runtime configuration.
 fn seed_static_nat4(
@@ -107,6 +130,7 @@ fn seed_static_nat4(
     let mut reserved = HashSet::new();
 
     for config in configs {
+        seed_static_source_acl(skel, config);
         let internal_addr = u32::from_ne_bytes(config.lan_ipv4.octets());
         for &proto in &config.l4_protocols {
             for pair in &config.mapping_pair_ports {
@@ -250,6 +274,10 @@ pub fn attach_nat4(
     crate::bpf_ctx!(
         xdp_open.maps.napt_from_wan.reuse_fd(tc_skel.maps.napt_from_wan.as_fd()),
         "xdp_nat4_v4 reuse napt_from_wan"
+    )?;
+    crate::bpf_ctx!(
+        xdp_open.maps.nat4_static_acl.reuse_fd(tc_skel.maps.nat4_static_acl.as_fd()),
+        "xdp_nat4_v4 reuse nat4_static_acl"
     )?;
     crate::bpf_ctx!(
         xdp_open.maps.napt_ct.reuse_fd(tc_skel.maps.napt_ct.as_fd()),

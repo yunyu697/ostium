@@ -29,6 +29,7 @@ pub struct Model {
     pub lan_ipv4: Option<String>,
     #[sea_orm(column_name = "l4_protocols")]
     pub l4_protocols: DBJson,
+    pub source_cidr: Option<String>,
     pub update_at: DBTimestamp,
 }
 
@@ -54,6 +55,7 @@ impl From<Model> for StaticNatMappingV4Config {
                 .and_then(|target| serde_json::from_value(target).ok())
                 .or_else(|| lan_ipv4.map(StaticNatV4Target::address)),
             l4_protocols: serde_json::from_value(model.l4_protocols).unwrap(),
+            source_cidr: model.source_cidr,
             update_at: model.update_at,
         }
     }
@@ -79,6 +81,7 @@ impl crate::repository::UpdateActiveModel<ActiveModel> for StaticNatMappingV4Con
         active.lan_target = Set(lan_target);
         active.lan_ipv4 = Set(lan_ipv4.map(|ip| ip.to_string()));
         active.l4_protocols = Set(serde_json::to_value(&self.l4_protocols).unwrap());
+        active.source_cidr = Set(self.source_cidr);
         active.update_at = Set(self.update_at);
     }
 }

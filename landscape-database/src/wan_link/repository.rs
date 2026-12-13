@@ -380,6 +380,7 @@ mod tests {
                     192, 168, 1, 100,
                 ))),
                 l4_protocols: vec![proto],
+                source_cidr: None,
                 update_at: 0.0,
             })
             .await

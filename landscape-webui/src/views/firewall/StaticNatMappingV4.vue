@@ -6,6 +6,8 @@ import {
   get_static_nat_mappings_v4,
 } from "@/api/static_nat_mapping";
 import type { StaticNatMappingV4ConfigView as StaticNatMappingV4Config } from "@landscape-router/types/api/schemas";
+
+type V4Rule = StaticNatMappingV4Config & { source_cidr?: string | null };
 import { computed, h, onMounted, ref } from "vue";
 import { NButton, NPopconfirm, NTag, type DataTableColumns } from "naive-ui";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -13,7 +15,7 @@ import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useI18n } from "vue-i18n";
 import MappingEditV4Modal from "@/components/nat/static_mapping/MappingEditV4Modal.vue";
 
-const mapping_rules = ref<StaticNatMappingV4Config[]>([]);
+const mapping_rules = ref<V4Rule[]>([]);
 const { t } = useI18n();
 const frontEndStore = useFrontEndStore();
 const enrolledDeviceStore = useEnrolledDeviceStore();
@@ -48,7 +50,7 @@ const stats = computed(() => {
 // 这样每行都能独立看出「哪个外部口进了哪个内网口」。
 type NatRow = {
   key: string;
-  rule: StaticNatMappingV4Config;
+  rule: V4Rule;
   wan_port: number;
   lan_port: number;
 };
@@ -78,11 +80,11 @@ const rows = computed<NatRow[]>(() => {
   return out;
 });
 
-function rule_name(rule: StaticNatMappingV4Config): string {
+function rule_name(rule: V4Rule): string {
   return rule.name?.trim() || rule.remark || t("common.unnamed");
 }
 
-function target_label(rule: StaticNatMappingV4Config): string {
+function target_label(rule: V4Rule): string {
   const target = rule.lan_target;
   if (!target) return "-";
   if (target.t === "local") return t("nat.mapping.target_type_local");
@@ -106,15 +108,20 @@ function port_text(port: number): string {
   return String(frontEndStore.MASK_PORT(String(port)) ?? "-");
 }
 
+function source_text(rule: V4Rule): string {
+  const raw = rule.source_cidr?.trim();
+  return raw || t("nat.mapping.source_any");
+}
+
 const show_edit_modal = ref(false);
 const edit_rule_id = ref<string | undefined>(undefined);
 
-function open_edit(rule: StaticNatMappingV4Config) {
+function open_edit(rule: V4Rule) {
   edit_rule_id.value = rule.id;
   show_edit_modal.value = true;
 }
 
-async function del(rule: StaticNatMappingV4Config) {
+async function del(rule: V4Rule) {
   if (!rule.id) return;
   await delete_static_nat_mapping_v4(rule.id);
   await refresh_rules();
@@ -124,39 +131,45 @@ const columns = computed<DataTableColumns<NatRow>>(() => [
   {
     title: t("common.name"),
     key: "name",
-    width: 170,
+    width: 140,
     ellipsis: { tooltip: true },
     render: (row) => frontEndStore.MASK_INFO(rule_name(row.rule)),
   },
   {
     title: t("nat.mapping.wan_port"),
     key: "wan_port",
-    width: 110,
+    width: 100,
     render: (row) => h("span", { class: "mono" }, port_text(row.wan_port)),
   },
   {
     title: t("common.ipv4_target"),
     key: "target",
-    width: 340,
+    width: 230,
     ellipsis: { tooltip: true },
     render: (row) => h("span", { class: "mono" }, target_label(row.rule)),
   },
   {
     title: t("nat.mapping.lan_port"),
     key: "lan_port",
-    width: 110,
+    width: 100,
     render: (row) => h("span", { class: "mono" }, port_text(row.lan_port)),
   },
   {
     title: t("nat.mapping.protocol"),
     key: "protocol",
-    width: 110,
+    width: 100,
     render: (row) => protocol_text(row.rule.l4_protocols),
+  },
+  {
+    title: t("nat.mapping.source"),
+    key: "source",
+    width: 170,
+    render: (row) => h("span", { class: "mono" }, source_text(row.rule)),
   },
   {
     title: t("common.status"),
     key: "enable",
-    width: 90,
+    width: 80,
     render: (row) =>
       h(
         NTag,
@@ -297,7 +310,7 @@ onMounted(refresh_rules);
             :data="rows"
             :bordered="false"
             :single-line="true"
-            :scroll-x="1150"
+            :scroll-x="1140"
             size="small"
           >
             <template #empty>

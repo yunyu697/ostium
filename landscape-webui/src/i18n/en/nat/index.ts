@@ -11,6 +11,13 @@ export default {
     wan_port: "Public port",
     lan_port: "LAN port",
     protocol: "Protocol",
+    source: "Source limit",
+    source_any: "Any source",
+    source_cidr: "Source CIDR restriction",
+    source_cidr_placeholder: "e.g. 198.51.100.0/24; leave empty for any source",
+    source_cidr_hint:
+      "Only this source network may reach the forwarded port. Empty means unrestricted. This is a source allowlist, not a target constraint.",
+    validation_source_cidr: "Enter a valid IPv4 CIDR such as 198.51.100.0/24",
     delete: "Delete",
     add_port_pair: "+ Add port pair",
     target_ipv4: "LAN Target IPv4",

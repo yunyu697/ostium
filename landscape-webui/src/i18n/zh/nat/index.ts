@@ -10,6 +10,13 @@ export default {
     wan_port: "外部端口",
     lan_port: "内网端口",
     protocol: "协议",
+    source: "来源限制",
+    source_any: "任意来源",
+    source_cidr: "来源 CIDR 限制",
+    source_cidr_placeholder: "如 198.51.100.0/24，留空为任意来源",
+    source_cidr_hint:
+      "仅允许该来源网段访问此转发端口；留空表示不限制。这是来源白名单，不是目标约束。",
+    validation_source_cidr: "请输入合法的 IPv4 CIDR，如 198.51.100.0/24",
     delete: "删除",
     add_port_pair: "+ 添加端口对",
     target_ipv4: "内网目标 IPv4",

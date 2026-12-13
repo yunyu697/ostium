@@ -91,7 +91,7 @@ export default {
   nat_view_v4: "IPv4 mapping",
   nat_view_v6: "IPv6 mapping",
   nat_v4_page_lede:
-    "Pin an external port to an internal device, optionally bounded to one WAN link.",
+    "Pin an external port to an internal device, optionally bounded to one WAN link and a source network.",
   nat_v6_page_title: "NAT & Mapping",
   nat_v6_page_lede:
     "Pin an external port to an internal IPv6 device where no NAT is involved.",

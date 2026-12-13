@@ -55,6 +55,11 @@ pub struct StaticNatMappingV4Config {
     #[cfg_attr(feature = "openapi", schema(required = false))]
     pub lan_target: Option<StaticNatV4Target>,
     pub l4_protocols: Vec<u8>,
+    /// Optional WAN source restriction for this forwarding rule.
+    /// Empty/`None` = accept any source. Format: IPv4 CIDR, e.g. `198.51.100.0/24`.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required = false, nullable = true))]
+    pub source_cidr: Option<String>,
     #[serde(default = "get_f64_timestamp")]
     #[cfg_attr(feature = "openapi", schema(required = false))]
     pub update_at: f64,
@@ -113,8 +118,30 @@ impl crate::database::validator::ValidatableConfig for StaticNatMappingV4Config 
             }
         }
 
+        if let Some(raw) = self.source_cidr.as_deref()
+            && !raw.trim().is_empty()
+            && parse_ipv4_cidr(raw).is_none()
+        {
+            return Err(ServiceConfigError::InvalidConfig {
+                reason: format!("source_cidr '{raw}' must be an IPv4 CIDR such as 198.51.100.0/24"),
+            });
+        }
+
         Ok(())
     }
+}
+
+/// Parse `a.b.c.d/prefix` into the network address and prefix length.
+/// `None` also covers malformed input; callers validate before using it.
+pub fn parse_ipv4_cidr(raw: &str) -> Option<(Ipv4Addr, u8)> {
+    let raw = raw.trim();
+    let (ip, prefix) = raw.split_once('/').unwrap_or((raw, "32"));
+    let ip: Ipv4Addr = ip.parse().ok()?;
+    let prefix: u8 = prefix.parse().ok()?;
+    if prefix > 32 {
+        return None;
+    }
+    Some((ip, prefix))
 }
 
 impl StaticNatMappingV4Config {
@@ -177,6 +204,7 @@ mod tests {
             mapping_pair_ports: vec![StaticMapPair { wan_port: 22, lan_port: 22 }],
             lan_target: Some(StaticNatV4Target::Local),
             l4_protocols: vec![6],
+            source_cidr: None,
             update_at: 0.0,
         }
     }
@@ -247,6 +275,24 @@ mod tests {
         config.mapping_pair_ports = vec![StaticMapPair { wan_port: 33000, lan_port: 22 }];
 
         assert!(config.validate_no_dynamic_port_overlap(&nat_config).is_ok());
+    }
+
+    #[test]
+    fn invalid_source_cidr_is_rejected() {
+        let mut config = base_config();
+        config.source_cidr = Some("198.51.100.0/33".to_string());
+
+        let err = config.validate().unwrap_err();
+        assert!(err.to_string().contains("source_cidr"));
+    }
+
+    #[test]
+    fn valid_source_cidr_is_accepted() {
+        let mut config = base_config();
+        config.source_cidr = Some("198.51.100.0/24".to_string());
+
+        assert!(config.validate().is_ok());
+        assert_eq!(parse_ipv4_cidr("198.51.100.0/24"), Some(("198.51.100.0".parse().unwrap(), 24)));
     }
 
     #[test]

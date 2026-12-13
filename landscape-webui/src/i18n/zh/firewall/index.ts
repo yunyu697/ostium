@@ -88,7 +88,7 @@ export default {
   nat_view_v4: "IPv4 映射",
   nat_view_v6: "IPv6 映射",
   nat_v4_page_lede:
-    "把外部访问的某个端口固定转发到内网设备，可选绑定哪个 WAN 入口。",
+    "把外部访问的某个端口固定转发到内网设备，可选绑定哪个 WAN 入口，并可限制来源网段。",
   nat_v6_page_title: "NAT 与映射",
   nat_v6_page_lede:
     "把外部访问的某个端口固定转发到内网 IPv6 设备，用于没有 NAT 的直连场景。",
