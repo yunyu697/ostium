@@ -572,6 +572,19 @@ html[data-skin="hig"] .app-header .n-button.header-action {
   height: 32px !important;
   padding: 0;
   border-radius: var(--hig-r-ctl) !important;
+  /* 样稿 .ib：实底 + 1px 描边，顶栏图标是一颗颗独立方钮 */
+  background: var(--hig-card) !important;
+  border: 1px solid var(--hig-separator) !important;
+  color: var(--hig-text2) !important;
+}
+html[data-skin="hig"] .app-header .n-button.header-action:hover {
+  border-color: var(--hig-text3) !important;
+  color: var(--hig-text) !important;
+}
+html[data-skin="hig"] .app-header .n-button.header-action.is-on {
+  /* 自动刷新开着也要是同一颗描边方钮，只把底色调成选中态，不摘边框 */
+  background: var(--hig-selected) !important;
+  border-color: var(--hig-separator) !important;
 }
 html[data-skin="hig"] .n-base-selection,
 html[data-skin="hig"] .n-base-selection .n-base-selection-label {

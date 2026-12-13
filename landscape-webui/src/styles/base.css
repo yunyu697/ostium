@@ -406,22 +406,29 @@ html[data-theme="dark"] {
   background: var(--m3-surface-low);
   border-bottom: 0 !important;
 }
+/* 顶栏图标钮按样稿 .ib：32 方钮、1px 描边、实底、控件圆角。
+   现在是「一颗颗独立方钮」，不再是贴在一起的裸图标。 */
 .app-header .header-action {
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: 6px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 10px !important;
+  background: var(--m3-surface) !important;
+  border: 1px solid var(--m3-outline-divider) !important;
   color: var(--m3-on-surface-variant);
 }
 .app-header .header-action:hover {
+  border-color: var(--m3-outline-variant) !important;
   color: var(--m3-primary) !important;
 }
 .app-header .header-action.is-on {
   background: var(--m3-primary-container) !important;
   color: var(--m3-on-primary-container) !important;
 }
-.app-header .header-action .n-icon svg {
-  max-width: 16px;
-  max-height: 16px;
+.app-header .header-action svg {
+  width: 15px;
+  height: 15px;
+  max-width: 15px;
+  max-height: 15px;
 }
 .m3-tabs {
   display: flex;

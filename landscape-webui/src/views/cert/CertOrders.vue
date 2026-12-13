@@ -17,9 +17,10 @@ import { useI18n } from "vue-i18n";
 import {
   NButton,
   NTag,
-  NFlex,
   NInput,
-  NPopconfirm,
+  NDropdown,
+  useDialog,
+  useMessage,
   type DataTableColumns,
 } from "naive-ui";
 import CertOrderEditModal from "@/components/cert/order/CertOrderEditModal.vue";
@@ -31,6 +32,8 @@ const task_progress = ref<Map<string, CertTaskProgress>>(new Map());
 const now_ms = ref(Date.now());
 const { t } = useI18n();
 const frontEndStore = useFrontEndStore();
+const dialog = useDialog();
+const message = useMessage();
 const show_edit_modal = ref(false);
 const edit_id = ref<string | null>(null);
 const show_info_modal = ref(false);
@@ -143,50 +146,76 @@ function phase_label(progress: CertTaskProgress): string {
   return parts.join(" · ");
 }
 
-function cert_type_label(ct?: CertConfig["cert_type"]) {
-  if (!ct) return "-";
-  if (ct.t === "acme") return t("cert.type_acme");
-  if (ct.t === "generated") return t("cert.type_generated");
-  if (ct.t === "manual") return t("cert.type_manual");
-  return "-";
-}
-
-function cert_type_tag_type(ct?: CertConfig["cert_type"]) {
-  if (!ct) return "default";
-  if (ct.t === "acme") return "info";
-  if (ct.t === "generated") return "warning";
-  return "success";
-}
-
-function bool_label(v?: boolean) {
-  return v ? t("common.enable") : t("common.disable");
-}
-
 function is_acme(row: CertConfig) {
   return row.cert_type?.t === "acme";
 }
 
-// 后端这个字段实测是秒（157766400 → 2019-12-30），这里兼容秒/毫秒两种单位，
+function is_auto_renew(row: CertConfig) {
+  return row.cert_type?.t === "acme" && row.cert_type.auto_renew;
+}
+
+function renew_before_days(row: CertConfig) {
+  return row.cert_type?.t === "acme" ? row.cert_type.renew_before_days : null;
+}
+
+// 后端这个字段实测是秒（157766400 → 2020-01-01），这里兼容秒/毫秒两种单位，
 // 避免哪天上游改成毫秒整列失效。
 function to_ms(ts?: number | null) {
   if (!ts || !Number.isFinite(ts) || ts <= 0) return 0;
   return ts > 1e12 ? ts : ts * 1000;
 }
 
-function format_ts(ts?: number | null) {
+function format_date(ts?: number | null) {
   const ms = to_ms(ts);
   if (!ms) return t("cert.cert_time_unknown");
   const date = new Date(ms);
   const year = date.getFullYear();
   if (!Number.isFinite(year)) return t("cert.cert_time_unknown");
   // 自动兜底的 rcgen 自签证书：notBefore 是 rcgen 默认的 1975-01-01、notAfter 落在 2126，
-  // 都是证书里真实写的值（不是我们编的占位），照实标成「自签默认 / 长期有效」更好读。
+  // 都是证书里真实写的值（不是编的占位），照实标成「自签默认 / 长期有效」更好读。
   if (year < 2000) return t("cert.cert_time_default");
   if (year > 2100) return t("cert.cert_time_long");
-  return date.toLocaleDateString();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function setLoading(id: string, val: boolean) {
+type RemainingKind = "long" | "days" | "expired" | "unknown";
+
+function remaining_kind(row: CertConfig): RemainingKind {
+  if (row.status === "expired") return "expired";
+  const ms = to_ms(row.expires_at);
+  if (!ms) return "unknown";
+  // 2126 年那种自签兜底、或 4096 年的长期证书，都不适合按天倒计时。
+  if (new Date(ms).getFullYear() > 2100) return "long";
+  return "days";
+}
+
+function remaining_days(row: CertConfig) {
+  const ms = to_ms(row.expires_at);
+  if (!ms) return 0;
+  return Math.max(0, Math.ceil((ms - now_ms.value) / 86400000));
+}
+
+function remaining_text(row: CertConfig) {
+  const kind = remaining_kind(row);
+  if (kind === "long") return t("cert.cert_remaining_long");
+  if (kind === "expired") return t("cert.cert_remaining_expired");
+  if (kind === "unknown") return "—";
+  return t("cert.cert_remaining_days", { n: remaining_days(row) });
+}
+
+function remaining_tag_type(row: CertConfig) {
+  const kind = remaining_kind(row);
+  if (kind === "long") return "success";
+  if (kind === "expired") return "error";
+  if (kind === "unknown") return "default";
+  const days = remaining_days(row);
+  if (days > 60) return "success";
+  if (days >= 30) return "warning";
+  return "error";
+}
+
+function set_loading(id: string, val: boolean) {
   if (val) {
     loading_ids.value.add(id);
   } else {
@@ -195,49 +224,20 @@ function setLoading(id: string, val: boolean) {
   loading_ids.value = new Set(loading_ids.value);
 }
 
-async function do_issue(id: string) {
-  setLoading(id, true);
+async function run_action(
+  row: CertConfig,
+  fn: (id: string) => Promise<unknown>,
+) {
+  const id = row.id!;
+  set_loading(id, true);
   try {
-    await issue_cert(id);
+    await fn(id);
     await refresh();
+  } catch {
+    message.error(t("cert.cert_action_failed"));
   } finally {
-    setLoading(id, false);
+    set_loading(id, false);
   }
-}
-
-async function do_renew(id: string) {
-  setLoading(id, true);
-  try {
-    await renew_cert(id);
-    await refresh();
-  } finally {
-    setLoading(id, false);
-  }
-}
-
-async function do_cancel(id: string) {
-  setLoading(id, true);
-  try {
-    await cancel_cert(id);
-    await refresh();
-  } finally {
-    setLoading(id, false);
-  }
-}
-
-async function do_revoke(id: string) {
-  setLoading(id, true);
-  try {
-    await revoke_cert(id);
-    await refresh();
-  } finally {
-    setLoading(id, false);
-  }
-}
-
-async function do_delete(id: string) {
-  await delete_cert(id);
-  await refresh();
 }
 
 function open_edit(id: string | null) {
@@ -250,8 +250,74 @@ function open_info(cert: CertConfig) {
   show_info_modal.value = true;
 }
 
-// 页头四张 stat 卡的数据：证书总数 / 最近到期 / 有效 / 需处理。
-// 只取真实字段（status、expires_at），不算占比以外的推断值。
+function confirm_delete(row: CertConfig) {
+  dialog.warning({
+    title: t("cert.cert_delete_title"),
+    content: t("cert.cert_delete_confirm"),
+    positiveText: t("common.delete"),
+    negativeText: t("common.cancel"),
+    onPositiveClick: () => run_action(row, delete_cert),
+  });
+}
+
+function confirm_cancel(row: CertConfig) {
+  dialog.warning({
+    title: t("cert.action_cancel"),
+    content: t("cert.confirm_cancel"),
+    positiveText: t("common.confirm"),
+    negativeText: t("common.cancel"),
+    onPositiveClick: () => run_action(row, cancel_cert),
+  });
+}
+
+function confirm_revoke(row: CertConfig) {
+  dialog.warning({
+    title: t("cert.action_revoke"),
+    content: t("cert.confirm_revoke"),
+    positiveText: t("cert.confirm"),
+    negativeText: t("common.cancel"),
+    onPositiveClick: () => run_action(row, revoke_cert),
+  });
+}
+
+function action_options(row: CertConfig) {
+  const opts: { label: string; key: string }[] = [
+    { label: t("common.edit"), key: "edit" },
+  ];
+  if (is_acme(row)) {
+    if (
+      ["pending", "invalid", "expired", "revoked", "cancelled"].includes(
+        row.status ?? "",
+      )
+    ) {
+      opts.push({ label: t("cert.action_issue"), key: "issue" });
+    }
+    if (["valid", "expired"].includes(row.status ?? "")) {
+      opts.push({ label: t("cert.action_renew"), key: "renew" });
+    }
+    if (row.status === "processing") {
+      opts.push({ label: t("cert.action_cancel"), key: "cancel" });
+    }
+    if (row.status === "valid") {
+      opts.push({ label: t("cert.action_revoke"), key: "revoke" });
+    }
+  }
+  opts.push({ label: t("common.delete"), key: "delete" });
+  return opts;
+}
+
+function on_action(row: CertConfig, key: string) {
+  if (key === "edit") return open_edit(row.id!);
+  if (key === "issue") return run_action(row, issue_cert);
+  if (key === "renew") return run_action(row, renew_cert);
+  if (key === "cancel") return confirm_cancel(row);
+  if (key === "revoke") return confirm_revoke(row);
+  if (key === "delete") return confirm_delete(row);
+}
+
+// 页头四张 stat 卡：证书总数 / 最近到期 / 自动续期 / 需处理。
+// 只取真实字段：status、expires_at、cert_type.auto_renew / renew_before_days。
+// 原型的「续期失败」没有历史数据源，这里换成可算的「异常」= invalid/expired/revoked。
 const stats = computed(() => {
   const list = items.value;
   const total = list.length;
@@ -260,22 +326,38 @@ const stats = computed(() => {
     ["pending", "ready", "processing"].includes(row.status ?? ""),
   ).length;
   const bad = list.filter((row) =>
-    ["expired", "invalid", "revoked", "cancelled"].includes(row.status ?? ""),
+    ["invalid", "expired", "revoked"].includes(row.status ?? ""),
   ).length;
+  const acme = list.filter(is_acme);
+  const auto = acme.filter(is_auto_renew);
+  const auto_on = auto.length;
+  const renew_before = auto.length
+    ? Math.min(...auto.map((row) => renew_before_days(row) ?? 0))
+    : null;
   let next: { days: number; domain: string } | null = null;
   for (const row of list) {
     if (row.status !== "valid" || !row.expires_at) continue;
-    const days = Math.max(
-      0,
-      Math.ceil((to_ms(row.expires_at) - now_ms.value) / 86400000),
-    );
-    // 自签兜底证书的有效期就是 100 年（notAfter 2126），不当作「最近到期」。
-    if (days > 36500) continue;
+    // 长期证书不参与「最近到期」排序。
+    if (remaining_kind(row) !== "days") continue;
+    const days = remaining_days(row);
     if (!next || days < next.days) {
-      next = { days, domain: row.domains?.[0] ?? row.name ?? "" };
+      next = {
+        days,
+        domain: frontEndStore.MASK_INFO(row.domains?.[0] ?? row.name ?? ""),
+      };
     }
   }
-  return { total, valid, pending, bad, next, need: pending + bad };
+  return {
+    total,
+    valid,
+    pending,
+    bad,
+    next,
+    need: pending + bad,
+    acme_total: acme.length,
+    auto_on,
+    renew_before,
+  };
 });
 
 const query = ref("");
@@ -293,67 +375,64 @@ const filtered = computed(() => {
 
 const columns = computed<DataTableColumns<CertConfig>>(() => [
   {
-    title: t("cert.cert_name"),
-    key: "name",
-    minWidth: 110,
-    ellipsis: { tooltip: true },
-    render(row) {
-      return frontEndStore.MASK_INFO(row.name);
-    },
-  },
-  {
-    title: t("cert.cert_type"),
-    key: "cert_type",
-    width: 76,
-    render(row) {
-      return h(
-        NTag,
-        { size: "small", type: cert_type_tag_type(row.cert_type) },
-        () => cert_type_label(row.cert_type),
-      );
-    },
-  },
-  {
     title: t("cert.cert_domains"),
     key: "domains",
-    minWidth: 120,
-    // 行高按合同固定 32：多域名不再换行堆标签（会把行撑到 45），改成单行顿号分隔 + 省略号，
-    // 完整值由 ellipsis 的 tooltip 提供，和 name 列一致。
-    ellipsis: { tooltip: true },
+    minWidth: 250,
     render(row) {
-      return (row.domains ?? [])
-        .map((d: string) => frontEndStore.MASK_INFO(d))
-        .join("、");
+      const domains = row.domains ?? [];
+      const all = domains.map((d: string) => frontEndStore.MASK_INFO(d));
+      const primary = all[0] ?? frontEndStore.MASK_INFO(row.name ?? "");
+      const children: any[] = [
+        h(
+          "span",
+          { class: "cert-domain-name", title: all.join("\n") },
+          primary,
+        ),
+      ];
+      if (all.length > 1) {
+        children.push(
+          h(
+            "span",
+            { class: "cert-domain-more" },
+            t("cert.cert_domains_more", { n: all.length - 1 }),
+          ),
+        );
+      }
+      return h("div", { class: "cert-domain" }, children);
     },
   },
   {
-    title: t("cert.for_api"),
-    key: "for_api",
-    width: 84,
+    title: t("cert.cert_issued_at"),
+    key: "issued_at",
+    width: 105,
     render(row) {
-      return h(
-        NTag,
-        { size: "small", type: row.for_api ? "success" : "default" },
-        () => bool_label(row.for_api),
-      );
+      return h("span", { class: "cert-date" }, format_date(row.issued_at));
     },
   },
   {
-    title: t("cert.for_gateway"),
-    key: "for_gateway",
-    width: 84,
+    title: t("cert.cert_expires"),
+    key: "expires_at",
+    width: 120,
+    render(row) {
+      return h("span", { class: "cert-date" }, format_date(row.expires_at));
+    },
+  },
+  {
+    title: t("cert.cert_remaining"),
+    key: "remaining",
+    width: 100,
     render(row) {
       return h(
         NTag,
-        { size: "small", type: row.for_gateway ? "success" : "default" },
-        () => bool_label(row.for_gateway),
+        { size: "small", type: remaining_tag_type(row), bordered: false },
+        () => remaining_text(row),
       );
     },
   },
   {
     title: t("cert.cert_status"),
     key: "status",
-    width: 96,
+    width: 130,
     render(row) {
       const tag = h(
         NTag,
@@ -364,177 +443,53 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
       if (row.status !== "processing" || !progress) {
         return tag;
       }
-      return h(NFlex, { vertical: true, size: 2 }, () => [
+      return h("div", { class: "cert-status" }, [
         tag,
         h(
           "span",
-          { style: "font-size: 12px; color: var(--n-text-color-disabled);" },
-          () => phase_label(progress),
+          { class: "cert-progress", title: phase_label(progress) },
+          phase_label(progress),
         ),
       ]);
     },
   },
   {
-    title: t("cert.cert_issued_at"),
-    key: "issued_at",
-    width: 100,
-    render(row) {
-      return format_ts(row.issued_at);
-    },
-  },
-  {
-    title: t("cert.cert_expires"),
-    key: "expires_at",
-    width: 100,
-    render(row) {
-      return format_ts(row.expires_at);
-    },
-  },
-  {
     title: t("common.actions"),
     key: "actions",
-    width: 250,
+    width: 150,
     align: "right",
-    fixed: "right",
     render(row) {
       const id = row.id!;
       const is_loading = loading_ids.value.has(id);
-      const btns: any[] = [];
-
-      btns.push(
+      return h("div", { class: "cert-actions" }, [
         h(
           NButton,
           {
             size: "small",
-            secondary: true,
+            text: true,
+            type: "primary",
             onClick: () => open_info(row),
           },
           () => t("cert.action_view"),
         ),
-      );
-
-      // Edit: always
-      btns.push(
         h(
-          NButton,
+          NDropdown,
           {
-            size: "small",
-            secondary: true,
-            onClick: () => open_edit(id),
+            options: action_options(row),
+            trigger: "click",
+            disabled: is_loading,
+            onSelect: (key: string) => on_action(row, key),
           },
-          () => t("common.edit"),
-        ),
-      );
-
-      // Issue: pending | invalid | expired | revoked (ACME only)
-      if (
-        is_acme(row) &&
-        (row.status === "pending" ||
-          row.status === "invalid" ||
-          row.status === "expired" ||
-          row.status === "revoked" ||
-          row.status === "cancelled")
-      ) {
-        btns.push(
-          h(
-            NButton,
-            {
-              size: "small",
-              type: "success",
-              secondary: true,
-              loading: is_loading,
-              onClick: () => do_issue(id),
-            },
-            () => t("cert.action_issue"),
-          ),
-        );
-      }
-
-      // Renew: valid | expired (ACME only)
-      if (
-        is_acme(row) &&
-        (row.status === "valid" || row.status === "expired")
-      ) {
-        btns.push(
-          h(
-            NButton,
-            {
-              size: "small",
-              type: "info",
-              secondary: true,
-              loading: is_loading,
-              onClick: () => do_renew(id),
-            },
-            () => t("cert.action_renew"),
-          ),
-        );
-      }
-
-      if (is_acme(row) && row.status === "processing") {
-        btns.push(
-          h(
-            NPopconfirm,
-            { onPositiveClick: () => do_cancel(id) },
-            {
-              trigger: () =>
-                h(
-                  NButton,
-                  {
-                    size: "small",
-                    type: "warning",
-                    secondary: true,
-                    loading: is_loading,
-                  },
-                  () => t("cert.action_cancel"),
-                ),
-              default: () => t("cert.confirm_cancel"),
-            },
-          ),
-        );
-      }
-
-      // Revoke: valid (ACME only, with confirmation)
-      if (is_acme(row) && row.status === "valid") {
-        btns.push(
-          h(
-            NPopconfirm,
-            { onPositiveClick: () => do_revoke(id) },
-            {
-              trigger: () =>
-                h(
-                  NButton,
-                  {
-                    size: "small",
-                    type: "warning",
-                    secondary: true,
-                    loading: is_loading,
-                  },
-                  () => t("cert.action_revoke"),
-                ),
-              default: () => t("cert.confirm_revoke"),
-            },
-          ),
-        );
-      }
-
-      // Delete: always (with confirmation)
-      btns.push(
-        h(
-          NPopconfirm,
-          { onPositiveClick: () => do_delete(id) },
           {
-            trigger: () =>
+            default: () =>
               h(
                 NButton,
-                { size: "small", type: "error", secondary: true },
-                () => t("common.delete"),
+                { size: "small", secondary: true, loading: is_loading },
+                () => t("cert.action_more"),
               ),
-            default: () => t("common.confirm_delete"),
           },
         ),
-      );
-
-      return h(NFlex, { size: "small", wrap: false }, () => btns);
+      ]);
     },
   },
 ]);
@@ -547,10 +502,10 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
         <div class="pg-title">{{ t("cert.cert_title") }}</div>
         <div class="pg-lede">{{ t("cert.page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh hide-action />
       <span class="pg-sp" />
       <div class="pg-actions">
-        <n-button size="small" secondary @click="refresh">
+        <n-button size="small" secondary :loading="loading" @click="refresh">
           {{ t("common.refresh") }}
         </n-button>
         <n-button size="small" type="primary" @click="open_edit(null)">
@@ -580,7 +535,13 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
           <span class="k">{{ t("cert.stat_total") }}</span>
         </div>
         <div class="v">{{ stats.total }}</div>
-        <div class="f">{{ t("cert.stat_total_note", { v: stats.valid }) }}</div>
+        <div class="f">
+          {{
+            stats.total
+              ? t("cert.stat_total_note", { v: stats.valid })
+              : t("cert.stat_total_empty")
+          }}
+        </div>
       </div>
 
       <div class="pg-stat">
@@ -604,7 +565,7 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
           }}<span v-if="stats.next" class="u">{{ t("cert.unit_day") }}</span>
         </div>
         <div class="f mono">
-          {{ stats.next?.domain || t("cert.stat_next_empty") }}
+          {{ stats.next?.domain || t("cert.stat_next_none") }}
         </div>
       </div>
 
@@ -613,24 +574,29 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
           <span
             class="ico"
             style="
-              background: color-mix(in srgb, var(--hig-ok) 12%, transparent);
-              color: var(--hig-ok);
+              background: color-mix(in srgb, var(--hig-text3) 12%, transparent);
+              color: var(--hig-text2);
             "
           >
             <svg viewBox="0 0 24 24">
-              <path d="M20 6 9 17l-5-5" />
+              <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+              <path d="M21 3v5h-5" />
+              <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+              <path d="M3 21v-5h5" />
             </svg>
           </span>
-          <span class="k">{{ t("cert.stat_valid") }}</span>
+          <span class="k">{{ t("cert.stat_auto_renew") }}</span>
         </div>
-        <div class="v">{{ stats.valid }}</div>
+        <div class="v">
+          {{ stats.acme_total ? `${stats.auto_on}/${stats.acme_total}` : "—" }}
+        </div>
         <div class="f">
           {{
-            t("cert.stat_valid_note", {
-              p: stats.total
-                ? Math.round((stats.valid / stats.total) * 100)
-                : 0,
-            })
+            stats.acme_total
+              ? stats.auto_on
+                ? t("cert.stat_auto_renew_days", { d: stats.renew_before })
+                : t("cert.stat_auto_renew_off")
+              : t("cert.stat_auto_renew_none")
           }}
         </div>
       </div>
@@ -684,15 +650,25 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
             <n-empty :description="t('common.load_error')" />
           </div>
           <n-data-table
-            v-else-if="!loading || filtered.length > 0"
+            v-else
             :columns="columns"
             :data="filtered"
             :bordered="false"
             :single-line="true"
             size="small"
-            :scroll-x="1000"
-          />
-          <div v-else class="list-loading-placeholder" />
+            :scroll-x="855"
+            style="min-width: 855px"
+          >
+            <template #empty>
+              <n-empty :description="t('cert.cert_empty')">
+                <template #extra>
+                  <div class="cert-empty-hint">
+                    {{ t("cert.cert_empty_hint") }}
+                  </div>
+                </template>
+              </n-empty>
+            </template>
+          </n-data-table>
         </n-spin>
       </div>
     </n-card>
@@ -705,3 +681,59 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
     <CertInfoModal :cert="current_info_cert" v-model:show="show_info_modal" />
   </div>
 </template>
+
+<style scoped>
+.cert-domain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cert-domain-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cert-domain-more {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--m3-on-surface-variant);
+}
+.cert-date {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--m3-on-surface-variant);
+}
+.cert-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cert-progress {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--m3-on-surface-variant);
+}
+.cert-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cert-empty-hint {
+  font-size: 12px;
+  color: var(--m3-on-surface-variant);
+  max-width: 360px;
+  text-align: center;
+}
+</style>
