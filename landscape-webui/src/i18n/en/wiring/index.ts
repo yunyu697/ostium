@@ -72,7 +72,7 @@ export default {
   api: "Controller API",
   events: "Switch history",
   events_note:
-    "Latest {n} switch and control events, excluding routine Flow publishes.",
+    "Latest {n} switch and control events; see Show all for more. Routine Flow publishes excluded.",
   events_all: "Show all",
   events_all_title: "All switch events",
   events_all_note:

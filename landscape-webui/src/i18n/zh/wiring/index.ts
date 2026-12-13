@@ -70,7 +70,8 @@ export default {
   proxy: "代理出口",
   api: "控制接口",
   events: "切换记录",
-  events_note: "最近 {n} 条切换与控制事件，不含例行 Flow 发布。",
+  events_note:
+    "最近 {n} 条切换与控制事件，更多见「显示全部」；不含例行 Flow 发布。",
   events_all: "显示全部",
   events_all_title: "全部切换记录",
   events_all_note:

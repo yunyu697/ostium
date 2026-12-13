@@ -399,14 +399,17 @@ function formatTime(ts?: number | null): string {
   return new Date(ts * 1000).toLocaleString();
 }
 
+/** 首屏只留最近几条，完整流水走「显示全部」分页拉取。 */
+const EVENT_PREVIEW = 6;
+
 const recentEvents = computed(() =>
   events.value
     .filter((e) => e.event_type !== "system_flow_publish")
-    .slice(0, 24),
+    .slice(0, EVENT_PREVIEW),
 );
 
-// 默认面只放最近 24 条（技术层不外露）；「显示全部」是显式触发，按页向后端
-// 拉，不再整份下载：例行 Flow 发布增长快，整表轮询会把总线拖慢。
+// 首屏只放最近 6 条（技术层不外露），避免切换记录把页面拉成一屏半；
+// 「显示全部」是显式触发，按页向后端拉，不再整份下载：例行 Flow 发布增长快，整表轮询会把总线拖慢。
 const modalPages = computed(() =>
   Math.max(1, Math.ceil(modalTotal.value / EVENTS_PAGE_SIZE)),
 );
