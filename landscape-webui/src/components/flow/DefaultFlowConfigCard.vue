@@ -33,14 +33,6 @@ async function clear_route_cache() {
   >
     <template #header-extra>
       <n-flex>
-        <n-button
-          text
-          type="primary"
-          @click="router.push('/flow/0')"
-          size="small"
-        >
-          {{ t("flow.default_card.detail") }}
-        </n-button>
         <n-button secondary @click="show_dns_rule = true" size="small">
           DNS
         </n-button>
@@ -63,6 +55,9 @@ async function clear_route_cache() {
       </template>
       <template #extra>
         <n-flex>
+          <n-button type="primary" @click="router.push('/flow/0')" size="small">
+            {{ t("flow.default_card.detail") }}
+          </n-button>
           <n-button @click="create_flow" size="small">
             {{ t("flow.default_card.create_new") }}
           </n-button>
@@ -81,3 +76,12 @@ async function clear_route_cache() {
     <RouteTraceDrawer v-model:show="show_route_trace" />
   </n-card>
 </template>
+
+<style scoped>
+:deep(.n-card-header__main) {
+  min-width: 0;
+}
+:deep(.n-card-header__extra) {
+  margin-left: auto;
+}
+</style>
