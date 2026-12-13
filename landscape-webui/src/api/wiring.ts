@@ -85,6 +85,33 @@ export interface FailoverEvent {
   detail_json: Record<string, unknown> | null;
 }
 
+export interface EgressLatencyItem {
+  wiring_id: string;
+  samples: number;
+  failures: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  max_ms: number | null;
+  last_ms: number | null;
+  available: boolean;
+  checked_at: number | null;
+}
+
+export interface EgressLatencySnapshot {
+  window_secs: number;
+  sample_interval_secs: number;
+  items: EgressLatencyItem[];
+}
+
+export async function get_egress_latency(): Promise<EgressLatencySnapshot> {
+  const data: EgressLatencySnapshot = await wiringAxios.get("/egress-latency");
+  return {
+    window_secs: data.window_secs ?? 3600,
+    sample_interval_secs: data.sample_interval_secs ?? 15,
+    items: data.items ?? [],
+  };
+}
+
 type ListResponse<T> = { items: T[]; readonly?: boolean };
 
 /** `GET /scopes` 的集合信封：顶层不再全量只读，成员口径随 envelope 下发。 */

@@ -4,9 +4,12 @@ import { useI18n } from "vue-i18n";
 
 import {
   get_app_wirings,
+  get_egress_latency,
   get_failover_events,
   get_scope_snapshot,
   type AppWiring,
+  type EgressLatencyItem,
+  type EgressLatencySnapshot,
   type EgressScope,
   type FailoverEvent,
 } from "@/api/wiring";
@@ -21,6 +24,11 @@ const error = ref("");
 const wirings = ref<AppWiring[]>([]);
 const scopes = ref<EgressScope[]>([]);
 const events = ref<FailoverEvent[]>([]);
+const latency = ref<EgressLatencySnapshot>({
+  window_secs: 3600,
+  sample_interval_secs: 15,
+  items: [],
+});
 const membership = ref("source_cidr");
 const updatedAt = ref<number | null>(null);
 
@@ -38,12 +46,14 @@ async function load(silent = false) {
   if (!silent) loading.value = true;
   error.value = "";
   try {
-    const [nextWirings, nextScopes] = await Promise.all([
+    const [nextWirings, nextScopes, nextLatency] = await Promise.all([
       get_app_wirings(),
       get_scope_snapshot(),
+      get_egress_latency(),
     ]);
     wirings.value = nextWirings;
     scopes.value = nextScopes.items;
+    latency.value = nextLatency;
     membership.value = nextScopes.membership;
     const scopeId = nextScopes.items[0]?.scope_id;
     const page = await get_failover_events(scopeId, {
@@ -261,6 +271,46 @@ function wiringInService(w: AppWiring): boolean {
   return scopes.value.some(
     (s) => s.active_egress === id || s.standby_egress === id,
   );
+}
+
+const latencyById = computed<Record<string, EgressLatencyItem>>(() => {
+  const map: Record<string, EgressLatencyItem> = {};
+  for (const item of latency.value.items) map[item.wiring_id] = item;
+  return map;
+});
+
+// 所有出口共用一个横轴，才能直接比较「谁的 p95 更长」；单行各自归一化会把
+// 30 ms 和 300 ms 画成一样长。下限 10 ms 防止全 0 时出现除零。
+const latencyScale = computed<number>(() => {
+  const max = Math.max(0, ...latency.value.items.map((i) => i.max_ms ?? 0));
+  return Math.max(10, Math.ceil(max / 10) * 10);
+});
+
+function latencyItem(w: AppWiring): EgressLatencyItem | undefined {
+  return latencyById.value[w.wiring_id];
+}
+
+function latencyEmptyLabel(w: AppWiring): string {
+  const item = latencyItem(w);
+  if (!wiringInService(w)) return t("wiring.latency_idle");
+  if (!item || item.samples === 0) return t("wiring.latency_waiting");
+  return "";
+}
+
+function latencyPct(value?: number | null): string {
+  const pct = Math.min(
+    100,
+    Math.max(0, ((value ?? 0) / latencyScale.value) * 100),
+  );
+  return `${pct}%`;
+}
+
+function latencyBand(from?: number | null, to?: number | null): string {
+  const pct = Math.min(
+    100,
+    Math.max(0, (((to ?? 0) - (from ?? 0)) / latencyScale.value) * 100),
+  );
+  return `${pct}%`;
 }
 
 function healthTone(w: AppWiring): TagType {
@@ -856,6 +906,101 @@ const updatedText = computed(() =>
         <n-card class="m3-detail-card egress-card">
           <template #header>
             <div class="section-title">
+              <strong>{{ t("wiring.latency_title") }}</strong>
+              <span class="section-hint">{{ t("wiring.latency_hint") }}</span>
+            </div>
+          </template>
+
+          <n-empty
+            v-if="wirings.length === 0"
+            :description="t('wiring.empty')"
+            class="section-empty"
+          />
+          <div v-else class="lat-bars">
+            <div
+              v-for="wiring in wirings"
+              :key="wiring.wiring_id"
+              class="lat-row"
+            >
+              <div class="lat-head">
+                <b>{{ wiring.app_id }}</b>
+                <span class="lat-sp" />
+                <i v-if="latencyItem(wiring)?.available">
+                  {{ latencyItem(wiring)?.p95_ms }} ms · p95
+                </i>
+                <i v-else class="lat-muted">{{ latencyEmptyLabel(wiring) }}</i>
+              </div>
+
+              <div
+                v-if="latencyItem(wiring)?.available"
+                class="lat-track"
+                role="img"
+                :aria-label="`${wiring.app_id} p50 ${latencyItem(wiring)?.p50_ms} ms, p95 ${latencyItem(wiring)?.p95_ms} ms, max ${latencyItem(wiring)?.max_ms} ms`"
+              >
+                <i
+                  class="a"
+                  :style="{ width: latencyPct(latencyItem(wiring)?.p50_ms) }"
+                ></i>
+                <i
+                  class="b"
+                  :style="{
+                    left: latencyPct(latencyItem(wiring)?.p50_ms),
+                    width: latencyBand(
+                      latencyItem(wiring)?.p50_ms,
+                      latencyItem(wiring)?.p95_ms,
+                    ),
+                  }"
+                ></i>
+                <i
+                  class="c"
+                  :style="{
+                    left: latencyPct(latencyItem(wiring)?.p95_ms),
+                    width: latencyBand(
+                      latencyItem(wiring)?.p95_ms,
+                      latencyItem(wiring)?.max_ms,
+                    ),
+                  }"
+                ></i>
+              </div>
+
+              <div v-if="latencyItem(wiring)?.available" class="lat-foot">
+                <span>p50 {{ latencyItem(wiring)?.p50_ms }} ms</span>
+                <span>p95 {{ latencyItem(wiring)?.p95_ms }} ms</span>
+                <span>max {{ latencyItem(wiring)?.max_ms }} ms</span>
+                <span class="lat-sp" />
+                <span class="lat-muted">
+                  {{
+                    t("wiring.latency_samples", {
+                      n: latencyItem(wiring)?.samples ?? 0,
+                    })
+                  }}
+                  <template v-if="latencyItem(wiring)?.failures">
+                    ·
+                    {{
+                      t("wiring.latency_failures", {
+                        n: latencyItem(wiring)?.failures,
+                      })
+                    }}
+                  </template>
+                </span>
+              </div>
+            </div>
+
+            <div class="lat-scale" aria-hidden="true">
+              <span>0 ms</span>
+              <span>{{ latencyScale }} ms</span>
+            </div>
+            <div class="lat-cap">
+              <span>{{ t("wiring.latency_probe") }}</span>
+              <span class="lat-sp" />
+              <span>{{ t("wiring.latency_window") }}</span>
+            </div>
+          </div>
+        </n-card>
+
+        <n-card class="m3-detail-card egress-card">
+          <template #header>
+            <div class="section-title">
               <strong>{{ t("wiring.events") }}</strong>
               <div class="section-actions">
                 <span class="section-hint">
@@ -1164,6 +1309,118 @@ const updatedText = computed(() =>
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* 出口延迟：p50 实心、p50–p95 淡填、p95–max 斜纹；所有行共用一个横轴。 */
+.lat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.lat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lat-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--hig-text2);
+  flex-wrap: wrap;
+}
+
+.lat-head b {
+  color: var(--hig-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lat-head i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--hig-text3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lat-sp {
+  flex: 1;
+  min-width: 8px;
+}
+
+.lat-muted {
+  color: var(--hig-text3);
+  font-style: normal;
+}
+
+.lat-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--hig-subtle);
+  overflow: hidden;
+}
+
+.lat-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.lat-track i.a {
+  left: 0;
+  background: var(--hig-accent);
+  opacity: 0.92;
+}
+
+.lat-track i.b {
+  background: var(--hig-accent);
+  opacity: 0.38;
+}
+
+.lat-track i.c {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--hig-accent) 0 3px,
+    transparent 3px 7px
+  );
+  opacity: 0.55;
+}
+
+.lat-foot {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--hig-text3);
+  font-variant-numeric: tabular-nums;
+}
+
+.lat-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--hig-text3);
+  font-variant-numeric: tabular-nums;
+}
+
+.lat-cap {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hig-separator);
+  font-size: 11px;
+  color: var(--hig-text3);
 }
 
 /* 行内次级动作：显式按钮，热区不低于 32px（DPP 可点击行口径）。 */

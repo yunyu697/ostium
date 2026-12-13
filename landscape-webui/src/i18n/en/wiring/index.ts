@@ -172,4 +172,12 @@ export default {
   event_unknown: "Other event",
   event_scope_reattach: "Scope reattached",
   event_scope_membership: "Scope members changed",
+  latency_title: "Egress latency percentiles",
+  latency_hint: "Last hour · probe every 15 s · p50 alone hides the tail",
+  latency_idle: "Not in service · no samples",
+  latency_waiting: "Waiting for first probe",
+  latency_samples: "{n} successful",
+  latency_failures: "{n} failed",
+  latency_window: "Window starts with the panel and is capped at 1 hour",
+  latency_probe: "Probe: CONNECT via mixed port + first byte",
 };

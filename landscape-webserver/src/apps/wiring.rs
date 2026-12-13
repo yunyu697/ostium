@@ -7,8 +7,8 @@
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Json;
@@ -157,6 +157,79 @@ const HEALTH_FAIL_THRESHOLD: u32 = 2;
 /// `proxy_ready`/`api_ready` 这类要真连一次才知道的结果落进健康快照，
 /// 免得把 4s 的 CONNECT 超时叠进切备节拍。
 const WIRING_PROBE_SECS: u64 = 15;
+/// 出口延迟窗口只保留最近 1 小时，按接线 id 分开；样本是「CONNECT + 首字节」
+/// 的端到端耗时，失败也记一条（ms=None），分位只统计成功样本。
+const LATENCY_WINDOW_SECS: i64 = 3600;
+
+#[derive(Clone, Copy)]
+struct LatencyPoint {
+    ts: i64,
+    ms: Option<u64>,
+}
+
+static WIRING_LATENCY: OnceLock<Mutex<HashMap<String, Vec<LatencyPoint>>>> = OnceLock::new();
+
+fn latency_store() -> &'static Mutex<HashMap<String, Vec<LatencyPoint>>> {
+    WIRING_LATENCY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn record_wiring_latency(wiring_id: &str, ts: i64, ms: Option<u64>) {
+    let Ok(mut map) = latency_store().lock() else { return };
+    let points = map.entry(wiring_id.to_string()).or_default();
+    points.push(LatencyPoint { ts, ms });
+    let cutoff = ts - LATENCY_WINDOW_SECS;
+    points.retain(|p| p.ts >= cutoff);
+}
+
+/// Nearest-rank percentile: p95 over 20 samples is the 19th value, not an
+/// interpolation that hides a single slow tail. Empty input is unavailable,
+/// not zero.
+fn percentile_ms(samples: &[u64], pct: u8) -> Option<u64> {
+    if samples.is_empty() || pct == 0 || pct > 100 {
+        return None;
+    }
+    let mut sorted = samples.to_vec();
+    sorted.sort_unstable();
+    let rank = ((pct as f64 / 100.0) * sorted.len() as f64).ceil().max(1.0) as usize;
+    sorted.get(rank.saturating_sub(1)).copied()
+}
+
+/// Snapshot used by the egress page. `available` only means there is at least
+/// one successful sample: a probe that never came back must not render as 0 ms.
+fn latency_snapshot() -> Value {
+    let now = now_secs();
+    let mut items = Vec::new();
+    if let Ok(mut map) = latency_store().lock() {
+        let cutoff = now - LATENCY_WINDOW_SECS;
+        for (wiring_id, points) in map.iter_mut() {
+            points.retain(|p| p.ts >= cutoff);
+            let samples: Vec<u64> = points.iter().filter_map(|p| p.ms).collect();
+            let failures = points.iter().filter(|p| p.ms.is_none()).count();
+            let last_ms = points.iter().rev().find_map(|p| p.ms);
+            let checked_at = points.last().map(|p| p.ts);
+            items.push(json!({
+                "wiring_id": wiring_id,
+                "samples": samples.len(),
+                "failures": failures,
+                "p50_ms": percentile_ms(&samples, 50),
+                "p95_ms": percentile_ms(&samples, 95),
+                "max_ms": samples.iter().copied().max(),
+                "last_ms": last_ms,
+                "available": !samples.is_empty(),
+                "checked_at": checked_at,
+            }));
+        }
+    }
+    items.sort_by(|a, b| {
+        a["wiring_id"].as_str().unwrap_or("").cmp(b["wiring_id"].as_str().unwrap_or(""))
+    });
+    json!({
+        "window_secs": LATENCY_WINDOW_SECS,
+        "sample_interval_secs": WIRING_PROBE_SECS,
+        "items": items,
+    })
+}
+
 /// `failover-events` 默认页大小与硬上限：面板每 15s 拉一次列表，不分页就会把
 /// 整张事件表（含例行 Flow 发布）反复搬上总线。默认 50 条足够首屏 24 条 + 余量。
 const EVENT_PAGE_DEFAULT: u64 = 50;
@@ -1506,14 +1579,15 @@ fn tunnel_carried_bytes(connect_line: &str, origin_line: &str) -> bool {
     connect_line.starts_with("HTTP/1.1 200") && origin_line.starts_with("HTTP/")
 }
 
-/// 一次 CONNECT + 一次 GET。端口开、节点在、但流量过不去时这里会 timeout 或
-/// 连接被 reset，只有真收到响应才算 `proxy_ready`。
-async fn mixed_proxy_ready(port: i32) -> bool {
+/// 一次 CONNECT + 一次 GET。返回端到端毫秒数；端口开、节点在、但流量过不去时
+/// 这里会 timeout 或连接被 reset，只有真收到响应才返回 Some。
+async fn mixed_proxy_rtt(port: i32) -> Option<u64> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     if !(1..=65535).contains(&port) {
-        return false;
+        return None;
     }
+    let started = std::time::Instant::now();
     let probe = async {
         let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port as u16)).await.ok()?;
         let connect = format!(
@@ -1539,13 +1613,14 @@ async fn mixed_proxy_ready(port: i32) -> bool {
         let n = stream.read(&mut buf).await.ok()?;
         let origin_line =
             String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string();
-        Some(tunnel_carried_bytes(&connect_line, &origin_line))
+        tunnel_carried_bytes(&connect_line, &origin_line)
+            .then(|| started.elapsed().as_millis() as u64)
     };
-    tokio::time::timeout(std::time::Duration::from_secs(4), probe)
-        .await
-        .ok()
-        .flatten()
-        .unwrap_or(false)
+    tokio::time::timeout(std::time::Duration::from_secs(4), probe).await.ok().flatten()
+}
+
+async fn mixed_proxy_ready(port: i32) -> bool {
+    mixed_proxy_rtt(port).await.is_some()
 }
 
 /// 一次探针采到的原始事实。单独建模是为了能对「哪些信号进快照」做纯单测：
@@ -1657,8 +1732,14 @@ async fn refresh_wiring_health() -> Result<(), String> {
         let api_ready = controller_ok && crate::apps::insight::api_readable(&proxies);
         let dns_port_ok = m.dns && port_open(w.dns_port).await;
         // 真走一次 CONNECT：端口开但节点全挂时必须落 false，否则切备目标是个黑洞。
-        let connect_ok =
-            m.provides_egress && running && mixed_port_ok && mixed_proxy_ready(w.mixed_port).await;
+        // 同一趟把端到端毫秒数记进 1 小时窗口；失败也记，但分位只取成功样本。
+        let proxy_rtt_ms = if m.provides_egress && running && mixed_port_ok {
+            mixed_proxy_rtt(w.mixed_port).await
+        } else {
+            None
+        };
+        record_wiring_latency(&w.wiring_id, now, proxy_rtt_ms);
+        let connect_ok = proxy_rtt_ms.is_some();
         let proxy_ready = proxy_ready_decision(running, mixed_port_ok, connect_ok, egress_nodes);
         let raw = HealthProbe {
             process_alive: running,
@@ -2912,6 +2993,21 @@ async fn list_app_wirings(
         )
     })?;
     Ok(Json(json!({ "items": rows, "readonly": true })))
+}
+
+/// 出口延迟分位：每个接线的真实探测样本，窗口最多 1 小时。
+///
+/// 这里不返回「最近一次」冒充分位：成功样本为 0 时 p50/p95/max 全为 null，
+/// 由前端显式显示「无探测样本」。失败样本计入 failures，但不进入分位。
+#[utoipa::path(
+    get,
+    path = "/egress-latency",
+    tag = "AppWiring",
+    operation_id = "list_egress_latency",
+    responses((status = 200, description = "Success"))
+)]
+async fn list_egress_latency(State(_state): State<LandscapeApp>) -> ApiResult<Json<Value>> {
+    Ok(Json(latency_snapshot()))
 }
 
 #[utoipa::path(
@@ -5198,6 +5294,7 @@ pub fn get_wiring_paths() -> OpenApiRouter<LandscapeApp> {
         // 两个 path，必须分组，否则 `/app-wirings` 会同时挂两个 GET 而 panic。
         .routes(routes!(list_app_wirings))
         .routes(routes!(get_app_wiring, put_app_wiring, delete_app_wiring))
+        .routes(routes!(list_egress_latency))
         .routes(routes!(list_scopes))
         .routes(routes!(create_scope))
         .routes(routes!(get_scope, delete_scope))
@@ -5218,6 +5315,36 @@ pub fn get_wiring_paths() -> OpenApiRouter<LandscapeApp> {
 mod tests {
     use super::*;
     use sea_orm::Set;
+
+    #[test]
+    fn latency_percentile_uses_nearest_rank_not_zero_fill() {
+        assert_eq!(percentile_ms(&[], 50), None);
+        assert_eq!(percentile_ms(&[7], 95), Some(7));
+        assert_eq!(percentile_ms(&[10, 20, 30, 40], 50), Some(20));
+        // 20 个样本里的 p95 是第 19 个，单个长尾不会被平均掉。
+        let mut samples: Vec<u64> = (1..=20).collect();
+        assert_eq!(percentile_ms(&samples, 95), Some(19));
+        samples[19] = 900;
+        assert_eq!(percentile_ms(&samples, 95), Some(19));
+        assert_eq!(percentile_ms(&samples, 100), Some(900));
+    }
+
+    #[test]
+    fn latency_window_keeps_only_recent_samples() {
+        let key = "test-latency-window";
+        let now = now_secs();
+        record_wiring_latency(key, now - 3_601, Some(12));
+        record_wiring_latency(key, now - 100, Some(30));
+        let snapshot = latency_snapshot();
+        let item = snapshot["items"]
+            .as_array()
+            .and_then(|items| items.iter().find(|i| i["wiring_id"].as_str() == Some(key)))
+            .cloned()
+            .unwrap();
+        assert_eq!(item["samples"], 1);
+        assert_eq!(item["p50_ms"], 30);
+        assert_eq!(item["checked_at"], now - 100);
+    }
 
     #[test]
     fn router_builds_without_overlapping_methods() {

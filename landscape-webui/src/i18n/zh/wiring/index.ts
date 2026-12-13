@@ -167,4 +167,12 @@ export default {
   event_unknown: "其他事件",
   event_scope_reattach: "回挂作用域",
   event_scope_membership: "改作用域成员",
+  latency_title: "出口延迟分位",
+  latency_hint: "近 1 小时 · 15 秒探测 · 只看 p50 会藏住长尾",
+  latency_idle: "未启用 · 无探测样本",
+  latency_waiting: "等待首轮探测",
+  latency_samples: "成功样本 {n}",
+  latency_failures: "失败 {n}",
+  latency_window: "窗口自面板启动起最多 1 小时",
+  latency_probe: "探测：经 mixed 端口 CONNECT + 首字节",
 };

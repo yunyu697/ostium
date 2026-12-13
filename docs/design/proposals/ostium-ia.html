@@ -1387,13 +1387,13 @@ P.egress = {
         { n:'sing-box', sub:'singbox-tun · 未启用', states:new Array(288).fill(-1) }
       ],
       cap:'<span class="dot gray"></span>形状为示意：中断段与抖动格是要表达的画法，真实数据来自 <span class="mono">/api/v1/failover-events</span> 与连通性探测记录；未启用出口整条留空，不画成绿条' },
-    { t:'出口延迟分位', n:'近 1 小时 · 探测样本分位 · 只比 p50 会藏住长尾', kind:'range', max:48, unit:' ms',
+    { t:'出口延迟分位', n:'近 1 小时 · 15 秒探测 · 只比 p50 会藏住长尾', kind:'range', unit:' ms',
       rows:[
         { n:'mihomo', p50:11, p95:24, max:41 },
         { n:'直连出口', p50:8, p95:19, max:33 },
         { n:'sing-box', p50:null, p95:null, max:null }
       ],
-      cap:'<span class="dot gray"></span>p95 才是用户体感：p50 好看不代表不卡。真数据需先落地每 1 s 一次的探测采样接口，现在只有示意' }
+      cap:'<span class="dot gray"></span>p95 才是用户体感：p50 好看不代表不卡。样本来自每 15 秒一次的真实探测；失败不计分位，窗口自面板启动起最多 1 小时' }
   ]
 };
 
