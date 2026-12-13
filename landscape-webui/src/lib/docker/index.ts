@@ -2,12 +2,20 @@ import { useThemeVars } from "naive-ui";
 
 export const LAND_REDIRECT_ID_KEY = "ld_flow_edge";
 
+export interface DockerPort {
+  IP?: string;
+  PrivatePort?: number;
+  PublicPort?: number;
+  Type?: string;
+}
+
 export class DockerContainerSummary {
   Created: number | undefined;
   Names: string[] | undefined;
   State: DockerContainerStatus | undefined;
   Image: string | undefined;
   Labels: Map<string, string> | undefined;
+  Ports: DockerPort[] | undefined;
 
   constructor(obj?: {
     Created?: number;
@@ -15,11 +23,13 @@ export class DockerContainerSummary {
     State?: DockerContainerStatus;
     Image?: string;
     Labels?: any | undefined;
+    Ports?: DockerPort[] | undefined;
   }) {
     this.Created = obj?.Created;
     this.Names = obj?.Names;
     this.State = obj?.State;
     this.Image = obj?.Image;
+    this.Ports = obj?.Ports;
     if (obj?.Labels !== undefined) {
       let map = new Map<string, string>();
       for (const [key, value] of Object.entries(obj?.Labels)) {
@@ -68,6 +78,43 @@ export class DockerImageSummary {
       this.Labels = map;
     }
   }
+}
+
+export function dockerPortText(ports?: DockerPort[]): string {
+  if (!ports || ports.length === 0) return "";
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const port of ports) {
+    if (port.PublicPort === undefined) continue;
+    const type = port.Type || "tcp";
+    const host = port.IP || "0.0.0.0";
+    const text = `${host}:${port.PublicPort} → ${port.PrivatePort ?? "-"}/${type}`;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    out.push(text);
+  }
+  return out.join(" · ");
+}
+
+/** 宿主端口按「协议 + 端口」计冲突；同一容器内的多条映射不算冲突。 */
+export function dockerPortConflicts(
+  containers: DockerContainerSummary[],
+): number {
+  const owners = new Map<string, Set<string>>();
+  for (const container of containers) {
+    const name =
+      container.Names?.[0]?.replace(/^\/+/, "") ?? container.Image ?? "";
+    for (const port of container.Ports ?? []) {
+      if (port.PublicPort === undefined) continue;
+      const key = `${port.Type || "tcp"}:${port.PublicPort}`;
+      const set = owners.get(key) ?? new Set<string>();
+      set.add(name);
+      owners.set(key, set);
+    }
+  }
+  let conflicts = 0;
+  for (const set of owners.values()) if (set.size > 1) conflicts += 1;
+  return conflicts;
 }
 
 export enum DockerContainerStatus {

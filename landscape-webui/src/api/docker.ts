@@ -33,7 +33,7 @@ export async function stop_docker_service(): Promise<ServiceStatus> {
 export async function get_docker_container_summarys(): Promise<
   DockerContainerSummary[]
 > {
-  const data: any[] = (await getAllContainers()) as any;
+  const data: any[] = (await getAllContainers({ silent: true })) as any;
   return data.map((d: any) => new DockerContainerSummary(d));
 }
 
@@ -54,7 +54,7 @@ export async function run_cmd(docker_cmd: DockerCmd): Promise<void> {
 }
 
 export async function get_docker_images(): Promise<DockerImageSummary[]> {
-  const data: any[] = (await getAllDockerImages()) as any;
+  const data: any[] = (await getAllDockerImages({ silent: true })) as any;
   return data.map((d: any) => new DockerImageSummary(d));
 }
 
