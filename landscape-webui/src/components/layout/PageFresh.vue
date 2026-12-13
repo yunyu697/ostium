@@ -8,6 +8,7 @@ import { useFetchIntervalStore } from "@/stores/fetch_interval";
 const props = withDefaults(defineProps<{ hideAction?: boolean }>(), {
   hideAction: false,
 });
+const emit = defineEmits<{ refresh: [] }>();
 
 const { t } = useI18n();
 const fetchIntervalStore = useFetchIntervalStore();
@@ -31,7 +32,10 @@ const stamp = computed(() => {
       size="small"
       secondary
       class="pg-fresh__btn"
-      @click="fetchIntervalStore.refreshNow()"
+      @click="
+        fetchIntervalStore.refreshNow();
+        emit('refresh');
+      "
     >
       <template #icon>
         <AppIcon role="refresh" :size="14" />

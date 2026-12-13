@@ -73,7 +73,7 @@ const group_rows = computed(() => [
   },
 ]);
 
-onMounted(async () => {
+async function reload() {
   loading.value = true;
   load_error.value = false;
   try {
@@ -94,7 +94,9 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
-});
+}
+
+onMounted(reload);
 </script>
 
 <template>
@@ -104,7 +106,7 @@ onMounted(async () => {
         <div class="pg-title">{{ t("routes.config") }}</div>
         <div class="pg-lede">{{ t("config.lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh @refresh="reload" />
     </div>
 
     <n-alert v-if="load_error" type="error" style="margin-bottom: 16px">
