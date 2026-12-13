@@ -3,7 +3,7 @@ import PageFresh from "@/components/layout/PageFresh.vue";
 import DockerImageDrawer from "@/components/docker/image/DockerImageDrawer.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useMessage } from "naive-ui";
+import { useMessage, useThemeVars } from "naive-ui";
 
 import {
   remove_container,
@@ -22,6 +22,7 @@ import useDockerImgTask from "@/stores/docker_img_task";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
 
 const { t } = useI18n();
+const themeVars = useThemeVars();
 const message = useMessage();
 const dockerStore = useDockerStore();
 const dockerImgTask = useDockerImgTask();
@@ -307,7 +308,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="pg-page">
+  <div
+    class="pg-page"
+    :style="{
+      '--docker-ok': themeVars.successColor,
+      '--docker-err': themeVars.errorColor,
+      '--docker-warn': themeVars.warningColor,
+    }"
+  >
     <div class="pg-head">
       <div>
         <div class="pg-title">{{ t("routes.docker") }}</div>
@@ -396,7 +404,7 @@ onBeforeUnmount(() => {
             <template #trigger>
               <n-button
                 size="small"
-                type="primary"
+                :type="gate('install').available ? 'primary' : 'default'"
                 :loading="
                   hostPending === 'install' ||
                   (hostOperationRunning &&
@@ -459,8 +467,8 @@ onBeforeUnmount(() => {
             <template #trigger>
               <n-button
                 size="small"
-                type="error"
-                tertiary
+                :type="gate('uninstall').available ? 'error' : 'default'"
+                :tertiary="gate('uninstall').available"
                 :loading="
                   hostPending === 'uninstall' ||
                   (hostOperationRunning &&
@@ -711,6 +719,8 @@ onBeforeUnmount(() => {
 }
 
 .docker-host-card {
+  height: auto;
+  flex: 0 0 auto;
   margin-bottom: 16px;
 }
 
@@ -748,11 +758,11 @@ onBeforeUnmount(() => {
 }
 
 .host-v[data-tone="on"] {
-  color: var(--n-success-color);
+  color: var(--docker-ok);
 }
 
 .host-v[data-tone="warn"] {
-  color: var(--n-warning-color);
+  color: var(--docker-warn);
 }
 
 .host-v[data-tone="off"] {
@@ -780,17 +790,20 @@ onBeforeUnmount(() => {
   gap: 10px;
   margin-top: 14px;
   padding: 10px 12px;
-  border: 1px solid var(--n-border-color);
+  border: 0;
+  border-left: 3px solid var(--n-border-color);
   border-radius: 8px;
-  background: var(--n-color-modal);
+  background: var(--n-color-embedded);
 }
 
 .host-op[data-phase="done"] {
-  border-color: color-mix(in srgb, var(--n-success-color) 35%, transparent);
+  border-left-color: var(--docker-ok);
+  background: color-mix(in srgb, var(--docker-ok) 6%, var(--n-color-embedded));
 }
 
 .host-op[data-phase="failed"] {
-  border-color: color-mix(in srgb, var(--n-error-color) 35%, transparent);
+  border-left-color: var(--docker-err);
+  background: color-mix(in srgb, var(--docker-err) 6%, var(--n-color-embedded));
 }
 
 .host-op-main {
@@ -806,11 +819,11 @@ onBeforeUnmount(() => {
 }
 
 .host-op[data-phase="done"] .host-op-title {
-  color: var(--n-success-color);
+  color: var(--docker-ok);
 }
 
 .host-op[data-phase="failed"] .host-op-title {
-  color: var(--n-error-color);
+  color: var(--docker-err);
 }
 
 .host-op-message {
@@ -866,15 +879,15 @@ onBeforeUnmount(() => {
 }
 
 .docker-service[data-state="on"] .docker-service-dot {
-  background: var(--n-success-color);
+  background: var(--docker-ok);
 }
 
 .docker-service[data-state="warn"] .docker-service-dot {
-  background: var(--n-warning-color);
+  background: var(--docker-warn);
 }
 
 .docker-service[data-state="err"] .docker-service-dot {
-  background: var(--n-error-color);
+  background: var(--docker-err);
 }
 
 .docker-card-title {
@@ -981,7 +994,7 @@ onBeforeUnmount(() => {
 }
 
 .dk-status[data-state="on"] .dk-status-dot {
-  background: var(--n-success-color);
+  background: var(--docker-ok);
 }
 
 .dk-status[data-state="info"] .dk-status-dot {
@@ -989,11 +1002,11 @@ onBeforeUnmount(() => {
 }
 
 .dk-status[data-state="warn"] .dk-status-dot {
-  background: var(--n-warning-color);
+  background: var(--docker-warn);
 }
 
 .dk-status[data-state="err"] .dk-status-dot {
-  background: var(--n-error-color);
+  background: var(--docker-err);
 }
 
 .dk-ops {

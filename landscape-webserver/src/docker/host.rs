@@ -110,9 +110,20 @@ fn dpkg_installed(package: &str) -> bool {
 
 fn managed_by_package(pm: PackageManager) -> bool {
     match pm {
-        PackageManager::Apt => ["docker.io", "docker-ce", "docker-ce-cli", "moby-engine"]
-            .iter()
-            .any(|p| dpkg_installed(p)),
+        PackageManager::Apt => [
+            "docker.io",
+            "docker-ce",
+            "docker-ce-cli",
+            "docker-ce-rootless-extras",
+            "moby-engine",
+            // Debian 13 的 docker.io 不捆 CLI：docker-cli / docker-buildx /
+            // containerd 是独立包，只 purge docker.io 会留下 docker 命令。
+            "docker-cli",
+            "docker-buildx",
+            "containerd",
+        ]
+        .iter()
+        .any(|p| dpkg_installed(p)),
         // rpm 没有同样轻量的清单入口；有包管理器且命令在就按可卸载处理，
         // 真卸不掉时动作本身会把 rpm 的输出带回来。
         PackageManager::Dnf | PackageManager::Yum => true,
@@ -310,6 +321,28 @@ async fn docker_version() -> Option<String> {
     }
 }
 
+/// socket 文件在 stop / purge 后可能残留，不能拿它当 daemon 已就绪。
+/// 这里真的问一次 daemon，拿到 Server.Version 才算可用。
+async fn docker_api_ready() -> bool {
+    let Some(bin) = docker_binary() else {
+        return false;
+    };
+    match run(bin, &["version", "--format", "{{.Server.Version}}"], &[], 5).await {
+        Ok((0, out, _)) => !out.trim().is_empty(),
+        _ => false,
+    }
+}
+
+async fn wait_api(secs: u64) -> bool {
+    for _ in 0..secs {
+        if docker_api_ready().await {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    false
+}
+
 pub(crate) async fn read_facts() -> HostFacts {
     let package_manager = detect_package_manager();
     let version = docker_version().await;
@@ -479,9 +512,13 @@ async fn apt_installed_docker_packages() -> Vec<&'static str> {
         "docker.io",
         "docker-ce",
         "docker-ce-cli",
+        "docker-ce-rootless-extras",
         "docker-buildx-plugin",
         "docker-compose-plugin",
         "containerd.io",
+        "docker-cli",
+        "docker-buildx",
+        "containerd",
     ]
     .into_iter()
     .filter(|package| dpkg_installed(package))
@@ -560,6 +597,9 @@ async fn enable_service() -> Result<(), String> {
     if !wait_socket(20).await {
         return Err("docker.service 已处于 active，但 20 秒内没有出现 Docker socket".to_string());
     }
+    if !wait_api(20).await {
+        return Err("Docker socket 已出现，但 20 秒内 daemon API 仍未就绪".to_string());
+    }
     Ok(())
 }
 
@@ -611,6 +651,10 @@ async fn perform(
             if docker_binary().is_some() {
                 return Err("包已移除，但 docker 命令仍在，请手动检查残留安装".to_string());
             }
+            // 卸载后 stop 留下的 socket 文件会骗过状态页；这里只删运行时 socket，
+            // /var/lib/docker 里的容器、镜像与卷保持不动。
+            let _ = tokio::fs::remove_file("/run/docker.sock").await;
+            let _ = tokio::fs::remove_file("/var/run/docker.sock").await;
             Ok("Docker 已卸载，/var/lib/docker 中的容器、镜像与卷已保留".to_string())
         }
     }
