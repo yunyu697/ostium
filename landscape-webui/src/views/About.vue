@@ -1,592 +1,124 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Book, LogoGithub, Renew, UserAvatar } from "@vicons/carbon";
-import {
-  CONTRIBUTORS_FALLBACK,
-  CONTRIBUTORS_SNAPSHOT_DATE,
-} from "@/data/contributors-fallback";
-
-interface GitHubContributor {
-  id?: number;
-  login?: string;
-  name?: string;
-  email?: string;
-  avatar_url?: string;
-  html_url?: string;
-  contributions: number;
-}
-
-interface GitHubRepository {
-  full_name: string;
-  contributors_url: string;
-}
-
-const REPOSITORY_URL = "https://github.com/ThisSeanZhang/landscape";
-const REPOSITORY_CONTRIBUTORS_PAGE_URL =
-  "https://github.com/ThisSeanZhang/landscape/graphs/contributors";
-const ORGANIZATION_URL = "https://github.com/landscape-router";
-const ORGANIZATION_REPOSITORIES_URL =
-  "https://api.github.com/orgs/landscape-router/repos";
-const REPOSITORY_CONTRIBUTORS_URL =
-  "https://api.github.com/repos/ThisSeanZhang/landscape/contributors";
-const LICENSE_URL = `${REPOSITORY_URL}/blob/main/LICENSE`;
-const DOC_URL = "https://landscape.whileaway.dev/";
-const GITHUB_HEADERS = {
-  Accept: "application/vnd.github+json",
-  "X-GitHub-Api-Version": "2022-11-28",
-};
 
 const { t } = useI18n();
-const contributors = ref<GitHubContributor[]>([]);
-const loading = ref(false);
-const failed = ref(false);
-// 失败时用内置快照兜底：读者至少能看到人，也能跳到 GitHub 看全部
-const usingFallback = ref(false);
-// 离线时头像域名同样取不到，n-avatar 的 #fallback 在这种中止的请求上不触发，
-// 会留下一片破图；这里自己记失败，换成占位图标。
-const failedAvatars = reactive(new Set<string | number>());
-function markAvatarFailed(key: string | number) {
-  failedAvatars.add(key);
-}
-let requestController: AbortController | undefined;
-const windowWidth = ref(window.innerWidth);
-
-const skeletonCount = computed(() => {
-  const width = windowWidth.value;
-  if (width < 360) return 1;
-  if (width < 680) return 2;
-  const containerWidth = Math.min(width, 1180);
-  const innerWidth = containerWidth - 56;
-  return Math.floor((innerWidth + 12) / 162);
-});
-
-function onResize() {
-  windowWidth.value = window.innerWidth;
-}
-
-const versionLabel = computed(() =>
-  t("about.version", { version: __APP_VERSION__ }),
-);
-
-function contributorName(contributor: GitHubContributor) {
-  return contributor.login || contributor.name || t("about.anonymous");
-}
-
-function contributorKey(contributor: GitHubContributor, index: number) {
-  return contributor.id || contributor.login || contributor.name || index;
-}
-
-function contributorIdentity(contributor: GitHubContributor) {
-  if (contributor.id !== undefined) return `id:${contributor.id}`;
-  if (contributor.login)
-    return `login:${contributor.login.toLocaleLowerCase()}`;
-  if (contributor.email)
-    return `email:${contributor.email.toLocaleLowerCase()}`;
-  return `name:${contributor.name || t("about.anonymous")}`;
-}
-
-async function fetchAllPages<T>(
-  endpoint: string,
-  params: Record<string, string>,
-  signal: AbortSignal,
-) {
-  const result: T[] = [];
-  let page = 1;
-
-  while (true) {
-    const url = new URL(endpoint);
-    Object.entries(params).forEach(([key, value]) =>
-      url.searchParams.set(key, value),
-    );
-    url.searchParams.set("per_page", "100");
-    url.searchParams.set("page", page.toString());
-
-    const response = await fetch(url, {
-      headers: GITHUB_HEADERS,
-      signal,
-    });
-
-    if (!response.ok) throw new Error(`GitHub API returned ${response.status}`);
-
-    if (response.status === 204) return result;
-
-    const body = await response.text();
-    if (!body.trim()) return result;
-
-    const pageItems: unknown = JSON.parse(body);
-    if (!Array.isArray(pageItems)) {
-      throw new Error("GitHub API returned an invalid list");
-    }
-
-    result.push(...(pageItems as T[]));
-    if (pageItems.length < 100) return result;
-    page += 1;
-  }
-}
-
-async function loadContributors() {
-  requestController?.abort();
-  const controller = new AbortController();
-  requestController = controller;
-  loading.value = true;
-  failed.value = false;
-  usingFallback.value = false;
-
-  try {
-    const repositories = await fetchAllPages<GitHubRepository>(
-      ORGANIZATION_REPOSITORIES_URL,
-      {
-        type: "public",
-        sort: "full_name",
-        direction: "asc",
-      },
-      controller.signal,
-    );
-
-    const contributorEndpoints = [
-      REPOSITORY_CONTRIBUTORS_URL,
-      ...repositories.map((repository) => repository.contributors_url),
-    ];
-    const uniqueEndpoints = [...new Set(contributorEndpoints)];
-    const contributorLists = await Promise.all(
-      uniqueEndpoints.map((endpoint) =>
-        fetchAllPages<GitHubContributor>(endpoint, {}, controller.signal),
-      ),
-    );
-
-    const uniqueContributors = new Map<string, GitHubContributor>();
-    contributorLists.flat().forEach((contributor) => {
-      const identity = contributorIdentity(contributor);
-      const existing = uniqueContributors.get(identity);
-
-      if (existing) {
-        uniqueContributors.set(identity, {
-          ...existing,
-          login: existing.login || contributor.login,
-          name: existing.name || contributor.name,
-          avatar_url: existing.avatar_url || contributor.avatar_url,
-          html_url: existing.html_url || contributor.html_url,
-          contributions:
-            existing.contributions + (contributor.contributions || 0),
-        });
-      } else {
-        uniqueContributors.set(identity, {
-          ...contributor,
-          contributions: contributor.contributions || 0,
-        });
-      }
-    });
-
-    const collator = new Intl.Collator(undefined, {
-      numeric: true,
-      sensitivity: "base",
-    });
-    contributors.value = [...uniqueContributors.values()].sort((a, b) => {
-      const aIsThisSeanZhang = a.login?.toLocaleLowerCase() === "thisseanzhang";
-      const bIsThisSeanZhang = b.login?.toLocaleLowerCase() === "thisseanzhang";
-
-      if (aIsThisSeanZhang !== bIsThisSeanZhang) {
-        return aIsThisSeanZhang ? 1 : -1;
-      }
-
-      const contributionDifference = b.contributions - a.contributions;
-      if (contributionDifference !== 0) return contributionDifference;
-      return collator.compare(contributorName(a), contributorName(b));
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") return;
-    contributors.value = [...CONTRIBUTORS_FALLBACK];
-    failed.value = true;
-    usingFallback.value = true;
-    console.error(error);
-  } finally {
-    if (requestController === controller) loading.value = false;
-  }
-}
-
-onMounted(() => {
-  loadContributors();
-  window.addEventListener("resize", onResize);
-});
-onBeforeUnmount(() => {
-  requestController?.abort();
-  window.removeEventListener("resize", onResize);
-});
+const version = __APP_VERSION__;
 </script>
 
 <template>
-  <main class="about-page">
-    <section class="product-section">
-      <div class="product-copy">
-        <n-text depth="3" class="section-label">OSTIUM</n-text>
-        <h1>{{ t("about.title") }}</h1>
-        <p>{{ t("about.description") }}</p>
-        <n-tag size="small" :bordered="false">{{ versionLabel }}</n-tag>
+  <div class="pg-page about-page">
+    <div class="pg-head">
+      <div>
+        <div class="pg-title">{{ t("routes.about") }}</div>
+        <div class="pg-lede">{{ t("about.lede") }}</div>
       </div>
+    </div>
 
-      <n-flex :size="8" class="product-actions">
-        <n-button
-          tag="a"
-          :href="REPOSITORY_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          secondary
-        >
-          <template #icon
-            ><n-icon><LogoGithub /></n-icon
-          ></template>
-          {{ t("about.repository") }}
-        </n-button>
-        <n-button
-          tag="a"
-          :href="ORGANIZATION_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          secondary
-        >
-          <template #icon
-            ><n-icon><LogoGithub /></n-icon
-          ></template>
-          {{ t("about.organization") }}
-        </n-button>
-        <n-button
-          tag="a"
-          :href="LICENSE_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          tertiary
-        >
-          {{ t("about.license") }}
-        </n-button>
-        <n-button
-          tag="a"
-          :href="DOC_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          secondary
-        >
-          <template #icon
-            ><n-icon><Book /></n-icon
-          ></template>
-          {{ t("about.documentation") }}
-        </n-button>
-      </n-flex>
-    </section>
+    <n-card class="pg-card">
+      <template #header>
+        <span>{{ t("about.section") }}</span>
+      </template>
 
-    <n-divider />
-
-    <section class="contributors-section">
-      <div class="section-header">
-        <div>
-          <n-flex align="center" :size="10">
-            <h2>{{ t("about.contributors") }}</h2>
-            <n-tag
-              v-if="contributors.length"
-              size="small"
-              round
-              :bordered="false"
-            >
-              {{ t("about.contributor_count", { count: contributors.length }) }}
-            </n-tag>
-          </n-flex>
-          <p>{{ t("about.contributors_description") }}</p>
+      <div class="about-body">
+        <div class="about-brand">
+          <div class="about-name">Ostium</div>
+          <div class="about-sub">Router Console</div>
+          <p class="about-intro">{{ t("about.description") }}</p>
         </div>
 
-        <n-tooltip trigger="hover">
-          <template #trigger>
-            <n-button
-              quaternary
-              circle
-              :loading="loading"
-              :aria-label="t('about.refresh')"
-              @click="loadContributors"
-            >
-              <template #icon
-                ><n-icon><Renew /></n-icon
-              ></template>
-            </n-button>
-          </template>
-          {{ t("about.refresh") }}
-        </n-tooltip>
-      </div>
-
-      <n-alert
-        v-if="usingFallback"
-        type="warning"
-        :bordered="false"
-        class="contributors-fallback"
-      >
-        <template #header>{{ t("about.fallback_title") }}</template>
-        <div>
-          {{ t("about.fallback_note", { date: CONTRIBUTORS_SNAPSHOT_DATE }) }}
-          <a
-            :href="REPOSITORY_CONTRIBUTORS_PAGE_URL"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="contributors-fallback__link"
-          >
-            {{ t("about.view_on_github") }}
-          </a>
+        <div class="about-kv">
+          <div class="about-row">
+            <span class="about-label">{{ t("about.version_label") }}</span>
+            <span class="about-value about-mono">{{ version }}</span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">{{ t("about.runtime_label") }}</span>
+            <span class="about-value about-mono">landscape-webserver</span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">{{ t("about.license_label") }}</span>
+            <span class="about-value">GPLv3</span>
+          </div>
         </div>
-      </n-alert>
-
-      <div v-if="loading && !contributors.length" class="contributors-grid">
-        <n-card v-for="index in skeletonCount" :key="index" size="small">
-          <n-flex vertical align="center" :size="12">
-            <n-skeleton circle height="72px" width="72px" />
-            <n-skeleton text style="width: 72%" />
-          </n-flex>
-        </n-card>
       </div>
-
-      <n-result
-        v-else-if="failed && !contributors.length"
-        status="error"
-        :title="t('about.load_failed')"
-        :description="t('about.load_failed_description')"
-      >
-        <template #footer>
-          <n-button secondary @click="loadContributors">
-            <template #icon
-              ><n-icon><Renew /></n-icon
-            ></template>
-            {{ t("about.retry") }}
-          </n-button>
-        </template>
-      </n-result>
-
-      <div v-else class="contributors-grid">
-        <component
-          :is="contributor.html_url ? 'a' : 'div'"
-          v-for="(contributor, index) in contributors"
-          :key="contributorKey(contributor, index)"
-          class="contributor-link"
-          :href="contributor.html_url"
-          :target="contributor.html_url ? '_blank' : undefined"
-          :rel="contributor.html_url ? 'noopener noreferrer' : undefined"
-          :aria-label="
-            contributor.html_url
-              ? t('about.open_profile', { name: contributorName(contributor) })
-              : undefined
-          "
-        >
-          <n-card size="small" hoverable class="contributor-card">
-            <n-flex vertical align="center" :size="10">
-              <img
-                v-if="
-                  contributor.avatar_url &&
-                  !failedAvatars.has(contributorKey(contributor, index))
-                "
-                class="contributor-avatar"
-                :src="contributor.avatar_url"
-                :alt="contributorName(contributor)"
-                loading="lazy"
-                @error="markAvatarFailed(contributorKey(contributor, index))"
-              />
-              <span
-                v-else
-                class="contributor-avatar contributor-avatar--fallback"
-              >
-                <n-icon size="32"><UserAvatar /></n-icon>
-              </span>
-              <n-ellipsis class="contributor-name">
-                {{ contributorName(contributor) }}
-              </n-ellipsis>
-              <n-icon v-if="contributor.html_url" size="18" class="github-icon">
-                <LogoGithub />
-              </n-icon>
-            </n-flex>
-          </n-card>
-        </component>
-      </div>
-    </section>
-  </main>
+    </n-card>
+  </div>
 </template>
 
 <style scoped>
-.about-page {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 36px 28px 48px;
+.about-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 40px;
+  align-items: start;
+  padding: 4px 2px 8px;
 }
 
-.product-section {
+.about-name {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  color: var(--hig-text);
+}
+
+.about-sub {
+  margin-top: 2px;
+  font-family: var(--hig-font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-text3);
+}
+
+.about-intro {
+  margin: 16px 0 0;
+  max-width: 46em;
+  font-size: 13px;
+  line-height: 21px;
+  color: var(--hig-text2);
+}
+
+.about-kv {
+  border: 1px solid var(--hig-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.about-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 32px;
+  gap: 16px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--hig-border);
 }
 
-.product-copy {
-  min-width: 0;
+.about-row:last-child {
+  border-bottom: 0;
 }
 
-.section-label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0;
+.about-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-text3);
 }
 
-h1,
-h2,
-p {
-  margin: 0;
-}
-
-h1 {
-  margin-bottom: 8px;
-  font-size: var(--hig-ts-17);
-  line-height: 22px;
-  font-weight: 600;
-}
-
-h2 {
-  font-size: var(--hig-ts-15);
+.about-value {
+  font-size: 13px;
   line-height: 20px;
-  font-weight: 600;
+  color: var(--hig-text);
+  text-align: right;
+  word-break: break-all;
 }
 
-.product-copy p,
-.section-header p {
-  opacity: 0.72;
+.about-mono {
+  font-family: var(--hig-font-mono);
 }
 
-.product-copy p {
-  margin-bottom: 14px;
-  font-size: 15px;
-}
-
-.product-actions {
-  flex-shrink: 0;
-}
-
-.contributors-section {
-  padding-top: 4px;
-}
-
-.section-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 22px;
-}
-
-.section-header p {
-  margin-top: 6px;
-  font-size: 14px;
-}
-
-.contributors-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
-}
-
-.contributors-fallback {
-  margin-bottom: 14px;
-  border-radius: 12px;
-}
-
-.contributor-avatar {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--m3-surface-container);
-  color: var(--m3-on-surface-variant);
-}
-
-.contributors-fallback__link {
-  margin-left: 6px;
-  white-space: nowrap;
-  color: var(--m3-primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.contributors-fallback__link:focus-visible {
-  outline: 2px solid var(--m3-primary);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.contributor-link {
-  display: block;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-  transition: transform 0.2s ease;
-}
-
-a.contributor-link {
-  cursor: pointer;
-}
-
-a.contributor-link:hover,
-a.contributor-link:focus-visible {
-  transform: translateY(-2px);
-}
-
-a.contributor-link:focus-visible {
-  border-radius: 6px;
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-.contributor-card {
-  min-height: 152px;
-}
-
-:deep(.contributor-card > .n-card-content) {
-  padding: 20px 14px 16px;
-}
-
-.contributor-name {
-  width: 100%;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.github-icon {
-  opacity: 0.58;
-}
-
-@media (max-width: 680px) {
-  .about-page {
-    padding: 24px 16px 36px;
-  }
-
-  .product-section {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .product-actions {
-    width: 100%;
-  }
-
-  .contributors-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  h1 {
-    font-size: 26px;
-  }
-}
-
-@media (max-width: 360px) {
-  .contributors-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 860px) {
+  .about-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
 }
 </style>
