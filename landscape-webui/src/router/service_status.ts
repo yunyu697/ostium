@@ -1,7 +1,7 @@
 import { RouteRecordRaw } from "vue-router";
 
 import IPv6PD from "@/views/status/IPv6PD.vue";
-import LanDevices from "@/views/status/LanDevices.vue";
+import IpAllocation from "@/views/status/IpAllocation.vue";
 import RouteStatus from "@/views/status/RouteStatus.vue";
 import EgressScopes from "@/views/status/EgressScopes.vue";
 
@@ -19,7 +19,7 @@ const service_status_route: Array<RouteRecordRaw> = [
   {
     path: "/network/lan-devices",
     name: "routes.lan-devices",
-    component: LanDevices,
+    component: IpAllocation,
   },
   {
     path: "/network/egress",
