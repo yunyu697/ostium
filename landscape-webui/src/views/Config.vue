@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, h, onMounted, ref } from "vue";
+import type { DataTableColumns } from "naive-ui";
 import { usePreferenceStore } from "@/stores/preference";
 import { useMetricConfigStore } from "@/stores/metric_config";
 import { useDnsConfigStore } from "@/stores/dns_config";
@@ -18,6 +19,7 @@ import MetricConfigCard from "@/components/config/MetricConfigCard.vue";
 import BackupConfigCard from "@/components/config/BackupConfigCard.vue";
 import PasswordConfigCard from "@/components/config/PasswordConfigCard.vue";
 import TwoFactorConfigCard from "@/components/config/TwoFactorConfigCard.vue";
+import PageFresh from "@/components/layout/PageFresh.vue";
 
 const { t } = useI18n();
 const prefStore = usePreferenceStore();
@@ -30,7 +32,46 @@ const message = useMessage();
 const loading = ref(false);
 const load_error = ref(false);
 
-const scrollTarget = () => document.querySelector(".main-body");
+const group_columns = computed<
+  DataTableColumns<{ group: string; includes: string; scope: string }>
+>(() => [
+  {
+    title: t("config.col_group"),
+    key: "group",
+    width: 120,
+    render: (row) => h("b", null, row.group),
+  },
+  { title: t("config.col_contains"), key: "includes" },
+  {
+    title: t("config.col_scope"),
+    key: "scope",
+    width: 200,
+    render: (row) => h("span", { class: "cfg-scope" }, row.scope),
+  },
+]);
+
+const group_rows = computed(() => [
+  {
+    group: t("config.group_appearance"),
+    includes: t("config.group_appearance_contains"),
+    scope: t("config.group_appearance_scope"),
+  },
+  {
+    group: t("config.group_access"),
+    includes: t("config.group_access_contains"),
+    scope: t("config.group_access_scope"),
+  },
+  {
+    group: t("config.group_data"),
+    includes: t("config.group_data_contains"),
+    scope: t("config.group_data_scope"),
+  },
+  {
+    group: t("config.group_network"),
+    includes: t("config.group_network_contains"),
+    scope: t("config.group_network_scope"),
+  },
+]);
 
 onMounted(async () => {
   loading.value = true;
@@ -57,111 +98,95 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="config-container">
-    <div class="main-content">
-      <n-alert v-if="load_error" type="error" style="margin-bottom: 16px">
-        {{ t("common.load_error") }}
-      </n-alert>
-      <n-spin
-        v-else
-        :show="loading"
-        :description="t('common.loading')"
-        :content-style="{ visibility: loading ? 'hidden' : 'visible' }"
-      >
-        <n-space vertical size="large">
-          <n-card id="diag-config" size="small" class="diag-card">
-            <div class="diag-card__row">
-              <div class="diag-card__text">
-                <div class="diag-card__title">
-                  {{ t("config.diagnostics_title") }}
-                </div>
-                <div class="diag-card__desc">
-                  {{ t("config.diagnostics_desc") }}
-                </div>
-              </div>
-              <router-link to="/self-monitor/memory">
-                <n-button size="small" secondary type="primary">
-                  {{ t("config.diagnostics_open") }}
-                </n-button>
-              </router-link>
-            </div>
-          </n-card>
-          <UIConfigCard />
-          <DNSConfigCard />
-          <TimeConfigCard />
-          <LanHostnameConfigCard />
-          <MetricConfigCard kind="connect" />
-          <MetricConfigCard kind="dns" />
-          <SelfMonitorConfigCard v-if="capabilities.HAS('mem_track')" />
-          <PasswordConfigCard />
-          <TwoFactorConfigCard />
-          <BackupConfigCard />
-          <div style="height: 400px"></div>
-        </n-space>
-      </n-spin>
+  <div class="pg-page cfg-page">
+    <div class="pg-head">
+      <div>
+        <div class="pg-title">{{ t("routes.config") }}</div>
+        <div class="pg-lede">{{ t("config.lede") }}</div>
+      </div>
+      <PageFresh />
     </div>
 
-    <!-- 侧边目录容器 -->
-    <div class="side-nav hidden-mobile">
-      <div class="config-toc">
-        <div class="config-toc__title">{{ t("config.directory") }}</div>
-        <n-anchor :bound="24" :ignore-gap="true" listen-to=".main-body">
-          <n-anchor-link
-            v-if="capabilities.HAS('mem_track')"
-            :title="t('config.diagnostics_title')"
-            href="#diag-config"
-          />
-          <n-anchor-link :title="t('config.ui_title')" href="#ui-config" />
-          <n-anchor-link :title="t('config.dns_title')" href="#dns-config" />
-          <n-anchor-link :title="t('config.doh_title')" href="#doh-config" />
-          <n-anchor-link :title="t('config.time_title')" href="#time-config" />
-          <n-anchor-link
-            :title="t('config.lan_hostname_title')"
-            href="#lan-hostname-config"
-          />
-          <n-anchor-link
-            :title="t('config.connect_metric_title')"
-            href="#connect-metric-config"
-          />
-          <n-anchor-link
-            :title="t('config.dns_metric_title')"
-            href="#dns-metric-config"
-          />
-          <n-anchor-link
-            v-if="capabilities.HAS('mem_track')"
-            :title="t('config.self_monitor_title')"
-            href="#self-monitor-config"
-          />
-          <n-anchor-link
-            :title="t('config.password_title')"
-            href="#password-config"
-          />
-          <n-anchor-link :title="t('config.totp_title')" href="#totp-config" />
-          <n-anchor-link
-            :title="t('config.backup_title')"
-            href="#backup-config"
-          />
-        </n-anchor>
+    <n-alert v-if="load_error" type="error" style="margin-bottom: 16px">
+      {{ t("common.load_error") }}
+    </n-alert>
+    <n-spin
+      v-else
+      :show="loading"
+      :description="t('common.loading')"
+      :content-style="{ visibility: loading ? 'hidden' : 'visible' }"
+    >
+      <div class="cfg-stack">
+        <n-card class="pg-card">
+          <template #header>
+            <span>
+              {{ t("config.groups_title") }}
+              <span class="pg-note">{{ t("config.groups_hint") }}</span>
+            </span>
+          </template>
+          <div class="table-scroll">
+            <n-data-table
+              :columns="group_columns"
+              :data="group_rows"
+              :bordered="false"
+              :single-line="true"
+              size="small"
+              :scroll-x="640"
+            />
+          </div>
+        </n-card>
+
+        <div class="cfg-sec">{{ t("config.settings_all") }}</div>
+
+        <n-card id="diag-config" size="small" class="diag-card">
+          <div class="diag-card__row">
+            <div class="diag-card__text">
+              <div class="diag-card__title">
+                {{ t("config.diagnostics_title") }}
+              </div>
+              <div class="diag-card__desc">
+                {{ t("config.diagnostics_desc") }}
+              </div>
+            </div>
+            <router-link to="/self-monitor/memory">
+              <n-button size="small" secondary type="primary">
+                {{ t("config.diagnostics_open") }}
+              </n-button>
+            </router-link>
+          </div>
+        </n-card>
+        <UIConfigCard />
+        <DNSConfigCard />
+        <TimeConfigCard />
+        <LanHostnameConfigCard />
+        <MetricConfigCard kind="connect" />
+        <MetricConfigCard kind="dns" />
+        <SelfMonitorConfigCard v-if="capabilities.HAS('mem_track')" />
+        <PasswordConfigCard />
+        <TwoFactorConfigCard />
+        <BackupConfigCard />
       </div>
-    </div>
+    </n-spin>
   </div>
 </template>
 
 <style scoped>
-.config-container {
-  padding: 20px;
-  width: 100%;
+.cfg-stack {
   display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  align-self: flex-start;
-  min-height: 100%;
-  gap: 20px;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.main-content {
-  flex: 1;
-  min-width: 0; /* 防止内容撑破 flex 容器 */
+.cfg-sec {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--hig-text);
+}
+
+.cfg-scope {
+  color: var(--hig-text3);
 }
 
 .diag-card__row {
@@ -189,67 +214,5 @@ onMounted(async () => {
     align-items: flex-start;
     flex-direction: column;
   }
-}
-
-/* 236 = 目录最长项 "DNS over HTTPS（DoH）"（文本实测 179px）+ 链接内距 28 + 目录内距 16
-   + 13px 余量；220 时该项被 ellipsis 吃掉 3px（176/179）。见 LS-32。 */
-.side-nav {
-  width: 236px;
-  flex-shrink: 0;
-  position: sticky;
-  top: 24px;
-}
-
-.config-toc {
-  box-sizing: border-box;
-  padding: 8px;
-  border-radius: var(--hig-r-card);
-  background: var(--m3-surface-container);
-  border: 0;
-  max-height: calc(100vh - 120px);
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.config-toc__title {
-  padding: 10px 14px 6px;
-  color: var(--m3-on-surface);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-/* 响应式：在窄屏下隐藏目录，主内容自动占满 */
-@media (max-width: 992px) {
-  .hidden-mobile {
-    display: none;
-  }
-  .config-container {
-    gap: 0;
-  }
-}
-
-:deep(.n-anchor) {
-  width: 100%;
-  box-sizing: border-box;
-}
-:deep(.n-anchor-link) {
-  box-sizing: border-box;
-  padding: 10px 14px;
-  border-radius: var(--hig-r-ctl);
-  font-size: 14px;
-  transition:
-    background-color 0.18s ease,
-    color 0.18s ease;
-}
-
-:deep(.n-anchor-link:hover) {
-  background: color-mix(in srgb, var(--m3-primary) 7%, transparent);
-}
-
-:deep(.n-anchor-link.n-anchor-link--active) {
-  background: var(--m3-secondary-container);
-  color: var(--m3-on-secondary-container);
-  font-weight: 500;
 }
 </style>
