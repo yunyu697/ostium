@@ -19,12 +19,12 @@ import {
   useMessage,
   type DataTableColumns,
 } from "naive-ui";
-import { useFrontEndStore } from "@/stores/front_end_config";
+import { useFetchIntervalStore } from "@/stores/fetch_interval";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
 const message = useMessage();
-const frontEndStore = useFrontEndStore();
+const fetchIntervalStore = useFetchIntervalStore();
 const items = ref<DnsProviderProfile[]>([]);
 const loading = ref(true);
 const load_error = ref(false);
@@ -32,6 +32,7 @@ const showModal = ref(false);
 const saving = ref(false);
 const validating = ref(false);
 const validatingIds = ref<Set<string>>(new Set());
+const validationState = ref<Record<string, "ok" | "fail">>({});
 const editingId = ref<string | null>(null);
 const formRef = ref();
 const form = ref<DnsProviderProfile>({
@@ -74,58 +75,109 @@ function getProviderType(config?: DnsProviderConfig): string {
     return "cloudflare";
   }
   if (typeof config === "string") {
-    return "cloudflare";
+    return config;
   }
   const keys = Object.keys(config);
   return keys[0] ?? "cloudflare";
+}
+
+function providerObject(config?: DnsProviderConfig): any {
+  return typeof config === "object" && config ? config : {};
+}
+
+function isCredentialComplete(row: DnsProviderProfile): boolean {
+  const type = getProviderType(row.provider_config);
+  const cfg = providerObject(row.provider_config);
+  switch (type) {
+    case "cloudflare":
+      return !!cfg.cloudflare?.api_token;
+    case "aliyun":
+      return !!cfg.aliyun?.access_key_id && !!cfg.aliyun?.access_key_secret;
+    case "tencent":
+      return !!cfg.tencent?.secret_id && !!cfg.tencent?.secret_key;
+    case "aws":
+      return (
+        !!cfg.aws?.access_key_id &&
+        !!cfg.aws?.secret_access_key &&
+        !!cfg.aws?.region
+      );
+    case "google":
+      return !!cfg.google?.service_account_json;
+    case "manual":
+      return false;
+    default:
+      return false;
+  }
+}
+
+function credentialHint(row: DnsProviderProfile): string {
+  const type = getProviderType(row.provider_config);
+  if (type === "manual") {
+    return t("dns_provider.credential_manual");
+  }
+  if (!isCredentialComplete(row)) {
+    return t("dns_provider.credential_empty");
+  }
+  switch (type) {
+    case "cloudflare":
+      return "Token ••••";
+    case "aliyun":
+      return "AKID ••••";
+    case "tencent":
+      return "SecretId ••••";
+    case "aws":
+      return "AKIA ••••";
+    case "google":
+      return "JSON ••••";
+    default:
+      return "••••";
+  }
 }
 
 function buildProviderConfig(
   type: string,
   current?: DnsProviderConfig,
 ): DnsProviderConfig {
-  const currentObj = typeof current === "object" && current ? current : {};
+  const currentObj = providerObject(current);
   switch (type) {
     case "cloudflare":
       return {
         cloudflare: {
-          api_token: (currentObj as any).cloudflare?.api_token ?? "",
+          api_token: currentObj.cloudflare?.api_token ?? "",
         },
       };
     case "aliyun":
       return {
         aliyun: {
-          access_key_id: (currentObj as any).aliyun?.access_key_id ?? "",
-          access_key_secret:
-            (currentObj as any).aliyun?.access_key_secret ?? "",
+          access_key_id: currentObj.aliyun?.access_key_id ?? "",
+          access_key_secret: currentObj.aliyun?.access_key_secret ?? "",
         },
       };
     case "tencent":
       return {
         tencent: {
-          secret_id: (currentObj as any).tencent?.secret_id ?? "",
-          secret_key: (currentObj as any).tencent?.secret_key ?? "",
+          secret_id: currentObj.tencent?.secret_id ?? "",
+          secret_key: currentObj.tencent?.secret_key ?? "",
         },
       };
     case "aws":
       return {
         aws: {
-          access_key_id: (currentObj as any).aws?.access_key_id ?? "",
-          secret_access_key: (currentObj as any).aws?.secret_access_key ?? "",
-          region: (currentObj as any).aws?.region ?? "us-east-1",
+          access_key_id: currentObj.aws?.access_key_id ?? "",
+          secret_access_key: currentObj.aws?.secret_access_key ?? "",
+          region: currentObj.aws?.region ?? "us-east-1",
         },
       };
     case "google":
       return {
         google: {
-          service_account_json:
-            (currentObj as any).google?.service_account_json ?? "",
+          service_account_json: currentObj.google?.service_account_json ?? "",
         },
       };
     default:
       return {
         cloudflare: {
-          api_token: (currentObj as any).cloudflare?.api_token ?? "",
+          api_token: currentObj.cloudflare?.api_token ?? "",
         },
       };
   }
@@ -150,6 +202,9 @@ function setProviderType(type: string) {
 
 function providerLabel(config?: DnsProviderConfig) {
   const type = getProviderType(config);
+  if (type === "manual") {
+    return t("dns_provider.provider_manual");
+  }
   return providerOptions.find((item) => item.value === type)?.label ?? type;
 }
 
@@ -177,6 +232,8 @@ async function refresh() {
   load_error.value = false;
   try {
     items.value = await get_dns_provider_profiles();
+    validationState.value = {};
+    fetchIntervalStore.last_update = Date.now();
   } catch {
     items.value = [];
     load_error.value = true;
@@ -199,14 +256,20 @@ async function save() {
     });
     showModal.value = false;
     await refresh();
+  } catch (error: any) {
+    message.error(error?.message || t("dns_provider.save_failed"));
   } finally {
     saving.value = false;
   }
 }
 
 async function remove(id: string) {
-  await delete_dns_provider_profile(id);
-  await refresh();
+  try {
+    await delete_dns_provider_profile(id);
+    await refresh();
+  } catch (error: any) {
+    message.error(error?.message || t("dns_provider.delete_failed"));
+  }
 }
 
 const query = ref("");
@@ -216,7 +279,12 @@ const filtered = computed(() => {
     return items.value;
   }
   return items.value.filter((row) =>
-    [row.name, row.remark, providerLabel(row.provider_config)]
+    [
+      row.name,
+      row.remark,
+      providerLabel(row.provider_config),
+      credentialHint(row),
+    ]
       .filter((part) => part !== undefined && part !== null)
       .join(" ")
       .toLowerCase()
@@ -226,14 +294,59 @@ const filtered = computed(() => {
 
 const stats = computed(() => {
   const list = items.value;
-  const manual = list.filter((row) => row.provider_config === "manual").length;
+  const total = list.length;
+  const complete = list.filter(isCredentialComplete).length;
+  const providers = [
+    ...new Set(list.map((row) => providerLabel(row.provider_config))),
+  ];
+  const providerSummary =
+    providers.length === 0
+      ? t("dns_provider.stat_total_empty")
+      : providers.slice(0, 2).join(" · ") +
+        (providers.length > 2 ? ` +${providers.length - 2}` : "");
+  const ttlValues = [
+    ...new Set(list.map((row) => row.ddns_default_ttl ?? 120)),
+  ].sort((a, b) => a - b);
+  const ttlText = ttlValues.length ? ttlValues.join(" / ") : "—";
   return {
-    total: list.length,
-    manual,
-    cred: list.length - manual,
+    total,
+    complete,
+    providerSummary,
+    ttlText,
+    ttlCount: ttlValues.length,
     remark: list.filter((row) => (row.remark ?? "").trim().length > 0).length,
   };
 });
+
+function statusOf(row: DnsProviderProfile) {
+  const type = getProviderType(row.provider_config);
+  if (type === "manual") {
+    return { label: t("dns_provider.status_manual"), type: "default" as const };
+  }
+  if (!isCredentialComplete(row)) {
+    return {
+      label: t("dns_provider.status_missing"),
+      type: "warning" as const,
+    };
+  }
+  const state = row.id ? validationState.value[row.id] : undefined;
+  if (state === "ok") {
+    return {
+      label: t("dns_provider.status_verified"),
+      type: "success" as const,
+    };
+  }
+  if (state === "fail") {
+    return {
+      label: t("dns_provider.status_invalid"),
+      type: "warning" as const,
+    };
+  }
+  return {
+    label: t("dns_provider.status_configured"),
+    type: "success" as const,
+  };
+}
 
 async function validateCredentials() {
   validating.value = true;
@@ -242,7 +355,19 @@ async function validateCredentials() {
       form.value.provider_config ??
         buildProviderConfig(providerType.value, form.value.provider_config),
     );
+    if (editingId.value) {
+      validationState.value = {
+        ...validationState.value,
+        [editingId.value]: "ok",
+      };
+    }
   } catch (error: any) {
+    if (editingId.value) {
+      validationState.value = {
+        ...validationState.value,
+        [editingId.value]: "fail",
+      };
+    }
     message.error(
       error?.message || t("dns_provider.provider_validation_failed"),
     );
@@ -260,7 +385,8 @@ async function runProviderValidation(providerConfig: DnsProviderConfig) {
 
 async function validateRowCredentials(row: DnsProviderProfile) {
   if (!row.id) return;
-  validatingIds.value.add(row.id);
+  const id = row.id;
+  validatingIds.value.add(id);
   try {
     await runProviderValidation(
       row.provider_config ??
@@ -269,58 +395,87 @@ async function validateRowCredentials(row: DnsProviderProfile) {
           row.provider_config,
         ),
     );
+    validationState.value = { ...validationState.value, [id]: "ok" };
   } catch (error: any) {
+    validationState.value = { ...validationState.value, [id]: "fail" };
     message.error(
       error?.message || t("dns_provider.provider_validation_failed"),
     );
   } finally {
-    validatingIds.value.delete(row.id);
+    validatingIds.value.delete(id);
   }
 }
 
 const columns = computed<DataTableColumns<DnsProviderProfile>>(() => [
   {
-    title: t("dns_provider.profile_name"),
+    title: t("dns_provider.table_name"),
     key: "name",
-    minWidth: 140,
-    render: (row) => frontEndStore.MASK_INFO(row.name),
+    minWidth: 180,
+    render: (row) =>
+      h("div", [
+        h("div", row.name),
+        row.remark ? h("span", { class: "pg-note" }, row.remark) : null,
+      ]),
   },
   {
-    title: t("dns_provider.provider"),
+    title: t("dns_provider.table_type"),
     key: "provider_config",
-    width: 140,
+    width: 150,
+    render: (row) => providerLabel(row.provider_config),
+  },
+  {
+    title: t("dns_provider.table_credential"),
+    key: "credential",
+    width: 150,
     render: (row) =>
       h(
-        NTag,
+        "span",
         {
-          size: "small",
-          type: row.provider_config === "manual" ? "default" : "info",
+          style:
+            "font-family: var(--font-mono);font-size:12px;color:var(--hig-text2)",
         },
-        () => providerLabel(row.provider_config),
+        credentialHint(row),
       ),
   },
   {
-    title: t("dns_provider.ddns_default_ttl"),
-    key: "ddns_default_ttl",
-    width: 120,
-    render: (row) => row.ddns_default_ttl ?? 120,
+    title: t("dns_provider.table_status"),
+    key: "status",
+    width: 110,
+    render: (row) => {
+      const status = statusOf(row);
+      return h(
+        NTag,
+        {
+          size: "small",
+          bordered: false,
+          type: status.type,
+        },
+        () => [
+          h("span", {
+            style: `display:inline-block;width:5px;height:5px;border-radius:50%;background:${
+              status.type === "success"
+                ? "#18a058"
+                : status.type === "warning"
+                  ? "#f0a020"
+                  : "#909399"
+            };margin-right:6px;vertical-align:1px`,
+          }),
+          status.label,
+        ],
+      );
+    },
   },
   {
-    title: t("common.remark"),
-    key: "remark",
-    minWidth: 180,
-    render: (row) => (row.remark ? frontEndStore.MASK_INFO(row.remark) : "-"),
-  },
-  {
-    title: t("common.status"),
+    title: t("dns_provider.table_actions"),
     key: "actions",
-    width: 260,
+    width: 230,
     render: (row) => [
       h(
         NButton,
         {
           size: "small",
-          secondary: true,
+          text: true,
+          type: "primary",
           loading: row.id ? validatingIds.value.has(row.id) : false,
           onClick: () => validateRowCredentials(row),
         },
@@ -330,8 +485,8 @@ const columns = computed<DataTableColumns<DnsProviderProfile>>(() => [
         NButton,
         {
           size: "small",
-          secondary: true,
-          style: "margin-left: 8px",
+          text: true,
+          style: "margin-left: 12px",
           onClick: () => {
             resetForm(row);
             showModal.value = true;
@@ -348,9 +503,9 @@ const columns = computed<DataTableColumns<DnsProviderProfile>>(() => [
               NButton,
               {
                 size: "small",
+                text: true,
                 type: "error",
-                secondary: true,
-                style: "margin-left: 8px",
+                style: "margin-left: 12px",
               },
               () => t("common.delete"),
             ),
@@ -371,13 +526,14 @@ onMounted(refresh);
         <div class="pg-title">{{ t("dns_provider.provider_profiles") }}</div>
         <div class="pg-lede">{{ t("dns_provider.page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh hide-action />
       <span class="pg-sp" />
       <div class="pg-actions">
-        <n-button :loading="loading" @click="refresh">{{
+        <n-button size="small" :loading="loading" @click="refresh">{{
           t("common.refresh")
         }}</n-button>
         <n-button
+          size="small"
           type="primary"
           @click="
             resetForm();
@@ -400,7 +556,7 @@ onMounted(refresh);
           <span class="k">{{ t("dns_provider.stat_total") }}</span>
         </div>
         <div class="v">{{ stats.total }}</div>
-        <div class="f">{{ t("dns_provider.stat_total_note") }}</div>
+        <div class="f">{{ stats.providerSummary }}</div>
       </div>
       <div class="pg-stat">
         <div class="tp">
@@ -412,21 +568,34 @@ onMounted(refresh);
           </span>
           <span class="k">{{ t("dns_provider.stat_cred") }}</span>
         </div>
-        <div class="v">{{ stats.cred }}</div>
-        <div class="f">{{ t("dns_provider.stat_cred_note") }}</div>
+        <div class="v">{{ stats.complete }}</div>
+        <div class="f">
+          {{ t("dns_provider.stat_cred_note", { n: stats.total }) }}
+        </div>
       </div>
       <div class="pg-stat">
         <div class="tp">
           <span class="ico" data-tone="gray">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
-              <path d="M12 8v5l3 2" />
+              <path d="M12 7v5l3 2" />
             </svg>
           </span>
-          <span class="k">{{ t("dns_provider.stat_manual") }}</span>
+          <span class="k">{{ t("dns_provider.stat_ttl") }}</span>
         </div>
-        <div class="v">{{ stats.manual }}</div>
-        <div class="f">{{ t("dns_provider.stat_manual_note") }}</div>
+        <div class="v" :class="{ 'is-text': stats.ttlText.length > 3 }">
+          {{ stats.ttlText
+          }}<span v-if="stats.ttlCount > 0" class="u">{{
+            t("dns_provider.unit_second")
+          }}</span>
+        </div>
+        <div class="f">
+          {{
+            stats.ttlCount
+              ? t("dns_provider.stat_ttl_note", { n: stats.ttlCount })
+              : t("dns_provider.stat_ttl_empty")
+          }}
+        </div>
       </div>
       <div class="pg-stat">
         <div class="tp">
@@ -473,7 +642,8 @@ onMounted(refresh);
             :data="filtered"
             :bordered="false"
             :single-line="true"
-            :scroll-x="1000"
+            size="small"
+            :scroll-x="880"
           >
             <template #empty>
               <n-empty
@@ -491,8 +661,12 @@ onMounted(refresh);
     <n-modal
       v-model:show="showModal"
       preset="card"
-      style="width: 640px"
-      :title="t('dns_provider.provider_profiles')"
+      style="width: min(640px, calc(100vw - 32px))"
+      :title="
+        editingId
+          ? t('dns_provider.modal_title_edit')
+          : t('dns_provider.modal_title_create')
+      "
     >
       <n-form
         ref="formRef"
