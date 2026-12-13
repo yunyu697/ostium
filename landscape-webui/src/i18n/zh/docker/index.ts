@@ -33,7 +33,8 @@ export default {
   host_not_installed_hint: "尚未安装 Docker",
   host_not_running_hint: "Docker 未运行",
   host_error: "宿主 Docker 状态读取失败",
-  host_error_hint: "接口 /docker/host 没有返回。请确认后端已升级，本页不展示推测状态。",
+  host_error_hint:
+    "接口 /docker/host 没有返回。请确认后端已升级，本页不展示推测状态。",
   act_install: "部署 Docker",
   act_enable: "启用",
   act_disable: "禁用",
@@ -43,8 +44,7 @@ export default {
   op_phase_failed: "失败",
   confirm_install:
     "将从系统包管理器安装 Docker，并设为开机自启。安装包较大，可能需要数分钟。",
-  confirm_disable:
-    "将停止 Docker 并取消开机自启；正在运行的容器会被停止。",
+  confirm_disable: "将停止 Docker 并取消开机自启；正在运行的容器会被停止。",
   confirm_uninstall:
     "将卸载 Docker 包并停止服务；/var/lib/docker 中的容器、镜像与卷会保留。",
   reason_ok: "可用",

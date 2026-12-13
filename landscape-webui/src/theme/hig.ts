@@ -149,6 +149,23 @@ export function applyHigVars(p: HigPalette) {
     "--hig-ok": p.ok,
     "--hig-warn": p.warn,
     "--hig-err": p.err,
+    // ---- Naive 语义色桥接 ----
+    // 视图层大量 CSS 直接写 var(--n-success-color) 等名字，但 Naive 并未把
+    // 这些主题色暴露成根级 CSS 变量；缺定义时 border/color 会退化成 currentColor
+    // （黑边、绿字变黑字）。这里统一桥到 HIG 调色板，改一处全站生效。
+    "--n-success-color": p.ok,
+    "--n-warning-color": p.warn,
+    "--n-error-color": p.err,
+    "--n-info-color": p.accent,
+    "--n-border-color": p.border,
+    "--n-text-color-1": p.text,
+    "--n-text-color-2": p.text2,
+    "--n-text-color-3": p.text3,
+    "--n-color-embedded": p.subtle,
+    "--n-color-modal": p.card,
+    "--n-color-popover": p.card,
+    "--n-font-family-mono":
+      '"SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     // 卡片只借 2px 内的近投影（5%），不上 20px 以上的大模糊，否则四周会散一圈灰雾
     "--hig-shadow-card": dark
       ? "0 1px 2px rgba(0, 0, 0, .45)"

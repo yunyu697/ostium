@@ -12,5 +12,6 @@ export default {
   "docker.delete_image_failed": "Failed to delete image",
   "docker.host_busy": "Another Docker operation is already running",
   "docker.host_action_invalid": "Unknown Docker host action",
-  "docker.host_action_unavailable": "This action is unavailable in the current state",
+  "docker.host_action_unavailable":
+    "This action is unavailable in the current state",
 };

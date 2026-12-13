@@ -96,9 +96,7 @@ function gate(action: DockerHostAction) {
 
 function gateTitle(action: DockerHostAction): string {
   const current = gate(action);
-  return current.available
-    ? ""
-    : t(`docker.reason_${current.reason}` as const);
+  return current.available ? "" : t(`docker.reason_${current.reason}` as const);
 }
 
 function actionLabel(action: DockerHostAction): string {
@@ -115,7 +113,8 @@ function statsValue(values: number, error = false): string {
 const containerNote = computed(() => {
   if (!installed.value) return t("docker.stats_not_installed");
   if (!hostActive.value) return t("docker.stats_not_running");
-  if (dockerStore.container_error) return t("docker.stat_containers_unavailable");
+  if (dockerStore.container_error)
+    return t("docker.stat_containers_unavailable");
   return t("docker.stat_containers_note", {
     running: runningCount.value,
     stopped: stoppedCount.value,
@@ -148,7 +147,8 @@ const hostSearchNote = computed(() => {
 const recentNote = computed(() => {
   if (!installed.value) return t("docker.stats_not_installed");
   if (!hostActive.value) return t("docker.stats_not_running");
-  if (dockerStore.container_error) return t("docker.stat_containers_unavailable");
+  if (dockerStore.container_error)
+    return t("docker.stat_containers_unavailable");
   return t("docker.stat_recent_note");
 });
 
@@ -236,7 +236,11 @@ async function reload() {
 }
 
 async function runHost(action: DockerHostAction) {
-  if (!gate(action).available || hostPending.value || hostOperationRunning.value) {
+  if (
+    !gate(action).available ||
+    hostPending.value ||
+    hostOperationRunning.value
+  ) {
     return;
   }
   hostPending.value = action;
@@ -351,7 +355,9 @@ onBeforeUnmount(() => {
         <div class="host-fact">
           <span class="host-k">{{ t("docker.host_state") }}</span>
           <strong class="host-v" :data-tone="stateTone">{{ stateText }}</strong>
-          <small class="host-note">{{ host?.service ?? "docker.service" }}</small>
+          <small class="host-note">{{
+            host?.service ?? "docker.service"
+          }}</small>
         </div>
         <div class="host-fact">
           <span class="host-k">{{ t("docker.host_autostart") }}</span>
@@ -398,7 +404,9 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="host-actions">
-        <span class="host-actions-hint">{{ t("docker.host_actions_hint") }}</span>
+        <span class="host-actions-hint">{{
+          t("docker.host_actions_hint")
+        }}</span>
         <div class="host-action-buttons">
           <n-popconfirm @positive-click="runHost('install')">
             <template #trigger>
@@ -407,8 +415,7 @@ onBeforeUnmount(() => {
                 :type="gate('install').available ? 'primary' : 'default'"
                 :loading="
                   hostPending === 'install' ||
-                  (hostOperationRunning &&
-                    hostOperation?.action === 'install')
+                  (hostOperationRunning && hostOperation?.action === 'install')
                 "
                 :disabled="
                   !gate('install').available ||
@@ -447,8 +454,7 @@ onBeforeUnmount(() => {
                 size="small"
                 :loading="
                   hostPending === 'disable' ||
-                  (hostOperationRunning &&
-                    hostOperation?.action === 'disable')
+                  (hostOperationRunning && hostOperation?.action === 'disable')
                 "
                 :disabled="
                   !gate('disable').available ||
@@ -553,7 +559,9 @@ onBeforeUnmount(() => {
               <span class="k">{{ t("docker.stat_images") }}</span>
             </div>
             <div class="v">
-              {{ statsValue(dockerStore.images.length, dockerStore.image_error) }}
+              {{
+                statsValue(dockerStore.images.length, dockerStore.image_error)
+              }}
             </div>
             <div class="f">{{ imageNote }}</div>
           </div>
@@ -1114,4 +1122,3 @@ onBeforeUnmount(() => {
   }
 }
 </style>
-
