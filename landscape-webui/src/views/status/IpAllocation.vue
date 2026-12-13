@@ -13,7 +13,7 @@ import {
   get_all_dhcp_v4_status,
   get_iface_dhcp_v4_config,
 } from "@/api/services/dhcp_v4";
-import type { NetDev } from "@/lib/network/dev";
+import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import type { WanLink } from "@/lib/wan/wan_link";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -206,6 +206,7 @@ function stateFor(dev: NetDev, role: IfaceRole): IfaceState {
 }
 
 function sublineFor(dev: NetDev, role: IfaceRole): string {
+  if (is_test_iface(dev.name)) return t("common.test_port");
   if (role === "app") {
     const wiring = store.app_wiring_by_iface.get(dev.name);
     return t("ip_alloc.sub_app", { app: wiring?.app_id ?? "" });

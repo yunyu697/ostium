@@ -9,7 +9,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import { get_route_status } from "@/api/route/status";
-import type { NetDev } from "@/lib/network/dev";
+import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 
 const { t } = useI18n();
@@ -122,6 +122,7 @@ function isApp(dev: NetDev): boolean {
 }
 
 function sublineFor(dev: NetDev): string {
+  if (is_test_iface(dev.name)) return t("common.test_port");
   if (isApp(dev)) return t("routing_forward.sub_app");
   if (dev.dev_kind === "bridge") return t("routing_forward.sub_lan");
   if (dev.controller_name) {

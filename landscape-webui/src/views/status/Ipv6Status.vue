@@ -14,7 +14,7 @@ import { get_all_lan_ipv6_configs } from "@/api/services/lan_ipv6";
 import { get_all_ipv6pd_prefix_status } from "@/api/services/ipv6pd";
 import { get_runtime_ip_addresses } from "@/api/services/ip_config";
 import { get_route_status } from "@/api/route/status";
-import type { NetDev } from "@/lib/network/dev";
+import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { link_label } from "@/lib/wan/wan_link";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useWanLinkStore } from "@/stores/wan_link";
@@ -75,6 +75,7 @@ function isApp(dev: NetDev): boolean {
 }
 
 function sublineFor(dev: NetDev): string {
+  if (is_test_iface(dev.name)) return t("common.test_port");
   if (isApp(dev)) return t("ipv6_status.sub_app");
   if (dev.dev_kind === "bridge") return t("ipv6_status.sub_lan");
   if (dev.controller_name) {
@@ -99,6 +100,7 @@ function stateFor(dev: NetDev): IfaceState {
 }
 
 function sourceFor(dev: NetDev, entries: RuntimeIpAddress[]): string {
+  if (is_test_iface(dev.name)) return t("common.test_port");
   if (isApp(dev)) return t("ipv6_status.source_app");
   if (dev.dev_kind === "veth") return t("ipv6_status.source_veth");
   if (dev.controller_name) {

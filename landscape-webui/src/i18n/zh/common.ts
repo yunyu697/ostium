@@ -50,6 +50,7 @@ export default {
   ipv4_target: "IPv4 目标",
   ipv6_target: "IPv6 目标",
   updated_at: "更新于",
+  test_port: "测试口",
   no_firewall_rules: "暂无黑名单规则",
   no_firewall_rules_hint:
     "在右上角新建规则，把需要拦截的 MAC 或 IP 加进黑名单。",

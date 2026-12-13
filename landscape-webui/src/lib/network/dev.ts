@@ -8,6 +8,11 @@ import type {
 } from "@landscape-router/types/api/schemas";
 import type { WanLink } from "@/lib/wan/wan_link";
 
+/** Lab-only veth pairs left on the router after hit-count testing. */
+export function is_test_iface(name: string): boolean {
+  return /^veth-hit\d+(p)?$/i.test(name);
+}
+
 type TopologyNodeInput = Partial<IfaceTopology> &
   Pick<
     IfaceTopology,

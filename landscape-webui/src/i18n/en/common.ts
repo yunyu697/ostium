@@ -51,6 +51,7 @@ export default {
   ipv4_target: "IPv4 Target",
   ipv6_target: "IPv6 Target",
   updated_at: "Updated At",
+  test_port: "Test port",
   no_firewall_rules: "No blacklist rules",
   no_firewall_rules_hint:
     "Create a rule at the top right and add the MAC or IP to block.",
