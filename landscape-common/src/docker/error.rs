@@ -42,4 +42,16 @@ pub enum DockerError {
     #[error("Delete image error")]
     #[api_error(id = "docker.delete_image_failed", status = 500)]
     DeleteImageError,
+
+    #[error("Another Docker host operation is running")]
+    #[api_error(id = "docker.host_busy", status = 409)]
+    HostBusy,
+
+    #[error("Unknown Docker host action")]
+    #[api_error(id = "docker.host_action_invalid", status = 400)]
+    HostActionInvalid,
+
+    #[error("Docker host action is not available in the current state")]
+    #[api_error(id = "docker.host_action_unavailable", status = 409)]
+    HostActionUnavailable,
 }

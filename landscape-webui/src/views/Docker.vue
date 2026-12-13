@@ -7,10 +7,10 @@ import { useMessage } from "naive-ui";
 
 import {
   remove_container,
+  run_docker_host_action,
   start_container,
-  start_docker_service,
   stop_container,
-  stop_docker_service,
+  type DockerHostAction,
 } from "@/api/docker";
 import {
   dockerPortConflicts,
@@ -29,7 +29,17 @@ const fetchIntervalStore = useFetchIntervalStore();
 
 const busy = ref(false);
 const actionBusy = ref<string | null>(null);
+const hostPending = ref<DockerHostAction | null>(null);
 const show_image_drawer = ref(false);
+
+const host = computed(() => dockerStore.host);
+const installed = computed(() => Boolean(host.value?.installed));
+const hostActive = computed(() => Boolean(host.value?.active));
+const statsReady = computed(() => installed.value && hostActive.value);
+const hostOperation = computed(() => host.value?.operation ?? null);
+const hostOperationRunning = computed(
+  () => hostOperation.value?.phase === "running",
+);
 
 const containers = computed(() => dockerStore.container_summarys);
 const runningCount = computed(
@@ -42,18 +52,8 @@ const stoppedCount = computed(
 const imageSize = computed(() =>
   dockerStore.images.reduce((sum, item) => sum + (item.Size ?? 0), 0),
 );
-const imageNote = computed(() =>
-  dockerStore.image_error
-    ? t("docker.stat_images_unavailable")
-    : t("docker.stat_images_note", { size: formatBytes(imageSize.value) }),
-);
 
 const conflicts = computed(() => dockerPortConflicts(containers.value));
-const portNote = computed(() =>
-  conflicts.value > 0
-    ? t("docker.stat_ports_conflict", { n: conflicts.value })
-    : t("docker.stat_ports_note"),
-);
 
 const latestCreated = computed(() =>
   containers.value.reduce((max, c) => Math.max(max, c.Created ?? 0), 0),
@@ -69,24 +69,86 @@ const recentText = computed(() => {
   });
 });
 
-const serviceDown = computed(
-  () =>
-    dockerStore.docker_status.t === "stop" ||
-    dockerStore.docker_status.t === "failed",
-);
-const serviceTone = computed(() => {
-  if (dockerStore.docker_status.t === "failed") return "err";
-  if (dockerStore.docker_status.t === "stop") return "off";
-  if (dockerStore.container_error) return "warn";
-  return "on";
+const stateText = computed(() => {
+  if (!host.value) return t("docker.value_unknown");
+  if (!installed.value) return t("docker.host_state_absent");
+  if (hostActive.value) return t("docker.host_state_running");
+  if (host.value.enabled) return t("docker.host_state_enabled_stopped");
+  return t("docker.host_state_disabled");
 });
-const serviceText = computed(() => {
-  if (dockerStore.docker_status.t === "failed")
-    return t("docker.service_failed");
-  if (dockerStore.docker_status.t === "stop")
-    return t("docker.service_stopped");
-  if (dockerStore.container_error) return t("docker.service_client");
-  return t("docker.service_running");
+const stateTone = computed(() => {
+  if (!host.value) return "err";
+  if (!installed.value) return "off";
+  if (hostActive.value) return "on";
+  if (host.value.enabled) return "warn";
+  return "off";
+});
+
+function gate(action: DockerHostAction) {
+  return (
+    host.value?.actions[action] ?? {
+      available: false,
+      reason: "busy",
+    }
+  );
+}
+
+function gateTitle(action: DockerHostAction): string {
+  const current = gate(action);
+  return current.available
+    ? ""
+    : t(`docker.reason_${current.reason}` as const);
+}
+
+function actionLabel(action: DockerHostAction): string {
+  return t(`docker.act_${action}` as const);
+}
+
+function statsValue(values: number, error = false): string {
+  if (!statsReady.value || error) {
+    return t("docker.value_unknown");
+  }
+  return String(values);
+}
+
+const containerNote = computed(() => {
+  if (!installed.value) return t("docker.stats_not_installed");
+  if (!hostActive.value) return t("docker.stats_not_running");
+  if (dockerStore.container_error) return t("docker.stat_containers_unavailable");
+  return t("docker.stat_containers_note", {
+    running: runningCount.value,
+    stopped: stoppedCount.value,
+  });
+});
+
+const imageNote = computed(() => {
+  if (!installed.value) return t("docker.stats_not_installed");
+  if (!hostActive.value) return t("docker.stats_not_running");
+  if (dockerStore.image_error) return t("docker.stat_images_unavailable");
+  return t("docker.stat_images_note", { size: formatBytes(imageSize.value) });
+});
+
+const portNote = computed(() => {
+  if (!installed.value) return t("docker.stats_not_installed");
+  if (!hostActive.value) return t("docker.stats_not_running");
+  if (dockerStore.container_error) return t("docker.stat_ports_unavailable");
+  return conflicts.value > 0
+    ? t("docker.stat_ports_conflict", { n: conflicts.value })
+    : t("docker.stat_ports_note");
+});
+
+const hostSearchNote = computed(() => {
+  if (!host.value) return t("docker.host_error");
+  if (!installed.value) return t("docker.host_not_installed_hint");
+  if (!hostActive.value) return t("docker.host_not_running_hint");
+  return t("docker.host_ready_hint");
+});
+
+const recentNote = computed(() => {
+  if (!installed.value) return t("docker.stats_not_installed");
+  if (!hostActive.value) return t("docker.stats_not_running");
+  if (dockerStore.container_error) return t("docker.stat_containers_unavailable");
+  return t("docker.stat_recent_note");
 });
 
 function formatBytes(bytes: number): string {
@@ -125,7 +187,7 @@ function stateLabel(container: DockerContainerSummary): string {
   );
 }
 
-function stateTone(container: DockerContainerSummary): string {
+function stateToneOf(container: DockerContainerSummary): string {
   switch (stateOf(container)) {
     case "running":
       return "on";
@@ -152,6 +214,16 @@ function portText(container: DockerContainerSummary): string {
   return dockerPortText(container.Ports) || t("docker.ports_none");
 }
 
+function errorText(error: any): string {
+  const raw = error?.message ?? error?.response?.data?.message ?? error;
+  if (typeof raw === "string") return raw;
+  try {
+    return JSON.stringify(raw);
+  } catch {
+    return String(raw);
+  }
+}
+
 async function reload() {
   busy.value = true;
   try {
@@ -162,22 +234,21 @@ async function reload() {
   }
 }
 
-async function startService() {
-  try {
-    await start_docker_service();
-  } catch (error) {
-    message.error(String(error));
+async function runHost(action: DockerHostAction) {
+  if (!gate(action).available || hostPending.value || hostOperationRunning.value) {
+    return;
   }
-  await reload();
-}
-
-async function stopService() {
+  hostPending.value = action;
   try {
-    await stop_docker_service();
+    await run_docker_host_action(action);
+    await dockerStore.refresh_host();
+    fetchIntervalStore.last_update = Date.now();
   } catch (error) {
-    message.error(String(error));
+    message.error(errorText(error));
+    await dockerStore.refresh_host();
+  } finally {
+    hostPending.value = null;
   }
-  await reload();
 }
 
 async function startContainer(container: DockerContainerSummary) {
@@ -188,7 +259,7 @@ async function startContainer(container: DockerContainerSummary) {
     await start_container(name);
     await reload();
   } catch (error) {
-    message.error(String(error));
+    message.error(errorText(error));
   } finally {
     actionBusy.value = null;
   }
@@ -202,7 +273,7 @@ async function stopContainer(container: DockerContainerSummary) {
     await stop_container(name);
     await reload();
   } catch (error) {
-    message.error(String(error));
+    message.error(errorText(error));
   } finally {
     actionBusy.value = null;
   }
@@ -216,7 +287,7 @@ async function removeContainer(container: DockerContainerSummary) {
     await remove_container(name);
     await reload();
   } catch (error) {
-    message.error(String(error));
+    message.error(errorText(error));
   } finally {
     actionBusy.value = null;
   }
@@ -245,31 +316,185 @@ onBeforeUnmount(() => {
       <PageFresh />
       <span class="pg-sp" />
       <div class="pg-actions">
-        <span class="docker-service" :data-state="serviceTone">
+        <span class="docker-service" :data-state="stateTone">
           <span class="docker-service-dot" />
-          {{ serviceText }}
+          {{ stateText }}
         </span>
-        <n-button size="small" secondary @click="show_image_drawer = true">
+        <n-button
+          size="small"
+          secondary
+          :disabled="!hostActive"
+          @click="show_image_drawer = true"
+        >
           {{ t("common.image") }}
         </n-button>
-        <n-button
-          v-if="serviceDown"
-          size="small"
-          :loading="busy"
-          @click="startService"
-        >
-          {{ t("docker.service_on") }}
-        </n-button>
-        <n-popconfirm v-else @positive-click="stopService">
-          <template #trigger>
-            <n-button size="small" :loading="busy">
-              {{ t("docker.service_off") }}
-            </n-button>
-          </template>
-          {{ t("common.confirm_stop") }}
-        </n-popconfirm>
       </div>
     </div>
+
+    <n-card class="m3-detail-card docker-host-card">
+      <template #header>
+        <div class="docker-card-title">
+          <strong>{{ t("docker.host_card_title") }}</strong>
+          <span class="docker-card-hint">{{ t("docker.host_card_hint") }}</span>
+        </div>
+      </template>
+
+      <div class="host-facts">
+        <div class="host-fact">
+          <span class="host-k">{{ t("docker.host_state") }}</span>
+          <strong class="host-v" :data-tone="stateTone">{{ stateText }}</strong>
+          <small class="host-note">{{ host?.service ?? "docker.service" }}</small>
+        </div>
+        <div class="host-fact">
+          <span class="host-k">{{ t("docker.host_autostart") }}</span>
+          <strong class="host-v" :data-tone="host?.enabled ? 'on' : 'off'">
+            {{
+              installed
+                ? host?.enabled
+                  ? t("docker.host_autostart_on")
+                  : t("docker.host_autostart_off")
+                : t("docker.value_unknown")
+            }}
+          </strong>
+          <small class="host-note">{{ hostSearchNote }}</small>
+        </div>
+        <div class="host-fact">
+          <span class="host-k">{{ t("docker.host_version") }}</span>
+          <strong class="host-v host-version" :title="host?.version ?? ''">
+            {{ host?.version ?? t("docker.value_unknown") }}
+          </strong>
+          <small class="host-note">{{ t("docker.host_version_note") }}</small>
+        </div>
+        <div class="host-fact">
+          <span class="host-k">{{ t("docker.host_package") }}</span>
+          <strong class="host-v">
+            {{ host?.package_manager ?? t("docker.host_package_none") }}
+          </strong>
+          <small class="host-note">{{ t("docker.host_package_note") }}</small>
+        </div>
+      </div>
+
+      <div
+        v-if="hostOperation"
+        class="host-op"
+        :data-phase="hostOperation.phase"
+      >
+        <n-spin v-if="hostOperation.phase === 'running'" size="small" />
+        <div class="host-op-main">
+          <span class="host-op-title">
+            {{ actionLabel(hostOperation.action) }}
+            · {{ t(`docker.op_phase_${hostOperation.phase}`) }}
+          </span>
+          <span class="host-op-message">{{ hostOperation.message }}</span>
+        </div>
+      </div>
+
+      <div class="host-actions">
+        <span class="host-actions-hint">{{ t("docker.host_actions_hint") }}</span>
+        <div class="host-action-buttons">
+          <n-popconfirm @positive-click="runHost('install')">
+            <template #trigger>
+              <n-button
+                size="small"
+                type="primary"
+                :loading="
+                  hostPending === 'install' ||
+                  (hostOperationRunning &&
+                    hostOperation?.action === 'install')
+                "
+                :disabled="
+                  !gate('install').available ||
+                  hostPending !== null ||
+                  hostOperationRunning
+                "
+                :title="gateTitle('install')"
+              >
+                {{ t("docker.act_install") }}
+              </n-button>
+            </template>
+            {{ t("docker.confirm_install") }}
+          </n-popconfirm>
+
+          <n-button
+            size="small"
+            :type="!hostActive ? 'primary' : 'default'"
+            :loading="
+              hostPending === 'enable' ||
+              (hostOperationRunning && hostOperation?.action === 'enable')
+            "
+            :disabled="
+              !gate('enable').available ||
+              hostPending !== null ||
+              hostOperationRunning
+            "
+            :title="gateTitle('enable')"
+            @click="runHost('enable')"
+          >
+            {{ t("docker.act_enable") }}
+          </n-button>
+
+          <n-popconfirm @positive-click="runHost('disable')">
+            <template #trigger>
+              <n-button
+                size="small"
+                :loading="
+                  hostPending === 'disable' ||
+                  (hostOperationRunning &&
+                    hostOperation?.action === 'disable')
+                "
+                :disabled="
+                  !gate('disable').available ||
+                  hostPending !== null ||
+                  hostOperationRunning
+                "
+                :title="gateTitle('disable')"
+              >
+                {{ t("docker.act_disable") }}
+              </n-button>
+            </template>
+            {{ t("docker.confirm_disable") }}
+          </n-popconfirm>
+
+          <n-popconfirm @positive-click="runHost('uninstall')">
+            <template #trigger>
+              <n-button
+                size="small"
+                type="error"
+                tertiary
+                :loading="
+                  hostPending === 'uninstall' ||
+                  (hostOperationRunning &&
+                    hostOperation?.action === 'uninstall')
+                "
+                :disabled="
+                  !gate('uninstall').available ||
+                  hostPending !== null ||
+                  hostOperationRunning
+                "
+                :title="gateTitle('uninstall')"
+              >
+                {{ t("docker.act_uninstall") }}
+              </n-button>
+            </template>
+            {{ t("docker.confirm_uninstall") }}
+          </n-popconfirm>
+        </div>
+      </div>
+    </n-card>
+
+    <n-alert
+      v-if="dockerStore.host_error"
+      class="docker-alert"
+      type="error"
+      :title="t('docker.host_error')"
+    >
+      <n-flex align="center" justify="space-between" :size="12">
+        <span class="docker-alert-text">{{ t("docker.host_error_hint") }}</span>
+        <n-button size="tiny" @click="reload">
+          {{ t("common.retry") }}
+        </n-button>
+      </n-flex>
+    </n-alert>
 
     <n-alert
       v-if="dockerStore.container_error"
@@ -304,22 +529,9 @@ onBeforeUnmount(() => {
               <span class="k">{{ t("docker.stat_containers") }}</span>
             </div>
             <div class="v">
-              {{
-                dockerStore.container_error
-                  ? t("docker.value_unknown")
-                  : containers.length
-              }}
+              {{ statsValue(containers.length, dockerStore.container_error) }}
             </div>
-            <div class="f">
-              {{
-                dockerStore.container_error
-                  ? t("docker.stat_containers_unavailable")
-                  : t("docker.stat_containers_note", {
-                      running: runningCount,
-                      stopped: stoppedCount,
-                    })
-              }}
-            </div>
+            <div class="f">{{ containerNote }}</div>
           </div>
 
           <div class="pg-stat">
@@ -333,11 +545,7 @@ onBeforeUnmount(() => {
               <span class="k">{{ t("docker.stat_images") }}</span>
             </div>
             <div class="v">
-              {{
-                dockerStore.image_error
-                  ? t("docker.value_unknown")
-                  : dockerStore.images.length
-              }}
+              {{ statsValue(dockerStore.images.length, dockerStore.image_error) }}
             </div>
             <div class="f">{{ imageNote }}</div>
           </div>
@@ -355,19 +563,9 @@ onBeforeUnmount(() => {
               <span class="k">{{ t("docker.stat_ports") }}</span>
             </div>
             <div class="v">
-              {{
-                dockerStore.container_error
-                  ? t("docker.value_unknown")
-                  : conflicts
-              }}
+              {{ statsValue(conflicts, dockerStore.container_error) }}
             </div>
-            <div class="f">
-              {{
-                dockerStore.container_error
-                  ? t("docker.stat_ports_unavailable")
-                  : portNote
-              }}
-            </div>
+            <div class="f">{{ portNote }}</div>
           </div>
 
           <div class="pg-stat">
@@ -380,8 +578,14 @@ onBeforeUnmount(() => {
               </span>
               <span class="k">{{ t("docker.stat_recent") }}</span>
             </div>
-            <div class="v docker-time-value">{{ recentText }}</div>
-            <div class="f">{{ t("docker.stat_recent_note") }}</div>
+            <div class="v docker-time-value">
+              {{
+                statsReady && !dockerStore.container_error
+                  ? recentText
+                  : t("docker.value_unknown")
+              }}
+            </div>
+            <div class="f">{{ recentNote }}</div>
           </div>
         </div>
 
@@ -421,7 +625,7 @@ onBeforeUnmount(() => {
                 </span>
               </div>
               <div class="dk-cell dk-state" :data-label="t('docker.col_state')">
-                <span class="dk-status" :data-state="stateTone(container)">
+                <span class="dk-status" :data-state="stateToneOf(container)">
                   <span class="dk-status-dot" />
                   {{ stateLabel(container) }}
                 </span>
@@ -481,9 +685,13 @@ onBeforeUnmount(() => {
               <template #extra>
                 <span class="docker-empty-hint">
                   {{
-                    dockerStore.container_error
-                      ? t("docker.client_alert_hint")
-                      : t("docker.list_empty_hint")
+                    !installed
+                      ? t("docker.list_not_installed_hint")
+                      : !hostActive
+                        ? t("docker.list_not_running_hint")
+                        : dockerStore.container_error
+                          ? t("docker.client_alert_hint")
+                          : t("docker.list_empty_hint")
                   }}
                 </span>
               </template>
@@ -500,6 +708,139 @@ onBeforeUnmount(() => {
 <style scoped>
 .docker-alert {
   margin-bottom: 16px;
+}
+
+.docker-host-card {
+  margin-bottom: 16px;
+}
+
+.host-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--n-border-color);
+}
+
+.host-fact {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-right: 1px solid var(--n-border-color);
+}
+
+.host-fact:last-child {
+  border-right: 0;
+}
+
+.host-k {
+  color: var(--n-text-color-3);
+  font-size: 12px;
+}
+
+.host-v {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-v[data-tone="on"] {
+  color: var(--n-success-color);
+}
+
+.host-v[data-tone="warn"] {
+  color: var(--n-warning-color);
+}
+
+.host-v[data-tone="off"] {
+  color: var(--n-text-color-3);
+}
+
+.host-version {
+  font-family: var(--n-font-family-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.host-note {
+  overflow: hidden;
+  color: var(--n-text-color-3);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-op {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 8px;
+  background: var(--n-color-modal);
+}
+
+.host-op[data-phase="done"] {
+  border-color: color-mix(in srgb, var(--n-success-color) 35%, transparent);
+}
+
+.host-op[data-phase="failed"] {
+  border-color: color-mix(in srgb, var(--n-error-color) 35%, transparent);
+}
+
+.host-op-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.host-op-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.host-op[data-phase="done"] .host-op-title {
+  color: var(--n-success-color);
+}
+
+.host-op[data-phase="failed"] .host-op-title {
+  color: var(--n-error-color);
+}
+
+.host-op-message {
+  color: var(--n-text-color-2);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.host-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--n-border-color);
+}
+
+.host-actions-hint {
+  color: var(--n-text-color-3);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.host-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .docker-alert-text {
@@ -679,6 +1020,27 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 760px) {
+  .host-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .host-fact:nth-child(2) {
+    border-right: 0;
+  }
+
+  .host-fact:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--n-border-color);
+  }
+
+  .host-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .host-action-buttons {
+    justify-content: flex-start;
+  }
+
   .dk-head {
     display: none;
   }
@@ -739,3 +1101,4 @@ onBeforeUnmount(() => {
   }
 }
 </style>
+

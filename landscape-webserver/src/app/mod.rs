@@ -1,3 +1,4 @@
+use crate::docker::host::DockerHostManager;
 use landscape::config_service::gateway_rule_service::GatewayRuleConfigService;
 use std::{path::PathBuf, sync::Arc};
 
@@ -53,6 +54,8 @@ pub struct LandscapeApp {
     /// (identity + addresses) for API point reads.
     pub(crate) lan_device_directory: Arc<LanDeviceDirectory>,
     pub(crate) docker_service: LandscapeDockerService,
+    /// 宿主 Docker 的安装态与生命周期（与容器事件监听分开）。
+    pub(crate) docker_host: DockerHostManager,
     pub(crate) ebpf_service: LandscapeEbpfService,
 
     /// toml 配置驱动的系统级单例服务。

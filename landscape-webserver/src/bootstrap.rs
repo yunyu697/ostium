@@ -1,3 +1,4 @@
+use crate::docker::host::DockerHostManager;
 use landscape::config_service::gateway_rule_service::GatewayRuleConfigService;
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
@@ -358,6 +359,7 @@ pub(crate) async fn build_app(
         route_service,
         lan_device_directory,
         docker_service,
+        docker_host: DockerHostManager::new(),
         ebpf_service,
         system: SystemServices::new(config_service, dns_service, time_service, metric_service),
         managed: ManagedServices {

@@ -60,6 +60,25 @@ impl LandscapeDockerService {
         self.docker_client.read().unwrap().clone().ok_or(DockerError::DockerClientNotAvailable)
     }
 
+    /// 宿主 Docker 刚被装上/启用后，启动时缓存的 `None` 不会自己变可用。
+    /// 这里只重建客户端配置，真正能不能用由下一次请求/事件循环 ping 决定。
+    pub fn refresh_docker_client(&self) {
+        match Docker::connect_with_unix_defaults() {
+            Ok(docker) => {
+                *self.docker_client.write().unwrap() = Some(docker);
+            }
+            Err(e) => {
+                tracing::warn!("Docker Connect Fail when refreshing client: {e:?}");
+                *self.docker_client.write().unwrap() = None;
+            }
+        }
+    }
+
+    /// Docker 已被停用/卸载，旧客户端不该继续被容器接口拿去用。
+    pub fn clear_docker_client(&self) {
+        *self.docker_client.write().unwrap() = None;
+    }
+
     /// 当前运行的状态快照(无运行实例时为 Stop)
     pub async fn status(&self) -> ServiceStatus {
         self.run.lock().await.as_ref().map(|run| run.current()).unwrap_or(ServiceStatus::Stop)

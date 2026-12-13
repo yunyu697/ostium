@@ -20,12 +20,14 @@ use crate::error::LandscapeApiResult;
 use crate::{LandscapeApp, docker::error::DockerError};
 
 pub mod error;
+pub mod host;
 mod image;
 mod network;
 
 pub fn get_docker_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_docker_status, start_docker_status, stop_docker_status))
+        .routes(routes!(get_docker_host_status, run_docker_host_action))
         .routes(routes!(get_all_containers))
         .routes(routes!(run_container))
         .routes(routes!(run_cmd_container))
@@ -34,6 +36,41 @@ pub fn get_docker_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(remove_container))
         .merge(get_docker_images_paths())
         .merge(get_docker_networks_paths())
+}
+
+#[utoipa::path(
+    get,
+    path = "/host",
+    tag = "Docker",
+    operation_id = "get_docker_host_status",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<serde_json::Value>)))
+)]
+async fn get_docker_host_status(
+    State(state): State<LandscapeApp>,
+) -> LandscapeApiResult<host::DockerHostStatus> {
+    LandscapeApiResp::success(state.docker_host.status().await)
+}
+
+#[utoipa::path(
+    post,
+    path = "/host/{action}",
+    tag = "Docker",
+    operation_id = "run_docker_host_action",
+    params(("action" = String, Path, description = "install | enable | disable | uninstall")),
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<serde_json::Value>)))
+)]
+async fn run_docker_host_action(
+    State(state): State<LandscapeApp>,
+    Path(action): Path<String>,
+) -> LandscapeApiResult<host::DockerHostStatus> {
+    let action = host::DockerHostAction::parse(&action).ok_or(DockerError::HostActionInvalid)?;
+    let facts = host::read_facts().await;
+    let busy = state.docker_host.is_busy();
+    if !host::build_actions(&facts, busy).gate(action).available {
+        return Err(DockerError::HostActionUnavailable.into());
+    }
+    state.docker_host.start(action, state.docker_service.clone())?;
+    LandscapeApiResp::success(state.docker_host.status().await)
 }
 
 #[utoipa::path(

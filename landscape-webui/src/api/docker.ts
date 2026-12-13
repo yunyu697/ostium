@@ -1,4 +1,6 @@
 import type { ServiceStatus } from "@landscape-router/types/api/schemas";
+import axios from "axios";
+import { applyInterceptors } from "@/api";
 import { DockerContainerSummary, DockerImageSummary } from "@/lib/docker";
 import { DockerCmd, PullImgTask } from "@landscape-router/types/api/schemas";
 import {
@@ -17,6 +19,58 @@ import {
   getDockerPullTasks,
   deleteDockerImage as _deleteDockerImage,
 } from "@landscape-router/types/api/docker-images/docker-images";
+
+const http = applyInterceptors(
+  axios.create({ baseURL: "/api/v1", timeout: 30000 }),
+);
+
+export type DockerHostAction = "install" | "enable" | "disable" | "uninstall";
+export type DockerHostPhase = "running" | "done" | "failed";
+
+export interface DockerHostGate {
+  available: boolean;
+  /** 稳定文案码，例如 already_installed / not_installed / busy。 */
+  reason: string;
+}
+
+export interface DockerHostOperation {
+  action: DockerHostAction;
+  phase: DockerHostPhase;
+  message: string;
+  started_at: number;
+  finished_at: number | null;
+}
+
+export interface DockerHostStatus {
+  installed: boolean;
+  version: string | null;
+  package_manager: string | null;
+  managed: boolean;
+  active: boolean;
+  enabled: boolean;
+  socket: boolean;
+  data_dir: boolean;
+  service: string;
+  actions: {
+    install: DockerHostGate;
+    enable: DockerHostGate;
+    disable: DockerHostGate;
+    uninstall: DockerHostGate;
+  };
+  operation: DockerHostOperation | null;
+}
+
+export async function get_docker_host(): Promise<DockerHostStatus> {
+  const { data } = await http.get("/docker/host");
+  return data;
+}
+
+export async function run_docker_host_action(
+  action: DockerHostAction,
+): Promise<DockerHostStatus> {
+  const { data } = await http.post(`/docker/host/${action}`);
+  return data;
+}
 
 export async function get_docker_status(): Promise<ServiceStatus> {
   return _getDockerStatus();

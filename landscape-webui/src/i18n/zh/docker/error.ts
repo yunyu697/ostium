@@ -10,4 +10,7 @@ export default {
   "docker.list_images_failed": "获取镜像列表失败",
   "docker.list_networks_failed": "获取网络列表失败",
   "docker.delete_image_failed": "删除镜像失败",
+  "docker.host_busy": "已有 Docker 操作正在进行，请等待完成",
+  "docker.host_action_invalid": "未知的 Docker 宿主操作",
+  "docker.host_action_unavailable": "当前状态下该操作不可用",
 };
