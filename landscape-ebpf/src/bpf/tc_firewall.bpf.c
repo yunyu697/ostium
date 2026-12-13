@@ -16,6 +16,16 @@ char LICENSE[] SEC("license") = "GPL";
 
 const volatile u32 current_l3_offset = 14;
 
+static __always_inline void fw_record_hit(struct firewall_action *action) {
+    if (!action) return;
+    __u32 slot = action->mark;
+    struct firewall_hit *hit = bpf_map_lookup_elem(&firewall_blacklist_hits, &slot);
+    if (hit) {
+        hit->packets++;
+        hit->last_hit_ns = bpf_ktime_get_ns();
+    }
+}
+
 static __always_inline int fw_do_egress_v4(struct __sk_buff *skb) {
     struct tc_fw4_view view = {};
     if (!tc_fw4_read(skb, current_l3_offset, &view)) return TC_ACT_OK;
@@ -24,8 +34,12 @@ static __always_inline int fw_do_egress_v4(struct __sk_buff *skb) {
         .prefixlen = 32,
         .addr = view.dst,
     };
-    if (unlikely(bpf_map_lookup_elem(&firewall_block_ip4_map, &block_search_key)))
+    struct firewall_action *action =
+        bpf_map_lookup_elem(&firewall_block_ip4_map, &block_search_key);
+    if (unlikely(action)) {
+        fw_record_hit(action);
         return TC_ACT_SHOT;
+    }
 
     return TC_ACT_OK;
 }
@@ -38,8 +52,12 @@ static __always_inline int fw_do_egress_v6(struct __sk_buff *skb) {
         .prefixlen = 128,
     };
     __builtin_memcpy(&block_search_key.addr, &view.dst, sizeof(block_search_key.addr));
-    if (unlikely(bpf_map_lookup_elem(&firewall_block_ip6_map, &block_search_key)))
+    struct firewall_action *action =
+        bpf_map_lookup_elem(&firewall_block_ip6_map, &block_search_key);
+    if (unlikely(action)) {
+        fw_record_hit(action);
         return TC_ACT_SHOT;
+    }
 
     return TC_ACT_OK;
 }
@@ -52,8 +70,12 @@ static __always_inline int fw_do_ingress_v4(struct __sk_buff *skb) {
         .prefixlen = 32,
         .addr = view.src,
     };
-    if (unlikely(bpf_map_lookup_elem(&firewall_block_ip4_map, &block_search_key)))
+    struct firewall_action *action =
+        bpf_map_lookup_elem(&firewall_block_ip4_map, &block_search_key);
+    if (unlikely(action)) {
+        fw_record_hit(action);
         return TC_ACT_SHOT;
+    }
 
     return TC_ACT_OK;
 }
@@ -66,8 +88,12 @@ static __always_inline int fw_do_ingress_v6(struct __sk_buff *skb) {
         .prefixlen = 128,
     };
     __builtin_memcpy(&block_search_key.addr, &view.src, sizeof(block_search_key.addr));
-    if (unlikely(bpf_map_lookup_elem(&firewall_block_ip6_map, &block_search_key)))
+    struct firewall_action *action =
+        bpf_map_lookup_elem(&firewall_block_ip6_map, &block_search_key);
+    if (unlikely(action)) {
+        fw_record_hit(action);
         return TC_ACT_SHOT;
+    }
 
     return TC_ACT_OK;
 }

@@ -8,6 +8,7 @@ export default {
     source: "Blacklist Source",
     add_source: "Add source",
     block_all_tip: "This will block access from all IP addresses",
+    expires_at: "Temporary ban until (empty = permanent)",
     geo_key_required: "Source #{index}: GeoIP key is required",
     ip_required: "Source #{index}: IP address is required",
   },
@@ -19,19 +20,21 @@ export default {
     ip_blacklist_desc:
       "Currently configured as IP blacklist. Matched IPs will be blocked. ICMP is not allowed by default.",
   },
-  fw_page_title: "Firewall",
+  fw_page_title: "WAN ingress blacklist",
   fw_page_lede:
-    "One global IP blacklist applies at the WAN ingress. The interface list only shows where protection is attached; there is no second switch on the interface page.",
+    "First layer at the WAN ingress only: drop matching IPs / regions and record per-rule hits and last-hit time. Management default-deny and port-forward constraints live elsewhere.",
   fw_section: "Rules",
   fw_count_note: "{n} total",
   fw_stat_rules: "Rules",
   fw_stat_rules_note: "Global blacklist configs",
   fw_stat_enabled: "Active",
-  fw_stat_enabled_note: "Enabled and matched; disabled ones stay idle",
+  fw_stat_enabled_note:
+    "Enabled and not expired; disabled or expired entries are skipped",
   fw_stat_sources: "Sources",
   fw_stat_sources_note: "IP / region sources inside rules",
   fw_stat_wan: "WAN protection",
   fw_stat_wan_none: "No WAN ingress",
+  fw_hits_total: "{n} packets dropped",
   fw_iface_section: "Interface protection scope",
   fw_iface_note: "Attachment only; rules live in the table below",
   fw_iface_caption:
@@ -41,6 +44,8 @@ export default {
   fw_col_firewall: "Firewall",
   fw_col_source: "Rule source",
   fw_col_state: "State",
+  fw_col_hits: "Hits",
+  fw_col_expiry: "Expires",
   fw_col_ops: "Action",
   fw_col_name: "Name",
   fw_col_updated: "Updated",
@@ -70,7 +75,14 @@ export default {
   fw_delete_ok: "Rule deleted",
   fw_delete_fail: "Delete failed: {error}",
   fw_note:
-    "The dataplane only supports IP / region blacklists at the WAN ingress. There is no port-level rule or deny-counter API, so this page does not show those values.",
+    "This is a WAN ingress blacklist, not a whole-host default-deny firewall: management allowlists and port-forward source/port constraints belong to Device Management and NAT & Mapping. If a management port is also forwarded, restrict its source on the NAT page.",
+  fw_state_expired: "Expired",
+  fw_expiry_permanent: "Permanent",
+  fw_hit_never: "Never",
+  fw_hit_secs: "{n}s ago",
+  fw_hit_mins: "{n}m ago",
+  fw_hit_hours: "{n}h ago",
+  fw_hit_days: "{n}d ago",
   static_mapping_v4_empty:
     "No IPv4 static mappings yet. Add one to forward an external port to a port on a specific internal device.",
   static_mapping_v6_empty:

@@ -9,4 +9,5 @@ pub enum FirewallBlacklistConfigs {
     Source,
     Remark,
     UpdateAt,
+    ExpiresAt,
 }

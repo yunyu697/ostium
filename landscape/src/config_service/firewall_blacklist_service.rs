@@ -35,15 +35,17 @@ impl FirewallBlacklistService {
         let store = store.firewall_blacklist_store();
         let service = Self { store, geo_ip_service, dataplane };
 
-        // Initial full sync
+        // Initial full sync. Pinned maps survive restarts, so clear stale
+        // entries first (rules may have been deleted while the daemon was down).
+        service.dataplane.reset_blacklist();
         let configs = service.list().await.unwrap_or_else(|error| {
             tracing::warn!(%error, "reading firewall blacklist configs for initial sync failed");
             Vec::new()
         });
         resolve_and_sync_blacklist(
             &service.geo_ip_service,
+            configs.clone(),
             configs,
-            vec![],
             service.dataplane.as_ref(),
         )
         .await;
@@ -51,31 +53,61 @@ impl FirewallBlacklistService {
         // Listen for GeoIP update events
         let service_clone = service.clone();
         spawn_task(task_label::task::FIREWALL_BLACKLIST_OBSERVER, async move {
-            while let Ok(event) = receiver.recv().await {
-                match event {
-                    DstIpEvent::GeoIpUpdated { changed_keys } => {
-                        tracing::info!(
-                            "refresh firewall blacklist for {} changed geo key(s)",
-                            changed_keys.len()
-                        );
-                        let configs = service_clone.list().await.unwrap_or_default();
-                        let affected = affected_blacklist_configs(configs, &changed_keys);
-                        if affected.is_empty() {
-                            continue;
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(30));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tokio::select! {
+                    event = receiver.recv() => {
+                        let Ok(event) = event else { break };
+                        match event {
+                            DstIpEvent::GeoIpUpdated { changed_keys } => {
+                                tracing::info!(
+                                    "refresh firewall blacklist for {} changed geo key(s)",
+                                    changed_keys.len()
+                                );
+                                let configs = service_clone.list().await.unwrap_or_default();
+                                let affected = affected_blacklist_configs(configs, &changed_keys);
+                                if affected.is_empty() {
+                                    continue;
+                                }
+                                resolve_and_sync_blacklist(
+                                    &service_clone.geo_ip_service,
+                                    affected,
+                                    vec![],
+                                    service_clone.dataplane.as_ref(),
+                                )
+                                .await;
+                            }
                         }
-                        resolve_and_sync_blacklist(
-                            &service_clone.geo_ip_service,
-                            affected,
-                            vec![],
-                            service_clone.dataplane.as_ref(),
-                        )
-                        .await;
+                    }
+                    _ = tick.tick() => {
+                        // A temporary ban may have expired without a config change.
+                        let configs = service_clone.list().await.unwrap_or_default();
+                        if configs.iter().any(|c| c.expires_at.is_some()) {
+                            resolve_and_sync_blacklist(
+                                &service_clone.geo_ip_service,
+                                configs.clone(),
+                                configs,
+                                service_clone.dataplane.as_ref(),
+                            )
+                            .await;
+                        }
                     }
                 }
             }
         });
 
         service
+    }
+
+    /// Per-rule packet counters from the datapath (empty when unavailable).
+    pub fn blacklist_hits(
+        &self,
+    ) -> std::collections::HashMap<
+        u32,
+        landscape_common::wan_service::firewall::dataplane::BlacklistHitStat,
+    > {
+        self.dataplane.blacklist_hits()
     }
 }
 
@@ -118,10 +150,14 @@ fn affected_blacklist_configs(
         landscape_common::config_service::geo::GeoFileCacheKey,
     >,
 ) -> Vec<FirewallBlacklistConfig> {
+    // `update_at` is unix milliseconds; `expires_at` is documented as unix
+    // seconds, so normalize here instead of comparing two different clocks.
+    let now = landscape_common::utils::time::get_f64_timestamp() / 1000.0;
     configs
         .into_iter()
         .filter(|config| {
             config.enable
+                && !config.is_expired_at(now)
                 && config.source.iter().any(|source| match source {
                     FirewallBlacklistSource::GeoKey(key) => {
                         changed_keys.iter().any(|changed| key.matches_file_cache_key(changed))
@@ -138,8 +174,10 @@ pub async fn resolve_and_sync_blacklist(
     old_configs: Vec<FirewallBlacklistConfig>,
     dataplane: &dyn FirewallDataplane,
 ) {
-    let new_ips = resolve_configs(geo_ip_service, &new_configs).await;
-    let old_ips = resolve_configs(geo_ip_service, &old_configs).await;
+    let new_ips = resolve_configs(geo_ip_service, &new_configs, false).await;
+    // Old side keeps expired entries so a deadline that just passed is removed
+    // from the datapath instead of being silently skipped.
+    let old_ips = resolve_configs(geo_ip_service, &old_configs, true).await;
 
     tracing::info!("sync firewall blacklist: new_ips={}, old_ips={}", new_ips.len(), old_ips.len());
 
@@ -149,17 +187,23 @@ pub async fn resolve_and_sync_blacklist(
 async fn resolve_configs(
     geo_ip_service: &GeoIpService,
     configs: &[FirewallBlacklistConfig],
-) -> Vec<IpConfig> {
+    include_expired: bool,
+) -> Vec<(u32, IpConfig)> {
     let mut result = vec![];
+    let now = landscape_common::utils::time::get_f64_timestamp() / 1000.0;
 
-    for config in configs.iter().filter(|c| c.enable) {
+    for config in configs.iter().filter(|c| c.enable && (include_expired || !c.is_expired_at(now)))
+    {
+        let slot = config.rule_slot();
         for source in &config.source {
             match source {
                 FirewallBlacklistSource::Config(ip_config) => {
-                    result.push(ip_config.clone());
+                    result.push((slot, ip_config.clone()));
                 }
                 FirewallBlacklistSource::GeoKey(geo_key) => {
-                    geo_ip_service.extend_geo_key_ips(geo_key, &mut result).await;
+                    let mut resolved = Vec::new();
+                    geo_ip_service.extend_geo_key_ips(geo_key, &mut resolved).await;
+                    result.extend(resolved.into_iter().map(|ip| (slot, ip)));
                 }
             }
         }
@@ -197,6 +241,7 @@ mod tests {
             source,
             remark: String::new(),
             update_at: 0.0,
+            expires_at: None,
         }
     }
 

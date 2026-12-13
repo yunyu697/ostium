@@ -21,6 +21,8 @@ pub struct Model {
     pub source: DBJson,
     pub remark: String,
     pub update_at: DBTimestamp,
+    /// Temporary ban deadline in unix seconds. `NULL` = permanent.
+    pub expires_at: Option<f64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -48,6 +50,7 @@ impl From<Model> for FirewallBlacklistConfig {
             source: serde_json::from_value(entity.source).unwrap(),
             remark: entity.remark,
             update_at: entity.update_at,
+            expires_at: entity.expires_at,
         }
     }
 }
@@ -67,5 +70,6 @@ impl UpdateActiveModel<ActiveModel> for FirewallBlacklistConfig {
         active.source = Set(serde_json::to_value(&self.source).unwrap());
         active.remark = Set(self.remark);
         active.update_at = Set(self.update_at);
+        active.expires_at = Set(self.expires_at);
     }
 }

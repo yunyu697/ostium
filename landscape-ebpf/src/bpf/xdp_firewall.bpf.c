@@ -19,6 +19,16 @@ char LICENSE[] SEC("license") = "GPL";
 
 const volatile u32 current_l3_offset = sizeof(struct ethhdr);
 
+static __always_inline void fw_record_hit(struct firewall_action *action) {
+    if (!action) return;
+    __u32 slot = action->mark;
+    struct firewall_hit *hit = bpf_map_lookup_elem(&firewall_blacklist_hits, &slot);
+    if (hit) {
+        hit->packets++;
+        hit->last_hit_ns = bpf_ktime_get_ns();
+    }
+}
+
 static __always_inline int fw_check_v4(struct xdp_md *ctx, bool block_src) {
     void *data = (void *)(long)ctx->data;
     void *data_end = (void *)(long)ctx->data_end;
@@ -30,7 +40,11 @@ static __always_inline int fw_check_v4(struct xdp_md *ctx, bool block_src) {
         .prefixlen = 32,
         .addr = block_src ? view.src : view.dst,
     };
-    if (bpf_map_lookup_elem(&firewall_block_ip4_map, &key)) return XDP_DROP;
+    struct firewall_action *action = bpf_map_lookup_elem(&firewall_block_ip4_map, &key);
+    if (action) {
+        fw_record_hit(action);
+        return XDP_DROP;
+    }
 
     return XDP_PASS;
 }
@@ -46,7 +60,11 @@ static __always_inline int fw_check_v6(struct xdp_md *ctx, bool block_src) {
         .prefixlen = 128,
     };
     __builtin_memcpy(&key.addr, block_src ? &view.src : &view.dst, sizeof(key.addr));
-    if (bpf_map_lookup_elem(&firewall_block_ip6_map, &key)) return XDP_DROP;
+    struct firewall_action *action = bpf_map_lookup_elem(&firewall_block_ip6_map, &key);
+    if (action) {
+        fw_record_hit(action);
+        return XDP_DROP;
+    }
 
     return XDP_PASS;
 }

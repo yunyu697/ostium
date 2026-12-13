@@ -1,9 +1,6 @@
 <script lang="ts" setup>
 import { Renew } from "@vicons/carbon";
-import type {
-  FirewallBlacklistConfig,
-  FirewallBlacklistSource,
-} from "@landscape-router/types/api/schemas";
+import type { FirewallBlacklistSource } from "@landscape-router/types/api/schemas";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMessage } from "naive-ui";
@@ -12,6 +9,9 @@ import { useRouter } from "vue-router";
 import {
   delete_firewall_blacklist,
   get_firewall_blacklists,
+  getFirewallBlacklistStats,
+  type FirewallBlacklistRule,
+  type FirewallBlacklistStat,
 } from "@/api/firewall_blacklist";
 import FirewallBlacklistEditModal from "@/components/firewall/FirewallBlacklistEditModal.vue";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
@@ -28,7 +28,8 @@ const loading = ref(false);
 const error = ref("");
 const updatedAt = ref(0);
 
-const configs = ref<FirewallBlacklistConfig[]>([]);
+const configs = ref<FirewallBlacklistRule[]>([]);
+const stats = ref<Record<string, FirewallBlacklistStat>>({});
 
 const show_editor = ref(false);
 const edit_id = ref<string | null>(null);
@@ -145,12 +146,16 @@ const wanEnabled = computed(
   () => wanStore.links.filter((link) => link.firewall?.enable).length,
 );
 
-const enabledCount = computed(
-  () => configs.value.filter((rule) => rule.enable).length,
-);
-
 const sourceCount = computed(() =>
   configs.value.reduce((sum, rule) => sum + (rule.source?.length ?? 0), 0),
+);
+
+const totalHits = computed(() =>
+  Object.values(stats.value).reduce((sum, item) => sum + item.packets, 0),
+);
+
+const activeCount = computed(
+  () => configs.value.filter((rule) => rule.enable && !isExpired(rule)).length,
 );
 
 const wanFoot = computed(() => {
@@ -173,12 +178,48 @@ const updatedText = computed(() =>
     : "",
 );
 
-function ruleName(rule: FirewallBlacklistConfig): string {
+function isExpired(rule: FirewallBlacklistRule): boolean {
+  return typeof rule.expires_at === "number"
+    ? rule.expires_at * 1000 <= Date.now()
+    : false;
+}
+
+function expiryText(rule: FirewallBlacklistRule): string {
+  if (typeof rule.expires_at !== "number") {
+    return t("firewall.fw_expiry_permanent");
+  }
+  return new Date(rule.expires_at * 1000).toLocaleString([], {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function hitText(rule: FirewallBlacklistRule): string {
+  if (!rule.id) return "—";
+  const packets = stats.value[rule.id]?.packets ?? 0;
+  return packets.toLocaleString();
+}
+
+function lastHitText(rule: FirewallBlacklistRule): string {
+  if (!rule.id) return t("firewall.fw_hit_never");
+  const ago = stats.value[rule.id]?.last_hit_ago_secs;
+  if (ago == null) return t("firewall.fw_hit_never");
+  if (ago < 60) return t("firewall.fw_hit_secs", { n: Math.floor(ago) });
+  if (ago < 3600) return t("firewall.fw_hit_mins", { n: Math.floor(ago / 60) });
+  if (ago < 86400)
+    return t("firewall.fw_hit_hours", { n: Math.floor(ago / 3600) });
+  return t("firewall.fw_hit_days", { n: Math.floor(ago / 86400) });
+}
+
+function ruleName(rule: FirewallBlacklistRule): string {
   const name = rule.name?.trim();
   return name || rule.remark?.trim() || t("firewall.fw_rule_untitled");
 }
 
-function ruleRemark(rule: FirewallBlacklistConfig): string {
+function ruleRemark(rule: FirewallBlacklistRule): string {
   const name = rule.name?.trim();
   const remark = rule.remark?.trim();
   if (!name || !remark || name === remark) return "";
@@ -193,7 +234,7 @@ function sourceText(source: FirewallBlacklistSource): string {
   return `${source.name || source.key}${inverse}`;
 }
 
-function ruleSources(rule: FirewallBlacklistConfig): string[] {
+function ruleSources(rule: FirewallBlacklistRule): string[] {
   return (rule.source ?? []).map(sourceText);
 }
 
@@ -201,7 +242,7 @@ function stateLabel(state: IfaceState): string {
   return t(`ipv6_status.state_${state}`);
 }
 
-function saveTime(rule: FirewallBlacklistConfig): string {
+function saveTime(rule: FirewallBlacklistRule): string {
   if (!rule.update_at) return t("firewall.fw_updated_never");
   return new Date(rule.update_at).toLocaleString([], {
     year: "numeric",
@@ -228,13 +269,13 @@ function openCreate() {
   show_editor.value = true;
 }
 
-function openEdit(rule: FirewallBlacklistConfig) {
+function openEdit(rule: FirewallBlacklistRule) {
   if (!rule.id) return;
   edit_id.value = rule.id;
   show_editor.value = true;
 }
 
-async function removeRule(rule: FirewallBlacklistConfig) {
+async function removeRule(rule: FirewallBlacklistRule) {
   if (!rule.id) return;
   try {
     await delete_firewall_blacklist(rule.id);
@@ -250,12 +291,14 @@ async function read_configs() {
   loading.value = true;
   error.value = "";
   try {
-    const [list] = await Promise.all([
+    const [list, hitList] = await Promise.all([
       get_firewall_blacklists(),
+      getFirewallBlacklistStats().catch(() => [] as FirewallBlacklistStat[]),
       store.UPDATE_INFO(),
       wanStore.UPDATE_INFO(),
     ]);
     configs.value = list;
+    stats.value = Object.fromEntries(hitList.map((item) => [item.id, item]));
     updatedAt.value = Date.now();
   } catch (e) {
     configs.value = [];
@@ -336,8 +379,11 @@ onUnmounted(() => {
               </span>
               <span class="k">{{ t("firewall.fw_stat_enabled") }}</span>
             </div>
-            <div class="v">{{ enabledCount }}</div>
-            <div class="f">{{ t("firewall.fw_stat_enabled_note") }}</div>
+            <div class="v">{{ activeCount }}</div>
+            <div class="f">
+              {{ t("firewall.fw_stat_enabled_note") }} ·
+              {{ t("firewall.fw_hits_total", { n: totalHits }) }}
+            </div>
           </div>
 
           <div class="pg-stat">
@@ -462,6 +508,8 @@ onUnmounted(() => {
               <div>{{ t("firewall.fw_col_name") }}</div>
               <div>{{ t("firewall.fw_col_source") }}</div>
               <div>{{ t("firewall.fw_col_state") }}</div>
+              <div>{{ t("firewall.fw_col_hits") }}</div>
+              <div>{{ t("firewall.fw_col_expiry") }}</div>
               <div>{{ t("firewall.fw_col_updated") }}</div>
               <div class="fw-head-ops">{{ t("firewall.fw_col_ops") }}</div>
             </div>
@@ -504,15 +552,34 @@ onUnmounted(() => {
               >
                 <span
                   class="fw-status"
-                  :data-state="rule.enable ? 'on' : 'off'"
+                  :data-state="
+                    isExpired(rule) ? 'off' : rule.enable ? 'on' : 'off'
+                  "
                 >
                   <span class="fw-status-dot" />
                   {{
-                    rule.enable
-                      ? t("firewall.fw_fw_on")
-                      : t("firewall.fw_fw_off")
+                    isExpired(rule)
+                      ? t("firewall.fw_state_expired")
+                      : rule.enable
+                        ? t("firewall.fw_fw_on")
+                        : t("firewall.fw_fw_off")
                   }}
                 </span>
+              </div>
+
+              <div
+                class="fw-cell fw-rule-hits"
+                :data-label="t('firewall.fw_col_hits')"
+              >
+                <span class="fw-mono">{{ hitText(rule) }}</span>
+                <span class="fw-sub">{{ lastHitText(rule) }}</span>
+              </div>
+
+              <div
+                class="fw-cell fw-rule-time"
+                :data-label="t('firewall.fw_col_expiry')"
+              >
+                {{ expiryText(rule) }}
               </div>
 
               <div
@@ -734,7 +801,7 @@ onUnmounted(() => {
 .fw-rules-row {
   display: grid;
   grid-template-columns:
-    minmax(0, 1.3fr) minmax(0, 2fr) 88px minmax(0, 1.05fr)
+    minmax(0, 1.2fr) minmax(0, 1.9fr) 88px 92px 108px minmax(0, 1fr)
     118px;
   align-items: center;
   gap: 16px;

@@ -12,13 +12,14 @@ use libbpf_rs::{MapHandle, MapType, libbpf_sys};
 use crate::bpf_error::LdEbpfResult;
 use crate::maps::{MapCreateSpec, ensure_pinned_map};
 
-use super::types::{FirewallAction, Ipv4LpmKey, Ipv6LpmKey};
+use super::types::{FirewallAction, FirewallHit, Ipv4LpmKey, Ipv6LpmKey};
 
 const FIREWALL_BLOCK_MAX_ENTRIES: u32 = 65535;
 
 /// Pin 文件名 = C map 符号名（见 `firewall_share.h`）。
 pub(crate) const FIREWALL_BLOCK_IP4_MAP_PIN: &str = "firewall_block_ip4_map";
 pub(crate) const FIREWALL_BLOCK_IP6_MAP_PIN: &str = "firewall_block_ip6_map";
+pub(crate) const FIREWALL_BLACKLIST_HITS_MAP_PIN: &str = "firewall_blacklist_hits";
 
 /// `firewall_block_ip4_map`: `BPF_MAP_TYPE_LPM_TRIE`, key `ipv4_lpm_key` (8),
 /// value `firewall_action` (4), 65535 entries, `BPF_F_NO_PREALLOC`.
@@ -44,9 +45,26 @@ pub(crate) const FIREWALL_BLOCK_IP6_MAP_SPEC: MapCreateSpec = MapCreateSpec {
     inner: None,
 };
 
+/// `firewall_blacklist_hits`: `BPF_MAP_TYPE_HASH`, key rule slot `u32`, value
+/// `firewall_hit` (packets + last hit ktime), 4096 entries.
+pub(crate) const FIREWALL_BLACKLIST_HITS_MAP_SPEC: MapCreateSpec = MapCreateSpec {
+    map_type: MapType::Hash,
+    name: FIREWALL_BLACKLIST_HITS_MAP_PIN,
+    key_size: size_of::<u32>() as u32,
+    value_size: size_of::<FirewallHit>() as u32,
+    max_entries: 4096,
+    map_flags: libbpf_sys::BPF_F_NO_PREALLOC,
+    inner: None,
+};
+
 /// Create or reuse the pinned `firewall_block_ip4_map` at `path`.
 pub fn init_firewall_block_ip4_map(path: &Path) -> LdEbpfResult<MapHandle> {
     ensure_pinned_map(&FIREWALL_BLOCK_IP4_MAP_SPEC, path)
+}
+
+/// Create or reuse the pinned `firewall_blacklist_hits` map at `path`.
+pub fn init_firewall_blacklist_hits_map(path: &Path) -> LdEbpfResult<MapHandle> {
+    ensure_pinned_map(&FIREWALL_BLACKLIST_HITS_MAP_SPEC, path)
 }
 
 /// Create or reuse the pinned `firewall_block_ip6_map` at `path`.
@@ -71,6 +89,10 @@ mod tests {
         crate::maps::assert_skel_map_matches(
             &open.maps.firewall_block_ip6_map,
             &FIREWALL_BLOCK_IP6_MAP_SPEC,
+        );
+        crate::maps::assert_skel_map_matches(
+            &open.maps.firewall_blacklist_hits,
+            &FIREWALL_BLACKLIST_HITS_MAP_SPEC,
         );
     }
 }

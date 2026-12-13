@@ -28,7 +28,12 @@ const { t } = useI18n();
 const emit = defineEmits(["refresh"]);
 const show = defineModel<boolean>("show", { required: true });
 
-const config = ref<FirewallBlacklistConfig>();
+type EditRule = FirewallBlacklistConfig & {
+  expires_at?: number | null;
+};
+
+const config = ref<EditRule>();
+const expires_local = ref("");
 const origin_json = ref("");
 const commit_spin = ref(false);
 
@@ -49,16 +54,27 @@ const config_enabled = computed({
 
 async function enter() {
   if (props.id !== null) {
-    config.value = await get_firewall_blacklist(props.id);
+    config.value = (await get_firewall_blacklist(
+      props.id,
+    )) as unknown as EditRule;
   } else {
     config.value = {
       name: null,
       enable: true,
       source: [],
       remark: "",
+      expires_at: null,
     };
   }
+  expires_local.value = toLocalInput(config.value.expires_at ?? null);
   origin_json.value = JSON.stringify(config.value);
+}
+
+function toLocalInput(seconds: number | null): string {
+  if (typeof seconds !== "number") return "";
+  const date = new Date(seconds * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function onCreate(): FirewallBlacklistSource {
@@ -111,8 +127,20 @@ function validateSources(): boolean {
 async function saveConfig() {
   if (config.value) {
     if (!validateSources()) return;
+    const deadline = expires_local.value
+      ? Date.parse(expires_local.value) / 1000
+      : null;
+    if (deadline !== null && !Number.isFinite(deadline)) {
+      message.warning(t("firewall.blacklist_edit.expires_at"));
+      return;
+    }
+    if (deadline !== null && deadline * 1000 <= Date.now()) {
+      message.warning(t("firewall.blacklist_edit.expires_at"));
+      return;
+    }
     try {
       commit_spin.value = true;
+      config.value.expires_at = deadline;
       await push_firewall_blacklist(config.value);
       show.value = false;
     } catch (e: any) {
@@ -140,6 +168,13 @@ async function saveConfig() {
       </n-form-item>
       <n-form-item :label="t('firewall.blacklist_edit.remark')">
         <n-input v-model:value="config.remark" type="text" />
+      </n-form-item>
+      <n-form-item :label="t('firewall.blacklist_edit.expires_at')">
+        <n-input
+          v-model:value="expires_local"
+          type="datetime-local"
+          clearable
+        />
       </n-form-item>
       <n-form-item :label="t('firewall.blacklist_edit.source')">
         <n-dynamic-input v-model:value="config.source" :on-create="onCreate">

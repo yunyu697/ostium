@@ -54,10 +54,40 @@ impl EbpfFirewallDataplane {
 impl FirewallDataplane for EbpfFirewallDataplane {
     fn sync_blacklist(
         &self,
-        new_ips: Vec<landscape_common::flow::ip_mark::IpConfig>,
-        old_ips: Vec<landscape_common::flow::ip_mark::IpConfig>,
+        new_ips: Vec<(u32, landscape_common::flow::ip_mark::IpConfig)>,
+        old_ips: Vec<(u32, landscape_common::flow::ip_mark::IpConfig)>,
     ) {
         maps::firewall::sync_firewall_blacklist(&self.rt.paths, new_ips, old_ips);
+    }
+
+    fn blacklist_hits(
+        &self,
+    ) -> std::collections::HashMap<
+        u32,
+        landscape_common::wan_service::firewall::dataplane::BlacklistHitStat,
+    > {
+        match maps::firewall::read_firewall_blacklist_hits(&self.rt.paths) {
+            Ok(hits) => hits
+                .into_iter()
+                .map(|(slot, stat)| {
+                    (
+                        slot,
+                        landscape_common::wan_service::firewall::dataplane::BlacklistHitStat {
+                            packets: stat.packets,
+                            last_hit_ns: stat.last_hit_ns,
+                        },
+                    )
+                })
+                .collect(),
+            Err(e) => {
+                tracing::debug!("read firewall blacklist hits failed: {e:?}");
+                Default::default()
+            }
+        }
+    }
+
+    fn reset_blacklist(&self) {
+        maps::firewall::clear_firewall_blacklist(&self.rt.paths);
     }
 }
 

@@ -549,6 +549,8 @@ pub(crate) fn init_path(paths: &LandscapeMapPath) {
         .expect("init firewall_block_ip4_map failed");
     firewall::init_firewall_block_ip6_map(&paths.firewall_ipv6_block)
         .expect("init firewall_block_ip6_map failed");
+    firewall::init_firewall_blacklist_hits_map(&paths.firewall_blacklist_hits)
+        .expect("init firewall_blacklist_hits failed");
 
     // flow match / dns socket map
     flow::init_flow_match_map(&paths.flow_match_map).expect("init flow_match_map failed");
@@ -613,6 +615,8 @@ pub(crate) fn init_maps_for_test(paths: &LandscapeMapPath) {
         .expect("test init firewall_block_ip4_map");
     firewall::init_firewall_block_ip6_map(&paths.firewall_ipv6_block)
         .expect("test init firewall_block_ip6_map");
+    firewall::init_firewall_blacklist_hits_map(&paths.firewall_blacklist_hits)
+        .expect("test init firewall_blacklist_hits");
     flow::init_flow_match_map(&paths.flow_match_map).expect("test init flow_match_map");
     flow::init_flow_hit_maps(&paths.flow_entry_hits, &paths.flow_total_hits)
         .expect("test init flow hit maps");

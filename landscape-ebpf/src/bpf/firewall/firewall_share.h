@@ -25,4 +25,20 @@ struct {
     __uint(pinning, LIBBPF_PIN_BY_NAME);
 } firewall_block_ip6_map SEC(".maps");
 
+/* Per-blacklist-rule counters. Key is the rule slot stored in
+ * firewall_action.mark; value packs packets and the last hit (ktime ns). */
+struct firewall_hit {
+    __u64 packets;
+    __u64 last_hit_ns;
+};
+
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __type(key, __u32);
+    __type(value, struct firewall_hit);
+    __uint(max_entries, 4096);
+    __uint(map_flags, BPF_F_NO_PREALLOC);
+    __uint(pinning, LIBBPF_PIN_BY_NAME);
+} firewall_blacklist_hits SEC(".maps");
+
 #endif /* __LD_FIREWALL_SHARE_H__ */

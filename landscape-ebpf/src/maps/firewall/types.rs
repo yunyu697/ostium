@@ -20,7 +20,15 @@ pub(crate) struct Ipv6LpmKey {
 #[repr(C)]
 #[derive(Debug, Default, Clone, Copy, FromBytes, IntoBytes, Immutable, PartialEq, Eq)]
 pub(crate) struct FirewallAction {
+    /// Blacklist rule slot; 0 means the entry was written by an older sync.
     pub mark: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, FromBytes, IntoBytes, Immutable, PartialEq, Eq)]
+pub(crate) struct FirewallHit {
+    pub packets: u64,
+    pub last_hit_ns: u64,
 }
 
 #[cfg(test)]
@@ -40,5 +48,9 @@ mod tests {
 
         assert_size!(FirewallAction, share::firewall_action);
         assert_field!(FirewallAction, share::firewall_action, mark);
+
+        assert_size!(FirewallHit, share::firewall_hit);
+        assert_field!(FirewallHit, share::firewall_hit, packets);
+        assert_field!(FirewallHit, share::firewall_hit, last_hit_ns);
     }
 }
