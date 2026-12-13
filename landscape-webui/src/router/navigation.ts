@@ -46,9 +46,9 @@ export const navigation: NavigationItem[] = [
     children: [
       { name: "routes.flow", iconRole: "split" },
       { name: "routes.egress-scopes", iconRole: "exit" },
-      // 与原型 NAV 对齐的占位入口：页面尚未实现，灰色不可点击，不绑路由
+      // 与原型 NAV 对齐的占位入口全部落地，灰色禁用态清零
       { name: "routes.wiring", iconRole: "plug" },
-      { name: "routes.failover-events", iconRole: "clock", disabled: true },
+      { name: "routes.failover-events", iconRole: "clock" },
     ],
   },
   {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ostium 总进度</title>
-<!-- progress-md-sha256:a4ab81284aa08ec76652beed6c7e5683ee462c2c969666d2fa3b7f8fe4d314c0 -->
+<!-- progress-md-sha256:119d2bab579dd6d5b1eea8d8cfea44bc8561f7f1dc5a6f57b35ef442281eb51f -->
 <style>
 :root {
   --bg: #ffffff;
@@ -78,13 +78,14 @@ table.pd td:first-child, table.pd th:first-child { white-space: nowrap; }
   <strong>Ostium 总进度</strong>
   <span>渲染自 docs/design/PROGRESS.md</span>
   <span class="spacer"></span>
-  <span>生成于 2026-12-13 19:34 · 源 md 指纹 a4ab81284a</span>
+  <span>生成于 2026-12-13 19:58 · 源 md 指纹 119d2bab57</span>
 </div>
 <div class="page">
 <div class="toc"><b>目录</b><a href="#1-阶段状态">1. 阶段状态</a><a href="#1-1-对稿顺序-当前有效">1.1 对稿顺序（当前有效）</a><a href="#2-已完成-按轮次-只记结论">2. 已完成（按轮次，只记结论）</a><a href="#3-剩余项-按优先级">3. 剩余项（按优先级）</a><a href="#4-220-运行态-最近核对-2026-12-13-09-05">4. 220 运行态（最近核对 2026-12-13 09:05）</a><a href="#5-最近流水-按时间从新到旧-更早的看-2-与台账">5. 最近流水（按时间从新到旧；更早的看 §2 与台账）</a></div>
 <h1 id="ostium-总进度">Ostium 总进度</h1>
 <blockquote><p><strong>唯一进度入口。</strong> 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。</p><p>契约与验收标准仍在 <a href="README.md">README.md</a> 的“当前状态”表与各专题文档。</p></blockquote>
-<p>最后更新：2026-12-13 19:35（应用接线：分流与出口的灰色占位落地为独立只读页 <code>/wiring</code>，复用真实 <code>app-wirings</code> + <code>scopes</code> + <code>apps</code>，按作用域判定在役；四项统计、接线表与只读技术详情；1440 / 900 / 390 无横向溢出。纯前端热替换，220 未重启）</p>
+<p>最后更新：2026-12-13 20:00（切换记录：<code>/switch-log</code> 只读事件流水落地，按作用域筛选、默认隐藏例行 Flow 发布、20 条/页；真实 255 条事件载入，1440 / 900 / 390 无溢出。另处置 220 软中断风暴：测试 veth 两端同挂 br-lan 形成二层环路，ksoftirqd 两核 80%+，删除 veth 后负载 3.6 → 0.24，服务未重启）</p>
+<p>历史 2026-12-13 19:35（应用接线：分流与出口的灰色占位落地为独立只读页 <code>/wiring</code>，复用真实 <code>app-wirings</code> + <code>scopes</code> + <code>apps</code>，按作用域判定在役；四项统计、接线表与只读技术详情；1440 / 900 / 390 无横向溢出。纯前端热替换，220 未重启）</p>
 <p>历史 2026-12-13 14:04（WAN 入口黑名单运营化：规则表补命中次数 / 最后命中 / 临时封禁到期；eBPF 新增 <code>firewall_blacklist_hits</code>、复用 <code>FirewallAction.mark</code> 存规则槽位；管理面白名单与端口约束按页面边界拆到「设备管理」「NAT 与映射」，不在本页重复）</p>
 <p>历史 2026-12-13 13:22（防火墙：接口防护范围六行 + 全局黑名单规则表；真实 ens18 WAN 链路防火墙未启用、黑名单 0 条；LAN / 成员 / 应用 TUN 不适用，两条 veth 统一标「测试口」；原型 18 条规则 / 246 拒绝 / 布防时间不落）</p>
 <p>历史 2026-12-13 12:48（IPv6：接口运行时地址逐口拉取，补上 store 未就绪时不请求的竞态；真实 ens18 全局 v6、6 接口链路本地、PD 未下发、LAN IPv6 未配置；原型示例 fd00 前缀 / 120s RA / 映射 2 不落）</p>

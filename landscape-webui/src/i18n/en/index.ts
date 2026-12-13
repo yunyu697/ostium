@@ -3,6 +3,7 @@ import routes from "./routes";
 
 import aboutUi from "./about/index";
 import appWiringUi from "./app_wiring/index";
+import switchLogUi from "./switch_log/index";
 import appsUi from "./apps/index";
 import certUi from "./cert/index";
 import certErr from "./cert/error";
@@ -62,6 +63,7 @@ export default {
   routes,
   about: aboutUi,
   app_wiring: appWiringUi,
+  switch_log: switchLogUi,
   apps: appsUi,
   cert: certUi,
   ddns: ddnsUi,

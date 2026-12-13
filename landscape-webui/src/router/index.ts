@@ -8,6 +8,7 @@ import Flow from "@/views/Flow.vue";
 import FlowDetail from "@/views/FlowDetail.vue";
 import EgressScopes from "@/views/status/EgressScopes.vue";
 import Wiring from "@/views/Wiring.vue";
+import SwitchLog from "@/views/SwitchLog.vue";
 import Docker from "@/views/Docker.vue";
 import Apps from "@/views/Apps.vue";
 import AppDetail from "@/views/apps/AppDetail.vue";
@@ -95,6 +96,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/wiring",
     name: "routes.wiring",
     component: Wiring,
+  },
+  {
+    path: "/switch-log",
+    name: "routes.failover-events",
+    component: SwitchLog,
   },
   {
     path: "/docker",
