@@ -2803,6 +2803,16 @@ const ruleCount = computed(() => {
   .app-mode {
     width: 100%;
   }
+  /* 一句说明 + 右侧计数在窄屏会叠字：计数固定在描述第一行右侧，
+     描述折行后正文字被压在计数下面。改成说明在上、计数在下。 */
+  .block-line {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .block-line .block-meta {
+    white-space: normal;
+  }
   /* 配置卡在窄屏把「名称 / 说明」被右侧五个文字按钮挤成一截「m…」；
      改成上下两段，名称拿整行，动作另起一行 */
   .cfg-card {

@@ -658,7 +658,7 @@ statusTimer = setInterval(pollStatus, 5000);
         class="pg-card app-card"
         :bordered="false"
       >
-        <div class="app-pane app-pane--flush">
+        <div class="app-pane">
           <AppDrawer
             inline
             only="rules"
