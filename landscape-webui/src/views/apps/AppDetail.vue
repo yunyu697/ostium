@@ -653,21 +653,17 @@ statusTimer = setInterval(pollStatus, 5000);
         </div>
       </n-card>
 
-      <n-card
-        v-show="tab === 'rules'"
-        class="pg-card app-card"
-        :bordered="false"
-      >
-        <div class="app-pane">
-          <AppDrawer
-            inline
-            only="rules"
-            :show="true"
-            :kind="kind"
-            @saved="refresh"
-          />
-        </div>
-      </n-card>
+      <!-- 规则页不再套外层白卡：分组底板本身已经是容器，
+           再来一层页壳只会多一层边和一圈空内距。 -->
+      <div v-show="tab === 'rules'" class="app-bare">
+        <AppDrawer
+          inline
+          only="rules"
+          :show="true"
+          :kind="kind"
+          @saved="refresh"
+        />
+      </div>
 
       <n-card
         v-show="tab === 'config'"
@@ -1052,6 +1048,11 @@ statusTimer = setInterval(pollStatus, 5000);
 
 .app-card {
   border-radius: var(--hig-r-card);
+}
+
+/* 规则页直接落到页面底色上，只有灰分组底板，不再叠一层卡片。 */
+.app-bare {
+  min-width: 0;
 }
 
 .app-pane {
