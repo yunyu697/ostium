@@ -1,24 +1,52 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { useMediaQuery } from "@vueuse/core";
 import CopyRight from "@/components/CopyRight.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
+import AppMark from "@/components/apps/AppMark.vue";
 import LandscapeMark from "@/components/brand/LandscapeMark.vue";
+import { useAppsCatalog } from "@/stores/apps_catalog";
 import { useCapabilityStore } from "@/stores/capability";
-import { navigation, type NavigationItem } from "@/router/navigation";
+import {
+  APP_ROUTE,
+  navigation,
+  type NavigationItem,
+} from "@/router/navigation";
 
 const props = defineProps<{ mobile: boolean }>();
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const capabilityStore = useCapabilityStore();
+const appsCatalog = useAppsCatalog();
 const open = defineModel<boolean>("open", { default: false });
-// 原型只在 900 以下收成抽屉：900 以上恒为完整 248px 侧栏，没有图标栏中间态。
-// 移动抽屉打开时同样按完整态渲染，关掉就滑出屏幕。
+// 2026-12-14 产品拍板：900–1199 用 96px 图标轨，1200 以上才展开 248px。
+// 移动抽屉始终完整展开，关掉就滑出屏幕。
+const wide = useMediaQuery("(min-width: 1200px)");
+const expanded = computed(() => props.mobile || wide.value);
 
-/** 侧栏结构是静态的七组（对齐原型 NAV）；应用详情从「应用管理」卡片进。 */
-const nav = computed(() => navigation);
+/**
+ * 侧栏结构是静态的七组（对齐原型 NAV）；「应用」组里再拼一份动态子项：
+ * 已启用的应用直接出现在组里（顺序与应用管理页卡片一致），
+ * 详情从「应用管理 → 卡片 → 详情」的三跳压成侧栏一跳。
+ */
+const nav = computed<NavigationItem[]>(() =>
+  navigation.map((group) => {
+    if (group.name !== "routes.group_apps") return group;
+    const apps: NavigationItem[] = appsCatalog.enabledKinds.flatMap((kind) => {
+      const name = APP_ROUTE[kind];
+      return name ? [{ name, appKind: kind as NavigationItem["appKind"] }] : [];
+    });
+    return { ...group, children: [...(group.children ?? []), ...apps] };
+  }),
+);
+
+onMounted(() => {
+  // 失败时 store 留空，组里只剩「应用管理」，不挡其它导航
+  void appsCatalog.LOAD();
+});
 
 function isAvailable(item: NavigationItem): boolean {
   // 占位入口不绑路由，router.resolve 会拿不到 meta，直接放行让它在侧栏可见
@@ -68,6 +96,13 @@ function isOpen(name: string) {
   return !collapsed.value[name];
 }
 function toggleGroup(group: NavigationItem) {
+  // 图标轨没有展开态可读的组内列表：点组头直接进第一项，
+  // 其余子项由 hover / focus 的浮层承接，避免点了只剩一个空壳。
+  if (!expanded.value) {
+    const first = group.children?.find((c) => !c.disabled);
+    if (first) openRoute(first.name);
+    return;
+  }
   collapsed.value = {
     ...collapsed.value,
     [group.name]: !collapsed.value[group.name],
@@ -99,7 +134,8 @@ watch(
     id="primary-navigation"
     tabindex="-1"
     :class="{
-      'is-expanded': true,
+      'is-expanded': expanded,
+      'is-compact': !expanded,
       'is-mobile': mobile,
       'is-open': mobile && open,
     }"
@@ -150,8 +186,19 @@ watch(
           class="rail-item rail-parent rail-head-btn"
           :class="{ 'is-open': isOpen(group.name) }"
           :aria-expanded="isOpen(group.name)"
+          :aria-label="t(group.name)"
+          :title="t(group.name)"
           @click="toggleGroup(group)"
         >
+          <AppIcon
+            v-if="!expanded"
+            :role="
+              group.iconRole ||
+              group.children.find((c) => c.iconRole)?.iconRole ||
+              'dashboard'
+            "
+            :size="16"
+          />
           <span class="rail-caret">
             <AppIcon role="chevron-right" :size="11" />
           </span>
@@ -161,6 +208,8 @@ watch(
           v-else
           class="rail-item rail-parent"
           :class="{ on: isGroupActive(group) }"
+          :aria-label="t(group.name)"
+          :title="t(group.name)"
           @click="handleGroup(group)"
         >
           <AppIcon v-if="group.iconRole" :role="group.iconRole" :size="16" />
@@ -168,7 +217,7 @@ watch(
         </button>
 
         <div
-          v-if="group.children?.length && isOpen(group.name)"
+          v-if="group.children?.length && (isOpen(group.name) || !expanded)"
           class="rail-children"
         >
           <button
@@ -190,7 +239,14 @@ watch(
             "
             @click="!child.disabled && openRoute(child.name)"
           >
-            <AppIcon v-if="child.iconRole" :role="child.iconRole" :size="16" />
+            <span v-if="child.appKind" class="rail-app-mark">
+              <AppMark :kind="child.appKind" />
+            </span>
+            <AppIcon
+              v-else-if="child.iconRole"
+              :role="child.iconRole"
+              :size="16"
+            />
             <span v-else class="rail-child__dot" />
             <span>{{ t(child.name) }}</span>
           </button>

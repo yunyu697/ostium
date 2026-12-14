@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
 import { h, computed } from "vue";
 import { formatSize, formatCount } from "@/lib/util";
 import { useThemeVars, NTooltip, NIcon, NButton } from "naive-ui";
@@ -205,7 +206,7 @@ const handleSort = (sorter: any) => {
     </div>
 
     <n-card size="small" class="pg-card ip-stats-card">
-      <n-data-table
+      <ResponsiveDataTable
         remote
         size="small"
         :columns="columns"

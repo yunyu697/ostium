@@ -4,11 +4,15 @@
 // 都应该看到同一套背景。localStorage 只做首屏缓存——后端万一慢一拍或离线，
 // 登录页也能立刻用上次的配置画出来，不会先闪一下默认样式。
 
+import { BRAND_BACKDROPS, type BrandBackdropId } from "@/lib/brandBackdrops";
+
 export type LoginBgMode =
-  "network" | "constellation" | "aurora" | "grid" | "off";
+  "brand" | "network" | "constellation" | "aurora" | "grid" | "off";
 
 export interface LoginBgConfig {
   mode: LoginBgMode;
+  /** 品牌背景图 id，只在 mode === "brand" 时生效 */
+  image: BrandBackdropId;
   /** 元素数量倍率，0.3 ~ 2 */
   density: number;
   /** 运动速度倍率，0 ~ 2（0 = 静止） */
@@ -26,6 +30,13 @@ export const LOGIN_BG_MODES: {
   hint: string;
   hintKey: string;
 }[] = [
+  {
+    id: "brand",
+    name: "品牌图",
+    nameKey: "common.login_bg_mode.brand",
+    hint: "使用内置品牌背景图，静止不耗电，中央已留空",
+    hintKey: "common.login_bg_hint.brand",
+  },
   {
     id: "network",
     name: "网络",
@@ -65,6 +76,7 @@ export const LOGIN_BG_MODES: {
 
 export const LOGIN_BG_DEFAULT: LoginBgConfig = {
   mode: "network",
+  image: "contour",
   density: 1,
   speed: 1,
   lines: 1,
@@ -81,7 +93,14 @@ export function normalizeLoginBg(raw: unknown): LoginBgConfig {
   const mode = LOGIN_BG_MODES.some((m) => m.id === o.mode)
     ? (o.mode as LoginBgMode)
     : LOGIN_BG_DEFAULT.mode;
-  const num = (k: keyof LoginBgConfig, lo: number, hi: number) => {
+  const image = BRAND_BACKDROPS.some((x) => x.id === o.image)
+    ? (o.image as BrandBackdropId)
+    : LOGIN_BG_DEFAULT.image;
+  const num = (
+    k: "density" | "speed" | "lines" | "glow",
+    lo: number,
+    hi: number,
+  ) => {
     const v = o[k];
     return typeof v === "number" && Number.isFinite(v)
       ? clamp(v, lo, hi)
@@ -89,6 +108,7 @@ export function normalizeLoginBg(raw: unknown): LoginBgConfig {
   };
   return {
     mode,
+    image,
     density: num("density", 0.3, 2),
     speed: num("speed", 0, 2),
     lines: num("lines", 0, 1.6),

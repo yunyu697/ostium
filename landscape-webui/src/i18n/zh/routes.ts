@@ -7,6 +7,7 @@ export default {
   group_resolve: "解析",
   group_domains: "域名与证书",
   group_platform: "数据与平台",
+  group_apps: "应用",
   dashboard: "系统概览",
   "network-status": "网络状态",
   dns: "DNS",

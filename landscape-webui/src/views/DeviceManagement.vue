@@ -318,7 +318,7 @@ async function saveManagementAccess() {
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("device_mgmt.title") }}</div>
+        <h1 class="pg-title">{{ t("device_mgmt.title") }}</h1>
         <div class="pg-lede">{{ t("device_mgmt.lede") }}</div>
       </div>
       <span class="pg-sp" />

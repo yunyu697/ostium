@@ -6,6 +6,7 @@ export default {
   group_resolve: "Resolution",
   group_domains: "Domains & Certs",
   group_platform: "Data & Platform",
+  group_apps: "Apps",
   dashboard: "Dashboard",
   "network-status": "Network Status",
   dns: "DNS",

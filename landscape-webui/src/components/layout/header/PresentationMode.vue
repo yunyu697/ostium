@@ -15,6 +15,7 @@ const { t } = useI18n();
         class="header-action"
         :class="{ 'is-on': frontEndStore.presentation_mode }"
         :aria-label="t('common.privacy_mode')"
+        :title="t('common.privacy_mode')"
         @click="
           frontEndStore.presentation_mode = !frontEndStore.presentation_mode
         "

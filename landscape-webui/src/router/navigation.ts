@@ -1,9 +1,12 @@
 import type { IconRole } from "@/icons/lucide.gen";
+import type { AppKind } from "@/api/apps";
 
 export interface NavigationItem {
   name: string;
   /** 图标角色，取值见 design/icons/ICON-SPEC.md；渲染由 AppIcon 负责 */
   iconRole?: IconRole;
+  /** 已启用应用的快捷入口：用应用自己的标记代替通用图标 */
+  appKind?: AppKind;
   children?: NavigationItem[];
   hideWhenUnavailable?: boolean;
   /** 占位入口：页面还没做，只列在侧栏里，灰色不可点击（不绑路由） */
@@ -92,10 +95,16 @@ export const navigation: NavigationItem[] = [
     ],
   },
   {
-    name: "routes.group_platform",
+    // 应用从「数据与平台」拆成独立组：已启用的应用直接挂在组里做快捷入口，
+    // 不再需要先进应用管理再点卡片，详情路径从三级降到两级。
+    name: "routes.group_apps",
     iconRole: "apps",
+    children: [{ name: "routes.apps-manage", iconRole: "apps" }],
+  },
+  {
+    name: "routes.group_platform",
+    iconRole: "layers",
     children: [
-      { name: "routes.apps", iconRole: "apps" },
       { name: "routes.docker", iconRole: "docker" },
       { name: "routes.gateway", iconRole: "gateway" },
       { name: "routes.geo-ip", iconRole: "layers" },

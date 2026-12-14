@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
 import {
   delete_dns_provider_profile,
   get_dns_provider_profiles,
@@ -523,7 +524,7 @@ onMounted(refresh);
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("dns_provider.provider_profiles") }}</div>
+        <h1 class="pg-title">{{ t("dns_provider.provider_profiles") }}</h1>
         <div class="pg-lede">{{ t("dns_provider.page_lede") }}</div>
       </div>
       <PageFresh hide-action />
@@ -636,7 +637,7 @@ onMounted(refresh);
           <div v-if="load_error" class="list-loading-placeholder">
             <n-empty :description="t('common.load_error')" />
           </div>
-          <n-data-table
+          <ResponsiveDataTable
             v-else-if="!loading || filtered.length > 0"
             :columns="columns"
             :data="filtered"
@@ -652,7 +653,7 @@ onMounted(refresh);
                 :description="t('dns_provider.profile_empty')"
               />
             </template>
-          </n-data-table>
+          </ResponsiveDataTable>
           <div v-else class="list-loading-placeholder" />
         </n-spin>
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
 import {
   get_certs,
   get_cert_tasks,
@@ -499,7 +500,7 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("cert.cert_title") }}</div>
+        <h1 class="pg-title">{{ t("cert.cert_title") }}</h1>
         <div class="pg-lede">{{ t("cert.page_lede") }}</div>
       </div>
       <PageFresh hide-action />
@@ -649,7 +650,7 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
           <div v-if="load_error" class="list-loading-placeholder">
             <n-empty :description="t('common.load_error')" />
           </div>
-          <n-data-table
+          <ResponsiveDataTable
             v-else
             :columns="columns"
             :data="filtered"
@@ -668,7 +669,7 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
                 </template>
               </n-empty>
             </template>
-          </n-data-table>
+          </ResponsiveDataTable>
         </n-spin>
       </div>
     </n-card>

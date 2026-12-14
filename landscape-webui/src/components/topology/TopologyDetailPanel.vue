@@ -2143,7 +2143,7 @@ async function handleDeleteBridge() {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.45;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .topology-detail__controller-box {
@@ -2201,5 +2201,12 @@ async function handleDeleteBridge() {
   height: auto;
   min-height: 22px;
   max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .topology-detail__kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+  }
 }
 </style>

@@ -152,8 +152,10 @@ export default {
     still: "Still",
     lines: "Links",
     glow: "Glow",
+    accent: "Accent",
   },
   login_bg_mode: {
+    brand: "Brand image",
     network: "Network",
     constellation: "Constellation",
     aurora: "Soft glow",
@@ -161,10 +163,17 @@ export default {
     off: "None",
   },
   login_bg_hint: {
+    brand: "Built-in brand artwork, still and low-power, clear in the middle",
     network: "Sparse dots linked to their neighbours, closest to the original",
     constellation: "Smaller and more dots with shorter links, like a night sky",
     aurora: "A few slowly drifting glows, no lines",
     grid: "A very faint dot lattice drifting slowly",
     off: "Solid colour only, nothing is drawn",
+  },
+  login_bg_brand: {
+    contour: "Contour",
+    aurora: "Aurora",
+    rings: "Signal rings",
+    wave: "Mist",
   },
 };

@@ -19,7 +19,7 @@
   --m3-radius-chip: 999px;
   /* Ostium 品牌色（2026-12-12 改为黑白图形 + DashStack 蓝强调）。 */
   --ostium-deep: #202224;
-  --ostium-accent: #4880ff;
+  --ostium-accent: #3568d8;
 }
 
 html[data-theme="light"] {
@@ -345,6 +345,26 @@ html[data-theme="dark"] {
   flex: 0 0 5px;
   border-radius: 50%;
   background: var(--m3-outline-variant);
+}
+/* 已启用应用的快捷入口：16px 单色应用标记，按子项同一套明暗与选中态 */
+.m3-rail .rail-app-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  opacity: 0.7;
+}
+.m3-rail .rail-app-mark .app-mark {
+  width: 16px;
+  height: 16px;
+}
+.m3-rail .rail-child:hover .rail-app-mark {
+  opacity: 0.9;
+}
+.m3-rail .rail-child.on .rail-app-mark {
+  opacity: 1;
+  color: var(--m3-primary);
 }
 .m3-rail .rail-child.on .rail-child__dot {
   background: var(--m3-primary);

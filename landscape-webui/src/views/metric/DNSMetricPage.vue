@@ -81,7 +81,7 @@ onMounted(loadConfig);
   <div class="pg-page dns-metric-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("metric.dns.page_title") }}</div>
+        <h1 class="pg-title">{{ t("metric.dns.page_title") }}</h1>
         <div class="pg-lede">{{ t("metric.dns.page_lede") }}</div>
       </div>
       <PageFresh hide-action />

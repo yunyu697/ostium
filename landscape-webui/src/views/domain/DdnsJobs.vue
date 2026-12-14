@@ -1,4 +1,5 @@
-﻿<script lang="ts" setup>
+<script lang="ts" setup>
+import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
 import { get_current_ip_prefix_info } from "@/api/services/ipv6pd";
 import {
   cancel_ddns_job_sync,
@@ -907,7 +908,7 @@ onMounted(async () => {
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("ddns.ddns_jobs") }}</div>
+        <h1 class="pg-title">{{ t("ddns.ddns_jobs") }}</h1>
         <div class="pg-lede">{{ t("ddns.page_lede") }}</div>
       </div>
       <PageFresh hide-action />
@@ -1010,7 +1011,7 @@ onMounted(async () => {
           <div v-if="load_error" class="list-loading-placeholder">
             <n-empty :description="t('common.load_error')" />
           </div>
-          <n-data-table
+          <ResponsiveDataTable
             v-else-if="!loading || filtered.length > 0"
             :columns="columns"
             :data="filtered"
@@ -1025,7 +1026,7 @@ onMounted(async () => {
                 :description="t('ddns.job_empty')"
               />
             </template>
-          </n-data-table>
+          </ResponsiveDataTable>
           <div v-else class="list-loading-placeholder" />
         </n-spin>
       </div>

@@ -340,7 +340,7 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
     <div class="pg-page flow-page">
       <div class="pg-head">
         <div class="flow-head__text">
-          <div class="pg-title">{{ t("flow.page.title") }}</div>
+          <h1 class="pg-title">{{ t("flow.page.title") }}</h1>
           <div class="pg-lede">{{ t("flow.page.lede") }}</div>
         </div>
         <span class="flow-fresh">
@@ -424,7 +424,7 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
 
       <div class="flow-body">
         <aside class="flow-aside">
-          <DefaultFlowConfigCard @create-flow="openCreate" />
+          <DefaultFlowConfigCard />
         </aside>
 
         <n-card
@@ -459,9 +459,6 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
                 <span class="flow-empty__hint">
                   {{ t("flow.page.empty_hint") }}
                 </span>
-                <n-button size="small" tertiary @click="openCreate">
-                  {{ t("flow.page.new_flow") }}
-                </n-button>
               </template>
             </n-empty>
           </div>

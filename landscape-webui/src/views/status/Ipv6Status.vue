@@ -371,7 +371,7 @@ onUnmounted(() => {
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("ipv6_status.title") }}</div>
+        <h1 class="pg-title">{{ t("ipv6_status.title") }}</h1>
         <div class="pg-lede">{{ t("ipv6_status.lede") }}</div>
       </div>
       <span class="pg-sp" />

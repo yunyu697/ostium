@@ -42,7 +42,7 @@ const show_edit_modal = ref(false);
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("dns.redirect_page_title") }}</div>
+        <h1 class="pg-title">{{ t("dns.redirect_page_title") }}</h1>
         <div class="pg-lede">{{ t("dns.redirect_page_lede") }}</div>
       </div>
       <PageFresh hide-action />

@@ -138,12 +138,12 @@ onMounted(() => {
   <div class="pg-page history-ip-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">
+        <h1 class="pg-title">
           {{ $t(`metric.connect.stats.history_${direction}`) }}
-        </div>
+        </h1>
         <div class="pg-lede">{{ $t("metric.connect.page_lede_history") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh hide-action />
       <span class="pg-sp" />
       <div class="pg-actions">
         <n-button

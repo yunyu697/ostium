@@ -7,7 +7,9 @@
 html[data-skin="hig"] {
   /* 形体取样稿 d 档（docs/design/proposals/ostium-ia.html）：rail 248 / 顶栏 56 / 行 32 */
   --hig-rail-expanded: 248px;
-  --hig-rail-collapsed: 76px;
+  /* 2026-12-14 产品拍板：1024 中间态用 96px 图标轨（设计稿为 76，按用户决定放宽，
+     见 design/DEVIATIONS.md D-2026-12-14-01）。 */
+  --hig-rail-collapsed: 96px;
   --hig-head-h: 56px;
   --hig-row-h: 32px;
   /* 合同 control.height.regular = 32（样稿 .ib 32×32）：图标按钮的命中区与常规控件同档 */
@@ -42,6 +44,61 @@ html[data-skin="hig"] .m3-rail {
 html[data-skin="hig"] .m3-rail.is-expanded {
   width: var(--hig-rail-expanded);
   flex-basis: var(--hig-rail-expanded);
+}
+
+/* 96px 图标轨（900–1199）：
+   - 组头只留图标，点击进组内第一项；
+   - hover / focus 时右侧浮出 220px 子项层，保留全部入口；
+   - rail-scroll 必须放开裁切，否则浮层会被 overflow:hidden 切掉。 */
+html[data-skin="hig"] .m3-rail.is-compact {
+  /* 96px 轨的组子菜单要浮到内容区之上；否则 z-index 低于 workspace 会被盖住。 */
+  position: relative;
+  z-index: 50;
+  overflow: visible;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-scroll {
+  overflow: visible;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-brand,
+html[data-skin="hig"] .m3-rail.is-compact .rail-label,
+html[data-skin="hig"] .m3-rail.is-compact .rail-foot {
+  display: none;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-head {
+  justify-content: center;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-item {
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+/* 组头在 96px 轨里显示组图标，悬停箭头隐藏；组图标取组内首项的 iconRole。 */
+html[data-skin="hig"] .m3-rail.is-compact .rail-parent .rail-caret {
+  display: none;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-group {
+  position: relative;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-children {
+  position: absolute;
+  z-index: 30;
+  left: calc(var(--hig-rail-collapsed) - 2px);
+  top: -4px;
+  display: none;
+  width: 220px;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-card);
+  background: var(--hig-card);
+  box-shadow: 0 12px 32px color-mix(in srgb, #000 16%, transparent);
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-group:hover .rail-children,
+html[data-skin="hig"]
+  .m3-rail.is-compact
+  .rail-group:focus-within
+  .rail-children {
+  display: flex;
 }
 
 html[data-skin="hig"] .m3-rail .rail-head {
@@ -215,6 +272,20 @@ html[data-skin="hig"] .m3-rail .rail-child .app-icon {
   width: 16px;
   height: 16px;
   opacity: 0.7;
+}
+html[data-skin="hig"] .m3-rail .rail-child .rail-app-mark {
+  opacity: 0.7;
+}
+html[data-skin="hig"] .m3-rail .rail-child .rail-app-mark .app-mark {
+  width: 16px;
+  height: 16px;
+}
+html[data-skin="hig"] .m3-rail .rail-child:hover .rail-app-mark {
+  opacity: 0.9;
+}
+html[data-skin="hig"] .m3-rail .rail-child.on .rail-app-mark {
+  opacity: 1;
+  color: var(--hig-accent);
 }
 html[data-skin="hig"] .m3-rail .rail-child:hover .app-icon {
   opacity: 0.9;
@@ -594,6 +665,15 @@ html[data-skin="hig"] .n-date-picker,
 html[data-skin="hig"] .n-input-number .n-input,
 html[data-skin="hig"] .n-input {
   border-radius: var(--hig-r-ctl) !important;
+}
+/* 占位文字也是正文，旧 #c2c2c2 对白底只有 1.78；统一跟 text3 走，
+   浅色 5.16:1 / 暗色 4.90:1，既有层次又能读。 */
+html[data-skin="hig"] .n-input .n-input__placeholder,
+html[data-skin="hig"] .n-base-selection .n-base-selection-placeholder,
+html[data-skin="hig"] input::placeholder,
+html[data-skin="hig"] textarea::placeholder {
+  color: var(--hig-text3) !important;
+  opacity: 1 !important;
 }
 html[data-skin="hig"] .n-input-number .n-input-number-suffix {
   border-radius: 0 var(--hig-r-ctl) var(--hig-r-ctl) 0;
@@ -2096,5 +2176,31 @@ html[data-skin="hig"] .ov-tl-dot.is-coral {
   }
   html[data-skin="hig"] .ov-tl-time {
     width: 64px;
+  }
+}
+
+/* 移动端命中区：审计在 390 抓到 89 个交互元素至少一边 <24，
+   弹层底钮 32、关闭 18×18。按钮统一 44，圆形只图标保持 44×44。 */
+@media (max-width: 900px) {
+  html[data-skin="hig"] .n-button {
+    min-height: 44px;
+  }
+  html[data-skin="hig"] .n-button.n-button--circle {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+  html[data-skin="hig"] .n-dialog .n-dialog__action {
+    gap: 10px;
+    padding-top: 14px;
+  }
+  html[data-skin="hig"] .n-dialog .n-dialog__action .n-button {
+    min-width: 96px;
+    min-height: 44px;
+  }
+  html[data-skin="hig"] .n-modal .n-base-close,
+  html[data-skin="hig"] .n-dialog .n-base-close {
+    width: 44px;
+    height: 44px;
   }
 }

@@ -87,7 +87,7 @@ const stats = computed(() => ({
   <div class="pg-page geo-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("geo.page_title") }}</div>
+        <h1 class="pg-title">{{ t("geo.page_title") }}</h1>
         <div class="pg-lede">{{ t("geo.page_lede") }}</div>
       </div>
       <PageFresh />

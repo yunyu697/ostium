@@ -324,7 +324,7 @@ onMounted(() => {
   <div class="pg-page mem-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("self_monitor.mem.title") }}</div>
+        <h1 class="pg-title">{{ t("self_monitor.mem.title") }}</h1>
         <div class="pg-lede">{{ t("self_monitor.mem.page_lede") }}</div>
       </div>
       <PageFresh />

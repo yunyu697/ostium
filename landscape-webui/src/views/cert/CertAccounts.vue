@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
 import {
   deactivate_cert_account_api,
   delete_cert_account,
@@ -359,7 +360,7 @@ onMounted(async () => {
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("cert.account_title") }}</div>
+        <h1 class="pg-title">{{ t("cert.account_title") }}</h1>
         <div class="pg-lede">{{ t("cert.account_page_lede") }}</div>
       </div>
       <PageFresh hide-action />
@@ -452,7 +453,7 @@ onMounted(async () => {
           <div v-if="load_error && !loading" class="list-loading-placeholder">
             <n-empty :description="t('common.load_error')" />
           </div>
-          <n-data-table
+          <ResponsiveDataTable
             v-else-if="!loading || items.length > 0"
             :columns="columns"
             :data="items"
@@ -474,7 +475,7 @@ onMounted(async () => {
                 </template>
               </n-empty>
             </template>
-          </n-data-table>
+          </ResponsiveDataTable>
           <div v-else class="list-loading-placeholder" />
         </n-spin>
       </div>

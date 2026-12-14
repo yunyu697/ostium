@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { do_login } from "@/api/auth";
 import type { LoginInfo } from "@landscape-router/types/api/schemas";
 import { useRouter } from "vue-router";
@@ -11,6 +18,9 @@ import { LANDSCAPE_TOKEN_KEY } from "@/lib/common";
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useI18n } from "vue-i18n";
 import { api_error_text } from "@/lib/error_text";
+import { useLoginBgStore } from "@/stores/login_bg";
+import { brandBackdrop } from "@/lib/brandBackdrops";
+import { drawLoginBackdrop, stopLoginBackdrop } from "@/lib/loginBackdrop";
 
 const { t } = useI18n();
 const login_info = ref<LoginInfo>({ username: "", password: "" });
@@ -30,6 +40,44 @@ const code = ref("");
 const pending = ref(false);
 const showPassword = ref(false);
 const showLostHelp = ref(false);
+
+// ---- 登录背景：动态样式走 canvas，品牌图走位图 ---------------------------
+const loginBg = useLoginBgStore();
+const bgCfg = computed(() => loginBg.cfg);
+const bgCanvas = ref<HTMLCanvasElement | null>(null);
+const brandBg = computed(() => brandBackdrop(bgCfg.value.image));
+const useBrandBg = computed(() => bgCfg.value.mode === "brand");
+const useCanvas = computed(
+  () => bgCfg.value.mode !== "brand" && bgCfg.value.mode !== "off",
+);
+
+function paintBackdrop() {
+  if (!useCanvas.value || !bgCanvas.value) return;
+  drawLoginBackdrop(bgCanvas.value, bgCfg.value);
+}
+
+onMounted(async () => {
+  await loginBg.load();
+  await nextTick();
+  paintBackdrop();
+});
+
+watch(
+  () => [
+    bgCfg.value.mode,
+    bgCfg.value.density,
+    bgCfg.value.speed,
+    bgCfg.value.lines,
+    bgCfg.value.glow,
+    bgCfg.value.image,
+  ],
+  async () => {
+    await nextTick();
+    paintBackdrop();
+  },
+);
+
+onBeforeUnmount(() => stopLoginBackdrop());
 
 const router = useRouter();
 const frontEndStore = useFrontEndStore();
@@ -129,7 +177,25 @@ function back_to_password() {
 </script>
 
 <template>
-  <div class="login-page">
+  <div
+    class="login-page"
+    :class="{ 'login-page--brand-dark': useBrandBg && brandBg.tone === 'dark' }"
+  >
+    <div
+      v-if="bgCfg.mode !== 'off'"
+      class="login-bg"
+      :class="{ 'login-bg--brand': useBrandBg }"
+      aria-hidden="true"
+    >
+      <canvas v-if="useCanvas" ref="bgCanvas" class="login-bg__canvas" />
+      <img
+        v-else-if="useBrandBg"
+        class="login-bg__img"
+        :src="brandBg.src"
+        alt=""
+      />
+    </div>
+
     <div class="login-shell">
       <div class="a-brand" aria-label="Ostium">
         <div class="a-brandmark"><LandscapeMark /></div>
@@ -323,7 +389,55 @@ function back_to_password() {
   color: var(--hig-text);
 }
 
+/* 背景层固定在视口上，页面滚动时图不跟着卡片走。 */
+.login-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.login-bg__canvas,
+.login-bg__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 品牌图叠一层画布色：浅色主题把深图压成雾面，暗色主题把图压暗，
+   保证居中的登录卡与品牌字在两套主题下都够对比。 */
+.login-bg--brand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--hig-canvas) 58%, transparent);
+}
+/* 深色品牌图在浅色主题下保留更多原图，品牌字反过来用白字，
+   比把深图洗成灰色更干净，也不会让白卡失焦。 */
+.login-page--brand-dark .login-bg--brand::after {
+  background: color-mix(in srgb, var(--hig-canvas) 30%, transparent);
+}
+.login-page--brand-dark .a-brand,
+.login-page--brand-dark .a-wordmark,
+.login-page--brand-dark .a-kicker,
+.login-page--brand-dark .login-foot {
+  color: #f4f7fb;
+}
+.login-page--brand-dark .a-brandmark {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+}
+:global(html[data-theme="dark"])
+  .login-page--brand-dark
+  .login-bg--brand::after {
+  background: color-mix(in srgb, var(--hig-canvas) 56%, transparent);
+}
+.login-bg--brand .login-bg__img {
+  transform: scale(1.02);
+}
+
 .login-shell {
+  position: relative;
+  z-index: 1;
   box-sizing: border-box;
   min-height: 100vh;
   padding: 28px 20px 24px;

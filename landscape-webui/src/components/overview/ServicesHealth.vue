@@ -137,6 +137,94 @@ const visibleRows = computed(() =>
           </tr>
         </tbody>
       </table>
+      <!-- 390 下五列表格会把地址压成 198.19.0.；改成卡片，地址整行可换行。 -->
+      <div class="ov-svc-cards">
+        <router-link
+          v-for="row in visibleRows"
+          :key="row.key"
+          class="ov-svc-card"
+          :to="row.to"
+        >
+          <span class="ov-svc-card__top">
+            <span class="ov-svc-name">
+              <span class="ov-dot" :class="`is-${row.tone}`"></span>
+              {{ row.name }}
+            </span>
+            <span class="ov-chip" :data-tone="row.tone">{{ row.status }}</span>
+          </span>
+          <span class="ov-svc-card__meta">
+            <span class="mono">{{ row.iface }}</span>
+            <span class="mono">{{ row.address }}</span>
+          </span>
+          <span class="ov-link">{{ t("sysinfo.overview.detail") }}</span>
+        </router-link>
+        <div v-if="!rows.length" class="ov-empty">
+          {{ t("sysinfo.overview.no_wiring") }}
+        </div>
+        <div v-else-if="!visibleRows.length" class="ov-empty">
+          <span class="ov-dot is-mint"></span>
+          {{ t("sysinfo.overview.all_healthy", { n: rows.length }) }}
+        </div>
+        <button
+          v-if="okRows.length"
+          type="button"
+          class="ov-link ov-svc-toggle"
+          :aria-expanded="expanded"
+          @click="expanded = !expanded"
+        >
+          {{
+            expanded
+              ? t("sysinfo.overview.hide_normal")
+              : t("sysinfo.overview.show_normal", { n: okRows.length })
+          }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.ov-svc-cards {
+  display: none;
+}
+.ov-svc-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--hig-separator);
+  border-radius: 10px;
+  background: var(--hig-surface);
+  color: var(--hig-text2);
+  text-decoration: none;
+}
+.ov-svc-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ov-svc-card__meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--hig-text2);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.ov-svc-card .ov-link {
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .ov-svc-scroll {
+    display: none;
+  }
+  .ov-svc-cards {
+    display: grid;
+    gap: 8px;
+  }
+}
+</style>

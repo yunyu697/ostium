@@ -7,12 +7,33 @@ import {
   update_ui_config,
 } from "@/api/sys/config";
 import i18n from "@/i18n";
+import type { AccentId } from "@/theme/hig";
 
 export type HigThemeMode = "light" | "dark" | "system";
+export type { AccentId } from "@/theme/hig";
 
 /** 只存明暗；M3 时代的 scheme 字段读出来直接丢弃（M3 皮肤已下线） */
 const THEME_PREF_KEY = "landscape.theme";
+const ACCENT_PREF_KEY = "landscape.accent";
 const LEGACY_M3_PREF_KEY = "landscape.m3.theme";
+
+function readAccent(): AccentId {
+  try {
+    const raw = localStorage.getItem(ACCENT_PREF_KEY);
+    if (
+      raw === "blue" ||
+      raw === "teal" ||
+      raw === "green" ||
+      raw === "amber" ||
+      raw === "rose"
+    ) {
+      return raw;
+    }
+  } catch {
+    /* storage may be unavailable */
+  }
+  return "blue";
+}
 
 function readThemeMode(): HigThemeMode {
   try {
@@ -40,6 +61,7 @@ export const usePreferenceStore = defineStore("preference", () => {
   const theme = ref<string | undefined>(undefined);
   const expectedHash = ref<string>("");
   const themeMode = ref<HigThemeMode>(readThemeMode());
+  const accentId = ref<AccentId>(readAccent());
 
   async function loadPreference() {
     try {
@@ -115,12 +137,23 @@ export const usePreferenceStore = defineStore("preference", () => {
 
   watch(themeMode, saveThemePref);
 
+  function setAccentId(id: AccentId) {
+    accentId.value = id;
+    try {
+      localStorage.setItem(ACCENT_PREF_KEY, id);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+
   return {
     language,
     timezone,
     theme,
     themeMode,
+    accentId,
     setThemeMode,
+    setAccentId,
     expectedHash,
     loadPreference,
     loadPreferenceForEdit,

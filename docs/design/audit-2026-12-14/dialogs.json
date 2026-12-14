@@ -1,0 +1,1162 @@
+[
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 12,
+        "y": 45,
+        "w": 366,
+        "h": 754,
+        "text": "规则编辑启用禁用启用禁用名称请输入允许协议 全选 TCP UDP来源 CIDR "
+      }
+    ],
+    "rects": [
+      {
+        "w": 366,
+        "h": 754
+      }
+    ],
+    "fields": 11,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "+ 添加端口对",
+        "w": 332,
+        "h": 28
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/firewall-nat/nat/v4",
+    "slug": "nat-create",
+    "width": 390,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-390-nat-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 420,
+        "y": 80,
+        "w": 600,
+        "h": 739,
+        "text": "规则编辑启用禁用启用禁用名称请输入允许协议 全选 TCP UDP来源 CIDR "
+      }
+    ],
+    "rects": [
+      {
+        "w": 600,
+        "h": 739
+      }
+    ],
+    "fields": 11,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "+ 添加端口对",
+        "w": 566,
+        "h": 28
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/firewall-nat/nat/v4",
+    "slug": "nat-create",
+    "width": 1440,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-1440-nat-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 12,
+        "y": 198,
+        "w": 366,
+        "h": 448,
+        "text": "分流规则编辑启用禁用启用禁用流 ID 标识显示名称可选，便于辨识；留空时显示备注"
+      }
+    ],
+    "rects": [
+      {
+        "w": 366,
+        "h": 448
+      }
+    ],
+    "fields": 3,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "增加一条入口匹配规则",
+        "w": 332,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "增加一条出口规则",
+        "w": 332,
+        "h": 32
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/flow",
+    "slug": "flow-create",
+    "width": 390,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-390-flow-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 420,
+        "y": 226,
+        "w": 600,
+        "h": 448,
+        "text": "分流规则编辑启用禁用启用禁用流 ID 标识显示名称可选，便于辨识；留空时显示备注"
+      }
+    ],
+    "rects": [
+      {
+        "w": 600,
+        "h": 448
+      }
+    ],
+    "fields": 3,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "增加一条入口匹配规则",
+        "w": 566,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "增加一条出口规则",
+        "w": 566,
+        "h": 32
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/flow",
+    "slug": "flow-create",
+    "width": 1440,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-1440-flow-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 12,
+        "y": 210,
+        "w": 366,
+        "h": 424,
+        "text": "防火墙黑名单编辑启用禁用启用禁用名称请输入备注请输入临时封禁到（留空为永久）请输"
+      }
+    ],
+    "rects": [
+      {
+        "w": 366,
+        "h": 424
+      }
+    ],
+    "fields": 3,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "增加一条来源",
+        "w": 332,
+        "h": 32
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/firewall-nat/firewall",
+    "slug": "fw-create",
+    "width": 390,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-390-fw-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 370,
+        "y": 238,
+        "w": 700,
+        "h": 424,
+        "text": "防火墙黑名单编辑启用禁用启用禁用名称请输入备注请输入临时封禁到（留空为永久）请输"
+      }
+    ],
+    "rects": [
+      {
+        "w": 700,
+        "h": 424
+      }
+    ],
+    "fields": 3,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "增加一条来源",
+        "w": 666,
+        "h": 32
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/firewall-nat/firewall",
+    "slug": "fw-create",
+    "width": 1440,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-1440-fw-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card custom-card n-modal",
+        "x": 12,
+        "y": 59,
+        "w": 366,
+        "h": 726,
+        "text": "证书类型ACME名称 *请输入用于 API启用禁用启用禁用用于网关启用禁用启用禁"
+      }
+    ],
+    "rects": [
+      {
+        "w": 366,
+        "h": 726
+      }
+    ],
+    "fields": 12,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "添加",
+        "w": 214,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/domains/certs",
+    "slug": "cert-create",
+    "width": 390,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-390-cert-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card custom-card n-modal",
+        "x": 420,
+        "y": 87,
+        "w": 600,
+        "h": 726,
+        "text": "证书类型ACME名称 *请输入用于 API启用禁用启用禁用用于网关启用禁用启用禁"
+      }
+    ],
+    "rects": [
+      {
+        "w": 600,
+        "h": 726
+      }
+    ],
+    "fields": 12,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "添加",
+        "w": 448,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/domains/certs",
+    "slug": "cert-create",
+    "width": 1440,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-1440-cert-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 12,
+        "y": 44,
+        "w": 366,
+        "h": 755,
+        "text": "DDNS启用禁用启用禁用任务名称 *请输入顶级域名 *example.com子记"
+      }
+    ],
+    "rects": [
+      {
+        "w": 366,
+        "h": 755
+      }
+    ],
+    "fields": 13,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/domains/ddns",
+    "slug": "ddns-create",
+    "width": 390,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-390-ddns-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card n-modal config-modal-card",
+        "x": 380,
+        "y": 131,
+        "w": 680,
+        "h": 638,
+        "text": "DDNS启用禁用启用禁用任务名称 *请输入顶级域名 *example.com子记"
+      }
+    ],
+    "rects": [
+      {
+        "w": 680,
+        "h": 638
+      }
+    ],
+    "fields": 13,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/domains/ddns",
+    "slug": "ddns-create",
+    "width": 1440,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-1440-ddns-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card custom-card n-modal",
+        "x": 12,
+        "y": 79,
+        "w": 366,
+        "h": 687,
+        "text": "DNS 上游配置复制粘贴名称请输入过滤非法结果 过滤不过滤过滤不过滤启用连接池 "
+      }
+    ],
+    "rects": [
+      {
+        "w": 366,
+        "h": 687
+      }
+    ],
+    "fields": 7,
+    "btns": [
+      {
+        "text": "复制",
+        "w": 34,
+        "h": 20
+      },
+      {
+        "text": "粘贴",
+        "w": 34,
+        "h": 20
+      },
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "添加",
+        "w": 324,
+        "h": 32
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/dns/upstream",
+    "slug": "dns-create",
+    "width": 390,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-390-dns-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-card custom-card n-modal",
+        "x": 410,
+        "y": 160,
+        "w": 620,
+        "h": 580,
+        "text": "DNS 上游配置复制粘贴名称请输入过滤非法结果 过滤不过滤过滤不过滤启用连接池 "
+      }
+    ],
+    "rects": [
+      {
+        "w": 620,
+        "h": 580
+      }
+    ],
+    "fields": 7,
+    "btns": [
+      {
+        "text": "复制",
+        "w": 34,
+        "h": 20
+      },
+      {
+        "text": "粘贴",
+        "w": 34,
+        "h": 20
+      },
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "UDP",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoH",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "DoT",
+        "w": 41,
+        "h": 28
+      },
+      {
+        "text": "DoQ",
+        "w": 45,
+        "h": 28
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "",
+        "w": 24,
+        "h": 18
+      },
+      {
+        "text": "添加",
+        "w": 578,
+        "h": 32
+      },
+      {
+        "text": "取消",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "text": "保存",
+        "w": 54,
+        "h": 32
+      }
+    ],
+    "route": "/dns/upstream",
+    "slug": "dns-create",
+    "width": 1440,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-1440-dns-create.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-drawer n-drawer--right-placement n-drawer--nativ",
+        "x": 39,
+        "y": 0,
+        "w": 351,
+        "h": 844,
+        "text": "Docker 镜像列表请输入拉取镜像历史任务"
+      }
+    ],
+    "rects": [
+      {
+        "w": 351,
+        "h": 844
+      }
+    ],
+    "fields": 1,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "拉取镜像",
+        "w": 80,
+        "h": 32
+      },
+      {
+        "text": "历史任务",
+        "w": 80,
+        "h": 32
+      }
+    ],
+    "route": "/docker",
+    "slug": "docker-image",
+    "width": 390,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-390-docker-image.png"
+  },
+  {
+    "layers": [
+      {
+        "cls": "n-drawer n-drawer--right-placement n-drawer--nativ",
+        "x": 940,
+        "y": 0,
+        "w": 500,
+        "h": 900,
+        "text": "Docker 镜像列表请输入拉取镜像历史任务"
+      }
+    ],
+    "rects": [
+      {
+        "w": 500,
+        "h": 900
+      }
+    ],
+    "fields": 1,
+    "btns": [
+      {
+        "text": "",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "text": "拉取镜像",
+        "w": 80,
+        "h": 32
+      },
+      {
+        "text": "历史任务",
+        "w": 80,
+        "h": 32
+      }
+    ],
+    "route": "/docker",
+    "slug": "docker-image",
+    "width": 1440,
+    "clicked": true,
+    "note": "",
+    "apiReqs": [
+      "GET /api/v1/system/config/ui",
+      "GET /api/v1/system/info/capabilities",
+      "GET /api/v1/devices/all",
+      "GET /api/v1/apps",
+      "GET /api/v1/system/info/interval",
+      "GET /api/v1/system/info/metrics/history"
+    ],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dialog-1440-docker-image.png"
+  }
+]

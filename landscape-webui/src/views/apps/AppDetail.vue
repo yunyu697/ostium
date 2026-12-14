@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import PageFresh from "@/components/layout/PageFresh.vue";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from "vue";
+import PageTabs from "@/components/layout/PageTabs.vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDialog, useMessage } from "naive-ui";
 import { useRoute, useRouter } from "vue-router";
@@ -75,32 +69,32 @@ const tabOff = (id: TabId) => id === "insight" && !running.value;
 
 const tab = ref<TabId>((route.query.tab as TabId) || "settings");
 
-function scrollToSec(id: TabId) {
-  const el = document.getElementById(`sec-${id}`);
-  if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
-}
-
 watch(
   () => route.query.tab,
   (v) => {
     if (typeof v === "string" && (TABS as readonly string[]).includes(v)) {
       tab.value = v as TabId;
-      scrollToSec(v as TabId);
     }
   },
 );
 
-/** 分区导航只做定位，不再切页签：全部分区同屏，便于一眼扫完。 */
+/** 页内分区只切页签，一次只渲染一个分区，页面不再是一条长列表。 */
 function pick(id: TabId) {
   if (tabOff(id)) return;
   tab.value = id;
-  scrollToSec(id);
   router.replace({ query: { ...route.query, tab: id } });
 }
 
-// 深链 `?tab=xxx` 进来时首帧还没布局，等挂载后再滚到对应分区。
+function pickTab(id: string) {
+  pick(id as TabId);
+}
+
 onMounted(() => {
-  if (route.query.tab) nextTick(() => scrollToSec(tab.value));
+  // 深链 ?tab=xxx 直接落在对应分区，不再需要等布局后滚动
+  const q = route.query.tab;
+  if (typeof q === "string" && (TABS as readonly string[]).includes(q)) {
+    tab.value = q as TabId;
+  }
 });
 
 // 页头副标题：状态 · 版本 · 监听
@@ -631,103 +625,93 @@ statusTimer = setInterval(pollStatus, 5000);
       </div>
     </div>
 
-    <!-- 分栏：左边分区导航（sticky 在列内），右边把五个分区上下排开。
-         原来的顶部横排胶囊 + 一条 3800px 的长列表，一屏只能看一段；
-         改成两栏后导航常驻、宽度也不再被长表格顶满。 -->
-    <div class="pg-split app-split">
-      <aside class="pg-nav" :aria-label="t('apps.sec_nav')">
-        <button
-          v-for="item in tabs"
-          :key="item.id"
-          class="pg-nav__item"
-          :class="{ 'is-on': tab === item.id }"
-          type="button"
-          :disabled="tabOff(item.id)"
-          @click="pick(item.id)"
-        >
-          <span class="pg-nav__t">{{ item.label }}</span>
-        </button>
-      </aside>
+    <!-- 页内分区：顶部胶囊切页签，一次只显示一个分区。
+         之前左栏导航 + 五个分区上下排开，光「设置」就 875 高，整页 3400 多。 -->
+    <div class="app-tabs">
+      <PageTabs
+        :items="tabs.map((x) => ({ ...x, disabled: tabOff(x.id as TabId) }))"
+        :model-value="tab"
+        @update:model-value="pickTab"
+      />
+    </div>
 
-      <div class="app-split__main">
-        <section id="sec-settings" class="app-sec">
-          <n-card class="app-card" :bordered="false">
-            <template #header>
-              <span class="app-card__t">{{ t("apps.sec_settings") }}</span>
-            </template>
-            <AppDrawer
-              inline
-              only="settings"
-              :show="true"
-              :kind="kind"
-              @saved="refresh"
-            />
-          </n-card>
-        </section>
+    <div class="app-body">
+      <n-card
+        v-show="tab === 'settings'"
+        class="pg-card app-card"
+        :bordered="false"
+      >
+        <div class="app-pane">
+          <AppDrawer
+            inline
+            only="settings"
+            :show="true"
+            :kind="kind"
+            @saved="refresh"
+          />
+        </div>
+      </n-card>
 
-        <section id="sec-rules" class="app-sec">
-          <n-card class="app-card" :bordered="false">
-            <template #header>
-              <span class="app-card__t">{{ t("apps.sec_rules") }}</span>
-            </template>
-            <AppDrawer
-              inline
-              only="rules"
-              :show="true"
-              :kind="kind"
-              @saved="refresh"
-            />
-          </n-card>
-        </section>
+      <n-card
+        v-show="tab === 'rules'"
+        class="pg-card app-card"
+        :bordered="false"
+      >
+        <div class="app-pane app-pane--flush">
+          <AppDrawer
+            inline
+            only="rules"
+            :show="true"
+            :kind="kind"
+            @saved="refresh"
+          />
+        </div>
+      </n-card>
 
-        <section id="sec-config" class="app-sec">
-          <n-card class="app-card" :bordered="false">
-            <template #header>
-              <span class="app-card__t">{{ t("apps.sec_config") }}</span>
-            </template>
-            <AppDrawer
-              inline
-              only="config"
-              :show="true"
-              :kind="kind"
-              @saved="refresh"
-            />
-          </n-card>
-        </section>
+      <n-card
+        v-show="tab === 'config'"
+        class="pg-card app-card"
+        :bordered="false"
+      >
+        <div class="app-pane">
+          <AppDrawer
+            inline
+            only="config"
+            :show="true"
+            :kind="kind"
+            @saved="refresh"
+          />
+        </div>
+      </n-card>
 
-        <section id="sec-insight" class="app-sec">
-          <n-card class="app-card" :bordered="false">
-            <template #header>
-              <span class="app-card__t">{{ t("apps.sec_insight") }}</span>
-            </template>
-            <MihomoInsight v-if="caps.insight && running" :kind="kind" />
-            <p v-else-if="!caps.insight" class="panel-empty">
-              {{ t("apps.sec_insight_na") }}
-            </p>
-            <p v-else class="panel-empty">{{ t("apps.sec_insight_off") }}</p>
-          </n-card>
-        </section>
+      <n-card
+        v-show="tab === 'insight'"
+        class="pg-card app-card"
+        :bordered="false"
+      >
+        <div class="app-pane">
+          <MihomoInsight v-if="caps.insight && running" :kind="kind" />
+          <p v-else-if="!caps.insight" class="panel-empty">
+            {{ t("apps.sec_insight_na") }}
+          </p>
+          <p v-else class="panel-empty">{{ t("apps.sec_insight_off") }}</p>
+        </div>
+      </n-card>
 
-        <section id="sec-log" class="app-sec">
-          <n-card class="app-card" :bordered="false">
-            <template #header>
-              <span class="app-card__t">{{ t("apps.sec_log") }}</span>
-            </template>
-            <template #header-extra>
-              <div class="log-tools">
-                <n-checkbox v-model:checked="follow">{{
-                  t("apps.log_follow")
-                }}</n-checkbox>
-                <n-button size="tiny" quaternary @click="logText = ''">{{
-                  t("apps.log_clear")
-                }}</n-button>
-              </div>
-            </template>
-            <pre v-if="logText.trim()" class="log-box">{{ logText }}</pre>
-            <p v-else class="panel-empty">{{ t("apps.log_empty") }}</p>
-          </n-card>
-        </section>
-      </div>
+      <n-card v-show="tab === 'log'" class="pg-card app-card" :bordered="false">
+        <div class="app-pane">
+          <div class="log-tools">
+            <n-checkbox v-model:checked="follow">{{
+              t("apps.log_follow")
+            }}</n-checkbox>
+            <n-button size="tiny" quaternary @click="logText = ''">{{
+              t("apps.log_clear")
+            }}</n-button>
+          </div>
+          <pre v-if="logText.trim()" class="log-box">{{ logText }}</pre>
+          <p v-else class="panel-empty">{{ t("apps.log_empty") }}</p>
+        </div>
+      </n-card>
     </div>
 
     <!-- 内核版本：查上游 → 选通道 → 下载校验 → 换内核 -->
@@ -1048,30 +1032,33 @@ statusTimer = setInterval(pollStatus, 5000);
 
 <style scoped>
 /* 页壳（.pg-page/.pg-head/.pg-title/.pg-lede/.pg-stats/.pg-stat）由 hig.css 统一给，
-   这里只管分区块：导航条 + 分区卡片。 */
+   这里只管页内分区：顶部胶囊 + 单张分区卡。 */
 .app-page {
   min-height: 0;
   overflow-y: auto;
 }
 
-/* 分栏：左栏复用全站 .pg-split/.pg-nav（200px + 10 圆角 + 选中铺 tint），
- * 右栏把五个分区顺序排开；导航 sticky 在自分栏内，滚动时一直可见。 */
-.app-split {
+.app-tabs {
   margin-top: 16px;
 }
-.app-split .pg-nav {
-  position: sticky;
-  top: 8px;
-}
-.app-split__main {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+
+/* 一次只显示一个分区；卡片沿用全站 .pg-card 的边与圆角，
+   内容自己给内距，避免默认 n-card 24 的外壳。 */
+.app-body {
+  margin-top: 12px;
   min-width: 0;
 }
 
-.app-sec {
-  scroll-margin-top: 16px;
+.app-card {
+  border-radius: var(--hig-r-card);
+}
+
+.app-pane {
+  padding: 20px 24px 22px;
+}
+
+.app-pane--flush {
+  padding: 0;
 }
 /* 标题行里的状态胶囊：合同 chip = 22 高 / 999 圆角 / 11 字 14 行 */
 .app-title-row {
@@ -1324,16 +1311,9 @@ statusTimer = setInterval(pollStatus, 5000);
   white-space: pre-wrap;
   word-break: break-all;
 }
-@media (max-width: 1100px) {
-  /* 窄屏回单栏：导航变回一条可横滑的胶囊行，避免 200px 左栏把内容挤到 500 以下 */
-  .app-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .app-split .pg-nav {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 4px;
+@media (max-width: 720px) {
+  .app-pane {
+    padding: 16px;
   }
 }
 </style>

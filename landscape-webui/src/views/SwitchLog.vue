@@ -259,7 +259,7 @@ const detailJson = computed(() =>
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("switch_log.title") }}</div>
+        <h1 class="pg-title">{{ t("switch_log.title") }}</h1>
         <div class="pg-sub">{{ t("switch_log.subtitle") }}</div>
       </div>
       <div class="pg-head-actions">

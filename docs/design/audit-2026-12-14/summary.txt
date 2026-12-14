@@ -1,0 +1,8186 @@
+=== SUMMARY BY VIEWPORT ===
+{
+ "1280x800": {
+  "pages": 37,
+  "overflowX": 0,
+  "clipped": 5,
+  "xscroll": 3,
+  "tableCut": 2,
+  "tiny24": 90,
+  "tiny44": 313,
+  "mute": 38,
+  "covered": 0,
+  "smallText": 106,
+  "errors": 0,
+  "failed": 0,
+  "bootSlow": 0,
+  "h1bad": 34,
+  "totalMs": 82341
+ },
+ "1024x768": {
+  "pages": 37,
+  "overflowX": 0,
+  "clipped": 13,
+  "xscroll": 10,
+  "tableCut": 6,
+  "tiny24": 89,
+  "tiny44": 295,
+  "mute": 38,
+  "covered": 0,
+  "smallText": 103,
+  "errors": 0,
+  "failed": 0,
+  "bootSlow": 0,
+  "h1bad": 34,
+  "totalMs": 82497
+ },
+ "1440x900": {
+  "pages": 37,
+  "overflowX": 0,
+  "clipped": 5,
+  "xscroll": 1,
+  "tableCut": 0,
+  "tiny24": 104,
+  "tiny44": 330,
+  "mute": 38,
+  "covered": 0,
+  "smallText": 113,
+  "errors": 0,
+  "failed": 0,
+  "bootSlow": 0,
+  "h1bad": 34,
+  "totalMs": 82558
+ },
+ "768x900": {
+  "pages": 37,
+  "overflowX": 0,
+  "clipped": 10,
+  "xscroll": 9,
+  "tableCut": 6,
+  "tiny24": 88,
+  "tiny44": 289,
+  "mute": 33,
+  "covered": 0,
+  "smallText": 66,
+  "errors": 0,
+  "failed": 0,
+  "bootSlow": 0,
+  "h1bad": 34,
+  "totalMs": 83038
+ },
+ "390x844": {
+  "pages": 37,
+  "overflowX": 0,
+  "clipped": 13,
+  "xscroll": 12,
+  "tableCut": 8,
+  "tiny24": 88,
+  "tiny44": 287,
+  "mute": 33,
+  "covered": 0,
+  "smallText": 68,
+  "errors": 0,
+  "failed": 0,
+  "bootSlow": 0,
+  "h1bad": 34,
+  "totalMs": 83158
+ },
+ "360x740": {
+  "pages": 37,
+  "overflowX": 0,
+  "clipped": 14,
+  "xscroll": 12,
+  "tableCut": 8,
+  "tiny24": 88,
+  "tiny44": 283,
+  "mute": 33,
+  "covered": 0,
+  "smallText": 68,
+  "errors": 0,
+  "failed": 0,
+  "bootSlow": 0,
+  "h1bad": 34,
+  "totalMs": 82377
+ }
+}
+
+=== PAGE TABLE (390 / 1440) ===
+
+-- 1440x900 --
+switch-log | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=21 | tiny44=4 | mute=0 | cover=0 | small=2 | main=1152 | boot=2218 | err=0 | fail=0 | h1=0 | mainH=1539/844 | rail=248
+topology | ox=0 | clip=0 | xs=1 | tcut=0 | tiny24=20 | tiny44=7 | mute=0 | cover=0 | small=10 | main=1152 | boot=2231 | err=0 | fail=0 | h1=0 | mainH=1611/844 | rail=248
+nat-v4 | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=6 | tiny44=5 | mute=0 | cover=0 | small=2 | main=1152 | boot=2223 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+net-settings | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=7 | tiny44=8 | mute=9 | cover=0 | small=11 | main=1152 | boot=2244 | err=0 | fail=0 | h1=0 | mainH=1475/844 | rail=248
+config | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=6 | tiny44=23 | mute=5 | cover=0 | small=2 | main=1152 | boot=2506 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+lan-devices | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=2 | mute=0 | cover=0 | small=2 | main=1152 | boot=2253 | err=0 | fail=0 | h1=0 | mainH=915/844 | rail=248
+routes | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=2 | main=1152 | boot=2260 | err=0 | fail=0 | h1=0 | mainH=1269/844 | rail=248
+ipv6-pd | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=2 | main=1152 | boot=2238 | err=0 | fail=0 | h1=0 | mainH=1180/844 | rail=248
+firewall | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=3 | mute=0 | cover=0 | small=2 | main=1152 | boot=2238 | err=0 | fail=0 | h1=0 | mainH=1056/844 | rail=248
+dashboard | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=3 | tiny44=1 | mute=0 | cover=0 | small=9 | main=1152 | boot=2464 | err=0 | fail=0 | h1=0 | mainH=1605/844 | rail=248
+nat-v6 | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=2 | tiny44=5 | mute=0 | cover=0 | small=2 | main=1152 | boot=2293 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+conn-dst | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=3 | tiny44=12 | mute=2 | cover=0 | small=6 | main=1152 | boot=2236 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+conn-history | ox=0 | clip=2 | xs=0 | tcut=0 | tiny24=1 | tiny44=67 | mute=5 | cover=0 | small=2 | main=1152 | boot=2123 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+wiring | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=2 | main=1152 | boot=2206 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+geo-ip | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=2 | main=1152 | boot=2267 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+geo-domain | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=2 | main=1152 | boot=2233 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+certs | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=3 | mute=1 | cover=0 | small=2 | main=1152 | boot=2196 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+conn-live | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=1 | tiny44=62 | mute=5 | cover=0 | small=2 | main=1152 | boot=2355 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+docker | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=2 | main=1152 | boot=2204 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+app-mihomo | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=14 | mute=2 | cover=0 | small=2 | main=1152 | boot=2217 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+app-singbox | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=1 | cover=0 | small=2 | main=1152 | boot=2203 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+app-tailscale | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=2 | main=1152 | boot=2197 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+conn-src | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=12 | mute=2 | cover=0 | small=2 | main=1152 | boot=2248 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+dns-metric | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=2 | mute=1 | cover=0 | small=2 | main=1152 | boot=2230 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+mac-binding | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=4 | mute=1 | cover=0 | small=2 | main=1152 | boot=2222 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+flow | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=9 | mute=0 | cover=0 | small=2 | main=1152 | boot=2248 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+egress | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=2 | main=1152 | boot=2211 | err=0 | fail=0 | h1=1 | mainH=844/844 | rail=248
+dns-upstream | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=2 | main=1152 | boot=2210 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+dns-redirect | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=4 | mute=0 | cover=0 | small=2 | main=1152 | boot=2187 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+dns-providers | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=2 | main=1152 | boot=2200 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+ddns | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=2 | main=1152 | boot=2213 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+cert-accounts | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=2 | mute=0 | cover=0 | small=2 | main=1152 | boot=2203 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+gateway | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=0 | cover=0 | small=2 | main=1152 | boot=2093 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+apps | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=7 | mute=0 | cover=0 | small=13 | main=1152 | boot=2206 | err=0 | fail=0 | h1=1 | mainH=844/844 | rail=248
+conn-iface | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=8 | mute=0 | cover=0 | small=2 | main=1152 | boot=2214 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+self-monitor | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=2 | main=1152 | boot=2080 | err=0 | fail=0 | h1=1 | mainH=844/844 | rail=248
+about | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=0 | mute=0 | cover=0 | small=2 | main=1152 | boot=2188 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+
+-- 1280x800 --
+switch-log | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=21 | tiny44=4 | mute=0 | cover=0 | small=2 | main=992 | boot=2219 | err=0 | fail=0 | h1=0 | mainH=1539/744 | rail=248
+nat-v4 | ox=0 | clip=1 | xs=1 | tcut=3r/1140-990 | tiny24=6 | tiny44=5 | mute=0 | cover=0 | small=2 | main=992 | boot=2262 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+net-settings | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=7 | tiny44=8 | mute=9 | cover=0 | small=11 | main=992 | boot=2209 | err=0 | fail=0 | h1=0 | mainH=1475/744 | rail=248
+topology | ox=0 | clip=0 | xs=1 | tcut=0 | tiny24=6 | tiny44=6 | mute=0 | cover=0 | small=3 | main=992 | boot=2257 | err=0 | fail=0 | h1=0 | mainH=1611/744 | rail=248
+config | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=6 | tiny44=23 | mute=5 | cover=0 | small=2 | main=992 | boot=2386 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+lan-devices | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=2 | mute=0 | cover=0 | small=2 | main=992 | boot=2247 | err=0 | fail=0 | h1=0 | mainH=915/744 | rail=248
+routes | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=2 | main=992 | boot=2255 | err=0 | fail=0 | h1=0 | mainH=1285/744 | rail=248
+ipv6-pd | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=2 | main=992 | boot=2247 | err=0 | fail=0 | h1=0 | mainH=1201/744 | rail=248
+firewall | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=3 | mute=0 | cover=0 | small=2 | main=992 | boot=2240 | err=0 | fail=0 | h1=0 | mainH=1096/744 | rail=248
+dashboard | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=3 | tiny44=1 | mute=0 | cover=0 | small=9 | main=992 | boot=2369 | err=0 | fail=0 | h1=0 | mainH=1576/744 | rail=248
+nat-v6 | ox=0 | clip=1 | xs=1 | tcut=1r/1150-990 | tiny24=2 | tiny44=5 | mute=0 | cover=0 | small=2 | main=992 | boot=2246 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+conn-dst | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=3 | tiny44=12 | mute=2 | cover=0 | small=6 | main=992 | boot=2234 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+conn-history | ox=0 | clip=2 | xs=0 | tcut=0 | tiny24=1 | tiny44=55 | mute=5 | cover=0 | small=2 | main=992 | boot=2106 | err=0 | fail=0 | h1=0 | mainH=865/744 | rail=248
+wiring | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=2 | main=992 | boot=2202 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+geo-ip | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=2 | main=992 | boot=2266 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+geo-domain | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=2 | main=992 | boot=2232 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+certs | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=3 | mute=1 | cover=0 | small=2 | main=992 | boot=2208 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+conn-live | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=1 | tiny44=58 | mute=5 | cover=0 | small=2 | main=992 | boot=2243 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+docker | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=2 | main=992 | boot=2268 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+app-mihomo | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=14 | mute=2 | cover=0 | small=2 | main=992 | boot=2223 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+app-singbox | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=1 | cover=0 | small=2 | main=992 | boot=2227 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+app-tailscale | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=2 | main=992 | boot=2218 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+conn-src | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=12 | mute=2 | cover=0 | small=2 | main=992 | boot=2222 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+dns-metric | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=2 | mute=1 | cover=0 | small=2 | main=992 | boot=2221 | err=0 | fail=0 | h1=0 | mainH=1400/744 | rail=248
+mac-binding | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=4 | mute=1 | cover=0 | small=2 | main=992 | boot=2353 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+flow | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=9 | mute=0 | cover=0 | small=2 | main=992 | boot=2299 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+egress | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=2 | main=992 | boot=2169 | err=0 | fail=0 | h1=1 | mainH=744/744 | rail=248
+dns-upstream | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=2 | main=992 | boot=2193 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+dns-redirect | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=4 | mute=0 | cover=0 | small=2 | main=992 | boot=2184 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+dns-providers | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=2 | main=992 | boot=2204 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+ddns | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=2 | main=992 | boot=2186 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+cert-accounts | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=2 | mute=0 | cover=0 | small=2 | main=992 | boot=2185 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+gateway | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=0 | cover=0 | small=2 | main=992 | boot=2083 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+apps | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=7 | mute=0 | cover=0 | small=13 | main=992 | boot=2193 | err=0 | fail=0 | h1=1 | mainH=744/744 | rail=248
+conn-iface | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=8 | mute=0 | cover=0 | small=2 | main=992 | boot=2230 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+self-monitor | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=2 | main=992 | boot=2072 | err=0 | fail=0 | h1=1 | mainH=744/744 | rail=248
+about | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=0 | mute=0 | cover=0 | small=2 | main=992 | boot=2183 | err=0 | fail=0 | h1=0 | mainH=744/744 | rail=248
+
+-- 1024x768 --
+switch-log | ox=0 | clip=12 | xs=0 | tcut=0 | tiny24=21 | tiny44=4 | mute=0 | cover=0 | small=2 | main=736 | boot=2249 | err=0 | fail=0 | h1=0 | mainH=1762/712 | rail=248
+conn-history | ox=0 | clip=20 | xs=1 | tcut=0 | tiny24=1 | tiny44=55 | mute=5 | cover=0 | small=2 | main=736 | boot=2095 | err=0 | fail=0 | h1=0 | mainH=1012/712 | rail=248
+topology | ox=0 | clip=8 | xs=1 | tcut=5r/966-736 | tiny24=6 | tiny44=6 | mute=0 | cover=0 | small=3 | main=736 | boot=2207 | err=0 | fail=0 | h1=0 | mainH=1779/712 | rail=248
+nat-v4 | ox=0 | clip=8 | xs=1 | tcut=3r/1140-734 | tiny24=6 | tiny44=5 | mute=0 | cover=0 | small=2 | main=736 | boot=2226 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+conn-live | ox=0 | clip=13 | xs=1 | tcut=0 | tiny24=1 | tiny44=42 | mute=5 | cover=0 | small=2 | main=736 | boot=2248 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+config | ox=0 | clip=5 | xs=0 | tcut=0 | tiny24=6 | tiny44=23 | mute=5 | cover=0 | small=2 | main=736 | boot=2394 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+ipv6-pd | ox=0 | clip=5 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=2 | main=736 | boot=2332 | err=0 | fail=0 | h1=0 | mainH=1489/712 | rail=248
+routes | ox=0 | clip=2 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=2 | main=736 | boot=2233 | err=0 | fail=0 | h1=0 | mainH=1437/712 | rail=248
+nat-v6 | ox=0 | clip=5 | xs=1 | tcut=1r/1150-734 | tiny24=2 | tiny44=5 | mute=0 | cover=0 | small=2 | main=736 | boot=2235 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+net-settings | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=7 | tiny44=8 | mute=9 | cover=0 | small=11 | main=736 | boot=2203 | err=0 | fail=0 | h1=0 | mainH=1748/712 | rail=248
+lan-devices | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=2 | mute=0 | cover=0 | small=2 | main=736 | boot=2212 | err=0 | fail=0 | h1=0 | mainH=1083/712 | rail=248
+firewall | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=3 | mute=0 | cover=0 | small=2 | main=736 | boot=2272 | err=0 | fail=0 | h1=0 | mainH=1243/712 | rail=248
+certs | ox=0 | clip=3 | xs=1 | tcut=0 | tiny24=2 | tiny44=3 | mute=1 | cover=0 | small=2 | main=736 | boot=2433 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+dashboard | ox=0 | clip=0 | xs=1 | tcut=0 | tiny24=3 | tiny44=1 | mute=0 | cover=0 | small=8 | main=736 | boot=2225 | err=0 | fail=0 | h1=0 | mainH=2028/712 | rail=248
+wiring | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=2 | main=736 | boot=2202 | err=0 | fail=0 | h1=0 | mainH=786/712 | rail=248
+geo-ip | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=2 | main=736 | boot=2227 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+geo-domain | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=2 | main=736 | boot=2221 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+conn-dst | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=11 | mute=2 | cover=0 | small=4 | main=736 | boot=2255 | err=0 | fail=0 | h1=0 | mainH=788/712 | rail=248
+ddns | ox=0 | clip=1 | xs=1 | tcut=0r/860-734 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=2 | main=736 | boot=2223 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+cert-accounts | ox=0 | clip=1 | xs=1 | tcut=0r/860-736 | tiny24=0 | tiny44=2 | mute=0 | cover=0 | small=2 | main=736 | boot=2207 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+docker | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=2 | main=736 | boot=2216 | err=0 | fail=0 | h1=0 | mainH=802/712 | rail=248
+app-mihomo | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=14 | mute=2 | cover=0 | small=2 | main=736 | boot=2229 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+app-singbox | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=1 | cover=0 | small=2 | main=736 | boot=2202 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+app-tailscale | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=2 | main=736 | boot=2226 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+conn-src | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=2 | main=736 | boot=2261 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+dns-metric | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=2 | mute=1 | cover=0 | small=2 | main=736 | boot=2200 | err=0 | fail=0 | h1=0 | mainH=1421/712 | rail=248
+mac-binding | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=4 | mute=1 | cover=0 | small=2 | main=736 | boot=2244 | err=0 | fail=0 | h1=0 | mainH=852/712 | rail=248
+flow | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=9 | mute=0 | cover=0 | small=2 | main=736 | boot=2232 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+egress | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=2 | main=736 | boot=2194 | err=0 | fail=0 | h1=1 | mainH=712/712 | rail=248
+dns-upstream | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=2 | main=736 | boot=2389 | err=0 | fail=0 | h1=0 | mainH=803/712 | rail=248
+dns-redirect | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=4 | mute=0 | cover=0 | small=2 | main=736 | boot=2230 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+dns-providers | ox=0 | clip=0 | xs=1 | tcut=0r/880-734 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=2 | main=736 | boot=2201 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+gateway | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=0 | cover=0 | small=2 | main=736 | boot=2086 | err=0 | fail=0 | h1=0 | mainH=1181/712 | rail=248
+apps | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=7 | mute=0 | cover=0 | small=13 | main=736 | boot=2199 | err=0 | fail=0 | h1=1 | mainH=739/712 | rail=248
+conn-iface | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=8 | mute=0 | cover=0 | small=2 | main=736 | boot=2203 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+self-monitor | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=2 | main=736 | boot=2078 | err=0 | fail=0 | h1=1 | mainH=712/712 | rail=248
+about | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=0 | mute=0 | cover=0 | small=2 | main=736 | boot=2208 | err=0 | fail=0 | h1=0 | mainH=712/712 | rail=248
+
+-- 768x900 --
+switch-log | ox=0 | clip=12 | xs=0 | tcut=0 | tiny24=21 | tiny44=4 | mute=0 | cover=0 | small=1 | main=752 | boot=2289 | err=0 | fail=0 | h1=0 | mainH=1708/844 | rail=248
+conn-history | ox=0 | clip=30 | xs=2 | tcut=0 | tiny24=1 | tiny44=79 | mute=5 | cover=0 | small=1 | main=752 | boot=2144 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+topology | ox=0 | clip=7 | xs=1 | tcut=5r/966-752 | tiny24=6 | tiny44=6 | mute=0 | cover=0 | small=2 | main=752 | boot=2311 | err=0 | fail=0 | h1=0 | mainH=1719/844 | rail=248
+nat-v4 | ox=0 | clip=5 | xs=1 | tcut=3r/1140-750 | tiny24=6 | tiny44=5 | mute=0 | cover=0 | small=1 | main=752 | boot=2243 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+ipv6-pd | ox=0 | clip=5 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=1 | main=752 | boot=2263 | err=0 | fail=0 | h1=0 | mainH=1489/844 | rail=248
+routes | ox=0 | clip=2 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=1 | main=752 | boot=2233 | err=0 | fail=0 | h1=0 | mainH=1437/844 | rail=248
+nat-v6 | ox=0 | clip=5 | xs=1 | tcut=1r/1150-750 | tiny24=2 | tiny44=5 | mute=0 | cover=0 | small=1 | main=752 | boot=2230 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+net-settings | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=7 | tiny44=8 | mute=9 | cover=0 | small=10 | main=752 | boot=2192 | err=0 | fail=0 | h1=0 | mainH=2351/844 | rail=248
+config | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=6 | tiny44=23 | mute=5 | cover=0 | small=1 | main=752 | boot=2345 | err=0 | fail=0 | h1=0 | mainH=905/844 | rail=248
+lan-devices | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=2 | mute=0 | cover=0 | small=1 | main=752 | boot=2259 | err=0 | fail=0 | h1=0 | mainH=1083/844 | rail=248
+firewall | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=3 | mute=0 | cover=0 | small=1 | main=752 | boot=2252 | err=0 | fail=0 | h1=0 | mainH=1243/844 | rail=248
+certs | ox=0 | clip=3 | xs=1 | tcut=0 | tiny24=2 | tiny44=3 | mute=1 | cover=0 | small=1 | main=752 | boot=2243 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+dashboard | ox=0 | clip=0 | xs=1 | tcut=0 | tiny24=3 | tiny44=1 | mute=0 | cover=0 | small=7 | main=752 | boot=2412 | err=0 | fail=0 | h1=0 | mainH=1945/844 | rail=248
+wiring | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=1 | main=752 | boot=2227 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+geo-ip | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=1 | main=752 | boot=2254 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+geo-domain | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=1 | main=752 | boot=2327 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+conn-dst | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=11 | mute=2 | cover=0 | small=3 | main=752 | boot=2361 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+cert-accounts | ox=0 | clip=1 | xs=1 | tcut=0r/860-752 | tiny24=0 | tiny44=2 | mute=0 | cover=0 | small=1 | main=752 | boot=2207 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+docker | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=1 | main=752 | boot=2291 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+app-mihomo | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=14 | mute=2 | cover=0 | small=1 | main=752 | boot=2254 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+app-singbox | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=1 | cover=0 | small=1 | main=752 | boot=2237 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+app-tailscale | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=1 | main=752 | boot=2233 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+conn-src | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=1 | main=752 | boot=2258 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+dns-metric | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=2 | mute=1 | cover=0 | small=1 | main=752 | boot=2215 | err=0 | fail=0 | h1=0 | mainH=1421/844 | rail=248
+mac-binding | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=4 | mute=1 | cover=0 | small=1 | main=752 | boot=2214 | err=0 | fail=0 | h1=0 | mainH=852/844 | rail=248
+flow | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=9 | mute=0 | cover=0 | small=1 | main=752 | boot=2265 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+egress | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=1 | main=752 | boot=2224 | err=0 | fail=0 | h1=1 | mainH=844/844 | rail=248
+dns-upstream | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=1 | main=752 | boot=2186 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+dns-redirect | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=4 | mute=0 | cover=0 | small=1 | main=752 | boot=2234 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+dns-providers | ox=0 | clip=0 | xs=1 | tcut=0r/880-750 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=1 | main=752 | boot=2212 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+ddns | ox=0 | clip=0 | xs=1 | tcut=0r/860-750 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=1 | main=752 | boot=2206 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+gateway | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=0 | cover=0 | small=1 | main=752 | boot=2116 | err=0 | fail=0 | h1=0 | mainH=1181/844 | rail=248
+apps | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=7 | mute=0 | cover=0 | small=12 | main=752 | boot=2210 | err=0 | fail=0 | h1=1 | mainH=844/844 | rail=248
+conn-live | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=12 | mute=0 | cover=0 | small=1 | main=752 | boot=2261 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+conn-iface | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=8 | mute=0 | cover=0 | small=1 | main=752 | boot=2205 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+self-monitor | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=1 | main=752 | boot=2073 | err=0 | fail=0 | h1=1 | mainH=844/844 | rail=248
+about | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=0 | mute=0 | cover=0 | small=1 | main=752 | boot=2352 | err=0 | fail=0 | h1=0 | mainH=844/844 | rail=248
+
+-- 390x844 --
+conn-history | ox=0 | clip=143 | xs=2 | tcut=0 | tiny24=1 | tiny44=75 | mute=5 | cover=0 | small=1 | main=374 | boot=2098 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+topology | ox=0 | clip=24 | xs=1 | tcut=5r/966-374 | tiny24=6 | tiny44=6 | mute=0 | cover=0 | small=2 | main=374 | boot=2261 | err=0 | fail=0 | h1=0 | mainH=1921/788 | rail=248
+nat-v4 | ox=0 | clip=17 | xs=1 | tcut=3r/1140-372 | tiny24=6 | tiny44=5 | mute=0 | cover=0 | small=1 | main=374 | boot=2307 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+switch-log | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=21 | tiny44=4 | mute=0 | cover=0 | small=1 | main=374 | boot=2271 | err=0 | fail=0 | h1=0 | mainH=4374/788 | rail=248
+dashboard | ox=0 | clip=12 | xs=2 | tcut=2r/720-340 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=7 | main=374 | boot=2304 | err=0 | fail=0 | h1=0 | mainH=2719/788 | rail=248
+net-settings | ox=0 | clip=6 | xs=1 | tcut=9r/428-372 | tiny24=7 | tiny44=8 | mute=9 | cover=0 | small=10 | main=374 | boot=2200 | err=0 | fail=0 | h1=0 | mainH=2467/788 | rail=248
+certs | ox=0 | clip=9 | xs=1 | tcut=0 | tiny24=2 | tiny44=3 | mute=1 | cover=0 | small=1 | main=374 | boot=2218 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+nat-v6 | ox=0 | clip=7 | xs=1 | tcut=1r/1150-372 | tiny24=2 | tiny44=5 | mute=0 | cover=0 | small=1 | main=374 | boot=2233 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+config | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=6 | tiny44=23 | mute=5 | cover=0 | small=1 | main=374 | boot=2356 | err=0 | fail=0 | h1=0 | mainH=1114/788 | rail=248
+lan-devices | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=2 | mute=0 | cover=0 | small=1 | main=374 | boot=2224 | err=0 | fail=0 | h1=0 | mainH=1764/788 | rail=248
+routes | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=1 | main=374 | boot=2218 | err=0 | fail=0 | h1=0 | mainH=2802/788 | rail=248
+ipv6-pd | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=1 | main=374 | boot=2236 | err=0 | fail=0 | h1=0 | mainH=2068/788 | rail=248
+firewall | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=3 | mute=0 | cover=0 | small=1 | main=374 | boot=2243 | err=0 | fail=0 | h1=0 | mainH=1825/788 | rail=248
+conn-dst | ox=0 | clip=2 | xs=2 | tcut=0 | tiny24=3 | tiny44=12 | mute=2 | cover=0 | small=5 | main=374 | boot=2247 | err=0 | fail=0 | h1=0 | mainH=1387/788 | rail=248
+dns-providers | ox=0 | clip=4 | xs=1 | tcut=0r/880-372 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=1 | main=374 | boot=2249 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+ddns | ox=0 | clip=4 | xs=1 | tcut=0r/860-372 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=1 | main=374 | boot=2258 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+cert-accounts | ox=0 | clip=4 | xs=1 | tcut=0r/860-374 | tiny24=0 | tiny44=2 | mute=0 | cover=0 | small=1 | main=374 | boot=2195 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+conn-src | ox=0 | clip=2 | xs=2 | tcut=0 | tiny24=1 | tiny44=12 | mute=2 | cover=0 | small=1 | main=374 | boot=2252 | err=0 | fail=0 | h1=0 | mainH=1095/788 | rail=248
+wiring | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=1 | main=374 | boot=2244 | err=0 | fail=0 | h1=0 | mainH=973/788 | rail=248
+geo-ip | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=1 | main=374 | boot=2278 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+geo-domain | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=1 | main=374 | boot=2227 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+docker | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=1 | main=374 | boot=2296 | err=0 | fail=0 | h1=0 | mainH=1068/788 | rail=248
+app-mihomo | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=14 | mute=2 | cover=0 | small=1 | main=374 | boot=2269 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+app-singbox | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=1 | cover=0 | small=1 | main=374 | boot=2243 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+app-tailscale | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=1 | main=374 | boot=2454 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+dns-metric | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=2 | mute=1 | cover=0 | small=1 | main=374 | boot=2299 | err=0 | fail=0 | h1=0 | mainH=2216/788 | rail=248
+mac-binding | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=4 | mute=1 | cover=0 | small=1 | main=374 | boot=2306 | err=0 | fail=0 | h1=0 | mainH=997/788 | rail=248
+flow | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=9 | mute=0 | cover=0 | small=1 | main=374 | boot=2238 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+egress | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=1 | main=374 | boot=2320 | err=0 | fail=0 | h1=1 | mainH=788/788 | rail=248
+dns-upstream | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=1 | main=374 | boot=2197 | err=0 | fail=0 | h1=0 | mainH=896/788 | rail=248
+dns-redirect | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=4 | mute=0 | cover=0 | small=1 | main=374 | boot=2275 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+gateway | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=0 | cover=0 | small=1 | main=374 | boot=2069 | err=0 | fail=0 | h1=0 | mainH=1269/788 | rail=248
+apps | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=7 | mute=0 | cover=0 | small=12 | main=374 | boot=2215 | err=0 | fail=0 | h1=1 | mainH=898/788 | rail=248
+conn-live | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=12 | mute=0 | cover=0 | small=1 | main=374 | boot=2346 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+conn-iface | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=8 | mute=0 | cover=0 | small=1 | main=374 | boot=2223 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+self-monitor | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=1 | main=374 | boot=2084 | err=0 | fail=0 | h1=1 | mainH=788/788 | rail=248
+about | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=0 | mute=0 | cover=0 | small=1 | main=374 | boot=2205 | err=0 | fail=0 | h1=0 | mainH=788/788 | rail=248
+
+-- 360x740 --
+conn-history | ox=0 | clip=133 | xs=2 | tcut=0 | tiny24=1 | tiny44=71 | mute=5 | cover=0 | small=1 | main=344 | boot=2110 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+topology | ox=0 | clip=24 | xs=1 | tcut=5r/966-344 | tiny24=6 | tiny44=6 | mute=0 | cover=0 | small=2 | main=344 | boot=2235 | err=0 | fail=0 | h1=0 | mainH=2025/684 | rail=248
+nat-v4 | ox=0 | clip=17 | xs=1 | tcut=3r/1140-342 | tiny24=6 | tiny44=5 | mute=0 | cover=0 | small=1 | main=344 | boot=2227 | err=0 | fail=0 | h1=0 | mainH=728/684 | rail=248
+switch-log | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=21 | tiny44=4 | mute=0 | cover=0 | small=1 | main=344 | boot=2255 | err=0 | fail=0 | h1=0 | mainH=4374/684 | rail=248
+net-settings | ox=0 | clip=11 | xs=1 | tcut=9r/428-342 | tiny24=7 | tiny44=8 | mute=9 | cover=0 | small=10 | main=344 | boot=2213 | err=0 | fail=0 | h1=0 | mainH=2467/684 | rail=248
+dashboard | ox=0 | clip=14 | xs=2 | tcut=2r/720-310 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=7 | main=344 | boot=2340 | err=0 | fail=0 | h1=0 | mainH=2754/684 | rail=248
+certs | ox=0 | clip=9 | xs=1 | tcut=0 | tiny24=2 | tiny44=3 | mute=1 | cover=0 | small=1 | main=344 | boot=2225 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+nat-v6 | ox=0 | clip=7 | xs=1 | tcut=1r/1150-342 | tiny24=2 | tiny44=5 | mute=0 | cover=0 | small=1 | main=344 | boot=2233 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+config | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=6 | tiny44=23 | mute=5 | cover=0 | small=1 | main=344 | boot=2368 | err=0 | fail=0 | h1=0 | mainH=1114/684 | rail=248
+lan-devices | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=2 | mute=0 | cover=0 | small=1 | main=344 | boot=2231 | err=0 | fail=0 | h1=0 | mainH=1764/684 | rail=248
+routes | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=1 | main=344 | boot=2211 | err=0 | fail=0 | h1=0 | mainH=2823/684 | rail=248
+ipv6-pd | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=1 | mute=0 | cover=0 | small=1 | main=344 | boot=2236 | err=0 | fail=0 | h1=0 | mainH=2068/684 | rail=248
+firewall | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=5 | tiny44=3 | mute=0 | cover=0 | small=1 | main=344 | boot=2220 | err=0 | fail=0 | h1=0 | mainH=1857/684 | rail=248
+ddns | ox=0 | clip=5 | xs=1 | tcut=0r/860-342 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=1 | main=344 | boot=2198 | err=0 | fail=0 | h1=0 | mainH=698/684 | rail=248
+conn-dst | ox=0 | clip=2 | xs=2 | tcut=0 | tiny24=3 | tiny44=12 | mute=2 | cover=0 | small=5 | main=344 | boot=2265 | err=0 | fail=0 | h1=0 | mainH=1310/684 | rail=248
+dns-providers | ox=0 | clip=4 | xs=1 | tcut=0r/880-342 | tiny24=0 | tiny44=3 | mute=1 | cover=0 | small=1 | main=344 | boot=2221 | err=0 | fail=0 | h1=0 | mainH=731/684 | rail=248
+cert-accounts | ox=0 | clip=4 | xs=1 | tcut=0r/860-344 | tiny24=0 | tiny44=2 | mute=0 | cover=0 | small=1 | main=344 | boot=2206 | err=0 | fail=0 | h1=0 | mainH=754/684 | rail=248
+conn-src | ox=0 | clip=2 | xs=2 | tcut=0 | tiny24=1 | tiny44=12 | mute=2 | cover=0 | small=1 | main=344 | boot=2220 | err=0 | fail=0 | h1=0 | mainH=1015/684 | rail=248
+wiring | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=1 | mute=0 | cover=0 | small=1 | main=344 | boot=2213 | err=0 | fail=0 | h1=0 | mainH=973/684 | rail=248
+geo-ip | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=1 | main=344 | boot=2240 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+geo-domain | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=2 | tiny44=9 | mute=0 | cover=0 | small=1 | main=344 | boot=2214 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+app-tailscale | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=2 | cover=0 | small=1 | main=344 | boot=2243 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+docker | ox=0 | clip=1 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=1 | main=344 | boot=2217 | err=0 | fail=0 | h1=0 | mainH=1068/684 | rail=248
+app-mihomo | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=14 | mute=2 | cover=0 | small=1 | main=344 | boot=2268 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+app-singbox | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=11 | mute=1 | cover=0 | small=1 | main=344 | boot=2210 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+dns-metric | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=2 | mute=1 | cover=0 | small=1 | main=344 | boot=2203 | err=0 | fail=0 | h1=0 | mainH=2216/684 | rail=248
+mac-binding | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=1 | tiny44=4 | mute=1 | cover=0 | small=1 | main=344 | boot=2210 | err=0 | fail=0 | h1=0 | mainH=997/684 | rail=248
+flow | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=9 | mute=0 | cover=0 | small=1 | main=344 | boot=2284 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+egress | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=1 | main=344 | boot=2183 | err=0 | fail=0 | h1=1 | mainH=684/684 | rail=248
+dns-upstream | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=6 | mute=0 | cover=0 | small=1 | main=344 | boot=2320 | err=0 | fail=0 | h1=0 | mainH=896/684 | rail=248
+dns-redirect | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=4 | mute=0 | cover=0 | small=1 | main=344 | boot=2205 | err=0 | fail=0 | h1=0 | mainH=766/684 | rail=248
+gateway | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=3 | mute=0 | cover=0 | small=1 | main=344 | boot=2074 | err=0 | fail=0 | h1=0 | mainH=1269/684 | rail=248
+apps | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=7 | mute=0 | cover=0 | small=12 | main=344 | boot=2235 | err=0 | fail=0 | h1=1 | mainH=898/684 | rail=248
+conn-live | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=12 | mute=0 | cover=0 | small=1 | main=344 | boot=2335 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+conn-iface | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=8 | mute=0 | cover=0 | small=1 | main=344 | boot=2205 | err=0 | fail=0 | h1=0 | mainH=740/684 | rail=248
+self-monitor | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=1 | mute=0 | cover=0 | small=1 | main=344 | boot=2112 | err=0 | fail=0 | h1=1 | mainH=684/684 | rail=248
+about | ox=0 | clip=0 | xs=0 | tcut=0 | tiny24=0 | tiny44=0 | mute=0 | cover=0 | small=1 | main=344 | boot=2192 | err=0 | fail=0 | h1=0 | mainH=684/684 | rail=248
+
+=== ISSUE SAMPLES ===
+
+# topology 1280x800 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 976,
+    cw: 950,
+    hint: false,
+    rows: 0
+  }
+]
+
+# nat-v4 1280x800 overflowX=0 doc={"sw":1280,"cw":1280,"sh":800,"ch":800} main={"x":268,"y":56,"w":992,"h":744,"sh":744,"ch":744,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 269,
+    right: 1409,
+    w: 1140
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 269,
+    right: 1409,
+    w: 1140
+  },
+  { el: 'colgroup.', text: '', x: 269, right: 1409, w: 1140 },
+  { el: 'col.', text: '', x: 1189, right: 1409, w: 220 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作',
+    x: 269,
+    right: 1409,
+    w: 1140
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作',
+    x: 269,
+    right: 1409,
+    w: 1140
+  }
+]
+
+# nat-v4 1280x800 clipped=1
+[
+  {
+    text: 'Default DHCPv4 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 289,
+    y: 440,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 61,
+      scrollW: 161,
+      clientW: 100,
+      auto: false
+    }
+  }
+]
+
+# nat-v4 1280x800 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1140,
+    cw: 990,
+    hint: false,
+    rows: 3
+  }
+]
+
+# nat-v4 1280x800 tables cut
+[
+  {
+    rows: 3,
+    cols: 8,
+    tableW: 1140,
+    wrapW: 990,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 150
+  }
+]
+
+# nat-v6 1280x800 overflowX=0 doc={"sw":1280,"cw":1280,"sh":800,"ch":800} main={"x":268,"y":56,"w":992,"h":744,"sh":744,"ch":744,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 269,
+    right: 1419,
+    w: 1150
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 269,
+    right: 1419,
+    w: 1150
+  },
+  { el: 'colgroup.', text: '', x: 269, right: 1419, w: 1150 },
+  { el: 'col.', text: '', x: 1249, right: 1419, w: 170 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '名称IPv6 目标端口配置协议状态操作',
+    x: 269,
+    right: 1419,
+    w: 1150
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '名称IPv6 目标端口配置协议状态操作',
+    x: 269,
+    right: 1419,
+    w: 1150
+  }
+]
+
+# nat-v6 1280x800 clipped=1
+[
+  {
+    text: 'Default DHCPv6 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 289,
+    y: 440,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 31,
+      scrollW: 161,
+      clientW: 130,
+      auto: false
+    }
+  }
+]
+
+# nat-v6 1280x800 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1150,
+    cw: 990,
+    hint: false,
+    rows: 1
+  }
+]
+
+# nat-v6 1280x800 tables cut
+[
+  {
+    rows: 1,
+    cols: 6,
+    tableW: 1150,
+    wrapW: 990,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 160
+  }
+]
+
+# dns-providers 1280x800 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# ddns 1280x800 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# certs 1280x800 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# docker 1280x800 clipped=1
+[
+  {
+    text: 'Docker version 26.1.5+dfsg1, build a72d7cd',
+    cls: 'host-v host-version',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 780,
+    y: 226,
+    w: 277,
+    h: 14,
+    clip: {
+      by: 'strong.host-v host-version',
+      over: 73,
+      scrollW: 277,
+      clientW: 205,
+      auto: false
+    }
+  }
+]
+
+# app-mihomo 1280x800 mute=2
+[
+  { el: 'input.n-input__input-el', w: 898, h: 32 },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-singbox 1280x800 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-tailscale 1280x800 mute=2
+[
+  { el: 'input.n-input__input-el', w: 882, h: 32 },
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# conn-live 1280x800 clipped=1
+[
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 723,
+    y: 211,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 11,
+      scrollW: 52,
+      clientW: 41,
+      auto: false
+    }
+  }
+]
+
+# conn-live 1280x800 mute=5
+[
+  { el: 'input.n-input__input-el', w: 106, h: 32 },
+  { el: 'input.n-input__input-el', w: 106, h: 32 },
+  { el: 'input.n-input__input-el', w: 41, h: 32 },
+  { el: 'input.n-input__input-el', w: 41, h: 32 },
+  { el: 'input.n-base-selection-input', w: 110, h: 20 }
+]
+
+# conn-src 1280x800 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-dst 1280x800 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-history 1280x800 clipped=2
+[
+  {
+    text: '源端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 544,
+    y: 211,
+    w: 39,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 3,
+      scrollW: 39,
+      clientW: 36,
+      auto: false
+    }
+  },
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 658,
+    y: 211,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 16,
+      scrollW: 52,
+      clientW: 36,
+      auto: false
+    }
+  }
+]
+
+# conn-history 1280x800 mute=5
+[
+  { el: 'input.n-input__input-el', w: 76, h: 32 },
+  { el: 'input.n-input__input-el', w: 76, h: 32 },
+  { el: 'input.n-input__input-el', w: 36, h: 32 },
+  { el: 'input.n-input__input-el', w: 36, h: 32 },
+  { el: 'input.n-base-selection-input', w: 110, h: 20 }
+]
+
+# dns-metric 1280x800 mute=1
+[ { el: 'input.n-base-selection-input', w: 150, h: 20 } ]
+
+# config 1280x800 mute=5
+[
+  { el: 'input.n-base-selection-input', w: 326, h: 20 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 }
+]
+
+# net-settings 1280x800 mute=9
+[
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 110,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 110,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 234,
+    h: 22
+  },
+  { el: 'input.n-input__input-el', w: 336, h: 32 },
+  { el: 'input.n-input__input-el', w: 18, h: 32 },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 234,
+    h: 22
+  }
+]
+
+# mac-binding 1280x800 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# dashboard 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":2028,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.ov-topo-box',
+    text: '已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·',
+    x: 289,
+    right: 1067,
+    w: 778
+  },
+  {
+    el: 'div.ov-topo',
+    text: '已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·',
+    x: 289,
+    right: 1067,
+    w: 778
+  },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·',
+    x: 289,
+    right: 1067,
+    w: 778
+  },
+  {
+    el: 'div.ov-tnode',
+    text: '主出口mihomo · mihomo-tun198.18.0.1/30 · :7891',
+    x: 845,
+    right: 1067,
+    w: 222
+  },
+  { el: 'div.k', text: '主出口', x: 855, right: 1057, w: 202 },
+  {
+    el: 'div.v',
+    text: 'mihomo · mihomo-tun',
+    x: 855,
+    right: 1057,
+    w: 202
+  }
+]
+
+# dashboard 1024x768 xScrollers=1
+[
+  { el: 'div.ov-topo-scroll', sw: 778, cw: 694, hint: false, rows: 0 }
+]
+
+# topology 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":1779,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.pg-iftbl',
+    text: '接口区域类型接入点链路服务入口操作ens18WAN以太网未接入 已连接MSS · NAT · FW ',
+    x: 289,
+    right: 1255,
+    w: 966
+  },
+  {
+    el: 'thead.',
+    text: '接口区域类型接入点链路服务入口操作',
+    x: 289,
+    right: 1255,
+    w: 966
+  },
+  { el: 'tr.', text: '接口区域类型接入点链路服务入口操作', x: 289, right: 1255, w: 966 },
+  { el: 'th.', text: '服务入口', x: 951, right: 1143, w: 192 },
+  { el: 'th.', text: '操作', x: 1143, right: 1255, w: 112 },
+  {
+    el: 'tbody.',
+    text: 'ens18WAN以太网未接入 已连接MSS · NAT · FW · PD接口详情br-lanLAN',
+    x: 289,
+    right: 1255,
+    w: 966
+  }
+]
+
+# topology 1024x768 clipped=8
+[
+  {
+    text: '服务入口',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 961,
+    y: 1012,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 5,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 1153,
+    y: 1012,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 173,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  },
+  {
+    text: 'MSS · NAT · FW · PD',
+    cls: 'dim',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 961,
+    y: 1044,
+    w: 111,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 68,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 1153,
+    y: 1044,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 197,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 1153,
+    y: 1077,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 197,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 1153,
+    y: 1110,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 197,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 1153,
+    y: 1143,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 197,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 1153,
+    y: 1176,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 197,
+      scrollW: 986,
+      clientW: 734,
+      auto: false
+    }
+  }
+]
+
+# topology 1024x768 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 720,
+    cw: 694,
+    hint: false,
+    rows: 0
+  }
+]
+
+# topology 1024x768 tables cut
+[
+  {
+    rows: 5,
+    cols: 7,
+    tableW: 966,
+    wrapW: 736,
+    wrapCls: 'pg-card pg-board',
+    wrapOverflow: 'hidden',
+    cut: 230
+  }
+]
+
+# routes 1024x768 clipped=2
+[
+  {
+    text: 'fe80::be24:11ff:fef3:e5b0',
+    cls: 'rf-mono rf-default-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 431,
+    y: 574,
+    w: 179,
+    h: 15,
+    clip: {
+      by: 'span.rf-mono rf-default-line',
+      over: 52,
+      scrollW: 179,
+      clientW: 127,
+      auto: false
+    }
+  },
+  {
+    text: 'dev-only · 198.18.0.2',
+    cls: 'rf-mono rf-default-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 431,
+    y: 756,
+    w: 150,
+    h: 15,
+    clip: {
+      by: 'span.rf-mono rf-default-line',
+      over: 24,
+      scrollW: 150,
+      clientW: 127,
+      auto: false
+    }
+  }
+]
+
+# ipv6-pd 1024x768 clipped=5
+[
+  {
+    text: '2408:8256:1475:5ee4::220/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 398,
+    y: 566,
+    w: 193,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 30,
+      scrollW: 193,
+      clientW: 163,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::be24:11ff:fe8d:5b0f/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 398,
+    y: 585,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 38,
+      scrollW: 200,
+      clientW: 163,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::3867:5dff:fe9c:e342/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 398,
+    y: 662,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 38,
+      scrollW: 200,
+      clientW: 163,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::be24:11ff:fe66:2696/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 398,
+    y: 836,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 38,
+      scrollW: 200,
+      clientW: 163,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::47c1:9fc9:332f:6b56/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 398,
+    y: 923,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 38,
+      scrollW: 200,
+      clientW: 163,
+      auto: false
+    }
+  }
+]
+
+# switch-log 1024x768 clipped=12
+[
+  {
+    text: '已删除作用域 · 3032534a',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 382,
+    y: 760,
+    w: 147,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 30,
+      scrollW: 147,
+      clientW: 118,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 3032534a',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 382,
+    y: 820,
+    w: 147,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 30,
+      scrollW: 147,
+      clientW: 118,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 16929599',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 382,
+    y: 880,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 31,
+      scrollW: 148,
+      clientW: 118,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 16929599',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 382,
+    y: 940,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 31,
+      scrollW: 148,
+      clientW: 118,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 30757036',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 382,
+    y: 1000,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 31,
+      scrollW: 148,
+      clientW: 118,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 30757036',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 382,
+    y: 1060,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 31,
+      scrollW: 148,
+      clientW: 118,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · efd4c41b',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 382,
+    y: 1601,
+    w: 143,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 25,
+      scrollW: 143,
+      clientW: 118,
+      auto: false
+    }
+  },
+  {
+    text: 'mihomo → sing-box',
+    cls: 'sl-mono',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 612,
+    y: 1601,
+    w: 126,
+    h: 13,
+    clip: {
+      by: 'span.sl-mono',
+      over: 8,
+      scrollW: 126,
+      clientW: 118,
+      auto: false
+    }
+  }
+]
+
+# nat-v4 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":712,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 269,
+    right: 1409,
+    w: 1140
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 269,
+    right: 1409,
+    w: 1140
+  },
+  { el: 'colgroup.', text: '', x: 269, right: 1409, w: 1140 },
+  { el: 'col.', text: '', x: 939, right: 1109, w: 170 },
+  { el: 'col.', text: '', x: 1109, right: 1189, w: 80 },
+  { el: 'col.', text: '', x: 1189, right: 1409, w: 220 }
+]
+
+# nat-v4 1024x768 clipped=8
+[
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1129,
+    y: 577,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 148,
+      scrollW: 1140,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv4 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 289,
+    y: 607,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 61,
+      scrollW: 161,
+      clientW: 100,
+      auto: false
+    }
+  },
+  {
+    text: '任意来源',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 959,
+    y: 607,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 8,
+      scrollW: 1140,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1138,
+    y: 608,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 157,
+      scrollW: 1140,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '任意来源',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 959,
+    y: 639,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 8,
+      scrollW: 1140,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1138,
+    y: 640,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 157,
+      scrollW: 1140,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '任意来源',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 959,
+    y: 671,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 8,
+      scrollW: 1140,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1138,
+    y: 672,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 157,
+      scrollW: 1140,
+      clientW: 734,
+      auto: true
+    }
+  }
+]
+
+# nat-v4 1024x768 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1140,
+    cw: 734,
+    hint: false,
+    rows: 3
+  }
+]
+
+# nat-v4 1024x768 tables cut
+[
+  {
+    rows: 3,
+    cols: 8,
+    tableW: 1140,
+    wrapW: 734,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 406
+  }
+]
+
+# nat-v6 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":712,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 269,
+    right: 1419,
+    w: 1150
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 269,
+    right: 1419,
+    w: 1150
+  },
+  { el: 'colgroup.', text: '', x: 269, right: 1419, w: 1150 },
+  { el: 'col.', text: '', x: 799, right: 1049, w: 250 },
+  { el: 'col.', text: '', x: 1049, right: 1159, w: 110 },
+  { el: 'col.', text: '', x: 1159, right: 1249, w: 90 }
+]
+
+# nat-v6 1024x768 clipped=5
+[
+  {
+    text: '协议',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1069,
+    y: 577,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 88,
+      scrollW: 1150,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1179,
+    y: 577,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 198,
+      scrollW: 1150,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv6 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 289,
+    y: 607,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 31,
+      scrollW: 161,
+      clientW: 130,
+      auto: false
+    }
+  },
+  {
+    text: 'UDP',
+    cls: 'n-data-table-td n-data-table-td--last-row',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 1069,
+    y: 607,
+    w: 27,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 93,
+      scrollW: 1150,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1188,
+    y: 608,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 207,
+      scrollW: 1150,
+      clientW: 734,
+      auto: true
+    }
+  }
+]
+
+# nat-v6 1024x768 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1150,
+    cw: 734,
+    hint: false,
+    rows: 1
+  }
+]
+
+# nat-v6 1024x768 tables cut
+[
+  {
+    rows: 1,
+    cols: 6,
+    tableW: 1150,
+    wrapW: 734,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 416
+  }
+]
+
+# dns-providers 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":712,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称类型凭据状态操作还没有 DNS 服务商配置。添加一个（Cloudflare、阿里云、DNSPod',
+    x: 269,
+    right: 1149,
+    w: 880
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称类型凭据状态操作',
+    x: 269,
+    right: 1149,
+    w: 880
+  },
+  { el: 'colgroup.', text: '', x: 269, right: 1149, w: 880 },
+  { el: 'col.', text: '', x: 919, right: 1149, w: 230 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '名称类型凭据状态操作',
+    x: 269,
+    right: 1149,
+    w: 880
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '名称类型凭据状态操作',
+    x: 269,
+    right: 1149,
+    w: 880
+  }
+]
+
+# dns-providers 1024x768 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 880,
+    cw: 734,
+    hint: false,
+    rows: 0
+  }
+]
+
+# dns-providers 1024x768 tables cut
+[
+  {
+    rows: 0,
+    cols: 5,
+    tableW: 880,
+    wrapW: 734,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 146
+  }
+]
+
+# dns-providers 1024x768 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# ddns 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":712,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名类型当前值上次更新状态操作还没有 DDNS 记录。先添加 DNS 服务商，再新建任务；任务会把 ',
+    x: 269,
+    right: 1129,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '域名类型当前值上次更新状态操作',
+    x: 269,
+    right: 1129,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 269, right: 1129, w: 860 },
+  { el: 'col.', text: '', x: 967, right: 1129, w: 162 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '域名类型当前值上次更新状态操作',
+    x: 269,
+    right: 1129,
+    w: 860
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '域名类型当前值上次更新状态操作',
+    x: 269,
+    right: 1129,
+    w: 860
+  }
+]
+
+# ddns 1024x768 clipped=1
+[
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 987,
+    y: 499,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 6,
+      scrollW: 860,
+      clientW: 734,
+      auto: true
+    }
+  }
+]
+
+# ddns 1024x768 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 734,
+    hint: false,
+    rows: 0
+  }
+]
+
+# ddns 1024x768 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 734,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 126
+  }
+]
+
+# ddns 1024x768 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# cert-accounts 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":712,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '账户邮箱目录密钥状态操作暂无 ACME 账户请先创建 ACME 账户',
+    x: 269,
+    right: 1129,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '账户邮箱目录密钥状态操作',
+    x: 269,
+    right: 1129,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 269, right: 1129, w: 860 },
+  { el: 'col.', text: '', x: 984, right: 1129, w: 145 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '账户邮箱目录密钥状态操作',
+    x: 269,
+    right: 1129,
+    w: 860
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '账户邮箱目录密钥状态操作',
+    x: 269,
+    right: 1129,
+    w: 860
+  }
+]
+
+# cert-accounts 1024x768 clipped=1
+[
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1004,
+    y: 513,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 21,
+      scrollW: 860,
+      clientW: 736,
+      auto: true
+    }
+  }
+]
+
+# cert-accounts 1024x768 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 736,
+    hint: false,
+    rows: 0
+  }
+]
+
+# cert-accounts 1024x768 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 736,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 124
+  }
+]
+
+# certs 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":712,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-data-table n-data-table--bottom-bordered n-data-table-',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 269,
+    right: 1124,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-wrapper',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 269,
+    right: 1124,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 269,
+    right: 1124,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table-body n-scrollbar',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 269,
+    right: 1124,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 269,
+    right: 1124,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 269,
+    right: 1124,
+    w: 855
+  }
+]
+
+# certs 1024x768 clipped=3
+[
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 1082,
+    y: 499,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 101,
+      scrollW: 855,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '详情',
+    cls: 'n-button__content',
+    fs: 12,
+    lh: '20px',
+    color: 'rgb(72, 128, 255)',
+    x: 1036,
+    y: 530,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.table-scroll',
+      over: 57,
+      scrollW: 855,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '更多',
+    cls: 'n-button__content',
+    fs: 12,
+    lh: '20px',
+    color: 'rgb(20, 23, 26)',
+    x: 1070,
+    y: 530,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.table-scroll',
+      over: 91,
+      scrollW: 855,
+      clientW: 734,
+      auto: true
+    }
+  }
+]
+
+# certs 1024x768 xScrollers=1
+[ { el: 'div.table-scroll', sw: 855, cw: 734, hint: false, rows: 1 } ]
+
+# certs 1024x768 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# docker 1024x768 clipped=1
+[
+  {
+    text: 'Docker version 26.1.5+dfsg1, build a72d7cd',
+    cls: 'host-v host-version',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 652,
+    y: 226,
+    w: 277,
+    h: 14,
+    clip: {
+      by: 'strong.host-v host-version',
+      over: 137,
+      scrollW: 277,
+      clientW: 141,
+      auto: false
+    }
+  }
+]
+
+# app-mihomo 1024x768 mute=2
+[
+  { el: 'input.n-input__input-el', w: 642, h: 32 },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-singbox 1024x768 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-tailscale 1024x768 mute=2
+[
+  { el: 'input.n-input__input-el', w: 626, h: 32 },
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# conn-live 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":712,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.connection-table',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 上传流速 下载流速 操作08:5',
+    x: 269,
+    right: 1257,
+    w: 988
+  },
+  {
+    el: 'div.connection-line list-header',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 上传流速 下载流速 操作',
+    x: 269,
+    right: 1257,
+    w: 988
+  },
+  { el: 'div.numeric', text: '下载流速', x: 1009, right: 1109, w: 100 },
+  { el: 'button.', text: '下载流速', x: 1029, right: 1109, w: 80 },
+  { el: 'i.n-icon', text: '', x: 1029, right: 1041, w: 12 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 1029,
+    right: 1041,
+    w: 12
+  }
+]
+
+# conn-live 1024x768 clipped=13
+[
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 723,
+    y: 232,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 11,
+      scrollW: 52,
+      clientW: 41,
+      auto: false
+    }
+  },
+  {
+    text: '下载流速',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 1045,
+    y: 617,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 90,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 1172,
+    y: 617,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 193,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '1.99 Kbps',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 1051,
+    y: 649,
+    w: 58,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '3 pps',
+    cls: '',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 1083,
+    y: 665,
+    w: 26,
+    h: 11,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '108.10 Kbps',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 1036,
+    y: 693,
+    w: 73,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '122 pps',
+    cls: '',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 1070,
+    y: 709,
+    w: 39,
+    h: 11,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '0 bps',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 1078,
+    y: 737,
+    w: 31,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  }
+]
+
+# conn-live 1024x768 xScrollers=1
+[ { el: 'div.conn-scroll', sw: 988, cw: 734, hint: false, rows: 0 } ]
+
+# conn-live 1024x768 mute=5
+[
+  { el: 'input.n-input__input-el', w: 106, h: 32 },
+  { el: 'input.n-input__input-el', w: 106, h: 32 },
+  { el: 'input.n-input__input-el', w: 41, h: 32 },
+  { el: 'input.n-input__input-el', w: 41, h: 32 },
+  { el: 'input.n-base-selection-input', w: 110, h: 20 }
+]
+
+# conn-src 1024x768 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-dst 1024x768 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-history 1024x768 overflowX=0 doc={"sw":1024,"cw":1024,"sh":768,"ch":768} main={"x":268,"y":56,"w":736,"h":712,"sh":1012,"ch":712,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.connection-table',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作08:4',
+    x: 269,
+    right: 1257,
+    w: 988
+  },
+  {
+    el: 'div.connection-line list-header',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作',
+    x: 269,
+    right: 1257,
+    w: 988
+  },
+  { el: 'div.numeric', text: '累计下载', x: 1009, right: 1109, w: 100 },
+  { el: 'button.', text: '累计下载', x: 1029, right: 1109, w: 80 },
+  { el: 'i.n-icon', text: '', x: 1029, right: 1041, w: 12 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 1029,
+    right: 1041,
+    w: 12
+  }
+]
+
+# conn-history 1024x768 clipped=20
+[
+  {
+    text: '源端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 544,
+    y: 211,
+    w: 39,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 3,
+      scrollW: 39,
+      clientW: 36,
+      auto: false
+    }
+  },
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 658,
+    y: 211,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 16,
+      scrollW: 52,
+      clientW: 36,
+      auto: false
+    }
+  },
+  {
+    text: '累计下载',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 1045,
+    y: 736,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 90,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 1172,
+    y: 736,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 193,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '5.20 KB',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 1063,
+    y: 768,
+    w: 46,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '10 pkt',
+    cls: '',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 1078,
+    y: 785,
+    w: 31,
+    h: 11,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '3.04 KB',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 1063,
+    y: 812,
+    w: 46,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  },
+  {
+    text: '9 pkt',
+    cls: '',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 1084,
+    y: 829,
+    w: 25,
+    h: 11,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 106,
+      scrollW: 988,
+      clientW: 734,
+      auto: true
+    }
+  }
+]
+
+# conn-history 1024x768 xScrollers=1
+[ { el: 'div.conn-scroll', sw: 988, cw: 734, hint: false, rows: 0 } ]
+
+# conn-history 1024x768 mute=5
+[
+  { el: 'input.n-input__input-el', w: 76, h: 32 },
+  { el: 'input.n-input__input-el', w: 76, h: 32 },
+  { el: 'input.n-input__input-el', w: 36, h: 32 },
+  { el: 'input.n-input__input-el', w: 36, h: 32 },
+  { el: 'input.n-base-selection-input', w: 110, h: 20 }
+]
+
+# dns-metric 1024x768 mute=1
+[ { el: 'input.n-base-selection-input', w: 150, h: 20 } ]
+
+# config 1024x768 clipped=5
+[
+  {
+    text: '海湾蓝',
+    cls: 'ap-name',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(47, 91, 215)',
+    x: 318,
+    y: 382,
+    w: 33,
+    h: 11,
+    clip: {
+      by: 'span.ap-name',
+      over: 15,
+      scrollW: 33,
+      clientW: 18,
+      auto: false
+    }
+  },
+  {
+    text: '青碧',
+    cls: 'ap-name',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 383,
+    y: 382,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'span.ap-name',
+      over: 4,
+      scrollW: 22,
+      clientW: 18,
+      auto: false
+    }
+  },
+  {
+    text: '林绿',
+    cls: 'ap-name',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 448,
+    y: 382,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'span.ap-name',
+      over: 4,
+      scrollW: 22,
+      clientW: 18,
+      auto: false
+    }
+  },
+  {
+    text: '琥珀',
+    cls: 'ap-name',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 514,
+    y: 382,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'span.ap-name',
+      over: 4,
+      scrollW: 22,
+      clientW: 18,
+      auto: false
+    }
+  },
+  {
+    text: '胭红',
+    cls: 'ap-name',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 579,
+    y: 382,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'span.ap-name',
+      over: 4,
+      scrollW: 22,
+      clientW: 18,
+      auto: false
+    }
+  }
+]
+
+# config 1024x768 mute=5
+[
+  { el: 'input.n-base-selection-input', w: 198, h: 20 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 }
+]
+
+# net-settings 1024x768 mute=9
+[
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 188,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 188,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 325,
+    h: 22
+  },
+  { el: 'input.n-input__input-el', w: 518, h: 32 },
+  { el: 'input.n-input__input-el', w: 18, h: 32 },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 325,
+    h: 22
+  }
+]
+
+# mac-binding 1024x768 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# topology 1440x900 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1136,
+    cw: 1110,
+    hint: false,
+    rows: 0
+  }
+]
+
+# nat-v4 1440x900 clipped=1
+[
+  {
+    text: 'Default DHCPv4 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 289,
+    y: 440,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 60,
+      scrollW: 161,
+      clientW: 101,
+      auto: false
+    }
+  }
+]
+
+# nat-v6 1440x900 clipped=1
+[
+  {
+    text: 'Default DHCPv6 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 289,
+    y: 440,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 31,
+      scrollW: 161,
+      clientW: 130,
+      auto: false
+    }
+  }
+]
+
+# dns-providers 1440x900 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# ddns 1440x900 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# certs 1440x900 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# docker 1440x900 clipped=1
+[
+  {
+    text: 'Docker version 26.1.5+dfsg1, build a72d7cd',
+    cls: 'host-v host-version',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 860,
+    y: 226,
+    w: 277,
+    h: 14,
+    clip: {
+      by: 'strong.host-v host-version',
+      over: 33,
+      scrollW: 277,
+      clientW: 245,
+      auto: false
+    }
+  }
+]
+
+# app-mihomo 1440x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 1058, h: 32 },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-singbox 1440x900 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-tailscale 1440x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 1042, h: 32 },
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# conn-live 1440x900 clipped=1
+[
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 723,
+    y: 211,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 11,
+      scrollW: 52,
+      clientW: 41,
+      auto: false
+    }
+  }
+]
+
+# conn-live 1440x900 mute=5
+[
+  { el: 'input.n-input__input-el', w: 106, h: 32 },
+  { el: 'input.n-input__input-el', w: 106, h: 32 },
+  { el: 'input.n-input__input-el', w: 41, h: 32 },
+  { el: 'input.n-input__input-el', w: 41, h: 32 },
+  { el: 'input.n-base-selection-input', w: 110, h: 20 }
+]
+
+# conn-src 1440x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-dst 1440x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-history 1440x900 clipped=2
+[
+  {
+    text: '源端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 544,
+    y: 211,
+    w: 39,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 3,
+      scrollW: 39,
+      clientW: 36,
+      auto: false
+    }
+  },
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 658,
+    y: 211,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 16,
+      scrollW: 52,
+      clientW: 36,
+      auto: false
+    }
+  }
+]
+
+# conn-history 1440x900 mute=5
+[
+  { el: 'input.n-input__input-el', w: 76, h: 32 },
+  { el: 'input.n-input__input-el', w: 76, h: 32 },
+  { el: 'input.n-input__input-el', w: 36, h: 32 },
+  { el: 'input.n-input__input-el', w: 36, h: 32 },
+  { el: 'input.n-base-selection-input', w: 110, h: 20 }
+]
+
+# dns-metric 1440x900 mute=1
+[ { el: 'input.n-base-selection-input', w: 150, h: 20 } ]
+
+# config 1440x900 mute=5
+[
+  { el: 'input.n-base-selection-input', w: 400, h: 20 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 },
+  { el: 'input.', w: 164, h: 3 }
+]
+
+# net-settings 1440x900 mute=9
+[
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 131,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 131,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 277,
+    h: 22
+  },
+  { el: 'input.n-input__input-el', w: 423, h: 32 },
+  { el: 'input.n-input__input-el', w: 18, h: 32 },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 277,
+    h: 22
+  }
+]
+
+# mac-binding 1440x900 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# dashboard 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":1945,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.ov-topo-box',
+    text: '已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·',
+    x: 25,
+    right: 803,
+    w: 778
+  },
+  {
+    el: 'div.ov-topo',
+    text: '已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·',
+    x: 25,
+    right: 803,
+    w: 778
+  },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·',
+    x: 25,
+    right: 803,
+    w: 778
+  },
+  {
+    el: 'div.ov-tnode',
+    text: '主出口mihomo · mihomo-tun198.18.0.1/30 · :7891',
+    x: 581,
+    right: 803,
+    w: 222
+  },
+  { el: 'div.k', text: '主出口', x: 591, right: 793, w: 202 },
+  {
+    el: 'div.v',
+    text: 'mihomo · mihomo-tun',
+    x: 591,
+    right: 793,
+    w: 202
+  }
+]
+
+# dashboard 768x900 xScrollers=1
+[
+  { el: 'div.ov-topo-scroll', sw: 778, cw: 718, hint: false, rows: 0 }
+]
+
+# topology 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":1719,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.pg-iftbl',
+    text: '接口区域类型接入点链路服务入口操作ens18WAN以太网未接入 已连接MSS · NAT · FW ',
+    x: 29,
+    right: 995,
+    w: 966
+  },
+  {
+    el: 'thead.',
+    text: '接口区域类型接入点链路服务入口操作',
+    x: 29,
+    right: 995,
+    w: 966
+  },
+  { el: 'tr.', text: '接口区域类型接入点链路服务入口操作', x: 29, right: 995, w: 966 },
+  { el: 'th.', text: '服务入口', x: 691, right: 883, w: 192 },
+  { el: 'th.', text: '操作', x: 883, right: 995, w: 112 },
+  {
+    el: 'tbody.',
+    text: 'ens18WAN以太网未接入 已连接MSS · NAT · FW · PD接口详情br-lanLAN',
+    x: 29,
+    right: 995,
+    w: 966
+  }
+]
+
+# topology 768x900 clipped=7
+[
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 893,
+    y: 952,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 157,
+      scrollW: 986,
+      clientW: 750,
+      auto: false
+    }
+  },
+  {
+    text: 'MSS · NAT · FW · PD',
+    cls: 'dim',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 701,
+    y: 984,
+    w: 111,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 52,
+      scrollW: 986,
+      clientW: 750,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 893,
+    y: 984,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 181,
+      scrollW: 986,
+      clientW: 750,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 893,
+    y: 1017,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 181,
+      scrollW: 986,
+      clientW: 750,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 893,
+    y: 1050,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 181,
+      scrollW: 986,
+      clientW: 750,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 893,
+    y: 1083,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 181,
+      scrollW: 986,
+      clientW: 750,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 893,
+    y: 1116,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 181,
+      scrollW: 986,
+      clientW: 750,
+      auto: false
+    }
+  }
+]
+
+# topology 768x900 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 736,
+    cw: 710,
+    hint: false,
+    rows: 0
+  }
+]
+
+# topology 768x900 tables cut
+[
+  {
+    rows: 5,
+    cols: 7,
+    tableW: 966,
+    wrapW: 752,
+    wrapCls: 'pg-card pg-board',
+    wrapOverflow: 'hidden',
+    cut: 214
+  }
+]
+
+# routes 768x900 clipped=2
+[
+  {
+    text: 'fe80::be24:11ff:fef3:e5b0',
+    cls: 'rf-mono rf-default-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 177,
+    y: 574,
+    w: 179,
+    h: 15,
+    clip: {
+      by: 'span.rf-mono rf-default-line',
+      over: 46,
+      scrollW: 179,
+      clientW: 132,
+      auto: false
+    }
+  },
+  {
+    text: 'dev-only · 198.18.0.2',
+    cls: 'rf-mono rf-default-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 177,
+    y: 756,
+    w: 150,
+    h: 15,
+    clip: {
+      by: 'span.rf-mono rf-default-line',
+      over: 18,
+      scrollW: 150,
+      clientW: 132,
+      auto: false
+    }
+  }
+]
+
+# ipv6-pd 768x900 clipped=5
+[
+  {
+    text: '2408:8256:1475:5ee4::220/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 141,
+    y: 566,
+    w: 193,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 24,
+      scrollW: 193,
+      clientW: 169,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::be24:11ff:fe8d:5b0f/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 141,
+    y: 585,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 31,
+      scrollW: 200,
+      clientW: 169,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::3867:5dff:fe9c:e342/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 141,
+    y: 662,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 31,
+      scrollW: 200,
+      clientW: 169,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::be24:11ff:fe66:2696/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 141,
+    y: 836,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 31,
+      scrollW: 200,
+      clientW: 169,
+      auto: false
+    }
+  },
+  {
+    text: 'fe80::47c1:9fc9:332f:6b56/64',
+    cls: 'v6-mono v6-address-line',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(74, 79, 87)',
+    x: 141,
+    y: 923,
+    w: 200,
+    h: 15,
+    clip: {
+      by: 'span.v6-mono v6-address-line',
+      over: 31,
+      scrollW: 200,
+      clientW: 169,
+      auto: false
+    }
+  }
+]
+
+# switch-log 768x900 clipped=12
+[
+  {
+    text: '已删除作用域 · 3032534a',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 124,
+    y: 750,
+    w: 147,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 26,
+      scrollW: 147,
+      clientW: 121,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 3032534a',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 124,
+    y: 808,
+    w: 147,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 26,
+      scrollW: 147,
+      clientW: 121,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 16929599',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 124,
+    y: 865,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 27,
+      scrollW: 148,
+      clientW: 121,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 16929599',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 124,
+    y: 922,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 27,
+      scrollW: 148,
+      clientW: 121,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 30757036',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 124,
+    y: 980,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 27,
+      scrollW: 148,
+      clientW: 121,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · 30757036',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 124,
+    y: 1037,
+    w: 148,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 27,
+      scrollW: 148,
+      clientW: 121,
+      auto: false
+    }
+  },
+  {
+    text: '已删除作用域 · efd4c41b',
+    cls: 'sl-scope-name',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 124,
+    y: 1554,
+    w: 143,
+    h: 13,
+    clip: {
+      by: 'span.sl-scope-name',
+      over: 22,
+      scrollW: 143,
+      clientW: 121,
+      auto: false
+    }
+  },
+  {
+    text: 'mihomo → sing-box',
+    cls: 'sl-mono',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 23, 26)',
+    x: 360,
+    y: 1554,
+    w: 126,
+    h: 13,
+    clip: {
+      by: 'span.sl-mono',
+      over: 5,
+      scrollW: 126,
+      clientW: 121,
+      auto: false
+    }
+  }
+]
+
+# nat-v4 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":844,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 9,
+    right: 1149,
+    w: 1140
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 9,
+    right: 1149,
+    w: 1140
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 1149, w: 1140 },
+  { el: 'col.', text: '', x: 679, right: 849, w: 170 },
+  { el: 'col.', text: '', x: 849, right: 929, w: 80 },
+  { el: 'col.', text: '', x: 929, right: 1149, w: 220 }
+]
+
+# nat-v4 768x900 clipped=5
+[
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 869,
+    y: 577,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 132,
+      scrollW: 1140,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv4 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 29,
+    y: 607,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 61,
+      scrollW: 161,
+      clientW: 100,
+      auto: false
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 878,
+    y: 608,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 141,
+      scrollW: 1140,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 878,
+    y: 640,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 141,
+      scrollW: 1140,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 878,
+    y: 672,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 141,
+      scrollW: 1140,
+      clientW: 750,
+      auto: true
+    }
+  }
+]
+
+# nat-v4 768x900 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1140,
+    cw: 750,
+    hint: false,
+    rows: 3
+  }
+]
+
+# nat-v4 768x900 tables cut
+[
+  {
+    rows: 3,
+    cols: 8,
+    tableW: 1140,
+    wrapW: 750,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 390
+  }
+]
+
+# nat-v6 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":844,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 9,
+    right: 1159,
+    w: 1150
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 9,
+    right: 1159,
+    w: 1150
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 1159, w: 1150 },
+  { el: 'col.', text: '', x: 539, right: 789, w: 250 },
+  { el: 'col.', text: '', x: 789, right: 899, w: 110 },
+  { el: 'col.', text: '', x: 899, right: 989, w: 90 }
+]
+
+# nat-v6 768x900 clipped=5
+[
+  {
+    text: '协议',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 809,
+    y: 577,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 72,
+      scrollW: 1150,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 919,
+    y: 577,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 182,
+      scrollW: 1150,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv6 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 29,
+    y: 607,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 31,
+      scrollW: 161,
+      clientW: 130,
+      auto: false
+    }
+  },
+  {
+    text: 'UDP',
+    cls: 'n-data-table-td n-data-table-td--last-row',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 809,
+    y: 607,
+    w: 27,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 77,
+      scrollW: 1150,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 928,
+    y: 608,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 191,
+      scrollW: 1150,
+      clientW: 750,
+      auto: true
+    }
+  }
+]
+
+# nat-v6 768x900 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1150,
+    cw: 750,
+    hint: false,
+    rows: 1
+  }
+]
+
+# nat-v6 768x900 tables cut
+[
+  {
+    rows: 1,
+    cols: 6,
+    tableW: 1150,
+    wrapW: 750,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 400
+  }
+]
+
+# dns-providers 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":844,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称类型凭据状态操作还没有 DNS 服务商配置。添加一个（Cloudflare、阿里云、DNSPod',
+    x: 9,
+    right: 889,
+    w: 880
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称类型凭据状态操作',
+    x: 9,
+    right: 889,
+    w: 880
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 889, w: 880 },
+  { el: 'col.', text: '', x: 659, right: 889, w: 230 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '名称类型凭据状态操作',
+    x: 9,
+    right: 889,
+    w: 880
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '名称类型凭据状态操作',
+    x: 9,
+    right: 889,
+    w: 880
+  }
+]
+
+# dns-providers 768x900 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 880,
+    cw: 750,
+    hint: false,
+    rows: 0
+  }
+]
+
+# dns-providers 768x900 tables cut
+[
+  {
+    rows: 0,
+    cols: 5,
+    tableW: 880,
+    wrapW: 750,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 130
+  }
+]
+
+# dns-providers 768x900 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# ddns 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":844,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名类型当前值上次更新状态操作还没有 DDNS 记录。先添加 DNS 服务商，再新建任务；任务会把 ',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '域名类型当前值上次更新状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 869, w: 860 },
+  { el: 'col.', text: '', x: 707, right: 869, w: 162 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '域名类型当前值上次更新状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '域名类型当前值上次更新状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  }
+]
+
+# ddns 768x900 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 750,
+    hint: false,
+    rows: 0
+  }
+]
+
+# ddns 768x900 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 750,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 110
+  }
+]
+
+# ddns 768x900 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# cert-accounts 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":844,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '账户邮箱目录密钥状态操作暂无 ACME 账户请先创建 ACME 账户',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '账户邮箱目录密钥状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 869, w: 860 },
+  { el: 'col.', text: '', x: 724, right: 869, w: 145 },
+  {
+    el: 'thead.n-data-table-thead',
+    text: '账户邮箱目录密钥状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'tr.n-data-table-tr',
+    text: '账户邮箱目录密钥状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  }
+]
+
+# cert-accounts 768x900 clipped=1
+[
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 744,
+    y: 513,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 5,
+      scrollW: 860,
+      clientW: 752,
+      auto: true
+    }
+  }
+]
+
+# cert-accounts 768x900 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 752,
+    hint: false,
+    rows: 0
+  }
+]
+
+# cert-accounts 768x900 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 752,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 108
+  }
+]
+
+# certs 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":844,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-data-table n-data-table--bottom-bordered n-data-table-',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-wrapper',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table-body n-scrollbar',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  }
+]
+
+# certs 768x900 clipped=3
+[
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 822,
+    y: 499,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 85,
+      scrollW: 855,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '详情',
+    cls: 'n-button__content',
+    fs: 12,
+    lh: '20px',
+    color: 'rgb(72, 128, 255)',
+    x: 776,
+    y: 530,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.table-scroll',
+      over: 41,
+      scrollW: 855,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '更多',
+    cls: 'n-button__content',
+    fs: 12,
+    lh: '20px',
+    color: 'rgb(20, 23, 26)',
+    x: 810,
+    y: 530,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.table-scroll',
+      over: 75,
+      scrollW: 855,
+      clientW: 750,
+      auto: true
+    }
+  }
+]
+
+# certs 768x900 xScrollers=1
+[ { el: 'div.table-scroll', sw: 855, cw: 750, hint: false, rows: 1 } ]
+
+# certs 768x900 mute=1
+[ { el: 'input.n-input__input-el', w: 180, h: 28 } ]
+
+# docker 768x900 clipped=1
+[
+  {
+    text: 'Docker version 26.1.5+dfsg1, build a72d7cd',
+    cls: 'host-v host-version',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 400,
+    y: 226,
+    w: 277,
+    h: 14,
+    clip: {
+      by: 'strong.host-v host-version',
+      over: 133,
+      scrollW: 277,
+      clientW: 145,
+      auto: false
+    }
+  }
+]
+
+# app-mihomo 768x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 658, h: 32 },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-singbox 768x900 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-tailscale 768x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 642, h: 32 },
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# conn-src 768x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-dst 768x900 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-history 768x900 overflowX=0 doc={"sw":768,"cw":768,"sh":900,"ch":900} main={"x":8,"y":56,"w":752,"h":844,"sh":844,"ch":844,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.connection-table',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作08:5',
+    x: 9,
+    right: 997,
+    w: 988
+  },
+  {
+    el: 'div.connection-line list-header',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作',
+    x: 9,
+    right: 997,
+    w: 988
+  },
+  { el: 'div.numeric', text: '累计下载', x: 771, right: 871, w: 100 },
+  { el: 'button.', text: '累计下载', x: 791, right: 871, w: 80 },
+  { el: 'i.n-icon', text: '', x: 791, right: 803, w: 12 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 791,
+    right: 803,
+    w: 12
+  }
+]
+
+# conn-history 768x900 clipped=30
+[
+  {
+    text: '累计下载',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 807,
+    y: 816,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 96,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 934,
+    y: 816,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 199,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '5.20 KB',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 825,
+    y: 848,
+    w: 46,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 112,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '10 pkt',
+    cls: '',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 840,
+    y: 865,
+    w: 31,
+    h: 11,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 112,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '4.39 KB',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 825,
+    y: 892,
+    w: 46,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 112,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '32 pkt',
+    cls: '',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 840,
+    y: 909,
+    w: 31,
+    h: 11,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 112,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '5.20 KB',
+    cls: 'download',
+    fs: 13,
+    lh: '17.55px',
+    color: 'rgb(20, 122, 68)',
+    x: 825,
+    y: 936,
+    w: 46,
+    h: 13,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 112,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  },
+  {
+    text: '10 pkt',
+    cls: '',
+    fs: 11,
+    lh: '14.85px',
+    color: 'rgb(74, 79, 87)',
+    x: 840,
+    y: 953,
+    w: 31,
+    h: 11,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 112,
+      scrollW: 1002,
+      clientW: 750,
+      auto: true
+    }
+  }
+]
+
+# conn-history 768x900 xScrollers=2
+[
+  { el: 'div.conn-scroll', sw: 1002, cw: 750, hint: false, rows: 0 },
+  { el: 'div.v-vl', sw: 1002, cw: 988, hint: false, rows: 0 }
+]
+
+# conn-history 768x900 mute=5
+[
+  { el: 'input.n-input__input-el', w: 326, h: 32 },
+  { el: 'input.n-input__input-el', w: 326, h: 32 },
+  { el: 'input.n-input__input-el', w: 126, h: 32 },
+  { el: 'input.n-input__input-el', w: 126, h: 32 },
+  { el: 'input.n-base-selection-input', w: 370, h: 20 }
+]
+
+# dns-metric 768x900 mute=1
+[ { el: 'input.n-base-selection-input', w: 150, h: 20 } ]
+
+# config 768x900 mute=5
+[
+  { el: 'input.n-base-selection-input', w: 400, h: 20 },
+  { el: 'input.', w: 456, h: 3 },
+  { el: 'input.', w: 456, h: 3 },
+  { el: 'input.', w: 456, h: 3 },
+  { el: 'input.', w: 456, h: 3 }
+]
+
+# net-settings 768x900 mute=9
+[
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 676,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 676,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 676,
+    h: 22
+  },
+  { el: 'input.n-input__input-el', w: 534, h: 32 },
+  { el: 'input.n-input__input-el', w: 18, h: 32 },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 676,
+    h: 22
+  }
+]
+
+# mac-binding 768x900 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# dashboard 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":2719,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.ov-tbl',
+    text: '服务接口地址状态操作 sing-boxsingbox-tun198.19.0.1/30 · :789',
+    x: 25,
+    right: 745,
+    w: 720
+  },
+  { el: 'thead.', text: '服务接口地址状态操作', x: 25, right: 745, w: 720 },
+  { el: 'tr.', text: '服务接口地址状态操作', x: 25, right: 745, w: 720 },
+  { el: 'th.', text: '地址', x: 299, right: 547, w: 248 },
+  { el: 'th.', text: '状态', x: 547, right: 686, w: 139 },
+  { el: 'th.is-end', text: '操作', x: 686, right: 745, w: 59 }
+]
+
+# dashboard 390x844 clipped=12
+[
+  {
+    text: '状态',
+    cls: '',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(110, 116, 124)',
+    x: 559,
+    y: 2203,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 217,
+      scrollW: 720,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'is-end',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(110, 116, 124)',
+    x: 722,
+    y: 2203,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 380,
+      scrollW: 720,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '198.19.0.1/30 · :7892',
+    cls: 'mono',
+    fs: 13,
+    lh: '20.8px',
+    color: 'rgb(20, 23, 26)',
+    x: 311,
+    y: 2243,
+    w: 126,
+    h: 13,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 72,
+      scrollW: 720,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '部分异常',
+    cls: 'ov-chip',
+    fs: 11,
+    lh: '11px',
+    color: 'rgb(161, 96, 0)',
+    x: 567,
+    y: 2245,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 246,
+      scrollW: 720,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '详情',
+    cls: 'ov-link',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 721,
+    y: 2243,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 380,
+      scrollW: 720,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '默认局域网 · 主用正常',
+    cls: 'v',
+    fs: 14,
+    lh: '18.9px',
+    color: 'rgb(72, 128, 255)',
+    x: 289,
+    y: 2501,
+    w: 98,
+    h: 10,
+    clip: {
+      by: 'div.ov-topo-scroll',
+      over: 22,
+      scrollW: 778,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '主出口',
+    cls: 'k',
+    fs: 11,
+    lh: '13.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 608,
+    y: 2441,
+    w: 24,
+    h: 8,
+    clip: {
+      by: 'div.ov-topo-scroll',
+      over: 267,
+      scrollW: 778,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: 'mihomo · mihomo-tun',
+    cls: 'v',
+    fs: 14,
+    lh: '18.9px',
+    color: 'rgb(20, 23, 26)',
+    x: 591,
+    y: 2456,
+    w: 99,
+    h: 10,
+    clip: {
+      by: 'div.ov-topo-scroll',
+      over: 325,
+      scrollW: 778,
+      clientW: 340,
+      auto: true
+    }
+  }
+]
+
+# dashboard 390x844 xScrollers=2
+[
+  { el: 'div.ov-svc-scroll', sw: 720, cw: 340, hint: false, rows: 2 },
+  { el: 'div.ov-topo-scroll', sw: 778, cw: 340, hint: false, rows: 0 }
+]
+
+# dashboard 390x844 tables cut
+[
+  {
+    rows: 2,
+    cols: 5,
+    tableW: 720,
+    wrapW: 340,
+    wrapCls: 'ov-svc-scroll',
+    wrapOverflow: 'auto',
+    cut: 380
+  }
+]
+
+# topology 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":1921,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.pg-iftbl',
+    text: '接口区域类型接入点链路服务入口操作ens18WAN以太网未接入 已连接MSS · NAT · FW ',
+    x: 29,
+    right: 995,
+    w: 966
+  },
+  {
+    el: 'thead.',
+    text: '接口区域类型接入点链路服务入口操作',
+    x: 29,
+    right: 995,
+    w: 966
+  },
+  { el: 'tr.', text: '接口区域类型接入点链路服务入口操作', x: 29, right: 995, w: 966 },
+  { el: 'th.', text: '类型', x: 287, right: 395, w: 108 },
+  { el: 'th.', text: '接入点', x: 395, right: 563, w: 168 },
+  { el: 'th.', text: '链路', x: 563, right: 691, w: 128 }
+]
+
+# topology 390x844 clipped=24
+[
+  {
+    text: '接入点',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 405,
+    y: 1080,
+    w: 36,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 59,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  },
+  {
+    text: '链路',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 573,
+    y: 1080,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 215,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  },
+  {
+    text: '服务入口',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 701,
+    y: 1080,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 367,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 893,
+    y: 1080,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 535,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  },
+  {
+    text: '未接入',
+    cls: 'dim',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 405,
+    y: 1112,
+    w: 36,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 59,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  },
+  {
+    text: '已连接',
+    cls: 'chip',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(20, 122, 68)',
+    x: 591,
+    y: 1113,
+    w: 33,
+    h: 11,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 242,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  },
+  {
+    text: 'MSS · NAT · FW · PD',
+    cls: 'dim',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 701,
+    y: 1112,
+    w: 111,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 430,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 893,
+    y: 1112,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 559,
+      scrollW: 986,
+      clientW: 372,
+      auto: false
+    }
+  }
+]
+
+# topology 390x844 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 358,
+    cw: 332,
+    hint: false,
+    rows: 0
+  }
+]
+
+# topology 390x844 tables cut
+[
+  {
+    rows: 5,
+    cols: 7,
+    tableW: 966,
+    wrapW: 374,
+    wrapCls: 'pg-card pg-board',
+    wrapOverflow: 'hidden',
+    cut: 592
+  }
+]
+
+# nat-v4 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":788,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 9,
+    right: 1149,
+    w: 1140
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 9,
+    right: 1149,
+    w: 1140
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 1149, w: 1140 },
+  { el: 'col.', text: '', x: 249, right: 479, w: 230 },
+  { el: 'col.', text: '', x: 479, right: 579, w: 100 },
+  { el: 'col.', text: '', x: 579, right: 679, w: 100 }
+]
+
+# nat-v4 390x844 clipped=17
+[
+  {
+    text: '内网端口',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 499,
+    y: 665,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 162,
+      scrollW: 1140,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '协议',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 599,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 240,
+      scrollW: 1140,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '来源限制',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 699,
+    y: 665,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 362,
+      scrollW: 1140,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 869,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 510,
+      scrollW: 1140,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv4 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 29,
+    y: 695,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 61,
+      scrollW: 161,
+      clientW: 100,
+      auto: false
+    }
+  },
+  {
+    text: '68',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 499,
+    y: 695,
+    w: 15,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 133,
+      scrollW: 1140,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: 'UDP',
+    cls: 'n-data-table-td',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 599,
+    y: 695,
+    w: 27,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 245,
+      scrollW: 1140,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '任意来源',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 699,
+    y: 695,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 370,
+      scrollW: 1140,
+      clientW: 372,
+      auto: true
+    }
+  }
+]
+
+# nat-v4 390x844 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1140,
+    cw: 372,
+    hint: false,
+    rows: 3
+  }
+]
+
+# nat-v4 390x844 tables cut
+[
+  {
+    rows: 3,
+    cols: 8,
+    tableW: 1140,
+    wrapW: 372,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 768
+  }
+]
+
+# nat-v6 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":788,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 9,
+    right: 1159,
+    w: 1150
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 9,
+    right: 1159,
+    w: 1150
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 1159, w: 1150 },
+  { el: 'col.', text: '', x: 179, right: 539, w: 360 },
+  { el: 'col.', text: '', x: 539, right: 789, w: 250 },
+  { el: 'col.', text: '', x: 789, right: 899, w: 110 }
+]
+
+# nat-v6 390x844 clipped=7
+[
+  {
+    text: '端口配置',
+    cls: '',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 559,
+    y: 665,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 222,
+      scrollW: 1150,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '协议',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 809,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 450,
+      scrollW: 1150,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 919,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 560,
+      scrollW: 1150,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv6 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 29,
+    y: 695,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 31,
+      scrollW: 161,
+      clientW: 130,
+      auto: false
+    }
+  },
+  {
+    text: '546',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 559,
+    y: 695,
+    w: 23,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 201,
+      scrollW: 1150,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: 'UDP',
+    cls: 'n-data-table-td n-data-table-td--last-row',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 809,
+    y: 695,
+    w: 27,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 455,
+      scrollW: 1150,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 928,
+    y: 696,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 569,
+      scrollW: 1150,
+      clientW: 372,
+      auto: true
+    }
+  }
+]
+
+# nat-v6 390x844 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1150,
+    cw: 372,
+    hint: false,
+    rows: 1
+  }
+]
+
+# nat-v6 390x844 tables cut
+[
+  {
+    rows: 1,
+    cols: 6,
+    tableW: 1150,
+    wrapW: 372,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 778
+  }
+]
+
+# dns-providers 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":788,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称类型凭据状态操作还没有 DNS 服务商配置。添加一个（Cloudflare、阿里云、DNSPod',
+    x: 9,
+    right: 889,
+    w: 880
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称类型凭据状态操作',
+    x: 9,
+    right: 889,
+    w: 880
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 889, w: 880 },
+  { el: 'col.', text: '', x: 249, right: 399, w: 150 },
+  { el: 'col.', text: '', x: 399, right: 549, w: 150 },
+  { el: 'col.', text: '', x: 549, right: 659, w: 110 }
+]
+
+# dns-providers 390x844 clipped=4
+[
+  {
+    text: '搜索名称、类型或备注',
+    cls: '',
+    fs: 12,
+    lh: '18px',
+    color: 'rgb(194, 194, 194)',
+    x: 215,
+    y: 559,
+    w: 120,
+    h: 12,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 4,
+      scrollW: 120,
+      clientW: 116,
+      auto: false
+    }
+  },
+  {
+    text: '凭据',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 419,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 60,
+      scrollW: 880,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 569,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 210,
+      scrollW: 880,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 679,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 320,
+      scrollW: 880,
+      clientW: 372,
+      auto: true
+    }
+  }
+]
+
+# dns-providers 390x844 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 880,
+    cw: 372,
+    hint: false,
+    rows: 0
+  }
+]
+
+# dns-providers 390x844 tables cut
+[
+  {
+    rows: 0,
+    cols: 5,
+    tableW: 880,
+    wrapW: 372,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 508
+  }
+]
+
+# dns-providers 390x844 mute=1
+[ { el: 'input.n-input__input-el', w: 116, h: 28 } ]
+
+# ddns 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":788,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名类型当前值上次更新状态操作还没有 DDNS 记录。先添加 DNS 服务商，再新建任务；任务会把 ',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '域名类型当前值上次更新状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 869, w: 860 },
+  { el: 'col.', text: '', x: 329, right: 489, w: 160 },
+  { el: 'col.', text: '', x: 489, right: 607, w: 118 },
+  { el: 'col.', text: '', x: 607, right: 707, w: 100 }
+]
+
+# ddns 390x844 clipped=4
+[
+  {
+    text: '搜索域名、任务或服务商',
+    cls: '',
+    fs: 12,
+    lh: '18px',
+    color: 'rgb(194, 194, 194)',
+    x: 215,
+    y: 542,
+    w: 132,
+    h: 12,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 16,
+      scrollW: 132,
+      clientW: 116,
+      auto: false
+    }
+  },
+  {
+    text: '上次更新',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 509,
+    y: 571,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 172,
+      scrollW: 860,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 627,
+    y: 571,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 268,
+      scrollW: 860,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 727,
+    y: 571,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 368,
+      scrollW: 860,
+      clientW: 372,
+      auto: true
+    }
+  }
+]
+
+# ddns 390x844 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 372,
+    hint: false,
+    rows: 0
+  }
+]
+
+# ddns 390x844 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 372,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 488
+  }
+]
+
+# ddns 390x844 mute=1
+[ { el: 'input.n-input__input-el', w: 116, h: 28 } ]
+
+# cert-accounts 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":788,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '账户邮箱目录密钥状态操作暂无 ACME 账户请先创建 ACME 账户',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '账户邮箱目录密钥状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 869, w: 860 },
+  { el: 'col.', text: '', x: 359, right: 504, w: 145 },
+  { el: 'col.', text: '', x: 504, right: 624, w: 120 },
+  { el: 'col.', text: '', x: 624, right: 724, w: 100 }
+]
+
+# cert-accounts 390x844 clipped=4
+[
+  {
+    text: '目录',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 379,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 18,
+      scrollW: 860,
+      clientW: 374,
+      auto: true
+    }
+  },
+  {
+    text: '密钥',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 524,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 163,
+      scrollW: 860,
+      clientW: 374,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 644,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 283,
+      scrollW: 860,
+      clientW: 374,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 744,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 383,
+      scrollW: 860,
+      clientW: 374,
+      auto: true
+    }
+  }
+]
+
+# cert-accounts 390x844 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 374,
+    hint: false,
+    rows: 0
+  }
+]
+
+# cert-accounts 390x844 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 374,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 486
+  }
+]
+
+# certs 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":788,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-data-table n-data-table--bottom-bordered n-data-table-',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-wrapper',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table-body n-scrollbar',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  }
+]
+
+# certs 390x844 clipped=9
+[
+  {
+    text: '到期',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 384,
+    y: 567,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 25,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '剩余',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 504,
+    y: 567,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 145,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 604,
+    y: 567,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 245,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 822,
+    y: 567,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 463,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '长期有效',
+    cls: 'cert-date',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 384,
+    y: 597,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.table-scroll',
+      over: 55,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '长期',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 513,
+    y: 598,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 154,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '有效',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 613,
+    y: 598,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 254,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '详情',
+    cls: 'n-button__content',
+    fs: 12,
+    lh: '20px',
+    color: 'rgb(72, 128, 255)',
+    x: 776,
+    y: 598,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.table-scroll',
+      over: 419,
+      scrollW: 855,
+      clientW: 372,
+      auto: true
+    }
+  }
+]
+
+# certs 390x844 xScrollers=1
+[ { el: 'div.table-scroll', sw: 855, cw: 372, hint: false, rows: 1 } ]
+
+# certs 390x844 mute=1
+[ { el: 'input.n-input__input-el', w: 116, h: 28 } ]
+
+# docker 390x844 clipped=1
+[
+  {
+    text: 'Docker version 26.1.5+dfsg1, build a72d7cd',
+    cls: 'host-v host-version',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 45,
+    y: 423,
+    w: 277,
+    h: 14,
+    clip: {
+      by: 'strong.host-v host-version',
+      over: 144,
+      scrollW: 277,
+      clientW: 133,
+      auto: false
+    }
+  }
+]
+
+# app-mihomo 390x844 mute=2
+[
+  { el: 'input.n-input__input-el', w: 296, h: 32 },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-singbox 390x844 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-tailscale 390x844 mute=2
+[
+  { el: 'input.n-input__input-el', w: 280, h: 32 },
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# conn-src 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":1095,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'span.n-data-table-sorter',
+    text: '',
+    x: 382,
+    right: 393,
+    w: 11
+  },
+  { el: 'i.n-base-icon', text: '', x: 382, right: 393, w: 11 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 382,
+    right: 393,
+    w: 11
+  }
+]
+
+# conn-src 390x844 clipped=2
+[
+  {
+    text: '55 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 378,
+    y: 892,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 6,
+      scrollW: 376,
+      clientW: 370,
+      auto: true
+    }
+  },
+  {
+    text: '11 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col n-data-table-t',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 378,
+    y: 1037,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 6,
+      scrollW: 376,
+      clientW: 370,
+      auto: true
+    }
+  }
+]
+
+# conn-src 390x844 xScrollers=2
+[
+  {
+    el: 'div.n-data-table-base-table-header',
+    sw: 383,
+    cw: 370,
+    hint: false,
+    rows: 0
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 376,
+    cw: 370,
+    hint: false,
+    rows: 2
+  }
+]
+
+# conn-src 390x844 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-dst 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":1387,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'span.n-data-table-sorter',
+    text: '',
+    x: 382,
+    right: 393,
+    w: 11
+  },
+  { el: 'i.n-base-icon', text: '', x: 382, right: 393, w: 11 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 382,
+    right: 393,
+    w: 11
+  }
+]
+
+# conn-dst 390x844 clipped=2
+[
+  {
+    text: '120 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 378,
+    y: 1168,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 6,
+      scrollW: 376,
+      clientW: 370,
+      auto: true
+    }
+  },
+  {
+    text: '22 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col n-data-table-t',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 378,
+    y: 1329,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 6,
+      scrollW: 376,
+      clientW: 370,
+      auto: true
+    }
+  }
+]
+
+# conn-dst 390x844 xScrollers=2
+[
+  {
+    el: 'div.n-data-table-base-table-header',
+    sw: 383,
+    cw: 370,
+    hint: false,
+    rows: 0
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 376,
+    cw: 370,
+    hint: false,
+    rows: 2
+  }
+]
+
+# conn-dst 390x844 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-history 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":788,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.connection-table',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作08:5',
+    x: 9,
+    right: 997,
+    w: 988
+  },
+  {
+    el: 'div.connection-line list-header',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作',
+    x: 9,
+    right: 997,
+    w: 988
+  },
+  { el: 'div.', text: '最近上报', x: 345, right: 445, w: 100 },
+  { el: 'button.', text: '最近上报', x: 345, right: 409, w: 64 },
+  { el: 'i.n-icon', text: '', x: 397, right: 409, w: 12 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 397,
+    right: 409,
+    w: 12
+  }
+]
+
+# conn-history 390x844 clipped=143
+[
+  {
+    text: '源端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 20,
+    y: 402,
+    w: 39,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 7,
+      scrollW: 39,
+      clientW: 32,
+      auto: false
+    }
+  },
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 129,
+    y: 402,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 20,
+      scrollW: 52,
+      clientW: 32,
+      auto: false
+    }
+  },
+  {
+    text: '最近上报',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 345,
+    y: 967,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 12,
+      scrollW: 1002,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '持续时间',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 455,
+    y: 967,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 122,
+      scrollW: 1002,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '协议 / Flow',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 551,
+    y: 967,
+    w: 61,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 231,
+      scrollW: 1002,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '累计上传',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 697,
+    y: 967,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 364,
+      scrollW: 1002,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '累计下载',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 807,
+    y: 967,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 474,
+      scrollW: 1002,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 934,
+    y: 967,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 577,
+      scrollW: 1002,
+      clientW: 372,
+      auto: true
+    }
+  }
+]
+
+# conn-history 390x844 xScrollers=2
+[
+  { el: 'div.conn-scroll', sw: 1002, cw: 372, hint: false, rows: 0 },
+  { el: 'div.v-vl', sw: 1002, cw: 988, hint: false, rows: 0 }
+]
+
+# conn-history 390x844 mute=5
+[
+  { el: 'input.n-input__input-el', w: 137, h: 32 },
+  { el: 'input.n-input__input-el', w: 137, h: 32 },
+  { el: 'input.n-input__input-el', w: 32, h: 32 },
+  { el: 'input.n-input__input-el', w: 32, h: 32 },
+  { el: 'input.n-base-selection-input', w: 181, h: 20 }
+]
+
+# dns-metric 390x844 mute=1
+[ { el: 'input.n-base-selection-input', w: 150, h: 20 } ]
+
+# config 390x844 mute=5
+[
+  { el: 'input.n-base-selection-input', w: 212, h: 20 },
+  { el: 'input.', w: 228, h: 3 },
+  { el: 'input.', w: 228, h: 3 },
+  { el: 'input.', w: 228, h: 3 },
+  { el: 'input.', w: 228, h: 3 }
+]
+
+# net-settings 390x844 overflowX=0 doc={"sw":390,"cw":390,"sh":844,"ch":844} main={"x":8,"y":56,"w":374,"h":788,"sh":2467,"ch":788,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.netset-table',
+    text: '接口归属类型接入点状态操作外网接口1 · 承接 WAN 出口ens18ethernetWANethe',
+    x: 9,
+    right: 437,
+    w: 428
+  },
+  { el: 'thead.', text: '接口归属类型接入点状态操作', x: 9, right: 437, w: 428 },
+  { el: 'tr.', text: '接口归属类型接入点状态操作', x: 9, right: 437, w: 428 },
+  { el: 'th.act', text: '操作', x: 386, right: 437, w: 51 },
+  {
+    el: 'tbody.',
+    text: '外网接口1 · 承接 WAN 出口ens18ethernetWANethernet—已连接设置内网接',
+    x: 9,
+    right: 437,
+    w: 428
+  },
+  { el: 'tr.grp', text: '外网接口1 · 承接 WAN 出口', x: 9, right: 437, w: 428 }
+]
+
+# net-settings 390x844 clipped=6
+[
+  {
+    text: '操作',
+    cls: 'act',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(110, 116, 124)',
+    x: 401,
+    y: 349,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 42,
+      scrollW: 428,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '设置',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 426,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 42,
+      scrollW: 428,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '设置',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 516,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 42,
+      scrollW: 428,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '设置',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 606,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 42,
+      scrollW: 428,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '设置',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 665,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 42,
+      scrollW: 428,
+      clientW: 372,
+      auto: true
+    }
+  },
+  {
+    text: '查看',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 764,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 42,
+      scrollW: 428,
+      clientW: 372,
+      auto: true
+    }
+  }
+]
+
+# net-settings 390x844 xScrollers=1
+[
+  {
+    el: 'div.netset-table-wrap',
+    sw: 428,
+    cw: 372,
+    hint: false,
+    rows: 9
+  }
+]
+
+# net-settings 390x844 tables cut
+[
+  {
+    rows: 9,
+    cols: 6,
+    tableW: 428,
+    wrapW: 372,
+    wrapCls: 'netset-table-wrap',
+    wrapOverflow: 'auto',
+    cut: 56
+  }
+]
+
+# net-settings 390x844 mute=9
+[
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 298,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 298,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 298,
+    h: 22
+  },
+  { el: 'input.n-input__input-el', w: 156, h: 32 },
+  { el: 'input.n-input__input-el', w: 18, h: 32 },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 298,
+    h: 22
+  }
+]
+
+# mac-binding 390x844 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# dashboard 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":2754,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.ov-tbl',
+    text: '服务接口地址状态操作 sing-boxsingbox-tun198.19.0.1/30 · :789',
+    x: 25,
+    right: 745,
+    w: 720
+  },
+  { el: 'thead.', text: '服务接口地址状态操作', x: 25, right: 745, w: 720 },
+  { el: 'tr.', text: '服务接口地址状态操作', x: 25, right: 745, w: 720 },
+  { el: 'th.', text: '地址', x: 299, right: 547, w: 248 },
+  { el: 'th.', text: '状态', x: 547, right: 686, w: 139 },
+  { el: 'th.is-end', text: '操作', x: 686, right: 745, w: 59 }
+]
+
+# dashboard 360x740 clipped=14
+[
+  {
+    text: '状态',
+    cls: '',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(110, 116, 124)',
+    x: 559,
+    y: 2238,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 247,
+      scrollW: 720,
+      clientW: 310,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'is-end',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(110, 116, 124)',
+    x: 722,
+    y: 2238,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 410,
+      scrollW: 720,
+      clientW: 310,
+      auto: true
+    }
+  },
+  {
+    text: '198.19.0.1/30 · :7892',
+    cls: 'mono',
+    fs: 13,
+    lh: '20.8px',
+    color: 'rgb(20, 23, 26)',
+    x: 311,
+    y: 2278,
+    w: 126,
+    h: 13,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 102,
+      scrollW: 720,
+      clientW: 310,
+      auto: true
+    }
+  },
+  {
+    text: '部分异常',
+    cls: 'ov-chip',
+    fs: 11,
+    lh: '11px',
+    color: 'rgb(161, 96, 0)',
+    x: 567,
+    y: 2280,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 276,
+      scrollW: 720,
+      clientW: 310,
+      auto: true
+    }
+  },
+  {
+    text: '详情',
+    cls: 'ov-link',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 721,
+    y: 2278,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.ov-svc-scroll',
+      over: 410,
+      scrollW: 720,
+      clientW: 310,
+      auto: true
+    }
+  },
+  {
+    text: '作用域判定',
+    cls: 'k',
+    fs: 11,
+    lh: '13.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 306,
+    y: 2521,
+    w: 40,
+    h: 8,
+    clip: {
+      by: 'div.ov-topo-scroll',
+      over: 10,
+      scrollW: 778,
+      clientW: 310,
+      auto: true
+    }
+  },
+  {
+    text: '默认局域网 · 主用正常',
+    cls: 'v',
+    fs: 14,
+    lh: '18.9px',
+    color: 'rgb(72, 128, 255)',
+    x: 289,
+    y: 2536,
+    w: 98,
+    h: 10,
+    clip: {
+      by: 'div.ov-topo-scroll',
+      over: 52,
+      scrollW: 778,
+      clientW: 310,
+      auto: true
+    }
+  },
+  {
+    text: '启动后重新接管出口',
+    cls: 's mono',
+    fs: 12,
+    lh: '16.8px',
+    color: 'rgb(74, 79, 87)',
+    x: 289,
+    y: 2551,
+    w: 78,
+    h: 9,
+    clip: {
+      by: 'div.ov-topo-scroll',
+      over: 31,
+      scrollW: 778,
+      clientW: 310,
+      auto: true
+    }
+  }
+]
+
+# dashboard 360x740 xScrollers=2
+[
+  { el: 'div.ov-svc-scroll', sw: 720, cw: 310, hint: false, rows: 2 },
+  { el: 'div.ov-topo-scroll', sw: 778, cw: 310, hint: false, rows: 0 }
+]
+
+# dashboard 360x740 tables cut
+[
+  {
+    rows: 2,
+    cols: 5,
+    tableW: 720,
+    wrapW: 310,
+    wrapCls: 'ov-svc-scroll',
+    wrapOverflow: 'auto',
+    cut: 410
+  }
+]
+
+# topology 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":2025,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.pg-iftbl',
+    text: '接口区域类型接入点链路服务入口操作ens18WAN以太网未接入 已连接MSS · NAT · FW ',
+    x: 29,
+    right: 995,
+    w: 966
+  },
+  {
+    el: 'thead.',
+    text: '接口区域类型接入点链路服务入口操作',
+    x: 29,
+    right: 995,
+    w: 966
+  },
+  { el: 'tr.', text: '接口区域类型接入点链路服务入口操作', x: 29, right: 995, w: 966 },
+  { el: 'th.', text: '类型', x: 287, right: 395, w: 108 },
+  { el: 'th.', text: '接入点', x: 395, right: 563, w: 168 },
+  { el: 'th.', text: '链路', x: 563, right: 691, w: 128 }
+]
+
+# topology 360x740 clipped=24
+[
+  {
+    text: '接入点',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 405,
+    y: 1165,
+    w: 36,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 89,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  },
+  {
+    text: '链路',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 573,
+    y: 1165,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 245,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  },
+  {
+    text: '服务入口',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 701,
+    y: 1165,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 397,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 893,
+    y: 1165,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 565,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  },
+  {
+    text: '未接入',
+    cls: 'dim',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 405,
+    y: 1197,
+    w: 36,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 89,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  },
+  {
+    text: '已连接',
+    cls: 'chip',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(20, 122, 68)',
+    x: 591,
+    y: 1198,
+    w: 33,
+    h: 11,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 272,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  },
+  {
+    text: 'MSS · NAT · FW · PD',
+    cls: 'dim',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(110, 116, 124)',
+    x: 701,
+    y: 1197,
+    w: 111,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 460,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  },
+  {
+    text: '接口详情',
+    cls: '',
+    fs: 12,
+    lh: '19.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 893,
+    y: 1197,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'section.pg-card pg-board',
+      over: 589,
+      scrollW: 986,
+      clientW: 342,
+      auto: false
+    }
+  }
+]
+
+# topology 360x740 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 328,
+    cw: 302,
+    hint: false,
+    rows: 0
+  }
+]
+
+# topology 360x740 tables cut
+[
+  {
+    rows: 5,
+    cols: 7,
+    tableW: 966,
+    wrapW: 344,
+    wrapCls: 'pg-card pg-board',
+    wrapOverflow: 'hidden',
+    cut: 622
+  }
+]
+
+# nat-v4 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":728,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 9,
+    right: 1149,
+    w: 1140
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称外部端口IPv4 目标内网端口协议来源限制状态操作Default DHCPv4 Client P',
+    x: 9,
+    right: 1149,
+    w: 1140
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 1149, w: 1140 },
+  { el: 'col.', text: '', x: 249, right: 479, w: 230 },
+  { el: 'col.', text: '', x: 479, right: 579, w: 100 },
+  { el: 'col.', text: '', x: 579, right: 679, w: 100 }
+]
+
+# nat-v4 360x740 clipped=17
+[
+  {
+    text: '内网端口',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 499,
+    y: 665,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 192,
+      scrollW: 1140,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '协议',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 599,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 270,
+      scrollW: 1140,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '来源限制',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 699,
+    y: 665,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 392,
+      scrollW: 1140,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 869,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 540,
+      scrollW: 1140,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv4 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 29,
+    y: 695,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 61,
+      scrollW: 161,
+      clientW: 100,
+      auto: false
+    }
+  },
+  {
+    text: '68',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 499,
+    y: 695,
+    w: 15,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 163,
+      scrollW: 1140,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: 'UDP',
+    cls: 'n-data-table-td',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 599,
+    y: 695,
+    w: 27,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 275,
+      scrollW: 1140,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '任意来源',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 699,
+    y: 695,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 400,
+      scrollW: 1140,
+      clientW: 342,
+      auto: true
+    }
+  }
+]
+
+# nat-v4 360x740 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1140,
+    cw: 342,
+    hint: false,
+    rows: 3
+  }
+]
+
+# nat-v4 360x740 tables cut
+[
+  {
+    rows: 3,
+    cols: 8,
+    tableW: 1140,
+    wrapW: 342,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 798
+  }
+]
+
+# nat-v6 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":684,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 9,
+    right: 1159,
+    w: 1150
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称IPv6 目标端口配置协议状态操作Default DHCPv6 Client Port本机546',
+    x: 9,
+    right: 1159,
+    w: 1150
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 1159, w: 1150 },
+  { el: 'col.', text: '', x: 179, right: 539, w: 360 },
+  { el: 'col.', text: '', x: 539, right: 789, w: 250 },
+  { el: 'col.', text: '', x: 789, right: 899, w: 110 }
+]
+
+# nat-v6 360x740 clipped=7
+[
+  {
+    text: '端口配置',
+    cls: '',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 559,
+    y: 665,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 252,
+      scrollW: 1150,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '协议',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 809,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 480,
+      scrollW: 1150,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 919,
+    y: 665,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 590,
+      scrollW: 1150,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: 'Default DHCPv6 Client Port',
+    cls: '',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 29,
+    y: 695,
+    w: 161,
+    h: 13,
+    clip: {
+      by: 'span.n-ellipsis',
+      over: 31,
+      scrollW: 161,
+      clientW: 130,
+      auto: false
+    }
+  },
+  {
+    text: '546',
+    cls: 'mono',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 559,
+    y: 695,
+    w: 23,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 231,
+      scrollW: 1150,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: 'UDP',
+    cls: 'n-data-table-td n-data-table-td--last-row',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 809,
+    y: 695,
+    w: 27,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 485,
+      scrollW: 1150,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '启用',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 928,
+    y: 696,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 599,
+      scrollW: 1150,
+      clientW: 342,
+      auto: true
+    }
+  }
+]
+
+# nat-v6 360x740 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 1150,
+    cw: 342,
+    hint: false,
+    rows: 1
+  }
+]
+
+# nat-v6 360x740 tables cut
+[
+  {
+    rows: 1,
+    cols: 6,
+    tableW: 1150,
+    wrapW: 342,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 808
+  }
+]
+
+# dns-providers 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":731,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '名称类型凭据状态操作还没有 DNS 服务商配置。添加一个（Cloudflare、阿里云、DNSPod',
+    x: 9,
+    right: 889,
+    w: 880
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '名称类型凭据状态操作',
+    x: 9,
+    right: 889,
+    w: 880
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 889, w: 880 },
+  { el: 'col.', text: '', x: 249, right: 399, w: 150 },
+  { el: 'col.', text: '', x: 399, right: 549, w: 150 },
+  { el: 'col.', text: '', x: 549, right: 659, w: 110 }
+]
+
+# dns-providers 360x740 clipped=4
+[
+  {
+    text: '搜索名称、类型或备注',
+    cls: '',
+    fs: 12,
+    lh: '18px',
+    color: 'rgb(194, 194, 194)',
+    x: 197,
+    y: 559,
+    w: 120,
+    h: 12,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 16,
+      scrollW: 120,
+      clientW: 104,
+      auto: false
+    }
+  },
+  {
+    text: '凭据',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 419,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 90,
+      scrollW: 880,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 569,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 240,
+      scrollW: 880,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 679,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 350,
+      scrollW: 880,
+      clientW: 342,
+      auto: true
+    }
+  }
+]
+
+# dns-providers 360x740 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 880,
+    cw: 342,
+    hint: false,
+    rows: 0
+  }
+]
+
+# dns-providers 360x740 tables cut
+[
+  {
+    rows: 0,
+    cols: 5,
+    tableW: 880,
+    wrapW: 342,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 538
+  }
+]
+
+# dns-providers 360x740 mute=1
+[ { el: 'input.n-input__input-el', w: 104, h: 28 } ]
+
+# ddns 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":698,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名类型当前值上次更新状态操作还没有 DDNS 记录。先添加 DNS 服务商，再新建任务；任务会把 ',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '域名类型当前值上次更新状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 869, w: 860 },
+  { el: 'col.', text: '', x: 329, right: 489, w: 160 },
+  { el: 'col.', text: '', x: 489, right: 607, w: 118 },
+  { el: 'col.', text: '', x: 607, right: 707, w: 100 }
+]
+
+# ddns 360x740 clipped=5
+[
+  {
+    text: '搜索域名、任务或服务商',
+    cls: '',
+    fs: 12,
+    lh: '18px',
+    color: 'rgb(194, 194, 194)',
+    x: 197,
+    y: 542,
+    w: 132,
+    h: 12,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 28,
+      scrollW: 132,
+      clientW: 104,
+      auto: false
+    }
+  },
+  {
+    text: '当前值',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 349,
+    y: 571,
+    w: 33,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 31,
+      scrollW: 860,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '上次更新',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 509,
+    y: 571,
+    w: 44,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 202,
+      scrollW: 860,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 627,
+    y: 571,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 298,
+      scrollW: 860,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 727,
+    y: 571,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 398,
+      scrollW: 860,
+      clientW: 342,
+      auto: true
+    }
+  }
+]
+
+# ddns 360x740 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 342,
+    hint: false,
+    rows: 0
+  }
+]
+
+# ddns 360x740 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 342,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 518
+  }
+]
+
+# ddns 360x740 mute=1
+[ { el: 'input.n-input__input-el', w: 104, h: 28 } ]
+
+# cert-accounts 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":754,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-scrollbar-content',
+    text: '账户邮箱目录密钥状态操作暂无 ACME 账户请先创建 ACME 账户',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  {
+    el: 'table.n-data-table-table',
+    text: '账户邮箱目录密钥状态操作',
+    x: 9,
+    right: 869,
+    w: 860
+  },
+  { el: 'colgroup.', text: '', x: 9, right: 869, w: 860 },
+  { el: 'col.', text: '', x: 359, right: 504, w: 145 },
+  { el: 'col.', text: '', x: 504, right: 624, w: 120 },
+  { el: 'col.', text: '', x: 624, right: 724, w: 100 }
+]
+
+# cert-accounts 360x740 clipped=4
+[
+  {
+    text: '目录',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 379,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 48,
+      scrollW: 860,
+      clientW: 344,
+      auto: true
+    }
+  },
+  {
+    text: '密钥',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 524,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 193,
+      scrollW: 860,
+      clientW: 344,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 644,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 313,
+      scrollW: 860,
+      clientW: 344,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 744,
+    y: 601,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 413,
+      scrollW: 860,
+      clientW: 344,
+      auto: true
+    }
+  }
+]
+
+# cert-accounts 360x740 xScrollers=1
+[
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 860,
+    cw: 344,
+    hint: false,
+    rows: 0
+  }
+]
+
+# cert-accounts 360x740 tables cut
+[
+  {
+    rows: 0,
+    cols: 6,
+    tableW: 860,
+    wrapW: 344,
+    wrapCls: 'n-scrollbar-container',
+    wrapOverflow: 'scroll',
+    cut: 516
+  }
+]
+
+# certs 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":684,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.n-data-table n-data-table--bottom-bordered n-data-table-',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-wrapper',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-data-table-base-table-body n-scrollbar',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  },
+  {
+    el: 'div.n-scrollbar-content',
+    text: '域名签发到期剩余状态操作landscape.local+1自签默认长期有效长期有效详情更多',
+    x: 9,
+    right: 864,
+    w: 855
+  }
+]
+
+# certs 360x740 clipped=9
+[
+  {
+    text: '到期',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 384,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 55,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '剩余',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 504,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 175,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '状态',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 604,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 275,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: 'n-data-table-th__title',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 822,
+    y: 588,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 493,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '长期有效',
+    cls: 'cert-date',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 384,
+    y: 618,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.table-scroll',
+      over: 85,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '长期',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 513,
+    y: 619,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 184,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '有效',
+    cls: 'n-tag__content',
+    fs: 11,
+    lh: '14px',
+    color: 'rgb(74, 79, 87)',
+    x: 613,
+    y: 619,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.table-scroll',
+      over: 284,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '详情',
+    cls: 'n-button__content',
+    fs: 12,
+    lh: '20px',
+    color: 'rgb(72, 128, 255)',
+    x: 776,
+    y: 619,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.table-scroll',
+      over: 449,
+      scrollW: 855,
+      clientW: 342,
+      auto: true
+    }
+  }
+]
+
+# certs 360x740 xScrollers=1
+[ { el: 'div.table-scroll', sw: 855, cw: 342, hint: false, rows: 1 } ]
+
+# certs 360x740 mute=1
+[ { el: 'input.n-input__input-el', w: 104, h: 28 } ]
+
+# docker 360x740 clipped=1
+[
+  {
+    text: 'Docker version 26.1.5+dfsg1, build a72d7cd',
+    cls: 'host-v host-version',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 45,
+    y: 423,
+    w: 277,
+    h: 14,
+    clip: {
+      by: 'strong.host-v host-version',
+      over: 159,
+      scrollW: 277,
+      clientW: 118,
+      auto: false
+    }
+  }
+]
+
+# app-mihomo 360x740 mute=2
+[
+  { el: 'input.n-input__input-el', w: 266, h: 32 },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-singbox 360x740 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# app-tailscale 360x740 clipped=1
+[
+  {
+    text: 'tskey-auth-…（留空则首次启用时给登录链接）',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 37,
+    y: 753,
+    w: 270,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 20,
+      scrollW: 270,
+      clientW: 250,
+      auto: false
+    }
+  }
+]
+
+# app-tailscale 360x740 mute=2
+[
+  { el: 'input.n-input__input-el', w: 250, h: 32 },
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]
+
+# conn-src 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":1015,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'span.n-data-table-sorter',
+    text: '',
+    x: 357,
+    right: 368,
+    w: 11
+  },
+  { el: 'i.n-base-icon', text: '', x: 357, right: 368, w: 11 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 357,
+    right: 368,
+    w: 11
+  },
+  {
+    el: 'g.[object SVGAnimatedString]',
+    text: '',
+    x: 359,
+    right: 367,
+    w: 8
+  },
+  {
+    el: 'g.[object SVGAnimatedString]',
+    text: '',
+    x: 359,
+    right: 367,
+    w: 8
+  },
+  {
+    el: 'path.[object SVGAnimatedString]',
+    text: '',
+    x: 359,
+    right: 367,
+    w: 8
+  }
+]
+
+# conn-src 360x740 clipped=2
+[
+  {
+    text: '4 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 353,
+    y: 900,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 11,
+      scrollW: 351,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '0 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col n-data-table-t',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 353,
+    y: 1005,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 11,
+      scrollW: 351,
+      clientW: 340,
+      auto: true
+    }
+  }
+]
+
+# conn-src 360x740 xScrollers=2
+[
+  {
+    el: 'div.n-data-table-base-table-header',
+    sw: 358,
+    cw: 340,
+    hint: false,
+    rows: 0
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 351,
+    cw: 340,
+    hint: false,
+    rows: 2
+  }
+]
+
+# conn-src 360x740 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-dst 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":1310,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'span.n-data-table-sorter',
+    text: '',
+    x: 357,
+    right: 368,
+    w: 11
+  },
+  { el: 'i.n-base-icon', text: '', x: 357, right: 368, w: 11 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 357,
+    right: 368,
+    w: 11
+  },
+  {
+    el: 'g.[object SVGAnimatedString]',
+    text: '',
+    x: 359,
+    right: 367,
+    w: 8
+  },
+  {
+    el: 'g.[object SVGAnimatedString]',
+    text: '',
+    x: 359,
+    right: 367,
+    w: 8
+  },
+  {
+    el: 'path.[object SVGAnimatedString]',
+    text: '',
+    x: 359,
+    right: 367,
+    w: 8
+  }
+]
+
+# conn-dst 360x740 clipped=2
+[
+  {
+    text: '64 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 353,
+    y: 1187,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 11,
+      scrollW: 351,
+      clientW: 340,
+      auto: true
+    }
+  },
+  {
+    text: '0 pps',
+    cls: 'n-data-table-td n-data-table-td--last-col n-data-table-t',
+    fs: 13,
+    lh: '16px',
+    color: 'rgb(20, 23, 26)',
+    x: 353,
+    y: 1300,
+    w: 8,
+    h: 13,
+    clip: {
+      by: 'div.n-scrollbar-container',
+      over: 11,
+      scrollW: 351,
+      clientW: 340,
+      auto: true
+    }
+  }
+]
+
+# conn-dst 360x740 xScrollers=2
+[
+  {
+    el: 'div.n-data-table-base-table-header',
+    sw: 358,
+    cw: 340,
+    hint: false,
+    rows: 0
+  },
+  {
+    el: 'div.n-scrollbar-container',
+    sw: 351,
+    cw: 340,
+    hint: false,
+    rows: 2
+  }
+]
+
+# conn-dst 360x740 mute=2
+[
+  { el: 'input.n-input__input-el', w: 176, h: 32 },
+  { el: 'input.n-base-selection-input', w: 150, h: 20 }
+]
+
+# conn-history 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":684,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'div.connection-table',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作08:5',
+    x: 9,
+    right: 997,
+    w: 988
+  },
+  {
+    el: 'div.connection-line list-header',
+    text: '最近上报 持续时间 源地址 · 源端口 目的地址协议 / Flow 累计上传 累计下载 操作',
+    x: 9,
+    right: 997,
+    w: 988
+  },
+  { el: 'div.', text: '最近上报', x: 345, right: 445, w: 100 },
+  { el: 'button.', text: '最近上报', x: 345, right: 409, w: 64 },
+  { el: 'i.n-icon', text: '', x: 397, right: 409, w: 12 },
+  {
+    el: 'svg.[object SVGAnimatedString]',
+    text: '',
+    x: 397,
+    right: 409,
+    w: 12
+  }
+]
+
+# conn-history 360x740 clipped=133
+[
+  {
+    text: '源端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 20,
+    y: 402,
+    w: 39,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 15,
+      scrollW: 39,
+      clientW: 24,
+      auto: false
+    }
+  },
+  {
+    text: '目的端口',
+    cls: '',
+    fs: 13,
+    lh: '19.5px',
+    color: 'rgb(194, 194, 194)',
+    x: 122,
+    y: 402,
+    w: 52,
+    h: 13,
+    clip: {
+      by: 'div.n-input__placeholder',
+      over: 28,
+      scrollW: 52,
+      clientW: 24,
+      auto: false
+    }
+  },
+  {
+    text: '最近上报',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(72, 128, 255)',
+    x: 345,
+    y: 983,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 42,
+      scrollW: 1002,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '持续时间',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 455,
+    y: 983,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 152,
+      scrollW: 1002,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '协议 / Flow',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 551,
+    y: 983,
+    w: 61,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 261,
+      scrollW: 1002,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '累计上传',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 697,
+    y: 983,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 394,
+      scrollW: 1002,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '累计下载',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 807,
+    y: 983,
+    w: 48,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 504,
+      scrollW: 1002,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '操作',
+    cls: '',
+    fs: 12,
+    lh: '16.2px',
+    color: 'rgb(20, 23, 26)',
+    x: 934,
+    y: 983,
+    w: 24,
+    h: 12,
+    clip: {
+      by: 'div.conn-scroll',
+      over: 607,
+      scrollW: 1002,
+      clientW: 342,
+      auto: true
+    }
+  }
+]
+
+# conn-history 360x740 xScrollers=2
+[
+  { el: 'div.conn-scroll', sw: 1002, cw: 342, hint: false, rows: 0 },
+  { el: 'div.v-vl', sw: 1002, cw: 988, hint: false, rows: 0 }
+]
+
+# conn-history 360x740 mute=5
+[
+  { el: 'input.n-input__input-el', w: 122, h: 32 },
+  { el: 'input.n-input__input-el', w: 122, h: 32 },
+  { el: 'input.n-input__input-el', w: 24, h: 32 },
+  { el: 'input.n-input__input-el', w: 24, h: 32 },
+  { el: 'input.n-base-selection-input', w: 166, h: 20 }
+]
+
+# dns-metric 360x740 mute=1
+[ { el: 'input.n-base-selection-input', w: 150, h: 20 } ]
+
+# config 360x740 mute=5
+[
+  { el: 'input.n-base-selection-input', w: 182, h: 20 },
+  { el: 'input.', w: 198, h: 3 },
+  { el: 'input.', w: 198, h: 3 },
+  { el: 'input.', w: 198, h: 3 },
+  { el: 'input.', w: 198, h: 3 }
+]
+
+# net-settings 360x740 overflowX=0 doc={"sw":360,"cw":360,"sh":740,"ch":740} main={"x":8,"y":56,"w":344,"h":684,"sh":2467,"ch":684,"cls":"n-scrollbar-content main-body"}
+  ovEls: [
+  {
+    el: 'table.netset-table',
+    text: '接口归属类型接入点状态操作外网接口1 · 承接 WAN 出口ens18ethernetWANethe',
+    x: 9,
+    right: 437,
+    w: 428
+  },
+  { el: 'thead.', text: '接口归属类型接入点状态操作', x: 9, right: 437, w: 428 },
+  { el: 'tr.', text: '接口归属类型接入点状态操作', x: 9, right: 437, w: 428 },
+  { el: 'th.', text: '状态', x: 303, right: 386, w: 84 },
+  { el: 'th.act', text: '操作', x: 386, right: 437, w: 51 },
+  {
+    el: 'tbody.',
+    text: '外网接口1 · 承接 WAN 出口ens18ethernetWANethernet—已连接设置内网接',
+    x: 9,
+    right: 437,
+    w: 428
+  }
+]
+
+# net-settings 360x740 clipped=11
+[
+  {
+    text: '操作',
+    cls: 'act',
+    fs: 11,
+    lh: '17.6px',
+    color: 'rgb(110, 116, 124)',
+    x: 401,
+    y: 349,
+    w: 22,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 72,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '已连接',
+    cls: 'chip',
+    fs: 10.5,
+    lh: '16.8px',
+    color: 'rgb(43, 182, 115)',
+    x: 334,
+    y: 427,
+    w: 32,
+    h: 10,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 14,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '设置',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 426,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 72,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '已连接',
+    cls: 'chip',
+    fs: 10.5,
+    lh: '16.8px',
+    color: 'rgb(43, 182, 115)',
+    x: 334,
+    y: 517,
+    w: 32,
+    h: 10,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 14,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '设置',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 516,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 72,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '未连接',
+    cls: 'chip',
+    fs: 10.5,
+    lh: '16.8px',
+    color: 'rgb(110, 116, 124)',
+    x: 334,
+    y: 606,
+    w: 32,
+    h: 10,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 14,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '设置',
+    cls: 'lnk',
+    fs: 11.5,
+    lh: '18.4px',
+    color: 'rgb(72, 128, 255)',
+    x: 400,
+    y: 606,
+    w: 23,
+    h: 11,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 72,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  },
+  {
+    text: '已连接',
+    cls: 'chip',
+    fs: 10.5,
+    lh: '16.8px',
+    color: 'rgb(43, 182, 115)',
+    x: 334,
+    y: 665,
+    w: 32,
+    h: 10,
+    clip: {
+      by: 'div.netset-table-wrap',
+      over: 14,
+      scrollW: 428,
+      clientW: 342,
+      auto: true
+    }
+  }
+]
+
+# net-settings 360x740 xScrollers=1
+[
+  {
+    el: 'div.netset-table-wrap',
+    sw: 428,
+    cw: 342,
+    hint: false,
+    rows: 9
+  }
+]
+
+# net-settings 360x740 tables cut
+[
+  {
+    rows: 9,
+    cols: 6,
+    tableW: 428,
+    wrapW: 342,
+    wrapCls: 'netset-table-wrap',
+    wrapOverflow: 'auto',
+    cut: 86
+  }
+]
+
+# net-settings 360x740 mute=9
+[
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 268,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 268,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 268,
+    h: 22
+  },
+  { el: 'input.n-input__input-el', w: 126, h: 32 },
+  { el: 'input.n-input__input-el', w: 18, h: 32 },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'button.n-button n-button--default-type n-button--medium-type',
+    w: 24,
+    h: 18
+  },
+  {
+    el: 'div.n-switch n-switch--active n-switch--round n-switch--rubb',
+    w: 268,
+    h: 22
+  }
+]
+
+# mac-binding 360x740 mute=1
+[
+  {
+    el: 'div.n-switch n-switch--round n-switch--rubber-band',
+    w: 40,
+    h: 22
+  }
+]

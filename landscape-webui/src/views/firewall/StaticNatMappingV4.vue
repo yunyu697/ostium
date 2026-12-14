@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import PageSubnav from "@/components/layout/PageSubnav.vue";
 import {
@@ -217,10 +218,10 @@ onMounted(refresh_rules);
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("firewall.nat_v4_page_title") }}</div>
+        <h1 class="pg-title">{{ t("firewall.nat_v4_page_title") }}</h1>
         <div class="pg-lede">{{ t("firewall.nat_v4_page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh hide-action />
       <span class="pg-sp" />
       <div class="pg-actions">
         <n-button :loading="loading" @click="refresh_rules">{{
@@ -305,7 +306,7 @@ onMounted(refresh_rules);
       </template>
       <div class="table-scroll">
         <n-spin :show="loading" :description="t('common.loading')">
-          <n-data-table
+          <ResponsiveDataTable
             :columns="columns"
             :data="rows"
             :bordered="false"
@@ -323,7 +324,7 @@ onMounted(refresh_rules);
                 "
               />
             </template>
-          </n-data-table>
+          </ResponsiveDataTable>
         </n-spin>
       </div>
     </n-card>

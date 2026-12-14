@@ -65,7 +65,7 @@ const count_note = computed(() =>
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("network.ipv6pd_page.title") }}</div>
+        <h1 class="pg-title">{{ t("network.ipv6pd_page.title") }}</h1>
         <div class="pg-lede">{{ t("network.ipv6pd_page.lede") }}</div>
       </div>
       <PageFresh />

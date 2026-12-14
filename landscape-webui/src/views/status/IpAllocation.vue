@@ -400,7 +400,7 @@ function goDevices() {
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("ip_alloc.title") }}</div>
+        <h1 class="pg-title">{{ t("ip_alloc.title") }}</h1>
         <div class="pg-lede">{{ t("ip_alloc.lede") }}</div>
       </div>
       <span class="pg-sp" />

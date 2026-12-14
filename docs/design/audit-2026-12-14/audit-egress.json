@@ -1,0 +1,3391 @@
+[
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 1440,
+    "vh": 900,
+    "docScroll": {
+      "sw": 1440,
+      "cw": 1440
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 268,
+      "y": 56,
+      "w": 1152,
+      "h": 844,
+      "sh": 1676,
+      "ch": 844,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded",
+      "w": 248,
+      "x": 0,
+      "h": 900
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 192,
+    "clippedCount": 0,
+    "clipped": [],
+    "smallTextCount": 2,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": 60,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      },
+      {
+        "text": "Ostium",
+        "cls": "rail-foot",
+        "fs": 10,
+        "x": 107,
+        "y": 876,
+        "w": 32,
+        "h": 10
+      }
+    ],
+    "overflowEls": [],
+    "xScrollers": [],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "主题设置",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 46,
+    "bootMs": 2196,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\light-1440-egress.png",
+    "mode": "light",
+    "viewport": "1440x900",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  },
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 1280,
+    "vh": 800,
+    "docScroll": {
+      "sw": 1280,
+      "cw": 1280
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 268,
+      "y": 56,
+      "w": 992,
+      "h": 744,
+      "sh": 1665,
+      "ch": 744,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded",
+      "w": 248,
+      "x": 0,
+      "h": 800
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 192,
+    "clippedCount": 0,
+    "clipped": [],
+    "smallTextCount": 2,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": 60,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      },
+      {
+        "text": "Ostium",
+        "cls": "rail-foot",
+        "fs": 10,
+        "x": 107,
+        "y": 776,
+        "w": 32,
+        "h": 10
+      }
+    ],
+    "overflowEls": [],
+    "xScrollers": [],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "主题设置",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 46,
+    "bootMs": 2136,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\light-1280-egress.png",
+    "mode": "light",
+    "viewport": "1280x800",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  },
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 1024,
+    "vh": 768,
+    "docScroll": {
+      "sw": 1024,
+      "cw": 1024
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 268,
+      "y": 56,
+      "w": 736,
+      "h": 712,
+      "sh": 2119,
+      "ch": 712,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded",
+      "w": 248,
+      "x": 0,
+      "h": 768
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 192,
+    "clippedCount": 0,
+    "clipped": [],
+    "smallTextCount": 2,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": 60,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      },
+      {
+        "text": "Ostium",
+        "cls": "rail-foot",
+        "fs": 10,
+        "x": 107,
+        "y": 744,
+        "w": 32,
+        "h": 10
+      }
+    ],
+    "overflowEls": [],
+    "xScrollers": [
+      {
+        "el": "div.ov-topo-scroll",
+        "sw": 778,
+        "cw": 694,
+        "hint": false,
+        "rows": 0
+      }
+    ],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "主题设置",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 46,
+    "bootMs": 2176,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\light-1024-egress.png",
+    "mode": "light",
+    "viewport": "1024x768",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  },
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 768,
+    "vh": 900,
+    "docScroll": {
+      "sw": 768,
+      "cw": 768
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 8,
+      "y": 56,
+      "w": 752,
+      "h": 844,
+      "sh": 2098,
+      "ch": 844,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded is-mobile",
+      "w": 248,
+      "x": -253,
+      "h": 900
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 188,
+    "clippedCount": 0,
+    "clipped": [],
+    "smallTextCount": 1,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": -193,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      }
+    ],
+    "overflowEls": [
+      {
+        "el": "div.ov-topo-box",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "div.ov-topo",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "svg.[object SVGAnimatedString]",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      }
+    ],
+    "xScrollers": [
+      {
+        "el": "div.ov-topo-scroll",
+        "sw": 778,
+        "cw": 710,
+        "hint": false,
+        "rows": 0
+      }
+    ],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-toggle",
+        "text": "关闭导航",
+        "w": 32,
+        "h": 24
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "API 文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "关于",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "导航",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "主题设置",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 51,
+    "bootMs": 2412,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\light-768-egress.png",
+    "mode": "light",
+    "viewport": "768x900",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  },
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 390,
+    "vh": 844,
+    "docScroll": {
+      "sw": 390,
+      "cw": 390
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 8,
+      "y": 56,
+      "w": 374,
+      "h": 788,
+      "sh": 2891,
+      "ch": 788,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded is-mobile",
+      "w": 248,
+      "x": -253,
+      "h": 844
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 188,
+    "clippedCount": 8,
+    "clipped": [
+      {
+        "text": "默认局域网 · 主用正常",
+        "cls": "v",
+        "fs": 14,
+        "x": 293,
+        "y": 645,
+        "w": 98,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 30,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "启动后重新接管出口",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 293,
+        "y": 660,
+        "w": 78,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 9,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "主出口",
+        "cls": "k",
+        "fs": 11,
+        "x": 612,
+        "y": 585,
+        "w": 24,
+        "h": 8,
+        "by": "div.ov-topo-scroll",
+        "over": 275,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "mihomo · mihomo-tun",
+        "cls": "v",
+        "fs": 14,
+        "x": 595,
+        "y": 601,
+        "w": 99,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 333,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "198.18.0.1/30 · :7891",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 595,
+        "y": 616,
+        "w": 84,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 318,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "备用出口",
+        "cls": "k",
+        "fs": 11,
+        "x": 612,
+        "y": 674,
+        "w": 32,
+        "h": 8,
+        "by": "div.ov-topo-scroll",
+        "over": 283,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "—",
+        "cls": "v",
+        "fs": 14,
+        "x": 595,
+        "y": 690,
+        "w": 8,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 242,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "未启用 · 未配置备用接线",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 595,
+        "y": 705,
+        "w": 93,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 327,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      }
+    ],
+    "smallTextCount": 1,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": -193,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      }
+    ],
+    "overflowEls": [
+      {
+        "el": "div.ov-topo-box",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "div.ov-topo",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "svg.[object SVGAnimatedString]",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      }
+    ],
+    "xScrollers": [
+      {
+        "el": "div.ov-topo-scroll",
+        "sw": 778,
+        "cw": 332,
+        "hint": false,
+        "rows": 0
+      }
+    ],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-toggle",
+        "text": "关闭导航",
+        "w": 32,
+        "h": 24
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "API 文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "关于",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "导航",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "主题设置",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 51,
+    "bootMs": 2122,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\light-390-egress.png",
+    "mode": "light",
+    "viewport": "390x844",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  },
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 360,
+    "vh": 740,
+    "docScroll": {
+      "sw": 360,
+      "cw": 360
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 8,
+      "y": 56,
+      "w": 344,
+      "h": 684,
+      "sh": 2911,
+      "ch": 684,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded is-mobile",
+      "w": 248,
+      "x": -253,
+      "h": 740
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 188,
+    "clippedCount": 9,
+    "clipped": [
+      {
+        "text": "作用域判定",
+        "cls": "k",
+        "fs": 11,
+        "x": 310,
+        "y": 650,
+        "w": 40,
+        "h": 8,
+        "by": "div.ov-topo-scroll",
+        "over": 18,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "默认局域网 · 主用正常",
+        "cls": "v",
+        "fs": 14,
+        "x": 293,
+        "y": 665,
+        "w": 98,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 60,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "启动后重新接管出口",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 293,
+        "y": 680,
+        "w": 78,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 39,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "主出口",
+        "cls": "k",
+        "fs": 11,
+        "x": 612,
+        "y": 605,
+        "w": 24,
+        "h": 8,
+        "by": "div.ov-topo-scroll",
+        "over": 305,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "mihomo · mihomo-tun",
+        "cls": "v",
+        "fs": 14,
+        "x": 595,
+        "y": 621,
+        "w": 99,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 363,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "198.18.0.1/30 · :7891",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 595,
+        "y": 636,
+        "w": 84,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 348,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "备用出口",
+        "cls": "k",
+        "fs": 11,
+        "x": 612,
+        "y": 694,
+        "w": 32,
+        "h": 8,
+        "by": "div.ov-topo-scroll",
+        "over": 313,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "—",
+        "cls": "v",
+        "fs": 14,
+        "x": 595,
+        "y": 710,
+        "w": 8,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 272,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      },
+      {
+        "text": "未启用 · 未配置备用接线",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 595,
+        "y": 725,
+        "w": 93,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 357,
+        "scrollW": 778,
+        "clientW": 302,
+        "auto": true
+      }
+    ],
+    "smallTextCount": 1,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": -193,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      }
+    ],
+    "overflowEls": [
+      {
+        "el": "div.ov-topo-box",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "div.ov-topo",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "svg.[object SVGAnimatedString]",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      }
+    ],
+    "xScrollers": [
+      {
+        "el": "div.ov-topo-scroll",
+        "sw": 778,
+        "cw": 302,
+        "hint": false,
+        "rows": 0
+      }
+    ],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-toggle",
+        "text": "关闭导航",
+        "w": 32,
+        "h": 24
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "API 文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "关于",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "导航",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "主题设置",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 51,
+    "bootMs": 2153,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\light-360-egress.png",
+    "mode": "light",
+    "viewport": "360x740",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  },
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 1440,
+    "vh": 900,
+    "docScroll": {
+      "sw": 1440,
+      "cw": 1440
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 268,
+      "y": 56,
+      "w": 1152,
+      "h": 844,
+      "sh": 1676,
+      "ch": 844,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded",
+      "w": 248,
+      "x": 0,
+      "h": 900
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 192,
+    "clippedCount": 0,
+    "clipped": [],
+    "smallTextCount": 2,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": 60,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      },
+      {
+        "text": "Ostium",
+        "cls": "rail-foot",
+        "fs": 10,
+        "x": 107,
+        "y": 876,
+        "w": 32,
+        "h": 10
+      }
+    ],
+    "overflowEls": [],
+    "xScrollers": [],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 46,
+    "bootMs": 2292,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dark-1440-egress.png",
+    "mode": "dark",
+    "viewport": "1440x900",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  },
+  {
+    "url": "/egress",
+    "title": "Ostium",
+    "vw": 390,
+    "vh": 844,
+    "docScroll": {
+      "sw": 390,
+      "cw": 390
+    },
+    "overflowX": 0,
+    "main": {
+      "x": 8,
+      "y": 56,
+      "w": 374,
+      "h": 788,
+      "sh": 2891,
+      "ch": 788,
+      "cls": "n-scrollbar-content main-body"
+    },
+    "rail": {
+      "cls": "m3-rail is-expanded is-mobile",
+      "w": 248,
+      "x": -253,
+      "h": 844
+    },
+    "headings": [],
+    "h1": 0,
+    "textLen": 188,
+    "clippedCount": 8,
+    "clipped": [
+      {
+        "text": "默认局域网 · 主用正常",
+        "cls": "v",
+        "fs": 14,
+        "x": 293,
+        "y": 645,
+        "w": 98,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 30,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "启动后重新接管出口",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 293,
+        "y": 660,
+        "w": 78,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 9,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "主出口",
+        "cls": "k",
+        "fs": 11,
+        "x": 612,
+        "y": 585,
+        "w": 24,
+        "h": 8,
+        "by": "div.ov-topo-scroll",
+        "over": 275,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "mihomo · mihomo-tun",
+        "cls": "v",
+        "fs": 14,
+        "x": 595,
+        "y": 601,
+        "w": 99,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 333,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "198.18.0.1/30 · :7891",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 595,
+        "y": 616,
+        "w": 84,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 318,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "备用出口",
+        "cls": "k",
+        "fs": 11,
+        "x": 612,
+        "y": 674,
+        "w": 32,
+        "h": 8,
+        "by": "div.ov-topo-scroll",
+        "over": 283,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "—",
+        "cls": "v",
+        "fs": 14,
+        "x": 595,
+        "y": 690,
+        "w": 8,
+        "h": 10,
+        "by": "div.ov-topo-scroll",
+        "over": 242,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      },
+      {
+        "text": "未启用 · 未配置备用接线",
+        "cls": "s mono",
+        "fs": 12,
+        "x": 595,
+        "y": 705,
+        "w": 93,
+        "h": 9,
+        "by": "div.ov-topo-scroll",
+        "over": 327,
+        "scrollW": 778,
+        "clientW": 332,
+        "auto": true
+      }
+    ],
+    "smallTextCount": 1,
+    "smallText": [
+      {
+        "text": "Router Console",
+        "cls": "",
+        "fs": 10,
+        "x": -193,
+        "y": 37,
+        "w": 79,
+        "h": 10
+      }
+    ],
+    "overflowEls": [
+      {
+        "el": "div.ov-topo-box",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "div.ov-topo",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区 LAN 来源默认全部 L",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      },
+      {
+        "el": "svg.[object SVGAnimatedString]",
+        "text": "已连接·有数据 · 近 10s 收/发 > 0已连接·有数据 · 近 10s 收/发 > 0已连接·未启用 · 接口未启用 · 未分区",
+        "x": 29,
+        "right": 807,
+        "w": 778
+      }
+    ],
+    "xScrollers": [
+      {
+        "el": "div.ov-topo-scroll",
+        "sw": 778,
+        "cw": 332,
+        "hint": false,
+        "rows": 0
+      }
+    ],
+    "tables": [],
+    "tiny24": [
+      {
+        "el": "button.n-button n-button--default-type n-button--tiny-type",
+        "text": "显示全部",
+        "w": 56,
+        "h": 20
+      }
+    ],
+    "tiny24Count": 1,
+    "tiny": [
+      {
+        "el": "a.skip-link",
+        "text": "跳到主要内容",
+        "w": 110,
+        "h": 41
+      },
+      {
+        "el": "a.skip-link",
+        "text": "跳到主导航",
+        "w": 97,
+        "h": 41
+      },
+      {
+        "el": "button.rail-toggle",
+        "text": "关闭导航",
+        "w": 32,
+        "h": 24
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "概览",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "系统概览",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "连接指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 指标",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "分流与出口",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "分流策略",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child on",
+        "text": "出口与双活",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用接线",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "切换记录",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "网络",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "内外网设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "网络拓扑",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "设备管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DHCP 与地址",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "路由与转发",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "IPv6",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "防火墙与 NAT",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "防火墙",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "NAT 与映射",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "解析",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 与拦截",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "域名与证书",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DNS 服务商",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "DDNS",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "ACME 账户",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "证书管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "应用",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "应用管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "mihomo",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "sing-box",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent rail-head-btn is-open",
+        "text": "数据与平台",
+        "w": 227,
+        "h": 27
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Docker 管理",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "服务网关",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-child",
+        "text": "Geo 数据",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "系统设置",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "button.rail-item rail-parent",
+        "text": "关于",
+        "w": 227,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "a.n-button n-button--default-type n-button--medium-type",
+        "text": "API 文档",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "关于",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "导航",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type he",
+        "text": "",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--medium-type",
+        "text": "刷新",
+        "w": 54,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      },
+      {
+        "el": "button.n-button n-button--default-type n-button--small-type det",
+        "text": "详情",
+        "w": 44,
+        "h": 32
+      }
+    ],
+    "tinyCount": 51,
+    "bootMs": 2120,
+    "errors": [],
+    "failed": [],
+    "screenshot": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-14\\dark-390-egress.png",
+    "mode": "dark",
+    "viewport": "390x844",
+    "slug": "egress",
+    "label": "出口与双活",
+    "route": "/egress",
+    "status": "Ostium"
+  }
+]

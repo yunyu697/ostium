@@ -209,7 +209,7 @@ function quickBind(device: LanDeviceView) {
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("lan_device.title") }}</div>
+        <h1 class="pg-title">{{ t("lan_device.title") }}</h1>
         <div class="pg-lede">{{ t("lan_device.page_lede") }}</div>
       </div>
       <PageFresh />

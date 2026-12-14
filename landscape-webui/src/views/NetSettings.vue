@@ -495,6 +495,60 @@ onMounted(async () => {
             </template>
           </tbody>
         </table>
+        <!-- 移动端：同一份 groups 渲染成卡片，身份、状态、动作同一屏可见，不再横向滚动六列。 -->
+        <div class="netset-cards">
+          <section
+            v-for="group in groups"
+            :key="group.key"
+            class="netset-cgroup"
+          >
+            <div class="netset-cgroup-head">
+              <b>{{ t(group.label) }}</b>
+              <em>{{ group.rows.length }} · {{ t(group.desc) }}</em>
+            </div>
+            <button
+              v-for="dev in group.rows"
+              :key="dev.name"
+              type="button"
+              class="netset-card"
+              :class="{
+                sel: dev.name === selectedName,
+                approw: appMap.has(dev.name),
+              }"
+              @click="selectNode(dev)"
+            >
+              <span class="netset-card__top">
+                <span class="nm">{{ dev.name }}</span>
+                <span
+                  class="chip"
+                  :data-tone="dev.dev_status.t === 'up' ? 'mint' : 'gray'"
+                >
+                  <i class="dot" />{{ statusLabel(dev) }}
+                </span>
+              </span>
+              <span class="sub">
+                {{
+                  appMap.has(dev.name)
+                    ? t("netset.app_managed")
+                    : typeLabel(dev)
+                }}
+              </span>
+              <span class="netset-card__meta">
+                <span class="chip" :data-tone="zoneTone(dev.zone_type)">
+                  <i class="dot" />{{ zoneLabel(dev.zone_type) }}
+                </span>
+                <span>{{ attachLabel(dev) }}</span>
+              </span>
+              <span class="netset-card__foot">
+                <span class="lnk">{{
+                  appMap.has(dev.name)
+                    ? t("netset.action_view")
+                    : t("netset.action_set")
+                }}</span>
+              </span>
+            </button>
+          </section>
+        </div>
         <div v-if="!devs.length" class="netset-empty">
           {{ t("netset.empty") }}
         </div>
@@ -842,7 +896,8 @@ onMounted(async () => {
   font-size: 11.5px;
   font-weight: 500;
 }
-.netset-table .chip {
+.netset-table .chip,
+.netset-card .chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -852,19 +907,23 @@ onMounted(async () => {
   font-size: 10.5px;
   white-space: nowrap;
 }
-.netset-table .chip[data-tone="prim"] {
+.netset-table .chip[data-tone="prim"],
+.netset-card .chip[data-tone="prim"] {
   background: color-mix(in srgb, var(--hig-accent) 12%, transparent);
   color: var(--hig-accent);
 }
-.netset-table .chip[data-tone="mint"] {
+.netset-table .chip[data-tone="mint"],
+.netset-card .chip[data-tone="mint"] {
   background: color-mix(in srgb, var(--hig-mint, #2bb673) 14%, transparent);
   color: var(--hig-mint, #2bb673);
 }
-.netset-table .chip[data-tone="gray"] {
+.netset-table .chip[data-tone="gray"],
+.netset-card .chip[data-tone="gray"] {
   background: var(--hig-field);
   color: var(--hig-text3);
 }
-.netset-table .dot {
+.netset-table .dot,
+.netset-card .dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -1078,7 +1137,107 @@ onMounted(async () => {
   width: min(720px, calc(100vw - 32px));
 }
 
+/* 桌面保持六列表格；移动端换成卡片，避免 428/372 的横向裁切。 */
+.netset-cards {
+  display: none;
+}
+.netset-cgroup {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.netset-cgroup-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 2px;
+  color: var(--hig-text2);
+  font-size: 12px;
+}
+.netset-cgroup-head b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.netset-cgroup-head em {
+  color: var(--hig-text3);
+  font-style: normal;
+}
+.netset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--hig-separator);
+  border-radius: 12px;
+  background: var(--hig-surface);
+  color: var(--hig-text2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.netset-card.sel,
+.netset-card:hover {
+  border-color: color-mix(in srgb, var(--hig-accent) 35%, var(--hig-separator));
+  background: color-mix(in srgb, var(--hig-accent) 5%, var(--hig-surface));
+}
+.netset-card.approw {
+  background: var(--hig-field);
+}
+.netset-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.netset-card__top .nm {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--hig-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.netset-card__top .chip {
+  flex: 0 0 auto;
+}
+.netset-card .sub {
+  color: var(--hig-text3);
+  font-size: 11px;
+  line-height: 16px;
+}
+.netset-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--hig-text2);
+  font-size: 11.5px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.netset-card__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px solid var(--hig-separator);
+}
+.netset-card__foot .lnk {
+  color: var(--hig-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 @media (max-width: 900px) {
+  .netset-table-wrap .netset-table {
+    display: none;
+  }
+  .netset-cards {
+    display: block;
+  }
   .netset-list__head {
     flex-wrap: wrap;
   }

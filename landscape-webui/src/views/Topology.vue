@@ -305,7 +305,7 @@ onMounted(() => {
         </div>
 
         <MobileInterfaceList v-if="mobile && mode === 'list'" />
-        <table v-else class="pg-iftbl" data-testid="topology-list">
+        <table v-if="!mobile" class="pg-iftbl" data-testid="topology-list">
           <thead>
             <tr>
               <th>{{ t("topology.list_iface") }}</th>

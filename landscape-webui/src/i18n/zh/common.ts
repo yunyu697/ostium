@@ -150,8 +150,10 @@ export default {
     still: "静止",
     lines: "线条",
     glow: "辉光",
+    accent: "强调色",
   },
   login_bg_mode: {
+    brand: "品牌图",
     network: "网络",
     constellation: "星座",
     aurora: "柔光",
@@ -159,10 +161,17 @@ export default {
     off: "无",
   },
   login_bg_hint: {
+    brand: "使用内置品牌背景图，静止不耗电，中央已留空",
     network: "稀疏的点与近邻连线，最接近原版",
     constellation: "点更小更多，连线更短，像星空",
     aurora: "只有几片缓慢漂移的光晕，没有线",
     grid: "极淡的等距点阵，缓慢平移",
     off: "只用纯色背景，不绘制任何元素",
+  },
+  login_bg_brand: {
+    contour: "等高线",
+    aurora: "极光",
+    rings: "信号环",
+    wave: "雾蓝",
   },
 };

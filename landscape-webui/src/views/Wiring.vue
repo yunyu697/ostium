@@ -171,7 +171,7 @@ const updatedText = computed(() =>
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("app_wiring.title") }}</div>
+        <h1 class="pg-title">{{ t("app_wiring.title") }}</h1>
         <div class="pg-sub">{{ t("app_wiring.subtitle") }}</div>
       </div>
       <div class="pg-head-actions">

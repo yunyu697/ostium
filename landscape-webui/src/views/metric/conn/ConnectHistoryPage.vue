@@ -34,7 +34,7 @@ onMounted(load);
   <div v-else class="pg-page history-state">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ $t("metric.connect.title") }}</div>
+        <h1 class="pg-title">{{ $t("metric.connect.title") }}</h1>
         <div class="pg-lede">{{ $t("metric.connect.page_lede_history") }}</div>
       </div>
     </div>

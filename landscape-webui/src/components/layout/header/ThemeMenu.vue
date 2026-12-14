@@ -6,6 +6,7 @@ import type { HigThemeMode } from "@/stores/preference";
 import { useLoginBgStore } from "@/stores/login_bg";
 import { LOGIN_BG_MODES, type LoginBgMode } from "@/lib/loginBgPrefs";
 import { drawLoginBackdrop, stopLoginBackdrop } from "@/lib/loginBackdrop";
+import { brandBackdrop } from "@/lib/brandBackdrops";
 import type { IconRole } from "@/icons/lucide.gen";
 import AppIcon from "@/components/icons/AppIcon.vue";
 
@@ -16,6 +17,7 @@ const themeMode = computed<HigThemeMode>(() => store.themeMode);
 
 const bg = useLoginBgStore();
 const bgCfg = computed(() => bg.cfg);
+const brandPreview = computed(() => brandBackdrop(bgCfg.value.image));
 const bgHint = computed(() => {
   const hintKey = LOGIN_BG_MODES.find(
     (m) => m.id === bgCfg.value.mode,
@@ -129,9 +131,21 @@ onBeforeUnmount(() => stopLoginBackdrop());
           </button>
         </div>
         <p class="hint">{{ bgHint }}</p>
-        <canvas ref="preview" class="preview" aria-hidden="true"></canvas>
+        <canvas
+          v-if="bgCfg.mode !== 'brand'"
+          ref="preview"
+          class="preview"
+          aria-hidden="true"
+        ></canvas>
+        <img
+          v-else
+          class="preview"
+          :src="brandPreview.src"
+          alt=""
+          aria-hidden="true"
+        />
 
-        <template v-if="bgCfg.mode !== 'off'">
+        <template v-if="bgCfg.mode !== 'off' && bgCfg.mode !== 'brand'">
           <label class="slider-row">
             <span>{{ t("common.theme.density") }}</span>
             <input
@@ -300,6 +314,7 @@ onBeforeUnmount(() => stopLoginBackdrop());
   border-radius: 7px;
   border: 0.5px solid var(--hig-separator);
   background: var(--hig-subtle);
+  object-fit: cover;
 }
 
 .slider-row {

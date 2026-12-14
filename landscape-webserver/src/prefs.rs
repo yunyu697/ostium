@@ -64,11 +64,13 @@ pub fn get_prefs_paths() -> Router<LandscapeApp> {
 /// 登录页是未鉴权页面，它得先拿到这份配置才能画背景，所以同一个读取逻辑
 /// 既挂在鉴权层内（/api/v1/prefs/login-bg），也单独暴露一条公开只读路由
 /// （/api/login-bg，见 main.rs）。写入口只有鉴权的那一条。
-const LOGIN_BG_MODES: [&str; 5] = ["network", "constellation", "aurora", "grid", "off"];
+const LOGIN_BG_MODES: [&str; 6] = ["brand", "network", "constellation", "aurora", "grid", "off"];
+const LOGIN_BG_IMAGES: [&str; 4] = ["contour", "aurora", "rings", "wave"];
 
 fn login_bg_default() -> Value {
     json!({
         "mode": "network",
+        "image": "contour",
         "density": 1.0,
         "speed": 1.0,
         "lines": 1.0,
@@ -88,8 +90,11 @@ fn normalize_login_bg(v: &Value) -> Result<Value, String> {
     if !LOGIN_BG_MODES.contains(&mode) {
         return Err(format!("未知的登录背景样式：{mode}"));
     }
+    let image = obj.get("image").and_then(|x| x.as_str()).unwrap_or("contour");
+    let image = if LOGIN_BG_IMAGES.contains(&image) { image } else { "contour" };
     Ok(json!({
         "mode": mode,
+        "image": image,
         "density": num_or(v, "density", 1.0, 0.3, 2.0),
         "speed": num_or(v, "speed", 1.0, 0.0, 2.0),
         "lines": num_or(v, "lines", 1.0, 0.0, 1.6),

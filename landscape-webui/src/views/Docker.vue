@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
   >
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("routes.docker") }}</div>
+        <h1 class="pg-title">{{ t("routes.docker") }}</h1>
         <div class="pg-lede">{{ t("docker.page_lede") }}</div>
       </div>
       <PageFresh />
@@ -781,6 +781,11 @@ onBeforeUnmount(() => {
   font-family: var(--n-font-family-mono);
   font-size: 12px;
   font-weight: 500;
+  /* Docker 版本串带 build 哈希，1440 也被截成 build a…；长值换行而不是省略。 */
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
 }
 
 .host-note {

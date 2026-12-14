@@ -114,11 +114,12 @@ function focusRegion(id: string) {
                   </template>
                 </n-button>
               </n-flex>
+              <span class="header-sep" aria-hidden="true"></span>
               <n-flex align="center">
                 <n-button
                   quaternary
                   circle
-                  class="header-action"
+                  class="header-action is-danger"
                   @click="logout"
                   :aria-label="t('common.logout')"
                   :title="t('common.logout')"
@@ -157,6 +158,15 @@ function focusRegion(id: string) {
 <style scoped>
 .app-header .header-actions {
   flex: 0 0 auto;
+}
+.header-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--hig-separator);
+}
+.header-action.is-danger:hover {
+  color: var(--hig-err);
 }
 .app-header {
   height: 56px;

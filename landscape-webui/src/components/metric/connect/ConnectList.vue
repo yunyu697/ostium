@@ -34,7 +34,7 @@ const sortOrder = defineModel<SortOrder>("sortOrder", { required: true });
 const theme = useThemeVars();
 const frontEnd = useFrontEndStore();
 const mobile = useMobileLayout();
-const cards = computed(() => mobile.value && props.mode === "live");
+const cards = computed(() => mobile.value);
 const mobileRows = computed(() =>
   props.items.map((item) => ({
     key: `${item.key.cpu_id}:${item.key.create_time}`,

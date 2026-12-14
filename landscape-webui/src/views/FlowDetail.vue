@@ -332,7 +332,7 @@ function openEdit() {
     <div class="pg-page flow-detail">
       <div class="pg-head">
         <div class="flow-detail__head-text">
-          <div class="pg-title">
+          <h1 class="pg-title">
             <n-button
               text
               size="small"
@@ -363,7 +363,7 @@ function openEdit() {
                 })
               }}
             </n-tag>
-          </div>
+          </h1>
           <div class="pg-lede">
             {{
               isDefault ? t("flow.detail.default_lede") : t("flow.detail.lede")

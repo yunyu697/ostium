@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
   <n-flex vertical :wrap="false" class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("routes.dashboard") }}</div>
+        <h1 class="pg-title">{{ t("routes.dashboard") }}</h1>
         <div class="pg-lede">{{ t("sysinfo.overview_lede") }}</div>
       </div>
       <PageFresh />

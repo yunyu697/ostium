@@ -1,0 +1,2521 @@
+{
+  "generatedAt": "2026-12-14T01:20:53.701Z",
+  "pages": [
+    {
+      "route": "/",
+      "slug": "dashboard",
+      "label": "系统概览",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 3,
+          "boot": 2464,
+          "status": 200,
+          "small": 9
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 3,
+          "boot": 2369,
+          "status": 200,
+          "small": 9
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 0,
+          "t24": 3,
+          "boot": 2225,
+          "status": 200,
+          "small": 8
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 2,
+          "t24": 3,
+          "boot": 2412,
+          "status": 200,
+          "small": 6
+        },
+        "390x844": {
+          "clip": 12,
+          "xs": 2,
+          "cut": 380,
+          "t24": 2,
+          "boot": 2304,
+          "status": 200,
+          "small": 6
+        },
+        "360x740": {
+          "clip": 14,
+          "xs": 2,
+          "cut": 410,
+          "t24": 2,
+          "boot": 2340,
+          "status": 200,
+          "small": 6
+        }
+      }
+    },
+    {
+      "route": "/topology",
+      "slug": "topology",
+      "label": "网络拓扑",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 0,
+          "t24": 20,
+          "boot": 2231,
+          "status": 200,
+          "small": 10
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2257,
+          "status": 200,
+          "small": 3
+        },
+        "1024x768": {
+          "clip": 8,
+          "xs": 1,
+          "cut": 230,
+          "t24": 6,
+          "boot": 2207,
+          "status": 200,
+          "small": 3
+        },
+        "768x900": {
+          "clip": 7,
+          "xs": 1,
+          "cut": 214,
+          "t24": 6,
+          "boot": 2311,
+          "status": 200,
+          "small": 1
+        },
+        "390x844": {
+          "clip": 24,
+          "xs": 1,
+          "cut": 592,
+          "t24": 6,
+          "boot": 2261,
+          "status": 200,
+          "small": 1
+        },
+        "360x740": {
+          "clip": 24,
+          "xs": 1,
+          "cut": 622,
+          "t24": 6,
+          "boot": 2235,
+          "status": 200,
+          "small": 1
+        }
+      }
+    },
+    {
+      "route": "/flow",
+      "slug": "flow",
+      "label": "分流策略",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2248,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2299,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2232,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2265,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2238,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2284,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/network/lan-devices",
+      "slug": "lan-devices",
+      "label": "DHCP 与地址",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2253,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2247,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2212,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2259,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2224,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2231,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/network/routes",
+      "slug": "routes",
+      "label": "路由与转发",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2260,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2255,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 2,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2233,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 2,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2233,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2218,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2211,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/network/ipv6-pd",
+      "slug": "ipv6-pd",
+      "label": "IPv6",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2238,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2247,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 5,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2332,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 5,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2263,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2236,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2236,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/egress",
+      "slug": "egress",
+      "label": "出口与双活",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2196,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2136,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2176,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2412,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 8,
+          "xs": 1,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2122,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 9,
+          "xs": 1,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2153,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/wiring",
+      "slug": "wiring",
+      "label": "应用接线",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2206,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2202,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2202,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2227,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2244,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2213,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/switch-log",
+      "slug": "switch-log",
+      "label": "切换记录",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 21,
+          "boot": 2218,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 21,
+          "boot": 2219,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 12,
+          "xs": 0,
+          "cut": 0,
+          "t24": 21,
+          "boot": 2249,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 12,
+          "xs": 0,
+          "cut": 0,
+          "t24": 21,
+          "boot": 2289,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 21,
+          "boot": 2271,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 21,
+          "boot": 2255,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/firewall-nat/firewall",
+      "slug": "firewall",
+      "label": "防火墙",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2238,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2240,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2272,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2252,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2243,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 5,
+          "boot": 2220,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/firewall-nat/nat/v4",
+      "slug": "nat-v4",
+      "label": "NAT 与映射 v4",
+      "cells": {
+        "1440x900": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2223,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 1,
+          "xs": 1,
+          "cut": 150,
+          "t24": 6,
+          "boot": 2262,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 8,
+          "xs": 1,
+          "cut": 406,
+          "t24": 6,
+          "boot": 2226,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 5,
+          "xs": 1,
+          "cut": 390,
+          "t24": 6,
+          "boot": 2243,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 17,
+          "xs": 1,
+          "cut": 768,
+          "t24": 6,
+          "boot": 2307,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 17,
+          "xs": 1,
+          "cut": 798,
+          "t24": 6,
+          "boot": 2227,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/firewall-nat/nat/v6",
+      "slug": "nat-v6",
+      "label": "NAT 与映射 v6",
+      "cells": {
+        "1440x900": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2293,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 1,
+          "xs": 1,
+          "cut": 160,
+          "t24": 2,
+          "boot": 2246,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 5,
+          "xs": 1,
+          "cut": 416,
+          "t24": 2,
+          "boot": 2235,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 5,
+          "xs": 1,
+          "cut": 400,
+          "t24": 2,
+          "boot": 2230,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 7,
+          "xs": 1,
+          "cut": 778,
+          "t24": 2,
+          "boot": 2233,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 7,
+          "xs": 1,
+          "cut": 808,
+          "t24": 2,
+          "boot": 2233,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/dns/upstream",
+      "slug": "dns-upstream",
+      "label": "DNS 与拦截",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2210,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2193,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2389,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2186,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2197,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2320,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/dns/redirect",
+      "slug": "dns-redirect",
+      "label": "重定向 / 广告拦截",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2187,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2184,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2230,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2234,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2275,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2205,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/geo/ip",
+      "slug": "geo-ip",
+      "label": "Geo 数据·IP",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2267,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2266,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2227,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2254,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2278,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2240,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/geo/domain",
+      "slug": "geo-domain",
+      "label": "Geo 数据·域名",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2233,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2232,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2221,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2327,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2227,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2214,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/domains/dns-providers",
+      "slug": "dns-providers",
+      "label": "DNS 服务商",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2200,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2204,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 146,
+          "t24": 0,
+          "boot": 2201,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 130,
+          "t24": 0,
+          "boot": 2212,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 4,
+          "xs": 1,
+          "cut": 508,
+          "t24": 0,
+          "boot": 2249,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 4,
+          "xs": 1,
+          "cut": 538,
+          "t24": 0,
+          "boot": 2221,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/domains/ddns",
+      "slug": "ddns",
+      "label": "DDNS",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2213,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2186,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 1,
+          "xs": 1,
+          "cut": 126,
+          "t24": 0,
+          "boot": 2223,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 1,
+          "cut": 110,
+          "t24": 0,
+          "boot": 2206,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 4,
+          "xs": 1,
+          "cut": 488,
+          "t24": 0,
+          "boot": 2258,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 5,
+          "xs": 1,
+          "cut": 518,
+          "t24": 0,
+          "boot": 2198,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/domains/cert-accounts",
+      "slug": "cert-accounts",
+      "label": "ACME 账户",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2203,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2185,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 1,
+          "xs": 1,
+          "cut": 124,
+          "t24": 0,
+          "boot": 2207,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 1,
+          "xs": 1,
+          "cut": 108,
+          "t24": 0,
+          "boot": 2207,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 4,
+          "xs": 1,
+          "cut": 486,
+          "t24": 0,
+          "boot": 2195,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 4,
+          "xs": 1,
+          "cut": 516,
+          "t24": 0,
+          "boot": 2206,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/domains/certs",
+      "slug": "certs",
+      "label": "证书管理",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2196,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2208,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 3,
+          "xs": 1,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2433,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 3,
+          "xs": 1,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2243,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 9,
+          "xs": 1,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2218,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 9,
+          "xs": 1,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2225,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/gateway",
+      "slug": "gateway",
+      "label": "服务网关",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2093,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2083,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2086,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2116,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2069,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2074,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/docker",
+      "slug": "docker",
+      "label": "Docker 管理",
+      "cells": {
+        "1440x900": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2204,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2268,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2216,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2291,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2296,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2217,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/apps/manage",
+      "slug": "apps",
+      "label": "应用管理",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2206,
+          "status": 200,
+          "small": 13
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2193,
+          "status": 200,
+          "small": 13
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2199,
+          "status": 200,
+          "small": 13
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2210,
+          "status": 200,
+          "small": 11
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2215,
+          "status": 200,
+          "small": 11
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2235,
+          "status": 200,
+          "small": 11
+        }
+      }
+    },
+    {
+      "route": "/apps/mihomo",
+      "slug": "app-mihomo",
+      "label": "mihomo",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2217,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2223,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2229,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2254,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2269,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2268,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/apps/sing-box",
+      "slug": "app-singbox",
+      "label": "sing-box",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2203,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2227,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2202,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2237,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2243,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2210,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/apps/tailscale",
+      "slug": "app-tailscale",
+      "label": "Tailscale",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2197,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2218,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2226,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2233,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2454,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2243,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/metrics/conn/live",
+      "slug": "conn-live",
+      "label": "连接指标",
+      "cells": {
+        "1440x900": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2355,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 1,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2243,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 13,
+          "xs": 1,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2248,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2261,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2346,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2335,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/metrics/conn/iface",
+      "slug": "conn-iface",
+      "label": "网卡流量",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2214,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2230,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2203,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2205,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2223,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2205,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/metrics/conn/src",
+      "slug": "conn-src",
+      "label": "源 IP 统计",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2248,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2222,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2261,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2258,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 2,
+          "xs": 2,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2252,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 2,
+          "xs": 2,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2220,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/metrics/conn/dst",
+      "slug": "conn-dst",
+      "label": "目的 IP 统计",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 3,
+          "boot": 2236,
+          "status": 200,
+          "small": 6
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 3,
+          "boot": 2234,
+          "status": 200,
+          "small": 6
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2255,
+          "status": 200,
+          "small": 4
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 2,
+          "boot": 2361,
+          "status": 200,
+          "small": 2
+        },
+        "390x844": {
+          "clip": 2,
+          "xs": 2,
+          "cut": 0,
+          "t24": 3,
+          "boot": 2247,
+          "status": 200,
+          "small": 4
+        },
+        "360x740": {
+          "clip": 2,
+          "xs": 2,
+          "cut": 0,
+          "t24": 3,
+          "boot": 2265,
+          "status": 200,
+          "small": 4
+        }
+      }
+    },
+    {
+      "route": "/metrics/conn/history",
+      "slug": "conn-history",
+      "label": "历史连接",
+      "cells": {
+        "1440x900": {
+          "clip": 2,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2123,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 2,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2106,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 20,
+          "xs": 1,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2095,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 30,
+          "xs": 2,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2144,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 143,
+          "xs": 2,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2098,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 133,
+          "xs": 2,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2110,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/metrics/dns",
+      "slug": "dns-metric",
+      "label": "DNS 指标",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2230,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2221,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2200,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2215,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2299,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2203,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/self-monitor/memory",
+      "slug": "self-monitor",
+      "label": "面板内存",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2080,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2072,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2078,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2073,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2084,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2112,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/config",
+      "slug": "config",
+      "label": "系统设置",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2506,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2386,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 5,
+          "xs": 0,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2394,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2345,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2356,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 6,
+          "boot": 2368,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/net-settings",
+      "slug": "net-settings",
+      "label": "内外网设置",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 7,
+          "boot": 2244,
+          "status": 200,
+          "small": 11
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 7,
+          "boot": 2209,
+          "status": 200,
+          "small": 11
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 7,
+          "boot": 2203,
+          "status": 200,
+          "small": 11
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 7,
+          "boot": 2192,
+          "status": 200,
+          "small": 9
+        },
+        "390x844": {
+          "clip": 6,
+          "xs": 1,
+          "cut": 56,
+          "t24": 7,
+          "boot": 2200,
+          "status": 200,
+          "small": 9
+        },
+        "360x740": {
+          "clip": 11,
+          "xs": 1,
+          "cut": 86,
+          "t24": 7,
+          "boot": 2213,
+          "status": 200,
+          "small": 9
+        }
+      }
+    },
+    {
+      "route": "/mac-binding",
+      "slug": "mac-binding",
+      "label": "设备管理",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2222,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2353,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2244,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2214,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2306,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 1,
+          "boot": 2210,
+          "status": 200,
+          "small": 0
+        }
+      }
+    },
+    {
+      "route": "/about",
+      "slug": "about",
+      "label": "关于",
+      "cells": {
+        "1440x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2188,
+          "status": 200,
+          "small": 2
+        },
+        "1280x800": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2183,
+          "status": 200,
+          "small": 2
+        },
+        "1024x768": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2208,
+          "status": 200,
+          "small": 2
+        },
+        "768x900": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2352,
+          "status": 200,
+          "small": 0
+        },
+        "390x844": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2205,
+          "status": 200,
+          "small": 0
+        },
+        "360x740": {
+          "clip": 0,
+          "xs": 0,
+          "cut": 0,
+          "t24": 0,
+          "boot": 2192,
+          "status": 200,
+          "small": 0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "light-1440x900": {
+      "pages": 37,
+      "clipPages": 5,
+      "clipNodes": 6,
+      "xsPages": 1,
+      "cutPages": 0,
+      "t24": 105,
+      "small": 113,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2506
+    },
+    "dark-1440x900": {
+      "pages": 37,
+      "clipPages": 5,
+      "clipNodes": 6,
+      "xsPages": 1,
+      "cutPages": 0,
+      "t24": 105,
+      "small": 112,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2388
+    },
+    "light-1280x800": {
+      "pages": 37,
+      "clipPages": 5,
+      "clipNodes": 6,
+      "xsPages": 3,
+      "cutPages": 2,
+      "t24": 91,
+      "small": 106,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2386
+    },
+    "light-1024x768": {
+      "pages": 37,
+      "clipPages": 13,
+      "clipNodes": 84,
+      "xsPages": 11,
+      "cutPages": 6,
+      "t24": 90,
+      "small": 103,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2433
+    },
+    "light-768x900": {
+      "pages": 37,
+      "clipPages": 10,
+      "clipNodes": 71,
+      "xsPages": 10,
+      "cutPages": 6,
+      "t24": 89,
+      "small": 29,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2412
+    },
+    "light-390x844": {
+      "pages": 37,
+      "clipPages": 14,
+      "clipNodes": 243,
+      "xsPages": 13,
+      "cutPages": 8,
+      "t24": 89,
+      "small": 31,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2454
+    },
+    "dark-390x844": {
+      "pages": 37,
+      "clipPages": 14,
+      "clipNodes": 240,
+      "xsPages": 13,
+      "cutPages": 8,
+      "t24": 89,
+      "small": 31,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2379
+    },
+    "light-360x740": {
+      "pages": 37,
+      "clipPages": 15,
+      "clipNodes": 243,
+      "xsPages": 13,
+      "cutPages": 8,
+      "t24": 89,
+      "small": 31,
+      "errors": 0,
+      "failed": 0,
+      "bootMax": 2368
+    }
+  },
+  "contrast": {
+    "total": 191,
+    "light": 146,
+    "dark": 45,
+    "byColor": {
+      "rgb(72, 128, 255)": 55,
+      "rgb(110, 116, 124)": 32,
+      "rgb(255, 255, 255)": 20,
+      "rgb(192, 43, 43)": 5,
+      "rgb(161, 96, 0)": 1,
+      "rgb(194, 194, 194)": 32,
+      "rgb(209, 209, 209)": 1,
+      "rgb(123, 160, 255)": 1,
+      "rgb(255, 105, 97)": 6,
+      "rgb(142, 148, 156)": 5,
+      "rgba(255, 255, 255, 0.38)": 32,
+      "rgba(255, 255, 255, 0.28)": 1
+    }
+  },
+  "dialogs": [
+    {
+      "slug": "nat-create",
+      "width": 390,
+      "modal": {
+        "w": 366,
+        "h": 754
+      },
+      "fields": 11,
+      "minBtnH": 18
+    },
+    {
+      "slug": "nat-create",
+      "width": 1440,
+      "modal": {
+        "w": 600,
+        "h": 739
+      },
+      "fields": 11,
+      "minBtnH": 18
+    },
+    {
+      "slug": "flow-create",
+      "width": 390,
+      "modal": {
+        "w": 366,
+        "h": 448
+      },
+      "fields": 3,
+      "minBtnH": 18
+    },
+    {
+      "slug": "flow-create",
+      "width": 1440,
+      "modal": {
+        "w": 600,
+        "h": 448
+      },
+      "fields": 3,
+      "minBtnH": 18
+    },
+    {
+      "slug": "fw-create",
+      "width": 390,
+      "modal": {
+        "w": 366,
+        "h": 424
+      },
+      "fields": 3,
+      "minBtnH": 18
+    },
+    {
+      "slug": "fw-create",
+      "width": 1440,
+      "modal": {
+        "w": 700,
+        "h": 424
+      },
+      "fields": 3,
+      "minBtnH": 18
+    },
+    {
+      "slug": "cert-create",
+      "width": 390,
+      "modal": {
+        "w": 366,
+        "h": 726
+      },
+      "fields": 12,
+      "minBtnH": 18
+    },
+    {
+      "slug": "cert-create",
+      "width": 1440,
+      "modal": {
+        "w": 600,
+        "h": 726
+      },
+      "fields": 12,
+      "minBtnH": 18
+    },
+    {
+      "slug": "ddns-create",
+      "width": 390,
+      "modal": {
+        "w": 366,
+        "h": 755
+      },
+      "fields": 13,
+      "minBtnH": 18
+    },
+    {
+      "slug": "ddns-create",
+      "width": 1440,
+      "modal": {
+        "w": 680,
+        "h": 638
+      },
+      "fields": 13,
+      "minBtnH": 18
+    },
+    {
+      "slug": "dns-create",
+      "width": 390,
+      "modal": {
+        "w": 366,
+        "h": 687
+      },
+      "fields": 7,
+      "minBtnH": 18
+    },
+    {
+      "slug": "dns-create",
+      "width": 1440,
+      "modal": {
+        "w": 620,
+        "h": 580
+      },
+      "fields": 7,
+      "minBtnH": 18
+    },
+    {
+      "slug": "docker-image",
+      "width": 390,
+      "modal": {
+        "w": 351,
+        "h": 844
+      },
+      "fields": 1,
+      "minBtnH": 18
+    },
+    {
+      "slug": "docker-image",
+      "width": 1440,
+      "modal": {
+        "w": 500,
+        "h": 900
+      },
+      "fields": 1,
+      "minBtnH": 18
+    }
+  ]
+}

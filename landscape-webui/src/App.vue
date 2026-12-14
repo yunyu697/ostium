@@ -10,9 +10,10 @@ import {
   applyHigVars,
   HIG_PALETTES,
   higThemeOverrides,
+  paletteWithAccent,
   type HigThemeMode as HigPaletteMode,
 } from "@/theme/hig";
-import type { HigThemeMode } from "@/stores/preference";
+import type { AccentId, HigThemeMode } from "@/stores/preference";
 import { useHScrollIndicator } from "@/composables/useHScrollIndicator";
 
 const prefStore = usePreferenceStore();
@@ -22,6 +23,7 @@ const routeReady = ref(false);
 // Pinia setup-store 在当前 TS/重复 Vue 类型环境下会被推断成 Ref，运行时已解包
 const pref = prefStore as any;
 const themeMode = computed<HigThemeMode>(() => pref.themeMode);
+const accentId = computed<AccentId>(() => pref.accentId as AccentId);
 const language = computed<string | undefined>(() => pref.language);
 const preferredDark = usePreferredDark();
 
@@ -46,8 +48,11 @@ const isDark = computed(
     (themeMode.value === "system" && preferredDark.value),
 );
 
-const palette = computed(
-  () => HIG_PALETTES[(isDark.value ? "dark" : "light") as HigPaletteMode],
+const palette = computed(() =>
+  paletteWithAccent(
+    HIG_PALETTES[(isDark.value ? "dark" : "light") as HigPaletteMode],
+    accentId.value,
+  ),
 );
 
 const currentTheme = computed(() => (isDark.value ? darkTheme : null));

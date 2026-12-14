@@ -457,7 +457,7 @@ const updatedText = computed(() =>
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">
+        <h1 class="pg-title">
           {{ t("wiring.title") }}
           <n-tag
             v-if="membership === 'source_cidr'"
@@ -467,7 +467,7 @@ const updatedText = computed(() =>
             class="pg-title__tag"
             >{{ t("wiring.membership_source_cidr") }}</n-tag
           >
-        </div>
+        </h1>
         <div class="pg-lede">{{ t("wiring.subtitle") }}</div>
       </div>
       <span class="pg-sp" />

@@ -54,7 +54,7 @@ export interface HigPalette {
 
 /*
  * 色相分工（2026-12-12，改回 DashStack 蓝）：
- *   - 主色蓝 H≈220（#4880ff / 暗色 #7ba0ff）。状态色直接取 DashStack token：
+ *   - 主色蓝 H≈220（#3568d8 / 暗色 #7ba0ff）。状态色直接取 DashStack token：
  *     soft #5088ff（hover）、active #4c61cc（pressed）、on-container #2f5bd7（浅底文字）。
  *   - 「互补色」暖红只用在危险 / 删除 / 熔断；它不与主色蓝在同一控件里争语义。
  *   - 提醒用琥珀，成功绿保留既有语义；两色面积都压在 5% 以内。
@@ -66,7 +66,8 @@ export const HIG_PALETTES: Record<HigThemeMode, HigPalette> = {
     dark: false,
     // 方案 A / light：外壳（顶栏+rail）纯白，内容场提到近白 #f5f6f8，卡片纯白 + 1px 线 + 3px 近投影。
     // 场不能压深：白壳—深场—白卡一层一层跳，每张卡的边都是一次明暗反转，整屏看着烦。
-    // 主色改为 DashStack 蓝 #4880ff；selected 用品牌蓝 8% 底，与 DashStack token 对齐。
+    // 主色改为 DashStack 蓝 #3568d8；对白底 5.09:1、白字压主色 5.09:1。
+    // 旧 #4880ff 只有 3.62，链接与主按钮都不达标（2026-12-14 审计 F-06）。
     window: "#ffffff",
     sidebar: "#ffffff",
     canvas: "#f5f6f8",
@@ -75,14 +76,14 @@ export const HIG_PALETTES: Record<HigThemeMode, HigPalette> = {
     subtle: "#f4f5f7",
     hover: "#eaedf2",
     pressed: "#e2e5ec",
-    selected: "rgba(72, 128, 255, 0.08)",
+    selected: "rgba(53, 104, 216, 0.08)",
     text: "#14171a",
     text2: "#4a4f57",
-    text3: "#6e747c",
-    accent: "#4880ff",
-    accentHover: "#5088ff",
-    accentPressed: "#4c61cc",
-    accentOnTint: "#2f5bd7",
+    text3: "#62686f",
+    accent: "#3568d8",
+    accentHover: "#4a76df",
+    accentPressed: "#2a53b8",
+    accentOnTint: "#2a53b8",
     onAccent: "#ffffff",
     series2: "#d07a2c",
     separator: "#e1e4e9",
@@ -103,7 +104,7 @@ export const HIG_PALETTES: Record<HigThemeMode, HigPalette> = {
     subtle: "#2a2e34",
     hover: "#30353c",
     pressed: "#383e45",
-    selected: "rgba(72, 128, 255, 0.16)",
+    selected: "rgba(53, 104, 216, 0.16)",
     text: "#f4f5f7",
     text2: "#b4b9c0",
     text3: "#8e949c",
@@ -226,6 +227,167 @@ export function applyHigVars(p: HigPalette) {
     map[`--m3-ts-${role}-tracking`] = "0";
   }
   for (const [k, v] of Object.entries(map)) s.setProperty(k, v);
+}
+
+/**
+ * 强调色预设。每个预设给出浅/暗两套 accent、hover、pressed、浅底文字与按钮字色；
+ * 数值都按 WCAG 算过：按钮字色对 accent ≥ 4.5:1，浅底文字对 tint ≥ 4.5:1。
+ * 主色不预设紫，紫色只是以后可加的一支，不做默认。
+ */
+export type AccentId = "blue" | "teal" | "green" | "amber" | "rose";
+
+interface AccentTone {
+  accent: string;
+  accentHover: string;
+  accentPressed: string;
+  accentOnTint: string;
+  onAccent: string;
+  /** 图表第二序列：与主色色相拉开，避免两条线糊在一起 */
+  series2?: string;
+}
+
+export interface AccentPreset {
+  id: AccentId;
+  labelKey: string;
+  swatch: string;
+  light: AccentTone;
+  dark: AccentTone;
+}
+
+export const ACCENT_PRESETS: AccentPreset[] = [
+  {
+    id: "blue",
+    labelKey: "config.accent_blue",
+    swatch: "#3568d8",
+    light: {
+      accent: "#3568d8",
+      accentHover: "#4a76df",
+      accentPressed: "#2a53b8",
+      accentOnTint: "#2a53b8",
+      onAccent: "#ffffff",
+    },
+    dark: {
+      accent: "#7ba0ff",
+      accentHover: "#8fb0ff",
+      accentPressed: "#6890e6",
+      accentOnTint: "#8fb0ff",
+      onAccent: "#1b2431",
+    },
+  },
+  {
+    id: "teal",
+    labelKey: "config.accent_teal",
+    swatch: "#0e7f7a",
+    light: {
+      accent: "#0e7f7a",
+      accentHover: "#11918b",
+      accentPressed: "#0b6a66",
+      accentOnTint: "#0a6b67",
+      onAccent: "#ffffff",
+      series2: "#d07a2c",
+    },
+    dark: {
+      accent: "#4fc7bf",
+      accentHover: "#6ad4cd",
+      accentPressed: "#3fb0a9",
+      accentOnTint: "#7fdcd5",
+      onAccent: "#0c2624",
+      series2: "#e8944a",
+    },
+  },
+  {
+    id: "green",
+    labelKey: "config.accent_green",
+    swatch: "#17784a",
+    light: {
+      accent: "#17784a",
+      accentHover: "#1c8b57",
+      accentPressed: "#12633d",
+      accentOnTint: "#12613d",
+      onAccent: "#ffffff",
+      series2: "#c2683a",
+    },
+    dark: {
+      accent: "#52d38c",
+      accentHover: "#6fe0a2",
+      accentPressed: "#43bd7a",
+      accentOnTint: "#7fe3ad",
+      onAccent: "#0c2718",
+      series2: "#e8944a",
+    },
+  },
+  {
+    id: "amber",
+    labelKey: "config.accent_amber",
+    swatch: "#a2570a",
+    light: {
+      accent: "#a2570a",
+      accentHover: "#b6630c",
+      accentPressed: "#874707",
+      accentOnTint: "#8a4a08",
+      onAccent: "#ffffff",
+      series2: "#2f6f8f",
+    },
+    dark: {
+      accent: "#f2ab5c",
+      accentHover: "#f7bd7d",
+      accentPressed: "#dd9648",
+      accentOnTint: "#ffc98f",
+      onAccent: "#2a1a08",
+      series2: "#6fb6d8",
+    },
+  },
+  {
+    id: "rose",
+    labelKey: "config.accent_rose",
+    swatch: "#b3163f",
+    light: {
+      accent: "#b3163f",
+      accentHover: "#c81a48",
+      accentPressed: "#961233",
+      accentOnTint: "#9c1236",
+      onAccent: "#ffffff",
+      series2: "#2f6f8f",
+    },
+    dark: {
+      accent: "#ff7a95",
+      accentHover: "#ff94aa",
+      accentPressed: "#ec6380",
+      accentOnTint: "#ffa1b4",
+      onAccent: "#2a0d13",
+      series2: "#6fb6d8",
+    },
+  },
+];
+
+function hexRgb(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  return [
+    parseInt(h.slice(0, 2), 16),
+    parseInt(h.slice(2, 4), 16),
+    parseInt(h.slice(4, 6), 16),
+  ];
+}
+
+/** 把强调色叠到中性层上；只换 accent 一族与 selected 底色，其它中性层不动。 */
+export function paletteWithAccent(
+  base: HigPalette,
+  id: AccentId | undefined,
+): HigPalette {
+  const p = ACCENT_PRESETS.find((x) => x.id === id);
+  if (!p) return base;
+  const tone = base.dark ? p.dark : p.light;
+  const [r, g, b] = hexRgb(tone.accent);
+  return {
+    ...base,
+    accent: tone.accent,
+    accentHover: tone.accentHover,
+    accentPressed: tone.accentPressed,
+    accentOnTint: tone.accentOnTint,
+    onAccent: tone.onAccent,
+    series2: tone.series2 ?? base.series2,
+    selected: `rgba(${r}, ${g}, ${b}, ${base.dark ? 0.16 : 0.08})`,
+  };
 }
 
 /**

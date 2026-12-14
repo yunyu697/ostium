@@ -413,7 +413,7 @@ function openOps(row: IfaceRouteRow) {
   <div class="pg-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("routing_forward.title") }}</div>
+        <h1 class="pg-title">{{ t("routing_forward.title") }}</h1>
         <div class="pg-lede">{{ t("routing_forward.lede") }}</div>
       </div>
       <span class="pg-sp" />

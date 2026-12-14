@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useMediaQuery } from "@vueuse/core";
 import type { AppSummary } from "@/api/apps";
 import type { AppWiring, EgressScope } from "@/api/wiring";
 import { wiringHealthy } from "@/lib/overview";
@@ -17,12 +18,15 @@ const props = withDefaults(
 const { t, te } = useI18n({ useScope: "global" });
 const wrap = ref<HTMLElement | null>(null);
 const scale = ref(1);
+const isMobile = useMediaQuery("(max-width: 600px)");
 const TOPO_W = 1080;
 const TOPO_H = 236;
 
 function fit() {
   const width = wrap.value?.clientWidth ?? TOPO_W;
-  scale.value = Math.min(1, Math.max(0.72, width / TOPO_W));
+  // 旧下限 .72 在 390 下算出 778px，宽出容器一倍；让画布真正随容器缩，
+  // 600 以下另有纵向堆叠版，不再靠缩字号硬塞。
+  scale.value = Math.min(1, Math.max(0.25, width / TOPO_W));
 }
 let ro: ResizeObserver | undefined;
 onMounted(async () => {
@@ -192,8 +196,43 @@ const v6Text = computed(() =>
 
 <template>
   <div class="ov-topo-block">
-    <div ref="wrap" class="ov-topo-scroll">
+    <div ref="wrap" class="ov-topo-scroll" :class="{ 'is-mobile': isMobile }">
+      <div v-if="isMobile" class="ov-mtopo">
+        <div class="ov-mnode">
+          <span class="ov-mk">{{ t("sysinfo.overview.lan_source") }}</span>
+          <strong>{{
+            scope?.scope_kind === "default_lan"
+              ? t("sysinfo.overview.all_lan")
+              : scope?.scope_ref || "--"
+          }}</strong>
+          <small>{{ lanSub }}</small>
+        </div>
+        <i class="ov-mflow" aria-hidden="true"></i>
+        <div class="ov-mnode">
+          <span class="ov-mk">{{ t("sysinfo.overview.scope") }}</span>
+          <strong>{{ scopeKind }} · {{ scopeState }}</strong>
+          <small class="mono">{{
+            lastReason || (scope?.scope_id ? scope.scope_id.slice(0, 8) : "--")
+          }}</small>
+        </div>
+        <i class="ov-mflow" aria-hidden="true"></i>
+        <div class="ov-mnode" :data-tone="mainTone">
+          <span class="ov-mk">{{ t("sysinfo.overview.primary") }}</span>
+          <strong>{{ primary ? nodeText(primary) : "—" }}</strong>
+          <small class="mono">{{ mainSub }}</small>
+        </div>
+        <div
+          class="ov-mnode"
+          :class="{ 'is-standby': true }"
+          :data-tone="standbyTone"
+        >
+          <span class="ov-mk">{{ t("sysinfo.overview.standby") }}</span>
+          <strong>{{ standby ? nodeText(standby) : "—" }}</strong>
+          <small class="mono">{{ standbySub }}</small>
+        </div>
+      </div>
       <div
+        v-else
         class="ov-topo-box"
         :style="{ width: `${TOPO_W * scale}px`, height: `${TOPO_H * scale}px` }"
       >
@@ -521,3 +560,64 @@ const v6Text = computed(() =>
     </div>
   </div>
 </template>
+
+<style scoped>
+.ov-topo-scroll.is-mobile {
+  overflow: visible;
+}
+.ov-mtopo {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.ov-mnode {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--hig-separator);
+  border-left: 3px solid var(--hig-text3);
+  border-radius: 10px;
+  background: var(--hig-surface);
+}
+.ov-mnode[data-tone="mint"] {
+  border-left-color: var(--hig-mint, #2bb673);
+}
+.ov-mnode[data-tone="amber"] {
+  border-left-color: var(--hig-warn, #c58a1c);
+}
+.ov-mnode[data-tone="prim"] {
+  border-left-color: var(--hig-accent);
+}
+.ov-mk {
+  color: var(--hig-text3);
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ov-mnode strong {
+  color: var(--hig-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.ov-mnode small {
+  color: var(--hig-text2);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.ov-mflow {
+  display: block;
+  width: 1px;
+  height: 14px;
+  margin-left: 22px;
+  background: var(--hig-separator);
+}
+.ov-mnode.is-standby {
+  margin-top: 8px;
+  border-left-style: dashed;
+}
+</style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import LandscapeMark from "../components/brand/LandscapeMark.vue";
 
 const { t } = useI18n();
 const version = __APP_VERSION__;
@@ -9,33 +10,34 @@ const version = __APP_VERSION__;
   <div class="pg-page about-page">
     <div class="pg-head">
       <div>
-        <div class="pg-title">{{ t("routes.about") }}</div>
+        <h1 class="pg-title">{{ t("routes.about") }}</h1>
         <div class="pg-lede">{{ t("about.lede") }}</div>
       </div>
     </div>
 
-    <n-card class="pg-card">
-      <template #header>
-        <span>{{ t("about.section") }}</span>
-      </template>
-
-      <div class="about-body">
-        <div class="about-brand">
-          <div class="about-name">Ostium</div>
-          <div class="about-sub">Router Console</div>
-          <p class="about-intro">{{ t("about.description") }}</p>
+    <n-card class="pg-card about-card">
+      <div class="about-inner">
+        <div class="about-head">
+          <div class="about-mark"><LandscapeMark /></div>
+          <div class="about-id">
+            <div class="about-name">Ostium</div>
+            <div class="about-sub">Router Console</div>
+          </div>
+          <span class="about-version about-mono">v{{ version }}</span>
         </div>
 
-        <div class="about-kv">
-          <div class="about-row">
+        <p class="about-intro">{{ t("about.description") }}</p>
+
+        <div class="about-meta">
+          <div class="about-item">
             <span class="about-label">{{ t("about.version_label") }}</span>
             <span class="about-value about-mono">{{ version }}</span>
           </div>
-          <div class="about-row">
+          <div class="about-item">
             <span class="about-label">{{ t("about.runtime_label") }}</span>
             <span class="about-value about-mono">landscape-webserver</span>
           </div>
-          <div class="about-row">
+          <div class="about-item">
             <span class="about-label">{{ t("about.license_label") }}</span>
             <span class="about-value">GPLv3</span>
           </div>
@@ -46,18 +48,40 @@ const version = __APP_VERSION__;
 </template>
 
 <style scoped>
-.about-body {
+.about-inner {
+  padding: 22px 24px 20px;
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.about-mark {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 40px;
-  align-items: start;
-  padding: 4px 2px 8px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--hig-text);
+}
+
+.about-mark :deep(svg) {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+
+.about-id {
+  min-width: 0;
 }
 
 .about-name {
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 36px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.2px;
   color: var(--hig-text);
 }
 
@@ -69,32 +93,44 @@ const version = __APP_VERSION__;
   color: var(--hig-text3);
 }
 
+.about-version {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--hig-border);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-text2);
+  white-space: nowrap;
+}
+
 .about-intro {
-  margin: 16px 0 0;
-  max-width: 46em;
-  font-size: 13px;
-  line-height: 21px;
+  margin: 18px 0 0;
+  max-width: 72em;
+  font-size: 14px;
+  line-height: 23px;
   color: var(--hig-text2);
 }
 
-.about-kv {
-  border: 1px solid var(--hig-border);
-  border-radius: 10px;
-  overflow: hidden;
+.about-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hig-separator);
 }
 
-.about-row {
+.about-item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 40px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--hig-border);
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 20px;
 }
 
-.about-row:last-child {
-  border-bottom: 0;
+.about-item + .about-item {
+  padding-left: 20px;
+  border-left: 1px solid var(--hig-separator);
 }
 
 .about-label {
@@ -104,10 +140,9 @@ const version = __APP_VERSION__;
 }
 
 .about-value {
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 22px;
   color: var(--hig-text);
-  text-align: right;
   word-break: break-all;
 }
 
@@ -115,10 +150,27 @@ const version = __APP_VERSION__;
   font-family: var(--hig-font-mono);
 }
 
-@media (max-width: 860px) {
-  .about-body {
+@media (max-width: 720px) {
+  .about-inner {
+    padding: 18px 16px 16px;
+  }
+
+  .about-meta {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+  }
+
+  .about-item {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+  }
+
+  .about-item + .about-item {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--hig-separator);
   }
 }
 </style>
