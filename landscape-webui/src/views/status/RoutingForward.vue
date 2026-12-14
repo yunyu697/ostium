@@ -882,7 +882,7 @@ function openOps(row: IfaceRouteRow) {
   padding: 36px 0 8px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .rf-head {
     display: none;
   }

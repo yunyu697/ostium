@@ -2203,4 +2203,37 @@ html[data-skin="hig"] .ov-tl-dot.is-coral {
     width: 44px;
     height: 44px;
   }
+  /* 开关本体只有 40×22，视觉不变，用不可见的命中层补到 44 高 */
+  html[data-skin="hig"] .n-switch {
+    position: relative;
+  }
+  html[data-skin="hig"] .n-switch::after {
+    content: "";
+    position: absolute;
+    inset: -11px -10px;
+  }
+  /* 下拉框与输入框统一抬到 44 命中高，避免 20 高的可点区域 */
+  html[data-skin="hig"] .n-base-selection {
+    min-height: 44px;
+  }
+  html[data-skin="hig"] .n-base-selection .n-base-selection-label {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+  }
+  html[data-skin="hig"] .n-input {
+    min-height: 44px;
+  }
+}
+
+/* 1024 档表格列更窄：表头允许换行，单元格长值（IPv6/端口组合）允许断行 */
+@media (max-width: 1199px) {
+  html[data-skin="hig"] .n-data-table .n-data-table-th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 16px;
+  }
+  html[data-skin="hig"] .n-data-table .n-data-table-td {
+    overflow-wrap: anywhere;
+  }
 }

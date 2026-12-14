@@ -521,38 +521,39 @@ statusTimer = setInterval(pollStatus, 5000);
 
 <template>
   <div class="pg-page app-page">
-    <div class="pg-head">
-      <div>
+    <div class="pg-head app-head">
+      <div class="app-head__main">
         <div class="app-title-row">
-          <h2 class="pg-title">
+          <h1 class="pg-title">
             {{ t(`routes.app-${kind === "sing-box" ? "singbox" : kind}`) }}
-          </h2>
+          </h1>
           <span class="app-head__chip" :class="`is-${phase}`">{{
             t(`apps.state_${phase}`)
           }}</span>
         </div>
         <div class="pg-lede">{{ headLede }}</div>
       </div>
-      <PageFresh />
-      <span class="pg-sp" />
-      <div class="pg-actions">
-        <n-button
-          v-if="kind !== 'tailscale'"
-          size="small"
-          quaternary
-          @click="openKernel"
-        >
-          {{ t("apps.kernel.entry") }}
-        </n-button>
-        <n-button
-          size="small"
-          :type="running ? 'default' : 'primary'"
-          :disabled="phase === 'absent' || phase === 'residual'"
-          :loading="busy"
-          @click="toggle"
-        >
-          {{ running ? t("apps.stop") : t("apps.start") }}
-        </n-button>
+      <div class="app-head__tools">
+        <PageFresh />
+        <div class="app-head__actions">
+          <n-button
+            v-if="kind !== 'tailscale'"
+            size="small"
+            quaternary
+            @click="openKernel"
+          >
+            {{ t("apps.kernel.entry") }}
+          </n-button>
+          <n-button
+            size="small"
+            :type="running ? 'default' : 'primary'"
+            :disabled="phase === 'absent' || phase === 'residual'"
+            :loading="busy"
+            @click="toggle"
+          >
+            {{ running ? t("apps.stop") : t("apps.start") }}
+          </n-button>
+        </div>
       </div>
     </div>
 
@@ -1067,6 +1068,26 @@ statusTimer = setInterval(pollStatus, 5000);
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* 页头只分两块：左边标题/状态，右边刷新与动作。刷新不再漂在标题后面。 */
+.app-head__main {
+  min-width: 0;
+}
+
+.app-head__tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.app-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .app-head__chip {
   display: inline-flex;
   align-items: center;
@@ -1311,6 +1332,16 @@ statusTimer = setInterval(pollStatus, 5000);
   white-space: pre-wrap;
   word-break: break-all;
 }
+@media (max-width: 760px) {
+  .app-head__tools {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+  .app-head__tools .pg-fresh {
+    margin-left: 0;
+  }
+}
+
 @media (max-width: 720px) {
   .app-pane {
     padding: 16px;

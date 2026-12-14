@@ -714,7 +714,7 @@ const detailJson = computed(() =>
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .sl-head {
     display: none;
   }

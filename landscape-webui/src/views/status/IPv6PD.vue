@@ -196,6 +196,22 @@ const count_note = computed(() =>
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.mono {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1024px) {
+  .ov-kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ov-kv {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .pd-empty {
   padding: 32px 0;
 }

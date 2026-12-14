@@ -570,6 +570,32 @@ onMounted(() => {
   background: transparent;
 }
 
+@media (max-width: 1199px) {
+  .pg-iftbl th,
+  .pg-iftbl td {
+    padding: 0 8px;
+  }
+  .pg-iftbl th:nth-child(1) {
+    width: 110px;
+  }
+  .pg-iftbl th:nth-child(2),
+  .pg-iftbl th:nth-child(3) {
+    width: 72px;
+  }
+  .pg-iftbl th:nth-child(4) {
+    width: 120px;
+  }
+  .pg-iftbl th:nth-child(5) {
+    width: 92px;
+  }
+  .pg-iftbl th:nth-child(6) {
+    width: 140px;
+  }
+  .pg-iftbl th:nth-child(7) {
+    width: 84px;
+  }
+}
+
 @media (max-width: 900px) {
   .pg-canvas {
     height: 320px;
@@ -725,6 +751,8 @@ onMounted(() => {
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .pg-ifdet__body :deep(.n-card.topology-detail__card--plain) {
   border: 0;

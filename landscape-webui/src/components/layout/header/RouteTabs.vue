@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { parentOf } from "@/router/navigation";
+import { navigation, parentOf } from "@/router/navigation";
 
 const route = useRoute();
 const { t, te } = useI18n();
@@ -11,7 +11,14 @@ const { t, te } = useI18n();
  *  否则 /metrics/conn/{history,iface,src,dst} 会掉父级只显示一级标题。 */
 const activeMenu = computed(() => String(route.meta.activeMenu ?? route.name));
 
-const currentGroup = computed(() => parentOf(activeMenu.value));
+/* 已启用应用的详情入口是侧栏运行时挂到「应用」组里的，静态导航表没有这一项，
+   只按 parentOf 查会掉成光秃秃一个「mihomo」。这里补上组归属，顶栏出「应用 › mihomo」。 */
+const currentGroup = computed(() => {
+  const parent = parentOf(activeMenu.value);
+  if (parent) return parent;
+  if (!activeMenu.value.startsWith("routes.app-")) return undefined;
+  return navigation.find((group) => group.name === "routes.group_apps");
+});
 
 const page_parent = computed(() => {
   const group = currentGroup.value;
