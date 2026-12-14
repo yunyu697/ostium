@@ -1058,9 +1058,8 @@ statusTimer = setInterval(pollStatus, 5000);
   padding: 20px 24px 22px;
 }
 
-.app-pane--flush {
-  padding: 0;
-}
+/* 分区内容统一走 .app-pane 的内距；不要再给某个分区加 flush/0 内距，
+   否则说明文字会直接贴到卡片圆角上。 */
 /* 标题行里的状态胶囊：合同 chip = 22 高 / 999 圆角 / 11 字 14 行 */
 .app-title-row {
   display: flex;

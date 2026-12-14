@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-for="node in nodes" :key="node.name" class="tr" role="row">
             <span class="cell-main" :title="`${node.name} · ${node.type}`">
-              {{ node.name }}
+              <span class="cell-name">{{ node.name }}</span>
               <em v-if="node.name === data.selected" class="tag">{{
                 t("apps.mihomo_insight.egress_tag")
               }}</em>
@@ -696,6 +696,13 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--m3-surface-high) 70%, transparent);
 }
 .cell-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.cell-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -738,13 +745,14 @@ onBeforeUnmount(() => {
 }
 
 .tag {
-  margin-inline-start: 6px;
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--m3-primary-container);
   color: var(--m3-on-primary-container);
   font-size: 10.5px;
   font-style: normal;
+  white-space: nowrap;
+  flex: none;
 }
 
 .chip {
@@ -903,6 +911,13 @@ onBeforeUnmount(() => {
   }
   .nodes .tr {
     gap: 8px;
+  }
+  /* 选中的出口标记不再和长节点名抢同一行：390 下 cell-main 只有 188px，
+     "出口"胶囊会被裁成半个字。名称仍单行省略，标记落到第二行。 */
+  .nodes .cell-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
   .nodes .th > :nth-child(2),
   .nodes .tr > :nth-child(2),
