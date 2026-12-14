@@ -300,6 +300,7 @@ export default {
     rs_age_hour: "{n} hr ago",
     rs_age_day: "{n} d ago",
     recommended: "Recommended",
+    not_enabled: "Off",
     fixes_desc:
       "Tick what matches your symptoms; you do not need to write rules.",
     fixes_count: "{n} enabled",

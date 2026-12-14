@@ -282,6 +282,7 @@ export default {
     rs_age_hour: "{n} 小时前",
     rs_age_day: "{n} 天前",
     recommended: "推荐",
+    not_enabled: "未启用",
     fixes_desc: "症状对得上就勾上，不用管规则怎么写。",
     fixes_count: "{n} 项已启用",
     packs_desc:

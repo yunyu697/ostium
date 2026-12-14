@@ -1458,46 +1458,59 @@ const ruleCount = computed(() => {
                   {{ rsCacheText }}
                 </p>
                 <div class="section-body">
-                  <div class="option-grid">
+                  <div class="rule-list">
                     <div
                       v-for="rs in catalog?.rule_sets ?? []"
                       :key="rs.id"
-                      class="option-card"
+                      class="rule-item"
                       :class="{ 'is-on': ruleSetChecked(rs.id) }"
+                      role="checkbox"
+                      :aria-checked="ruleSetChecked(rs.id)"
+                      tabindex="0"
                       @click="toggleRuleSet(rs.id, !ruleSetChecked(rs.id))"
+                      @keydown.space.prevent="
+                        toggleRuleSet(rs.id, !ruleSetChecked(rs.id))
+                      "
+                      @keydown.enter.prevent="
+                        toggleRuleSet(rs.id, !ruleSetChecked(rs.id))
+                      "
                     >
-                      <div class="option-head">
-                        <strong>{{
+                      <span
+                        class="rule-mark"
+                        :class="{ 'is-on': ruleSetChecked(rs.id) }"
+                        aria-hidden="true"
+                        >{{ ruleSetChecked(rs.id) ? "✓" : "" }}</span
+                      >
+                      <span class="rule-main">
+                        <strong class="rule-name">{{
                           catRuleSet(rs.id, "name", rs.name)
                         }}</strong>
-                        <span v-if="ruleSetChecked(rs.id)" class="option-check"
-                          >✓</span
-                        >
-                      </div>
-                      <span class="option-note">{{
-                        catRuleSet(rs.id, "note", rs.note)
-                      }}</span>
-                      <div
-                        v-if="ruleSetChecked(rs.id)"
-                        class="option-foot"
-                        @click.stop
-                      >
-                        <n-tag
-                          v-if="ruleSetTarget(rs.id) === null"
-                          size="tiny"
-                          round
-                          >{{ t("apps.drawer.recommended") }}</n-tag
-                        >
-                        <n-select
-                          size="small"
-                          class="option-select"
-                          :value="ruleSetEffective(rs.id)"
-                          :options="targets"
-                          @update:value="
-                            (v: string) => setRuleSetTarget(rs.id, v)
-                          "
-                        />
-                      </div>
+                        <span class="rule-note">{{
+                          catRuleSet(rs.id, "note", rs.note)
+                        }}</span>
+                      </span>
+                      <span class="rule-side" @click.stop>
+                        <template v-if="ruleSetChecked(rs.id)">
+                          <n-tag
+                            v-if="ruleSetTarget(rs.id) === null"
+                            size="tiny"
+                            round
+                            >{{ t("apps.drawer.recommended") }}</n-tag
+                          >
+                          <n-select
+                            size="small"
+                            class="rule-side__select"
+                            :value="ruleSetEffective(rs.id)"
+                            :options="targets"
+                            @update:value="
+                              (v: string) => setRuleSetTarget(rs.id, v)
+                            "
+                          />
+                        </template>
+                        <span v-else class="rule-off">{{
+                          t("apps.drawer.not_enabled")
+                        }}</span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1517,23 +1530,37 @@ const ruleCount = computed(() => {
                   }}</span>
                 </div>
                 <div class="section-body">
-                  <div class="option-grid">
+                  <div class="rule-list">
                     <div
                       v-for="f in catalog?.fixes ?? []"
                       :key="f.id"
-                      class="option-card"
+                      class="rule-item rule-item--plain"
                       :class="{ 'is-on': fixChecked(f.id) }"
+                      role="checkbox"
+                      :aria-checked="fixChecked(f.id)"
+                      tabindex="0"
                       @click="toggleFix(f.id, !fixChecked(f.id))"
+                      @keydown.space.prevent="
+                        toggleFix(f.id, !fixChecked(f.id))
+                      "
+                      @keydown.enter.prevent="
+                        toggleFix(f.id, !fixChecked(f.id))
+                      "
                     >
-                      <div class="option-head">
-                        <strong>{{ catFix(f.id, "name", f.name) }}</strong>
-                        <span v-if="fixChecked(f.id)" class="option-check"
-                          >✓</span
-                        >
-                      </div>
-                      <span class="option-note">{{
-                        catFix(f.id, "symptom", f.symptom)
-                      }}</span>
+                      <span
+                        class="rule-mark"
+                        :class="{ 'is-on': fixChecked(f.id) }"
+                        aria-hidden="true"
+                        >{{ fixChecked(f.id) ? "✓" : "" }}</span
+                      >
+                      <span class="rule-main">
+                        <strong class="rule-name">{{
+                          catFix(f.id, "name", f.name)
+                        }}</strong>
+                        <span class="rule-note">{{
+                          catFix(f.id, "symptom", f.symptom)
+                        }}</span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -2298,6 +2325,12 @@ const ruleCount = computed(() => {
   flex-direction: column;
   gap: 12px;
 }
+/* 高级页里「规则集 / 修复建议」是两块独立内容，必须留出组间距 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
 .pane-head {
   display: flex;
   align-items: baseline;
@@ -2408,9 +2441,8 @@ const ruleCount = computed(() => {
   margin-bottom: 12px;
 }
 
-/* ---- 可选项：M3 靠色阶分面，HIG 的页底与卡面都是纯白，必须补 hairline 才有面 ---- */
-.scene-card,
-.option-card {
+/* ---- 场景卡：仍是可选卡；规则 / 修复已改成同一块里的分组列表 ---- */
+.scene-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2422,78 +2454,124 @@ const ruleCount = computed(() => {
   transition:
     background-color 0.22s cubic-bezier(0.2, 0, 0, 1),
     border-color 0.22s cubic-bezier(0.2, 0, 0, 1);
-  min-height: 84px;
-}
-.scene-card {
   min-height: 96px;
-  gap: 6px;
 }
-.scene-card:hover,
-.option-card:hover {
+.scene-card:hover {
   background: var(--m3-surface-container);
 }
-.scene-card.active,
-.option-card.is-on {
+.scene-card.active {
   background: var(--m3-secondary-container);
   border-color: transparent;
 }
-.scene-card strong,
-.option-head strong {
+.scene-card strong {
   font-size: 13.5px;
   line-height: 20px;
   font-weight: 500;
   color: var(--m3-on-surface);
 }
-.scene-card.active strong,
-.option-card.is-on .option-head strong {
+.scene-card.active strong {
   color: var(--m3-on-secondary-container);
   font-weight: 600;
 }
-.scene-card span,
-.option-note {
+.scene-card span {
   color: var(--m3-on-surface-variant);
   font-size: 12px;
   line-height: 18px;
 }
-.scene-card.active span,
-.option-card.is-on .option-note {
+.scene-card.active span {
   color: color-mix(in srgb, var(--m3-on-secondary-container) 80%, transparent);
 }
-.option-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
-  align-content: start;
-  align-items: start;
-  gap: 10px;
-}
-.option-head {
+
+/* 规则与修复：不再一层卡套一层卡，直接在同一块里排成分隔行。
+   选中与否只改行底色和左侧标记，行高保持稳定，选项不会再高低不齐。 */
+.rule-list {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  margin: 0 -4px;
 }
-/* 选中不只靠底色：一枚实心勾，色弱也分得清 */
-.option-check {
+.rule-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(150px, 196px);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px 10px 4px;
+  border-top: 0.5px solid var(--hig-separator);
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+.rule-item:first-child {
+  border-top: 0;
+}
+.rule-item:hover {
+  background: color-mix(in srgb, var(--m3-on-surface) 4%, transparent);
+}
+.rule-item.is-on {
+  background: color-mix(in srgb, var(--m3-primary) 7%, transparent);
+  box-shadow: inset 3px 0 var(--m3-primary);
+}
+.rule-item:focus-visible {
+  outline: 2px solid var(--m3-primary);
+  outline-offset: -2px;
+}
+.rule-item--plain {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+.rule-mark {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  flex: none;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: var(--m3-primary);
-  color: var(--m3-on-primary);
-  font-size: 10px;
+  border: 1.5px solid var(--m3-outline);
+  color: transparent;
+  font-size: 10.5px;
   line-height: 1;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
 }
-.option-foot {
+.rule-item.is-on .rule-mark {
+  background: var(--m3-primary);
+  border-color: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+.rule-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rule-name {
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--m3-on-surface);
+}
+.rule-item.is-on .rule-name {
+  font-weight: 600;
+}
+.rule-note {
+  color: var(--m3-on-surface-variant);
+  font-size: 12px;
+  line-height: 18px;
+}
+.rule-side {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
-  margin-top: 2px;
-}
-.option-select {
-  flex: 1;
   min-width: 0;
+}
+.rule-side__select {
+  width: 146px;
+  flex: none;
+}
+.rule-off {
+  color: var(--m3-on-surface-variant);
+  font-size: 12px;
+  opacity: 0.72;
+  white-space: nowrap;
 }
 .section-body {
   display: flex;
@@ -2786,10 +2864,26 @@ const ruleCount = computed(() => {
   line-height: 16px;
 }
 
-/* ---- 窄屏：可选项单列，规则包控件换行 ---- */
+/* ---- 窄屏：场景卡单列；规则 / 修复行改成两段，选中项出口控件落到说明下面 ---- */
 @media (max-width: 560px) {
-  .option-grid {
-    grid-template-columns: 1fr;
+  .rule-item {
+    grid-template-columns: 20px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 12px 6px 12px 4px;
+  }
+  .rule-side {
+    grid-column: 2;
+    justify-content: space-between;
+    margin-top: 2px;
+  }
+  .rule-side__select {
+    width: min(220px, 72%);
+    min-width: 150px;
+  }
+  /* 未选中时不再单独占一行写「未启用」，靠空勾就能看懂 */
+  .rule-off {
+    display: none;
   }
   .row-select {
     width: 132px;
