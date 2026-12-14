@@ -2803,5 +2803,14 @@ const ruleCount = computed(() => {
   .app-mode {
     width: 100%;
   }
+  /* 配置卡在窄屏把「名称 / 说明」被右侧五个文字按钮挤成一截「m…」；
+     改成上下两段，名称拿整行，动作另起一行 */
+  .cfg-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cfg-actions {
+    justify-content: flex-start;
+  }
 }
 </style>
