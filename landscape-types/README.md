@@ -1,6 +1,6 @@
 # @landscape-router/types
 
-TypeScript API client and type definitions for [Ostium REST API](https://github.com/ThisSeanZhang/landscape), auto-generated from OpenAPI spec via [orval](https://orval.dev/).
+TypeScript API client and type definitions for [Ostium REST API](https://github.com/yunyu697/ostium), auto-generated from OpenAPI spec via [orval](https://orval.dev/).
 
 > **Generated code** — `openapi.json` and `src/api/` are auto-generated and gitignored. To regenerate locally, run `./gen_ts_bindings.sh` from the repository root.
 
@@ -29,7 +29,7 @@ import axios from "axios";
 import { setAxiosInstance } from "@landscape-router/types/mutator";
 
 const instance = axios.create({
-  baseURL: "https://your-landscape-router:443",
+  baseURL: "https://your-ostium:443",
   timeout: 30000,
 });
 

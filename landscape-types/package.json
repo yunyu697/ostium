@@ -1,17 +1,17 @@
 {
   "name": "@landscape-router/types",
-  "version": "26.0.0",
+  "version": "26.1.0",
   "description": "TypeScript API client and type definitions for Ostium, auto-generated from OpenAPI spec.",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ThisSeanZhang/landscape.git",
+    "url": "https://github.com/yunyu697/ostium.git",
     "directory": "landscape-types"
   },
-  "homepage": "https://github.com/ThisSeanZhang/landscape",
+  "homepage": "https://github.com/yunyu697/ostium",
   "keywords": [
-    "landscape",
+    "ostium",
     "router",
     "api-client",
     "openapi",
