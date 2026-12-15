@@ -28,6 +28,7 @@
 
 ### 交付与验证
 
+- 发布页：<https://github.com/yunyu697/ostium/releases/tag/v26.1.0>，含 9 个架构二进制、`static.zip`、`openapi.json`、`ostium_26.1.0_amd64.deb` 与 `SHASUM256sum.txt`。
 - 220 原地完成迁移：`ostium.service` 与 3 个 `ostium-app-*` 全部 active，`/api/version` 为 `26.1.0`，旧 `landscape.service` 已 disable。
 - 旧目录 `/root/.landscape-router` 已整体改名为 `/root/.ostium`；数据库仍是迁移前的 `ostium_db.sqlite`（651264 B），配置、token、init 锁同步改名。
 - 前端静态热替换后 `index.html` sha 为 `1698d142…`，`started_at` 未变；`ostium.local` 与 `landscape.local` 双名均可解析。
