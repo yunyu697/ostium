@@ -31,28 +31,30 @@ const is_on = (name: string) => route.name === name;
   gap: 2px;
   padding: 3px;
   margin-bottom: 14px;
-  background: var(--hig-hover);
-  border-radius: 9px;
+  background: var(--hig-card);
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
 }
 .pg-subnav a {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 14px;
-  border-radius: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--hig-r-8);
   color: var(--hig-text2);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
 }
 .pg-subnav a:hover {
-  color: var(--hig-text);
+  background: var(--hig-hover);
 }
 .pg-subnav a.is-on {
-  background: var(--hig-surface);
-  color: var(--hig-text);
+  background: var(--hig-selected);
+  color: var(--hig-accent-on-tint);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(15, 20, 30, 0.08);
+  box-shadow: none;
 }
 </style>

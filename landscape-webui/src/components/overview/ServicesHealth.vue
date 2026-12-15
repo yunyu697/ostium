@@ -12,7 +12,7 @@ const props = withDefaults(
     panelRunning: boolean;
     panelPort?: number;
   }>(),
-  { wirings: () => [], apps: () => [], panelRunning: false, panelPort: 6443 },
+  { wirings: () => [], apps: () => [], panelRunning: false, panelPort: 443 },
 );
 
 const { t } = useI18n({ useScope: "global" });
@@ -21,7 +21,7 @@ const rows = computed(() => {
   const panel = {
     key: "panel",
     name: t("sysinfo.overview.panel"),
-    iface: "landscape.service",
+    iface: "web",
     address: `:${props.panelPort}`,
     status: props.panelRunning
       ? t("sysinfo.overview.healthy")

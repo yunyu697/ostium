@@ -11,6 +11,7 @@ import {
   get_kernel_upgrade,
   get_logs,
   get_status,
+  login_tailscale,
   reconcile_kernel,
   start_app,
   start_kernel_rollback,
@@ -23,10 +24,12 @@ import {
   type KernelChannel,
   type KernelInfo,
   type KernelJob,
+  type TailscaleStatus,
 } from "@/api/apps";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
 import MihomoInsight from "@/views/apps/MihomoInsight.vue";
+import TailscalePanel from "@/views/apps/TailscalePanel.vue";
 import { capabilitiesOf } from "@/apps/capabilities";
 
 const props = defineProps<{ kind: AppKind }>();
@@ -59,41 +62,60 @@ const phase = computed(() => {
 const running = computed(() => phase.value === "running");
 
 // 分区按功能排：先设置、再规则、再配置文件，运行期信息与日志放后面。
-const TABS = ["settings", "rules", "config", "insight", "log"] as const;
-type TabId = (typeof TABS)[number];
+// Tailscale 没有代理规则/配置文件产物，它自己的功能面就是「连接 + 节点」，
+// 页签跟着能力走，不能把 mihomo 的五个页签硬套上去。
+const PROXY_TABS = ["settings", "rules", "config", "insight", "log"] as const;
+const TAILSCALE_TABS = ["overview", "nodes", "settings", "log"] as const;
+type TabId = (typeof PROXY_TABS)[number] | (typeof TAILSCALE_TABS)[number];
+const tabIds = computed<readonly TabId[]>(() =>
+  props.kind === "tailscale" ? TAILSCALE_TABS : PROXY_TABS,
+);
 const tabs = computed(() =>
-  TABS.map((id) => ({ id, label: t(`apps.sec_${id}`) })),
+  tabIds.value.map((id) => ({ id, label: t(`apps.sec_${id}`) })),
 );
 // 信息面只在跑起来之后才有内容，未运行时导航项置灰
 const tabOff = (id: TabId) => id === "insight" && !running.value;
 
-const tab = ref<TabId>((route.query.tab as TabId) || "settings");
+function tabAvailable(id: string): id is TabId {
+  return (tabIds.value as readonly string[]).includes(id);
+}
+
+const tab = ref<TabId>(
+  typeof route.query.tab === "string" &&
+    tabAvailable(route.query.tab) &&
+    !tabOff(route.query.tab)
+    ? route.query.tab
+    : props.kind === "tailscale"
+      ? "overview"
+      : "settings",
+);
 
 watch(
   () => route.query.tab,
   (v) => {
-    if (typeof v === "string" && (TABS as readonly string[]).includes(v)) {
-      tab.value = v as TabId;
+    if (typeof v === "string" && tabAvailable(v) && !tabOff(v)) {
+      tab.value = v;
     }
   },
 );
 
 /** 页内分区只切页签，一次只渲染一个分区，页面不再是一条长列表。 */
 function pick(id: TabId) {
-  if (tabOff(id)) return;
+  if (!tabAvailable(id) || tabOff(id)) return;
   tab.value = id;
   router.replace({ query: { ...route.query, tab: id } });
 }
 
 function pickTab(id: string) {
-  pick(id as TabId);
+  if (tabAvailable(id)) pick(id);
 }
 
 onMounted(() => {
-  // 深链 ?tab=xxx 直接落在对应分区，不再需要等布局后滚动
   const q = route.query.tab;
-  if (typeof q === "string" && (TABS as readonly string[]).includes(q)) {
-    tab.value = q as TabId;
+  if (typeof q === "string" && tabAvailable(q) && !tabOff(q)) {
+    tab.value = q;
+  } else {
+    tab.value = props.kind === "tailscale" ? "overview" : "settings";
   }
 });
 
@@ -108,15 +130,68 @@ const binName = computed(() => {
   if (!b) return "—";
   return b.split("/").filter(Boolean).pop() ?? b;
 });
-const listenText = computed(() =>
-  status.value?.listen
-    ? t("apps.drawer.listening", { addr: status.value.listen })
-    : t("apps.stat_listen_off"),
+const listenAddr = computed(() => status.value?.listen || "—");
+
+/** Tailscale 的运行态不是「端口在不在」：登录到哪个 tailnet、本机 IP、在线节点。 */
+const ts = computed<TailscaleStatus | null>(
+  () => status.value?.tailscale ?? null,
 );
-const headLede = computed(
-  () =>
-    `${t(`apps.state_${phase.value}`)} · ${verShort.value} · ${listenText.value}`,
+const tsStateLabel = computed(() => {
+  switch (ts.value?.backend_state) {
+    case "Running":
+      return t("apps.ts.state_running");
+    case "NeedsLogin":
+      return t("apps.ts.state_needs_login");
+    case "Starting":
+      return t("apps.ts.state_starting");
+    case "Stopped":
+      return t("apps.ts.state_stopped");
+    case "Unreachable":
+      return t("apps.ts.state_unreachable");
+    case "NotInstalled":
+      return t("apps.ts.state_not_installed");
+    default:
+      return ts.value?.backend_state || "—";
+  }
+});
+const tsDeviceIp = computed(() => ts.value?.device.ips?.[0] || "—");
+const tsPeerRatio = computed(
+  () => `${ts.value?.online_peers ?? 0} / ${ts.value?.peer_count ?? 0}`,
 );
+const tsExitText = computed(() =>
+  ts.value?.exit_node
+    ? t("apps.ts.exit_to", { name: ts.value.exit_node })
+    : t("apps.ts.exit_none"),
+);
+const loginBusy = ref(false);
+
+/** 生成一次浏览器授权链接；填了 auth key 的话这里直接完成登录。 */
+async function login() {
+  loginBusy.value = true;
+  try {
+    const r = await login_tailscale();
+    if (r.ok) message.success(t("apps.ts.login_ok"));
+    else if (r.login_url) message.warning(t("apps.ts.login_link_ready"));
+    else message.warning(r.detail || t("apps.ts.login_failed"));
+  } catch (e: any) {
+    message.error(
+      typeof e?.response?.data === "string"
+        ? e.response.data
+        : (e?.message ?? t("apps.ts.login_failed")),
+    );
+  } finally {
+    loginBusy.value = false;
+    await refresh();
+  }
+}
+
+async function refreshNodes() {
+  try {
+    status.value = await get_status(props.kind);
+  } catch {
+    // 保留上一份读数，别把节点列表清空
+  }
+}
 
 async function refresh() {
   try {
@@ -527,19 +602,27 @@ statusTimer = setInterval(pollStatus, 5000);
           <h1 class="pg-title">
             {{ t(`routes.app-${kind === "sing-box" ? "singbox" : kind}`) }}
           </h1>
-          <span class="app-head__chip" :class="`is-${phase}`">{{
-            t(`apps.state_${phase}`)
-          }}</span>
         </div>
-        <div class="pg-lede">{{ headLede }}</div>
       </div>
       <div class="app-head__tools">
         <PageFresh />
         <div class="app-head__actions">
           <n-button
+            v-if="
+              kind === 'tailscale' &&
+              ts &&
+              (ts.backend_state === 'NeedsLogin' || ts.auth_url)
+            "
+            size="small"
+            type="primary"
+            :loading="loginBusy"
+            @click="login"
+          >
+            {{ t("apps.ts.login") }}
+          </n-button>
+          <n-button
             v-if="kind !== 'tailscale'"
             size="small"
-            quaternary
             @click="openKernel"
           >
             {{ t("apps.kernel.entry") }}
@@ -569,7 +652,9 @@ statusTimer = setInterval(pollStatus, 5000);
           </span>
           <span class="k">{{ t("apps.stat_state") }}</span>
         </div>
-        <div class="v">{{ t(`apps.state_${phase}`) }}</div>
+        <div class="v" :class="{ 'is-text': kind === 'tailscale' }">
+          {{ kind === "tailscale" ? tsStateLabel : t(`apps.state_${phase}`) }}
+        </div>
         <div class="f mono">{{ status?.service || "—" }}</div>
       </div>
       <div class="pg-stat">
@@ -579,10 +664,18 @@ statusTimer = setInterval(pollStatus, 5000);
               <path d="M4 7h16M4 12h10M4 17h6" />
             </svg>
           </span>
-          <span class="k">{{ t("apps.stat_version") }}</span>
+          <span class="k">{{
+            kind === "tailscale"
+              ? t("apps.ts.stat_device")
+              : t("apps.stat_version")
+          }}</span>
         </div>
-        <div class="v mono">{{ verShort }}</div>
-        <div class="f mono">{{ binName }}</div>
+        <div class="v mono" :class="{ 'is-text': kind === 'tailscale' }">
+          {{ kind === "tailscale" ? ts?.device.hostname || "—" : verShort }}
+        </div>
+        <div class="f mono">
+          {{ kind === "tailscale" ? ts?.device.dns_name || "—" : binName }}
+        </div>
       </div>
       <div class="pg-stat">
         <div class="tp">
@@ -592,14 +685,20 @@ statusTimer = setInterval(pollStatus, 5000);
               <path d="M8 12h8" />
             </svg>
           </span>
-          <span class="k">{{ t("apps.stat_listen") }}</span>
+          <span class="k">{{
+            kind === "tailscale" ? t("apps.ts.stat_ip") : t("apps.stat_listen")
+          }}</span>
         </div>
-        <div class="v mono">{{ listenText }}</div>
+        <div class="v mono is-text">
+          {{ kind === "tailscale" ? tsDeviceIp : listenAddr }}
+        </div>
         <div class="f">
           {{
-            status?.listening
-              ? t("apps.stat_listen_on")
-              : t("apps.stat_listen_off")
+            kind === "tailscale"
+              ? `${t("apps.ts.version")} ${verShort}`
+              : status?.listening
+                ? t("apps.stat_listen_on")
+                : t("apps.stat_listen_off")
           }}
         </div>
       </div>
@@ -611,16 +710,28 @@ statusTimer = setInterval(pollStatus, 5000);
               <path d="M7 9a6 6 0 1 0 10 0" />
             </svg>
           </span>
-          <span class="k">{{ t("apps.stat_autostart") }}</span>
+          <span class="k">{{
+            kind === "tailscale"
+              ? t("apps.ts.stat_peers")
+              : t("apps.stat_autostart")
+          }}</span>
         </div>
         <div class="v">
-          {{ status?.enabled ? t("apps.stat_on") : t("apps.stat_off") }}
+          {{
+            kind === "tailscale"
+              ? tsPeerRatio
+              : status?.enabled
+                ? t("apps.stat_on")
+                : t("apps.stat_off")
+          }}
         </div>
         <div class="f">
           {{
-            status?.enabled
-              ? t("apps.stat_autostart_on")
-              : t("apps.stat_autostart_off")
+            kind === "tailscale"
+              ? tsExitText
+              : status?.enabled
+                ? t("apps.stat_autostart_on")
+                : t("apps.stat_autostart_off")
           }}
         </div>
       </div>
@@ -637,25 +748,38 @@ statusTimer = setInterval(pollStatus, 5000);
     </div>
 
     <div class="app-body">
-      <n-card
-        v-show="tab === 'settings'"
-        class="pg-card app-card"
-        :bordered="false"
-      >
-        <div class="app-pane">
-          <AppDrawer
-            inline
-            only="settings"
-            :show="true"
-            :kind="kind"
-            @saved="refresh"
-          />
-        </div>
-      </n-card>
+      <div v-show="tab === 'overview'" class="app-bare">
+        <TailscalePanel
+          :ts="ts"
+          pane="overview"
+          :busy="loginBusy"
+          @login="login"
+          @refresh="refreshNodes"
+        />
+      </div>
+
+      <div v-show="tab === 'nodes'" class="app-bare">
+        <TailscalePanel
+          :ts="ts"
+          pane="nodes"
+          @login="login"
+          @refresh="refreshNodes"
+        />
+      </div>
+
+      <div v-show="tab === 'settings'" class="app-bare">
+        <AppDrawer
+          inline
+          only="settings"
+          :show="true"
+          :kind="kind"
+          @saved="refresh"
+        />
+      </div>
 
       <!-- 规则页不再套外层白卡：分组底板本身已经是容器，
            再来一层页壳只会多一层边和一圈空内距。 -->
-      <div v-show="tab === 'rules'" class="app-bare">
+      <div v-if="kind !== 'tailscale' && tab === 'rules'" class="app-bare">
         <AppDrawer
           inline
           only="rules"
@@ -665,21 +789,15 @@ statusTimer = setInterval(pollStatus, 5000);
         />
       </div>
 
-      <n-card
-        v-show="tab === 'config'"
-        class="pg-card app-card"
-        :bordered="false"
-      >
-        <div class="app-pane">
-          <AppDrawer
-            inline
-            only="config"
-            :show="true"
-            :kind="kind"
-            @saved="refresh"
-          />
-        </div>
-      </n-card>
+      <div v-if="kind !== 'tailscale' && tab === 'config'" class="app-bare">
+        <AppDrawer
+          inline
+          only="config"
+          :show="true"
+          :kind="kind"
+          @saved="refresh"
+        />
+      </div>
 
       <n-card
         v-show="tab === 'insight'"
@@ -1030,19 +1148,22 @@ statusTimer = setInterval(pollStatus, 5000);
 <style scoped>
 /* 页壳（.pg-page/.pg-head/.pg-title/.pg-lede/.pg-stats/.pg-stat）由 hig.css 统一给，
    这里只管页内分区：顶部胶囊 + 单张分区卡。 */
+/* 应用详情不能自己再开一层滚动：
+   全站滚动由 MainLayout 的 Naive 滚动容器承担，这里再 overflow-y:auto 会多出一条
+   贴着内容右缘的原生滚动条，既错位又比全站滚动条丑。让页面自然增高即可。 */
 .app-page {
   min-height: 0;
-  overflow-y: auto;
+  overflow: visible;
 }
 
 .app-tabs {
-  margin-top: 16px;
+  margin-top: 0;
 }
 
 /* 一次只显示一个分区；卡片沿用全站 .pg-card 的边与圆角，
    内容自己给内距，避免默认 n-card 24 的外壳。 */
 .app-body {
-  margin-top: 12px;
+  margin-top: 0;
   min-width: 0;
 }
 
@@ -1050,9 +1171,11 @@ statusTimer = setInterval(pollStatus, 5000);
   border-radius: var(--hig-r-card);
 }
 
-/* 规则页直接落到页面底色上，只有灰分组底板，不再叠一层卡片。 */
+/* 设置 / 规则两页的分区自己就是卡片，外层不再套白卡；
+   app-bare 只做容器，不给内距，避免卡片再内缩一层。 */
 .app-bare {
   min-width: 0;
+  padding: 0;
 }
 
 .app-pane {
@@ -1086,7 +1209,7 @@ statusTimer = setInterval(pollStatus, 5000);
 .app-head__actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .app-head__chip {
   display: inline-flex;
@@ -1333,12 +1456,43 @@ statusTimer = setInterval(pollStatus, 5000);
   word-break: break-all;
 }
 @media (max-width: 760px) {
+  /* 刷新固定在标题行右上，不再作为动作区后面的第三行；
+     否则 641–760 会多出一条“更新于 + 刷新”，390 又会和两枚动作按钮叠在一起。 */
+  .app-head {
+    position: relative;
+  }
+  .app-head__main {
+    padding-right: 116px;
+  }
+  .app-head__tools :deep(.pg-fresh) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+    z-index: 2;
+  }
+  .app-head__tools :deep(.pg-fresh__btn) {
+    height: 32px;
+    min-height: 32px;
+  }
   .app-head__tools {
     flex: 1 1 100%;
     margin-left: 0;
   }
-  .app-head__tools .pg-fresh {
-    margin-left: 0;
+  .app-head__actions {
+    flex: 1 1 100%;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .app-head__actions :deep(.n-button) {
+    width: auto;
+  }
+}
+@media (max-width: 640px) {
+  /* 窄屏只留刷新图标，标题只需让出 44px。 */
+  .app-head__main {
+    padding-right: 44px;
   }
 }
 

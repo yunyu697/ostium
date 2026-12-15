@@ -46,7 +46,7 @@ export default {
   mgmt_off: "Disabled",
   mgmt_enable: "Deny management ports by default",
   mgmt_enable_hint:
-    "Only whitelisted sources may reach panel 6443 and SSH 22. Established connections and loopback are unaffected.",
+    "Only whitelisted sources may reach panel {port} and SSH 22. Established connections and loopback are unaffected.",
   mgmt_placeholder: "One CIDR per line, e.g. 192.168.1.0/24 or 2001:db8::/64",
   mgmt_source:
     "Current request source: {ip}. Saving is rejected if it is outside the new list, so you cannot lock yourself out.",

@@ -3,16 +3,10 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLoginBgStore } from "@/stores/login_bg";
 import { LOGIN_BG_MODES, type LoginBgMode } from "@/lib/loginBgPrefs";
-import { BRAND_BACKDROPS } from "@/lib/brandBackdrops";
 
 const { t } = useI18n();
 const bg = useLoginBgStore();
 const cfg = computed(() => bg.cfg);
-
-const modeHint = computed(() => {
-  const key = LOGIN_BG_MODES.find((m) => m.id === cfg.value.mode)?.hintKey;
-  return key ? t(key) : "";
-});
 
 const motionModes = computed(() =>
   LOGIN_BG_MODES.filter((m) => m.id !== "off" && m.id !== "brand").map((m) => ({
@@ -21,16 +15,8 @@ const motionModes = computed(() =>
   })),
 );
 
-const brands = computed(() =>
-  BRAND_BACKDROPS.map((b) => ({ ...b, label: t(b.nameKey) })),
-);
-
 function setMode(mode: LoginBgMode) {
   bg.save({ ...cfg.value, mode });
-}
-
-function pickBrand(id: (typeof BRAND_BACKDROPS)[number]["id"]) {
-  bg.save({ ...cfg.value, mode: "brand", image: id });
 }
 
 // 拖动只改本地值，松手（change）再写后端，避免一拖几十次请求
@@ -49,8 +35,6 @@ function commit() {
         {{ t("config.background_preview") }}
       </a>
     </template>
-
-    <p class="bd-desc">{{ t("config.background_desc") }}</p>
 
     <div class="bd-modes" role="group">
       <button
@@ -76,25 +60,7 @@ function commit() {
       </button>
     </div>
 
-    <template v-if="cfg.mode === 'brand'">
-      <div class="bd-grid" role="group">
-        <button
-          v-for="b in brands"
-          :key="b.id"
-          type="button"
-          class="bd-tile"
-          :class="{ on: cfg.image === b.id }"
-          :aria-label="b.label"
-          @click="pickBrand(b.id)"
-        >
-          <img :src="b.src" alt="" />
-          <span class="bd-tile__name">{{ b.label }}</span>
-        </button>
-      </div>
-      <p class="bd-hint">{{ t("config.background_static_hint") }}</p>
-    </template>
-
-    <template v-else-if="cfg.mode !== 'off'">
+    <template v-if="cfg.mode !== 'off' && cfg.mode !== 'brand'">
       <div class="bd-chips" role="group">
         <button
           v-for="m in motionModes"
@@ -162,10 +128,6 @@ function commit() {
         </label>
       </div>
     </template>
-
-    <p v-if="modeHint && cfg.mode !== 'brand'" class="bd-hint">
-      {{ modeHint }}
-    </p>
   </n-card>
 </template>
 
@@ -292,10 +254,9 @@ function commit() {
 
 .bd-sliders {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 4px 24px;
   margin-top: 12px;
-  max-width: 560px;
 }
 .bd-slider {
   display: grid;

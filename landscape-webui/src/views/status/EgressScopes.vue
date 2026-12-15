@@ -15,6 +15,7 @@ import {
   type FailoverEvent,
 } from "@/api/wiring";
 import ScopeTopology from "@/components/overview/ScopeTopology.vue";
+import PageFresh from "@/components/layout/PageFresh.vue";
 
 type TagType = "default" | "success" | "warning" | "error" | "info";
 type HealthState = "ok" | "partial" | "down" | "unknown";
@@ -471,14 +472,7 @@ const updatedText = computed(() =>
         <div class="pg-lede">{{ t("wiring.subtitle") }}</div>
       </div>
       <span class="pg-sp" />
-      <div class="pg-actions">
-        <span v-if="updatedText" class="pg-updated">{{
-          t("wiring.updated", { time: updatedText })
-        }}</span>
-        <n-button :loading="loading" @click="load()">
-          {{ t("common.refresh") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="load" />
     </div>
 
     <n-alert v-if="error" type="error" :title="t('wiring.error')">
@@ -570,7 +564,6 @@ const updatedText = computed(() =>
           <template #header>
             <div class="section-title">
               <strong>{{ t("wiring.topology") }}</strong>
-              <span class="section-hint">{{ t("wiring.topology_hint") }}</span>
             </div>
           </template>
 
@@ -833,7 +826,6 @@ const updatedText = computed(() =>
           <template #header>
             <div class="section-title">
               <strong>{{ t("wiring.latency_title") }}</strong>
-              <span class="section-hint">{{ t("wiring.latency_hint") }}</span>
             </div>
           </template>
 

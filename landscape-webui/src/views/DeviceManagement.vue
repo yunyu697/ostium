@@ -5,6 +5,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import EnrolledDeviceEditModal from "@/components/device/EnrolledDeviceEditModal.vue";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import {
   get_management_access,
   update_management_access,
@@ -36,6 +37,7 @@ const initial_values = ref<{
 const mgmt_enabled = ref(false);
 const mgmt_whitelist = ref("");
 const mgmt_source = ref("");
+const mgmt_https_port = ref(6443);
 const mgmt_loading = ref(false);
 const mgmt_saving = ref(false);
 const mgmt_error = ref("");
@@ -277,6 +279,7 @@ async function loadManagementAccess() {
     const view = await get_management_access();
     mgmt_enabled.value = view.config.enabled;
     mgmt_source.value = view.current_source;
+    mgmt_https_port.value = view.panel_https_port ?? 6443;
     mgmt_whitelist.value = [
       ...view.config.ipv4_cidrs,
       ...view.config.ipv6_cidrs,
@@ -323,15 +326,6 @@ async function saveManagementAccess() {
       </div>
       <span class="pg-sp" />
       <div class="pg-actions">
-        <span v-if="updatedText" class="pg-updated">{{
-          t("device_mgmt.updated", { time: updatedText })
-        }}</span>
-        <n-button :loading="loading" @click="refresh">
-          <template #icon>
-            <n-icon><Renew /></n-icon>
-          </template>
-          {{ t("common.refresh") }}
-        </n-button>
         <n-button type="primary" @click="openAdd">
           <template #icon>
             <n-icon><Add /></n-icon>
@@ -339,6 +333,7 @@ async function saveManagementAccess() {
           {{ t("device_mgmt.add") }}
         </n-button>
       </div>
+      <PageFresh @refresh="refresh" />
     </div>
 
     <n-alert v-if="error" type="error" :title="t('device_mgmt.error')">
@@ -571,7 +566,11 @@ async function saveManagementAccess() {
                     {{ t("device_mgmt.mgmt_enable") }}
                   </div>
                   <div class="dm-card-hint">
-                    {{ t("device_mgmt.mgmt_enable_hint") }}
+                    {{
+                      t("device_mgmt.mgmt_enable_hint", {
+                        port: mgmt_https_port,
+                      })
+                    }}
                   </div>
                 </div>
                 <n-switch
@@ -588,7 +587,7 @@ async function saveManagementAccess() {
                 :placeholder="t('device_mgmt.mgmt_placeholder')"
               />
 
-              <div class="dm-card-hint">
+              <div v-if="mgmt_enabled" class="dm-card-hint">
                 {{ t("device_mgmt.mgmt_source", { ip: mgmt_source || "—" }) }}
               </div>
 
@@ -787,6 +786,7 @@ async function saveManagementAccess() {
 .dm-ops {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 @media (max-width: 760px) {

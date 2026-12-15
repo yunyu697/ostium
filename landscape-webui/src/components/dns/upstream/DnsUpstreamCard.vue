@@ -47,11 +47,7 @@ const title = computed(
 </script>
 
 <template>
-  <n-card
-    size="small"
-    class="upstream-card"
-    content-style="display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0;"
-  >
+  <n-card size="small" class="upstream-card">
     <template #header>
       <n-ellipsis>
         {{ title }}
@@ -132,17 +128,20 @@ const title = computed(
   height: 100%;
 }
 
+.upstream-card :deep(.n-card-content) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .upstream-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: 24px;
 }
 
 .summary-cell {
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--m3-surface-container);
 }
 
 .cell-label,
@@ -171,15 +170,13 @@ const title = computed(
 .ip-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 14px;
 }
 
 .ip-chip {
-  padding: 4px 10px;
-  border-radius: 10px;
-  background: var(--m3-surface-container);
   font-family: var(--font-mono);
   font-size: 13px;
+  color: var(--hig-text);
 }
 
 .upstream-remark {

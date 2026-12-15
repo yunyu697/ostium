@@ -130,7 +130,6 @@ async function save() {
     <div class="ifsec-head">
       <div>
         <h4>{{ t("netset.section_address") }}</h4>
-        <p>{{ t("netset.section_address_desc") }}</p>
       </div>
       <span v-if="readonly" class="ifsec-lock">{{
         t("netset.readonly_app")
@@ -296,6 +295,12 @@ async function save() {
   flex-direction: column;
   gap: 5px;
   min-width: 0;
+}
+
+.addr-field:has(.n-switch) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 .addr-field--wide {
   grid-column: 1 / -1;

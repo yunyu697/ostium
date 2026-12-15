@@ -5,7 +5,7 @@
  *      → 打开应用对应路由，量 app 选择器 → 按 gate.geometryTolerancePx 比对 → 出报告。
  *
  * 用法：
- *   DESIGN_AUDIT_URL=https://10.0.0.220:6443 DESIGN_AUDIT_TOKEN=<jwt> node e2e/design-audit.mjs
+ *   DESIGN_AUDIT_URL=https://10.0.0.220:443 DESIGN_AUDIT_TOKEN=<jwt> node e2e/design-audit.mjs
  *   node e2e/design-audit.mjs --local      # 量 dist/index.html（无后端数据时的退化形态）
  *
  * 退出码：0 全通过；1 有差异或运行失败。报告写 design/render-audit/audit.{md,json}。
@@ -39,7 +39,7 @@ const CONTRACT_TOKENS = Object.fromEntries(
 const tol = cfg.gate?.geometryTolerancePx ?? 2;
 
 const LOCAL = process.argv.includes("--local");
-const BASE = (process.env.DESIGN_AUDIT_URL || "http://127.0.0.1:6443").replace(
+const BASE = (process.env.DESIGN_AUDIT_URL || "http://127.0.0.1:443").replace(
   /\/$/,
   "",
 );

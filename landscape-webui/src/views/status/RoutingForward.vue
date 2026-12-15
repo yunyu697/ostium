@@ -9,6 +9,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import { get_route_status } from "@/api/route/status";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 
@@ -417,17 +418,7 @@ function openOps(row: IfaceRouteRow) {
         <div class="pg-lede">{{ t("routing_forward.lede") }}</div>
       </div>
       <span class="pg-sp" />
-      <div class="pg-actions">
-        <span v-if="updatedText" class="pg-updated">{{
-          t("routing_forward.updated", { time: updatedText })
-        }}</span>
-        <n-button :loading="loading" @click="refresh">
-          <template #icon>
-            <n-icon><Renew /></n-icon>
-          </template>
-          {{ t("common.refresh") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="refresh" />
     </div>
 
     <n-alert v-if="error" type="error" :title="t('routing_forward.error')">
@@ -512,9 +503,6 @@ function openOps(row: IfaceRouteRow) {
           <template #header>
             <div class="rf-card-title">
               <strong>{{ t("routing_forward.card_ifaces") }}</strong>
-              <span class="rf-card-hint">{{
-                t("routing_forward.card_ifaces_hint")
-              }}</span>
             </div>
           </template>
 
@@ -611,19 +599,12 @@ function openOps(row: IfaceRouteRow) {
             class="rf-empty"
             :description="t('routing_forward.empty_ifaces')"
           />
-
-          <div class="rf-caption">
-            {{ t("routing_forward.caption_ifaces") }}
-          </div>
         </n-card>
 
         <n-card class="m3-detail-card rf-card">
           <template #header>
             <div class="rf-card-title">
               <strong>{{ t("routing_forward.card_routes") }}</strong>
-              <span class="rf-card-hint">{{
-                t("routing_forward.card_routes_hint")
-              }}</span>
             </div>
           </template>
 
@@ -826,6 +807,7 @@ function openOps(row: IfaceRouteRow) {
 .rf-ops {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 .rf-state {

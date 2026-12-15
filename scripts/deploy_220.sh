@@ -24,6 +24,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST="10.0.0.220"
 PASS="123456"
+API_PORT="${API_PORT:-443}"
 BIN=""
 WEB=""
 GIT_SHA=""
@@ -299,7 +300,7 @@ if [[ "${CHECK_ONLY}" -eq 1 ]]; then
     echo "[check] 现役二进制 sha256=${LIVE_SHA:-<读不到>}"
     ACTIVE="$(rout "systemctl is-active landscape")"
     echo "[check] 服务状态=${ACTIVE:-<读不到>}"
-    VJ="$(rout "curl -sk --max-time 5 https://127.0.0.1:6443/api/version")"
+    VJ="$(rout "curl -sk --max-time 5 https://127.0.0.1:${API_PORT}/api/version")"
     echo "[check] /api/version = ${VJ:-<读不到>}"
     [[ -n "${LIVE_SHA}" && "${ACTIVE}" == "active" ]] || { echo "[check] 通道或服务异常" >&2; exit 1; }
     echo "[check] 通道可用"
@@ -330,9 +331,9 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "  3) ssh ${HOST}: systemctl restart landscape（随后 3s 间隔重连轮询 is-active，最多 ${WAIT_TRIES} 次）"
     echo "  4) ssh ${HOST}: sha256sum ${REMOTE_BIN}（期望 ${BIN_SHA:-?}）；不一致则 stop → cp 回 ${BACKUP} → start → 轮询"
     if [[ "${GIT_EXPLICIT:-0}" -eq 1 ]]; then
-        echo "  5) ssh ${HOST}: curl -sk https://127.0.0.1:6443/api/version（显式 --git：git 字段必须含 ${GIT_SHA}）"
+        echo "  5) ssh ${HOST}: curl -sk https://127.0.0.1:${API_PORT}/api/version（显式 --git：git 字段必须含 ${GIT_SHA}）"
     else
-        echo "  5) ssh ${HOST}: curl -sk https://127.0.0.1:6443/api/version（git 字段只作溯源，不同仅告警；身份以 sha256 认定）"
+        echo "  5) ssh ${HOST}: curl -sk https://127.0.0.1:${API_PORT}/api/version（git 字段只作溯源，不同仅告警；身份以 sha256 认定）"
     fi
     [[ -n "${WEB}" ]] && echo "  6) sshpass scp -r ${WEB} → root@${HOST}:${HOME_DIR}/static"
     [[ "${PRUNE_STATIC}" -eq 1 ]] && echo "  7) ssh ${HOST}: 按引用闭包删 static 里的孤儿（逐个打印，删后复查引用仍齐；失败则回滚 static）"
@@ -365,8 +366,8 @@ fi
 VERIFY_API="unreadable"
 # TLS 监听刚起时先给 5s 静默期；仍读不到再补一次，两次都不行才记 unreadable。
 sleep 5
-VERSION_JSON="$(rout "curl -sk --max-time 5 https://127.0.0.1:6443/api/version")"
-[[ -n "${VERSION_JSON}" ]] || { sleep 5; VERSION_JSON="$(rout "curl -sk --max-time 5 https://127.0.0.1:6443/api/version")"; }
+VERSION_JSON="$(rout "curl -sk --max-time 5 https://127.0.0.1:${API_PORT}/api/version")"
+[[ -n "${VERSION_JSON}" ]] || { sleep 5; VERSION_JSON="$(rout "curl -sk --max-time 5 https://127.0.0.1:${API_PORT}/api/version")"; }
 if [[ -n "${VERSION_JSON}" ]]; then
     REMOTE_GIT="$(printf '%s' "${VERSION_JSON}" | sed -n 's/.*"git":"\([^"]*\)".*/\1/p')"
     echo "[verify] /api/version git=${REMOTE_GIT:-?} version=$(printf '%s' "${VERSION_JSON}" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
@@ -412,7 +413,7 @@ if [[ -n "${WEB}" ]]; then
     # 现算（version.rs:63 index_sha256(&ctx.web_root.join("index.html"))），等于拿刚写进去的文件跟自己比，
     # 恒等、守卫是空的（2026-12-09 实测：往 index.html 末行塞一句注释，旧写法照样判"通过"）。
     # 现在只认真实可观测的两件事：① 线上 /ui/index.html 的字节 sha == 本地；② 页面引用的资产逐个 200。
-    SERVED_SHA="$(rout "curl -sk --max-time 8 https://127.0.0.1:6443/ui/index.html | sha256sum | cut -d' ' -f1")"
+    SERVED_SHA="$(rout "curl -sk --max-time 8 https://127.0.0.1:${API_PORT}/ui/index.html | sha256sum | cut -d' ' -f1")"
     echo "[verify] web index 本地=${WEB_SHA:0:16}… 线上=${SERVED_SHA:0:16}…"
     if [[ "${SERVED_SHA}" != "${WEB_SHA}" ]]; then
         echo "[verify] 线上 /ui/index.html 与本地不一致（或读不到），回滚 static" >&2

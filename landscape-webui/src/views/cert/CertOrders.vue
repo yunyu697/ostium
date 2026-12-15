@@ -467,8 +467,7 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
           NButton,
           {
             size: "small",
-            text: true,
-            type: "primary",
+            secondary: true,
             onClick: () => open_info(row),
           },
           () => t("cert.action_view"),
@@ -503,12 +502,8 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
         <h1 class="pg-title">{{ t("cert.cert_title") }}</h1>
         <div class="pg-lede">{{ t("cert.page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button size="small" secondary :loading="loading" @click="refresh">
-          {{ t("common.refresh") }}
-        </n-button>
         <n-button size="small" type="primary" @click="open_edit(null)">
           {{ t("common.create") }}
         </n-button>
@@ -684,13 +679,15 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
 </template>
 
 <style scoped>
-.cert-domain {
+/* 表格单元格由 render() 的 h() 生成，VNode 会挂上 CellRender 的 scope，
+   本组件的 scoped 选择器匹配不到，必须走 :deep()。 */
+:deep(.cert-domain) {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-.cert-domain-name {
+:deep(.cert-domain-name) {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 600;
   font-size: 12px;
@@ -698,25 +695,25 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cert-domain-more {
+:deep(.cert-domain-more) {
   flex: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
   color: var(--m3-on-surface-variant);
 }
-.cert-date {
+:deep(.cert-date) {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   white-space: nowrap;
   color: var(--m3-on-surface-variant);
 }
-.cert-status {
+:deep(.cert-status) {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
-.cert-progress {
+:deep(.cert-progress) {
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -725,11 +722,14 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
   font-size: 11px;
   color: var(--m3-on-surface-variant);
 }
-.cert-actions {
+:deep(.cert-actions) {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 12px;
+}
+:deep(.cert-actions .n-button) {
+  min-width: 56px;
 }
 .cert-empty-hint {
   font-size: 12px;

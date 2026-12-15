@@ -221,12 +221,8 @@ onMounted(refresh_rules);
         <h1 class="pg-title">{{ t("firewall.nat_v4_page_title") }}</h1>
         <div class="pg-lede">{{ t("firewall.nat_v4_page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh_rules" />
       <div class="pg-actions">
-        <n-button :loading="loading" @click="refresh_rules">{{
-          t("common.refresh")
-        }}</n-button>
         <n-button type="primary" @click="show_edit_modal = true">{{
           t("common.create")
         }}</n-button>
@@ -338,14 +334,15 @@ onMounted(refresh_rules);
 </template>
 
 <style scoped>
-.mono {
+/* render() 单元格挂 CellRender 的 scope，这里必须 :deep() 才能命中。 */
+:deep(.mono) {
   font-family: var(--font-mono);
 }
 
-.row-actions {
+:deep(.row-actions) {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 12px;
 }
 
 .table-empty {

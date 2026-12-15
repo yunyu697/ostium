@@ -458,6 +458,7 @@ function openEditor(kind: ServiceKind) {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 @media (max-width: 900px) {

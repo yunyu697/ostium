@@ -188,7 +188,7 @@ async fn run_system(
     let ebpf_paths = bootstrap.ebpf_paths;
 
     landscape_app_status.managed.gateway_rules.sync_dynamic_dns_redirects().await;
-    system::management_access::init(&home_path).await;
+    system::management_access::init(&home_path, config.web.https_port).await;
 
     // 初始化结束
     let tls_config = build_tls_server_config_with_shared_resolver(

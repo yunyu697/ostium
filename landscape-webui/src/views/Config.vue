@@ -4,6 +4,7 @@ import { usePreferenceStore } from "@/stores/preference";
 import { useMetricConfigStore } from "@/stores/metric_config";
 import { useDnsConfigStore } from "@/stores/dns_config";
 import { useLanHostnameConfigStore } from "@/stores/lan_hostname_config";
+import { useWebAccessConfigStore } from "@/stores/web_access_config";
 import { useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
@@ -12,6 +13,7 @@ import TimeConfigCard from "@/components/config/TimeConfigCard.vue";
 import UIConfigCard from "@/components/config/UIConfigCard.vue";
 import AppearanceConfigCard from "@/components/config/AppearanceConfigCard.vue";
 import LoginBackdropCard from "@/components/config/LoginBackdropCard.vue";
+import BrandBackdropCard from "@/components/config/BrandBackdropCard.vue";
 import DNSConfigCard from "@/components/config/DNSConfigCard.vue";
 import LanHostnameConfigCard from "@/components/config/LanHostnameConfigCard.vue";
 import SelfMonitorConfigCard from "@/components/config/SelfMonitorConfigCard.vue";
@@ -20,6 +22,7 @@ import MetricConfigCard from "@/components/config/MetricConfigCard.vue";
 import BackupConfigCard from "@/components/config/BackupConfigCard.vue";
 import PasswordConfigCard from "@/components/config/PasswordConfigCard.vue";
 import TwoFactorConfigCard from "@/components/config/TwoFactorConfigCard.vue";
+import WebAccessConfigCard from "@/components/config/WebAccessConfigCard.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import PageTabs from "@/components/layout/PageTabs.vue";
 
@@ -30,6 +33,7 @@ const capabilities = useCapabilityStore();
 const metricStore = useMetricConfigStore();
 const dnsStore = useDnsConfigStore();
 const lanHostnameStore = useLanHostnameConfigStore();
+const webAccessStore = useWebAccessConfigStore();
 const message = useMessage();
 const loading = ref(false);
 const load_error = ref(false);
@@ -38,38 +42,24 @@ type GroupKey = "appearance" | "access" | "data" | "network";
 
 const active_group = ref<GroupKey>("appearance");
 
-const groups = computed<
-  { key: GroupKey; label: string; includes: string; count: number }[]
->(() => [
+const groups = computed<{ key: GroupKey; label: string }[]>(() => [
   {
     key: "appearance",
     label: t("config.group_appearance"),
-    includes: t("config.group_appearance_contains"),
-    count: 3,
   },
   {
     key: "access",
     label: t("config.group_access"),
-    includes: t("config.group_access_contains"),
-    count: 2,
   },
   {
     key: "data",
     label: t("config.group_data"),
-    includes: t("config.group_data_contains"),
-    count: 3,
   },
   {
     key: "network",
     label: t("config.group_network"),
-    includes: t("config.group_network_contains"),
-    count: capabilities.HAS("mem_track") ? 5 : 4,
   },
 ]);
-
-const active_meta = computed(() =>
-  groups.value.find((g) => g.key === active_group.value)!,
-);
 
 const group_tabs = computed(() =>
   groups.value.map((g) => ({ id: g.key, label: g.label })),
@@ -88,6 +78,10 @@ async function reload() {
       dnsStore.loadDoh(),
       timeStore.loadTimeConfig(),
       lanHostnameStore.loadLanHostnameConfig(),
+      webAccessStore.loadWebAccessConfig().catch((e) => {
+        webAccessStore.available = false;
+        console.warn("web access config unavailable", e);
+      }),
     ]);
   } catch (e) {
     load_error.value = true;
@@ -126,14 +120,14 @@ onMounted(reload);
           :model-value="active_group"
           @update:model-value="active_group = $event as GroupKey"
         />
-        <div class="cfg-note">{{ active_meta.includes }}</div>
       </div>
 
       <section class="cfg-body">
         <div v-show="active_group === 'appearance'" class="cfg-grid">
           <AppearanceConfigCard />
           <UIConfigCard />
-          <LoginBackdropCard class="cfg-span" />
+          <LoginBackdropCard />
+          <BrandBackdropCard />
         </div>
 
         <div v-show="active_group === 'access'" class="cfg-grid">
@@ -148,6 +142,7 @@ onMounted(reload);
         </div>
 
         <div v-show="active_group === 'network'" class="cfg-grid">
+          <WebAccessConfigCard />
           <n-card id="diag-config" size="small" class="diag-card">
             <div class="diag-card__row">
               <div class="diag-card__text">
@@ -195,20 +190,27 @@ onMounted(reload);
 }
 
 .cfg-body {
-  margin-top: 12px;
+  margin-top: 16px;
   min-width: 0;
 }
 
 /* 设置项两列并排：同一组里的卡片高度差不再拉成长条，宽屏也不留大片空右区。 */
 .cfg-grid {
   display: grid;
+  /* 宽屏三卡一行；常规桌面两列半宽卡，卡内不被拉成一片空白。 */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
 }
+@media (min-width: 1200px) {
+  .cfg-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
+/* 卡片按内容收高，不强行拉齐到同排最高的一张，短卡不会留半片空白。 */
 .cfg-grid > :deep(.n-card) {
-  height: 100%;
+  height: auto;
   border-radius: var(--hig-r-card);
   box-shadow: none;
 }
@@ -238,7 +240,7 @@ onMounted(reload);
   color: var(--hig-text3);
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 999px) {
   .cfg-grid {
     grid-template-columns: minmax(0, 1fr);
   }

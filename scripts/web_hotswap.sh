@@ -28,6 +28,7 @@ DRY_RUN=0
 PRUNE_STATIC=1
 HOME_DIR="/root/.landscape-router"
 REMOTE_TIMEOUT="${REMOTE_TIMEOUT:-60}"
+UI_PORT="${UI_PORT:-443}"
 LOG="${ROOT}/target/web-hotswap.log"
 
 while [[ $# -gt 0 ]]; do
@@ -77,13 +78,15 @@ cat > "${CHK}" <<'REMOTE'
 set -u
 MODE="${1:-check}"
 D="${2:-/root/.landscape-router/static}"
-U="${3:-https://127.0.0.1:6443}"
+U="${3:-https://127.0.0.1:443}"
 
 refs() {
-    grep -oE '(src|href)="/[^"]+"' "$D/index.html" | cut -d'"' -f2
-    grep -oE 'url\([^)]*\)' "$D"/assets/*.css 2>/dev/null | sed 's/.*url(//; s/)$//; s/["'"'"']//g'
+    grep -h -oE '(src|href)="/[^"]+"' "$D/index.html" | cut -d'"' -f2
+    grep -h -oE 'url\([^)]*\)' "$D"/assets/*.css 2>/dev/null | sed 's/.*url(//; s/)$//; s/["'"'"']//g'
+    # JS 里 import 成 URL 的资源（品牌背景图等）不出现在 index/css，漏扫会被当孤儿删掉
+    grep -h -oE '/assets/[A-Za-z0-9._-]+' "$D"/assets/*.js 2>/dev/null
     # manifest 里的图标只在运行时读，index.html 看不到；少这一跳会把 icon-512 当孤儿删掉
-    grep -oE '"src"[[:space:]]*:[[:space:]]*"/[^"]+"' "$D/manifest.webmanifest" 2>/dev/null \
+    grep -h -oE '"src"[[:space:]]*:[[:space:]]*"/[^"]+"' "$D/manifest.webmanifest" 2>/dev/null \
         | sed 's/.*:[[:space:]]*"//; s/"$//'
 }
 # 永不删：index 兜底页、service worker（代码里 register，不在 index.html 里引用）
@@ -179,7 +182,7 @@ check_and_clean() {
 INDEX_SHA="$(sha256sum "${WEB}/index.html" | cut -d' ' -f1)"
 echo "[hotswap] 本地 index.html ${INDEX_SHA:0:16}…（$(wc -c < "${WEB}/index.html" | tr -d ' ') B）"
 
-STARTED_BEFORE="$(rout 'curl -k -s https://127.0.0.1:6443/api/version' | sed -n 's/.*"started_at":\([0-9]*\).*/\1/p')"
+STARTED_BEFORE="$(rout "curl -k -s https://127.0.0.1:${UI_PORT}/api/version" | sed -n 's/.*"started_at":\([0-9]*\).*/\1/p')"
 echo "[hotswap] 换前 started_at=${STARTED_BEFORE:-unreadable}"
 
 if [[ "${CHECK_ONLY}" -eq 1 ]]; then
@@ -211,7 +214,7 @@ if [[ "${DISK_SHA}" != "${INDEX_SHA}" ]]; then
     exit 1
 fi
 
-SERVED_SHA="$(rscript "${CHK}" served 2>/dev/null | tr -d '\r' | tail -1)"
+SERVED_SHA="$(rscript "${CHK}" served "${HOME_DIR}/static" "https://127.0.0.1:${UI_PORT}" 2>/dev/null | tr -d '\r' | tail -1)"
 echo "[hotswap] 线上 index.html ${SERVED_SHA:0:16}…"
 if [[ "${SERVED_SHA}" != "${INDEX_SHA}" ]]; then
     echo "[hotswap] 线上 sha 与本地不一致（ServeDir 没读到新文件？）" >&2
@@ -219,7 +222,7 @@ if [[ "${SERVED_SHA}" != "${INDEX_SHA}" ]]; then
 fi
 
 echo "[hotswap] 引用逐个取状态码"
-ASSETS_OUT="$(rscript "${CHK}" assets 2>&1)" || true
+ASSETS_OUT="$(rscript "${CHK}" assets "${HOME_DIR}/static" "https://127.0.0.1:${UI_PORT}" 2>&1)" || true
 ASSETS_OUT="${ASSETS_OUT//$'\r'/}"
 BAD="$(printf '%s\n' "${ASSETS_OUT}" | grep '^HTTP ' | grep -vc '^HTTP 200 ' || true)"
 printf '%s\n' "${ASSETS_OUT}" | grep '^HTTP ' | sed 's/^/[hotswap] /'
@@ -230,7 +233,7 @@ fi
 
 check_and_clean || exit 1
 
-STARTED_AFTER="$(rout 'curl -k -s https://127.0.0.1:6443/api/version' | sed -n 's/.*"started_at":\([0-9]*\).*/\1/p')"
+STARTED_AFTER="$(rout "curl -k -s https://127.0.0.1:${UI_PORT}/api/version" | sed -n 's/.*"started_at":\([0-9]*\).*/\1/p')"
 echo "[hotswap] 换后 started_at=${STARTED_AFTER:-unreadable}"
 if [[ -z "${STARTED_BEFORE}" || -z "${STARTED_AFTER}" ]]; then
     echo "[hotswap] started_at 读不到，无法证明没重启（静态页本身已就位）" >&2

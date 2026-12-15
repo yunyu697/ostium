@@ -130,7 +130,7 @@ bash scripts/hostnet.sh restore     # restores NM/networkd/ifupdown/dhcpcd/resol
 
 #### Management access: keep it alive with static NAT while the WAN chain is on
 
-Ostium is a router. The moment the WAN route service is enabled, the eBPF WAN chain owns the ingress path of that NIC and redirects it into the LAN, so **the host's own SSH and 6443 stop answering on the WAN side**. That is the router posture, not a bug.
+Ostium is a router. The moment the WAN route service is enabled, the eBPF WAN chain owns the ingress path of that NIC and redirects it into the LAN, so **the host's own SSH and 443 stop answering on the WAN side**. That is the router posture, not a bug.
 
 The only traffic that still gets through is static NAT — DNAT a WAN port to the LAN gateway address, which is the host itself. So the management ports have to map to themselves:
 
@@ -142,15 +142,15 @@ sudo ./scripts/hostnet.sh mgmt --mgmt-ports '22 9000'   # keep additional ports 
 Two mappings are created by default:
 
 - `WAN 22 -> 192.168.5.1:22`: SSH survives on the WAN side;
-- `WAN 8443 -> 192.168.5.1:6443`: the UI stays reachable from the WAN side.
+- `WAN 8443 -> 192.168.5.1:443`: the UI stays reachable from the WAN side.
 
-`install.sh` calls `mgmt` automatically once the service is up and 6443 is listening, and `hostnet.sh guard` tops it up on a successful check, so a normal install needs no manual step.
+`install.sh` calls `mgmt` automatically once the service is up and 443 is listening, and `hostnet.sh guard` tops it up on a successful check, so a normal install needs no manual step.
 
-> Gotcha: the eBPF NAT table is keyed by **LAN port**, so one LAN port can only carry one WAN port. Do not add `6443 -> 6443` as well — it overwrites `8443 -> 6443` (measured: 8443 dies immediately, deleting the extra mapping restores it immediately).
+> Gotcha: the eBPF NAT table is keyed by **LAN port**, so one LAN port can only carry one WAN port. Do not add `443 -> 443` as well — it overwrites `8443 -> 443` (measured: 8443 dies immediately, deleting the extra mapping restores it immediately).
 
 Measured (Debian 13, `ens18=10.0.0.220/24`, `br-lan=192.168.5.1/24`):
 
-| WAN chain | 22 | 6443 (direct) | 8443 (NAT) | LAN client egress |
+| WAN chain | 22 | 443 (direct) | 8443 (NAT) | LAN client egress |
 | --- | --- | --- | --- | --- |
 | off | up | up | down | down |
 | on | up (keep-alive mapping) | down | up | up |
@@ -169,11 +169,11 @@ https://<WAN IP>:8443                    # UI (self-signed certificate)
 If the mappings are missing, or you prefer the LAN side, the SSH tunnel is still the fallback:
 
 ```bash
-ssh -L 8443:192.168.5.1:6443 root@<WAN IP>
+ssh -L 8443:192.168.5.1:443 root@<WAN IP>
 # then open https://127.0.0.1:8443
 ```
 
-> Self-check: `sudo ./scripts/hostnet.sh guard` verifies that the target NIC really got an IPv4 address and that 6443 is listening, and rolls back if not. `takeover` arms this check to run 180 s later by default; disable with `--no-guard`. On success it also tops up the WAN-side management mappings.
+> Self-check: `sudo ./scripts/hostnet.sh guard` verifies that the target NIC really got an IPv4 address and that 443 is listening, and rolls back if not. `takeover` arms this check to run 180 s later by default; disable with `--no-guard`. On success it also tops up the WAN-side management mappings.
 
 ## Quick Start
 
@@ -203,7 +203,7 @@ Run as `root`:
 ./landscape-webserver
 ```
 
-Defaults: config at `/root/.landscape-router`, HTTPS on port `6443`, user/pass `root` / `root`.
+Defaults: config at `/root/.landscape-router`, HTTPS on port `443`, user/pass `root` / `root`.
 
 Ostium can start directly without any pre-created configuration file. If you want to initialize it through `landscape_init.toml`, see the configuration guide on the documentation site.
 
@@ -211,9 +211,9 @@ You can check more options with `./landscape-webserver --help`.
 
 ### 4. Open the management interface
 
-- `http://landscape.local:6300` automatically redirects to HTTPS
-- `https://landscape.local:6443` opens the Web UI
-- `https://landscape.local:6443/api/docs` opens the REST API docs
+- `http://landscape.local:80` automatically redirects to HTTPS
+- `https://landscape.local:443` opens the Web UI
+- `https://landscape.local:443/api/docs` opens the REST API docs
 
 ## Run as a systemd Service
 

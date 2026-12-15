@@ -212,13 +212,8 @@ function quickBind(device: LanDeviceView) {
         <h1 class="pg-title">{{ t("lan_device.title") }}</h1>
         <div class="pg-lede">{{ t("lan_device.page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh @refresh="refresh" />
       <span class="pg-sp" />
-      <div class="pg-actions">
-        <n-button :loading="loading" @click="refresh">{{
-          t("common.refresh")
-        }}</n-button>
-      </div>
     </div>
 
     <div class="pg-stats">

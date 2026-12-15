@@ -842,7 +842,7 @@ async fn egress_proxy_ready(egress_id: &str) -> bool {
 /// 注入连接池并在后台做一次启动回填。失败只记日志，不能让旧服务起不来。
 ///
 /// 回填会查 `systemctl` 和内核二进制版本，最坏要等多个 60 秒超时。它只是
-/// Phase 1 的影子观测数据，不能挡在面板 6443 前面；否则一次内核探测卡住
+/// Phase 1 的影子观测数据，不能挡在面板 443 前面；否则一次内核探测卡住
 /// 就会被 `Restart=always` 放大成启动循环。
 pub async fn init(db: DatabaseConnection) {
     let _ = WIRING_DB.set(db.clone());

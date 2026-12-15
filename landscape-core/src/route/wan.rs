@@ -270,7 +270,7 @@ impl IpRouteService {
     }
 
     /// Addresses the router itself owns on LAN ingress interfaces, per family.
-    /// Frames addressed here end at the router (panel 6443, DNS 53, SSH 22) and
+    /// Frames addressed here end at the router (panel 443, DNS 53, SSH 22) and
     /// must not be treated as a WAN leak. `WanReachable` entries are the
     /// management uplink published as "lan", not a LAN ingress surface, so they
     /// are skipped for the same reason `get_ipv4_lan_cidrs` skips them.

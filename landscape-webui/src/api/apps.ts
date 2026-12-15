@@ -91,6 +91,59 @@ export interface TailscalePlanResult {
   profile_path?: string;
 }
 
+export interface TailscalePeer {
+  id: string;
+  hostname: string;
+  dns_name: string;
+  os: string;
+  ips: string[];
+  online: boolean;
+  exit_node: boolean;
+  exit_node_option: boolean;
+  relay: string;
+  cur_addr: string;
+}
+
+export interface TailscalePrefs {
+  route_all: boolean;
+  exit_node_id: string;
+  advertise_routes: string[];
+  advertise_exit_node: boolean;
+  accept_routes: boolean;
+  accept_dns: boolean;
+  ssh: boolean;
+}
+
+/** `status --json` + `debug prefs` 收敛后的运行态；界面只读这一份，不再各自解析。 */
+export interface TailscaleStatus {
+  available: boolean;
+  backend_state: string;
+  auth_url: string;
+  error?: string;
+  device: {
+    hostname: string;
+    dns_name: string;
+    os: string;
+    ips: string[];
+    relay: string;
+    online: boolean;
+  };
+  account: { login_name: string; display_name: string };
+  peers: TailscalePeer[];
+  peer_count: number;
+  online_peers: number;
+  exit_node: string;
+  prefs: TailscalePrefs;
+}
+
+export interface TailscaleLoginResult {
+  ok: boolean;
+  needs_login: boolean;
+  login_url: string;
+  detail: string;
+  tailscale: TailscaleStatus;
+}
+
 export async function list_apps(): Promise<AppSummary[]> {
   // baseURL 是 /api/v1/apps，这里不能带 "/"：/api/v1/apps/ 会落到 SPA 兜底页拿到 index.html。
   const data: any = await appsAxios.get("");
@@ -176,6 +229,8 @@ export interface AppRuntimeStatus {
   enabled: boolean;
   listening: boolean;
   listen: string | null;
+  /** Tailscale 没有监听端口，真正的运行态在这份快照里。 */
+  tailscale?: TailscaleStatus;
 }
 
 export interface AppProbeResult {
@@ -213,6 +268,11 @@ export async function start_app(kind: AppKind): Promise<any> {
 
 export async function stop_app(kind: AppKind): Promise<any> {
   return appsAxios.post(`/${kind}/stop`);
+}
+
+/** 走 Tailscale 的登录/重新授权；没填 key 时返回一条浏览器授权链接。 */
+export async function login_tailscale(): Promise<TailscaleLoginResult> {
+  return appsAxios.post(`/tailscale/login`, undefined, { timeout: 30000 });
 }
 
 /** 一条「指着这个应用」的数据面配置。停用会把它置灰，真正启动后再放回去。 */

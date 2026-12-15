@@ -19,6 +19,7 @@ set -euo pipefail
 HOME_DIR="/root/.landscape-router"
 UNIT="/etc/systemd/system/landscape.service"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+UI_LAN_PORT="${UI_LAN_PORT:-443}"
 
 BINARY=""
 STATIC_DIR=""
@@ -118,21 +119,21 @@ systemctl daemon-reload
 systemctl enable --now landscape.service
 
 # 5. 等面板起来，然后建 WAN 侧管理口保活映射
-#    （WAN 链一旦启用，宿主 22/6443 在 WAN 侧就收不到包，只有静态 NAT 能穿过去）
+#    （WAN 链一旦启用，宿主 22/443 在 WAN 侧就收不到包，只有静态 NAT 能穿过去）
 for _ in $(seq 1 30); do
-    ss -lnt 2>/dev/null | grep -q ':6443' && break
+    ss -lnt 2>/dev/null | grep -q ":${UI_LAN_PORT}" && break
     sleep 1
 done
 
-if ss -lnt 2>/dev/null | grep -q ':6443'; then
-    log "6443 已监听，配置 WAN 侧管理口…"
-    bash "$SCRIPT_DIR/hostnet.sh" mgmt || warn "管理口保活映射未建成，启用 WAN 链前请手动执行 hostnet.sh mgmt"
+if ss -lnt 2>/dev/null | grep -q ":${UI_LAN_PORT}"; then
+    log "${UI_LAN_PORT} 已监听，配置 WAN 侧管理口…"
+    UI_LAN_PORT="$UI_LAN_PORT" bash "$SCRIPT_DIR/hostnet.sh" mgmt || warn "管理口保活映射未建成，启用 WAN 链前请手动执行 hostnet.sh mgmt"
 else
-    warn "等待 30 秒仍未监听 6443，请查看 journalctl -u landscape"
+    warn "等待 30 秒仍未监听 ${UI_LAN_PORT}，请查看 journalctl -u landscape"
 fi
 
 sleep 1
 log "服务状态: $(systemctl is-active landscape)"
-log "管理入口: LAN 侧 https://<LAN 侧 IP>:6443；WAN 侧 https://<WAN IP>:${UI_WAN_PORT:-8443} 与 ssh root@<WAN IP>（静态 NAT 保活）"
+log "管理入口: LAN 侧 https://<LAN 侧 IP>:${UI_LAN_PORT}；WAN 侧 https://<WAN IP>:${UI_WAN_PORT:-8443} 与 ssh root@<WAN IP>（静态 NAT 保活）"
 log "默认账号 root/root，首次登录请立即改密码（--admin-user / --admin-pass 可改）"
 log "如需卸载并回滚宿主网络: sudo $SCRIPT_DIR/uninstall.sh"

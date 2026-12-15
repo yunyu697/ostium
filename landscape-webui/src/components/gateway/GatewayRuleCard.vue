@@ -304,5 +304,6 @@ function pathGroups(): HttpPathGroup[] {
   margin-top: 12px;
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 </style>

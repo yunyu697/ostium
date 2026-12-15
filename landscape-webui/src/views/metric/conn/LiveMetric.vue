@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { get_connects_info } from "@/api/metric";
 import { useMobileLayout } from "@/composables/useMobileLayout";
-import { Filter, Renew } from "@vicons/carbon";
+import { Filter, Renew, ArrowRight } from "@vicons/carbon";
 import { useMetricAutoRefresh } from "@/composables/useMetricAutoRefresh";
 import { useAsyncState } from "@vueuse/core";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -187,16 +187,7 @@ onMounted(() => {
         <h1 class="pg-title">{{ t("metric.connect.title") }}</h1>
         <div class="pg-lede">{{ t("metric.connect.page_lede_live") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
-      <div class="pg-actions">
-        <n-button secondary :loading="isLoading" @click="refresh()">
-          <template #icon>
-            <n-icon><Renew /></n-icon>
-          </template>
-          {{ t("metric.connect.stats.refresh_sample") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="refresh()" />
     </div>
 
     <ConnectViewSwitcher />
@@ -213,9 +204,6 @@ onMounted(() => {
         {{ t("common.filters")
         }}<template v-if="filterCount"> ({{ filterCount }})</template>
       </n-button>
-      <n-button secondary :loading="isLoading" @click="refresh()">{{
-        t("metric.connect.stats.refresh_sample")
-      }}</n-button>
       <n-text v-if="filterCount" depth="3"
         >{{ t("metric.connect.stats.filter_total") }} ·
         {{ totalStats.count }}</n-text
@@ -241,7 +229,9 @@ onMounted(() => {
           :show-button="false"
           clearable
         />
-        <n-input-group-label>=></n-input-group-label>
+        <n-input-group-label class="port-sep" aria-hidden="true">
+          <n-icon :component="ArrowRight" :size="14" />
+        </n-input-group-label>
         <n-input-number
           v-model:value="liveFilter.port_end"
           :placeholder="$t('metric.connect.filter.port_end')"
@@ -371,6 +361,19 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+}
+/* 端口区间用裸箭头分隔，不再给符号套一个带边框的输入框壳。 */
+.port-sep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  min-width: 20px;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--hig-text3);
 }
 /* 方向配色沿用连接表既有语义（上行=强调青、下行=成功绿），不在统计卡另起一套。 */
 .tone-up {

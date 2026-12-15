@@ -38,18 +38,14 @@ onMounted(refresh_rules);
 const show_edit_modal = ref(false);
 </script>
 <template>
-  <div class="pg-page">
+  <div class="pg-page dns-upstream-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("dns.upstream_page_title") }}</h1>
         <div class="pg-lede">{{ t("dns.upstream_page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh_rules" />
       <div class="pg-actions">
-        <n-button :loading="loading" @click="refresh_rules">{{
-          t("common.refresh")
-        }}</n-button>
         <n-button type="primary" @click="show_edit_modal = true">{{
           t("common.create")
         }}</n-button>
@@ -150,3 +146,27 @@ const show_edit_modal = ref(false);
     </UpstreamEditModal>
   </div>
 </template>
+
+<style scoped>
+.dns-upstream-page :deep(.pg-sec__grid) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dns-upstream-page :deep(.upstream-card .n-card-content) {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.9fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px 24px;
+}
+
+.dns-upstream-page :deep(.upstream-remark) {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+@media (max-width: 760px) {
+  .dns-upstream-page :deep(.upstream-card .n-card-content) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

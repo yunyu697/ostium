@@ -93,8 +93,8 @@ export default {
     key_count: "Key 数量",
     txt_key: "TXT Key",
     update_with_file: "使用文件更新",
-    force_refresh: "强制刷新",
-    force_refresh_confirm: "强制刷新将从来源 URL 重新下载并解析规则。",
+    force_refresh: "重新下载",
+    force_refresh_confirm: "重新下载将从来源 URL 重新拉取并解析规则。",
   },
   task_status: "任务状态",
   phase_downloading: "下载中",
@@ -134,5 +134,5 @@ export default {
   stat_filtered_note: "按条目名或查询词过滤",
   stat_source: "数据来源",
   stat_source_note: "缓存来自哪类库",
-  empty_no_source: "还没有规则来源配置，先点右上角配置来源再强制刷新",
+  empty_no_source: "还没有规则来源，先配置来源再重新下载",
 };

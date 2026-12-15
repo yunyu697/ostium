@@ -5,14 +5,14 @@
 判断"到底上没上"，前端覆盖更是没法确认。现在二进制自报版本与
 `web_root/index.html` 的 sha256，脚本据此判定成功，失败自动回滚。
 
-所有 API 校验都在远端本机用 curl 打（`https://127.0.0.1:6443`），
+所有 API 校验都在远端本机用 curl 打（`https://127.0.0.1:443`），
 不假设控制机到面板端口可达——跨网段常常只放行 22。
 
 用法：
   python scripts/deploy_remote.py --host 10.0.0.220 --user root --password *** \
       --bin /path/to/landscape-webserver --web /path/to/landscape-webui/dist
 
-可选：--home /root/.landscape-router（远端安装目录）、--api-port 6443、
+可选：--home /root/.landscape-router（远端安装目录）、--api-port 443、
       --skip-bin、--skip-web、--git <期望的短 sha>。
 """
 
@@ -158,7 +158,7 @@ def main():
     ap.add_argument("--api-user", default="root")
     ap.add_argument("--api-password", default="root")
     ap.add_argument("--home", default="/root/.landscape-router")
-    ap.add_argument("--api-port", default="6443")
+    ap.add_argument("--api-port", default="443")
     ap.add_argument("--bin", default=None)
     ap.add_argument("--web", default=None)
     ap.add_argument("--git", default=None, help="期望的 git 短 sha；编译时注入 LANDSCAPE_GIT_SHA 才有")

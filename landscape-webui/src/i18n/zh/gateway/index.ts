@@ -4,7 +4,7 @@ export default {
   section_services_hint: "面板、反向代理与 DNS 入站，各自按真实监听状态展示。",
   section_rules: "规则",
   section_rules_hint: "按域名或 SNI 把请求转发到上游。",
-  service_panel: "landscape 面板",
+  service_panel: "Ostium 面板",
   service_gateway: "反向代理",
   service_dns: "DNS 入站",
   service_panel_sub: "当前会话可用",

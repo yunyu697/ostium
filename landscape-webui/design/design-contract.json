@@ -293,7 +293,7 @@
   },
   "render": {
     "status": "pending-baseline",
-    "reason": "P2 实测需在真机面板（127.0.0.1:6443）跑 e2e/design-audit.mjs；本轮只在 1440 开发环境取证，render 段继续为空，不得手填"
+    "reason": "P2 实测需在真机面板（127.0.0.1:443）跑 e2e/design-audit.mjs；本轮只在 1440 开发环境取证，render 段继续为空，不得手填"
   },
   "deviations": [
     {

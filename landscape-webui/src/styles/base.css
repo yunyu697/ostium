@@ -5,17 +5,24 @@
  * 遗留项（清理时连同 --m3-* 变量一起删）：--m3-ts-* 由 applyHigVars 以 HIG 字阶桥接、
  * --m3-* 颜色由 HIG 调色板桥接，见 DEVIATIONS D-HIG-07。
  */
+/* 全站统一盒模型：min-height / width 一律按含 padding 的外框计算，
+   否则同一条 “min-height:60 + padding:24” 在不同页面会算出 60 或 84 两种行高。 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 :root {
   --m3-rail-width: 96px;
   --m3-rail-expanded: 256px;
   --m3-page-inset: 24px;
   --m3-header-inset: 16px;
-  --m3-card-radius: 16px;
-  /* 圆角只有四档：控件 12 / 卡片 16 / 大块容器 20 / 标签胶囊 999。
+  --m3-card-radius: var(--hig-r-card, 14px);
+  /* 圆角只有四档：控件 10 / 卡片 14 / 浮层 14 / 标签胶囊 999。
      低于 10px 的方角在这里一律不出现。 */
-  --m3-radius-control: 12px;
-  --m3-radius-card: 16px;
-  --m3-radius-block: 20px;
+  --m3-radius-control: var(--hig-r-ctl, 10px);
+  --m3-radius-card: var(--hig-r-card, 14px);
+  --m3-radius-block: var(--hig-r-card, 14px);
   --m3-radius-chip: 999px;
   /* Ostium 品牌色（2026-12-12 改为黑白图形 + DashStack 蓝强调）。 */
   --ostium-deep: #202224;
@@ -464,7 +471,8 @@ html[data-theme="dark"] {
   min-width: 0;
   align-items: baseline;
   gap: 7px;
-  padding: 0 16px;
+  /* 与 .pg-page 的 20px 外边距同一竖线 */
+  padding: 0 16px 0 var(--hig-gutter, 20px);
   overflow: hidden;
   white-space: nowrap;
 }
@@ -697,7 +705,7 @@ a:focus-visible {
 }
 /* One card shape/container across every page: legacy per-view radii must not win. */
 .n-card {
-  border-radius: var(--m3-card-radius) !important;
+  border-radius: var(--hig-r-card) !important;
   background-color: var(--m3-card-bg) !important;
 }
 .n-card:hover {
@@ -743,12 +751,12 @@ a:focus-visible {
   border-radius: var(--m3-radius-chip, 999px) !important;
 }
 .n-alert {
-  border-radius: 16px !important;
+  border-radius: var(--hig-r-card) !important;
 }
 .n-popover,
 .n-dropdown-menu,
 .n-base-select-menu {
-  border-radius: 16px !important;
+  border-radius: var(--hig-r-card) !important;
 }
 
 /* Shared empty area while a list request is still in flight. */

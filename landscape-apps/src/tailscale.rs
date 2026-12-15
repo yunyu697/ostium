@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TailscaleProfile {
     /// 一次性授权 key（tskey-auth-...）。为空表示走浏览器登录。
     #[serde(default)]
@@ -22,12 +22,38 @@ pub struct TailscaleProfile {
     /// 使用某个节点作为出口。Modifier 只在 up 之后单独生效。
     #[serde(default)]
     pub exit_node: Option<String>,
+    /// 把自己宣告成出口节点，让 tailnet 里其它设备可以经这台路由器上网。
+    #[serde(default)]
+    pub advertise_exit_node: bool,
     /// 接受 Tailscale 下发的 DNS（会覆盖本机 DNS，路由器上默认关）。
     #[serde(default)]
     pub accept_dns: bool,
     /// 允许通过 Tailscale 登录 SSH
     #[serde(default)]
     pub ssh: bool,
+    /// 允许 tailnet 中的设备直接访问面板 HTTPS 端口。
+    /// 默认开：旧档案没有这个字段时也按开处理，否则升级后远程入口会凭空消失。
+    #[serde(default = "default_true")]
+    pub panel_access: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for TailscaleProfile {
+    fn default() -> Self {
+        Self {
+            auth_key: None,
+            accept_routes: false,
+            advertise_subnets: Vec::new(),
+            exit_node: None,
+            advertise_exit_node: false,
+            accept_dns: false,
+            ssh: false,
+            panel_access: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -73,6 +99,9 @@ pub fn plan(p: &TailscaleProfile) -> TailscalePlan {
     args.push(format!("--accept-routes={}", p.accept_routes));
     args.push(format!("--accept-dns={}", p.accept_dns));
     args.push(format!("--ssh={}", p.ssh));
+    if p.advertise_exit_node {
+        args.push("--advertise-exit-node".into());
+    }
 
     let mut valid_subnets = vec![];
     for s in &p.advertise_subnets {
@@ -108,6 +137,9 @@ pub fn plan(p: &TailscaleProfile) -> TailscalePlan {
         }
     }
 
+    if p.advertise_exit_node {
+        warnings.push("已把这台设备宣告为出口节点；还需要在 Tailscale 后台批准，才会出现在其它设备的出口列表里。".into());
+    }
     if p.accept_dns {
         warnings.push("已允许 Tailscale 接管 DNS，会和 Ostium 的 DNS 抢 53 端口。".into());
     }
@@ -135,11 +167,19 @@ mod tests {
     #[test]
     fn defaults_are_conservative() {
         let p = TailscaleProfile::default();
+        assert!(p.panel_access, "panel access is on by default");
         let plan = plan(&p);
         let args = &plan.commands[0].args;
         assert!(args.iter().any(|a| a == "--accept-routes=false"));
         assert!(args.iter().any(|a| a == "--accept-dns=false"));
         assert!(!plan.ready);
+    }
+
+    #[test]
+    fn legacy_profile_without_panel_access_keeps_remote_entry() {
+        let raw = r#"{"accept_routes":false,"accept_dns":false,"ssh":false}"#;
+        let p: TailscaleProfile = serde_json::from_str(raw).unwrap();
+        assert!(p.panel_access);
     }
 
     #[test]
@@ -166,5 +206,13 @@ mod tests {
         let plan = plan(&p);
         assert_eq!(plan.commands.len(), 2);
         assert_eq!(plan.commands[1].args.join(" "), "set --exit-node=node-a");
+    }
+
+    #[test]
+    fn advertise_exit_node_lands_in_up_flags() {
+        let p = TailscaleProfile { advertise_exit_node: true, ..Default::default() };
+        let plan = plan(&p);
+        let args = plan.commands[0].args.join(" ");
+        assert!(args.contains("--advertise-exit-node"));
     }
 }

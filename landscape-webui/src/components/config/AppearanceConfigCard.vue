@@ -25,8 +25,6 @@ const accents = computed(() =>
 
 <template>
   <n-card :title="t('config.appearance_title')">
-    <p class="ap-desc">{{ t("config.appearance_desc") }}</p>
-
     <div class="ap-block">
       <p class="ap-label">{{ t("config.appearance_mode") }}</p>
       <div class="ap-seg" role="group">
@@ -58,7 +56,6 @@ const accents = computed(() =>
           <span class="ap-name">{{ a.label }}</span>
         </button>
       </div>
-      <p class="ap-hint">{{ t("config.appearance_accent_hint") }}</p>
     </div>
   </n-card>
 </template>
@@ -116,7 +113,7 @@ const accents = computed(() =>
 
 .ap-swatches {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 8px;
 }
 .ap-swatch {

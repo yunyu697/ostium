@@ -42,8 +42,9 @@ const headerStyle = computed<CSSProperties>(() => {
   const style: CSSProperties = {
     alignItems: "center",
     display: "flex",
-    flexWrap: "wrap",
-    gap: "8px",
+    flexWrap: "nowrap",
+    gap: "12px",
+    width: "100%",
   };
 
   if (props.closable) {
@@ -72,9 +73,10 @@ function closeModal() {
     >
       <template #header>
         <div :style="headerStyle">
-          <span>{{ title }}</span>
+          <span class="config-modal-title">{{ title }}</span>
           <n-switch
             v-model:value="enabled"
+            class="config-modal-switch"
             :disabled="switchDisabled"
             :aria-label="t('common.enable')"
           >
@@ -99,11 +101,26 @@ function closeModal() {
   flex-direction: column;
   max-height: calc(100vh - 24px);
 }
+.config-modal-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.config-modal-switch {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.config-modal-card :deep(.n-card-header) {
+  padding-bottom: 12px !important;
+}
 .config-modal-card :deep(.n-card-header),
 .config-modal-card :deep(.n-card__footer) {
   flex: 0 0 auto;
 }
 .config-modal-card :deep(.n-card-content) {
+  padding: 16px 20px 12px !important;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;

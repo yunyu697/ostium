@@ -81,7 +81,11 @@ const fieldColumns = computed(() =>
 
 function keyOf(row: any, index: number): string | number {
   if (typeof props.rowKey === "function") return props.rowKey(row);
-  return row?.[props.rowKey] ?? index;
+  return row?.[props.rowKey] ?? row?.key ?? index;
+}
+
+function rowKeyFn(row: any, index: number): string | number {
+  return keyOf(row, index);
 }
 </script>
 
@@ -132,7 +136,7 @@ function keyOf(row: any, index: number): string | number {
       v-bind="$attrs"
       :columns="columns"
       :data="data"
-      :row-key="rowKey"
+      :row-key="rowKeyFn"
       :loading="loading"
     >
       <template v-for="(_, name) in $slots" #[name]="slotProps">
@@ -159,10 +163,14 @@ function keyOf(row: any, index: number): string | number {
 }
 .rt-card {
   min-width: 0;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-card);
-  background: var(--hig-surface);
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--hig-separator);
+  background: transparent;
   overflow: hidden;
+}
+.rt-card:first-child {
+  border-top: 0;
 }
 .rt-card-head {
   padding: 10px 12px;
@@ -204,12 +212,13 @@ function keyOf(row: any, index: number): string | number {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 12px;
+  padding: 12px 16px;
   border-top: 1px solid var(--hig-separator);
   background: var(--hig-content);
 }
-.rt-empty {
+/* 该 span 由 h() 生成，挂的是 CellRender 的 scope，需 :deep()。 */
+:deep(.rt-empty) {
   color: var(--hig-text3);
 }
 .rt-empty-state {

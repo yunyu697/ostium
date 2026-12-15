@@ -32,6 +32,7 @@ const stamp = computed(() => {
       size="small"
       secondary
       class="pg-fresh__btn"
+      :aria-label="t('common.refresh')"
       @click="
         fetchIntervalStore.refreshNow();
         emit('refresh');
@@ -40,7 +41,7 @@ const stamp = computed(() => {
       <template #icon>
         <AppIcon role="refresh" :size="14" />
       </template>
-      {{ t("common.refresh") }}
+      <span class="pg-fresh__text">{{ t("common.refresh") }}</span>
     </n-button>
   </div>
 </template>
@@ -60,5 +61,21 @@ const stamp = computed(() => {
 }
 .pg-fresh__btn {
   height: var(--hig-ctl-h);
+}
+/* 窄屏只留一个图标按钮：更新时间不单独占一行页头。 */
+@media (max-width: 640px) {
+  .pg-fresh {
+    gap: 0;
+  }
+  .pg-fresh__label,
+  .pg-fresh__text {
+    display: none;
+  }
+  .pg-fresh__btn {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
 }
 </style>

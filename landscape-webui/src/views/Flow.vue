@@ -21,6 +21,7 @@ import DefaultFlowConfigCard from "@/components/flow/DefaultFlowConfigCard.vue";
 import DnsRuleDrawer from "@/components/dns/DnsRuleDrawer.vue";
 import WanIpRuleDrawer from "@/components/flow/wan/WanIpRuleDrawer.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import { get_all_wan_links } from "@/api/services/wan_link";
 import { link_label } from "@/lib/wan/wan_link";
 import type { WanLink } from "@/lib/wan/wan_link";
@@ -40,20 +41,12 @@ const wanLinks = ref<WanLink[]>([]);
 const appWirings = ref<AppWiring[]>([]);
 const appNames = ref<Record<string, string>>({});
 const loading = ref(false);
-const lastUpdated = ref<number | null>(null);
 
 const showEdit = ref(false);
 const editId = ref<string | undefined>(undefined);
 const showDns = ref(false);
 const showIp = ref(false);
 const activeFlowId = ref(0);
-
-const updatedLabel = computed(() => {
-  if (!lastUpdated.value) return "--:--:--";
-  return new Date(lastUpdated.value).toLocaleTimeString("zh-CN", {
-    hour12: false,
-  });
-});
 
 const totalRules = computed(() =>
   flows.value.reduce((n, f) => n + f.flow_match_rules.length, 0),
@@ -122,7 +115,6 @@ async function refresh() {
     appNames.value = Object.fromEntries(
       (apps ?? []).map((app) => [app.kind, app.name]),
     );
-    lastUpdated.value = Date.now();
   } catch {
     message.error(t("flow.select.get_list_failed"));
   } finally {
@@ -336,144 +328,121 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
 </script>
 
 <template>
-  <n-layout :native-scrollbar="false" content-style="padding: 10px 20px 20px">
-    <div class="pg-page flow-page">
-      <div class="pg-head">
-        <div class="flow-head__text">
-          <h1 class="pg-title">{{ t("flow.page.title") }}</h1>
-          <div class="pg-lede">{{ t("flow.page.lede") }}</div>
-        </div>
-        <span class="flow-fresh">
-          {{ t("common.updated_at") }} {{ updatedLabel }}
-        </span>
-        <span class="pg-sp"></span>
-        <div class="pg-actions">
-          <n-button secondary size="small" :loading="loading" @click="refresh">
-            <template #icon>
-              <AppIcon role="refresh" :size="14" />
-            </template>
-            {{ t("common.refresh") }}
-          </n-button>
-          <n-button type="primary" size="small" @click="openCreate">
-            {{ t("flow.page.new_flow") }}
-          </n-button>
-        </div>
+  <div class="pg-page flow-page">
+    <div class="pg-head">
+      <div class="flow-head__text">
+        <h1 class="pg-title">{{ t("flow.page.title") }}</h1>
+        <div class="pg-lede">{{ t("flow.page.lede") }}</div>
       </div>
-
-      <div class="pg-stats">
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico" data-tone="prim">
-              <AppIcon role="split" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.page.stat_total") }}</span>
-          </div>
-          <div class="v">{{ flows.length + 1 }}</div>
-          <div class="f">
-            {{
-              t("flow.page.stat_total_foot", {
-                custom: flows.length,
-                managed: managedCount,
-              })
-            }}
-          </div>
-        </div>
-
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico" data-tone="ok">
-              <AppIcon role="split" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.page.stat_rules") }}</span>
-          </div>
-          <div class="v">{{ totalRules }}</div>
-          <div class="f">{{ t("flow.page.stat_rules_foot") }}</div>
-        </div>
-
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico" data-tone="prim">
-              <AppIcon role="exit" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.page.stat_targets") }}</span>
-          </div>
-          <div class="v">{{ totalTargets }}</div>
-          <div class="f">{{ t("flow.page.stat_targets_foot") }}</div>
-        </div>
-
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico">
-              <AppIcon role="clock" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.page.stat_updated") }}</span>
-          </div>
-          <div class="v is-text">{{ latestLabel }}</div>
-          <div class="f">{{ t("flow.page.stat_updated_foot") }}</div>
-        </div>
+      <PageFresh @refresh="refresh" />
+      <div class="pg-actions">
+        <n-button type="primary" size="small" @click="openCreate">
+          {{ t("flow.page.new_flow") }}
+        </n-button>
       </div>
-
-      <n-alert
-        v-if="managedCount > 0"
-        type="info"
-        :bordered="false"
-        class="flow-owner-note"
-      >
-        {{ t("flow.page.app_note") }}
-      </n-alert>
-
-      <div class="flow-body">
-        <aside class="flow-aside">
-          <DefaultFlowConfigCard />
-        </aside>
-
-        <n-card
-          class="pg-card flow-list"
-          size="small"
-          :title="t('flow.page.list_title')"
-        >
-          <template #header-extra>
-            <span class="flow-list__count">
-              {{ t("flow.page.list_sub", { count: flows.length }) }}
-            </span>
-          </template>
-
-          <n-data-table
-            v-if="loading || flows.length > 0"
-            :columns="columns"
-            :data="flows"
-            :loading="loading"
-            :row-key="(row: FlowConfig) => row.flow_id"
-            :scroll-x="720"
-            :bordered="false"
-            :single-line="false"
-            size="small"
-          />
-
-          <div v-else class="flow-empty">
-            <n-empty
-              :description="t('flow.page.empty_title')"
-              :show-icon="false"
-            >
-              <template #extra>
-                <span class="flow-empty__hint">
-                  {{ t("flow.page.empty_hint") }}
-                </span>
-              </template>
-            </n-empty>
-          </div>
-        </n-card>
-      </div>
-
-      <FlowEditModal
-        v-model:show="showEdit"
-        :rule_id="editId"
-        @refresh="refresh"
-      />
-      <DnsRuleDrawer v-model:show="showDns" :flow_id="activeFlowId" />
-      <WanIpRuleDrawer v-model:show="showIp" :flow_id="activeFlowId" />
     </div>
-  </n-layout>
+
+    <div class="pg-stats">
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="prim">
+            <AppIcon role="split" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.page.stat_total") }}</span>
+        </div>
+        <div class="v">{{ flows.length + 1 }}</div>
+        <div class="f">
+          {{
+            t("flow.page.stat_total_foot", {
+              custom: flows.length,
+              managed: managedCount,
+            })
+          }}
+        </div>
+      </div>
+
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="ok">
+            <AppIcon role="split" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.page.stat_rules") }}</span>
+        </div>
+        <div class="v">{{ totalRules }}</div>
+        <div class="f">{{ t("flow.page.stat_rules_foot") }}</div>
+      </div>
+
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="prim">
+            <AppIcon role="exit" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.page.stat_targets") }}</span>
+        </div>
+        <div class="v">{{ totalTargets }}</div>
+        <div class="f">{{ t("flow.page.stat_targets_foot") }}</div>
+      </div>
+
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico">
+            <AppIcon role="clock" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.page.stat_updated") }}</span>
+        </div>
+        <div class="v is-text">{{ latestLabel }}</div>
+        <div class="f">{{ t("flow.page.stat_updated_foot") }}</div>
+      </div>
+    </div>
+
+    <div class="flow-body">
+      <aside class="flow-aside">
+        <DefaultFlowConfigCard />
+      </aside>
+
+      <n-card
+        class="pg-card flow-list"
+        size="small"
+        :title="t('flow.page.list_title')"
+      >
+        <template #header-extra>
+          <span class="flow-list__count">
+            {{ t("flow.page.list_sub", { count: flows.length }) }}
+          </span>
+        </template>
+
+        <n-data-table
+          v-if="loading || flows.length > 0"
+          :columns="columns"
+          :data="flows"
+          :loading="loading"
+          :row-key="(row: FlowConfig) => row.flow_id"
+          :scroll-x="720"
+          :bordered="false"
+          :single-line="false"
+          size="small"
+        />
+
+        <div v-else class="flow-empty">
+          <n-empty :description="t('flow.page.empty_title')" :show-icon="false">
+            <template #extra>
+              <span class="flow-empty__hint">
+                {{ t("flow.page.empty_hint") }}
+              </span>
+            </template>
+          </n-empty>
+        </div>
+      </n-card>
+    </div>
+
+    <FlowEditModal
+      v-model:show="showEdit"
+      :rule_id="editId"
+      @refresh="refresh"
+    />
+    <DnsRuleDrawer v-model:show="showDns" :flow_id="activeFlowId" />
+    <WanIpRuleDrawer v-model:show="showIp" :flow_id="activeFlowId" />
+  </div>
 </template>
 
 <style scoped>
@@ -482,14 +451,6 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
 }
 .flow-head__text {
   min-width: 0;
-}
-.flow-fresh {
-  flex: none;
-  margin-left: auto;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--hig-text3);
-  white-space: nowrap;
 }
 .flow-body {
   display: grid;
@@ -517,59 +478,57 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
   line-height: 16px;
   color: var(--hig-text3);
 }
-.flow-cell {
+/* render() 生成的行单元格挂 CellRender 的 scope，本组件 scoped 选择器需 :deep()。 */
+:deep(.flow-cell) {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
-.flow-cell__title {
+:deep(.flow-cell__title) {
   display: flex;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
 }
-.flow-cell__name {
+:deep(.flow-cell__name) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
 }
-.flow-cell__id {
+:deep(.flow-cell__id) {
   flex: none;
   font-family: var(--hig-font-mono, ui-monospace, monospace);
   font-size: 11px;
   color: var(--hig-text3);
 }
-.flow-cell__owners {
+:deep(.flow-cell__owners) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-.flow-num {
+:deep(.flow-num) {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
-.flow-targets {
+:deep(.flow-targets) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
 }
-.flow-empty-value {
+:deep(.flow-empty-value) {
   color: var(--hig-text3);
 }
-.flow-actions {
+:deep(.flow-actions) {
   display: flex;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 12px;
   flex-wrap: wrap;
 }
-.flow-actions :deep(.n-button) {
+:deep(.flow-actions .n-button) {
   padding: 0 8px;
-}
-.flow-owner-note {
-  margin-top: -4px;
 }
 .flow-empty {
   padding: 48px 20px;
@@ -589,12 +548,6 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
   .flow-aside,
   .flow-list {
     grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 760px) {
-  .flow-fresh {
-    margin-left: auto;
   }
 }
 </style>

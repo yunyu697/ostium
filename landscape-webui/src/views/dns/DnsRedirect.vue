@@ -45,12 +45,8 @@ const show_edit_modal = ref(false);
         <h1 class="pg-title">{{ t("dns.redirect_page_title") }}</h1>
         <div class="pg-lede">{{ t("dns.redirect_page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh_rules" />
       <div class="pg-actions">
-        <n-button :loading="loading" @click="refresh_rules">{{
-          t("common.refresh")
-        }}</n-button>
         <n-button type="primary" @click="show_edit_modal = true">{{
           t("common.create")
         }}</n-button>

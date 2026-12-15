@@ -274,7 +274,6 @@ async function removeMember(port: NetDev) {
         <div class="ifsec-head">
           <div>
             <h4>{{ t("netset.section_identity") }}</h4>
-            <p>{{ t("netset.section_identity_desc") }}</p>
           </div>
           <n-button
             v-if="canDelete"
@@ -353,7 +352,6 @@ async function removeMember(port: NetDev) {
       <div class="ifsec-head">
         <div>
           <h4>{{ t("netset.section_wiring") }}</h4>
-          <p>{{ t("netset.section_wiring_desc") }}</p>
         </div>
         <span class="ifsec-role">{{ zoneLabel(node.zone_type) }}</span>
       </div>
@@ -533,7 +531,6 @@ async function removeMember(port: NetDev) {
       <div class="ifsec-head">
         <div>
           <h4>{{ t("netset.section_services") }}</h4>
-          <p>{{ t("netset.section_services_desc") }}</p>
         </div>
       </div>
       <InterfaceServices
@@ -572,13 +569,13 @@ async function removeMember(port: NetDev) {
 .ifsettings-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 12px;
+  gap: 20px 28px;
 }
 .ifsec {
-  padding: 14px 16px;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-card);
-  background: var(--hig-card);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .ifsec-head {
   display: flex;
@@ -646,7 +643,9 @@ async function removeMember(port: NetDev) {
   color: var(--hig-text2);
   font-size: 11px;
 }
-.id-switch {
+.id-controls .id-switch {
+  flex-direction: row;
+  align-items: center;
   justify-content: space-between;
 }
 .member-block {

@@ -527,12 +527,8 @@ onMounted(refresh);
         <h1 class="pg-title">{{ t("dns_provider.provider_profiles") }}</h1>
         <div class="pg-lede">{{ t("dns_provider.page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button size="small" :loading="loading" @click="refresh">{{
-          t("common.refresh")
-        }}</n-button>
         <n-button
           size="small"
           type="primary"

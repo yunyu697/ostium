@@ -35,11 +35,11 @@ export default {
     "Use only letters, numbers, underscores or hyphens, up to 15 characters",
   bridge_create_failed: "Failed to create the bridge. Please retry.",
   refresh: "Refresh",
-  force_refresh: "Force Refresh",
+  force_refresh: "Re-download",
   force_refresh_confirm:
-    "Force refresh? This will clear all keys and re-download.",
+    "Re-download? This clears all keys and pulls from the source again.",
   force_refresh_confirm_long:
-    "Force refresh? This will clear all keys and re-download. It may take some time.",
+    "Re-download? This clears all keys and pulls from the source again. It may take some time.",
   domain_rule_source_config: "Domain Rule Source Config",
   ip_rule_source_config: "IP Rule Source Config",
   image: "Image",

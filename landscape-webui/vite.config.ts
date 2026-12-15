@@ -13,7 +13,7 @@ const pkg = JSON.parse(readFileSync("./package.json", "utf-8"));
 const env = loadEnv("development", "./");
 
 const address = env.VITE_PROXY_ADDRESS ?? "localhost";
-const port = env.VITE_PROXY_PORT ?? "6443";
+const port = env.VITE_PROXY_PORT ?? "443";
 const dev_host = env.VITE_DEV_HOST ?? "0.0.0.0";
 
 // https://vitejs.dev/config/

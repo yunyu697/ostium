@@ -209,7 +209,6 @@ onMounted(() => {
     <section class="pg-card pg-board">
       <div class="pg-board__head">
         <strong>{{ t("topology.board_title") }}</strong>
-        <span class="pg-board__note">{{ t("topology.board_note") }}</span>
         <span class="pg-sp" />
       </div>
       <div class="pg-board__body">
@@ -239,9 +238,6 @@ onMounted(() => {
 
           <span class="pg-sp" />
 
-          <span class="pg-toolbar__hint">{{
-            t("topology.board_readonly")
-          }}</span>
           <div
             v-if="mode === 'graph'"
             class="pg-tools"
@@ -272,10 +268,6 @@ onMounted(() => {
           </div>
         </div>
 
-        <div v-if="mode === 'graph'" class="pg-canvas-head">
-          <span>{{ t("topology.canvas_title") }}</span>
-          <em>{{ t("topology.canvas_hint") }}</em>
-        </div>
         <div
           v-if="mode === 'graph'"
           class="pg-canvas"

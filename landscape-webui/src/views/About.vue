@@ -7,7 +7,7 @@ const version = __APP_VERSION__;
 </script>
 
 <template>
-  <div class="pg-page about-page">
+  <div class="pg-page pg-narrow about-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("routes.about") }}</h1>
@@ -35,7 +35,7 @@ const version = __APP_VERSION__;
           </div>
           <div class="about-item">
             <span class="about-label">{{ t("about.runtime_label") }}</span>
-            <span class="about-value about-mono">landscape-webserver</span>
+            <span class="about-value about-mono">Ostium Web</span>
           </div>
           <div class="about-item">
             <span class="about-label">{{ t("about.license_label") }}</span>
@@ -48,6 +48,10 @@ const version = __APP_VERSION__;
 </template>
 
 <style scoped>
+.about-page {
+  max-width: 860px;
+}
+
 .about-inner {
   padding: 22px 24px 20px;
 }
@@ -106,7 +110,7 @@ const version = __APP_VERSION__;
 
 .about-intro {
   margin: 18px 0 0;
-  max-width: 72em;
+  max-width: none;
   font-size: 14px;
   line-height: 23px;
   color: var(--hig-text2);

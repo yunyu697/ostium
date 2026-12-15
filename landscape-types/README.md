@@ -29,7 +29,7 @@ import axios from "axios";
 import { setAxiosInstance } from "@landscape-router/types/mutator";
 
 const instance = axios.create({
-  baseURL: "https://your-landscape-router:6443",
+  baseURL: "https://your-landscape-router:443",
   timeout: 30000,
 });
 

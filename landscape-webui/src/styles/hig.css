@@ -328,6 +328,34 @@ html[data-skin="hig"] .m3-rail .rail-group.rail-section:first-child {
   padding-top: 0;
   border-top: 0;
 }
+/* 96px 图标轨不画逐组横线：每行一条会把图标切成格子，且 .rail-rule 的
+   10px 内缩与组边线不同宽，看起来就是「线没对齐」。这里改成纯间距分组：
+   组间 8px、工具页前 8px，视觉靠空隙而不是描线。 */
+html[data-skin="hig"] .m3-rail.is-compact .rail-group.rail-section {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: 0;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-group.rail-section:first-child {
+  margin-top: 0;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-rule {
+  display: none;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-group + .rail-group {
+  margin-top: 8px;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-item {
+  width: 40px;
+  max-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 12px;
+}
+html[data-skin="hig"] .m3-rail.is-compact .rail-scroll {
+  padding: 8px 0 12px;
+}
+
 /* 工具页前的分隔线：系统设置 / 关于不属于任何分组，靠这条线与数据与平台分开。 */
 html[data-skin="hig"] .m3-rail .rail-rule {
   flex: none;
@@ -477,6 +505,10 @@ html[data-skin="hig"] .n-card {
   border: 1px solid var(--hig-separator) !important;
   box-shadow: var(--hig-shadow-card) !important;
 }
+/* 表格/列表铺满卡宽时，表头与末行会盖住卡片圆角；统一裁到卡内。 */
+html[data-skin="hig"] .pg-card {
+  overflow: hidden;
+}
 html[data-skin="hig"] .n-card:hover {
   border-color: var(--hig-border) !important;
   box-shadow: var(--hig-shadow-card) !important;
@@ -504,6 +536,10 @@ html[data-skin="hig"] .layout-content:not(:has(.n-card, .card)) {
 }
 html[data-skin="hig"] .n-card > .n-card-header {
   padding: 16px var(--hig-gutter) 0;
+}
+/* 页卡头里的搜索框/动作不能贴着下方分隔线；卡片头统一留 12 底距。 */
+html[data-skin="hig"] .pg-card > .n-card-header {
+  padding-bottom: 12px;
 }
 html[data-skin="hig"] .n-card-header .n-card-header__main {
   font-size: 16px;
@@ -823,19 +859,52 @@ html[data-skin="hig"] .hig-empty-hint {
 html[data-skin="hig"] .pg-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  /* n-flex 自带 8px 默认间距，必须压过它，否则概览页会比其它页紧。 */
+  gap: 20px !important;
   padding: var(--hig-gutter) 0;
   min-width: 0;
   width: 100%;
+  /* 全站页面同一宽度上限：从侧栏后 20px 起算，与顶栏标题同一竖线；
+     宽屏多余空间留在右侧，不把页面做成漂浮的居中岛。
+     画布类页面（网络拓扑）用 .pg-wide 显式豁免。 */
+  max-width: 1600px;
+  margin-inline: 0 auto;
   flex: 1 1 auto;
   box-sizing: border-box;
+}
+/* 页内节奏只由容器的 gap 决定；页面自带的 margin 一律清零，避免“这页有间距、那页没有”。 */
+html[data-skin="hig"] .pg-page > * {
+  margin-block: 0 !important;
+}
+html[data-skin="hig"] .pg-page.pg-wide,
+html[data-skin="hig"] .topology-page {
+  max-width: none;
+}
+html[data-skin="hig"] .pg-page.pg-narrow {
+  max-width: 860px;
 }
 html[data-skin="hig"] .pg-head {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
-  /* 原型 phead 底 132 → stats 顶 152，中间 20；容器 gap 只有 16，补 4 */
-  margin-bottom: 4px;
+  margin-bottom: 0;
+}
+/* 标题块永远吃掉剩余宽度，右侧刷新/动作贴同一右缘。 */
+html[data-skin="hig"] .pg-head > :first-child {
+  order: 1;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+/* 刷新永远是页头最后一个动作；其余按钮排在它左边。
+   历史上用来把刷新推中间的 .pg-sp 全部失效，不再参与布局。 */
+html[data-skin="hig"] .pg-head > :not(:first-child):not(.pg-fresh) {
+  order: 2;
+}
+html[data-skin="hig"] .pg-head .pg-fresh {
+  order: 3;
+  margin-left: auto;
 }
 html[data-skin="hig"] .pg-head .pg-title {
   margin: 0;
@@ -851,12 +920,50 @@ html[data-skin="hig"] .pg-head .pg-lede {
   color: var(--hig-text2);
 }
 html[data-skin="hig"] .pg-head .pg-sp {
-  flex: 1;
+  display: none !important;
 }
 html[data-skin="hig"] .pg-head .pg-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-left: auto;
+}
+html[data-skin="hig"] .pg-head .pg-fresh {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  html[data-skin="hig"] .pg-page {
+    padding: 16px 0;
+    gap: 16px !important;
+  }
+  html[data-skin="hig"] .pg-head {
+    /* 窄屏页头只保留标题层；刷新缩成图标钉在右上角，不参与换行。 */
+    position: relative;
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  html[data-skin="hig"] .pg-head > :first-child {
+    flex: 1 1 auto;
+    padding-right: 44px;
+  }
+  html[data-skin="hig"] .pg-head .pg-fresh {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+    align-self: auto;
+    justify-content: flex-end;
+  }
+  html[data-skin="hig"] .pg-head .ov-target-link {
+    display: none;
+  }
+  html[data-skin="hig"] .pg-head .pg-actions {
+    margin-left: 0;
+    justify-content: flex-start;
+    align-self: flex-start;
+  }
 }
 
 /* 视图切换：分段胶囊（原型 .seg 1051 那类分段控件，圆角 10 外壳 + 8 内块）
@@ -2179,16 +2286,48 @@ html[data-skin="hig"] .ov-tl-dot.is-coral {
   }
 }
 
-/* 移动端命中区：审计在 390 抓到 89 个交互元素至少一边 <24，
-   弹层底钮 32、关闭 18×18。按钮统一 44，圆形只图标保持 44×44。 */
+/* 开关统一成 40×22 的裸轨：Naive 会把 checked/unchecked 文案算进宽度，
+   弹层里就长成带「启用」字样的 88×44 大胶囊。这里压掉文案与自动宽度，
+   语义仍由 aria-label / 表单标签承担。 */
+html[data-skin="hig"] .n-switch {
+  --n-width: 40px !important;
+  --n-height: 22px !important;
+  --n-rail-width: 40px !important;
+  --n-rail-height: 22px !important;
+  --n-button-width: 18px !important;
+  --n-button-width-pressed: 18px !important;
+  --n-button-height: 18px !important;
+  --n-box-shadow-focus: none !important;
+  border-radius: 999px;
+}
+html[data-skin="hig"] .n-switch:focus-visible {
+  outline: 2px solid var(--hig-accent);
+  outline-offset: 2px;
+}
+html[data-skin="hig"] .n-switch .n-switch__checked,
+html[data-skin="hig"] .n-switch .n-switch__unchecked {
+  display: none !important;
+}
+/* 带 checked/unchecked 插槽的开关会被 Naive 按文字长度把轨道撑到 70px，
+   光设 --n-width 不够，必须把 rail 自身锁死；否则弹层里仍是长胶囊。 */
+html[data-skin="hig"] .n-switch .n-switch__rail {
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 22px !important;
+  overflow: hidden;
+}
+
+/* 紧凑档统一 32：窄窗与竖屏不再把普通按钮/输入框整排抬到 44，
+   只有弹层底部动作保留 44 触控档。 */
 @media (max-width: 900px) {
   html[data-skin="hig"] .n-button {
-    min-height: 44px;
+    min-height: 32px;
   }
   html[data-skin="hig"] .n-button.n-button--circle {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
   }
   html[data-skin="hig"] .n-dialog .n-dialog__action {
     gap: 10px;
@@ -2212,17 +2351,17 @@ html[data-skin="hig"] .ov-tl-dot.is-coral {
     position: absolute;
     inset: -11px -10px;
   }
-  /* 下拉框与输入框统一抬到 44 命中高，避免 20 高的可点区域 */
+  /* 下拉框与输入框与按钮同档 32，不再单独长高一截 */
   html[data-skin="hig"] .n-base-selection {
-    min-height: 44px;
+    min-height: 32px;
   }
   html[data-skin="hig"] .n-base-selection .n-base-selection-label {
-    min-height: 42px;
+    min-height: 30px;
     display: flex;
     align-items: center;
   }
   html[data-skin="hig"] .n-input {
-    min-height: 44px;
+    min-height: 32px;
   }
 }
 

@@ -102,6 +102,7 @@ pub fn get_sys_config_paths() -> OpenApiRouter<LandscapeApp> {
             super::gateway_config::get_gateway_config,
             super::gateway_config::update_gateway_config
         ))
+        .routes(routes!(super::web_config::get_web_config, super::web_config::update_web_config))
         .routes(routes!(super::auth_config::update_auth_config))
         .merge(super::management_access::get_management_access_paths())
 }

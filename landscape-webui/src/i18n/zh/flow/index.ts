@@ -1,7 +1,7 @@
 export default {
   page: {
     title: "分流策略",
-    lede: "自定义 Flow 先按入口规则匹配客户端，未命中的流量交给默认 Flow；DNS 与目标 IP 规则可在出口上继续重定向。",
+    lede: "自定义 Flow 先按入口规则匹配客户端，未命中的流量交给默认 Flow；应用托管的 Flow 只读，修改请去对应应用页。",
     new_flow: "新建 Flow",
     stat_total: "Flow 总数",
     stat_total_foot: "默认 1 · 自定义 {custom} · 应用托管 {managed}",
@@ -39,9 +39,9 @@ export default {
   },
   detail: {
     back: "返回 Flow 列表",
-    lede: "生效命中分布、入口规则、DNS 重定向与目标 IP 规则汇总；应用托管的 Flow 在本页只读。",
+    lede: "生效命中分布、入口规则、DNS 重定向与目标 IP 规则汇总；应用托管的 Flow 只读，修改请前往对应应用页。",
     default_lede:
-      "未命中任何自定义 Flow 的流量都会落到这里；出口跟随默认作用域，整页只读。",
+      "未命中任何自定义 Flow 的流量都会落到这里；出口跟随默认作用域，本页只读，编辑请回分流策略页。",
     default_tag: "默认 Flow · 只读",
     default_note:
       "默认 Flow 是系统兜底，不保存入口规则，也不能在本页编辑或删除；DNS 与目标 IP 规则请回分流策略页维护。",

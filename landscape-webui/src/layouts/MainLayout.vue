@@ -200,7 +200,7 @@ function focusRegion(id: string) {
     inset: 56px 0 0 0;
   }
   .layout-content {
-    padding: 0 8px;
+    padding: 0 16px;
   }
 }
 

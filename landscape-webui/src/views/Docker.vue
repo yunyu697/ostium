@@ -326,21 +326,6 @@ onBeforeUnmount(() => {
         <div class="pg-lede">{{ t("docker.page_lede") }}</div>
       </div>
       <PageFresh />
-      <span class="pg-sp" />
-      <div class="pg-actions">
-        <span class="docker-service" :data-state="stateTone">
-          <span class="docker-service-dot" />
-          {{ stateText }}
-        </span>
-        <n-button
-          size="small"
-          secondary
-          :disabled="!hostActive"
-          @click="show_image_drawer = true"
-        >
-          {{ t("common.image") }}
-        </n-button>
-      </div>
     </div>
 
     <n-card class="m3-detail-card docker-host-card">
@@ -404,9 +389,6 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="host-actions">
-        <span class="host-actions-hint">{{
-          t("docker.host_actions_hint")
-        }}</span>
         <div class="host-action-buttons">
           <n-popconfirm @positive-click="runHost('install')">
             <template #trigger>
@@ -605,13 +587,18 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <n-card class="m3-detail-card docker-card">
+        <n-card class="m3-detail-card docker-card docker-containers-card">
           <template #header>
             <div class="docker-card-title">
               <strong>{{ t("docker.container_title") }}</strong>
-              <span class="docker-card-hint">{{
-                t("docker.container_hint")
-              }}</span>
+              <n-button
+                size="small"
+                secondary
+                :disabled="!hostActive"
+                @click="show_image_drawer = true"
+              >
+                {{ t("common.image") }}
+              </n-button>
             </div>
           </template>
 
@@ -751,6 +738,21 @@ onBeforeUnmount(() => {
   border-right: 0;
 }
 
+@media (max-width: 1100px) {
+  .host-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .host-fact {
+    border-bottom: 1px solid var(--n-border-color);
+  }
+  .host-fact:nth-child(2n) {
+    border-right: 0;
+  }
+  .host-fact:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+}
+
 .host-k {
   color: var(--n-text-color-3);
   font-size: 12px;
@@ -849,7 +851,7 @@ onBeforeUnmount(() => {
 .host-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   margin-top: 14px;
   padding-top: 14px;
@@ -1119,6 +1121,12 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
+  }
+
+  .docker-containers-card .docker-card-title {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
   }
 
   .docker-card-hint {

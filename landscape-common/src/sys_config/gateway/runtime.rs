@@ -2,8 +2,10 @@ use super::{config::LandscapeGatewayConfig, error::GatewayConfigError};
 use crate::sys_config::{RuntimeConfigSource, runtime::warn_repair};
 
 const DEFAULT_ENABLE: bool = false;
-const DEFAULT_HTTP_PORT: u16 = 80;
-const DEFAULT_HTTPS_PORT: u16 = 443;
+// The panel owns 80/443 now. Keep the gateway one step aside so enabling it
+// never steals the management listener's ports.
+const DEFAULT_HTTP_PORT: u16 = 8080;
+const DEFAULT_HTTPS_PORT: u16 = 8443;
 
 #[derive(Debug, Clone)]
 pub struct GatewayRuntimeConfig {
@@ -83,12 +85,19 @@ impl RuntimeConfigSource for LandscapeGatewayConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn defaults_stay_off_the_panel_ports() {
+        let defaults = GatewayRuntimeConfig::default();
+        assert_eq!((defaults.http_port, defaults.https_port), (8080, 8443));
+    }
+
     #[test]
     fn strict_updates_reject_conflicting_and_ephemeral_ports() {
         for config in [
             LandscapeGatewayConfig { http_port: Some(0), ..Default::default() },
             LandscapeGatewayConfig { https_port: Some(0), ..Default::default() },
-            LandscapeGatewayConfig { http_port: Some(443), ..Default::default() },
+            LandscapeGatewayConfig { http_port: Some(8443), ..Default::default() },
         ] {
             assert!(config.to_runtime().is_err());
             let repaired = config.build_runtime();

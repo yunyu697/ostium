@@ -1,6 +1,6 @@
 export default {
   title: "路由与转发",
-  lede: "所有接口的路由能力汇总，以及 Landscape 管理的路由目标只读视图。策略分流在「分流策略」，这里不改转发规则。",
+  lede: "所有接口的路由能力汇总，以及 Ostium 管理的路由目标只读视图。策略分流在「分流策略」，这里不改转发规则。",
   updated: "更新于 {time}",
   loading: "正在读取路由状态…",
   error: "路由状态读取失败",
@@ -20,7 +20,7 @@ export default {
   card_ifaces: "接口路由状态",
   card_ifaces_hint: "只读 · 默认路由与条目数",
   card_routes: "路由表",
-  card_routes_hint: "只读 · 仅 Landscape 管理的目标",
+  card_routes_hint: "只读 · 仅 Ostium 管理的目标",
 
   col_iface: "接口",
   col_default: "默认路由",
@@ -71,7 +71,7 @@ export default {
 
   caption_ifaces: "成员口不单独跑三层路由；它们的三层能力由 br-lan 统一承载。",
   caption_routes:
-    "只显示 Landscape 管理的路由目标；系统自建路由、链路本地路由不在表内。",
+    "只显示 Ostium 管理的路由目标；系统自建路由、链路本地路由不在表内。",
 
   empty_ifaces: "暂无接口",
   empty_routes: "暂无路由目标",

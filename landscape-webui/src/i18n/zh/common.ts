@@ -35,10 +35,10 @@ export default {
     "网桥名称只能包含字母、数字、下划线和短横线，且不超过 15 个字符",
   bridge_create_failed: "创建网桥失败，请重试",
   refresh: "刷新",
-  force_refresh: "强制刷新",
-  force_refresh_confirm: "强制刷新吗? 将会清空所有 key 并且重新下载",
+  force_refresh: "重新下载",
+  force_refresh_confirm: "重新下载吗? 将清空所有 key 并重新从来源拉取",
   force_refresh_confirm_long:
-    "强制刷新吗? 将会清空所有 key 并且重新下载. 可能会持续一段时间",
+    "重新下载吗? 将清空所有 key 并重新从来源拉取. 可能会持续一段时间",
   domain_rule_source_config: "域名规则来源配置",
   ip_rule_source_config: "IP 规则来源配置",
   image: "镜像",

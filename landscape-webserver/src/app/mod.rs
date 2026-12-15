@@ -65,6 +65,12 @@ pub struct LandscapeApp {
     pub(crate) managed: ManagedServices,
 }
 
+impl LandscapeApp {
+    pub(crate) fn web_https_port(&self) -> u16 {
+        self.system.settings.web_https_port()
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct SystemServices {
     settings: SystemConfigEditor,

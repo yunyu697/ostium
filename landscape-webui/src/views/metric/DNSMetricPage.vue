@@ -84,24 +84,9 @@ onMounted(loadConfig);
         <h1 class="pg-title">{{ t("metric.dns.page_title") }}</h1>
         <div class="pg-lede">{{ t("metric.dns.page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh" />
       <div class="pg-actions">
         <FlowSelect v-model="flowId" :placeholder="t('metric.dns.all_flows')" />
-        <n-button
-          secondary
-          :type="failed ? 'error' : 'default'"
-          :loading="loading || (!!activeView && refreshingView === activeView)"
-          :title="refreshHint"
-          :aria-label="refreshHint"
-          @click="refresh"
-        >
-          <template #icon
-            ><n-icon
-              ><component :is="failed ? AlertCircleOutline : Refresh" /></n-icon
-          ></template>
-          {{ t("common.refresh") }}
-        </n-button>
       </div>
     </div>
 
@@ -114,7 +99,7 @@ onMounted(loadConfig);
         <input
           v-model="mode"
           type="radio"
-          name="dns-view"
+          name="dns-view-mode"
           :value="view.value"
         />
         <n-icon :component="view.icon" :size="16" aria-hidden="true" />

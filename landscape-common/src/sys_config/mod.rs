@@ -50,7 +50,10 @@ pub use time::{
 pub use ui::{
     GetUiConfigResponse, LandscapeThemeStyleConfig, LandscapeUiConfig, UpdateUiConfigRequest,
 };
-pub use web::{LandscapeWebConfig, WebRuntimeConfig};
+pub use web::{
+    GetWebConfigResponse, LandscapeWebConfig, UpdateWebConfigRequest, UpdateWebConfigResponse,
+    WebRuntimeConfig,
+};
 
 use std::path::PathBuf;
 

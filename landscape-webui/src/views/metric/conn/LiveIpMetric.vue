@@ -128,16 +128,7 @@ onMounted(() => {
         </h1>
         <div class="pg-lede">{{ $t("metric.connect.page_lede_live") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
-      <div class="pg-actions">
-        <n-button secondary :loading="isLoading" @click="refresh()">
-          <template #icon>
-            <n-icon><Renew /></n-icon>
-          </template>
-          {{ $t("metric.connect.stats.refresh_sample") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="refresh()" />
     </div>
 
     <ConnectViewSwitcher />

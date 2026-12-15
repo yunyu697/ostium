@@ -31,6 +31,7 @@ export default {
   accent_amber: "琥珀",
   accent_rose: "胭红",
   background_title: "登录背景",
+  background_brand_title: "品牌背景图",
   background_desc:
     "只作用于登录页。动态背景会持续绘制，品牌图为静态位图、几乎不耗电。",
   background_brand: "品牌图",
@@ -46,8 +47,23 @@ export default {
   group_data_contains: "备份与恢复 · 时间同步 · 主机名",
   group_data_scope: "路由配置与运行数据",
   group_network: "网络",
-  group_network_contains: "运行诊断 · DNS 缓存与 DoH · 监听与指标 · 自监控",
+  group_network_contains:
+    "面板端口 · 运行诊断 · DNS 缓存与 DoH · 监听与指标 · 自监控",
   group_network_scope: "面板自身的可达性",
+  web_access_title: "面板端口",
+  web_access_desc:
+    "面板同时监听 HTTP 与 HTTPS；默认 HTTP 80、HTTPS 443。端口只在面板启动时绑定。",
+  web_access_http: "HTTP 端口",
+  web_access_https: "HTTPS 端口",
+  web_access_http_desc: "只用于跳转到 HTTPS",
+  web_access_https_desc: "面板实际访问入口",
+  web_access_save: "保存端口",
+  web_access_restart:
+    "端口已保存。重启面板服务后才会切换到新端口；重启前仍使用当前端口。",
+  web_access_current: "当前生效",
+  web_access_next: "重启后访问",
+  web_access_invalid: "端口需为 1-65535 之间的整数",
+  web_access_same: "HTTP 与 HTTPS 不能使用同一个端口",
   settings_all: "具体设置",
   welcome: "欢迎, {username}",
   diagnostics_title: "运行诊断",

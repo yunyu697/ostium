@@ -16,6 +16,7 @@ use crate::api::{JsonBody, LandscapeApiResp};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
 const MANAGEMENT_ACCESS_FILE: &str = "management_access.json";
+const TAILSCALE_PROFILE_FILE: &str = "apps/tailscale/profile.json";
 const NFT_TABLE: &str = "ostium_mgmt";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, utoipa::ToSchema)]
@@ -36,6 +37,9 @@ pub struct ManagementAccessView {
     /// Source address of the request reading this view, so the UI can tell the
     /// operator whether saving the current list would lock them out.
     pub current_source: String,
+    /// Current panel HTTPS port, so the explanatory copy never hardcodes a
+    /// port that the operator may have changed.
+    pub panel_https_port: u16,
 }
 
 pub fn get_management_access_paths() -> OpenApiRouter<LandscapeApp> {
@@ -57,6 +61,7 @@ async fn get_management_access(
     LandscapeApiResp::success(ManagementAccessView {
         config,
         current_source: effective_source(connect_info.0.ip()).to_string(),
+        panel_https_port: app.web_https_port(),
     })
 }
 
@@ -82,9 +87,13 @@ async fn update_management_access(
         .map_err(LandscapeApiError::ManagementAccessConflict)?;
 
     let previous = load_config(&app.home_path);
-    apply(&config).await.map_err(LandscapeApiError::ManagementAccessApply)?;
+    let https_port = app.web_https_port();
+    let allow_tailscale = tailscale_panel_access(&app.home_path);
+    apply(&config, https_port, allow_tailscale)
+        .await
+        .map_err(LandscapeApiError::ManagementAccessApply)?;
     if let Err(error) = save_config(&app.home_path, &config) {
-        if let Err(rollback) = apply(&previous).await {
+        if let Err(rollback) = apply(&previous, https_port, allow_tailscale).await {
             tracing::error!("management access rollback failed: {rollback}");
         }
         return Err(LandscapeApiError::ManagementAccessApply(error));
@@ -124,11 +133,34 @@ pub fn load_config(home_path: &Path) -> ManagementAccessConfig {
 
 /// Apply the persisted guard on startup. Enforcement is best-effort: a router
 /// that cannot run nft should still boot and serve its panel.
-pub async fn init(home_path: &Path) {
+pub async fn init(home_path: &Path, https_port: u16) {
     let config = load_config(home_path);
-    if let Err(error) = apply(&config).await {
+    let allow_tailscale = tailscale_panel_access(home_path);
+    if let Err(error) = apply(&config, https_port, allow_tailscale).await {
         tracing::warn!(%error, "management access guard not applied at startup");
     }
+}
+
+/// Re-apply the guard after the Tailscale profile's panel-access switch changed.
+/// A missing nft must not fail saving the app profile, so errors are logged only.
+pub async fn refresh(home_path: &Path, https_port: u16) {
+    let config = load_config(home_path);
+    let allow_tailscale = tailscale_panel_access(home_path);
+    if let Err(error) = apply(&config, https_port, allow_tailscale).await {
+        tracing::warn!(%error, "management access guard not refreshed");
+    }
+}
+
+/// Tailscale owns a separate profile file; the switch there decides whether
+/// tailnet peers may reach the panel even when the management whitelist is on.
+/// Missing field or file means on, so older profiles keep their remote entry.
+pub fn tailscale_panel_access(home_path: &Path) -> bool {
+    let path = home_path.join(TAILSCALE_PROFILE_FILE);
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<landscape_apps::TailscaleProfile>(&raw).ok())
+        .map(|profile| profile.panel_access)
+        .unwrap_or(true)
 }
 
 fn save_config(home_path: &Path, config: &ManagementAccessConfig) -> Result<(), String> {
@@ -246,7 +278,11 @@ fn v6_covered(ip: Ipv6Addr, cidr: &str) -> bool {
     (u128::from(ip) & mask) == (u128::from(base) & mask)
 }
 
-async fn apply(config: &ManagementAccessConfig) -> Result<(), String> {
+async fn apply(
+    config: &ManagementAccessConfig,
+    https_port: u16,
+    allow_tailscale: bool,
+) -> Result<(), String> {
     // Tear down the previous generation first. A missing table is the normal
     // first-run result and is intentionally ignored.
     let _ = run_nft_script(&format!("delete table inet {NFT_TABLE}")).await;
@@ -276,13 +312,22 @@ async fn apply(config: &ManagementAccessConfig) -> Result<(), String> {
         "add rule inet {NFT_TABLE} input ct state established,related accept\n"
     ));
     script.push_str(&format!("add rule inet {NFT_TABLE} input iif \"lo\" accept\n"));
+    if allow_tailscale {
+        // Keep the panel reachable from the tailnet without widening the
+        // whitelist to every Tailscale address; only the panel port is let through.
+        script.push_str(&format!(
+            "add rule inet {NFT_TABLE} input iifname \"tailscale0\" tcp dport {https_port} accept\n"
+        ));
+    }
     script.push_str(&format!(
-        "add rule inet {NFT_TABLE} input tcp dport {{ 22, 6443 }} ip saddr @mgmt4 accept\n"
+        "add rule inet {NFT_TABLE} input tcp dport {{ 22, {https_port} }} ip saddr @mgmt4 accept\n"
     ));
     script.push_str(&format!(
-        "add rule inet {NFT_TABLE} input tcp dport {{ 22, 6443 }} ip6 saddr @mgmt6 accept\n"
+        "add rule inet {NFT_TABLE} input tcp dport {{ 22, {https_port} }} ip6 saddr @mgmt6 accept\n"
     ));
-    script.push_str(&format!("add rule inet {NFT_TABLE} input tcp dport {{ 22, 6443 }} drop\n"));
+    script.push_str(&format!(
+        "add rule inet {NFT_TABLE} input tcp dport {{ 22, {https_port} }} drop\n"
+    ));
     run_nft_script(&script).await
 }
 
@@ -357,5 +402,19 @@ mod tests {
         assert!(guard_current_source(&config, "::ffff:192.168.1.5".parse().unwrap()).is_err());
         // Loopback must stay exempt whether it comes as v4 or mapped form.
         assert!(guard_current_source(&config, "::ffff:127.0.0.1".parse().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn tailscale_panel_access_defaults_on_and_follows_the_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(TAILSCALE_PROFILE_FILE);
+        assert!(tailscale_panel_access(dir.path()), "missing profile means on");
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, r#"{"ssh":false}"#).unwrap();
+        assert!(tailscale_panel_access(dir.path()), "legacy profile means on");
+
+        std::fs::write(&path, r#"{"panel_access":false}"#).unwrap();
+        assert!(!tailscale_panel_access(dir.path()), "explicit off is honored");
     }
 }

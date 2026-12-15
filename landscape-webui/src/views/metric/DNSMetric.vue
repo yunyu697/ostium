@@ -557,7 +557,7 @@ defineExpose({ refresh: () => loadData(), failed });
       <label>
         <input
           type="radio"
-          name="dns-view"
+          name="dns-history-view"
           value="history"
           :checked="activeTab === 'history'"
           @change="activeTab = 'history'"
@@ -567,7 +567,7 @@ defineExpose({ refresh: () => loadData(), failed });
       <label>
         <input
           type="radio"
-          name="dns-view"
+          name="dns-history-view"
           value="dashboard"
           :checked="activeTab === 'dashboard'"
           @change="activeTab = 'dashboard'"

@@ -28,6 +28,7 @@ import {
   get_failover_events,
 } from "@/api/wiring";
 import { get_iface_stats, get_metric_status } from "@/api/metric";
+import { getWebAccessConfig } from "@/api/web_access";
 import { appendSample, sumIfaceStats, wiringHealthy } from "@/lib/overview";
 
 const { t } = useI18n({ useScope: "global" });
@@ -35,6 +36,7 @@ const { t } = useI18n({ useScope: "global" });
 const info = ref<LandscapeSystemInfo>();
 const versionInfo = ref<LandscapeVersionInfo | null>(null);
 const service = ref<LandscapeUnitState>();
+const panelPort = ref(6443);
 const metricState = ref<ServiceStatus>();
 const wirings = ref<AppWiring[]>([]);
 const scopes = ref<EgressScope[]>([]);
@@ -114,6 +116,12 @@ async function load_static() {
     scopes.value = snapshot.items;
   } catch {
     /* 保留上一次作用域快照 */
+  }
+  try {
+    const web = await getWebAccessConfig();
+    panelPort.value = web.live_https_port;
+  } catch {
+    /* 端口接口失败时保留上一次值 */
   }
   try {
     apps.value = await list_apps();
@@ -263,7 +271,7 @@ onBeforeUnmount(() => {
             :wirings="wirings"
             :apps="apps"
             :panel-running="panelRunning"
-            :panel-port="6443"
+            :panel-port="panelPort"
           />
         </div>
       </section>

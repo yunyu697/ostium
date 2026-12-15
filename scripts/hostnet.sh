@@ -357,7 +357,7 @@ cmd_takeover() {
     state_put DONE 1
     log "接管完成。接下来启动 Ostium：systemctl enable --now landscape"
 
-    # 安全网：接管会清掉宿主地址，若 Ostium 在 GUARD_DELAY 秒内没接住网络（无 IPv4 / 6443 未监听），
+    # 安全网：接管会清掉宿主地址，若 Ostium 在 GUARD_DELAY 秒内没接住网络（无 IPv4 / 443 未监听），
     # 自动回滚到接管前，避免把机器锁在网络外只能进 console。
     if [ "${NO_GUARD:-0}" != "1" ]; then
         systemctl stop landscape-hostnet-guard.timer >/dev/null 2>&1 || true
@@ -393,21 +393,21 @@ cmd_restore() {
 
 # ---------- WAN 侧管理口保活 ----------
 #
-# WAN 链接管 ens18 后，入口流量被 eBPF 重定向进 LAN，宿主自身的 22/6443 在 WAN 侧再也收不到包。
+# WAN 链接管 ens18 后，入口流量被 eBPF 重定向进 LAN，宿主自身的 22/443 在 WAN 侧再也收不到包。
 # 唯一还穿得过的是静态 NAT（DNAT 到 LAN 网关地址，也就是宿主自己）。
 # 所以给管理口建一条“自身 DNAT”，WAN 链开着也能 SSH / 开面板。
 #
 #   WAN 22   -> 192.168.5.1:22     (SSH)
-#   WAN 8443 -> 192.168.5.1:6443   (Ostium 面板)
+#   WAN 8443 -> 192.168.5.1:443   (Ostium 面板)
 #
 # 注意：eBPF NAT 表按 LAN 端口做 key，同一个 LAN 端口只能挂一个 WAN 端口，
-# 所以不要再给 6443 建 6443->6443（会把 8443 顶掉）。
+# 所以不要再给 443 建 443->443（会把 8443 顶掉）。
 LAND_HOME="${LAND_HOME:-/root/.landscape-router}"
 TOKEN_FILE="${LAND_HOME}/landscape_api_token"
-API_BASE="${API_BASE:-https://127.0.0.1:6443/api/v1}"
 MGMT_PORTS="${MGMT_PORTS:-22}"
 UI_WAN_PORT="${UI_WAN_PORT:-8443}"
-UI_LAN_PORT="${UI_LAN_PORT:-6443}"
+UI_LAN_PORT="${UI_LAN_PORT:-443}"
+API_BASE="${API_BASE:-https://127.0.0.1:${UI_LAN_PORT}/api/v1}"
 
 api_get()  { curl -sk --max-time 15 -H "Authorization: Bearer $(cat "$TOKEN_FILE")" "${API_BASE}$1"; }
 api_post() {
@@ -439,7 +439,7 @@ add_mapping() {
 cmd_mgmt() {
     need_root
     [ -r "$TOKEN_FILE" ] || die "找不到 API token: $TOKEN_FILE（Ostium 是否已启动过？）"
-    has_listener || die "Ostium 未在监听 6443，无法配置管理口映射"
+    has_listener || die "Ostium 未在监听 443，无法配置管理口映射"
     local link names rc=0
     link="$(wan_link_id)"
     [ -n "$link" ] || die "没有 WAN 链路配置（先启动 Ostium 并建好 WAN 链路）"
@@ -455,7 +455,7 @@ cmd_mgmt() {
         fi
     done
 
-    # 面板：WAN 8443 -> LAN 6443
+    # 面板：WAN 8443 -> LAN 443
     if printf '%s\n' "$names" | grep -qx "ui-${UI_WAN_PORT}"; then
         log "已存在映射 ${UI_WAN_PORT} -> 192.168.5.1:${UI_LAN_PORT}（跳过）"
     else
@@ -475,7 +475,7 @@ has_ipv4() {
 }
 
 has_listener() {
-    ss -lnt 2>/dev/null | grep -q ':6443' || return 1
+    ss -lnt 2>/dev/null | grep -q ":${UI_LAN_PORT}" || return 1
 }
 
 cmd_guard() {
@@ -489,7 +489,7 @@ cmd_guard() {
         if has_ipv4 "$iface"; then ok=1; fi
     done
     if [ "$ok" = "1" ] && systemctl is-active --quiet landscape && has_listener; then
-        log "验收通过：目标网卡已有 IPv4，6443 正在监听"
+        log "验收通过：目标网卡已有 IPv4，${UI_LAN_PORT} 正在监听"
         # 顺手把 WAN 侧管理口保活映射补上，否则 WAN 链一开就只能在 PVE console 里救。
         if cmd_mgmt >/dev/null 2>&1; then
             log "管理口保活映射已就绪（WAN 侧可 SSH / 开面板）"

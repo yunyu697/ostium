@@ -13,7 +13,7 @@
 // paths. The map is empty when drop is off, so a missing entry reads as
 // "keep going" and costs one lookup only while the switch is armed.
 //
-// Packets addressed to the router itself (panel 6443, DNS 53, SSH 22 on the
+// Packets addressed to the router itself (panel 443, DNS 53, SSH 22 on the
 // LAN address) are not "leak to the WAN" and must stay reachable, otherwise
 // the only way to undo a drop scope would be the hypervisor console. Those
 // destinations live in `lan_default_drop_allow_v4` below, written by user

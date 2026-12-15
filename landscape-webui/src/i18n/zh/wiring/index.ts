@@ -62,8 +62,7 @@ export default {
   health_down: "不可用",
   health_unknown: "未检查",
   health_idle: "未启用",
-  idle_note:
-    "未参与分流：既不是任何作用域的当前出口，也不是备用，探测项不通过不影响在用链路。",
+  idle_note: "未参与分流",
   process: "进程",
   tun: "TUN",
   mixed: "代理端口",

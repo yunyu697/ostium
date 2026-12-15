@@ -1,7 +1,7 @@
 export default {
   page: {
     title: "Traffic Routing",
-    lede: "Custom flows match clients by entry rule; unmatched traffic falls back to the default flow. DNS and destination-IP rules can redirect it again at the egress.",
+    lede: "Custom flows match clients by entry rule; unmatched traffic falls back to the default flow. App-managed flows are read-only and edited on the owning app page.",
     new_flow: "New Flow",
     stat_total: "Flows",
     stat_total_foot: "Default 1 · Custom {custom} · App-managed {managed}",
@@ -39,9 +39,9 @@ export default {
   },
   detail: {
     back: "Back to Flow list",
-    lede: "Effective hits, entry rules, DNS redirects and destination-IP rules in one view; app-managed flows are read-only here.",
+    lede: "Effective hits, entry rules, DNS redirects and destination-IP rules in one view; app-managed flows are read-only, edit them on the owning app page.",
     default_lede:
-      "Every packet that matches no custom Flow lands here; egress follows the default scope and this page is read-only.",
+      "Every packet that matches no custom Flow lands here; egress follows the default scope, this page is read-only and edits belong on the flow policy page.",
     default_tag: "Default Flow · read-only",
     default_note:
       "The default Flow is the system fallback. It has no entry rules and cannot be edited or deleted here; maintain DNS and destination-IP rules from the routing page.",

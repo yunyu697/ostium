@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { list_apps, type AppSummary } from "@/api/apps";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import {
   get_app_wirings,
   get_scope_snapshot,
@@ -172,16 +173,9 @@ const updatedText = computed(() =>
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("app_wiring.title") }}</h1>
-        <div class="pg-sub">{{ t("app_wiring.subtitle") }}</div>
+        <div class="pg-lede">{{ t("app_wiring.subtitle") }}</div>
       </div>
-      <div class="pg-head-actions">
-        <span v-if="updatedText" class="pg-updated">
-          {{ t("wiring.updated", { time: updatedText }) }}
-        </span>
-        <n-button size="small" :loading="loading" @click="load()">
-          {{ t("app_wiring.refresh") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="load" />
     </div>
 
     <n-alert v-if="error" type="error" :bordered="false">
@@ -247,7 +241,6 @@ const updatedText = computed(() =>
         <template #header>
           <div class="aw-card-title">
             <strong>{{ t("app_wiring.card_title") }}</strong>
-            <span class="aw-card-hint">{{ t("app_wiring.card_hint") }}</span>
           </div>
         </template>
 
@@ -551,6 +544,7 @@ const updatedText = computed(() =>
 .aw-ops {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 .aw-detail-note {

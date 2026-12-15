@@ -98,9 +98,9 @@ export default {
     key_count: "Key Count",
     txt_key: "TXT Key",
     update_with_file: "Update Using File",
-    force_refresh: "Force Refresh",
+    force_refresh: "Re-download",
     force_refresh_confirm:
-      "Force refresh will re-download and re-parse the rules from the source URL.",
+      "Re-download will fetch and re-parse the rules from the source URL.",
   },
   task_status: "Task Status",
   phase_downloading: "Downloading",
@@ -141,5 +141,5 @@ export default {
   stat_source: "Source",
   stat_source_note: "Which library the cache comes from",
   empty_no_source:
-    "No source configured yet — set up a source on the top right, then force refresh",
+    "No source configured yet — set up a source, then re-download",
 };

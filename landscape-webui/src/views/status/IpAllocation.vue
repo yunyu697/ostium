@@ -14,6 +14,7 @@ import {
   get_iface_dhcp_v4_config,
 } from "@/api/services/dhcp_v4";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import type { WanLink } from "@/lib/wan/wan_link";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -404,17 +405,7 @@ function goDevices() {
         <div class="pg-lede">{{ t("ip_alloc.lede") }}</div>
       </div>
       <span class="pg-sp" />
-      <div class="pg-actions">
-        <span v-if="updatedText" class="pg-updated">{{
-          t("ip_alloc.updated", { time: updatedText })
-        }}</span>
-        <n-button :loading="loading" @click="refresh">
-          <template #icon>
-            <n-icon><Renew /></n-icon>
-          </template>
-          {{ t("common.refresh") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="refresh" />
     </div>
 
     <n-alert v-if="error" type="error" :title="t('ip_alloc.error')">
@@ -492,9 +483,6 @@ function goDevices() {
           <template #header>
             <div class="ip-card-title">
               <strong>{{ t("ip_alloc.card_ifaces") }}</strong>
-              <span class="ip-card-hint">{{
-                t("ip_alloc.card_ifaces_hint")
-              }}</span>
             </div>
           </template>
 
@@ -566,16 +554,12 @@ function goDevices() {
               </div>
             </div>
           </div>
-          <div class="ip-caption">{{ poolCaption }}</div>
         </n-card>
 
         <n-card class="m3-detail-card ip-card">
           <template #header>
             <div class="ip-card-title">
               <strong>{{ t("ip_alloc.card_static") }}</strong>
-              <span class="ip-card-hint">{{
-                t("ip_alloc.card_static_hint")
-              }}</span>
             </div>
           </template>
 
@@ -770,6 +754,7 @@ function goDevices() {
 .ip-ops {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 .ip-status {

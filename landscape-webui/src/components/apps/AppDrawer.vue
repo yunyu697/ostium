@@ -94,6 +94,23 @@ const probing = ref(false);
 
 const isProxy = computed(() => props.kind !== "tailscale");
 
+/** 出口节点只列「可作出口」的在线对端；当前值即使不在列表里也要留住。 */
+const exitOptions = computed(() => {
+  const peers = (status.value?.tailscale?.peers ?? []).filter(
+    (p) => p.exit_node_option,
+  );
+  const opts = peers.map((p) => ({
+    label: p.hostname || p.ips?.[0] || p.id,
+    // CLI 只吃 IP 或 base name，DNS 全名带尾点不会被当成节点名。
+    value: p.hostname || p.ips?.[0] || p.id,
+  }));
+  const cur = String(profile.exit_node ?? "").trim();
+  if (cur && !opts.some((o) => o.value === cur)) {
+    opts.unshift({ label: cur, value: cur });
+  }
+  return opts;
+});
+
 // 状态本身信息量大：版本串里只有版本号有用，其余塞进 title
 const stateText = computed(() =>
   status.value?.active
@@ -156,7 +173,8 @@ const sub = ref<SubId>("rules");
 // 抽屉里仍按页签走，inline 时按 only 决定谁露面。
 function showPane(id: "basic" | "scene" | "advanced"): boolean {
   if (!props.inline) return tab.value === id;
-  if (props.only === "settings") return id === "basic" || id === "scene";
+  if (props.only === "settings")
+    return id === "basic" || (isProxy.value && id === "scene");
   if (props.only === "rules" || props.only === "config")
     return id === "advanced";
   return true;
@@ -194,8 +212,8 @@ function onSegKey(e: KeyboardEvent) {
   e.preventDefault();
   const order = [
     "basic",
-    ...(catalog.value?.spec.scenes.length ? ["scene"] : []),
-    "advanced",
+    ...(isProxy.value && catalog.value?.spec.scenes.length ? ["scene"] : []),
+    ...(isProxy.value ? ["advanced"] : []),
   ];
   const next = stepSeg(
     order.map((id) => ({ id })),
@@ -576,8 +594,10 @@ async function load() {
         accept_routes: false,
         advertise_subnets: [],
         exit_node: "",
+        advertise_exit_node: false,
         accept_dns: false,
         ssh: false,
+        panel_access: true,
         ...p,
       });
       if (Array.isArray(profile.advertise_subnets)) {
@@ -732,6 +752,7 @@ function buildPayload() {
       .map((s) => s.trim())
       .filter(Boolean),
     exit_node: profile.exit_node || null,
+    advertise_exit_node: profile.advertise_exit_node,
     accept_dns: profile.accept_dns,
     ssh: profile.ssh,
   };
@@ -1132,7 +1153,10 @@ const ruleCount = computed(() => {
   <!-- inline：只出内容，外壳交给应用页的分区；否则就是一整个抽屉 -->
   <component
     :is="inline ? 'div' : NDrawer"
-    :class="{ 'app-inline': inline }"
+    :class="[
+      { 'app-inline': inline, 'app-single-pane': inline && !isProxy },
+      inline && only ? `app-only-${only}` : '',
+    ]"
     v-bind="
       inline
         ? {}
@@ -1237,7 +1261,7 @@ const ruleCount = computed(() => {
               {{ t("apps.drawer.tab_basic") }}
             </button>
             <button
-              v-if="(catalog?.spec.scenes ?? []).length"
+              v-if="isProxy && (catalog?.spec.scenes ?? []).length"
               id="seg-scene"
               role="tab"
               class="seg__item"
@@ -1270,16 +1294,12 @@ const ruleCount = computed(() => {
                 {{
                   isProxy
                     ? t("apps.drawer.basic_title_proxy")
-                    : t("apps.drawer.basic_title")
+                    : kind === "tailscale"
+                      ? t("apps.drawer.ts_title")
+                      : t("apps.drawer.basic_title")
                 }}
               </h2>
-              <span class="pane-meta">{{
-                isProxy
-                  ? t("apps.drawer.basic_meta_proxy")
-                  : t("apps.drawer.basic_meta")
-              }}</span>
             </header>
-            <p class="pane-desc">{{ catSummary(catalog.spec.summary) }}</p>
 
             <template v-if="isProxy">
               <div
@@ -1316,56 +1336,136 @@ const ruleCount = computed(() => {
                 :autosize="{ minRows: 4, maxRows: 10 }"
                 :placeholder="t('apps.drawer.nodes_placeholder')"
               />
-              <p class="app-help">
-                {{
-                  caps.tun
-                    ? t("apps.drawer.proxy_only_note")
-                    : t("apps.drawer.proxy_only_note_singbox")
-                }}
-              </p>
               <n-flex
                 v-if="caps.tun"
                 align="center"
                 justify="space-between"
                 class="app-row"
               >
-                <div>
-                  <div class="app-label">{{ t("apps.drawer.tun_label") }}</div>
-                  <div class="app-help">{{ t("apps.drawer.tun_note") }}</div>
-                </div>
+                <div class="app-label">{{ t("apps.drawer.tun_label") }}</div>
                 <n-switch v-model:value="profile.tun_enabled" />
               </n-flex>
             </template>
 
             <template v-else>
-              <n-flex vertical :size="12">
-                <div>
-                  <div class="app-label">{{ t("apps.drawer.auth_key") }}</div>
-                  <n-input
-                    v-model:value="profile.auth_key"
-                    type="password"
-                    show-password-on="click"
-                    :placeholder="t('apps.drawer.auth_key_placeholder')"
-                    clearable
-                  />
-                </div>
-                <n-flex align="center" justify="space-between" class="app-row">
+              <div class="ts-cols">
+                <div class="ts-col">
                   <div>
+                    <div class="app-label">{{ t("apps.drawer.auth_key") }}</div>
+                    <n-input
+                      v-model:value="profile.auth_key"
+                      type="password"
+                      show-password-on="click"
+                      :placeholder="t('apps.drawer.auth_key_placeholder')"
+                      clearable
+                    />
+                  </div>
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
                     <div class="app-label">
                       {{ t("apps.drawer.accept_routes") }}
                     </div>
-                    <div class="app-help">
-                      {{ t("apps.drawer.accept_routes_note") }}
+                    <n-switch v-model:value="profile.accept_routes" />
+                  </n-flex>
+
+                  <div>
+                    <div class="app-label">
+                      {{ t("apps.drawer.subnet_label") }}
+                    </div>
+                    <n-input
+                      v-model:value="profile.subnet_text"
+                      type="textarea"
+                      :autosize="{ minRows: 2, maxRows: 5 }"
+                      :placeholder="t('apps.drawer.subnet_placeholder')"
+                    />
+                  </div>
+
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row ts-ssh"
+                  >
+                    <div class="app-label">
+                      {{ t("apps.drawer.ssh_login") }}
+                    </div>
+                    <n-switch v-model:value="profile.ssh" />
+                  </n-flex>
+                </div>
+
+                <div class="ts-col">
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
+                    <div>
+                      <div class="app-label">
+                        {{ t("apps.drawer.panel_access") }}
+                      </div>
+                      <div class="app-help">
+                        {{ t("apps.drawer.panel_access_note") }}
+                      </div>
+                    </div>
+                    <n-switch v-model:value="profile.panel_access" />
+                  </n-flex>
+
+                  <div>
+                    <div class="app-label">
+                      {{ t("apps.drawer.exit_node") }}
+                    </div>
+                    <n-auto-complete
+                      v-model:value="profile.exit_node"
+                      :options="exitOptions"
+                      :placeholder="t('apps.drawer.exit_node_placeholder')"
+                      clearable
+                      :input-props="{ autocomplete: 'off' }"
+                    />
+                    <div v-if="exitOptions.length === 0" class="app-help">
+                      {{ t("apps.drawer.exit_node_none") }}
                     </div>
                   </div>
-                  <n-switch v-model:value="profile.accept_routes" />
-                </n-flex>
-              </n-flex>
+
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
+                    <div>
+                      <div class="app-label">
+                        {{ t("apps.drawer.advertise_exit_node") }}
+                      </div>
+                      <div class="app-help">
+                        {{ t("apps.drawer.advertise_exit_node_note") }}
+                      </div>
+                    </div>
+                    <n-switch v-model:value="profile.advertise_exit_node" />
+                  </n-flex>
+
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
+                    <div>
+                      <div class="app-label">
+                        {{ t("apps.drawer.accept_dns") }}
+                      </div>
+                      <div class="app-help">
+                        {{ t("apps.drawer.accept_dns_note") }}
+                      </div>
+                    </div>
+                    <n-switch v-model:value="profile.accept_dns" />
+                  </n-flex>
+                </div>
+              </div>
             </template>
           </section>
 
           <section
-            v-if="(catalog?.spec.scenes ?? []).length"
+            v-if="isProxy && (catalog?.spec.scenes ?? []).length"
             v-show="showPane('scene')"
             class="pane"
             role="tabpanel"
@@ -1373,31 +1473,43 @@ const ruleCount = computed(() => {
           >
             <header class="pane-head">
               <h2>{{ t("apps.drawer.scene_title") }}</h2>
-              <span class="pane-meta">{{ t("apps.drawer.scene_meta") }}</span>
             </header>
-            <p class="pane-desc">{{ t("apps.drawer.scene_desc") }}</p>
-            <n-grid cols="1 560:2" :x-gap="12" :y-gap="12">
+            <n-grid
+              cols="1 480:2"
+              :x-gap="12"
+              :y-gap="0"
+              role="radiogroup"
+              aria-labelledby="seg-scene"
+            >
               <n-grid-item v-for="s in catalog?.spec.scenes ?? []" :key="s.id">
                 <div
                   class="scene-card"
                   :class="{ active: profile.scene === s.id }"
+                  role="radio"
+                  :aria-checked="profile.scene === s.id"
+                  tabindex="0"
                   @click="profile.scene = s.id"
+                  @keydown.enter.prevent="profile.scene = s.id"
+                  @keydown.space.prevent="profile.scene = s.id"
                 >
-                  <strong>{{ catScene(s.id, "name", s.name) }}</strong>
-                  <span>{{ catScene(s.id, "desc", s.desc) }}</span>
+                  <span class="scene-radio" aria-hidden="true"></span>
+                  <span class="scene-copy">
+                    <strong>{{ catScene(s.id, "name", s.name) }}</strong>
+                    <span>{{ catScene(s.id, "desc", s.desc) }}</span>
+                  </span>
                 </div>
               </n-grid-item>
             </n-grid>
           </section>
 
           <section
+            v-if="isProxy"
             v-show="showPane('advanced')"
             class="pane"
             role="tabpanel"
             aria-labelledby="seg-advanced"
           >
             <div v-if="isProxy" class="stack">
-              <p class="pane-desc">{{ t("apps.drawer.advanced_note") }}</p>
               <nav
                 v-if="!inline"
                 class="seg seg--sub"
@@ -1421,11 +1533,13 @@ const ruleCount = computed(() => {
 
               <section
                 v-show="showSub('rules')"
-                class="pane-block"
+                class="pane-block pane-block--rules"
                 role="tabpanel"
               >
                 <div class="block-line">
-                  <p class="pane-desc">{{ t("apps.drawer.rules_desc") }}</p>
+                  <strong class="block-title">{{
+                    t("apps.drawer.sub_rules")
+                  }}</strong>
                   <span class="block-meta">
                     <n-flex align="center" :size="8" :wrap="false">
                       <span>{{
@@ -1516,227 +1630,236 @@ const ruleCount = computed(() => {
                 </div>
               </section>
 
-              <section
-                v-show="showSub('fixes')"
-                class="pane-block"
-                role="tabpanel"
-              >
-                <div class="block-line">
-                  <p class="pane-desc">{{ t("apps.drawer.fixes_desc") }}</p>
-                  <span class="block-meta">{{
-                    t("apps.drawer.fixes_count", {
-                      n: (profile.fixes ?? []).length,
-                    })
-                  }}</span>
-                </div>
-                <div class="section-body">
-                  <div class="rule-list">
-                    <div
-                      v-for="f in catalog?.fixes ?? []"
-                      :key="f.id"
-                      class="rule-item rule-item--plain"
-                      :class="{ 'is-on': fixChecked(f.id) }"
-                      role="checkbox"
-                      :aria-checked="fixChecked(f.id)"
-                      tabindex="0"
-                      @click="toggleFix(f.id, !fixChecked(f.id))"
-                      @keydown.space.prevent="
-                        toggleFix(f.id, !fixChecked(f.id))
-                      "
-                      @keydown.enter.prevent="
-                        toggleFix(f.id, !fixChecked(f.id))
-                      "
-                    >
-                      <span
-                        class="rule-mark"
+              <div class="rules-side">
+                <section
+                  v-show="showSub('fixes')"
+                  class="pane-block pane-block--fixes"
+                  role="tabpanel"
+                >
+                  <div class="block-line">
+                    <strong class="block-title">{{
+                      t("apps.drawer.sub_fixes")
+                    }}</strong>
+                    <span class="block-meta">{{
+                      t("apps.drawer.fixes_count", {
+                        n: (profile.fixes ?? []).length,
+                      })
+                    }}</span>
+                  </div>
+                  <div class="section-body">
+                    <div class="rule-list">
+                      <div
+                        v-for="f in catalog?.fixes ?? []"
+                        :key="f.id"
+                        class="rule-item rule-item--plain"
                         :class="{ 'is-on': fixChecked(f.id) }"
-                        aria-hidden="true"
-                        >{{ fixChecked(f.id) ? "✓" : "" }}</span
-                      >
-                      <span class="rule-main">
-                        <strong class="rule-name">{{
-                          catFix(f.id, "name", f.name)
-                        }}</strong>
-                        <span class="rule-note">{{
-                          catFix(f.id, "symptom", f.symptom)
-                        }}</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <section
-                v-show="showSub('packs')"
-                class="pane-block"
-                role="tabpanel"
-              >
-                <div class="block-line">
-                  <p class="pane-desc">
-                    {{ t("apps.drawer.packs_desc") }}
-                  </p>
-                  <span class="block-meta">{{
-                    t("apps.drawer.packs_count", {
-                      n: (profile.custom_rule_sets ?? []).length,
-                    })
-                  }}</span>
-                </div>
-                <div class="section-body">
-                  <div
-                    v-for="(pack, pi) in profile.custom_rule_sets ?? []"
-                    :key="pi"
-                    class="pack-card"
-                  >
-                    <div class="pack-head">
-                      <n-input
-                        v-model:value="pack.name"
-                        size="small"
-                        :placeholder="t('apps.drawer.pack_name_placeholder')"
-                        class="pack-name"
-                      />
-                      <n-switch v-model:value="pack.enabled" size="small" />
-                      <n-button
-                        size="tiny"
-                        quaternary
-                        @click="removePack(Number(pi))"
-                        >{{ t("apps.drawer.delete") }}</n-button
-                      >
-                    </div>
-
-                    <div class="pack-target">
-                      <span class="row-hint">{{
-                        t("apps.drawer.pack_default_target")
-                      }}</span>
-                      <n-select
-                        size="small"
-                        class="row-select"
-                        :value="packTarget(pack)"
-                        :options="targets"
-                        clearable
-                        :placeholder="t('apps.drawer.target_auto')"
-                        @update:value="
-                          (v: string | null) => setPackTarget(Number(pi), v)
+                        role="checkbox"
+                        :aria-checked="fixChecked(f.id)"
+                        tabindex="0"
+                        @click="toggleFix(f.id, !fixChecked(f.id))"
+                        @keydown.space.prevent="
+                          toggleFix(f.id, !fixChecked(f.id))
                         "
-                      />
-                      <span class="row-hint">
-                        {{ t("apps.drawer.pack_default_hint")
-                        }}<template v-if="overriddenCount(Number(pi))">{{
-                          t("apps.drawer.pack_default_overridden", {
-                            n: overriddenCount(Number(pi)),
-                          })
-                        }}</template>
-                      </span>
-                    </div>
-
-                    <div
-                      v-for="(count, name) in packState(Number(pi)).unknown"
-                      :key="name"
-                      class="unknown-row"
-                    >
-                      <div class="unknown-text">
-                        <span>{{ t("apps.drawer.unknown_strategy") }}</span>
-                        <code>{{ name }}</code>
-                        <span>{{
-                          t("apps.drawer.unknown_count", { n: count })
-                        }}</span>
+                        @keydown.enter.prevent="
+                          toggleFix(f.id, !fixChecked(f.id))
+                        "
+                      >
+                        <span
+                          class="rule-mark"
+                          :class="{ 'is-on': fixChecked(f.id) }"
+                          aria-hidden="true"
+                          >{{ fixChecked(f.id) ? "✓" : "" }}</span
+                        >
+                        <span class="rule-main">
+                          <strong class="rule-name">{{
+                            catFix(f.id, "name", f.name)
+                          }}</strong>
+                          <span class="rule-note">{{
+                            catFix(f.id, "symptom", f.symptom)
+                          }}</span>
+                        </span>
                       </div>
-                      <n-select
-                        size="small"
-                        class="row-select"
-                        :options="targets"
-                        :placeholder="t('apps.drawer.pick_target')"
-                        @update:value="
-                          (v: string) =>
-                            resolveUnknown(Number(pi), String(name), v)
-                        "
-                      />
-                    </div>
-
-                    <div
-                      v-for="(r, ri) in pack.rules"
-                      :key="ri"
-                      class="rule-row"
-                    >
-                      <n-select
-                        size="small"
-                        class="rule-kind"
-                        v-model:value="r.kind"
-                        :options="kindOptions"
-                      />
-                      <n-input
-                        v-model:value="r.value"
-                        size="small"
-                        placeholder="example.com"
-                      />
-                      <n-select
-                        size="small"
-                        class="rule-target"
-                        v-model:value="r.target"
-                        :options="targets"
-                        clearable
-                        :placeholder="t('apps.drawer.follow_pack')"
-                      />
-                      <n-button
-                        size="tiny"
-                        quaternary
-                        @click="removeRule(Number(pi), Number(ri))"
-                        >{{ t("apps.drawer.remove_rule") }}</n-button
-                      >
-                    </div>
-
-                    <div class="pack-actions">
-                      <n-button
-                        size="small"
-                        dashed
-                        @click="addRuleToPack(Number(pi))"
-                        >{{ t("apps.drawer.add_rule") }}</n-button
-                      >
-                      <n-button
-                        size="small"
-                        dashed
-                        @click="
-                          packState(Number(pi)).paste = !packState(Number(pi))
-                            .paste
-                        "
-                      >
-                        {{ t("apps.drawer.paste_many") }}
-                      </n-button>
-                    </div>
-
-                    <div v-if="packState(Number(pi)).paste" class="pack-paste">
-                      <n-input
-                        v-model:value="packState(Number(pi)).text"
-                        type="textarea"
-                        :autosize="{ minRows: 5, maxRows: 12 }"
-                        :placeholder="t('apps.drawer.paste_rules_placeholder')"
-                      />
-                      <n-flex justify="end" :size="8">
-                        <n-button
-                          size="small"
-                          text
-                          @click="packState(Number(pi)).paste = false"
-                        >
-                          {{ t("apps.drawer.cancel") }}
-                        </n-button>
-                        <n-button
-                          size="small"
-                          type="primary"
-                          @click="applyPaste(Number(pi))"
-                        >
-                          {{ t("apps.drawer.parse_add") }}
-                        </n-button>
-                      </n-flex>
                     </div>
                   </div>
+                </section>
 
-                  <n-button size="small" dashed block @click="addPack">{{
-                    t("apps.drawer.new_pack")
-                  }}</n-button>
-                  <p v-if="pendingCount()" class="row-warn">
-                    {{ t("apps.drawer.pending_warn", { n: pendingCount() }) }}
-                  </p>
-                </div>
-              </section>
+                <section
+                  v-show="showSub('packs')"
+                  class="pane-block pane-block--packs"
+                  role="tabpanel"
+                >
+                  <div class="block-line">
+                    <strong class="block-title">{{
+                      t("apps.drawer.sub_packs")
+                    }}</strong>
+                    <span class="block-meta">{{
+                      t("apps.drawer.packs_count", {
+                        n: (profile.custom_rule_sets ?? []).length,
+                      })
+                    }}</span>
+                  </div>
+                  <div class="section-body">
+                    <div
+                      v-for="(pack, pi) in profile.custom_rule_sets ?? []"
+                      :key="pi"
+                      class="pack-card"
+                    >
+                      <div class="pack-head">
+                        <n-input
+                          v-model:value="pack.name"
+                          size="small"
+                          :placeholder="t('apps.drawer.pack_name_placeholder')"
+                          class="pack-name"
+                        />
+                        <n-switch v-model:value="pack.enabled" size="small" />
+                        <n-button
+                          size="tiny"
+                          quaternary
+                          @click="removePack(Number(pi))"
+                          >{{ t("apps.drawer.delete") }}</n-button
+                        >
+                      </div>
+
+                      <div class="pack-target">
+                        <span class="row-hint">{{
+                          t("apps.drawer.pack_default_target")
+                        }}</span>
+                        <n-select
+                          size="small"
+                          class="row-select"
+                          :value="packTarget(pack)"
+                          :options="targets"
+                          clearable
+                          :placeholder="t('apps.drawer.target_auto')"
+                          @update:value="
+                            (v: string | null) => setPackTarget(Number(pi), v)
+                          "
+                        />
+                        <span class="row-hint">
+                          {{ t("apps.drawer.pack_default_hint")
+                          }}<template v-if="overriddenCount(Number(pi))">{{
+                            t("apps.drawer.pack_default_overridden", {
+                              n: overriddenCount(Number(pi)),
+                            })
+                          }}</template>
+                        </span>
+                      </div>
+
+                      <div
+                        v-for="(count, name) in packState(Number(pi)).unknown"
+                        :key="name"
+                        class="unknown-row"
+                      >
+                        <div class="unknown-text">
+                          <span>{{ t("apps.drawer.unknown_strategy") }}</span>
+                          <code>{{ name }}</code>
+                          <span>{{
+                            t("apps.drawer.unknown_count", { n: count })
+                          }}</span>
+                        </div>
+                        <n-select
+                          size="small"
+                          class="row-select"
+                          :options="targets"
+                          :placeholder="t('apps.drawer.pick_target')"
+                          @update:value="
+                            (v: string) =>
+                              resolveUnknown(Number(pi), String(name), v)
+                          "
+                        />
+                      </div>
+
+                      <div
+                        v-for="(r, ri) in pack.rules"
+                        :key="ri"
+                        class="rule-row"
+                      >
+                        <n-select
+                          size="small"
+                          class="rule-kind"
+                          v-model:value="r.kind"
+                          :options="kindOptions"
+                        />
+                        <n-input
+                          v-model:value="r.value"
+                          size="small"
+                          placeholder="example.com"
+                        />
+                        <n-select
+                          size="small"
+                          class="rule-target"
+                          v-model:value="r.target"
+                          :options="targets"
+                          clearable
+                          :placeholder="t('apps.drawer.follow_pack')"
+                        />
+                        <n-button
+                          size="tiny"
+                          quaternary
+                          @click="removeRule(Number(pi), Number(ri))"
+                          >{{ t("apps.drawer.remove_rule") }}</n-button
+                        >
+                      </div>
+
+                      <div class="pack-actions">
+                        <n-button
+                          size="small"
+                          dashed
+                          @click="addRuleToPack(Number(pi))"
+                          >{{ t("apps.drawer.add_rule") }}</n-button
+                        >
+                        <n-button
+                          size="small"
+                          dashed
+                          @click="
+                            packState(Number(pi)).paste = !packState(Number(pi))
+                              .paste
+                          "
+                        >
+                          {{ t("apps.drawer.paste_many") }}
+                        </n-button>
+                      </div>
+
+                      <div
+                        v-if="packState(Number(pi)).paste"
+                        class="pack-paste"
+                      >
+                        <n-input
+                          v-model:value="packState(Number(pi)).text"
+                          type="textarea"
+                          :autosize="{ minRows: 5, maxRows: 12 }"
+                          :placeholder="
+                            t('apps.drawer.paste_rules_placeholder')
+                          "
+                        />
+                        <n-flex justify="end" :size="8">
+                          <n-button
+                            size="small"
+                            text
+                            @click="packState(Number(pi)).paste = false"
+                          >
+                            {{ t("apps.drawer.cancel") }}
+                          </n-button>
+                          <n-button
+                            size="small"
+                            type="primary"
+                            @click="applyPaste(Number(pi))"
+                          >
+                            {{ t("apps.drawer.parse_add") }}
+                          </n-button>
+                        </n-flex>
+                      </div>
+                    </div>
+
+                    <n-button size="small" dashed block @click="addPack">{{
+                      t("apps.drawer.new_pack")
+                    }}</n-button>
+                    <p v-if="pendingCount()" class="row-warn">
+                      {{ t("apps.drawer.pending_warn", { n: pendingCount() }) }}
+                    </p>
+                  </div>
+                </section>
+              </div>
 
               <section
                 v-show="showSub('config')"
@@ -1933,42 +2056,6 @@ const ruleCount = computed(() => {
                 </div>
               </section>
             </div>
-
-            <section v-else class="pane-block pane-block--flat">
-              <div class="app-label">{{ t("apps.drawer.subnet_label") }}</div>
-              <n-input
-                v-model:value="profile.subnet_text"
-                type="textarea"
-                :autosize="{ minRows: 2, maxRows: 6 }"
-                :placeholder="t('apps.drawer.subnet_placeholder')"
-              />
-              <div class="app-label" style="margin-top: 12px">
-                {{ t("apps.drawer.exit_node") }}
-              </div>
-              <n-input
-                v-model:value="profile.exit_node"
-                :placeholder="t('apps.drawer.exit_node_placeholder')"
-                clearable
-              />
-              <n-flex
-                justify="space-between"
-                align="center"
-                class="app-row"
-                style="margin-top: 12px"
-              >
-                <div>
-                  <div class="app-label">{{ t("apps.drawer.accept_dns") }}</div>
-                  <div class="app-help">
-                    {{ t("apps.drawer.accept_dns_note") }}
-                  </div>
-                </div>
-                <n-switch v-model:value="profile.accept_dns" />
-              </n-flex>
-              <n-flex justify="space-between" align="center" class="app-row">
-                <div class="app-label">{{ t("apps.drawer.ssh_login") }}</div>
-                <n-switch v-model:value="profile.ssh" />
-              </n-flex>
-            </section>
           </section>
 
           <div v-if="result" class="result-block">
@@ -2041,25 +2128,14 @@ const ruleCount = computed(() => {
       <!-- 内嵌时没有 footer 插槽，操作条直接跟在内容后面 -->
       <n-flex
         v-if="inline"
-        justify="space-between"
+        justify="flex-end"
         align="center"
         class="drawer-foot drawer-foot--inline"
       >
-        <span class="foot-hint">
-          {{
-            sub === "config"
-              ? t("apps.drawer.foot_config_saved")
-              : impactSummary
-          }}
-        </span>
-        <n-flex v-if="sub !== 'config'" :size="8">
-          <n-button
-            size="small"
-            quaternary
-            :loading="busy"
-            @click="runPreview"
-            >{{ t("apps.drawer.preview") }}</n-button
-          >
+        <n-flex v-if="sub !== 'config'" :size="12">
+          <n-button size="small" :loading="busy" @click="runPreview">{{
+            t("apps.drawer.preview")
+          }}</n-button>
           <n-button size="small" :loading="busy" @click="runSave">{{
             t("apps.drawer.save_only")
           }}</n-button>
@@ -2083,8 +2159,8 @@ const ruleCount = computed(() => {
                 : impactSummary
             }}
           </span>
-          <n-flex v-if="sub !== 'config'" :size="8">
-            <n-button quaternary :loading="busy" @click="runPreview">{{
+          <n-flex v-if="sub !== 'config'" :size="12">
+            <n-button :loading="busy" @click="runPreview">{{
               t("apps.drawer.preview")
             }}</n-button>
             <n-button :loading="busy" @click="runSave">{{
@@ -2149,6 +2225,15 @@ const ruleCount = computed(() => {
    否则暗色下抽屉被抬成 container，卡片反而比底更暗，层高就反了。 */
 .app-drawer-content {
   background: var(--m3-surface);
+}
+/* 内嵌到应用页时，页面背景才是底；再铺一层 surface 会把卡片与空白区连成一张大白纸 */
+.app-inline .app-drawer-content {
+  background: transparent;
+}
+/* 动作条是内容之后的一层，不是卡片的一部分：必须和最后一张卡留出同组间距，
+   否则右栏卡片底边会直接贴住按钮。 */
+.app-inline .drawer-foot--inline {
+  margin-top: 16px;
 }
 
 /* 状态块：整块一个色调，状态字不染彩色 */
@@ -2314,8 +2399,8 @@ const ruleCount = computed(() => {
   text-align: center;
 }
 .seg--sub .seg__item[aria-selected="true"] {
-  background: var(--m3-secondary-container);
-  color: var(--m3-on-secondary-container);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
   font-weight: 600;
 }
 
@@ -2330,6 +2415,93 @@ const ruleCount = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+/* 设置页：基础 / 场景两块各自成半宽卡，宽屏不再是一张被拉满的长卡。 */
+.app-inline.app-only-settings .app-drawer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.app-inline.app-only-settings .pane {
+  padding: 20px 22px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-card);
+  background: var(--m3-card-bg);
+  align-self: start;
+  height: auto;
+}
+/* 只有一个设置分区（Tailscale）时不再留半屏空白：卡片拉满内容宽，
+   卡内表单分两列，左右列与页头、动作条同一条左右沿。 */
+.app-inline.app-single-pane .app-drawer {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ts-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  align-items: start;
+}
+.ts-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .ts-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-col {
+    display: contents;
+  }
+  .ts-ssh {
+    order: 7;
+  }
+}
+/* 规则页：左半「规则集」单列到底，右半修复建议与规则包依次紧排。
+   右栏必须自己成栈，不能把规则包压到与左栏同高，否则中间会空出一大段。 */
+.app-only-rules .stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  gap: 16px;
+  align-items: start;
+}
+.app-only-rules .stack > .pane-block--rules {
+  grid-column: 1;
+  grid-row: 1;
+}
+.app-only-rules .stack > .rules-side {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+/* 右栏包在 rules-side 里，拿不到 .stack > .pane-block 的白卡规则；
+   不补这一条，左栏是白卡、右栏是灰底裸块，同页两种容器。 */
+.app-only-rules .rules-side > .pane-block {
+  padding: 16px;
+  border: 1px solid var(--hig-separator);
+  background: var(--m3-card-bg);
+}
+@media (max-width: 1100px) {
+  .app-inline.app-only-settings .app-drawer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-only-rules .stack {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .app-only-rules .stack > .pane-block--rules,
+  .app-only-rules .stack > .rules-side {
+    grid-column: auto;
+    grid-row: auto;
+  }
 }
 .pane-head {
   display: flex;
@@ -2363,12 +2535,20 @@ const ruleCount = computed(() => {
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border-radius: 20px;
+  border-radius: var(--hig-r-card);
   background: var(--m3-surface-container);
+}
+/* 去壳之后规则页只剩分组底板：底板自己抬到卡片色并补细边，
+   靠「组」分层，而不是再套一层整页白卡。 */
+.stack > .pane-block {
+  padding: 16px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-card);
+  background: var(--m3-card-bg);
 }
 .pane-block--flat {
   padding: 16px;
-  border-radius: 16px;
+  border-radius: var(--hig-r-card);
   background: var(--m3-card-bg);
 }
 .block-head {
@@ -2388,6 +2568,12 @@ const ruleCount = computed(() => {
 }
 .block-line .pane-desc {
   margin: 0;
+}
+.block-title {
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--m3-on-surface);
 }
 .block-line .block-meta {
   flex: none;
@@ -2441,27 +2627,48 @@ const ruleCount = computed(() => {
   margin-bottom: 12px;
 }
 
-/* ---- 场景卡：仍是可选卡；规则 / 修复已改成同一块里的分组列表 ---- */
+/* ---- 场景选项：一层里的单选控件，不再是小卡片 ---- */
 .scene-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 0.5px solid var(--hig-separator);
-  background: var(--m3-card-bg);
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 6px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--hig-separator);
+  background: transparent;
   cursor: pointer;
-  transition:
-    background-color 0.22s cubic-bezier(0.2, 0, 0, 1),
-    border-color 0.22s cubic-bezier(0.2, 0, 0, 1);
-  min-height: 96px;
+  transition: background-color 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
 .scene-card:hover {
-  background: var(--m3-surface-container);
+  background: color-mix(in srgb, var(--m3-primary) 6%, transparent);
+}
+.scene-card:focus-visible {
+  outline: 2px solid var(--m3-primary);
+  outline-offset: 2px;
 }
 .scene-card.active {
-  background: var(--m3-secondary-container);
-  border-color: transparent;
+  background: transparent;
+}
+.scene-radio {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1.5px solid var(--hig-text3);
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+.scene-card.active .scene-radio {
+  border-color: var(--m3-primary);
+  background: var(--m3-primary);
+  box-shadow: inset 0 0 0 3px var(--m3-secondary-container);
+}
+.scene-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 .scene-card strong {
   font-size: 13.5px;
@@ -2473,12 +2680,12 @@ const ruleCount = computed(() => {
   color: var(--m3-on-secondary-container);
   font-weight: 600;
 }
-.scene-card span {
+.scene-copy > span {
   color: var(--m3-on-surface-variant);
   font-size: 12px;
   line-height: 18px;
 }
-.scene-card.active span {
+.scene-card.active .scene-copy > span {
   color: color-mix(in srgb, var(--m3-on-secondary-container) 80%, transparent);
 }
 
@@ -2507,7 +2714,6 @@ const ruleCount = computed(() => {
 }
 .rule-item.is-on {
   background: color-mix(in srgb, var(--m3-primary) 7%, transparent);
-  box-shadow: inset 3px 0 var(--m3-primary);
 }
 .rule-item:focus-visible {
   outline: 2px solid var(--m3-primary);
@@ -2568,9 +2774,14 @@ const ruleCount = computed(() => {
   flex: none;
 }
 .rule-off {
+  padding: 2px 9px;
+  border: 1px solid var(--hig-separator);
+  border-radius: 999px;
+  background: var(--hig-subtle);
   color: var(--m3-on-surface-variant);
-  font-size: 12px;
-  opacity: 0.72;
+  font-size: 11px;
+  line-height: 16px;
+  opacity: 0.82;
   white-space: nowrap;
 }
 .section-body {
@@ -2689,7 +2900,7 @@ const ruleCount = computed(() => {
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
 }
 .cfg-actions :deep(.n-button) {
   /* padding:0 + tiny 文本按钮只剩 11px 高、22px 宽，文字被 overflow 裁掉（如「切换」需 27px） */
@@ -2772,7 +2983,7 @@ const ruleCount = computed(() => {
 }
 .pack-actions {
   display: flex;
-  gap: 8px;
+  gap: 12px;
 }
 .pack-paste {
   display: flex;
@@ -2864,26 +3075,73 @@ const ruleCount = computed(() => {
   line-height: 16px;
 }
 
+/* 宽屏把「名称 / 说明」拆成两列，行不再被整页宽度拉成一条空表。
+   900 以下仍用上下两行，避免说明被压成省略号。 */
+@media (min-width: 900px) {
+  .rule-item {
+    grid-template-columns: 20px minmax(140px, 190px) minmax(0, 1fr) minmax(
+        146px,
+        150px
+      );
+    column-gap: 14px;
+    min-height: 60px;
+    padding: 12px 6px 12px 4px;
+  }
+  .rule-item--plain {
+    grid-template-columns: 20px minmax(140px, 190px) minmax(0, 1fr);
+  }
+  .rule-main {
+    display: grid;
+    grid-column: 2 / 4;
+    grid-template-columns: minmax(120px, 190px) minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 14px;
+  }
+  .rule-side {
+    grid-column: 4;
+  }
+  .rule-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rule-note {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: normal;
+  }
+}
+
 /* ---- 窄屏：场景卡单列；规则 / 修复行改成两段，选中项出口控件落到说明下面 ---- */
 @media (max-width: 560px) {
   .rule-item {
-    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-columns: 20px minmax(0, 1fr) auto;
     align-items: start;
     gap: 10px;
     padding: 12px 6px 12px 4px;
   }
-  .rule-side {
-    grid-column: 2;
-    justify-content: space-between;
-    margin-top: 2px;
+  /* 未启用时状态胶囊跟标题同一行，别让“未启用”单独再占一行；
+     选中后需要出口下拉，才落回说明下面。 */
+  .rule-item:not(.is-on) .rule-side {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    justify-content: flex-end;
+    margin-top: 0;
+  }
+  .rule-item.is-on .rule-side {
+    grid-column: 2 / -1;
+    grid-row: 2;
   }
   .rule-side__select {
     width: min(220px, 72%);
     min-width: 150px;
   }
-  /* 未选中时不再单独占一行写「未启用」，靠空勾就能看懂 */
+  /* 未选中时仍保留可点的状态标记，靠空勾和“未启用”胶囊看懂 */
   .rule-off {
-    display: none;
+    display: inline-flex;
   }
   .row-select {
     width: 132px;
@@ -2897,12 +3155,17 @@ const ruleCount = computed(() => {
   .app-mode {
     width: 100%;
   }
-  /* 一句说明 + 右侧计数在窄屏会叠字：计数固定在描述第一行右侧，
-     描述折行后正文字被压在计数下面。改成说明在上、计数在下。 */
-  .block-line {
+  /* 只有“说明 + 计数”并存时才需要上下两段；
+     规则集/修复/规则包现在只剩标题与计数，放回同一行，别把计数做成第二行注释。 */
+  .block-line:has(.pane-desc) {
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
+  }
+  .block-line:not(:has(.pane-desc)) {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
   }
   .block-line .block-meta {
     white-space: normal;

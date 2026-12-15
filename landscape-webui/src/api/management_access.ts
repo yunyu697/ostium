@@ -11,6 +11,7 @@ export interface ManagementAccessConfig {
 export interface ManagementAccessView {
   config: ManagementAccessConfig;
   current_source: string;
+  panel_https_port: number;
 }
 export async function get_management_access(): Promise<ManagementAccessView> {
   const { data } = await http.get("/system/config/management_access");

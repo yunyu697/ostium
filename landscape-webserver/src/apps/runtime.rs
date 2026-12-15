@@ -205,6 +205,180 @@ pub(crate) async fn binary_version(id: AppId) -> Option<String> {
     rt::parse_version_line(&out).or_else(|| rt::parse_version_line(&err))
 }
 
+// ---------------------------------------------------------------- Tailscale 运行态
+
+fn ts_cli() -> PathBuf {
+    bin_dir(AppId::Tailscale).join("tailscale")
+}
+
+fn ts_socket() -> PathBuf {
+    app_dir(AppId::Tailscale).join("tailscaled.sock")
+}
+
+/// 直接问刚起的 tailscaled，而不是读系统里那份可能不属于 Ostium 的状态。
+async fn ts_json(args: &[&str]) -> Option<serde_json::Value> {
+    let cli = ts_cli();
+    if !cli.is_file() {
+        return None;
+    }
+    let cli_s = cli.to_string_lossy().to_string();
+    let socket_arg = format!("--socket={}", ts_socket().display());
+    let mut argv: Vec<&str> = vec![socket_arg.as_str()];
+    argv.extend(args.iter().copied());
+    let (code, out, _) = run_timeout(&cli_s, &argv, 15).await.ok()?;
+    if code != 0 {
+        return None;
+    }
+    serde_json::from_str(out.trim()).ok()
+}
+
+fn ts_strings(v: &serde_json::Value) -> Vec<String> {
+    v.as_array()
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}
+
+fn ts_text(v: &serde_json::Value, key: &str) -> String {
+    v.get(key).and_then(|x| x.as_str()).unwrap_or("").to_string()
+}
+
+fn ts_bool(v: &serde_json::Value, key: &str) -> bool {
+    v.get(key).and_then(|x| x.as_bool()).unwrap_or(false)
+}
+
+/// 把 `tailscale status --json` 与 `debug prefs` 收敛成界面能直接用的形状。
+fn ts_view(raw: &serde_json::Value, prefs: &serde_json::Value) -> serde_json::Value {
+    let empty = serde_json::Value::Null;
+    let this = raw.get("Self").unwrap_or(&empty);
+    let user = raw
+        .get("User")
+        .and_then(|v| v.as_object())
+        .and_then(|m| m.values().next())
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+
+    // Tailscale 没有独立的「出口节点宣告」pref：宣告出口就是宣告 0.0.0.0/0 与 ::/0。
+    // 界面上这两条不该混进「宣告子网」，否则用户会以为路由器在代理整个 IPv4 网段。
+    let routes = ts_strings(prefs.get("AdvertiseRoutes").unwrap_or(&empty));
+    let advertise_exit = routes.iter().any(|r| r == "0.0.0.0/0" || r == "::/0");
+    let subnets: Vec<String> = routes
+        .iter()
+        .filter(|r| r.as_str() != "0.0.0.0/0" && r.as_str() != "::/0")
+        .cloned()
+        .collect();
+
+    let mut peers: Vec<serde_json::Value> = raw
+        .get("Peer")
+        .and_then(|v| v.as_object())
+        .map(|m| {
+            m.values()
+                .map(|p| {
+                    json!({
+                        "id": ts_text(p, "ID"),
+                        "hostname": ts_text(p, "HostName"),
+                        "dns_name": ts_text(p, "DNSName"),
+                        "os": ts_text(p, "OS"),
+                        "ips": ts_strings(p.get("TailscaleIPs").unwrap_or(&empty)),
+                        "online": ts_bool(p, "Online"),
+                        "exit_node": ts_bool(p, "ExitNode"),
+                        "exit_node_option": ts_bool(p, "ExitNodeOption"),
+                        "relay": ts_text(p, "Relay"),
+                        "cur_addr": ts_text(p, "CurAddr"),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    // 在线的排前面；同组按主机名，刷新时顺序不乱跳。
+    peers.sort_by(|a, b| {
+        let ao = b["online"].as_bool().unwrap_or(false);
+        let bo = a["online"].as_bool().unwrap_or(false);
+        ao.cmp(&bo).then_with(|| {
+            a["hostname"].as_str().unwrap_or("").cmp(b["hostname"].as_str().unwrap_or(""))
+        })
+    });
+
+    let peer_count = peers.len();
+    let online_peers = peers.iter().filter(|p| p["online"] == true).count();
+    let exit_id = ts_text(prefs, "ExitNodeID");
+    let exit_name = if exit_id.is_empty() {
+        String::new()
+    } else {
+        peers
+            .iter()
+            .find(|p| p["id"].as_str() == Some(exit_id.as_str()))
+            .map(|p| p["hostname"].as_str().unwrap_or("").to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| exit_id.clone())
+    };
+
+    json!({
+        "available": true,
+        "backend_state": ts_text(raw, "BackendState"),
+        "auth_url": ts_text(raw, "AuthURL"),
+        "device": {
+            "hostname": ts_text(this, "HostName"),
+            "dns_name": ts_text(this, "DNSName"),
+            "os": ts_text(this, "OS"),
+            "ips": ts_strings(this.get("TailscaleIPs").unwrap_or(&empty)),
+            "relay": ts_text(this, "Relay"),
+            "online": ts_bool(this, "Online"),
+        },
+        "account": {
+            "login_name": ts_text(&user, "LoginName"),
+            "display_name": ts_text(&user, "DisplayName"),
+        },
+        "peers": peers,
+        "peer_count": peer_count,
+        "online_peers": online_peers,
+        "exit_node": exit_name,
+        "prefs": {
+            "route_all": ts_bool(prefs, "RouteAll"),
+            "exit_node_id": exit_id,
+            "advertise_routes": subnets,
+            "advertise_exit_node": advertise_exit,
+            "accept_routes": ts_bool(prefs, "RouteAll"),
+            "accept_dns": ts_bool(prefs, "CorpDNS"),
+            "ssh": ts_bool(prefs, "RunSSH"),
+        },
+    })
+}
+
+pub async fn tailscale_snapshot() -> serde_json::Value {
+    // 未安装/读不到时也返回同一张形状：界面只按字段读，不需要每种状态再分一次空值。
+    let blank = |state: &str, err: &str| {
+        json!({
+            "available": false,
+            "backend_state": state,
+            "auth_url": "",
+            "error": err,
+            "device": { "hostname": "", "dns_name": "", "os": "", "ips": [], "relay": "", "online": false },
+            "account": { "login_name": "", "display_name": "" },
+            "peers": [],
+            "peer_count": 0,
+            "online_peers": 0,
+            "exit_node": "",
+            "prefs": {
+                "route_all": false,
+                "exit_node_id": "",
+                "advertise_routes": [],
+                "advertise_exit_node": false,
+                "accept_routes": false,
+                "accept_dns": false,
+                "ssh": false,
+            },
+        })
+    };
+    if !ts_cli().is_file() {
+        return blank("NotInstalled", "Tailscale 还没安装");
+    }
+    let Some(raw) = ts_json(&["status", "--json"]).await else {
+        return blank("Unreachable", "读不到 tailscaled 状态；它可能没启动，或 socket 不可用。");
+    };
+    let prefs = ts_json(&["debug", "prefs"]).await.unwrap_or(serde_json::Value::Null);
+    ts_view(&raw, &prefs)
+}
+
 // ---------------------------------------------------------------- 状态
 
 pub(crate) async fn tcp_ok(host: &str, port: u16) -> bool {
@@ -249,7 +423,7 @@ pub async fn status(id: AppId) -> serde_json::Value {
         None => false,
     };
     let version = if installed { binary_version(id).await } else { None };
-    json!({
+    let mut out = json!({
         "kind": id.key(),
         "service": s.service,
         "installed": installed,
@@ -261,7 +435,12 @@ pub async fn status(id: AppId) -> serde_json::Value {
         "enabled": enabled,
         "listening": listening,
         "listen": s.listen.map(|(h, p)| format!("{h}:{p}")),
-    })
+    });
+    // Tailscale 没有监听端口，界面真正要看的是「登录到哪、有哪些节点、出口是谁」。
+    if id == AppId::Tailscale {
+        out["tailscale"] = tailscale_snapshot().await;
+    }
+    out
 }
 
 /// 端口起来之前不算启动成功，最多等 `secs` 秒。
@@ -314,8 +493,8 @@ pub async fn start(id: AppId) -> Result<serde_json::Value, String> {
     // Tailscale 还差最后一步：真正登录。命令是 argv 形式，不经 shell。
     // 登录属于「跑起来」的一部分，所以放在 start 里，而不是启用时。
     let login = if id == AppId::Tailscale {
-        Some(match run_tailscale_login().await {
-            Ok(detail) => json!({ "ok": true, "detail": detail }),
+        Some(match tailscale_login().await {
+            Ok(v) => v,
             Err(e) => json!({ "ok": false, "detail": e }),
         })
     } else {
@@ -503,34 +682,80 @@ pub async fn uninstall(id: AppId) -> Result<serde_json::Value, String> {
     Ok(json!({ "removed": existed, "dir": dir.to_string_lossy() }))
 }
 
-// ---------------------------------------------------------------- Tailscale 登录
-
-async fn run_tailscale_login() -> Result<String, String> {
-    let raw = std::fs::read_to_string(app_dir(AppId::Tailscale).join("profile.json"))
-        .map_err(|_| "还没有保存 Tailscale 配置".to_string())?;
-    let profile: landscape_apps::TailscaleProfile =
-        serde_json::from_str(&raw).map_err(|e| format!("配置无法解析：{e}"))?;
+/// 登录分两条路：
+/// - 有授权 key：把 `up --reset …` 完整跑完，失败就是失败；
+/// - 没 key：`tailscale up` 会一直等浏览器确认。这里只等 12 秒，把授权链接
+///   抓出来就收工，后台状态交给 tailscaled，用户点完链接再刷新即可。
+pub async fn tailscale_login() -> Result<serde_json::Value, String> {
+    let profile = std::fs::read_to_string(app_dir(AppId::Tailscale).join("profile.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str::<landscape_apps::TailscaleProfile>(&raw).ok())
+        .unwrap_or_default();
     let plan = landscape_apps::tailscale_plan(&profile);
 
-    let cli = bin_dir(AppId::Tailscale).join("tailscale");
-    let cli_s = cli.to_string_lossy().to_string();
-    let socket = app_dir(AppId::Tailscale).join("tailscaled.sock");
-    let socket_s = socket.to_string_lossy().to_string();
-
-    let mut notes = vec![];
-    for cmd in plan.commands {
-        let mut args: Vec<String> = cmd.args.clone();
-        // 让 CLI 连到我们自己起的 tailscaled，而不是系统的默认 socket
-        args.insert(0, format!("--socket={socket_s}"));
-        let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-        let (code, out, err) = run_timeout(&cli_s, &refs, 60).await?;
-        if code != 0 {
-            return Err(format!("{} 失败：{}", cmd.program, err.trim()));
-        }
-        let line = out.lines().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
-        if !line.is_empty() {
-            notes.push(line);
-        }
+    let cli = ts_cli();
+    if !cli.is_file() {
+        return Err("Tailscale 还没安装，先点启动完成安装。".into());
     }
-    Ok(if notes.is_empty() { "已执行登录命令".into() } else { notes.join(" / ") })
+    let cli_s = cli.to_string_lossy().to_string();
+    let socket_arg = format!("--socket={}", ts_socket().display());
+
+    let has_key = profile.auth_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false);
+
+    let mut detail: String;
+    let mut captured_url = String::new();
+    if has_key {
+        let mut notes = vec![];
+        for cmd in plan.commands {
+            let mut argv: Vec<&str> = vec![socket_arg.as_str()];
+            argv.extend(cmd.args.iter().map(|s| s.as_str()));
+            let (code, out, err) = run_timeout(&cli_s, &argv, 60).await?;
+            if code != 0 {
+                return Err(format!("{} 失败：{}", cmd.program, err.trim()));
+            }
+            let line = out.lines().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
+            if !line.is_empty() {
+                notes.push(line.to_string());
+            }
+        }
+        detail =
+            if notes.is_empty() { "登录命令已执行".to_string() } else { notes.join(" / ") };
+    } else {
+        // 只跑 up，不跑 set --exit-node：没登录时设出口没有意义。
+        let Some(up) = plan.commands.first() else {
+            return Err("登录计划为空".into());
+        };
+        let mut argv: Vec<&str> = vec!["12", cli_s.as_str(), socket_arg.as_str()];
+        argv.extend(up.args.iter().map(|s| s.as_str()));
+        let (_, out, err) = run_timeout("timeout", &argv, 15).await?;
+        let combined = format!("{out}\n{err}");
+        let login_url = combined
+            .lines()
+            .find_map(|l| l.find("https://login.tailscale.com/").map(|i| l[i..].trim().to_string()))
+            .unwrap_or_default();
+        captured_url = login_url.clone();
+        detail = if login_url.is_empty() {
+            "tailscaled 已启动，但没拿到登录链接；点「登录」重新生成。".into()
+        } else {
+            "已生成登录链接，浏览器确认后刷新状态。".into()
+        };
+    }
+
+    let snap = tailscale_snapshot().await;
+    let running = snap["backend_state"].as_str() == Some("Running");
+    let login_url = snap["auth_url"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or(captured_url);
+    if running && login_url.is_empty() {
+        detail = "已登录，当前在线".into();
+    }
+    Ok(json!({
+        "ok": running,
+        "needs_login": !running,
+        "login_url": login_url,
+        "detail": detail,
+        "tailscale": snap,
+    }))
 }

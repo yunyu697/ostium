@@ -363,12 +363,8 @@ onMounted(async () => {
         <h1 class="pg-title">{{ t("cert.account_title") }}</h1>
         <div class="pg-lede">{{ t("cert.account_page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button :loading="loading" @click="refresh">{{
-          t("common.refresh")
-        }}</n-button>
         <n-button type="primary" @click="open_edit()">{{
           t("cert.account_create")
         }}</n-button>
@@ -490,23 +486,25 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.account-name {
+/* 单元格由 render() 生成，VNode 挂的是 CellRender 的 scope，本组件
+   scoped 选择器匹配不到，统一走 :deep()。 */
+:deep(.account-name) {
   font-weight: 600;
 }
 
-.account-sub {
+:deep(.account-sub) {
   color: var(--text-color-3);
   font-family: var(--mono-font-family);
   font-size: 12px;
 }
 
-.account-directory {
+:deep(.account-directory) {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.account-key {
+:deep(.account-key) {
   font-family: var(--mono-font-family);
   font-size: 12px;
   color: var(--text-color-2);
@@ -532,8 +530,10 @@ onMounted(async () => {
   }
 }
 
-.account-actions {
+:deep(.account-actions) {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

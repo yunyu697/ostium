@@ -2,14 +2,15 @@ use arc_swap::ArcSwap;
 use landscape_common::config::{InitConfig, InitConfigError};
 use landscape_common::database::error::DbError;
 use landscape_common::database::store::ConfigStore;
+use landscape_common::sys_config::gateway::error::GatewayConfigError;
 use landscape_common::sys_config::{
     AuthRuntimeConfig, CacheRuntimeConfig, ChangePasswordRequest, ConfigUpdateError,
     ConnectMetricConfig, ConnectMetricRuntimeConfig, DnsMetricConfig, DnsMetricRuntimeConfig,
     DohRuntimeConfig, GatewayRuntimeConfig, LanHostnameRuntimeConfig, LandscapeConfig,
     LandscapeDnsCacheConfig, LandscapeDohConfig, LandscapeGatewayConfig,
     LandscapeLanHostnameConfig, LandscapeMetricConfig, LandscapeSelfMonitorConfig,
-    LandscapeTimeConfig, LandscapeUiConfig, RuntimeConfig, RuntimeConfigSource,
-    SelfMonitorRuntimeConfig, TimeRuntimeConfig, config_toml_diagnostic,
+    LandscapeTimeConfig, LandscapeUiConfig, LandscapeWebConfig, RuntimeConfig, RuntimeConfigSource,
+    SelfMonitorRuntimeConfig, TimeRuntimeConfig, WebRuntimeConfig, config_toml_diagnostic,
 };
 use landscape_database::provider::LandscapeDBServiceProvider;
 use serde::Serialize;
@@ -368,6 +369,14 @@ impl LandscapeConfigService {
         self.config.load().file_config.gateway.clone()
     }
 
+    pub fn get_web_config_from_memory(&self) -> LandscapeWebConfig {
+        self.config.load().file_config.web.clone()
+    }
+
+    pub fn get_web_runtime_config(&self) -> WebRuntimeConfig {
+        self.config.load().web.clone()
+    }
+
     pub fn get_gateway_runtime_config(&self) -> GatewayRuntimeConfig {
         self.config.load().gateway.clone()
     }
@@ -394,6 +403,10 @@ impl LandscapeConfigService {
         &self,
     ) -> Result<(LandscapeGatewayConfig, String), DbError> {
         self.read_section_from_file(&["gateway"], |config| config.gateway)
+    }
+
+    pub fn get_web_config_from_file(&self) -> Result<(LandscapeWebConfig, String), DbError> {
+        self.read_section_from_file(&["web"], |config| config.web)
     }
 
     pub async fn get_ui_config_from_file(&self) -> Result<(LandscapeUiConfig, String), DbError> {
@@ -661,6 +674,26 @@ impl LandscapeConfigService {
         expected_hash: String,
     ) -> Result<(), ConfigUpdateError> {
         let runtime = new_gateway.to_runtime()?;
+        if runtime.enable {
+            // The panel keeps its live listeners until the process restarts, so
+            // both the running and the saved ports are real reservations. Check
+            // against both, otherwise enabling the gateway now can steal the
+            // panel's next-boot port and lock the operator out after a restart.
+            let live = self.get_web_runtime_config();
+            let (saved, _) = self.get_web_config_from_file()?;
+            let panel_ports = [
+                live.port,
+                live.https_port,
+                saved.port.unwrap_or(live.port),
+                saved.https_port.unwrap_or(live.https_port),
+            ];
+            let conflict = [runtime.http_port, runtime.https_port]
+                .into_iter()
+                .find(|port| panel_ports.contains(port));
+            if let Some(port) = conflict {
+                return Err(GatewayConfigError::PanelPortConflict { port }.into());
+            }
+        }
         self.update_section(
             &["gateway"],
             &[],
@@ -673,6 +706,39 @@ impl LandscapeConfigService {
                     new_config.gateway = runtime.clone();
                     new_config.file_config.gateway = new_gateway.clone();
                     new_config
+                });
+            },
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Persist the panel listening ports. The current listeners stay on the
+    /// old ports until the process restarts, so the runtime snapshot is left
+    /// untouched on purpose; only `file_config` reflects the next boot.
+    pub async fn update_web_config(
+        &self,
+        port: u16,
+        https_port: u16,
+        expected_hash: String,
+    ) -> Result<(), ConfigUpdateError> {
+        let (current, _) = self.get_web_config_from_file()?;
+        let new_web = LandscapeWebConfig {
+            port: Some(port),
+            https_port: Some(https_port),
+            ..current
+        };
+        self.update_section(
+            &["web"],
+            &[],
+            new_web,
+            expected_hash,
+            |config| &config.web,
+            |new_web| {
+                self.config.rcu(|old| {
+                    let mut next = (**old).clone();
+                    next.file_config.web = new_web.clone();
+                    next
                 });
             },
         )
@@ -736,6 +802,61 @@ mod tests {
         );
         let store = LandscapeDBServiceProvider::mem_test_db().await;
         (dir, LandscapeConfigService::new(runtime, store).await)
+    }
+
+    #[tokio::test]
+    async fn web_port_edit_persists_for_next_boot_without_moving_the_live_listener() {
+        let (_dir, service) = service().await;
+        let path = service.get_config_path();
+        std::fs::write(&path, "[web]\nport = 6300\nhttps_port = 6443\n").unwrap();
+        let (_, hash) = service.get_web_config_from_file().unwrap();
+        let live = service.get_web_runtime_config();
+        assert_eq!((live.port, live.https_port), (80, 443));
+
+        service.update_web_config(8080, 8443, hash.clone()).await.unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        let parsed: LandscapeConfig = toml::from_str(&saved).unwrap();
+        assert_eq!(parsed.web.port, Some(8080));
+        assert_eq!(parsed.web.https_port, Some(8443));
+        assert_eq!(
+            (service.get_web_runtime_config().port, service.get_web_runtime_config().https_port),
+            (80, 443),
+            "saving ports must not pretend the running listeners moved"
+        );
+
+        assert!(service.update_web_config(9090, 9443, hash).await.is_err());
+        let parsed: LandscapeConfig =
+            toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(parsed.web.port, Some(8080));
+    }
+
+    #[tokio::test]
+    async fn enabling_gateway_rejects_ports_reserved_by_the_panel() {
+        let (_dir, service) = service().await;
+        let path = service.get_config_path();
+        // Saved ports differ from the live ones until the panel restarts; both
+        // sets are reserved and must be rejected.
+        std::fs::write(&path, "[web]\nport = 8080\nhttps_port = 8443\n").unwrap();
+
+        for port in [8080u16, 8443] {
+            let (mut gateway, hash) = service.get_gateway_config_from_file().unwrap();
+            gateway.enable = Some(true);
+            if port == 8080 {
+                gateway.http_port = Some(port);
+                gateway.https_port = Some(9443);
+            } else {
+                gateway.http_port = Some(9080);
+                gateway.https_port = Some(port);
+            }
+            let error = service
+                .update_gateway_config(gateway, hash)
+                .await
+                .expect_err("panel ports must be rejected");
+            assert!(matches!(
+                error,
+                ConfigUpdateError::Gateway(GatewayConfigError::PanelPortConflict { port: p }) if p == port
+            ));
+        }
     }
 
     #[tokio::test]

@@ -56,6 +56,7 @@ pub fn get_apps_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(create_import))
         .routes(routes!(import_origin))
         .routes(routes!(app_status))
+        .routes(routes!(app_login))
         .routes(routes!(app_install))
         .routes(routes!(app_start))
         .routes(routes!(app_stop))
@@ -477,11 +478,16 @@ async fn preview_app_profile(
     responses((status = 200, description = "Success"))
 )]
 async fn save_app_profile(
+    State(state): State<LandscapeApp>,
     Path(kind): Path<String>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResult {
     let id = resolve(&kind)?;
-    apply_profile(id, body).await.map(Json)
+    let out = apply_profile(id, body).await?;
+    if id == AppId::Tailscale {
+        crate::system::management_access::refresh(&state.home_path, state.web_https_port()).await;
+    }
+    Ok(Json(out))
 }
 
 /// 读回当前生效的配置文件全文：界面用来「保存当前运行配置」和下载。
@@ -804,6 +810,23 @@ async fn app_status(Path(kind): Path<String>) -> ApiResult {
     Ok(Json(runtime::status(id).await))
 }
 
+/// Tailscale 登录：有授权 key 就直接 up，没有就生成浏览器授权链接。
+#[utoipa::path(
+    post,
+    path = "/{kind}/login",
+    tag = "Apps",
+    operation_id = "login_app",
+    params(("kind" = String, Path, description = "应用标识")),
+    responses((status = 200, description = "Success"))
+)]
+async fn app_login(Path(kind): Path<String>) -> ApiResult {
+    let id = resolve(&kind)?;
+    if id != AppId::Tailscale {
+        return Err(bad_req("只有 Tailscale 需要登录"));
+    }
+    Ok(Json(runtime::tailscale_login().await.map_err(io_err)?))
+}
+
 /// 查询串里的布尔：`?force=1` 和 `?force=true` 都得认。
 /// axum 的 bool 反序列化遇到 `1` 直接 400，前端和 curl 偏偏最常写 `1`。
 fn de_bool_lenient<'de, D>(d: D) -> Result<Option<bool>, D::Error>
@@ -1040,6 +1063,9 @@ async fn app_enable(
     let id = resolve(&kind)?;
     ensure_lifecycle_allowed(id)?;
     let compiled = apply_profile(id, body).await?;
+    if id == AppId::Tailscale {
+        crate::system::management_access::refresh(&state.home_path, state.web_https_port()).await;
+    }
     // 本来就在跑的应用，保存完必须按新配置重来一遍，否则改了等于没改。
     // 没在跑就只登记不启动，启动仍然是应用页自己的按钮。
     let was_running = runtime::status(id).await["active"].as_bool().unwrap_or(false);

@@ -9,4 +9,7 @@ pub enum GatewayConfigError {
     #[error("Gateway HTTP and HTTPS cannot use the same port {port}")]
     #[api_error(id = "gateway.config.port_conflict", status = 400)]
     PortConflict { port: u16 },
+    #[error("Gateway port {port} is already used by the Ostium panel")]
+    #[api_error(id = "gateway.config.panel_port_conflict", status = 400)]
+    PanelPortConflict { port: u16 },
 }

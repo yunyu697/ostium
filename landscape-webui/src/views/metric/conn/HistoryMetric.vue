@@ -85,9 +85,14 @@ const timeRangeOptions = computed(() => [
   { label: t("metric.connect.filter.all_status"), value: null },
 ]);
 
-// 3. Data fetching actions
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 onScopeDispose(() => clearTimeout(debounceTimer));
+
+function refreshAll() {
+  fetchHistory();
+  metricStore.UPDATE_GLOBAL_HISTORY_STATS(true);
+}
+
 const fetchHistory = () => {
   clearTimeout(debounceTimer);
   let startTime: number | undefined;
@@ -252,41 +257,7 @@ onMounted(() => {
         <h1 class="pg-title">{{ t("metric.connect.title") }}</h1>
         <div class="pg-lede">{{ t("metric.connect.page_lede_history") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
-      <div class="pg-actions">
-        <n-button
-          v-if="metricStore.globalStatsFailed"
-          type="error"
-          secondary
-          size="small"
-          :loading="metricStore.globalStatsLoading"
-          @click="metricStore.UPDATE_GLOBAL_HISTORY_STATS()"
-        >
-          {{ t("metric.connect.history_state.totals_failed") }}
-        </n-button>
-        <n-tooltip v-else trigger="hover">
-          <template #trigger>
-            <n-button
-              secondary
-              :loading="metricStore.globalStatsLoading"
-              @click="metricStore.UPDATE_GLOBAL_HISTORY_STATS(true)"
-            >
-              <template #icon>
-                <n-icon><Renew /></n-icon>
-              </template>
-              {{ t("metric.connect.stats.refresh_summary") }}
-            </n-button>
-          </template>
-          {{ t("metric.connect.stats.last_summary_time") }}:
-          <n-time
-            v-if="globalStats && globalStats.last_calculate_time > 0"
-            :time="globalStats.last_calculate_time"
-            format="yyyy-MM-dd HH:mm:ss"
-          />
-          <span v-else>--</span>
-        </n-tooltip>
-      </div>
+      <PageFresh @refresh="refreshAll" />
     </div>
 
     <ConnectViewSwitcher />

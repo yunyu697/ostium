@@ -109,8 +109,8 @@ impl RuntimeConfig {
         let default_web_path = home_path.join(LANDSCAPE_WEBROOT_DIR_NAME);
         let web = WebRuntimeConfig {
             web_root: read_value(&args.web, &config.web.web_root, default_web_path),
-            port: read_value(&args.port, &config.web.port, 6300),
-            https_port: read_value(&args.https_port, &config.web.https_port, 6443),
+            port: read_value(&args.port, &config.web.port, 80),
+            https_port: read_value(&args.https_port, &config.web.https_port, 443),
             address: read_value(
                 &args.address,
                 &config.web.address,
@@ -190,6 +190,21 @@ mod tests {
 
         assert_eq!(config.web.port, 8000);
         assert_eq!(config.web.address, IpAddr::V4(Ipv4Addr::LOCALHOST));
+    }
+
+    #[test]
+    fn panel_defaults_to_standard_http_and_https_ports() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let config = RuntimeConfig::new_with_file_config(
+            WebCommArgs {
+                config_dir: Some(temp_dir.path().to_path_buf()),
+                ..Default::default()
+            },
+            None,
+        );
+
+        assert_eq!(config.web.port, 80);
+        assert_eq!(config.web.https_port, 443);
     }
 
     #[test]

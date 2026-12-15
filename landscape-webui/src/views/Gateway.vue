@@ -29,8 +29,8 @@ const wirings = ref<AppWiring[]>([]);
 const status = ref<GatewayStatus>();
 let statusRequestId = 0;
 const gatewayEnabled = ref(false);
-const httpPort = ref<number | null>(80);
-const httpsPort = ref<number | null>(443);
+const httpPort = ref<number | null>(8080);
+const httpsPort = ref<number | null>(8443);
 const configHash = ref("");
 const savingConfig = ref(false);
 const restartingGateway = ref(false);
@@ -48,8 +48,8 @@ async function refresh_rules() {
 async function refresh_config() {
   const { gateway, hash } = await get_gateway_config_edit();
   gatewayEnabled.value = gateway.enable ?? false;
-  httpPort.value = gateway.http_port ?? 80;
-  httpsPort.value = gateway.https_port ?? 443;
+  httpPort.value = gateway.http_port ?? 8080;
+  httpsPort.value = gateway.https_port ?? 8443;
   configHash.value = hash;
 }
 
@@ -263,9 +263,6 @@ watch(
       <div>
         <div class="gw-title-row">
           <h2 class="pg-title">{{ t("routes.gateway") }}</h2>
-          <span v-if="status" class="gw-chip" :data-tone="gw_chip_tone">
-            {{ gateway_status_label(status) }}
-          </span>
         </div>
         <div class="pg-lede">{{ t("gateway.lede") }}</div>
       </div>
@@ -521,7 +518,6 @@ watch(
           <template #header>
             <div class="gw-sec-head">
               <strong>{{ t("gateway.section_rules") }}</strong>
-              <span>{{ t("gateway.section_rules_hint") }}</span>
             </div>
           </template>
 
@@ -600,7 +596,7 @@ watch(
   color: var(--hig-err);
 }
 .gateway-content {
-  min-height: 180px;
+  min-height: 0;
 }
 .gw-card {
   height: auto;
@@ -621,22 +617,25 @@ watch(
   font-size: 12px;
 }
 .gw-service-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
 }
 .gw-service {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 10px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-width: 0;
-  min-height: 118px;
-  padding: 16px 18px;
-  border: 1px solid var(--hig-border);
-  border-radius: 10px;
-  background: var(--hig-subtle);
+  min-height: 58px;
+  padding: 10px 4px;
+  border: 0;
+  border-top: 0.5px solid var(--hig-separator);
+  border-radius: 0;
+  background: transparent;
+}
+.gw-service:first-child {
+  border-top: 0;
 }
 .gw-svc-main {
   display: flex;

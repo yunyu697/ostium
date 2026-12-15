@@ -2,7 +2,7 @@ export default {
   title: "关于",
   documentation: "文档",
   api_docs: "API 文档",
-  license_project_name: "Landscape",
+  license_project_name: "上游项目 Landscape",
   license_text: "以",
   license_name: "GPLv3 许可",
   lede: "简介、版本与运行信息。",

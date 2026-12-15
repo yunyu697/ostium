@@ -9,3 +9,4 @@ pub mod metric_config;
 pub mod time_config;
 pub mod ui_config;
 pub mod version;
+pub mod web_config;

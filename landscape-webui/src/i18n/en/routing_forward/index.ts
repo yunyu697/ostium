@@ -1,6 +1,6 @@
 export default {
   title: "Routing & Forwarding",
-  lede: "Route capability across all interfaces and a read-only view of the route targets managed by Landscape. Policy routing stays in “Split Policies”; forwarding rules are not edited here.",
+  lede: "Route capability across all interfaces and a read-only view of the route targets managed by Ostium. Policy routing stays in “Split Policies”; forwarding rules are not edited here.",
   updated: "Updated {time}",
   loading: "Reading route status…",
   error: "Could not read route status",
@@ -20,7 +20,7 @@ export default {
   card_ifaces: "Interface route status",
   card_ifaces_hint: "Read-only · default route and entry count",
   card_routes: "Route table",
-  card_routes_hint: "Read-only · Landscape-managed targets only",
+  card_routes_hint: "Read-only · Ostium-managed targets only",
 
   col_iface: "Interface",
   col_default: "Default route",
@@ -72,7 +72,7 @@ export default {
   caption_ifaces:
     "Member ports do not run L3 routing on their own; br-lan carries their L3 capability.",
   caption_routes:
-    "Only Landscape-managed route targets are shown; kernel-local and link-local routes are out of scope.",
+    "Only Ostium-managed route targets are shown; kernel-local and link-local routes are out of scope.",
 
   empty_ifaces: "No interfaces",
   empty_routes: "No route targets",

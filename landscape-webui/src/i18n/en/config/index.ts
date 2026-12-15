@@ -32,6 +32,7 @@ export default {
   accent_amber: "Amber",
   accent_rose: "Rose",
   background_title: "Login background",
+  background_brand_title: "Brand artwork",
   background_desc:
     "Applies to the sign-in page only. Motion keeps drawing; brand artwork is a still bitmap and costs almost nothing.",
   background_brand: "Brand artwork",
@@ -48,8 +49,22 @@ export default {
   group_data_scope: "Router config and runtime data",
   group_network: "Network",
   group_network_contains:
-    "Diagnostics · DNS cache and DoH · metrics · self-monitor",
+    "Panel ports · diagnostics · DNS cache and DoH · metrics · self-monitor",
   group_network_scope: "Reachability of the panel itself",
+  web_access_title: "Panel ports",
+  web_access_desc:
+    "The panel listens for both HTTP and HTTPS; defaults are HTTP 80 and HTTPS 443. Ports are bound only when the panel starts.",
+  web_access_http: "HTTP port",
+  web_access_https: "HTTPS port",
+  web_access_http_desc: "Redirects to HTTPS only",
+  web_access_https_desc: "The panel's actual entry point",
+  web_access_save: "Save ports",
+  web_access_restart:
+    "Ports saved. Restart the panel service to switch listeners; the current ports stay live until then.",
+  web_access_current: "Currently live",
+  web_access_next: "After restart",
+  web_access_invalid: "Ports must be integers between 1 and 65535",
+  web_access_same: "HTTP and HTTPS cannot share the same port",
   settings_all: "All settings",
   welcome: "Welcome, {username}",
   diagnostics_title: "Runtime diagnostics",

@@ -911,12 +911,8 @@ onMounted(async () => {
         <h1 class="pg-title">{{ t("ddns.ddns_jobs") }}</h1>
         <div class="pg-lede">{{ t("ddns.page_lede") }}</div>
       </div>
-      <PageFresh hide-action />
-      <span class="pg-sp" />
+      <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button :loading="loading" @click="refresh">{{
-          t("common.refresh")
-        }}</n-button>
         <n-button
           type="primary"
           @click="
@@ -1266,12 +1262,13 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.ddns-mono {
+/* render() 生成的单元格挂 CellRender 的 scope，本组件 scoped 选择器需 :deep()。 */
+:deep(.ddns-mono) {
   font-family: var(--font-mono, "Fira Code", monospace);
   font-size: 12px;
 }
 
-.ddns-type {
+:deep(.ddns-type) {
   white-space: nowrap;
 }
 

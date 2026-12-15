@@ -130,7 +130,7 @@ bash scripts/hostnet.sh restore     # 恢复 NM/networkd/ifupdown/dhcpcd/resolve
 
 #### 管理入口：WAN 链开启时用静态 NAT 保活
 
-Ostium 是路由器：WAN 路由服务一启用，eBPF 的 WAN 链就接管该网卡的入口流量，把它重定向进 LAN，**宿主自己的 22/6443 在 WAN 侧就此收不到包**。这不是故障，是路由器的默认姿态。
+Ostium 是路由器：WAN 路由服务一启用，eBPF 的 WAN 链就接管该网卡的入口流量，把它重定向进 LAN，**宿主自己的 22/443 在 WAN 侧就此收不到包**。这不是故障，是路由器的默认姿态。
 
 唯一还能穿过去的是静态 NAT —— 把 WAN 端口 DNAT 到 LAN 网关地址（也就是宿主自己）。所以管理口要自己给自己做一条映射：
 
@@ -142,15 +142,15 @@ sudo ./scripts/hostnet.sh mgmt --mgmt-ports '22 9000'   # 额外保活其它端�
 默认建两条：
 
 - `WAN 22 → 192.168.5.1:22`：WAN 侧 SSH 保活；
-- `WAN 8443 → 192.168.5.1:6443`：WAN 侧面板入口。
+- `WAN 8443 → 192.168.5.1:443`：WAN 侧面板入口。
 
-`install.sh` 在服务起来并监听到 6443 之后会自动调用 `mgmt`；`hostnet.sh guard` 验收通过时也会补一次，所以正常安装流程下不需要你手动处理。
+`install.sh` 在服务起来并监听到 443 之后会自动调用 `mgmt`；`hostnet.sh guard` 验收通过时也会补一次，所以正常安装流程下不需要你手动处理。
 
-> 坑：eBPF 的 NAT 表按 **LAN 端口** 做 key，同一个 LAN 端口只能挂一个 WAN 端口。所以不要再给 `6443` 建 `6443 → 6443`，那会把 `8443 → 6443` 顶掉（实测：新增之后 8443 立刻不通，删掉立刻恢复）。
+> 坑：eBPF 的 NAT 表按 **LAN 端口** 做 key，同一个 LAN 端口只能挂一个 WAN 端口。所以不要再给 `443` 建 `443 → 443`，那会把 `8443 → 443` 顶掉（实测：新增之后 8443 立刻不通，删掉立刻恢复）。
 
 实测（Debian 13，`ens18=10.0.0.220/24`，`br-lan=192.168.5.1/24`）：
 
-| WAN 链 | 22 | 6443（直连） | 8443（NAT） | LAN 客户端出网 |
+| WAN 链 | 22 | 443（直连） | 8443（NAT） | LAN 客户端出网 |
 | --- | --- | --- | --- | --- |
 | 关 | 通 | 通 | 不通 | 不通 |
 | 开 | 通（保活映射） | 不通 | 通 | 通 |
@@ -169,11 +169,11 @@ https://<WAN IP>:8443                    # 面板（自签证书，忽略告警�
 如果映射没建成、或你就是想走 LAN 侧，仍可用 SSH 隧道兜底：
 
 ```bash
-ssh -L 8443:192.168.5.1:6443 root@<WAN IP>
+ssh -L 8443:192.168.5.1:443 root@<WAN IP>
 # 然后打开 https://127.0.0.1:8443
 ```
 
-> 自检：`sudo ./scripts/hostnet.sh guard` 会在接管后确认“目标网卡是否真的拿到 IPv4、6443 是否在监听”，不满足就自动回滚（接管时默认在 180 秒后自动跑一次，可用 `--no-guard` 关闭）；验收通过时会顺带补齐 WAN 侧管理口保活映射。
+> 自检：`sudo ./scripts/hostnet.sh guard` 会在接管后确认“目标网卡是否真的拿到 IPv4、443 是否在监听”，不满足就自动回滚（接管时默认在 180 秒后自动跑一次，可用 `--no-guard` 关闭）；验收通过时会顺带补齐 WAN 侧管理口保活映射。
 
 ## 快速开始
 
@@ -203,7 +203,7 @@ mkdir -p /root/.landscape-router
 ./landscape-webserver
 ```
 
-默认参数：配置目录 `/root/.landscape-router`，HTTPS 端口 `6443`，用户/密码 `root` / `root`。首次登录后请立即修改默认密码。
+默认参数：配置目录 `/root/.landscape-router`，HTTPS 端口 `443`，用户/密码 `root` / `root`。首次登录后请立即修改默认密码。
 
 Ostium 可以在没有预置配置文件的情况下直接启动。如果你想通过 `landscape_init.toml` 进行初始化，请查看文档站中的配置说明。
 
@@ -211,9 +211,9 @@ Ostium 可以在没有预置配置文件的情况下直接启动。如果你想�
 
 ### 4. 打开管理界面
 
-- `http://landscape.local:6300` 会自动跳转到 HTTPS
-- `https://landscape.local:6443` 打开 Web UI
-- `https://landscape.local:6443/api/docs` 打开 REST API 文档
+- `http://landscape.local:80` 会自动跳转到 HTTPS
+- `https://landscape.local:443` 打开 Web UI
+- `https://landscape.local:443/api/docs` 打开 REST API 文档
 
 ## systemd 服务
 

@@ -9,6 +9,7 @@ import type { DNSRedirectRule } from "@landscape-router/types/api/schemas";
 import type { WanIpRuleConfig } from "@landscape-router/types/api/schemas";
 
 import AppIcon from "@/components/icons/AppIcon.vue";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import FlowEditModal from "@/components/flow/FlowEditModal.vue";
 import DnsRuleDrawer from "@/components/dns/DnsRuleDrawer.vue";
 import WanIpRuleDrawer from "@/components/flow/wan/WanIpRuleDrawer.vue";
@@ -38,8 +39,6 @@ const wanLinks = ref<WanLink[]>([]);
 const appWirings = ref<AppWiring[]>([]);
 const appNames = ref<Record<string, string>>({});
 const hits = ref<FlowHits | null>(null);
-const lastUpdated = ref<number | null>(null);
-
 const showEdit = ref(false);
 const showDns = ref(false);
 const showIp = ref(false);
@@ -49,13 +48,6 @@ const owners = computed(() =>
 );
 const isDefault = computed(() => flowId.value === 0);
 const readOnly = computed(() => owners.value.length > 0 || isDefault.value);
-
-const updatedLabel = computed(() => {
-  if (!lastUpdated.value) return "--:--:--";
-  return new Date(lastUpdated.value).toLocaleTimeString("zh-CN", {
-    hour12: false,
-  });
-});
 
 function clock(ts: number) {
   if (!ts) return "—";
@@ -311,7 +303,6 @@ async function refresh() {
     dnsRules.value = dns;
     ipRules.value = ips;
     hits.value = nextHits;
-    lastUpdated.value = Date.now();
   } catch {
     message.error(t("flow.select.get_list_failed"));
   } finally {
@@ -328,22 +319,22 @@ function openEdit() {
 </script>
 
 <template>
-  <n-layout :native-scrollbar="false" content-style="padding: 10px 20px 20px">
-    <div class="pg-page flow-detail">
-      <div class="pg-head">
-        <div class="flow-detail__head-text">
+  <div class="pg-page flow-detail">
+    <div class="pg-head">
+      <div class="flow-detail__head-text">
+        <div class="flow-titlebar">
+          <n-button
+            text
+            size="small"
+            class="flow-back"
+            @click="router.push('/flow')"
+          >
+            <template #icon>
+              <AppIcon role="chevron-left" :size="14" />
+            </template>
+            {{ t("flow.detail.back") }}
+          </n-button>
           <h1 class="pg-title">
-            <n-button
-              text
-              size="small"
-              class="flow-back"
-              @click="router.push('/flow')"
-            >
-              <template #icon>
-                <AppIcon role="chevron-left" :size="14" />
-              </template>
-              {{ t("flow.detail.back") }}
-            </n-button>
             <span class="flow-title">
               {{ flow ? flowName(flow) : t("flow.detail.not_found") }}
             </span>
@@ -364,107 +355,93 @@ function openEdit() {
               }}
             </n-tag>
           </h1>
-          <div class="pg-lede">
-            {{
-              isDefault ? t("flow.detail.default_lede") : t("flow.detail.lede")
-            }}
-          </div>
         </div>
-        <span class="flow-fresh">
-          {{ t("common.updated_at") }} {{ updatedLabel }}
-        </span>
-        <span class="pg-sp"></span>
-        <div class="pg-actions">
-          <n-button secondary size="small" :loading="loading" @click="refresh">
-            <template #icon>
-              <AppIcon role="refresh" :size="14" />
-            </template>
-            {{ t("common.refresh") }}
-          </n-button>
-          <n-button
-            v-if="!readOnly"
-            type="primary"
-            size="small"
-            :disabled="!flow"
-            @click="openEdit"
-          >
-            {{ t("flow.detail.edit_flow") }}
-          </n-button>
+        <div class="pg-lede">
+          {{
+            isDefault ? t("flow.detail.default_lede") : t("flow.detail.lede")
+          }}
         </div>
       </div>
-
-      <n-alert v-if="isDefault" type="info" :bordered="false">
-        {{ t("flow.detail.default_note") }}
-      </n-alert>
-      <n-alert v-else-if="readOnly" type="info" :bordered="false">
-        {{ t("flow.page.app_note") }}
-      </n-alert>
-
-      <div class="pg-stats">
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico" data-tone="prim">
-              <AppIcon role="split" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.detail.stat_rules") }}</span>
-          </div>
-          <div class="v">{{ ruleTotal }}</div>
-          <div class="f">{{ t("flow.detail.stat_rules_foot") }}</div>
-        </div>
-
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico" data-tone="ok">
-              <AppIcon role="metrics" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.detail.stat_hits") }}</span>
-          </div>
-          <div class="v" :class="{ 'is-text': !hitsAvailable }">
-            {{ hitsAvailable ? (hits?.total ?? 0) : "—" }}
-          </div>
-          <div class="f">{{ t("flow.detail.stat_hits_foot") }}</div>
-        </div>
-
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico" data-tone="prim">
-              <AppIcon role="exit" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.detail.stat_targets") }}</span>
-          </div>
-          <div class="v">{{ flow?.flow_targets.length ?? 0 }}</div>
-          <div class="f">
-            {{ targetSummary(flow ?? ({ flow_targets: [] } as any)) }}
-          </div>
-        </div>
-
-        <div class="pg-stat">
-          <div class="tp">
-            <span class="ico">
-              <AppIcon role="clock" :size="16" />
-            </span>
-            <span class="k">{{ t("flow.detail.stat_updated") }}</span>
-          </div>
-          <div class="v is-text">{{ clock(flow?.update_at ?? 0) }}</div>
-          <div class="f">
-            {{
-              isDefault
-                ? t("flow.detail.stat_updated_foot_default")
-                : t("flow.detail.stat_updated_foot")
-            }}
-          </div>
-        </div>
-      </div>
-
-      <div class="flow-detail__body">
-        <n-card
-          class="pg-card hit-map"
+      <PageFresh @refresh="refresh" />
+      <div class="pg-actions">
+        <n-button
+          v-if="!readOnly"
+          type="primary"
           size="small"
-          :title="t('flow.detail.hits_title')"
+          :disabled="!flow"
+          @click="openEdit"
         >
-          <template #header-extra>
-            <span class="hit-map__sub">{{ t("flow.detail.hits_sub") }}</span>
-          </template>
+          {{ t("flow.detail.edit_flow") }}
+        </n-button>
+      </div>
+    </div>
+
+    <div class="pg-stats">
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="prim">
+            <AppIcon role="split" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.detail.stat_rules") }}</span>
+        </div>
+        <div class="v">{{ ruleTotal }}</div>
+        <div class="f">{{ t("flow.detail.stat_rules_foot") }}</div>
+      </div>
+
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="ok">
+            <AppIcon role="metrics" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.detail.stat_hits") }}</span>
+        </div>
+        <div class="v" :class="{ 'is-text': !hitsAvailable }">
+          {{ hitsAvailable ? (hits?.total ?? 0) : "—" }}
+        </div>
+        <div class="f">{{ t("flow.detail.stat_hits_foot") }}</div>
+      </div>
+
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="prim">
+            <AppIcon role="exit" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.detail.stat_targets") }}</span>
+        </div>
+        <div class="v">{{ flow?.flow_targets.length ?? 0 }}</div>
+        <div class="f">
+          {{ targetSummary(flow ?? ({ flow_targets: [] } as any)) }}
+        </div>
+      </div>
+
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico">
+            <AppIcon role="clock" :size="16" />
+          </span>
+          <span class="k">{{ t("flow.detail.stat_updated") }}</span>
+        </div>
+        <div class="v is-text">{{ clock(flow?.update_at ?? 0) }}</div>
+        <div class="f">
+          {{
+            isDefault
+              ? t("flow.detail.stat_updated_foot_default")
+              : t("flow.detail.stat_updated_foot")
+          }}
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-detail__body">
+      <n-card
+        class="pg-card hit-map"
+        size="small"
+        :title="t('flow.detail.hits_title')"
+      >
+        <template #header-extra>
+          <span class="hit-map__sub">{{ t("flow.detail.hits_sub") }}</span>
+        </template>
+        <div class="hit-map__body">
           <div class="hit-map__note">{{ t("flow.detail.hits_note") }}</div>
           <div v-if="hitsAvailable" class="hit-bars">
             <div v-for="bar in hitBars" :key="bar.kind" class="hit-bar">
@@ -489,109 +466,132 @@ function openEdit() {
               {{ t("flow.detail.hits_unavailable_desc") }}
             </div>
           </div>
-        </n-card>
+        </div>
+      </n-card>
 
-        <n-card
-          class="pg-card rule-list"
-          size="small"
-          :title="t('flow.detail.rules_title')"
-        >
-          <template #header-extra>
-            <span class="rule-list__sub">
-              {{
-                isDefault
-                  ? t("flow.detail.rules_sub_default", { count: ruleTotal })
-                  : t("flow.detail.rules_sub", { count: ruleTotal })
-              }}
-            </span>
-          </template>
+      <n-card
+        class="pg-card rule-list"
+        size="small"
+        :title="t('flow.detail.rules_title')"
+      >
+        <template #header-extra>
+          <span class="rule-list__sub">
+            {{
+              isDefault
+                ? t("flow.detail.rules_sub_default", { count: ruleTotal })
+                : t("flow.detail.rules_sub", { count: ruleTotal })
+            }}
+          </span>
+        </template>
 
-          <table v-if="ruleRows.length" class="rule-table">
-            <thead>
-              <tr>
-                <th class="rule-table__idx">#</th>
-                <th class="rule-table__kind">
-                  {{ t("flow.detail.col_kind") }}
-                </th>
-                <th class="rule-table__match">
-                  {{ t("flow.detail.col_match") }}
-                </th>
-                <th class="rule-table__action">
-                  {{ t("flow.detail.col_action") }}
-                </th>
-                <th class="rule-table__hit">{{ t("flow.detail.col_hit") }}</th>
-                <th class="rule-table__edit">
-                  {{ t("flow.detail.col_edit") }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(row, index) in ruleRows"
-                :key="row.key"
-                :class="`rule-row rule-row--${row.source}`"
+        <table v-if="ruleRows.length" class="rule-table">
+          <thead>
+            <tr>
+              <th class="rule-table__idx">#</th>
+              <th class="rule-table__kind">
+                {{ t("flow.detail.col_kind") }}
+              </th>
+              <th class="rule-table__match">
+                {{ t("flow.detail.col_match") }}
+              </th>
+              <th class="rule-table__action">
+                {{ t("flow.detail.col_action") }}
+              </th>
+              <th class="rule-table__hit">{{ t("flow.detail.col_hit") }}</th>
+              <th class="rule-table__edit">
+                {{ t("flow.detail.col_edit") }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in ruleRows"
+              :key="row.key"
+              :class="`rule-row rule-row--${row.source}`"
+            >
+              <td class="rule-table__idx">#</td>
+              <td :data-label="t('flow.detail.col_kind')">
+                <span class="rule-kind">{{ row.kind }}</span>
+              </td>
+              <td
+                class="rule-table__match"
+                :data-label="t('flow.detail.col_match')"
               >
-                <td class="rule-table__idx">{{ index + 1 }}</td>
-                <td>
-                  <span class="rule-kind">{{ row.kind }}</span>
-                </td>
-                <td class="rule-table__match">
-                  <span class="rule-match">{{ row.match }}</span>
-                </td>
-                <td class="rule-table__action">{{ row.action }}</td>
-                <td class="rule-table__hit">{{ rowHits(row) }}</td>
-                <td class="rule-table__edit">
-                  <n-button
-                    v-if="row.editable"
-                    text
-                    size="tiny"
-                    type="primary"
-                    @click="
-                      row.source === 'dns'
-                        ? (showDns = true)
-                        : row.source === 'ip'
-                          ? (showIp = true)
-                          : openEdit()
-                    "
-                  >
-                    {{ t("flow.detail.edit") }}
-                  </n-button>
-                  <span v-else class="rule-readonly">
-                    {{ t("flow.detail.readonly") }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                <span class="rule-match">{{ row.match }}</span>
+              </td>
+              <td
+                class="rule-table__action"
+                :data-label="t('flow.detail.col_action')"
+              >
+                {{ row.action }}
+              </td>
+              <td
+                class="rule-table__hit"
+                :data-label="t('flow.detail.col_hit')"
+              >
+                {{ rowHits(row) }}
+              </td>
+              <td
+                class="rule-table__edit"
+                :data-label="t('flow.detail.col_edit')"
+              >
+                <n-button
+                  v-if="row.editable"
+                  text
+                  size="tiny"
+                  type="primary"
+                  @click="
+                    row.source === 'dns'
+                      ? (showDns = true)
+                      : row.source === 'ip'
+                        ? (showIp = true)
+                        : openEdit()
+                  "
+                >
+                  {{ t("flow.detail.edit") }}
+                </n-button>
+                <span v-else class="rule-readonly">
+                  {{ t("flow.detail.readonly") }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-          <div v-else class="rule-empty">
-            {{ t("flow.detail.no_rules") }}
-          </div>
-        </n-card>
-      </div>
-
-      <div class="flow-detail__note">
-        {{
-          isDefault
-            ? t("flow.detail.coverage_note_default")
-            : t("flow.detail.coverage_note")
-        }}
-      </div>
-
-      <FlowEditModal
-        v-model:show="showEdit"
-        :rule_id="String(flowId)"
-        @refresh="refresh"
-      />
-      <DnsRuleDrawer v-model:show="showDns" :flow_id="flowId" />
-      <WanIpRuleDrawer v-model:show="showIp" :flow_id="flowId" />
+        <div v-else class="rule-empty">
+          {{ t("flow.detail.no_rules") }}
+        </div>
+      </n-card>
     </div>
-  </n-layout>
+
+    <div class="flow-detail__note">
+      {{
+        isDefault
+          ? t("flow.detail.coverage_note_default")
+          : t("flow.detail.coverage_note")
+      }}
+    </div>
+
+    <FlowEditModal
+      v-model:show="showEdit"
+      :rule_id="String(flowId)"
+      @refresh="refresh"
+    />
+    <DnsRuleDrawer v-model:show="showDns" :flow_id="flowId" />
+    <WanIpRuleDrawer v-model:show="showIp" :flow_id="flowId" />
+  </div>
 </template>
 
 <style scoped>
 .flow-detail {
   min-height: 100%;
+}
+.flow-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 .flow-detail__head-text {
   min-width: 0;
@@ -614,14 +614,6 @@ function openEdit() {
   color: var(--hig-text3);
   font-family: "Fira Code", monospace;
 }
-.flow-fresh {
-  flex: none;
-  margin-left: auto;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--hig-text3);
-  white-space: nowrap;
-}
 .flow-detail__body {
   display: flex;
   flex-direction: column;
@@ -632,6 +624,9 @@ function openEdit() {
 .rule-list__sub {
   font-size: 12px;
   color: var(--hig-text3);
+}
+.hit-map__body {
+  padding: 0 16px 16px;
 }
 .hit-map__note {
   margin-bottom: 12px;
@@ -706,12 +701,12 @@ function openEdit() {
   text-align: left;
   font-weight: 500;
   color: var(--hig-text3);
-  padding: 0 10px 10px;
+  padding: 0 16px 10px;
   border-bottom: 1px solid var(--hig-separator);
   white-space: nowrap;
 }
 .rule-table td {
-  padding: 11px 10px;
+  padding: 11px 16px;
   color: var(--hig-text);
   border-bottom: 1px solid var(--hig-separator);
   vertical-align: middle;
@@ -779,6 +774,65 @@ function openEdit() {
   }
   .rule-table__kind {
     width: 76px;
+  }
+}
+@media (max-width: 640px) {
+  .flow-titlebar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .flow-detail .pg-title {
+    gap: 8px;
+    font-size: 22px;
+  }
+  .rule-table thead {
+    display: none;
+  }
+  .rule-table,
+  .rule-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .rule-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--hig-separator);
+  }
+  .rule-table tbody tr:last-child {
+    border-bottom: none;
+  }
+  .rule-table td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .rule-table__idx {
+    display: none !important;
+  }
+  .rule-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--hig-text3);
+  }
+  .rule-table__match,
+  .rule-table__action {
+    grid-column: 1 / -1;
+  }
+  .rule-table__action {
+    line-height: 19px;
+    word-break: break-word;
+  }
+  .rule-table__hit,
+  .rule-table__edit {
+    text-align: left;
   }
 }
 </style>

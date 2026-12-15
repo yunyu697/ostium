@@ -4,7 +4,7 @@ use landscape_common::sys_config::{
     ChangePasswordRequest, ConfigUpdateError, UpdateConnectMetricConfigRequest,
     UpdateDnsCacheConfigRequest, UpdateDnsMetricConfigRequest, UpdateDohConfigRequest,
     UpdateGatewayConfigRequest, UpdateLanHostnameConfigRequest, UpdateSelfMonitorConfigRequest,
-    UpdateTimeConfigRequest, UpdateUiConfigRequest,
+    UpdateTimeConfigRequest, UpdateUiConfigRequest, UpdateWebConfigRequest,
 };
 use landscape_core::time::SyncTimeService;
 
@@ -19,6 +19,7 @@ pub(crate) enum SystemConfigChange {
     DnsMetric(UpdateDnsMetricConfigRequest),
     SelfMonitor(UpdateSelfMonitorConfigRequest),
     Gateway(UpdateGatewayConfigRequest),
+    WebAccess(UpdateWebConfigRequest),
     Ui(UpdateUiConfigRequest),
     Password(ChangePasswordRequest),
 }
@@ -44,6 +45,10 @@ impl FromRef<SystemConfigEditor> for LandscapeConfigService {
 impl SystemConfigEditor {
     pub(crate) fn new(config: LandscapeConfigService, time: SyncTimeService) -> Self {
         Self { config, time }
+    }
+
+    pub(crate) fn web_https_port(&self) -> u16 {
+        self.config.get_web_runtime_config().https_port
     }
 
     pub(crate) async fn apply(&self, change: SystemConfigChange) -> Result<(), ConfigUpdateError> {
@@ -76,6 +81,9 @@ impl SystemConfigEditor {
             }
             Gateway(req) => {
                 self.config.update_gateway_config(req.new_gateway, req.expected_hash).await
+            }
+            WebAccess(req) => {
+                self.config.update_web_config(req.port, req.https_port, req.expected_hash).await
             }
             Ui(req) => Ok(self.config.update_ui_config(req.new_ui, req.expected_hash).await?),
             Password(req) => self.config.change_password(req).await,

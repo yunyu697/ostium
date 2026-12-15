@@ -88,7 +88,7 @@ function confirmInterval() {
   >
     <template #icon>
       <AppIcon
-        :role="fetchIntervalStore.enable_interval ? 'refresh' : 'pause'"
+        :role="fetchIntervalStore.enable_interval ? 'clock' : 'pause'"
         :size="18"
       />
     </template>
@@ -118,9 +118,11 @@ function confirmInterval() {
         <template #icon>
           <AppIcon
             :role="
-              fetchIntervalStore.enable_interval || has_error
+              has_error
                 ? 'refresh'
-                : 'pause'
+                : fetchIntervalStore.enable_interval
+                  ? 'clock'
+                  : 'pause'
             "
             :size="18"
             :class="{

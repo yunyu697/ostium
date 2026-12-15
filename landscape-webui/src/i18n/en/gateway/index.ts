@@ -5,7 +5,7 @@ export default {
     "Panel, reverse proxy and DNS inbound, each shown by its real listener state.",
   section_rules: "Rules",
   section_rules_hint: "Forward requests to upstreams by host or SNI.",
-  service_panel: "landscape Panel",
+  service_panel: "Ostium Panel",
   service_gateway: "Reverse Proxy",
   service_dns: "DNS Inbound",
   service_panel_sub: "Available in this session",

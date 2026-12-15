@@ -95,6 +95,8 @@ pub enum LandscapeApiError {
     ManagementAccessConflict(String),
     #[error("management access enforcement failed: {0}")]
     ManagementAccessApply(String),
+    #[error("panel access ports invalid: {0}")]
+    WebAccessValidation(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -136,6 +138,7 @@ impl LandscapeApiError {
             Self::ManagementAccessValidation(_) => "management_access.invalid",
             Self::ManagementAccessConflict(_) => "management_access.would_lock_out",
             Self::ManagementAccessApply(_) => "management_access.apply_failed",
+            Self::WebAccessValidation(_) => "web_access.invalid",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -173,6 +176,7 @@ impl LandscapeApiError {
             Self::ManagementAccessValidation(_) => StatusCode::BAD_REQUEST,
             Self::ManagementAccessConflict(_) => StatusCode::CONFLICT,
             Self::ManagementAccessApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::WebAccessValidation(_) => StatusCode::BAD_REQUEST,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -212,6 +216,7 @@ impl LandscapeApiError {
             Self::ManagementAccessValidation(_)
             | Self::ManagementAccessConflict(_)
             | Self::ManagementAccessApply(_) => serde_json::json!({}),
+            Self::WebAccessValidation(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -255,6 +260,7 @@ impl LandscapeApiError {
             Self::ManagementAccessValidation(message)
             | Self::ManagementAccessConflict(message)
             | Self::ManagementAccessApply(message) => message.clone(),
+            Self::WebAccessValidation(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

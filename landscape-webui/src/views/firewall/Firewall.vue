@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { Renew } from "@vicons/carbon";
 import type { FirewallBlacklistSource } from "@landscape-router/types/api/schemas";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -14,6 +13,7 @@ import {
   type FirewallBlacklistStat,
 } from "@/api/firewall_blacklist";
 import FirewallBlacklistEditModal from "@/components/firewall/FirewallBlacklistEditModal.vue";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useWanLinkStore } from "@/stores/wan_link";
@@ -26,7 +26,6 @@ const wanStore = useWanLinkStore();
 
 const loading = ref(false);
 const error = ref("");
-const updatedAt = ref(0);
 
 const configs = ref<FirewallBlacklistRule[]>([]);
 const stats = ref<Record<string, FirewallBlacklistStat>>({});
@@ -172,12 +171,6 @@ const wanFoot = computed(() => {
     .join(" · ");
 });
 
-const updatedText = computed(() =>
-  updatedAt.value
-    ? new Date(updatedAt.value).toLocaleTimeString([], { hour12: false })
-    : "",
-);
-
 function isExpired(rule: FirewallBlacklistRule): boolean {
   return typeof rule.expires_at === "number"
     ? rule.expires_at * 1000 <= Date.now()
@@ -299,7 +292,6 @@ async function read_configs() {
     ]);
     configs.value = list;
     stats.value = Object.fromEntries(hitList.map((item) => [item.id, item]));
-    updatedAt.value = Date.now();
   } catch (e) {
     configs.value = [];
     error.value = e instanceof Error ? e.message : String(e);
@@ -327,19 +319,11 @@ onUnmounted(() => {
       </div>
       <span class="pg-sp" />
       <div class="pg-actions">
-        <span v-if="updatedText" class="pg-updated">{{
-          t("routing_forward.updated", { time: updatedText })
-        }}</span>
-        <n-button :loading="loading" @click="read_configs">
-          <template #icon>
-            <n-icon><Renew /></n-icon>
-          </template>
-          {{ t("common.refresh") }}
-        </n-button>
         <n-button type="primary" @click="openCreate">
           {{ t("common.create") }}
         </n-button>
       </div>
+      <PageFresh @refresh="read_configs" />
     </div>
 
     <n-alert v-if="error" type="error" :title="t('common.load_error')">
@@ -420,9 +404,6 @@ onUnmounted(() => {
           <template #header>
             <div class="fw-card-title">
               <strong>{{ t("firewall.fw_iface_section") }}</strong>
-              <span class="fw-card-hint">{{
-                t("firewall.fw_iface_note")
-              }}</span>
             </div>
           </template>
 
@@ -486,8 +467,6 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-
-          <div class="fw-caption">{{ t("firewall.fw_iface_caption") }}</div>
         </n-card>
 
         <n-card class="m3-detail-card fw-card">
@@ -628,8 +607,6 @@ onUnmounted(() => {
               </template>
             </n-empty>
           </div>
-
-          <div class="fw-caption">{{ t("firewall.fw_note") }}</div>
         </n-card>
       </n-flex>
     </n-spin>

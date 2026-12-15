@@ -16,7 +16,7 @@ import { orderApps } from "@/lib/apps/order";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
 import AppMark from "@/components/apps/AppMark.vue";
-import { catSummary, catProbe } from "@/data/catalog-i18n";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import { APP_ROUTE } from "@/router/navigation";
 
 const { t } = useI18n();
@@ -206,44 +206,28 @@ onMounted(reload);
 </script>
 
 <template>
-  <n-flex vertical class="apps-page">
-    <div class="apps-hero">
-      <div class="apps-intro">
-        <h1>{{ t("apps.page_title") }}</h1>
-        <p>{{ t("apps.page_subtitle") }}</p>
+  <n-flex vertical class="pg-page apps-page">
+    <div class="pg-head">
+      <div>
+        <h1 class="pg-title">{{ t("apps.page_title") }}</h1>
+        <div class="pg-lede">{{ t("apps.page_subtitle") }}</div>
       </div>
-      <div class="apps-summary">
-        <div class="apps-metric">
-          <span>{{ t("apps.enabled_count") }}</span>
-          <strong>{{ apps.filter((a) => a.enabled).length }}</strong>
-        </div>
-        <div class="apps-metric">
-          <span>{{ t("apps.running") }}</span>
-          <strong>{{ apps.filter((a) => a.running).length }}</strong>
-        </div>
-        <div class="apps-metric">
-          <span>{{ t("apps.default_policy") }}</span>
-          <strong>{{ t("apps.all_disabled") }}</strong>
-        </div>
-      </div>
+      <PageFresh @refresh="reload" />
     </div>
 
-    <n-grid x-gap="12" y-gap="12" cols="1 1100:2">
+    <n-grid x-gap="16" y-gap="16" cols="1 1100:2">
       <n-grid-item v-for="app in ordered" :key="app.kind" style="display: flex">
         <div class="app-card">
           <div class="app-head">
             <span class="app-avatar"><AppMark :kind="app.kind" /></span>
             <div class="app-title">
               <strong>{{ app.name }}</strong>
-              <span>{{ t("apps.title") }}</span>
             </div>
             <span class="app-spacer" />
             <span class="app-state-chip" :class="phaseClass(phaseOf(app))">
               {{ phaseLabel(phaseOf(app)) }}
             </span>
           </div>
-
-          <p class="app-description">{{ catSummary(app.kind, app.summary) }}</p>
 
           <div class="app-meta">
             <span>{{ t("apps.version") }}</span>
@@ -252,12 +236,6 @@ onMounted(reload);
                 app.version ? shortVersion(app.version) : t("apps.default_off")
               }}
             </b>
-          </div>
-
-          <div class="app-tags" v-if="app.probes?.length">
-            <span v-for="p in app.probes" :key="p.key" class="app-chip">{{
-              catProbe(app.kind, p.key, p.label)
-            }}</span>
           </div>
 
           <div class="app-foot">
@@ -459,52 +437,6 @@ onMounted(reload);
 <style scoped>
 .apps-page {
   flex: 1;
-  padding: 20px;
-  gap: 16px;
-}
-.apps-hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.apps-intro h1 {
-  margin: 0;
-  font-size: 24px;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.2px;
-  color: var(--m3-on-surface);
-}
-.apps-intro p {
-  margin: 6px 0 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--m3-on-surface-variant);
-}
-.apps-summary {
-  display: flex;
-  gap: 28px;
-  align-items: flex-start;
-}
-.apps-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  text-align: right;
-}
-.apps-metric span {
-  color: var(--m3-on-surface-variant);
-  font-size: 11.5px;
-  line-height: 1.3;
-}
-.apps-metric strong {
-  color: var(--m3-on-surface);
-  font-size: 15px;
-  line-height: 1.4;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .app-card {
   display: flex;
@@ -716,16 +648,8 @@ onMounted(reload);
   word-break: break-all;
 }
 @media (max-width: 700px) {
-  .apps-page {
+  .app-card {
     padding: 16px;
-  }
-  .apps-summary {
-    width: 100%;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .apps-metric {
-    text-align: left;
   }
 }
 </style>

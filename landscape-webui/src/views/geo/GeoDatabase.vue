@@ -210,7 +210,7 @@ const stats = computed(() => ({
       </n-input-group>
     </form>
 
-    <div class="panes">
+    <div class="panes" :class="{ 'has-rows': rows.length }">
       <n-card class="geo-pane" :aria-label="t(`geo.geo_${kind}.entries`)">
         <template #header>
           <span>
@@ -336,11 +336,14 @@ const stats = computed(() => ({
   min-width: 0;
 }
 .panes {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 16px;
+}
+.panes.has-rows {
+  flex: 1;
 }
 .geo-pane {
   display: flex;

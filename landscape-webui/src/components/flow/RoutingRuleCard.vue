@@ -211,7 +211,7 @@ const statusLabel = computed(() =>
 .rule-actions {
   display: flex;
   flex: none;
-  gap: 6px;
+  gap: 12px;
 }
 .rule-heading + .matches {
   border-top: 0;

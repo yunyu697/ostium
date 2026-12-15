@@ -3,7 +3,11 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-14 19:40（规则页去掉外层白卡，灰色分组底板直接落在页面底色上；220 已热替换）
+最后更新：2026-12-15 13:41（220 重启验收：面板 80/443 上线，网关默认 8080/8443，冲突 400 且不写盘）
+
+历史 2026-12-15 13:41（重启后实机验收）：220 服务 `active`，新 PID `78462`，监听 `*:80` / `*:443`；`http://127.0.0.1/ui/index.html` 返回 `308` 跳 `https://127.0.0.1/ui/index.html`，`/api/version` 报 `version=26.0.0`、`web_index_sha256=c81133ca…`。网关状态接口实测 `http_port=8080`、`https_port=8443`、`status=stop`；用 `POST /api/v1/system/config/edit/gateway` 故意提交 `http_port=443` + `enable=true`，返回 HTTP 400 `gateway.config.panel_port_conflict`、`args.port=443`，随后 `GET edit/gateway` 仍是空配置、hash 未变，证明拒绝发生在落盘前。Tailscale `GET profile` 返回 `panel_access=true`，220 本机经 `100.64.18.19` 请求 `/ui/index.html` 得 200；管理白名单当前 `enabled=false`，`ostium_mgmt` 表不存在，nft 放行规则未实开，只有单测覆盖。截图：网关页 1440 显示 HTTP 8080 / HTTPS 8443；Tailscale 设置 1440 / 760 开关默认开启。未验：从另一台 tailnet 设备（MS-7B54 / ThinkBook）实际打开 443；7B18 到 10.0.0.220 的 80/443 被上游 10.0.0.1 的转发策略挡住（只有 22 可达），不作为面板失败证据。
+
+历史 2026-12-15 12:40（本轮三件事）：① 网关默认端口从 80/443 改为 `8080/8443`，前后端默认与兜底同步；② 网关 `enable` 时对面板运行态 + 文件态共 4 个端口做冲突校验，命中返回 `gateway.config.panel_port_conflict`（HTTP 400，不写文件不更新 runtime），单测覆盖 8080/8443 两端口；③ Tailscale 设置新增「通过 Tailscale 访问 Ostium」，`panel_access` 旧档案缺字段仍按 true，管理白名单启用时在 nft 中放行 `tailscale0` 到面板 HTTPS 端口，保存/启用后即时刷新。验证：gateway 2、config_service 19、tailscale 7、management_access 5 条单测通过；`cargo check`、`npm run build` 通过；220 新二进制已替换（`2e25d57c…`）但未重启，仍跑旧 PID 53459（6300/6443）；静态页热替换通过，`index.html` `c81133ca…`、引用缺失 0 / 孤儿 0，`started_at` 未变；截图确认 1440 / 760 开关默认开启。修 `web_hotswap.sh` 三处真问题：`served/assets` 少传静态目录、`refs()` 多文件 `grep` 带文件名前缀、旧 bundle 未清。
 
 历史 2026-12-14 19:40（规则页去壳：`AppDetail` 规则分区由 `n-card` 改为普通容器，不再多一层边与 24px 内距；1440 行高与 390 无溢出保持）
 

@@ -54,7 +54,7 @@ async function clear_route_cache() {
         </n-icon>
       </template>
       <template #extra>
-        <n-flex>
+        <n-flex class="default-actions">
           <n-button type="primary" @click="router.push('/flow/0')" size="small">
             {{ t("flow.default_card.detail") }}
           </n-button>
@@ -83,5 +83,14 @@ async function clear_route_cache() {
 }
 :deep(.n-card-header__extra) {
   margin-left: auto;
+}
+.default-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.default-actions :deep(.n-button) {
+  width: 100%;
 }
 </style>

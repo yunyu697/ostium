@@ -553,10 +553,6 @@ onMounted(async () => {
           {{ t("netset.empty") }}
         </div>
       </div>
-      <div class="netset-list__foot">
-        <i class="dot gray" />
-        {{ t("netset.app_row_hint") }}
-      </div>
     </section>
 
     <section v-if="selected" class="pg-card netset-detail">
@@ -1222,6 +1218,7 @@ onMounted(async () => {
 .netset-card__foot {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
   padding-top: 6px;
   border-top: 1px solid var(--hig-separator);
 }
@@ -1237,6 +1234,49 @@ onMounted(async () => {
   }
   .netset-cards {
     display: block;
+  }
+  .netset-cgroup {
+    gap: 0;
+    margin-bottom: 8px;
+  }
+  .netset-cgroup-head {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--hig-field);
+  }
+  .netset-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "top top"
+      "meta foot";
+    gap: 4px 10px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--hig-separator);
+    border-radius: 0;
+    background: transparent;
+  }
+  .netset-card__top {
+    grid-area: top;
+  }
+  .netset-card__meta {
+    grid-area: meta;
+    align-self: center;
+  }
+  .netset-card .sub {
+    display: none;
+  }
+  .netset-card.approw,
+  .netset-card.sel,
+  .netset-card:hover {
+    background: transparent;
+  }
+  .netset-card__foot {
+    grid-area: foot;
+    align-self: center;
+    padding-top: 0;
+    border-top: 0;
   }
   .netset-list__head {
     flex-wrap: wrap;

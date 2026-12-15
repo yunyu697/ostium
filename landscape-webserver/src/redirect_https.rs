@@ -32,7 +32,11 @@ pub async fn redirect_http_to_https(web_config: WebRuntimeConfig) {
             None => authority.as_str(),
         };
 
-        parts.authority = Some(format!("{bare_host}:{https_port}").parse()?);
+        parts.authority = Some(if https_port == 443 {
+            bare_host.to_string().parse()?
+        } else {
+            format!("{bare_host}:{https_port}").parse()?
+        });
 
         Ok(Uri::from_parts(parts)?)
     }

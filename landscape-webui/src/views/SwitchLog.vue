@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { list_apps, type AppSummary } from "@/api/apps";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import {
   get_app_wirings,
   get_failover_events,
@@ -260,16 +261,9 @@ const detailJson = computed(() =>
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("switch_log.title") }}</h1>
-        <div class="pg-sub">{{ t("switch_log.subtitle") }}</div>
+        <div class="pg-lede">{{ t("switch_log.subtitle") }}</div>
       </div>
-      <div class="pg-head-actions">
-        <span v-if="updatedText" class="pg-updated">
-          {{ t("wiring.updated", { time: updatedText }) }}
-        </span>
-        <n-button size="small" :loading="loading" @click="load()">
-          {{ t("switch_log.refresh") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="load" />
     </div>
 
     <n-alert v-if="error" type="error" :bordered="false">
@@ -374,7 +368,6 @@ const detailJson = computed(() =>
         <template #header>
           <div class="sl-card-title">
             <strong>{{ t("switch_log.card_title") }}</strong>
-            <span class="sl-card-hint">{{ t("switch_log.card_hint") }}</span>
           </div>
         </template>
 

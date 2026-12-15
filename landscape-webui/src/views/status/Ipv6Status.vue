@@ -15,6 +15,7 @@ import { get_all_ipv6pd_prefix_status } from "@/api/services/ipv6pd";
 import { get_runtime_ip_addresses } from "@/api/services/ip_config";
 import { get_route_status } from "@/api/route/status";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
+import PageFresh from "@/components/layout/PageFresh.vue";
 import { link_label } from "@/lib/wan/wan_link";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useWanLinkStore } from "@/stores/wan_link";
@@ -375,17 +376,7 @@ onUnmounted(() => {
         <div class="pg-lede">{{ t("ipv6_status.lede") }}</div>
       </div>
       <span class="pg-sp" />
-      <div class="pg-actions">
-        <span v-if="updatedText" class="pg-updated">{{
-          t("routing_forward.updated", { time: updatedText })
-        }}</span>
-        <n-button :loading="loading" @click="refresh">
-          <template #icon>
-            <n-icon><Renew /></n-icon>
-          </template>
-          {{ t("common.refresh") }}
-        </n-button>
-      </div>
+      <PageFresh @refresh="refresh" />
     </div>
 
     <n-alert v-if="error" type="error" :title="t('ipv6_status.error')">
@@ -472,9 +463,6 @@ onUnmounted(() => {
           <template #header>
             <div class="v6-card-title">
               <strong>{{ t("ipv6_status.card_ifaces") }}</strong>
-              <span class="v6-card-hint">{{
-                t("ipv6_status.card_ifaces_hint")
-              }}</span>
             </div>
           </template>
 
@@ -566,95 +554,89 @@ onUnmounted(() => {
             class="v6-empty"
             :description="t('ipv6_status.empty_ifaces')"
           />
-
-          <div class="v6-caption">
-            {{ t("ipv6_status.caption_ifaces") }}
-          </div>
         </n-card>
 
-        <n-card class="m3-detail-card v6-card">
-          <template #header>
-            <div class="v6-card-title">
-              <strong>{{ t("ipv6_status.card_prefix") }}</strong>
-              <span class="v6-card-hint">{{
-                t("ipv6_status.card_prefix_hint")
-              }}</span>
-            </div>
-          </template>
+        <div class="v6-cols">
+          <n-card class="m3-detail-card v6-card">
+            <template #header>
+              <div class="v6-card-title">
+                <strong>{{ t("ipv6_status.pd_title") }}</strong>
+              </div>
+            </template>
 
-          <div class="v6-prefix-grid">
-            <section class="v6-prefix-col">
-              <div class="v6-subhead">{{ t("ipv6_status.pd_title") }}</div>
-              <div v-if="prefixRows.length > 0" class="v6-pd-list">
-                <div v-for="row in prefixRows" :key="row.key" class="v6-pd-row">
-                  <div class="v6-pd-top">
-                    <span class="v6-mono v6-pd-label">{{ row.label }}</span>
-                    <n-tag
-                      size="small"
-                      :bordered="false"
-                      :type="pdValid(row.status) ? 'success' : 'default'"
-                    >
-                      {{
-                        pdValid(row.status)
-                          ? t("ipv6_status.pd_valid_tag")
-                          : t("ipv6_status.pd_expired_tag")
-                      }}
-                    </n-tag>
-                  </div>
-                  <div class="v6-mono v6-pd-prefix">
-                    {{ prefixText(row.status) }}
-                  </div>
-                  <div class="v6-pd-meta">
-                    {{ t("ipv6_status.pd_expected") }}
-                    /{{ row.status.expected_pd_len }}
-                    <n-tag
-                      :bordered="false"
-                      size="small"
-                      :type="
-                        row.status.meets_expected_pd_len ? 'success' : 'warning'
-                      "
-                    >
-                      {{
-                        row.status.meets_expected_pd_len
-                          ? t("ipv6_status.pd_len_ok")
-                          : t("ipv6_status.pd_len_short")
-                      }}
-                    </n-tag>
-                  </div>
-                  <div class="v6-pd-meta">
-                    {{ t("ipv6_status.pd_lifetime") }}
-                    <DurationTime
-                      :seconds="row.status.actual_prefix.valid_lifetime"
-                      mode="detailed"
-                    />
-                    · {{ t("ipv6_status.pd_preferred") }}
-                    <DurationTime
-                      :seconds="row.status.actual_prefix.preferred_lifetime"
-                      mode="detailed"
-                    />
-                  </div>
+            <div v-if="prefixRows.length > 0" class="v6-pd-list">
+              <div v-for="row in prefixRows" :key="row.key" class="v6-pd-row">
+                <div class="v6-pd-top">
+                  <span class="v6-mono v6-pd-label">{{ row.label }}</span>
+                  <n-tag
+                    size="small"
+                    :bordered="false"
+                    :type="pdValid(row.status) ? 'success' : 'default'"
+                  >
+                    {{
+                      pdValid(row.status)
+                        ? t("ipv6_status.pd_valid_tag")
+                        : t("ipv6_status.pd_expired_tag")
+                    }}
+                  </n-tag>
+                </div>
+                <div class="v6-mono v6-pd-prefix">
+                  {{ prefixText(row.status) }}
+                </div>
+                <div class="v6-pd-meta">
+                  {{ t("ipv6_status.pd_expected") }}
+                  /{{ row.status.expected_pd_len }}
+                  <n-tag
+                    :bordered="false"
+                    size="small"
+                    :type="
+                      row.status.meets_expected_pd_len ? 'success' : 'warning'
+                    "
+                  >
+                    {{
+                      row.status.meets_expected_pd_len
+                        ? t("ipv6_status.pd_len_ok")
+                        : t("ipv6_status.pd_len_short")
+                    }}
+                  </n-tag>
+                </div>
+                <div class="v6-pd-meta">
+                  {{ t("ipv6_status.pd_lifetime") }}
+                  <DurationTime
+                    :seconds="row.status.actual_prefix.valid_lifetime"
+                    mode="detailed"
+                  />
+                  · {{ t("ipv6_status.pd_preferred") }}
+                  <DurationTime
+                    :seconds="row.status.actual_prefix.preferred_lifetime"
+                    mode="detailed"
+                  />
                 </div>
               </div>
-              <n-empty
-                v-else
-                size="small"
-                class="v6-pd-empty"
-                :description="t('ipv6_status.pd_empty')"
-              />
-            </section>
+            </div>
+            <n-empty
+              v-else
+              size="small"
+              class="v6-pd-empty"
+              :description="t('ipv6_status.pd_empty')"
+            />
+          </n-card>
 
-            <section class="v6-prefix-col v6-lan-col">
-              <div class="v6-subhead">{{ t("ipv6_status.lan_title") }}</div>
-              <dl class="v6-kv">
-                <div v-for="item in lanKv" :key="item.k" class="v6-kv-row">
-                  <dt>{{ item.k }}</dt>
-                  <dd class="v6-mono">{{ item.v }}</dd>
-                </div>
-              </dl>
-              <div class="v6-note">{{ lanNote }}</div>
-            </section>
-          </div>
-        </n-card>
+          <n-card class="m3-detail-card v6-card">
+            <template #header>
+              <div class="v6-card-title">
+                <strong>{{ t("ipv6_status.lan_title") }}</strong>
+              </div>
+            </template>
+
+            <dl class="v6-kv">
+              <div v-for="item in lanKv" :key="item.k" class="v6-kv-row">
+                <dt>{{ item.k }}</dt>
+                <dd class="v6-mono">{{ item.v }}</dd>
+              </div>
+            </dl>
+          </n-card>
+        </div>
       </n-flex>
     </n-spin>
   </div>
@@ -805,6 +787,7 @@ onUnmounted(() => {
 .v6-ops {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 .v6-caption {
@@ -817,10 +800,11 @@ onUnmounted(() => {
   padding: 36px 0 8px;
 }
 
-.v6-prefix-grid {
+.v6-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
 }
 
 .v6-prefix-col {
@@ -917,16 +901,13 @@ onUnmounted(() => {
   line-height: 1.6;
 }
 
-@media (max-width: 1100px) {
-  .v6-prefix-grid {
+@media (max-width: 900px) {
+  .v6-cols {
     grid-template-columns: minmax(0, 1fr);
   }
-
   .v6-lan-col {
     border-left: 0;
     padding-left: 0;
-    border-top: 1px solid var(--n-border-color);
-    padding-top: 18px;
   }
 }
 
