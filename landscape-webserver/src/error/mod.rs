@@ -1,7 +1,7 @@
-use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use axum::Json;
 use landscape_common::api_response::LandscapeApiResp as CommonLandscapeApiResp;
 use landscape_common::cert::CertError;
 use landscape_common::config::InitConfigError;
@@ -15,8 +15,8 @@ use landscape_common::dns::redirect::DnsRedirectError;
 use landscape_common::dns::rule::DnsRuleError;
 use landscape_common::dns::upstream::DnsUpstreamError;
 use landscape_common::error::LdApiErrorInfo;
-use landscape_common::flow::FlowRuleError;
 use landscape_common::flow::ip_mark::DstIpRuleError;
+use landscape_common::flow::FlowRuleError;
 use landscape_common::lan_service::lan_dhcpv4::DhcpError;
 use landscape_common::lan_service::lan_ipv6::LanIPv6Error;
 use landscape_common::service::ServiceConfigError;
@@ -97,6 +97,8 @@ pub enum LandscapeApiError {
     ManagementAccessApply(String),
     #[error("panel access ports invalid: {0}")]
     WebAccessValidation(String),
+    #[error("port probe failed: {0}")]
+    PortProbe(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -139,6 +141,7 @@ impl LandscapeApiError {
             Self::ManagementAccessConflict(_) => "management_access.would_lock_out",
             Self::ManagementAccessApply(_) => "management_access.apply_failed",
             Self::WebAccessValidation(_) => "web_access.invalid",
+            Self::PortProbe(_) => "ports.probe_failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -177,6 +180,7 @@ impl LandscapeApiError {
             Self::ManagementAccessConflict(_) => StatusCode::CONFLICT,
             Self::ManagementAccessApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::WebAccessValidation(_) => StatusCode::BAD_REQUEST,
+            Self::PortProbe(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -216,7 +220,7 @@ impl LandscapeApiError {
             Self::ManagementAccessValidation(_)
             | Self::ManagementAccessConflict(_)
             | Self::ManagementAccessApply(_) => serde_json::json!({}),
-            Self::WebAccessValidation(_) => serde_json::json!({}),
+            Self::WebAccessValidation(_) | Self::PortProbe(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -260,7 +264,7 @@ impl LandscapeApiError {
             Self::ManagementAccessValidation(message)
             | Self::ManagementAccessConflict(message)
             | Self::ManagementAccessApply(message) => message.clone(),
-            Self::WebAccessValidation(message) => message.clone(),
+            Self::WebAccessValidation(message) | Self::PortProbe(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

@@ -1,6 +1,19 @@
 export default {
   page_title: "Apps",
   page_subtitle: "App exits you can connect, plus custom apps.",
+  ports_title: "Port ownership",
+  ports_subtitle: "Check who owns these ports before installing anything.",
+  ports_port: "Port",
+  ports_reserved: "Reserved for",
+  ports_state: "State",
+  ports_process: "Process / listener",
+  ports_free: "Free",
+  ports_used: "In use",
+  ports_conflict: "Conflict",
+  ports_expected: "Expected {name}",
+  ports_empty: "No ports to show",
+  ports_refresh: "Recheck",
+  ports_probe_failed: "Port probe failed. Check that iproute2 is installed.",
   title: "App",
   subtitle:
     "A single place for common network apps. They are off by default so they do not compete with routing, DNS, or port allocation.",
@@ -59,6 +72,8 @@ export default {
   sec_insight: "Overview",
   sec_overview: "Connection",
   sec_nodes: "Nodes",
+  sec_networks: "Networks",
+  sec_peers: "Peers",
   sec_settings: "Settings",
   sec_rules: "Rules",
   sec_config: "Configuration",
@@ -89,6 +104,22 @@ export default {
     conn_title: "Connection",
     net_title: "Network capabilities",
     account: "Account",
+    tailnet: "Tailnet",
+    tailnet_none: "Not signed in",
+    tailnet_switch_placeholder: "Select a tailnet",
+    tailnet_switch_help:
+      "Switching only changes the account; the capability switches are applied again after reconnect.",
+    tailnet_single_help:
+      "Only one tailnet is signed in. Add another by entering its auth key in Settings; once two are signed in, a switcher appears here.",
+    tailnet_switch_title: "Switch tailnet?",
+    tailnet_switch_warn:
+      "The current tailnet connection will drop and reconnect. If you are reaching Ostium through it, this page may briefly go offline.",
+    tailnet_switch_confirm: "Switch",
+    tailnet_switch_ok: "Tailnet switched",
+    tailnet_switch_needs_login: "Switched, but the target tailnet needs authorization",
+    tailnet_switch_failed: "Could not switch tailnet",
+    tailnet_switch_maybe_disconnected:
+      "The switch was started but the connection may have dropped; reload to confirm the target tailnet took effect.",
     unbound: "Not signed in",
     device: "Device name",
     device_ip: "Device IP",
@@ -131,6 +162,57 @@ export default {
     loading: "Reading Tailscale status…",
     refresh: "Refresh",
   },
+  zt: {
+    state_online: "Connected",
+    state_offline: "Not connected",
+    state_unreachable: "State unreadable",
+    state_not_installed: "Not installed",
+    state_unknown: "Unknown",
+    desc_online: "Reached a ZeroTier root; networks and peers are usable",
+    desc_offline:
+      "The daemon is running but has not reached a ZeroTier root yet",
+    desc_unreachable:
+      "Cannot read the local control plane; check the service or port",
+    desc_not_installed: "Install ZeroTier before starting it",
+    conn_title: "Connection",
+    nets_title: "Networks and permissions",
+    peers_title: "Peers",
+    node_id: "Node ID",
+    version: "Version",
+    port: "Control port",
+    online: "Online",
+    yes: "Yes",
+    no: "No",
+    tcp_fallback: "TCP fallback",
+    network_count: "{n} network(s) joined",
+    network_authorized: "{ok} / {total} authorized",
+    peer_count: "{n} peer(s) · {direct} direct",
+    networks_title: "Networks",
+    peer_table_title: "Peers",
+    networks_empty: "No networks joined yet; add a network ID in settings.",
+    peers_empty: "No peers discovered yet.",
+    loading: "Reading ZeroTier status…",
+    refresh: "Refresh",
+    col_network: "Network",
+    col_status: "Status",
+    col_assigned: "Assigned address",
+    col_device: "Interface",
+    col_mtu: "MTU",
+    col_dhcp: "DHCP",
+    col_peer: "Peer",
+    col_role: "Role",
+    col_latency: "Latency",
+    col_path: "Path",
+    col_direct: "Direct",
+    status_ok: "Authorized",
+    status_requesting: "Awaiting authorization",
+    status_denied: "Access denied",
+    status_not_found: "Network not found",
+    auth_hint:
+      "When the status is not Authorized, approve node {id} in ZeroTier Central first.",
+    direct: "Direct",
+    tunneled: "Relayed",
+  },
   stat_state: "State",
   stat_version: "Version",
   stat_listen: "Listen address",
@@ -143,6 +225,11 @@ export default {
   stat_autostart_off: "Start it manually",
   start: "Start",
   stop: "Stop",
+  check_update: "Check for updates",
+  update_latest: "You're on the latest version {version}",
+  update_available: "Update available: {latest} (installed {installed})",
+  update_unsupported: "This app does not support online update checks",
+  update_failed: "Update check failed",
   start_ok: "Started",
   stop_ok: "Stopped",
   log_empty: "No logs yet.",
@@ -224,6 +311,8 @@ export default {
     "Supports multiple inbound and outbound protocols plus transparent proxy, suited to be a lightweight core.",
   tailscale_desc:
     "WireGuard-based mesh networking for remote access and management of private devices.",
+  zerotier_desc:
+    "Virtual Layer 2 mesh networking that makes remote devices look like ports on the same switch.",
   kernel: {
     entry: "Kernel",
     title: "Kernel version",
@@ -324,6 +413,30 @@ export default {
     basic_title_proxy: "Connection",
     basic_title: "Connection",
     ts_title: "Connection & network",
+    zt_title: "Networks & port",
+    networks_label: "Network IDs",
+    networks_placeholder:
+      "One 16-digit hex network ID per line, e.g. 8056c2e21c000001",
+    networks_count:
+      "{n} valid network IDs; saving joins or leaves networks to match this list.",
+    networks_invalid: "Not 16-digit network IDs, ignored: {ids}",
+    port_label: "Control port",
+    port_note:
+      "zerotier-cli reads and writes state over this local port; the service will not start if it is taken. Defaults to 9994.",
+    allow_global: "Use public addresses",
+    allow_global_note:
+      "Lets the network hand out public addresses and routes (usually IPv6); turn it on only for targeted access inside one private network.",
+    allow_default: "Take over the default route",
+    allow_default_note:
+      "All traffic detours through ZeroTier — mind bandwidth and loop risks. Off by default.",
+    allow_dns: "Accept DNS from ZeroTier",
+    allow_dns_note:
+      "Rewrites the system resolver and conflicts with Ostium's DNS policy. Off by default.",
+    zt_impact:
+      "Saving joins or leaves networks immediately and writes all four permission switches.",
+    zt_panel_access: "Access Ostium over ZeroTier",
+    zt_panel_access_note:
+      "Lets devices on zt* interfaces open the panel HTTPS port even when the management whitelist is on. On by default.",
     basic_meta_proxy: "Only one field",
     basic_meta: "Leave empty to get a login link on first enable",
     src_subscription: "Subscription URL",
@@ -339,6 +452,8 @@ export default {
     auth_key: "Auth key",
     auth_key_placeholder:
       "tskey-auth-… (leave empty to get a login link on first enable)",
+    auth_key_note:
+      "To join another tailnet, enter that tailnet's auth key and sign in; once signed in you can switch between them on the app page. Keys stay local and are not copied into multiple profiles.",
     accept_routes: "Accept peer subnet routes",
     accept_routes_note:
       "Peer subnets enter this host's routing table and may conflict with your local network.",
@@ -431,7 +546,8 @@ export default {
     advertise_exit_node_note:
       "After advertising, approve it in the Tailscale admin console before other devices can select it.",
     accept_dns: "Let Tailscale manage DNS",
-    accept_dns_note: "It competes with Ostium DNS for port 53. Off by default.",
+    accept_dns_note:
+      "Rewrites the system resolver and conflicts with Ostium's DNS policy. Off by default.",
     ssh_login: "Allow SSH login over Tailscale",
     panel_access: "Access Ostium over Tailscale",
     panel_access_note:

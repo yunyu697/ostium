@@ -16,6 +16,7 @@ import { orderApps } from "@/lib/apps/order";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
 import AppMark from "@/components/apps/AppMark.vue";
+import PortOwnerCard from "@/components/apps/PortOwnerCard.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import { APP_ROUTE } from "@/router/navigation";
 
@@ -50,6 +51,17 @@ const fallback = computed<AppSummary[]>(() => [
   {
     kind: "tailscale",
     name: "Tailscale",
+    summary: t("apps.summary_mesh"),
+    configured: false,
+    ready: false,
+    enabled: false,
+    running: false,
+    minimal: [],
+    probes: [],
+  },
+  {
+    kind: "zerotier",
+    name: "ZeroTier",
     summary: t("apps.summary_mesh"),
     configured: false,
     ready: false,
@@ -306,6 +318,8 @@ onMounted(reload);
         </div>
       </n-grid-item>
     </n-grid>
+
+    <PortOwnerCard />
 
     <!-- 停用：说清「配置留着」，并把会一起置灰的引用摆出来 -->
     <n-modal

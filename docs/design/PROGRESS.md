@@ -3,7 +3,11 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-15 16:55（发布产物、CLI 与安装目录统一到 Ostium；v26.1.0 已重打并触发构建）
+最后更新：2026-12-16 04:05（Wave 0 端口 owner / 依赖冲突检查完成；220 API 与 1440/760 实机截图验收）
+
+历史 2026-12-16 04:05（Wave 0 端口 owner）：新增只读 `GET /api/v1/system/ports`，用 `ss -H -lntup` 读主机真实监听，返回端口、协议、地址、进程、PID、预留用途、期望进程与 `free/used/conflict`；默认检查 53、80/443、1883、8123、3000、8086、9993、41641，支持 `?ports=` 自定义。修两处实测问题：`comm` 15 字节把 `ostium-webserver` 截成 `ostium-webserve`，匹配按截断形态放行；同一进程同一地址重复监听按四元组去重。应用管理页新增「端口占用」卡（全宽数据表，表头 36 / 行 40 / 单元格 12），窄窗按内容收列不压缩字号。验证：端口解析 6 条单测通过；220 `ports` 返回 200，53/80/443 判 `used`（`ostium-webserve` 207885），41641 判 `used`（`tailscaled` 94155），其余空闲；1440 卡 1152×478，`pageOverflow=false`；760 卡 728 宽、9 行完整、无页面横向溢出。截图 `docs/design/audit-2026-12-16/apps-ports-{1440,760}.png`，线上 `https://aka.doubaocdn.com/s/ra7L22kCqv`、`https://aka.doubaocdn.com/s/hT7TUWlcPo`。构建 `ostium-webserver-x86_64` 64,358,112 B、sha256 `ade94b08…`；回滚点 `/root/.ostium/bak-deploy-faf222f7c-20261216-035735`（sha 462a5b87c）。Wave 0 剩余：通用服务外壳、Compose 最小闭环、应用数据备份。
+
+历史 2026-12-16 00:18（应用前置收口）：① ZeroTier 多网络在 220 实测：profile 写入 `ff0000ffff000000` + `8056c2e21c000001` 后 `sync.joined` 返回第二网络，状态接口 `network_count=2`；再写回单网络 `sync.left` 返回第二网络，状态恢复 `network_count=1`、`authorized_count=1`。第二个测试网络 `8056c2e21c000001` 回报 `REQUESTING_CONFIGURATION/NOT_FOUND`，只作为 join/leave 计数证据，不作为连通证据。② Tailscale 状态接口返回 `active_tailnet=1b83`、`tailnets` 1 项；`POST /api/v1/apps/tailscale/switch` 同账号 no-op 返回 `ok:true, detail:"Already on account \"1b83\""`；不存在的 id 返回 HTTP 400 与“先登录该 tailnet”提示。③ 详情页连接卡新增 Tailnet 区块；只有一个 tailnet 时显示 chip + 说明，多于一个才出选择器；`ts-grid > section` 改 `align-self:start`，右卡不再被拉高留空。④ 截图 `docs/design/audit-2026-12-15/tailnet-switch-1440.png`。⑤ 官方脚本构建 `ostium-webserver-x86_64` 64,289,888 B、sha256 `8370b3e1…`；`deploy_220.sh --skip-ci` 部署并重启，回滚点 `/root/.ostium/bak-deploy-faf222f7c-20261216-001452`（sha 6118c1bb3）；前端热替换 `index-BjKKJ-vO.js` / `index-B7aiEe7o.css`，引用缺失 0 / 孤儿 0。限制：220 的 Tailscale 账号只登录了一个 tailnet，跨 tailnet 真实切换未做，需第二个已登录账号或授权 Key。
 
 历史 2026-12-15 16:55（发布链路改名）：Debian 包改为 `ostium`（`dist/ostium_26.1.0_amd64.deb`），安装目录 `/usr/lib/ostium`、`/var/lib/ostium`，命令改为 `ostium-hostnet` / `ostium-migrate` / `ostium-upgrade-check`，apt 守卫 `99ostium-guard`；Release 资产改为 `ostium-webserver-<arch>` / `ostium-frontend-none-all`，GHCR 镜像 `ostium-edge`，构建脚本输出统一 `output/ostium-webserver-*`。README / UPGRADE 全量同步，上游 lkit 明确标注不可用于本仓库。提交 `c0f343c1`，pre-push 脚本门禁通过；本地用 WSL `dpkg-deb` 试打包验证包名、路径与软链；`v26.1.0` annotated tag 重打到 `c0f343c1` 并 force 推送。Build and Release run `49500915454` 全部构建 job 成功（10 个产物），`publish` 因 GITHUB_TOKEN 缺 `contents: write` 报 403；已在 `4fed67f3` 给 publish job 补权限（下次 tag 构建生效），并用 `gh release create` + 上传产物手工发布 `https://github.com/yunyu697/ostium/releases/tag/v26.1.0`（prerelease，22 个文件，含 `ostium_26.1.0_amd64.deb`、`SHASUM256sum.txt`）。Deb 包用 release 的 `ostium-webserver-x86_64` + `static.zip` 在 WSL `dpkg-deb` 真实打包，大小 17,264,708 B、sha256 `feeffea6…`；下载复核与本地一致。下载 `ostium-webserver-x86_64` 复核 sha256 `6dfae3c6…` 与本地一致。未处理：`@landscape-router/types` 内部 npm 类型包、crate 内部名、历史台账/变更日志中的旧记录。
 
@@ -149,7 +153,46 @@
 
 变更记录 2026-12-13 22:55：DDNS 完成实机首轮对稿并置 ✅，计数改 ✅ 19 · 🚧 1 · 待对稿 9。原页面是 DDNS job 列表，本轮按原型改为「记录 × IP family」行视角：每个任务的每条子记录按 A / AAAA 展开，当前值取 runtime `last_published_ips`，状态取 family runtime，错误原因放 tooltip；四统计按真实能力改为记录数 / 检查间隔 / 上次更新 / 失败，检查间隔取 `DDNS_SYNC_INTERVAL_SECS = 60`，不照抄原型「5 分钟」；保留同步 / 详情 / 编辑 / 删除。220 真实 DDNS 与 provider 均为空，实拍空态；由于后端创建会真实校验服务商 zone，未写入临时任务，行布局用 Playwright 路由拦截做渲染探针，不伪造服务端数据。
 
-## 2. 已完成（按轮次，只记结论）
+## 1.2 应用路线状态（唯一应用进度表）
+
+> 每次任务收尾先更新本表，再写 §2 流水；状态只用 `未开始 / 进行中 / 待验收 / 已完成 / 阻塞 / 不做`。
+>
+> Wave tag 规则：一个 Wave 的代码、测试、文档全部收口并提交后，打 annotated tag `wave-N`（`wave-0`…`wave-3`）；tag message 写清完成项、验收证据（220 路由/接口/截图）与当次二进制 sha256。工作区有未提交改动、或验收未过时不得打 tag；旧 tag 不移动、不覆盖。
+>
+> 当前基线：`v26.1.0`。前置收口不单独打 Wave tag，随 `wave-0` 之前的普通提交收口。
+
+| 段 | 项目 | 状态 | 验收 / 说明 |
+|---|---|---|---|
+| 前置 | ZeroTier 多网络（`networks: Vec<String>`） | 已完成 | 220 实测：加第二个网络后 `network_count=2`，再退回单网络后 `network_count=1`；`sync.joined`/`sync.left` 均返回目标网络 ID。第二网络只作计数证据，未取得授权配置 |
+| 前置 | Tailscale tailnet 切换 | 已完成 | 状态附 `switch --list`，`POST /tailscale/switch` 与详情页切换器已通；220 同账号 no-op 返回 `Already on account "1b83"`，错误 id 给 400 与登录提示。限制：账号只有一个 tailnet，跨 tailnet 实切未做 |
+| 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
+| Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 未开始 | 不做成 21 个独立闭集应用，先做一套外壳 |
+| Wave 0 | 端口 owner / 依赖冲突检查 | 已完成 | `GET /system/ports` 读 `ss`，默认 9 个端口 + 自定义列表；应用管理页「端口占用」卡；220 实测 53/80/443 与 41641 归属正确，1440/760 截图无溢出 |
+| Wave 0 | Compose 工作负载最小闭环 | 未开始 | 现 Docker 页只有宿主与容器，缺项目编排 |
+| Wave 0 | 应用数据备份 / 恢复 | 未开始 | 每应用配置目录、证书、DB 是否进包逐个确认 |
+| Wave 1 | SQM | 未开始 | 做进现有网络页，不单独开应用卡 |
+| Wave 1 | Wake-on-LAN | 未开始 | 做进设备管理，不单独开应用卡 |
+| Wave 1 | iperf3 + WAN 测速客户端 | 未开始 | iperf3 只测两端，需另补 ISP 测速 |
+| Wave 1 | WireGuard | 未开始 | 清单外补漏；Tailscale/ZeroTier 不能替代经典 hub-and-spoke |
+| Wave 1 | frp（只做 frpc） | 未开始 | 只做客户端，服务端不做 |
+| Wave 2 | AdGuard Home | 未开始 | 先与内置 DNS 做能力差对比，只能作为可选 DNS 引擎 |
+| Wave 2 | Mosquitto | 未开始 | 跟 IoT 线一起做，不单独铺 |
+| Wave 2 | 统一应用入口 / 认证 | 未开始 | 避免十几个应用各自端口与登录 |
+| Wave 2 | fail2ban / CrowdSec | 未开始 | 暴露端口的应用需要登录失败限流 |
+| Wave 3 | udpxy + igmpproxy | 未开始 | IPTV 组合，按场景开启 |
+| Wave 3 | netdata | 未开始 | 外链/可选，不内置成闭集应用 |
+| Wave 3 | Home Assistant / Zigbee2MQTT / ESPHome | 未开始 | 走 Compose 模板，不进 `AppId` 闭集 |
+| 不进闭集 | Pi-hole | 不做 | 与 AdGuard 二选一；保留容器模板路径 |
+| 不进闭集 | mosdns / unbound（作为应用） | 不做 | 与内置 DNS 能力重叠，避免抢 53 |
+| 不进闭集 | softflowd / ntopng | 不做 | 与内置 Flow/eBPF 重复 |
+| 不进闭集 | librespeed | 不做 | 与 iperf3 重复 |
+| 不进闭集 | rathole / nps | 不做 | 与 frp 重复，只保留 frp |
+| 不进闭集 | Avahi | 不做 | 仓库已有 mDNS 服务，会抢 5353 / `.local` |
+| 补漏 | 抓包（tcpdump / pcap 下载） | 未开始 | 平台能力，Wave 1 前补 |
+| 补漏 | UPnP IGD / NAT-PMP | 未开始 | 按需，默认关闭 |
+| 补漏 | UPS / NUT | 未开始 | 路由器可用性，按需 |
+
+
 
 | 日期 | 结论 | 证据指向 |
 |---|---|---|

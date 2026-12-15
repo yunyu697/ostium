@@ -30,6 +30,27 @@ export interface LandscapeUnitState {
   enabled: string;
 }
 
+/** `GET /system/ports`：安装服务前先看端口归属。 */
+export interface PortBind {
+  proto: string;
+  addr: string;
+  process: string | null;
+  pid: number | null;
+}
+
+export interface PortCheckItem {
+  port: number;
+  reserved: string | null;
+  expected: string | null;
+  state: "free" | "used" | "conflict";
+  binds: PortBind[];
+}
+
+export interface PortCheckResp {
+  checked: number[];
+  items: PortCheckItem[];
+}
+
 /** `/api/version` 是部署指纹，不在 OpenAPI 生成类型里，手工声明。
  *  `started_at` 是服务进程启动时间（秒），不是系统开机时间。 */
 export interface LandscapeVersionInfo {
@@ -69,6 +90,15 @@ export async function get_service_state(): Promise<LandscapeUnitState> {
 
 export async function get_capabilities(): Promise<Capability[]> {
   return await getCapabilities({ silent: true });
+}
+
+/** 端口占用只读；不传 ports 时后端检查 53/80/443/1883/8123/3000/8086/9993/41641。 */
+export async function get_port_owners(ports?: number[]): Promise<PortCheckResp> {
+  const res: any = await sysAxios.get("/ports", {
+    params: ports && ports.length ? { ports: ports.join(",") } : {},
+    silent: true,
+  } as never);
+  return res?.data ?? res ?? { checked: [], items: [] };
 }
 
 export async function interval_fetch_info(): Promise<LandscapeStatus> {

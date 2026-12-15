@@ -1,10 +1,10 @@
 use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
 use landscape::boot::prepare_init_config_import;
 use landscape::sys_service::config_service::LandscapeConfigService;
-use landscape_common::INIT_FILE_NAME;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::{InitConfig, InitConfigError};
 use landscape_common::database::error::DbError;
+use landscape_common::INIT_FILE_NAME;
 use serde::{Deserialize, Serialize};
 use std::{
     io::{ErrorKind, Write},
@@ -14,9 +14,9 @@ use tempfile::NamedTempFile;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::LandscapeApp;
 use crate::api::{LandscapeApiResp, UploadFileForm};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
+use crate::LandscapeApp;
 
 const UPLOAD_INIT_CONFIG_SIZE_LIMIT: usize = 16 * 1024 * 1024;
 
@@ -104,6 +104,7 @@ pub fn get_sys_config_paths() -> OpenApiRouter<LandscapeApp> {
         ))
         .routes(routes!(super::web_config::get_web_config, super::web_config::update_web_config))
         .routes(routes!(super::auth_config::update_auth_config))
+        .routes(routes!(super::ports::get_port_owners))
         .merge(super::management_access::get_management_access_paths())
 }
 
@@ -220,15 +221,15 @@ async fn import_init_config_content(
 #[cfg(test)]
 mod tests {
     use axum::{
-        Router,
         body::Body,
         extract::{Multipart, Request},
         routing::post,
+        Router,
     };
     use landscape_common::{
-        INIT_FILE_NAME, INIT_LOCK_FILE_NAME, LAND_CONFIG, VERSION,
         config::{InitConfig, InitConfigError},
         sys_service::gateway::ClientIpHeaderPolicy,
+        INIT_FILE_NAME, INIT_LOCK_FILE_NAME, LAND_CONFIG, VERSION,
     };
     use tower::ServiceExt;
 

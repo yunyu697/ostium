@@ -1,0 +1,29 @@
+{
+  "captured_at": "2026-12-16 04:05 Asia/Shanghai",
+  "target": "220 / 10.0.0.220 via https://100.64.18.19",
+  "api": "GET /api/v1/system/ports",
+  "checked": [53, 80, 443, 1883, 8123, 3000, 8086, 9993, 41641],
+  "items": [
+    {"port": 53, "reserved": "DNS 解析", "state": "used", "owner": "ostium-webserve", "pid": 207885, "binds": ["tcp *:53", "udp *:53"]},
+    {"port": 80, "reserved": "Ostium 面板", "state": "used", "owner": "ostium-webserve", "pid": 207885, "binds": ["tcp *:80"]},
+    {"port": 443, "reserved": "Ostium 面板", "state": "used", "owner": "ostium-webserve", "pid": 207885, "binds": ["tcp *:443"]},
+    {"port": 1883, "reserved": "MQTT", "state": "free", "owner": null, "pid": null, "binds": []},
+    {"port": 8123, "reserved": "Home Assistant", "state": "free", "owner": null, "pid": null, "binds": []},
+    {"port": 3000, "reserved": "Grafana", "state": "free", "owner": null, "pid": null, "binds": []},
+    {"port": 8086, "reserved": "InfluxDB", "state": "free", "owner": null, "pid": null, "binds": []},
+    {"port": 9993, "reserved": "ZeroTier 控制", "state": "free", "owner": null, "pid": null, "binds": []},
+    {"port": 41641, "reserved": "Tailscale", "state": "used", "owner": "tailscaled", "pid": 94155, "binds": ["udp 0.0.0.0:41641", "udp [::]:41641"]}
+  ],
+  "ui": {
+    "1440": {"card_width": 1152, "card_height": 478, "rows": 9, "page_overflow": false},
+    "760": {"card_width": 728, "rows": 9, "table_overflow": false, "page_overflow": false}
+  },
+  "evidence": [
+    "docs/design/audit-2026-12-16/apps-ports-1440.png",
+    "docs/design/audit-2026-12-16/apps-ports-760.png"
+  ],
+  "notes": [
+    "ss 的 comm 最多 15 字节，ostium-webserver 显示为 ostium-webserve；后端按截断形态匹配，避免把宿主自己误判为冲突。",
+    "9993 空闲只代表当前没有监听，ZeroTier 是否在线不由端口单独判断。"
+  ]
+}
