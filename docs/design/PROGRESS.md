@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-15 16:20（Landscape→Ostium 品牌与运行时迁移在 220 原地完成，旧服务已停用）
+最后更新：2026-12-15 16:55（发布产物、CLI 与安装目录统一到 Ostium；v26.1.0 已重打并触发构建）
+
+历史 2026-12-15 16:55（发布链路改名）：Debian 包改为 `ostium`（`dist/ostium_26.1.0_amd64.deb`），安装目录 `/usr/lib/ostium`、`/var/lib/ostium`，命令改为 `ostium-hostnet` / `ostium-migrate` / `ostium-upgrade-check`，apt 守卫 `99ostium-guard`；Release 资产改为 `ostium-webserver-<arch>` / `ostium-frontend-none-all`，GHCR 镜像 `ostium-edge`，构建脚本输出统一 `output/ostium-webserver-*`。README / UPGRADE 全量同步，上游 lkit 明确标注不可用于本仓库。提交 `c0f343c1`，pre-push 脚本门禁通过；本地用 WSL `dpkg-deb` 试打包验证包名、路径与软链；`v26.1.0` annotated tag 重打到 `c0f343c1` 并 force 推送，Build and Release run `49500915454` 进行中。未处理：`@landscape-router/types` 内部 npm 类型包、crate 内部名、历史台账/变更日志中的旧记录。
 
 历史 2026-12-15 16:20（品牌与运行时迁移落地）：前端品牌层改为 Ostium（`OstiumMark` / `OstiumSiderBar` / `Overview`）；关于页新增「上游项目 Landscape」区块与「Ostium 是 Landscape 衍生项目、无隶属或背书」说明，登录页页脚改为「Landscape 衍生项目 · GPLv3 许可」。运行时常量、配置目录、DB、token、init 锁、mDNS、证书 SAN、Tailscale hostname、应用单元与日志前缀全部切到 Ostium，旧名保留回退。220 上执行 `scripts/migrate_to_ostium.sh --binary /root/ostium-webserver.new --static-tgz /root/ostium-static.tgz`：`/root/.landscape-router` 整体改名为 `/root/.ostium`，`landscape.service` 停用并 disable，`ostium.service` 与 `ostium-app-{mihomo,sing-box,tailscale}` 全部 active；`/api/version` 返回 `26.1.0`、web sha `1698d142…`，DB 仍为迁移前 `ostium_db.sqlite`（651264 B），`ostium.local` 与 `landscape.local` 双名可解析。迁移后热替换页脚文案，`started_at` 前后不变（1797322093），无重启。旧二进制保留在 `/root/.ostium/ostium-webserver.legacy`，旧静态在 `static.prev-*`，回退入口 `bash migrate_to_ostium.sh --rollback`。截图：`docs/design/audit-2026-12-15/ostium-brand/{about-1440,about-760,overview-1440,login-1440}.png`。验证：`cargo clippy --workspace --all-targets -- -D warnings` 通过；mDNS 20 条单测通过；`landscape-apps` 76 条单测通过；DNS 全量测试受 WSL 无 CAP_NET_ADMIN 影响，SO_MARK 相关用例失败，不作为改动回归证据。
 
