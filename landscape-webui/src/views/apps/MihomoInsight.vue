@@ -549,11 +549,8 @@ onBeforeUnmount(() => {
               <span class="muted mono cell-host__dest">{{ conn.dest }}</span>
             </span>
             <span class="muted cell-rule" :title="fmt_rule(conn.rule)">
-              <span class="rule__name">{{
-                rule_parts(conn.rule).name
-              }}</span><span
-                v-if="rule_parts(conn.rule).payload"
-                class="rule__sep"
+              <span class="rule__name">{{ rule_parts(conn.rule).name }}</span
+              ><span v-if="rule_parts(conn.rule).payload" class="rule__sep"
                 >,</span
               ><span
                 v-if="rule_parts(conn.rule).payload"
