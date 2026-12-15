@@ -116,7 +116,8 @@ export default {
       "The current tailnet connection will drop and reconnect. If you are reaching Ostium through it, this page may briefly go offline.",
     tailnet_switch_confirm: "Switch",
     tailnet_switch_ok: "Tailnet switched",
-    tailnet_switch_needs_login: "Switched, but the target tailnet needs authorization",
+    tailnet_switch_needs_login:
+      "Switched, but the target tailnet needs authorization",
     tailnet_switch_failed: "Could not switch tailnet",
     tailnet_switch_maybe_disconnected:
       "The switch was started but the connection may have dropped; reload to confirm the target tailnet took effect.",
@@ -253,7 +254,8 @@ export default {
     version_ph: "Blank = latest",
     version_hint: "Pick an older official build or type a version",
     notify: "Update notice",
-    notify_hint: "Show a notice on the Check updates button when a newer build exists",
+    notify_hint:
+      "Show a notice on the Check updates button when a newer build exists",
   },
   start_ok: "Started",
   stop_ok: "Stopped",

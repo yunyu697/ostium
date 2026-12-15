@@ -15,7 +15,11 @@ async function load() {
     const data = await get_port_owners();
     items.value = data.items ?? [];
   } catch (e: any) {
-    const msg = e?.response?.data?.message ?? e?.response?.data ?? e?.message ?? String(e);
+    const msg =
+      e?.response?.data?.message ??
+      e?.response?.data ??
+      e?.message ??
+      String(e);
     error.value = typeof msg === "string" ? msg : t("apps.ports_probe_failed");
   } finally {
     loading.value = false;
@@ -41,7 +45,9 @@ function bindText(item: PortCheckItem) {
     g.addrs.push(`${b.proto} ${b.addr}`);
     groups.set(key, g);
   }
-  return [...groups.values()].map((g) => `${g.label} · ${g.addrs.join(", ")}`).join("; ");
+  return [...groups.values()]
+    .map((g) => `${g.label} · ${g.addrs.join(", ")}`)
+    .join("; ");
 }
 
 onMounted(load);
@@ -73,11 +79,16 @@ onMounted(load);
             <td class="col-port port-num">{{ item.port }}</td>
             <td class="col-use">{{ item.reserved ?? "—" }}</td>
             <td class="col-state">
-              <span class="port-chip" :class="`is-${item.state}`">{{ stateLabel(item.state) }}</span>
+              <span class="port-chip" :class="`is-${item.state}`">{{
+                stateLabel(item.state)
+              }}</span>
             </td>
             <td class="port-bind" :title="bindText(item)">
               <span>{{ bindText(item) }}</span>
-              <span v-if="item.state === 'conflict' && item.expected" class="port-want">
+              <span
+                v-if="item.state === 'conflict' && item.expected"
+                class="port-want"
+              >
                 {{ t("apps.ports_expected", { name: item.expected }) }}
               </span>
             </td>

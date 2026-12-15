@@ -319,10 +319,10 @@ pub async fn check_update(id: AppId, refresh: bool) -> serde_json::Value {
     };
     let mut versions: Vec<String> = Vec::new();
     for key in ["stable", "preview"] {
-        if let Some(v) = info.get(key).and_then(|s| s.get("version")).and_then(|v| v.as_str()) {
-            if !versions.iter().any(|x| x == v) {
-                versions.push(v.to_string());
-            }
+        if let Some(v) = info.get(key).and_then(|s| s.get("version")).and_then(|v| v.as_str())
+            && !versions.iter().any(|x| x == v)
+        {
+            versions.push(v.to_string());
         }
     }
     json!({

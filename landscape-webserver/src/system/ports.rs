@@ -79,10 +79,11 @@ fn parse_ports(raw: Option<&str>) -> Vec<u16> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for p in raw.unwrap_or("").split(',').map(str::trim).filter(|s| !s.is_empty()) {
-        if let Ok(n) = p.parse::<u16>() {
-            if n > 0 && seen.insert(n) {
-                out.push(n);
-            }
+        if let Ok(n) = p.parse::<u16>()
+            && n > 0
+            && seen.insert(n)
+        {
+            out.push(n);
         }
     }
     if out.is_empty() {
@@ -121,13 +122,10 @@ fn parse_users(raw: &str) -> (Option<String>, Option<u32>) {
         if !name.is_empty() && !names.iter().any(|n| n == name) {
             names.push(name.to_string());
         }
-        if pid.is_none() {
-            if let Some(p) = after[end..].split("pid=").nth(1) {
-                pid = p
-                    .split(|c: char| !c.is_ascii_digit())
-                    .next()
-                    .and_then(|s| s.parse::<u32>().ok());
-            }
+        if pid.is_none()
+            && let Some(p) = after[end..].split("pid=").nth(1)
+        {
+            pid = p.split(|c: char| !c.is_ascii_digit()).next().and_then(|s| s.parse::<u32>().ok());
         }
         rest = &after[end + 1..];
     }

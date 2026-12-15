@@ -93,7 +93,9 @@ export async function get_capabilities(): Promise<Capability[]> {
 }
 
 /** 端口占用只读；不传 ports 时后端检查 53/80/443/1883/8123/3000/8086/9993/41641。 */
-export async function get_port_owners(ports?: number[]): Promise<PortCheckResp> {
+export async function get_port_owners(
+  ports?: number[],
+): Promise<PortCheckResp> {
   const res: any = await sysAxios.get("/ports", {
     params: ports && ports.length ? { ports: ports.join(",") } : {},
     silent: true,

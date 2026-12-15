@@ -1539,7 +1539,10 @@ const ruleCount = computed(() => {
                         })
                       }}
                     </div>
-                    <div v-if="ztNetworks.invalid.length" class="app-help zt-bad">
+                    <div
+                      v-if="ztNetworks.invalid.length"
+                      class="app-help zt-bad"
+                    >
                       {{
                         t("apps.drawer.networks_invalid", {
                           ids: ztNetworks.invalid.join("、"),

@@ -244,7 +244,8 @@ async function switchTailnet(id: string) {
   try {
     const r = await switch_tailnet(id);
     if (r.ok) message.success(t("apps.ts.tailnet_switch_ok"));
-    else if (r.needs_login) message.warning(t("apps.ts.tailnet_switch_needs_login"));
+    else if (r.needs_login)
+      message.warning(t("apps.ts.tailnet_switch_needs_login"));
     else message.warning(r.detail || t("apps.ts.tailnet_switch_failed"));
   } catch (e: any) {
     // 通过被切走的 tailnet 访问面板时，请求可能先断；不要把它误报成配置失败。
@@ -265,7 +266,8 @@ async function refreshNodes() {
   } catch {
     // 保留上一份读数，别把节点列表清空
   }
-}async function refresh() {
+}
+async function refresh() {
   try {
     status.value = await get_status(props.kind);
   } catch {
@@ -351,9 +353,7 @@ const meshError = ref("");
 const targetVersion = ref<string | null>(null);
 
 const UPDATE_NOTIFY_KEY = `ostium.apps.update.notify.${props.kind}`;
-const updateNotify = ref(
-  localStorage.getItem(UPDATE_NOTIFY_KEY) !== "0",
-);
+const updateNotify = ref(localStorage.getItem(UPDATE_NOTIFY_KEY) !== "0");
 function saveUpdateNotify(on: boolean) {
   localStorage.setItem(UPDATE_NOTIFY_KEY, on ? "1" : "0");
   if (on && !updateChecked.value) void autoCheckUpdate();
@@ -374,10 +374,7 @@ const kernelVersionOptions = computed(() => {
   return [...all].map((v) => ({ label: v, value: v }));
 });
 const targetVersionLabel = computed(
-  () =>
-    targetVersion.value ||
-    updateInfo.value?.latest ||
-    "",
+  () => targetVersion.value || updateInfo.value?.latest || "",
 );
 
 const updateNotice = computed(
@@ -418,7 +415,9 @@ async function checkUpdate(refresh = true, silent = false) {
     }
     if (!info.update_available) {
       if (!silent)
-        message.success(t("apps.update_latest", { version: info.latest || "—" }));
+        message.success(
+          t("apps.update_latest", { version: info.latest || "—" }),
+        );
       return;
     }
     if (!silent)
@@ -431,8 +430,7 @@ async function checkUpdate(refresh = true, silent = false) {
   } catch (e: any) {
     if (!silent)
       message.error(
-        String(e?.response?.data ?? e?.message ?? e) ||
-          t("apps.update_failed"),
+        String(e?.response?.data ?? e?.message ?? e) || t("apps.update_failed"),
       );
   } finally {
     updateBusy.value = false;
@@ -454,10 +452,7 @@ async function applyMeshUpdate(version?: string) {
   meshApplyBusy.value = true;
   meshError.value = "";
   try {
-    meshResult.value = await apply_app_update(
-      props.kind,
-      version || undefined,
-    );
+    meshResult.value = await apply_app_update(props.kind, version || undefined);
     const r = meshResult.value;
     message.success(
       r.from && r.from !== r.to
@@ -1179,7 +1174,9 @@ statusTimer = setInterval(pollStatus, 5000);
           </div>
           <div class="kh-row">
             <span class="kh-k">{{ t("apps.update.source") }}</span>
-            <span class="kh-v mono kh-dim">{{ updateInfo?.source || "—" }}</span>
+            <span class="kh-v mono kh-dim">{{
+              updateInfo?.source || "—"
+            }}</span>
           </div>
           <div class="kh-row">
             <span class="kh-k">{{ t("apps.update.version") }}</span>

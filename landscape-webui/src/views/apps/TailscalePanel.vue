@@ -313,7 +313,11 @@ const columns = computed(() => [
             @update:value="askSwitch"
           />
           <div class="ts-tailnet-help">
-            {{ tailnets.length > 1 ? t("apps.ts.tailnet_switch_help") : t("apps.ts.tailnet_single_help") }}
+            {{
+              tailnets.length > 1
+                ? t("apps.ts.tailnet_switch_help")
+                : t("apps.ts.tailnet_single_help")
+            }}
           </div>
         </div>
       </div>

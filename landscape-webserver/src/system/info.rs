@@ -2,17 +2,17 @@ use std::sync::{Arc, Mutex};
 
 use arc_swap::ArcSwap;
 use axum::extract::Path;
-use axum::{extract::State, routing::get, Router};
+use axum::{Router, extract::State, routing::get};
 use landscape_ebpf::maps::LandscapeMapPath;
 
 use landscape::sys_service::routerstatus::get_sys_running_status;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
-use landscape_common::dev::{get_interface_index_by_name, LandscapeInterface};
+use landscape_common::dev::{LandscapeInterface, get_interface_index_by_name};
 use landscape_common::service::ServiceConfigError;
 use landscape_common::sys_service::capability::Capability;
 use landscape_common::sys_service::info::{
-    HostMetricHistory, LandscapeStatus, LandscapeSystemInfo, LandscapeUnitState,
-    XdpRedirectAbleInfo, LAND_SYS_BASE_INFO,
+    HostMetricHistory, LAND_SYS_BASE_INFO, LandscapeStatus, LandscapeSystemInfo,
+    LandscapeUnitState, XdpRedirectAbleInfo,
 };
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -128,11 +128,7 @@ async fn service_unit_state() -> LandscapeApiResult<LandscapeUnitState> {
         match crate::apps::runtime::run_timeout("systemctl", &[arg, UNIT], 10).await {
             Ok((_, out, _)) => {
                 let v = out.trim();
-                if v.is_empty() {
-                    "unknown".to_string()
-                } else {
-                    v.to_string()
-                }
+                if v.is_empty() { "unknown".to_string() } else { v.to_string() }
             }
             Err(_) => "unknown".to_string(),
         }

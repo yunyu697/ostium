@@ -348,11 +348,7 @@ export interface TailnetSwitchResult {
 
 /** 切到已登录的另一个 tailnet；id 来自状态里的 tailnets。 */
 export async function switch_tailnet(id: string): Promise<TailnetSwitchResult> {
-  return appsAxios.post(
-    `/tailscale/switch`,
-    { id },
-    { timeout: 30000 },
-  );
+  return appsAxios.post(`/tailscale/switch`, { id }, { timeout: 30000 });
 }
 
 /** 一条「指着这个应用」的数据面配置。停用会把它置灰，真正启动后再放回去。 */

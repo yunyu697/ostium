@@ -88,8 +88,7 @@ async function deleteRule() {
     </template>
     <template v-if="name && rule.remark" #footer>
       <p class="remark">
-        <span>{{ t("common.remark") }}</span
-        >{{ rule.remark }}
+        <span>{{ t("common.remark") }}</span>{{ rule.remark }}
       </p>
     </template>
   </RoutingRuleCard>

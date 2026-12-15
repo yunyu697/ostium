@@ -46,7 +46,11 @@ async function saveBlock(save: () => Promise<void>) {
 </script>
 
 <template>
-  <n-card v-if="part === 'cache'" :title="t('config.dns_title')" id="dns-config">
+  <n-card
+    v-if="part === 'cache'"
+    :title="t('config.dns_title')"
+    id="dns-config"
+  >
     <template #header-extra>
       <n-button
         type="primary"
