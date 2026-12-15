@@ -6,7 +6,7 @@ export default {
   console_download_failed: "下载配置失败",
 
   import_init_desc:
-    "上传 Init 文件会先校验版本。关闭“仅上传”后，会把该文件保存为下一次初始化使用的 landscape_init.toml。",
+    "上传 Init 文件会先校验版本。关闭“仅上传”后，会把该文件保存为下一次初始化使用的 ostium_init.toml。旧版 Init 文件仍可上传。",
   select_init_file: "选择 Init 文件",
   upload_only: "仅上传并校验",
   import_init: "导入 Init 文件",
@@ -15,5 +15,5 @@ export default {
   import_install_success:
     "Init 文件已保存为下一次初始化文件，版本: {version}，初始化 lock 已处理",
   import_install_warning:
-    "关闭仅上传会覆盖配置目录中的 landscape_init.toml，并删除初始化 lock。下次重启将按该 Init 文件重新初始化。",
+    "关闭仅上传会覆盖配置目录中的 ostium_init.toml，并删除初始化 lock。下次重启将按该 Init 文件重新初始化。",
 };

@@ -154,7 +154,7 @@ assert_has "custom dhcp" "$OUT" \
 
 echo "== file output =="
 run "write dir" 0 --wan-iface eth0 --lan-iface br_lan --dir "$WORK"
-FILE="$WORK/landscape_init.toml"
+FILE="$WORK/ostium_init.toml"
 if [[ -f "$FILE" ]]; then ok "file created"; else bad "file created" "missing $FILE"; fi
 
 PERM="$(stat -c '%a' "$FILE" 2>/dev/null || echo '?')"

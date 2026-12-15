@@ -1,10 +1,10 @@
 use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
 use landscape::boot::prepare_init_config_import;
 use landscape::sys_service::config_service::LandscapeConfigService;
+use landscape_common::INIT_FILE_NAME;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::{InitConfig, InitConfigError};
 use landscape_common::database::error::DbError;
-use landscape_common::{INIT_FILE_NAME, INIT_LOCK_FILE_NAME};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{ErrorKind, Write},
@@ -46,7 +46,7 @@ fn default_upload_only() -> bool {
 }
 
 fn init_config_filename(version: &str) -> String {
-    format!("landscape_init_v{version}.toml")
+    format!("ostium_init_v{version}.toml")
 }
 
 fn parse_and_validate_init_config(content: &str) -> Result<InitConfig, InitConfigError> {
@@ -169,36 +169,41 @@ async fn import_init_config_content(
         let init_config_content = toml::to_string(&init_config)
             .map_err(|e| InitConfigError::Invalid { reason: e.to_string() })?;
         let config_path = home_path.join(INIT_FILE_NAME);
-        let previous_init_config = match std::fs::read(&config_path) {
-            Ok(bytes) => Some(bytes),
-            Err(e) if e.kind() == ErrorKind::NotFound => None,
-            Err(e) => return Err(DbError::from(e))?,
-        };
+        let previous_init_config = landscape_common::existing_init_file_path(home_path)
+            .and_then(|path| std::fs::read(path).ok());
         let mut temp_file = NamedTempFile::new_in(home_path).map_err(DbError::from)?;
         temp_file.write_all(init_config_content.as_bytes()).map_err(DbError::from)?;
         temp_file.as_file().sync_all().map_err(DbError::from)?;
         temp_file.persist(&config_path).map_err(|e| DbError::from(e.error))?;
 
-        let lock_path = home_path.join(INIT_LOCK_FILE_NAME);
-        match std::fs::remove_file(lock_path) {
-            Ok(()) => {}
-            Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => {
-                let rollback_result = if let Some(previous_init_config) = previous_init_config {
-                    std::fs::write(&config_path, previous_init_config)
-                } else {
-                    match std::fs::remove_file(&config_path) {
-                        Ok(()) => Ok(()),
-                        Err(remove_err) if remove_err.kind() == ErrorKind::NotFound => Ok(()),
-                        Err(remove_err) => Err(remove_err),
+        // 旧版可能留下 landscape_init.lock；只删新锁会让升级后的实例继续跳过初始化。
+        for lock_name in [
+            landscape_common::OSTIUM_INIT_LOCK_FILE_NAME,
+            landscape_common::LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME,
+        ] {
+            let lock_path = home_path.join(lock_name);
+            match std::fs::remove_file(lock_path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                Err(e) => {
+                    let rollback_result = if let Some(previous_init_config) =
+                        previous_init_config.clone()
+                    {
+                        std::fs::write(&config_path, previous_init_config)
+                    } else {
+                        match std::fs::remove_file(&config_path) {
+                            Ok(()) => Ok(()),
+                            Err(remove_err) if remove_err.kind() == ErrorKind::NotFound => Ok(()),
+                            Err(remove_err) => Err(remove_err),
+                        }
+                    };
+                    if let Err(rollback_err) = rollback_result {
+                        tracing::warn!(
+                            "failed to rollback init config after init lock removal failed: {rollback_err}"
+                        );
                     }
-                };
-                if let Err(rollback_err) = rollback_result {
-                    tracing::warn!(
-                        "failed to rollback init config after init lock removal failed: {rollback_err}"
-                    );
+                    Err(DbError::from(e))?;
                 }
-                Err(DbError::from(e))?;
             }
         }
 

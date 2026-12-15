@@ -171,7 +171,7 @@ impl LandscapeConfigService {
     }
 
     fn write_config_file(path: &Path, content: &str) -> Result<(), DbError> {
-        let file_name = path.file_name().and_then(|name| name.to_str()).unwrap_or("landscape.toml");
+        let file_name = path.file_name().and_then(|name| name.to_str()).unwrap_or("ostium.toml");
         let tmp_path = path.with_file_name(format!(
             ".{file_name}.tmp.{}.{}",
             std::process::id(),

@@ -1,4 +1,5 @@
 use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
 
 pub use landscape_macro::LdApiError;
 
@@ -46,17 +47,30 @@ pub mod wan_service;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Home Path
-pub const LANDSCAPE_CONFIG_DIR_NAME: &str = ".landscape-router";
+pub const OSTIUM_CONFIG_DIR_NAME: &str = ".ostium";
+/// 旧版配置目录。升级时继续识别，避免把已有安装当成未初始化。
+pub const LEGACY_LANDSCAPE_CONFIG_DIR_NAME: &str = ".landscape-router";
 
 /// sys token
-pub const LANDSCAPE_SYS_TOKEN_FILE_ANME: &str = "landscape_api_token";
+pub const OSTIUM_SYS_TOKEN_FILE_NAME: &str = "ostium_api_token";
+pub const LEGACY_LANDSCAPE_SYS_TOKEN_FILE_NAME: &str = "landscape_api_token";
 
 /// Config file
-pub const LAND_CONFIG: &str = "landscape.toml";
+pub const OSTIUM_CONFIG_FILE_NAME: &str = "ostium.toml";
+pub const LEGACY_LANDSCAPE_CONFIG_FILE_NAME: &str = "landscape.toml";
 /// init lock file name
-pub const INIT_LOCK_FILE_NAME: &str = "landscape_init.lock";
+pub const OSTIUM_INIT_LOCK_FILE_NAME: &str = "ostium_init.lock";
+pub const LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME: &str = "landscape_init.lock";
 /// init file name
-pub const INIT_FILE_NAME: &str = "landscape_init.toml";
+pub const OSTIUM_INIT_FILE_NAME: &str = "ostium_init.toml";
+pub const LEGACY_LANDSCAPE_INIT_FILE_NAME: &str = "landscape_init.toml";
+
+// 旧代码仍通过这些别名引用当前（Ostium）名称；旧文件名单独用 LEGACY_*。
+pub const LANDSCAPE_CONFIG_DIR_NAME: &str = OSTIUM_CONFIG_DIR_NAME;
+pub const LANDSCAPE_SYS_TOKEN_FILE_ANME: &str = OSTIUM_SYS_TOKEN_FILE_NAME;
+pub const LAND_CONFIG: &str = OSTIUM_CONFIG_FILE_NAME;
+pub const INIT_LOCK_FILE_NAME: &str = OSTIUM_INIT_LOCK_FILE_NAME;
+pub const INIT_FILE_NAME: &str = OSTIUM_INIT_FILE_NAME;
 
 pub const TLS_DEFAULT_CERT: &str = "cert.pem";
 pub const TLS_DEFAULT_KEY: &str = "key.pem";
@@ -133,8 +147,46 @@ pub const DEFAULT_METRIC_CLEANUP_INTERVAL_SECS: u64 = 60;
 #[cfg(not(debug_assertions))]
 pub const DEFAULT_METRIC_CLEANUP_INTERVAL_SECS: u64 = 300;
 
+/// 返回默认配置目录。已有旧目录且没有新目录时继续使用旧目录，
+/// 让直接替换二进制的升级仍能读到原配置；新安装统一落到 `.ostium`。
+pub fn default_config_home() -> Option<PathBuf> {
+    let home = homedir::my_home().ok().flatten()?;
+    let ostium = home.join(OSTIUM_CONFIG_DIR_NAME);
+    if ostium.exists() {
+        return Some(ostium);
+    }
+    let legacy = home.join(LEGACY_LANDSCAPE_CONFIG_DIR_NAME);
+    if legacy.exists() {
+        return Some(legacy);
+    }
+    Some(ostium)
+}
+
+/// 按顺序返回第一个存在的文件，用于新旧文件名兼容读取。
+pub fn first_existing(dir: &Path, names: &[&str]) -> Option<PathBuf> {
+    names.iter().map(|name| dir.join(name)).find(|path| path.exists())
+}
+
+pub fn existing_init_lock_path(dir: &Path) -> Option<PathBuf> {
+    first_existing(dir, &[OSTIUM_INIT_LOCK_FILE_NAME, LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME])
+}
+
+pub fn existing_init_file_path(dir: &Path) -> Option<PathBuf> {
+    first_existing(dir, &[OSTIUM_INIT_FILE_NAME, LEGACY_LANDSCAPE_INIT_FILE_NAME])
+}
+
+pub fn existing_db_path(dir: &Path) -> Option<PathBuf> {
+    first_existing(dir, &[OSTIUM_DB_SQLITE_NAME, LEGACY_LANDSCAPE_DB_SQLITE_NAME])
+}
+
+pub fn existing_sys_token_path(dir: &Path) -> Option<PathBuf> {
+    first_existing(dir, &[OSTIUM_SYS_TOKEN_FILE_NAME, LEGACY_LANDSCAPE_SYS_TOKEN_FILE_NAME])
+}
+
 /// default sqlite path
-pub const LANDSCAPE_DB_SQLITE_NAME: &str = "landscape_db.sqlite";
+pub const OSTIUM_DB_SQLITE_NAME: &str = "ostium_db.sqlite";
+pub const LEGACY_LANDSCAPE_DB_SQLITE_NAME: &str = "landscape_db.sqlite";
+pub const LANDSCAPE_DB_SQLITE_NAME: &str = OSTIUM_DB_SQLITE_NAME;
 /// LOG Path
 pub const LANDSCAPE_HOSTAPD_TMP_DIR: &str = "hostapd_tmp";
 /// GEO cache sqlite databases (site/ip) path

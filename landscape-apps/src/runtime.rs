@@ -46,7 +46,7 @@ pub fn spec(id: AppId) -> RuntimeSpec {
     match id {
         AppId::Mihomo => RuntimeSpec {
             kind: "mihomo",
-            service: "landscape-app-mihomo.service",
+            service: "ostium-app-mihomo.service",
             binary: "mihomo",
             extra_binary: None,
             github_repo: Some("MetaCubeX/mihomo"),
@@ -55,7 +55,7 @@ pub fn spec(id: AppId) -> RuntimeSpec {
         },
         AppId::SingBox => RuntimeSpec {
             kind: "sing-box",
-            service: "landscape-app-sing-box.service",
+            service: "ostium-app-sing-box.service",
             binary: "sing-box",
             extra_binary: None,
             github_repo: Some("SagerNet/sing-box"),
@@ -64,7 +64,7 @@ pub fn spec(id: AppId) -> RuntimeSpec {
         },
         AppId::Tailscale => RuntimeSpec {
             kind: "tailscale",
-            service: "landscape-app-tailscale.service",
+            service: "ostium-app-tailscale.service",
             binary: "tailscaled",
             extra_binary: Some("tailscale"),
             github_repo: None,
@@ -262,9 +262,9 @@ mod tests {
     #[test]
     fn unit_has_working_dir_and_exec() {
         let s = spec(AppId::Mihomo);
-        let u = unit_file(&s, "/root/.landscape-router/apps/mihomo");
-        assert!(u.contains("WorkingDirectory=/root/.landscape-router/apps/mihomo"));
-        assert!(u.contains("ExecStart=/root/.landscape-router/apps/mihomo/bin/mihomo -d ."));
+        let u = unit_file(&s, "/root/.ostium/apps/mihomo");
+        assert!(u.contains("WorkingDirectory=/root/.ostium/apps/mihomo"));
+        assert!(u.contains("ExecStart=/root/.ostium/apps/mihomo/bin/mihomo -d ."));
         assert!(u.contains("Restart=always"));
         assert!(u.contains("WantedBy=multi-user.target"));
     }

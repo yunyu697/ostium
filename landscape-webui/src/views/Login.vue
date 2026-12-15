@@ -12,7 +12,7 @@ import type { LoginInfo } from "@landscape-router/types/api/schemas";
 import { useRouter } from "vue-router";
 import { useMessage } from "naive-ui";
 import CopyRight from "@/components/CopyRight.vue";
-import LandscapeMark from "@/components/brand/LandscapeMark.vue";
+import OstiumMark from "@/components/brand/OstiumMark.vue";
 import wordmarkRaw from "@/assets/brand/ostium-wordmark.svg?raw";
 import { LANDSCAPE_TOKEN_KEY } from "@/lib/common";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -198,7 +198,7 @@ function back_to_password() {
 
     <div class="login-shell">
       <div class="a-brand" aria-label="Ostium">
-        <div class="a-brandmark"><LandscapeMark /></div>
+        <div class="a-brandmark"><OstiumMark /></div>
         <div class="a-brandtext">
           <div class="a-wordmark" aria-hidden="true" v-html="wordmarkSvg" />
           <span class="a-kicker">ROUTER CONSOLE</span>
@@ -346,7 +346,7 @@ function back_to_password() {
           <n-collapse-transition :show="showLostHelp">
             <div id="totp-lost-help" class="ax-lost">
               <p>{{ t("config.totp_lost_desc") }}</p>
-              <code>rm -f /root/.landscape-router/totp.json</code>
+              <code>rm -f /root/.ostium/totp.json</code>
               <p>{{ t("config.totp_lost_after") }}</p>
             </div>
           </n-collapse-transition>
@@ -465,7 +465,7 @@ function back_to_password() {
   color: #22d3c5;
   box-shadow: 0 10px 26px rgba(7, 19, 31, 0.18);
 }
-.a-brandmark :deep(.landscape-mark) {
+.a-brandmark :deep(.ostium-mark) {
   width: 38px;
   height: 38px;
 }
@@ -813,7 +813,7 @@ html[data-theme="dark"] .ax-card {
     height: 44px;
     border-radius: 10px;
   }
-  .a-brandmark :deep(.landscape-mark) {
+  .a-brandmark :deep(.ostium-mark) {
     width: 33px;
     height: 33px;
   }

@@ -8,20 +8,13 @@ use super::{
     StoreRuntimeConfig, WebRuntimeConfig,
 };
 use crate::args::WebCommArgs;
-use crate::{
-    LAND_CONFIG, LANDSCAPE_CONFIG_DIR_NAME, LANDSCAPE_LOG_DIR_NAME, LANDSCAPE_WEBROOT_DIR_NAME,
-};
+use crate::{LANDSCAPE_LOG_DIR_NAME, LANDSCAPE_WEBROOT_DIR_NAME};
 
 fn default_home_path() -> PathBuf {
-    match homedir::my_home() {
-        Ok(Some(path)) => path.join(LANDSCAPE_CONFIG_DIR_NAME),
-        Ok(None) | Err(_) => {
-            tracing::warn!(
-                "unable to determine the user home directory; using a local config path"
-            );
-            PathBuf::from(LANDSCAPE_CONFIG_DIR_NAME)
-        }
-    }
+    crate::default_config_home().unwrap_or_else(|| {
+        tracing::warn!("unable to determine the user home directory; using a local config path");
+        PathBuf::from(crate::OSTIUM_CONFIG_DIR_NAME)
+    })
 }
 
 const fn default_debug_mode() -> bool {
@@ -36,15 +29,20 @@ const fn default_debug_mode() -> bool {
 }
 
 fn read_home_config_file(home_path: PathBuf) -> LandscapeConfig {
-    let config_path = home_path.join(LAND_CONFIG);
-    if config_path.exists() && config_path.is_file() {
+    let Some(config_path) = crate::first_existing(
+        &home_path,
+        &[crate::OSTIUM_CONFIG_FILE_NAME, crate::LEGACY_LANDSCAPE_CONFIG_FILE_NAME],
+    ) else {
+        return LandscapeConfig::default();
+    };
+    if config_path.is_file() {
         let config_raw = match std::fs::read_to_string(&config_path) {
             Ok(config_raw) => config_raw,
             Err(error) => {
                 tracing::error!(
                     path = %config_path.display(),
                     %error,
-                    "failed to read landscape config; falling back to defaults (verify key settings such as database path)"
+                    "failed to read ostium config; falling back to defaults (verify key settings such as database path)"
                 );
                 return LandscapeConfig::default();
             }
@@ -55,7 +53,7 @@ fn read_home_config_file(home_path: PathBuf) -> LandscapeConfig {
                 tracing::error!(
                     path = %config_path.display(),
                     error = %super::config_toml_diagnostic(&config_raw, error.span()),
-                    "failed to parse landscape config; falling back to defaults (verify key settings such as database path)"
+                    "failed to parse ostium config; falling back to defaults (verify key settings such as database path)"
                 );
                 LandscapeConfig::default()
             }

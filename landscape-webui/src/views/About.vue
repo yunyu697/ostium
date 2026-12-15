@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import LandscapeMark from "../components/brand/LandscapeMark.vue";
+import OstiumMark from "../components/brand/OstiumMark.vue";
 
 const { t } = useI18n();
 const version = __APP_VERSION__;
@@ -18,7 +18,7 @@ const version = __APP_VERSION__;
     <n-card class="pg-card about-card">
       <div class="about-inner">
         <div class="about-head">
-          <div class="about-mark"><LandscapeMark /></div>
+          <div class="about-mark"><OstiumMark /></div>
           <div class="about-id">
             <div class="about-name">Ostium</div>
             <div class="about-sub">Router Console</div>
@@ -27,6 +27,23 @@ const version = __APP_VERSION__;
         </div>
 
         <p class="about-intro">{{ t("about.description") }}</p>
+
+        <div class="about-upstream">
+          <div class="about-upstream-head">
+            <span class="about-upstream-label">{{
+              t("about.license_project_name")
+            }}</span>
+            <a
+              class="about-upstream-link"
+              href="https://github.com/ThisSeanZhang/landscape"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ t("about.upstream_repo") }}
+            </a>
+          </div>
+          <p class="about-upstream-note">{{ t("about.upstream_note") }}</p>
+        </div>
 
         <div class="about-meta">
           <div class="about-item">
@@ -114,6 +131,47 @@ const version = __APP_VERSION__;
   font-size: 14px;
   line-height: 23px;
   color: var(--hig-text2);
+}
+
+.about-upstream {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  background: var(--hig-field);
+}
+
+.about-upstream-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.about-upstream-label {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--hig-text);
+}
+
+.about-upstream-link {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-accent-on-tint);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.about-upstream-link:hover {
+  text-decoration: underline;
+}
+
+.about-upstream-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 19px;
+  color: var(--hig-text3);
 }
 
 .about-meta {

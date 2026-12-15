@@ -1,9 +1,9 @@
-use std::{net::IpAddr, str::FromStr};
+use std::net::IpAddr;
 
 use hickory_proto::{
     op::{Message, MessageType, OpCode, Query},
     rr::{
-        DNSClass, Name, RData, Record, RecordType,
+        DNSClass, RData, Record, RecordType,
         rdata::{A, AAAA},
     },
 };
@@ -11,7 +11,9 @@ use hickory_proto::{
 use crate::resolve::LocalDnsAnswerProvider;
 
 use super::packet::{MdnsSource, normalize_name};
-use super::{LEGACY_UNICAST_TTL_SECS, MDNS_HOST_TTL_SECS, MDNS_HOSTNAME, MDNS_PORT};
+use super::{
+    LEGACY_MDNS_HOSTNAME, LEGACY_UNICAST_TTL_SECS, MDNS_HOST_TTL_SECS, MDNS_HOSTNAME, MDNS_PORT,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum MdnsResponseMode {
@@ -76,7 +78,10 @@ fn answer_records_for_query(
     ttl: u32,
     cache_flush: bool,
 ) -> Vec<Record> {
-    if !normalize_name(&query.name().to_string()).eq_ignore_ascii_case(MDNS_HOSTNAME) {
+    let query_name = normalize_name(&query.name().to_string());
+    if !query_name.eq_ignore_ascii_case(MDNS_HOSTNAME)
+        && !query_name.eq_ignore_ascii_case(LEGACY_MDNS_HOSTNAME)
+    {
         return Vec::new();
     }
     if !matches!(query.query_class(), DNSClass::IN | DNSClass::ANY) {
@@ -84,10 +89,8 @@ fn answer_records_for_query(
     }
 
     let mut answers = Vec::new();
-    let name = match Name::from_str(MDNS_HOSTNAME) {
-        Ok(name) => name,
-        Err(_) => return answers,
-    };
+    // 旧客户端查询 landscape.local 时按它查询的名字回答，避免它丢弃不匹配的记录。
+    let name = query.name().clone();
 
     if matches!(query.query_type(), RecordType::A | RecordType::ANY) {
         for ip in load_answer_addrs(local_answer_provider, RecordType::A, ifindex) {

@@ -1,5 +1,30 @@
 # Changelog
 
+## v26.1.0 — 2026-12-15
+
+这一版完成品牌层与运行时标识从 Landscape 到 Ostium 的迁移，旧安装可原地升级。
+
+### 品牌与界面
+
+- 前端品牌组件改为 `OstiumMark`、`OstiumSiderBar`、`Overview`，CSS 类改为 `.ostium-mark`。
+- 关于页新增「上游项目 Landscape」区块，明确 Ostium 是 Landscape 的衍生项目、无隶属或背书关系；上游链接与署名保留。
+- 界面中 `landscape.service`、`landscape_init.toml`、`/root/.landscape-router`、`landscape.local` 等可见文案改为 Ostium。
+
+### 运行时迁移
+
+- 配置目录默认 `/root/.ostium`，保留 `.landscape-router` 识别；`ostium.toml`、`ostium_init.lock`、`ostium_init.toml`、`ostium_db.sqlite`、`ostium_api_token` 均支持旧名回退。
+- 服务单元改为 `ostium.service`，二进制安装名 `ostium-webserver`；应用单元改为 `ostium-app-*.service`，应用目录 `/root/.ostium/apps`。
+- mDNS 主名为 `ostium.local`，继续应答旧 `landscape.local`；证书 SAN 同时包含新旧域名。
+- Tailscale 默认 hostname 改为 `ostium`。
+- 新增 `scripts/migrate_to_ostium.sh`：原地改目录、数据文件与单元名，不删除旧数据；支持 `--rollback` 整体回退到旧服务。
+
+### 交付与验证
+
+- 220 原地完成迁移：`ostium.service` 与 3 个 `ostium-app-*` 全部 active，`/api/version` 为 `26.1.0`，旧 `landscape.service` 已 disable。
+- 旧目录 `/root/.landscape-router` 已整体改名为 `/root/.ostium`；数据库仍是迁移前的 `ostium_db.sqlite`（651264 B），配置、token、init 锁同步改名。
+- 前端静态热替换后 `index.html` sha 为 `1698d142…`，`started_at` 未变；`ostium.local` 与 `landscape.local` 双名均可解析。
+- 登录页页脚改为「Landscape 衍生项目 · GPLv3 许可」，不再复用关于页的「上游项目 Landscape」文案；关于页的上游区块与无隶属说明保持原文。
+
 ## v26.0.1 — 2026-12-15
 
 这一版把管理入口收回到标准端口，并补齐 Tailscale 远程访问开关。

@@ -13,7 +13,7 @@ import { usePtyStore } from "@/stores/pty";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import IntervalFetch from "@/components/layout/header/IntervalFetch.vue";
 import GlobalTerminal from "@/components/GlobalTerminal.vue";
-import LandscapeSiderBar from "@/layouts/LandscapeSiderBar.vue";
+import OstiumSiderBar from "@/layouts/OstiumSiderBar.vue";
 import ThemeMenu from "@/components/layout/header/ThemeMenu.vue";
 
 import { useMobileLayout } from "@/composables/useMobileLayout";
@@ -75,7 +75,7 @@ function focusRegion(id: string) {
       >{{ t("common.skip_to_nav") }}</a
     >
     <n-layout position="absolute" has-sider>
-      <LandscapeSiderBar :mobile="mobile" v-model:open="menuOpen" />
+      <OstiumSiderBar :mobile="mobile" v-model:open="menuOpen" />
       <n-layout>
         <n-layout-header class="app-header" bordered>
           <n-flex

@@ -88,19 +88,19 @@ sudo landscape-migrate verify /root/landscape-before-upgrade.tar.gz
 安装包用 `dpkg-shlibdeps` 声明运行库依赖，`preinst` 检查内核与 BTF，apt hook 会提示 Debian 大版本升级，并且不会在宿主网络接管前自动启动服务。完整流程见 [docs/UPGRADE.zh.md](./docs/UPGRADE.zh.md) / [docs/UPGRADE.en.md](./docs/UPGRADE.en.md)。
 
 > **裸机手动安装：必须让 Ostium 独占网络栈。**
-> 刚装好的 Debian/Ubuntu 上，NetworkManager、systemd-networkd、systemd-resolved 仍在管理同一批网卡。直接起二进制会出现：同一张网卡两套 DHCP 租约（双地址、双默认路由）、53 端口被 resolved 占用导致内置 DNS 报错。请用下面的包装脚本，而不是直接 `./landscape-webserver` —— 它会做一次**有记录、可回滚**的宿主网络接管。
+> 刚装好的 Debian/Ubuntu 上，NetworkManager、systemd-networkd、systemd-resolved 仍在管理同一批网卡。直接起二进制会出现：同一张网卡两套 DHCP 租约（双地址、双默认路由）、53 端口被 resolved 占用导致内置 DNS 报错。请用下面的包装脚本，而不是直接 `./ostium-webserver` —— 它会做一次**有记录、可回滚**的宿主网络接管。
 
 ### 带宿主接管的手动安装（推荐）
 
 ```bash
 # 先在本地准备好二进制与解压后的静态资源
-sudo ./scripts/install.sh --binary ./landscape-webserver --static-dir ./static
+sudo ./scripts/install.sh --binary ./ostium-webserver --static-dir ./static
 ```
 
 它做的事：
 
 1. 校验内核 ≥ 6.12 与 BTF；
-2. 把二进制与前端资源装到 `/root/.landscape-router`；
+2. 把二进制与前端资源装到 `/root/.ostium`；
 3. 执行 `scripts/hostnet.sh takeover`：把目标网卡在 NetworkManager 中设为 unmanaged、备份并移走 `systemd-networkd` 配置、注释 `ifupdown` 里对应 stanza、停用 `dhcpcd`、让 `systemd-resolved` 释放 53 端口、关闭 `ufw`，最后清掉残留的 IPv4 地址与默认路由，交给 Ostium 重新下发；
 4. 写入 systemd 单元并启动服务。
 
@@ -185,35 +185,35 @@ ssh -L 8443:192.168.5.1:443 root@<WAN IP>
 ### 1. 创建配置目录
 
 ```bash
-mkdir -p /root/.landscape-router
+mkdir -p /root/.ostium
 ```
 
 ### 2. 下载发布资源
 
 - 从 [Releases](https://github.com/ThisSeanZhang/landscape/releases)（后端二进制和前端静态资源分开发布）
   - 下载 `static.zip`
-  - 下载对应架构的 `landscape-webserver` 二进制文件
-- 解压到 `/root/.landscape-router/static`（可额外指定，此为默认路径）
+  - 下载对应架构的 `ostium-webserver` 二进制文件
+- 解压到 `/root/.ostium/static`（可额外指定，此为默认路径）
 
 ### 3. 启动 Ostium
 
 使用 `root` 运行：
 
 ```bash
-./landscape-webserver
+./ostium-webserver
 ```
 
-默认参数：配置目录 `/root/.landscape-router`，HTTPS 端口 `443`，用户/密码 `root` / `root`。首次登录后请立即修改默认密码。
+默认参数：配置目录 `/root/.ostium`，HTTPS 端口 `443`，用户/密码 `root` / `root`。首次登录后请立即修改默认密码。
 
-Ostium 可以在没有预置配置文件的情况下直接启动。如果你想通过 `landscape_init.toml` 进行初始化，请查看文档站中的配置说明。
+Ostium 可以在没有预置配置文件的情况下直接启动。如果你想通过 `ostium_init.toml` 进行初始化，请查看文档站中的配置说明。
 
-更多参数可通过 `./landscape-webserver --help` 查看。
+更多参数可通过 `./ostium-webserver --help` 查看。
 
 ### 4. 打开管理界面
 
-- `http://landscape.local:80` 会自动跳转到 HTTPS
-- `https://landscape.local:443` 打开 Web UI
-- `https://landscape.local:443/api/docs` 打开 REST API 文档
+- `http://ostium.local:80` 会自动跳转到 HTTPS
+- `https://ostium.local:443` 打开 Web UI
+- `https://ostium.local:443/api/docs` 打开 REST API 文档
 
 ## systemd 服务
 
@@ -224,7 +224,7 @@ Ostium 可以在没有预置配置文件的情况下直接启动。如果你想�
 Description=Ostium
 
 [Service]
-ExecStart=/root/landscape-webserver
+ExecStart=/root/ostium-webserver
 Restart=always
 User=root
 LimitMEMLOCK=infinity

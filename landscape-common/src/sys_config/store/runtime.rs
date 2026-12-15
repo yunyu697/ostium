@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::LANDSCAPE_DB_SQLITE_NAME;
+use crate::{LEGACY_LANDSCAPE_DB_SQLITE_NAME, OSTIUM_DB_SQLITE_NAME};
 
 #[derive(Clone, Debug)]
 pub struct StoreRuntimeConfig {
@@ -9,7 +9,10 @@ pub struct StoreRuntimeConfig {
 
 impl StoreRuntimeConfig {
     pub fn create_default_db_store(home_path: &Path) -> String {
-        let path = home_path.join(LANDSCAPE_DB_SQLITE_NAME);
+        let preferred = home_path.join(OSTIUM_DB_SQLITE_NAME);
+        let legacy = home_path.join(LEGACY_LANDSCAPE_DB_SQLITE_NAME);
+        // 升级时旧库还在原目录：先继续用它，避免新二进制启动时创建空库。
+        let path = if preferred.exists() || !legacy.exists() { preferred } else { legacy };
         if path.exists() {
             if path.is_dir() {
                 tracing::error!(

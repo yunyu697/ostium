@@ -12,7 +12,13 @@ use uuid::Uuid;
 use crate::cert::order_service::CertService;
 
 const AUTO_API_FALLBACK_CERT_NAME: &str = "Auto Generated API TLS Certificate";
-const AUTO_API_FALLBACK_CERT_DOMAINS: [&str; 2] = ["landscape.local", "*.landscape.local"];
+const AUTO_API_FALLBACK_CERT_DOMAINS: [&str; 4] = [
+    "ostium.local",
+    "*.ostium.local",
+    // 过渡期保留旧域名，避免旧书签和旧证书固定请求直接失败。
+    "landscape.local",
+    "*.landscape.local",
+];
 
 fn auto_api_fallback_domains() -> Vec<String> {
     AUTO_API_FALLBACK_CERT_DOMAINS.iter().map(|domain| domain.to_string()).collect()

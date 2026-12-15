@@ -135,7 +135,7 @@ pub async fn output_sys_token(auth: &AuthRuntimeConfig) {
         .create(true)
         .open(token_path)
         .await
-        .expect("Failed to open landscape_api_token");
+        .expect("Failed to open ostium_api_token");
 
     // 写入系统 token
     file.write_all(sys_token.as_bytes()).await.expect("Failed to write system token");

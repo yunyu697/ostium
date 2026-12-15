@@ -10,9 +10,9 @@
 
 用法：
   python scripts/deploy_remote.py --host 10.0.0.220 --user root --password *** \
-      --bin /path/to/landscape-webserver --web /path/to/landscape-webui/dist
+      --bin /path/to/ostium-webserver --web /path/to/landscape-webui/dist
 
-可选：--home /root/.landscape-router（远端安装目录）、--api-port 443、
+可选：--home /root/.ostium（远端安装目录）、--api-port 443、
       --skip-bin、--skip-web、--git <期望的短 sha>。
 """
 
@@ -98,7 +98,7 @@ def deploy_bin(rem, args):
     local_bin = args.bin
     if not local_bin or not os.path.isfile(local_bin):
         raise SystemExit(f"二进制不存在：{local_bin}")
-    remote_bin = posixpath.join(args.home, "landscape-webserver")
+    remote_bin = posixpath.join(args.home, "ostium-webserver")
     stamp = rem.sh("date +%Y%m%d-%H%M%S")
     print(f"[bin] 上传 {os.path.getsize(local_bin):,} B")
     rem.put(local_bin, remote_bin + ".new")
@@ -108,9 +108,9 @@ def deploy_bin(rem, args):
     rem.sh(f"chmod +x {remote_bin}.new && mv -f {remote_bin}.new {remote_bin} && chmod +x {remote_bin}")
     # 回滚点固定保留最近 3 份（`tail -n +4`）；与线上运维脚本同一口径，别改成别的数字
     rem.sh(f"ls -t {remote_bin}.bak-* 2>/dev/null | tail -n +4 | xargs -r rm -f")
-    print("[bin] 重启 landscape")
+    print("[bin] 重启 ostium")
     try:
-        rem.sh("systemctl restart landscape", timeout=30)
+        rem.sh("systemctl restart ostium", timeout=30)
     except Exception:
         # 重启会把这条命令通道一起打断，服务通常已经起来，下面靠 /api/version 取证
         print("[bin] restart 命令通道超时（预期行为），改由 /api/version 判定")
@@ -157,7 +157,7 @@ def main():
     # 面板账号与 SSH 账号常常不同（SSH 是 123456，面板是 root/root 这类），所以单独给参数
     ap.add_argument("--api-user", default="root")
     ap.add_argument("--api-password", default="root")
-    ap.add_argument("--home", default="/root/.landscape-router")
+    ap.add_argument("--home", default="/root/.ostium")
     ap.add_argument("--api-port", default="443")
     ap.add_argument("--bin", default=None)
     ap.add_argument("--web", default=None)
@@ -167,7 +167,7 @@ def main():
     args = ap.parse_args()
 
     rem = Remote(args.host, args.user, args.password, args.api_port)
-    remote_bin = posixpath.join(args.home, "landscape-webserver")
+    remote_bin = posixpath.join(args.home, "ostium-webserver")
 
     if args.skip_bin:
         local_bin_sha = rem.sh(f"sha256sum {remote_bin} | cut -d' ' -f1")
@@ -196,7 +196,7 @@ def main():
 
     # 业务面冒烟：优先用本机 sys token（root 可读），拿不到再走面板账号登录。
     # 注意 SSH 账号密码与面板账号密码不是一回事，别混用。
-    token = rem.sh(f"cat {posixpath.join(args.home, 'landscape_api_token')} 2>/dev/null").strip()
+    token = rem.sh(f"cat {posixpath.join(args.home, 'ostium_api_token')} 2>/dev/null").strip()
     if not token:
         login = rem.sh(
             f"curl -sk -X POST {rem.base}/api/auth/login -H 'Content-Type: application/json' "

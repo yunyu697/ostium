@@ -6,7 +6,7 @@ export default {
   console_download_failed: "Failed to download config",
 
   import_init_desc:
-    "Upload an init file to validate its version first. When Upload only is disabled, the file is saved as landscape_init.toml for the next initialization.",
+    "Upload an init file to validate its version first. When Upload only is disabled, the file is saved as ostium_init.toml for the next initialization. Legacy init files are still accepted.",
   select_init_file: "Select Init File",
   upload_only: "Upload only and validate",
   import_init: "Import Init File",
@@ -16,5 +16,5 @@ export default {
   import_install_success:
     "Init file saved for the next initialization, version: {version}. Initialization lock has been handled.",
   import_install_warning:
-    "Disabling upload only overwrites landscape_init.toml in the config directory and removes the initialization lock. The next restart will initialize from this init file.",
+    "Disabling upload only overwrites ostium_init.toml in the config directory and removes the initialization lock. The next restart will initialize from this init file.",
 };

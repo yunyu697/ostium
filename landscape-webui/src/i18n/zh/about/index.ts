@@ -3,7 +3,8 @@ export default {
   documentation: "文档",
   api_docs: "API 文档",
   license_project_name: "上游项目 Landscape",
-  license_text: "以",
+  derivative_label: "Landscape 衍生项目",
+  license_text: "·",
   license_name: "GPLv3 许可",
   lede: "简介、版本与运行信息。",
   description:
@@ -11,4 +12,7 @@ export default {
   version_label: "版本",
   runtime_label: "运行时",
   license_label: "许可",
+  upstream_note:
+    "Ostium 是 Landscape 的衍生项目，改名与后续改动由 Ostium 维护者负责。Ostium 与 Landscape 原作者之间不存在隶属、合作或背书关系。",
+  upstream_repo: "查看上游仓库",
 };

@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, RouteRecordRaw } from "vue-router";
 
-import Landscape from "@/views/Landscape.vue";
+import Overview from "@/views/Overview.vue";
 import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
@@ -41,7 +41,7 @@ const inner_zone: Array<RouteRecordRaw> = [
   {
     path: "/",
     name: "routes.dashboard",
-    component: Landscape,
+    component: Overview,
   },
   {
     path: "/net-settings",

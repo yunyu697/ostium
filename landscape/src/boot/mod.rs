@@ -47,14 +47,14 @@ pub enum BootError {
 pub const INIT_LOCK_FILE_CONTENT: &str = r#"⚠ 警告 ⚠
 如果您不知道删除这个文件的操作是否正确, 请不要删除这个文件.
 此文件用于确定当前的 Ostium 是否已经初始化.
-删除后将会依照 landscape_init.toml 中的配置进行初始化.
-如果不存在 landscape_init.toml 则会清空已有的所有配置.
+删除后将会依照 ostium_init.toml 中的配置进行初始化.
+如果不存在 ostium_init.toml 则会清空已有的所有配置.
 
 ⚠ WARNING ⚠
 If you don't know whether deleting this file is correct, please do not delete it.
 This file is used to determine whether the current Ostium has been initialized.
-After deletion, it will be initialized according to the configuration in landscape_init.toml.
-If landscape_init.toml does not exist, all existing configurations will be cleared.
+After deletion, it will be initialized according to the configuration in ostium_init.toml.
+If ostium_init.toml does not exist, all existing configurations will be cleared.
 "#;
 
 /// 返回是否进行初始化操作
@@ -62,11 +62,13 @@ If landscape_init.toml does not exist, all existing configurations will be clear
 /// None: 无需进行初始化
 /// Err: 出现错误退出
 pub fn boot_check<P: AsRef<Path>>(home_path: P) -> Result<Option<InitConfig>, BootError> {
-    let lock_path = home_path.as_ref().join(INIT_LOCK_FILE_NAME);
+    let home = home_path.as_ref();
+    let lock_path = landscape_common::existing_init_lock_path(home);
 
-    if !lock_path.exists() {
+    if lock_path.is_none() {
         tracing::info!("init lock file not exist, do init");
-        let config_path = home_path.as_ref().join(INIT_FILE_NAME);
+        let config_path = landscape_common::existing_init_file_path(home)
+            .unwrap_or_else(|| home.join(INIT_FILE_NAME));
         let config = if config_path.exists() && config_path.is_file() {
             let config_raw = std::fs::read_to_string(&config_path).map_err(|source| {
                 BootError::ReadInitConfig { path: config_path.display().to_string(), source }
@@ -83,7 +85,9 @@ pub fn boot_check<P: AsRef<Path>>(home_path: P) -> Result<Option<InitConfig>, Bo
         return Ok(Some(config));
     }
 
-    if lock_path.is_file() {
+    if let Some(lock_path) = lock_path
+        && lock_path.is_file()
+    {
         tracing::info!("init lock file is exist, skip init");
         return Ok(None);
     }

@@ -90,7 +90,7 @@ pub fn plan(p: &TailscaleProfile) -> TailscalePlan {
     match &p.auth_key {
         Some(k) if !k.trim().is_empty() => {
             args.push(format!("--auth-key={}", k.trim()));
-            args.push("--hostname=landscape".into());
+            args.push("--hostname=ostium".into());
         }
         _ => {
             warnings.push("没有填写授权 key，首次启用会输出一个登录链接，需要点开确认。".into());

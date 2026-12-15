@@ -16,7 +16,7 @@ export default {
   totp_enabled: "Two-factor authentication enabled",
   totp_recovery_title: "Recovery codes (shown only once)",
   totp_recovery_desc:
-    "10 single-use codes. Keep them offline. If you lose the authenticator and the codes, delete /root/.landscape-router/totp.json on the server to reset immediately.",
+    "10 single-use codes. Keep them offline. If you lose the authenticator and the codes, delete /root/.ostium/totp.json on the server to reset immediately.",
   totp_recovery_copy: "Copy all",
   totp_recovery_copied: "Copied",
   totp_recovery_done: "I saved them, close",

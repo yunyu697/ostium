@@ -44,16 +44,16 @@ fi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/pkg"
-mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/lib/landscape" "$STAGE/usr/lib/landscape/static" "$STAGE/usr/bin" \
+mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/lib/ostium" "$STAGE/usr/lib/ostium/static" "$STAGE/usr/bin" \
     "$STAGE/usr/lib/systemd/system" "$STAGE/etc/apt/apt.conf.d" "$STAGE/var/lib/landscape"
 
-install -m 0755 "$BINARY" "$STAGE/usr/lib/landscape/landscape-webserver"
-cp -a "$STATIC_DIR/." "$STAGE/usr/lib/landscape/static/"
-install -m 0755 "$ROOT/scripts/hostnet.sh" "$STAGE/usr/lib/landscape/hostnet.sh"
-install -m 0755 "$ROOT/scripts/landscape-migrate.sh" "$STAGE/usr/lib/landscape/landscape-migrate"
-install -m 0755 "$ROOT/packaging/debian/apt-guard" "$STAGE/usr/lib/landscape/apt-guard"
-install -m 0755 "$ROOT/packaging/debian/landscape-upgrade-check" "$STAGE/usr/lib/landscape/landscape-upgrade-check"
-install -m 0644 "$ROOT/packaging/debian/landscape.service" "$STAGE/usr/lib/systemd/system/landscape.service"
+install -m 0755 "$BINARY" "$STAGE/usr/lib/ostium/ostium-webserver"
+cp -a "$STATIC_DIR/." "$STAGE/usr/lib/ostium/static/"
+install -m 0755 "$ROOT/scripts/hostnet.sh" "$STAGE/usr/lib/ostium/hostnet.sh"
+install -m 0755 "$ROOT/scripts/landscape-migrate.sh" "$STAGE/usr/lib/ostium/landscape-migrate"
+install -m 0755 "$ROOT/packaging/debian/apt-guard" "$STAGE/usr/lib/ostium/apt-guard"
+install -m 0755 "$ROOT/packaging/debian/landscape-upgrade-check" "$STAGE/usr/lib/ostium/landscape-upgrade-check"
+install -m 0644 "$ROOT/packaging/debian/ostium.service" "$STAGE/usr/lib/systemd/system/ostium.service"
 install -m 0644 "$ROOT/packaging/debian/99landscape-guard" "$STAGE/etc/apt/apt.conf.d/99landscape-guard"
 ln -s ../lib/landscape/hostnet.sh "$STAGE/usr/bin/landscape-hostnet"
 ln -s ../lib/landscape/landscape-migrate "$STAGE/usr/bin/landscape-migrate"
@@ -79,7 +79,7 @@ Package: landscape-router
 Architecture: any
 Description: Ostium router
 EOF
-    raw="$(cd "$WORK/dpkg-src" && dpkg-shlibdeps -O "$STAGE/usr/lib/landscape/landscape-webserver" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
+    raw="$(cd "$WORK/dpkg-src" && dpkg-shlibdeps -O "$STAGE/usr/lib/ostium/ostium-webserver" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')"
     [ -n "$raw" ] || { echo "dpkg-shlibdeps returned no dependencies" >&2; exit 1; }
     DEPS="$raw, $DEPS"
 fi

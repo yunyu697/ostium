@@ -1,0 +1,21 @@
+[Unit]
+Description=Ostium
+Documentation=https://github.com/yunyu697/ostium
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/ostium/ostium-webserver --config-dir /root/.ostium --web /usr/lib/ostium/static
+Environment=LANDSCAPE_HOME=/root/.ostium
+Environment=LANDSCAPE_CONF_PATH=/root/.ostium
+Environment=LANDSCAPE_WEB_ROOT=/usr/lib/ostium/static
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillMode=mixed
+LimitMEMLOCK=infinity
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target

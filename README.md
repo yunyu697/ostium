@@ -94,13 +94,13 @@ The package declares runtime dependencies with `dpkg-shlibdeps`, checks kernel/B
 
 ```bash
 # binary + extracted static assets prepared locally
-sudo ./scripts/install.sh --binary ./landscape-webserver --static-dir ./static
+sudo ./scripts/install.sh --binary ./ostium-webserver --static-dir ./static
 ```
 
 What it does:
 
 1. Checks kernel ≥ 6.12 and BTF.
-2. Installs the binary and frontend assets into `/root/.landscape-router`.
+2. Installs the binary and frontend assets into `/root/.ostium`.
 3. Runs `scripts/hostnet.sh takeover`: marks the target NICs unmanaged in NetworkManager, backs up and removes `systemd-networkd` configs, comments out `ifupdown` stanzas, disables `dhcpcd`, releases port 53 from `systemd-resolved`, disables `ufw`, then flushes stale IPv4 addresses/routes so Ostium can hand out its own.
 4. Writes the systemd unit and starts the service.
 
@@ -185,35 +185,35 @@ ssh -L 8443:192.168.5.1:443 root@<WAN IP>
 ### 1. Create the config directory
 
 ```bash
-mkdir -p /root/.landscape-router
+mkdir -p /root/.ostium
 ```
 
 ### 2. Download the release assets
 
 - From [Releases](https://github.com/ThisSeanZhang/landscape/releases) (backend binary and frontend static assets are released separately)
   - Download `static.zip`
-  - Download the `landscape-webserver` binary for your architecture
-- Extract it to `/root/.landscape-router/static` (this is the default path, but it can be customized)
+  - Download the `ostium-webserver` binary for your architecture
+- Extract it to `/root/.ostium/static` (this is the default path, but it can be customized)
 
 ### 3. Start Ostium
 
 Run as `root`:
 
 ```bash
-./landscape-webserver
+./ostium-webserver
 ```
 
-Defaults: config at `/root/.landscape-router`, HTTPS on port `443`, user/pass `root` / `root`.
+Defaults: config at `/root/.ostium`, HTTPS on port `443`, user/pass `root` / `root`.
 
-Ostium can start directly without any pre-created configuration file. If you want to initialize it through `landscape_init.toml`, see the configuration guide on the documentation site.
+Ostium can start directly without any pre-created configuration file. If you want to initialize it through `ostium_init.toml`, see the configuration guide on the documentation site.
 
-You can check more options with `./landscape-webserver --help`.
+You can check more options with `./ostium-webserver --help`.
 
 ### 4. Open the management interface
 
-- `http://landscape.local:80` automatically redirects to HTTPS
-- `https://landscape.local:443` opens the Web UI
-- `https://landscape.local:443/api/docs` opens the REST API docs
+- `http://ostium.local:80` automatically redirects to HTTPS
+- `https://ostium.local:443` opens the Web UI
+- `https://ostium.local:443/api/docs` opens the REST API docs
 
 ## Run as a systemd Service
 
@@ -224,7 +224,7 @@ After confirming that the service is running correctly, you can configure it as 
 Description=Ostium
 
 [Service]
-ExecStart=/root/landscape-webserver
+ExecStart=/root/ostium-webserver
 Restart=always
 User=root
 LimitMEMLOCK=infinity

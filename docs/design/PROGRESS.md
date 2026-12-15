@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-15 13:41（220 重启验收：面板 80/443 上线，网关默认 8080/8443，冲突 400 且不写盘）
+最后更新：2026-12-15 16:20（Landscape→Ostium 品牌与运行时迁移在 220 原地完成，旧服务已停用）
+
+历史 2026-12-15 16:20（品牌与运行时迁移落地）：前端品牌层改为 Ostium（`OstiumMark` / `OstiumSiderBar` / `Overview`）；关于页新增「上游项目 Landscape」区块与「Ostium 是 Landscape 衍生项目、无隶属或背书」说明，登录页页脚改为「Landscape 衍生项目 · GPLv3 许可」。运行时常量、配置目录、DB、token、init 锁、mDNS、证书 SAN、Tailscale hostname、应用单元与日志前缀全部切到 Ostium，旧名保留回退。220 上执行 `scripts/migrate_to_ostium.sh --binary /root/ostium-webserver.new --static-tgz /root/ostium-static.tgz`：`/root/.landscape-router` 整体改名为 `/root/.ostium`，`landscape.service` 停用并 disable，`ostium.service` 与 `ostium-app-{mihomo,sing-box,tailscale}` 全部 active；`/api/version` 返回 `26.1.0`、web sha `1698d142…`，DB 仍为迁移前 `ostium_db.sqlite`（651264 B），`ostium.local` 与 `landscape.local` 双名可解析。迁移后热替换页脚文案，`started_at` 前后不变（1797322093），无重启。旧二进制保留在 `/root/.ostium/ostium-webserver.legacy`，旧静态在 `static.prev-*`，回退入口 `bash migrate_to_ostium.sh --rollback`。截图：`docs/design/audit-2026-12-15/ostium-brand/{about-1440,about-760,overview-1440,login-1440}.png`。验证：`cargo clippy --workspace --all-targets -- -D warnings` 通过；mDNS 20 条单测通过；`landscape-apps` 76 条单测通过；DNS 全量测试受 WSL 无 CAP_NET_ADMIN 影响，SO_MARK 相关用例失败，不作为改动回归证据。
 
 历史 2026-12-15 13:41（重启后实机验收）：220 服务 `active`，新 PID `78462`，监听 `*:80` / `*:443`；`http://127.0.0.1/ui/index.html` 返回 `308` 跳 `https://127.0.0.1/ui/index.html`，`/api/version` 报 `version=26.0.0`、`web_index_sha256=c81133ca…`。网关状态接口实测 `http_port=8080`、`https_port=8443`、`status=stop`；用 `POST /api/v1/system/config/edit/gateway` 故意提交 `http_port=443` + `enable=true`，返回 HTTP 400 `gateway.config.panel_port_conflict`、`args.port=443`，随后 `GET edit/gateway` 仍是空配置、hash 未变，证明拒绝发生在落盘前。Tailscale `GET profile` 返回 `panel_access=true`，220 本机经 `100.64.18.19` 请求 `/ui/index.html` 得 200；管理白名单当前 `enabled=false`，`ostium_mgmt` 表不存在，nft 放行规则未实开，只有单测覆盖。截图：网关页 1440 显示 HTTP 8080 / HTTPS 8443；Tailscale 设置 1440 / 760 开关默认开启。未验：从另一台 tailnet 设备（MS-7B54 / ThinkBook）实际打开 443；7B18 到 10.0.0.220 的 80/443 被上游 10.0.0.1 的转发策略挡住（只有 22 可达），不作为面板失败证据。
 

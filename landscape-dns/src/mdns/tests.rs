@@ -113,12 +113,35 @@ fn query_packet_with_unicast_response(name: &str, record_type: RecordType) -> Ve
 
 #[test]
 fn normalize_name_adds_trailing_dot_and_lowercases() {
-    assert_eq!(normalize_name("Ostium.LOCAL"), "landscape.local.");
-    assert_eq!(normalize_name("landscape.local."), "landscape.local.");
+    assert_eq!(normalize_name("Ostium.LOCAL"), "ostium.local.");
+    assert_eq!(normalize_name("ostium.local."), "ostium.local.");
 }
 
 #[test]
-fn response_answers_landscape_local_a() {
+fn response_answers_ostium_local_a() {
+    let provider = MockLocalAnswerProvider {
+        addrs: vec![IpAddr::V4(Ipv4Addr::new(192, 168, 1, 1))],
+        ifindexed: HashMap::new(),
+    };
+    let response = build_response(
+        &query_packet("ostium.local.", RecordType::A),
+        0,
+        Some(&provider),
+        MdnsResponseMode::MulticastMdns,
+    )
+    .expect("ostium.local A query must be answered");
+    let response = Message::from_vec(&response).unwrap();
+
+    assert_eq!(response.metadata.message_type, MessageType::Response);
+    assert_eq!(response.answers.len(), 1);
+    assert_eq!(response.answers[0].name.to_string(), MDNS_HOSTNAME);
+    assert_eq!(response.answers[0].record_type(), RecordType::A);
+    assert_eq!(response.answers[0].ttl, MDNS_HOST_TTL_SECS);
+    assert!(response.answers[0].mdns_cache_flush);
+}
+
+#[test]
+fn response_still_answers_legacy_landscape_local_with_its_own_name() {
     let provider = MockLocalAnswerProvider {
         addrs: vec![IpAddr::V4(Ipv4Addr::new(192, 168, 1, 1))],
         ifindexed: HashMap::new(),
@@ -129,15 +152,11 @@ fn response_answers_landscape_local_a() {
         Some(&provider),
         MdnsResponseMode::MulticastMdns,
     )
-    .expect("landscape.local A query must be answered");
+    .expect("legacy landscape.local A query must be answered");
     let response = Message::from_vec(&response).unwrap();
 
-    assert_eq!(response.metadata.message_type, MessageType::Response);
     assert_eq!(response.answers.len(), 1);
-    assert_eq!(response.answers[0].name.to_string(), MDNS_HOSTNAME);
-    assert_eq!(response.answers[0].record_type(), RecordType::A);
-    assert_eq!(response.answers[0].ttl, MDNS_HOST_TTL_SECS);
-    assert!(response.answers[0].mdns_cache_flush);
+    assert_eq!(response.answers[0].name.to_string(), "landscape.local.");
 }
 
 #[test]
@@ -167,7 +186,7 @@ fn response_requires_available_address_family() {
 
     assert!(
         build_response(
-            &query_packet("landscape.local.", RecordType::AAAA),
+            &query_packet("ostium.local.", RecordType::AAAA),
             0,
             Some(&provider),
             MdnsResponseMode::MulticastMdns,
@@ -185,7 +204,7 @@ fn response_ignores_unsupported_query_class() {
 
     assert!(
         build_response(
-            &query_packet_with_class("landscape.local.", RecordType::A, DNSClass::CH),
+            &query_packet_with_class("ostium.local.", RecordType::A, DNSClass::CH),
             0,
             Some(&provider),
             MdnsResponseMode::MulticastMdns,
@@ -202,7 +221,7 @@ fn response_deduplicates_answers_across_queries() {
     };
 
     let response = build_response(
-        &query_packet_with_types("landscape.local.", &[RecordType::A, RecordType::ANY]),
+        &query_packet_with_types("ostium.local.", &[RecordType::A, RecordType::ANY]),
         0,
         Some(&provider),
         MdnsResponseMode::MulticastMdns,
@@ -223,7 +242,7 @@ fn response_suppresses_known_answers_with_sufficient_ttl() {
 
     assert!(
         build_response(
-            &query_packet_with_known_answer("landscape.local.", MDNS_HOST_TTL_SECS / 2),
+            &query_packet_with_known_answer("ostium.local.", MDNS_HOST_TTL_SECS / 2),
             0,
             Some(&provider),
             MdnsResponseMode::MulticastMdns,
@@ -240,7 +259,7 @@ fn response_does_not_suppress_known_answers_with_low_ttl() {
     };
 
     let response = build_response(
-        &query_packet_with_known_answer("landscape.local.", MDNS_HOST_TTL_SECS / 2 - 1),
+        &query_packet_with_known_answer("ostium.local.", MDNS_HOST_TTL_SECS / 2 - 1),
         0,
         Some(&provider),
         MdnsResponseMode::MulticastMdns,
@@ -254,7 +273,7 @@ fn response_does_not_suppress_known_answers_with_low_ttl() {
 #[test]
 fn query_with_unicast_response_is_detected() {
     assert!(parse_query_unicast_response(&query_packet_with_unicast_response(
-        "landscape.local.",
+        "ostium.local.",
         RecordType::A,
     )));
 }
@@ -370,7 +389,7 @@ fn legacy_response_keeps_id_query_and_omits_cache_flush() {
         ifindexed: HashMap::new(),
     };
     let response = build_response(
-        &query_packet_with_id("landscape.local.", RecordType::A, 0x1234),
+        &query_packet_with_id("ostium.local.", RecordType::A, 0x1234),
         0,
         Some(&provider),
         MdnsResponseMode::LegacyUnicast,
@@ -395,7 +414,7 @@ fn response_uses_ifindex_specific_addresses_when_available() {
     };
 
     let response = build_response(
-        &query_packet("landscape.local.", RecordType::A),
+        &query_packet("ostium.local.", RecordType::A),
         7,
         Some(&provider),
         MdnsResponseMode::MulticastMdns,

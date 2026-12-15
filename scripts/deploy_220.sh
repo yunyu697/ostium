@@ -6,7 +6,7 @@
 # 全量全绿写下的章（target/ci-local-stamp），章里带提交号，所以"门禁过的"和"上机的"是同一份。
 #
 # 用法（在 WSL 里跑）：
-#   bash scripts/deploy_220.sh --bin ~/landscape-build/target/release/landscape-webserver
+#   bash scripts/deploy_220.sh --bin ~/landscape-build/target/release/ostium-webserver
 #   bash scripts/deploy_220.sh --bin <bin> --web ~/landscape-build/landscape-webui/dist
 #   可选：--host 10.0.0.220（默认）、--password 123456（默认，走 SSHPASS 环境变量）
 #         --git <短 sha>（默认取当前 HEAD）、--skip-ci（跳过门禁章，日志留痕）、--dry-run
@@ -36,7 +36,7 @@ PRUNE_STATIC=1
 SELFCHECK_CLASSIFY=""
 WAIT_TRIES="${WAIT_TRIES:-12}"
 API_TRIES="${API_TRIES:-1}"  # 保留变量仅为日志兼容
-HOME_DIR="/root/.landscape-router"
+HOME_DIR="/root/.ostium"
 STAMP="${ROOT}/target/ci-local-stamp"
 DEPLOY_LOG="${ROOT}/target/deploy-history.log"
 
@@ -144,7 +144,7 @@ if [[ "${PRUNE_STATIC}" -eq 1 && -z "${WEB}" ]]; then PRUNE_STATIC=0; fi
 
 BIN_SHA="$(sha256sum "${BIN}" 2>/dev/null | cut -d' ' -f1)"
 BIN_BYTES="$(stat -c %s "${BIN}" 2>/dev/null || echo '?')"
-REMOTE_BIN="${HOME_DIR}/landscape-webserver"
+REMOTE_BIN="${HOME_DIR}/ostium-webserver"
 TS="$(date +%Y%m%d-%H%M%S)"
 BACKUP="${HOME_DIR}/bak-deploy-${GIT_SHA}-${TS}"
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectionAttempts=1"
@@ -178,7 +178,7 @@ rscript() {
 wait_active() {
     local i
     for ((i = 1; i <= WAIT_TRIES; i++)); do
-        if [[ "$(rout 'systemctl is-active landscape')" == "active" ]]; then
+        if [[ "$(rout 'systemctl is-active ostium')" == "active" ]]; then
             [[ ${i} -gt 1 ]] && echo "[wait] 第 ${i} 次探测恢复（约 $(( (i - 1) * 3 ))s）"
             return 0
         fi
@@ -203,11 +203,11 @@ read_remote_sha() {
 rollback() {
     local reason="$1" sha
     echo "[rollback] ${reason}；回滚到 ${BACKUP}" >&2
-    remote "systemctl stop landscape" >/dev/null 2>&1 || true
+    remote "systemctl stop ostium" >/dev/null 2>&1 || true
     sleep 1
     remote "cp -a ${BACKUP} ${REMOTE_BIN} && chmod +x ${REMOTE_BIN}" >&2 \
         || { echo "[rollback] 复制回滚文件失败，需要人工介入" >&2; return 1; }
-    remote "systemctl start landscape" >/dev/null 2>&1 || true
+    remote "systemctl start ostium" >/dev/null 2>&1 || true
     wait_active || { echo "[rollback] 回滚后服务仍未起来，需要人工介入" >&2; return 1; }
     sha="$(read_remote_sha || true)"
     echo "[rollback] 已回滚，现役 sha256=${sha:0:16}…" >&2
@@ -223,7 +223,7 @@ static_audit_body() {
     cat <<'REMOTE_CHECK'
 set -u
 MODE="${1:-check}"
-D=/root/.landscape-router/static
+D=/root/.ostium/static
 if [ ! -f "$D/index.html" ]; then echo "INDEX missing"; exit 0; fi
 echo "INDEX_SHA $(sha256sum "$D/index.html" | cut -d' ' -f1)"
 grep -oE '(src|href)="[^"]+"' "$D/index.html" | sed -E 's/^(src|href)="//; s/"$//' \
@@ -298,7 +298,7 @@ if [[ "${CHECK_ONLY}" -eq 1 ]]; then
     export SSHPASS="${PASS}"
     LIVE_SHA="$(rout "sha256sum ${REMOTE_BIN} | cut -d' ' -f1")"
     echo "[check] 现役二进制 sha256=${LIVE_SHA:-<读不到>}"
-    ACTIVE="$(rout "systemctl is-active landscape")"
+    ACTIVE="$(rout "systemctl is-active ostium")"
     echo "[check] 服务状态=${ACTIVE:-<读不到>}"
     VJ="$(rout "curl -sk --max-time 5 https://127.0.0.1:${API_PORT}/api/version")"
     echo "[check] /api/version = ${VJ:-<读不到>}"
@@ -328,7 +328,7 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "[plan] （dry-run，不执行以下命令）"
     [[ -n "${BIN}" ]] && echo "  1) sshpass scp ${BIN} → root@${HOST}:${REMOTE_BIN}.new"
     echo "  2) ssh ${HOST}: cp -a ${REMOTE_BIN} ${BACKUP} 2>/dev/null; mv ${REMOTE_BIN}.new ${REMOTE_BIN}"
-    echo "  3) ssh ${HOST}: systemctl restart landscape（随后 3s 间隔重连轮询 is-active，最多 ${WAIT_TRIES} 次）"
+    echo "  3) ssh ${HOST}: systemctl restart ostium（随后 3s 间隔重连轮询 is-active，最多 ${WAIT_TRIES} 次）"
     echo "  4) ssh ${HOST}: sha256sum ${REMOTE_BIN}（期望 ${BIN_SHA:-?}）；不一致则 stop → cp 回 ${BACKUP} → start → 轮询"
     if [[ "${GIT_EXPLICIT:-0}" -eq 1 ]]; then
         echo "  5) ssh ${HOST}: curl -sk https://127.0.0.1:${API_PORT}/api/version（显式 --git：git 字段必须含 ${GIT_SHA}）"
@@ -351,7 +351,7 @@ remote "set -e; cp -a ${REMOTE_BIN} ${BACKUP} 2>/dev/null || true; mv ${REMOTE_B
     || { echo "[deploy] 替换失败（旧文件已备份：${BACKUP}）" >&2; exit 1; }
 
 echo "[deploy] 重启服务（重启会重置网络，ssh 必然掉一次，改为 3s 间隔重连轮询最多 ${WAIT_TRIES} 次）"
-remote "systemctl restart landscape" >/dev/null 2>&1 || true
+remote "systemctl restart ostium" >/dev/null 2>&1 || true
 wait_active || { rollback "重启后 ${WAIT_TRIES} 次探测都没等到 active"; exit 1; }
 
 RUNNING_SHA="$(read_remote_sha)" || {

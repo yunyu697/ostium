@@ -30,9 +30,9 @@ pub use singbox::{SingBoxOutput, compile_singbox};
 pub use spec::{AppId, AppSpec};
 pub use tailscale::{TailscalePlan, TailscaleProfile, plan as tailscale_plan};
 
-/// 各应用在配置目录下的位置（相对 `/root/.landscape-router/apps`）。
+/// 各应用在配置目录下的位置（相对 `/root/.ostium/apps`）。
 pub fn app_dir(kind: &str) -> String {
-    format!("/root/.landscape-router/apps/{kind}")
+    format!("/root/.ostium/apps/{kind}")
 }
 
 pub fn profile_path(kind: &str) -> String {

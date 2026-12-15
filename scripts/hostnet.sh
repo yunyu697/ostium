@@ -402,8 +402,8 @@ cmd_restore() {
 #
 # 注意：eBPF NAT 表按 LAN 端口做 key，同一个 LAN 端口只能挂一个 WAN 端口，
 # 所以不要再给 443 建 443->443（会把 8443 顶掉）。
-LAND_HOME="${LAND_HOME:-/root/.landscape-router}"
-TOKEN_FILE="${LAND_HOME}/landscape_api_token"
+LAND_HOME="${LAND_HOME:-/root/.ostium}"
+TOKEN_FILE="${LAND_HOME}/ostium_api_token"
 MGMT_PORTS="${MGMT_PORTS:-22}"
 UI_WAN_PORT="${UI_WAN_PORT:-8443}"
 UI_LAN_PORT="${UI_LAN_PORT:-443}"

@@ -60,7 +60,7 @@ export async function get_service_state(): Promise<LandscapeUnitState> {
   const res: any = await sysAxios.get("/info/service");
   return (
     res?.data ?? {
-      unit: "landscape.service",
+      unit: "ostium.service",
       active: "unknown",
       enabled: "unknown",
     }

@@ -5,7 +5,7 @@ if [ "$1" = "purge" ]; then
     rm -rf /run/landscape
 fi
 
-# Never delete /root/.landscape-router on purge. It contains the database,
+# Never delete /root/.ostium on purge. It contains the database,
 # certificates, metrics, and the initialization lock. Removing it would
 # silently erase the router configuration.
 exit 0

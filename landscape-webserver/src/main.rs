@@ -368,13 +368,13 @@ fn main() -> Result<(), StartupError> {
 async fn async_main() -> Result<(), StartupError> {
     let home_path = LAND_HOME_PATH.clone();
 
-    let lock_exists = home_path.join(landscape_common::INIT_LOCK_FILE_NAME).exists();
-    let init_exists = home_path.join(landscape_common::INIT_FILE_NAME).exists();
-    let db_exists = home_path.join(landscape_common::LANDSCAPE_DB_SQLITE_NAME).exists();
+    let lock_exists = landscape_common::existing_init_lock_path(&home_path).is_some();
+    let init_exists = landscape_common::existing_init_file_path(&home_path).is_some();
+    let db_exists = landscape_common::existing_db_path(&home_path).is_some();
 
     let args = (*LAND_ARGS).clone();
 
-    // The `config` subcommand only generates a landscape_init.toml. It does not
+    // The `config` subcommand only generates an ostium_init.toml. It does not
     // touch the database, eBPF or the running system, so handle it before any
     // logging / time-sync side effects.
     if let Some(LandscapeAction::Config(config_args)) = &args.action {
@@ -416,17 +416,22 @@ async fn async_main() -> Result<(), StartupError> {
         if lock_exists || init_exists || db_exists {
             let mut reasons = vec![];
             if lock_exists {
-                reasons
-                    .push(format!("lock file ({}) exists", landscape_common::INIT_LOCK_FILE_NAME));
+                let name = landscape_common::existing_init_lock_path(&home_path)
+                    .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                    .unwrap_or_else(|| landscape_common::OSTIUM_INIT_LOCK_FILE_NAME.to_string());
+                reasons.push(format!("lock file ({name}) exists"));
             }
             if init_exists {
-                reasons.push(format!("init toml ({}) exists", landscape_common::INIT_FILE_NAME));
+                let name = landscape_common::existing_init_file_path(&home_path)
+                    .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                    .unwrap_or_else(|| landscape_common::OSTIUM_INIT_FILE_NAME.to_string());
+                reasons.push(format!("init toml ({name}) exists"));
             }
             if db_exists {
-                reasons.push(format!(
-                    "database ({}) exists",
-                    landscape_common::LANDSCAPE_DB_SQLITE_NAME
-                ));
+                let name = landscape_common::existing_db_path(&home_path)
+                    .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                    .unwrap_or_else(|| landscape_common::OSTIUM_DB_SQLITE_NAME.to_string());
+                reasons.push(format!("database ({name}) exists"));
             }
             tracing::info!("Auto init skipped: {}.", reasons.join(", "));
         } else {
@@ -447,7 +452,7 @@ async fn async_main() -> Result<(), StartupError> {
                 }
                 None if *rollback || times.is_some() => {
                     tracing::warn!(
-                        "Using deprecated step-based database action. Prefer `landscape db rollback`."
+                        "Using deprecated step-based database action. Prefer `ostium-webserver db rollback`."
                     );
                     landscape_database::provider::db_action(
                         &config.store,
@@ -459,7 +464,7 @@ async fn async_main() -> Result<(), StartupError> {
                 }
                 None => {
                     eprintln!(
-                        "No database action selected. Use `landscape db rollback` for interactive rollback."
+                        "No database action selected. Use `ostium-webserver db rollback` for interactive rollback."
                     );
                     Ok(())
                 }

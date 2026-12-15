@@ -123,7 +123,7 @@ async fn basic_sys_info() -> LandscapeApiResult<LandscapeSystemInfo> {
     responses((status = 200, description = "Success", body = CommonApiResp<LandscapeUnitState>))
 )]
 async fn service_unit_state() -> LandscapeApiResult<LandscapeUnitState> {
-    const UNIT: &str = "landscape";
+    const UNIT: &str = "ostium";
     let query = |arg: &'static str| async move {
         match crate::apps::runtime::run_timeout("systemctl", &[arg, UNIT], 10).await {
             Ok((_, out, _)) => {

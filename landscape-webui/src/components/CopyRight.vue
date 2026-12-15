@@ -79,7 +79,7 @@ const { t } = useI18n();
         rel="noopener noreferrer"
         type="primary"
       >
-        {{ t("about.license_project_name") }}
+        {{ t("about.derivative_label") }}
       </n-button>
       {{ t("about.license_text") }}
       <n-button

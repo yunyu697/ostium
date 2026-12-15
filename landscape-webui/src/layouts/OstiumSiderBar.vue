@@ -6,7 +6,7 @@ import { useMediaQuery } from "@vueuse/core";
 import CopyRight from "@/components/CopyRight.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
 import AppMark from "@/components/apps/AppMark.vue";
-import LandscapeMark from "@/components/brand/LandscapeMark.vue";
+import OstiumMark from "@/components/brand/OstiumMark.vue";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import { useCapabilityStore } from "@/stores/capability";
 import {
@@ -143,7 +143,7 @@ watch(
     :aria-label="t('common.main_nav')"
   >
     <div class="rail-head">
-      <div class="rail-logo" aria-hidden="true"><LandscapeMark /></div>
+      <div class="rail-logo" aria-hidden="true"><OstiumMark /></div>
       <div class="rail-brand">
         <strong>Ostium</strong>
         <span>Router Console</span>

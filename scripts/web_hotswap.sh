@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 纯前端热替换：只换 220 的 `static/`，**不重启** landscape。
+# 纯前端热替换：只换 220 的 `static/`，**不重启** Ostium。
 #
 # 为什么单独立一条入口：`deploy_220.sh` 的重启是为加载新二进制准备的，而它是路由器本体，
 # `systemctl restart` 会重置接口、SSH 必掉线一次。只改前端却走整条 release 链，等于白断一次网。
-# 依据：`landscape-webserver/src/main.rs` 用 `ServeDir::new(config.web.web_root).fallback(...)`，
+# 依据：`ostium-webserver/src/main.rs` 用 `ServeDir::new(config.web.web_root).fallback(...)`，
 # tower-http 的 ServeDir 每个请求现读磁盘，所以换文件立即生效，进程不用动（台账 DP-115）。
 #
 # 用法（在 WSL 里跑）：
@@ -26,7 +26,7 @@ WEB=""
 CHECK_ONLY=0
 DRY_RUN=0
 PRUNE_STATIC=1
-HOME_DIR="/root/.landscape-router"
+HOME_DIR="/root/.ostium"
 REMOTE_TIMEOUT="${REMOTE_TIMEOUT:-60}"
 UI_PORT="${UI_PORT:-443}"
 LOG="${ROOT}/target/web-hotswap.log"
@@ -77,7 +77,7 @@ CHK="$(mktemp -t hotswapXXXX.sh)"
 cat > "${CHK}" <<'REMOTE'
 set -u
 MODE="${1:-check}"
-D="${2:-/root/.landscape-router/static}"
+D="${2:-/root/.ostium/static}"
 U="${3:-https://127.0.0.1:443}"
 
 refs() {

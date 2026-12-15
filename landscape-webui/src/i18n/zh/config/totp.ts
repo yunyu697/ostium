@@ -16,7 +16,7 @@ export default {
   totp_enabled: "两步验证已开启",
   totp_recovery_title: "恢复码（只显示这一次）",
   totp_recovery_desc:
-    "共 10 张，每张只能使用一次。请离线保存。若验证器丢了也没有恢复码，可在服务器上删除 /root/.landscape-router/totp.json 立即重置。",
+    "共 10 张，每张只能使用一次。请离线保存。若验证器丢了也没有恢复码，可在服务器上删除 /root/.ostium/totp.json 立即重置。",
   totp_recovery_copy: "复制全部",
   totp_recovery_copied: "已复制",
   totp_recovery_done: "我已保存，关闭",

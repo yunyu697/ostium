@@ -120,11 +120,11 @@ html[data-skin="hig"] .m3-rail .rail-logo {
   color: var(--hig-text);
   box-shadow: none;
 }
-html[data-skin="hig"] .m3-rail .rail-logo .landscape-mark {
+html[data-skin="hig"] .m3-rail .rail-logo .ostium-mark {
   width: 34px;
   height: 34px;
 }
-html[data-skin="hig"] .m3-rail .rail-logo .landscape-mark svg {
+html[data-skin="hig"] .m3-rail .rail-logo .ostium-mark svg {
   width: 34px;
   height: 34px;
 }

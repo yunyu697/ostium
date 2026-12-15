@@ -3,8 +3,6 @@ use std::{net::IpAddr, path::PathBuf};
 use clap::{Parser, Subcommand};
 use once_cell::sync::Lazy;
 
-use crate::LANDSCAPE_CONFIG_DIR_NAME;
-
 pub static LAND_HOSTNAME: Lazy<String> = Lazy::new(|| {
     let hostname = hostname::get().expect("无法获取主机名");
     hostname.to_string_lossy().to_string()
@@ -46,17 +44,16 @@ pub static LAND_HOME_PATH: Lazy<PathBuf> = Lazy::new(|| {
     if let Some(path) = &LAND_ARGS.config_dir {
         path.clone()
     } else {
-        let Some(path) = homedir::my_home().unwrap() else {
+        crate::default_config_home().unwrap_or_else(|| {
             panic!("can not get home path");
-        };
-        path.join(LANDSCAPE_CONFIG_DIR_NAME)
+        })
     }
 });
 
 #[derive(Parser, Debug, Clone, Default)]
 #[command(version, about, long_about = None)]
 pub struct WebCommArgs {
-    /// Static HTML location [default: /root/.landscape-router/static]
+    /// Static HTML location [default: /root/.ostium/static]
     #[arg(short, long, env = "LANDSCAPE_WEB_ROOT")]
     pub web: Option<PathBuf>,
 
@@ -76,17 +73,17 @@ pub struct WebCommArgs {
     #[arg(short, long)]
     pub export_manager: bool,
 
-    /// All Config DIR, Not file Path [default: /root/.landscape-router]
+    /// All Config DIR, Not file Path [default: /root/.ostium]
     #[clap(short, long, env = "LANDSCAPE_CONF_PATH")]
     pub config_dir: Option<PathBuf>,
 
-    /// Log File location [default: /root/.landscape-router/logs]
+    /// Log File location [default: /root/.ostium/logs]
     #[clap(long = "log_path", env = "LANDSCAPE_LOG_PATH")]
     pub log_path: Option<PathBuf>,
 
     /// Database URL, SQLite Connect Like Default
     /// sqlite://<path>
-    /// [default: sqlite:///root/.landscape-router/landscape_db.sqlite]
+    /// [default: sqlite:///root/.ostium/ostium_db.sqlite]
     #[clap(long = "db_url", env = "DATABASE_URL")]
     pub database_path: Option<String>,
 
@@ -150,7 +147,7 @@ pub enum LandscapeAction {
         times: Option<u32>,
     },
 
-    /// Generate a landscape_init.toml from high-level deployment options
+    /// Generate an ostium_init.toml from high-level deployment options
     Config(Box<crate::config::cli::ConfigCliArgs>),
 
     /// Geo source pipeline: fetch raw sources, build snapshots, inspect them
