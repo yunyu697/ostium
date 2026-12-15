@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-if [ "${LANDSCAPE_SKIP_KERNEL_CHECK:-0}" = "1" ]; then
+if [ "${OSTIUM_SKIP_KERNEL_CHECK:-0}" = "1" ]; then
     exit 0
 fi
 
@@ -9,14 +9,14 @@ kernel="$(uname -r | cut -d- -f1)"
 major="$(printf '%s' "$kernel" | cut -d. -f1)"
 minor="$(printf '%s' "$kernel" | cut -d. -f2)"
 if [ "$major" -lt 6 ] || { [ "$major" -eq 6 ] && [ "$minor" -lt 12 ]; }; then
-    echo "landscape-router requires Linux kernel >= 6.12 (found $kernel)." >&2
-    echo "Set LANDSCAPE_SKIP_KERNEL_CHECK=1 only if the target kernel is known compatible." >&2
+    echo "ostium requires Linux kernel >= 6.12 (found $kernel)." >&2
+    echo "Set OSTIUM_SKIP_KERNEL_CHECK=1 only if the target kernel is known compatible." >&2
     exit 1
 fi
 
 if [ ! -e /sys/kernel/btf/vmlinux ]; then
-    echo "landscape-router requires kernel BTF (/sys/kernel/btf/vmlinux)." >&2
-    echo "Use a Debian kernel with BTF enabled, or set LANDSCAPE_SKIP_KERNEL_CHECK=1." >&2
+    echo "ostium requires kernel BTF (/sys/kernel/btf/vmlinux)." >&2
+    echo "Use a Debian kernel with BTF enabled, or set OSTIUM_SKIP_KERNEL_CHECK=1." >&2
     exit 1
 fi
 

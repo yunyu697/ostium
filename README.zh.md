@@ -55,34 +55,20 @@ DNS 平面决策。内核执行。
 
 **故障不扩散。** 每流独立 DNS 和分流策略。容器挂了？只有经过它的流量受影响。
 
-## 使用 lkit 安装
+## 安装
 
-[Landscape Kit](https://github.com/landscape-router/landscape-kit) 提供 `lkit` 控制台与 CLI，用于安装和管理 Ostium —— 首次部署、更新、版本切换、备份/恢复、修复以及网络接管。
+上游 [Landscape Kit](https://github.com/landscape-router/landscape-kit) 的 `lkit` 安装器默认指向上游 Landscape 仓库及其 `landscape-webserver` 发布资产，不能直接安装本衍生版本（本仓库的发布资产名为 `ostium-webserver`）。
 
-```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://github.com/landscape-router/landscape-kit/releases/latest/download/install.sh | sudo sh
-# 或者：
-wget -qO- https://github.com/landscape-router/landscape-kit/releases/latest/download/install.sh | sudo sh
-```
-
-然后启动控制台：
-
-```bash
-sudo lkit
-```
-
-`sudo lkit` 会打开交互式控制台。自动化场景请使用明确的子命令，例如 `sudo lkit --non-interactive install --password-file /root/lkit-password`。发布二进制支持基于 glibc 的 Linux `x86_64` 与 `aarch64`；不支持 Alpine 等 musl 发行版。
-
-如果你希望手动安装，仍可使用下面的步骤。
+请使用下面的 Debian 包或手动安装步骤。发布二进制支持基于 glibc 的 Linux `x86_64` 与 `aarch64`；不支持 Alpine 等 musl 发行版。
 
 ### Debian 包与跨版本迁移
 
 Debian 13.x 可以直接安装 `.deb`；跨 Debian 大版本前先用迁移工具导出：
 
 ```bash
-sudo apt install ./landscape-router_0.29.0_amd64.deb
-sudo landscape-migrate export --with-token --output /root/landscape-before-upgrade.tar.gz
-sudo landscape-migrate verify /root/landscape-before-upgrade.tar.gz
+sudo apt install ./ostium_26.1.0_amd64.deb
+sudo ostium-migrate export --with-token --output /root/ostium-before-upgrade.tar.gz
+sudo ostium-migrate verify /root/ostium-before-upgrade.tar.gz
 ```
 
 安装包用 `dpkg-shlibdeps` 声明运行库依赖，`preinst` 检查内核与 BTF，apt hook 会提示 Debian 大版本升级，并且不会在宿主网络接管前自动启动服务。完整流程见 [docs/UPGRADE.zh.md](./docs/UPGRADE.zh.md) / [docs/UPGRADE.en.md](./docs/UPGRADE.en.md)。
@@ -104,7 +90,7 @@ sudo ./scripts/install.sh --binary ./ostium-webserver --static-dir ./static
 3. 执行 `scripts/hostnet.sh takeover`：把目标网卡在 NetworkManager 中设为 unmanaged、备份并移走 `systemd-networkd` 配置、注释 `ifupdown` 里对应 stanza、停用 `dhcpcd`、让 `systemd-resolved` 释放 53 端口、关闭 `ufw`，最后清掉残留的 IPv4 地址与默认路由，交给 Ostium 重新下发；
 4. 写入 systemd 单元并启动服务。
 
-所有改动都记录在 `/var/lib/landscape-hostnet/state`，可精确回滚：
+所有改动都记录在 `/var/lib/ostium-hostnet/state`，可精确回滚：
 
 ```bash
 sudo ./scripts/hostnet.sh status                 # 查看宿主侧现状与接管记录
@@ -117,12 +103,12 @@ sudo ./scripts/uninstall.sh [--purge]            # 停服务 + 删单元 + 回�
 
 #### 停服务与回滚的顺序：先 restore，再考虑停服务
 
-takeover 会把 `/etc/resolv.conf` 指向 `127.0.0.1`（DNS 交给 Ostium 自己提供）。只看服务状态的话，`systemctl stop landscape` 之后宿主的 DNS 会立刻失效，`curl`、`apt`、`ping` 域名全部报“无法解析”——看起来像“网络坏了”，其实是 resolv.conf 还指着一个已经没人监听的地址。
+takeover 会把 `/etc/resolv.conf` 指向 `127.0.0.1`（DNS 交给 Ostium 自己提供）。只看服务状态的话，`systemctl stop ostium` 之后宿主的 DNS 会立刻失效，`curl`、`apt`、`ping` 域名全部报“无法解析”——看起来像“网络坏了”，其实是 resolv.conf 还指着一个已经没人监听的地址。
 
 正确顺序：
 
 ```bash
-systemctl stop landscape
+systemctl stop ostium
 bash scripts/hostnet.sh restore     # 恢复 NM/networkd/ifupdown/dhcpcd/resolved/ufw 以及原 resolv.conf
 ```
 
@@ -190,7 +176,7 @@ mkdir -p /root/.ostium
 
 ### 2. 下载发布资源
 
-- 从 [Releases](https://github.com/ThisSeanZhang/landscape/releases)（后端二进制和前端静态资源分开发布）
+- 从 [Releases](https://github.com/yunyu697/ostium/releases)（后端二进制和前端静态资源分开发布）
   - 下载 `static.zip`
   - 下载对应架构的 `ostium-webserver` 二进制文件
 - 解压到 `/root/.ostium/static`（可额外指定，此为默认路径）
@@ -244,4 +230,4 @@ WantedBy=multi-user.target
 - `landscape-ebpf`：[GNU General Public License v2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
 - 其他部分：[GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html)
 
-如果你有建议或遇到问题，请在这里提交 Issue：<https://github.com/ThisSeanZhang/landscape/issues>
+如果你有建议或遇到问题，请在这里提交 Issue：<https://github.com/yunyu697/ostium/issues>

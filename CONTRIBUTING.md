@@ -12,7 +12,7 @@ Be respectful. Keep discussions technical and constructive.
 
 ### Reporting Bugs
 
-Use the [Bug Report template](https://github.com/ThisSeanZhang/landscape/issues/new?template=bug-报告模板---bug-report-template.md). Include:
+Use the [Bug Report template](https://github.com/yunyu697/ostium/issues/new?template=bug-报告模板---bug-report-template.md). Include:
 
 - OS, kernel version, software version
 - Exact steps to reproduce
@@ -21,13 +21,13 @@ Use the [Bug Report template](https://github.com/ThisSeanZhang/landscape/issues/
 
 ### Requesting Features
 
-Use the [Feature Request template](https://github.com/ThisSeanZhang/landscape/issues/new?template=功能请求模板---feature-request-template.md). Describe the use case and why the current behavior is insufficient.
+Use the [Feature Request template](https://github.com/yunyu697/ostium/issues/new?template=功能请求模板---feature-request-template.md). Describe the use case and why the current behavior is insufficient.
 
 If you are planning to implement a new feature yourself, we would gently suggest opening an issue first and sharing your idea. This helps avoid overlapping work with other contributors and gives us a chance to discuss the approach before you invest too much time.
 
 ### Suggesting Enhancements
 
-Use the [Feature Request template](https://github.com/ThisSeanZhang/landscape/issues/new?template=功能请求模板---feature-request-template.md). Provide clear motivation and impact.
+Use the [Feature Request template](https://github.com/yunyu697/ostium/issues/new?template=功能请求模板---feature-request-template.md). Provide clear motivation and impact.
 
 ### First-Time Contributors
 
@@ -134,4 +134,4 @@ Full builds cover the native targets plus musl (`x86_64`, `aarch64`, `riscv64`, 
 
 ## Questions?
 
-Open a [Question discussion](https://github.com/ThisSeanZhang/landscape/issues/new?template=疑问---questions.md) or check the [documentation](https://landscape.whileaway.dev/en/).
+Open a [Question discussion](https://github.com/yunyu697/ostium/issues/new?template=疑问---questions.md) or check the [documentation](https://landscape.whileaway.dev/en/).

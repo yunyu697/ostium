@@ -55,34 +55,20 @@ DNS plane decides. Kernel enforces.
 
 **One failure, one victim.** Per-flow DNS and traffic policies. A container goes down? Only the traffic routed through it is affected.
 
-## Install with lkit
+## Install
 
-[Landscape Kit](https://github.com/landscape-router/landscape-kit) provides the `lkit` console and CLI for installing and managing Ostium — first-time deployment, updates, version switching, backup/restore, repair, and network takeover.
+The upstream [Landscape Kit](https://github.com/landscape-router/landscape-kit) `lkit` installer targets the upstream Landscape repository and its `landscape-webserver` release assets. It cannot install this fork, whose assets use the `ostium-webserver` name.
 
-```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://github.com/landscape-router/landscape-kit/releases/latest/download/install.sh | sudo sh
-# Or:
-wget -qO- https://github.com/landscape-router/landscape-kit/releases/latest/download/install.sh | sudo sh
-```
-
-Then start the console:
-
-```bash
-sudo lkit
-```
-
-`sudo lkit` opens the interactive console. For automation, use an explicit subcommand, for example `sudo lkit --non-interactive install --password-file /root/lkit-password`. Release binaries support glibc-based Linux on `x86_64` and `aarch64`; musl distributions such as Alpine are not supported.
-
-The manual steps below remain available if you prefer to install by hand.
+Install with the Debian package or the manual steps below instead. Release binaries support glibc-based Linux on `x86_64` and `aarch64`; musl distributions such as Alpine are not supported.
 
 ### Debian package and migration
 
 For Debian 13.x, build or install the `.deb` and use the migration tool before changing Debian releases:
 
 ```bash
-sudo apt install ./landscape-router_0.29.0_amd64.deb
-sudo landscape-migrate export --with-token --output /root/landscape-before-upgrade.tar.gz
-sudo landscape-migrate verify /root/landscape-before-upgrade.tar.gz
+sudo apt install ./ostium_26.1.0_amd64.deb
+sudo ostium-migrate export --with-token --output /root/ostium-before-upgrade.tar.gz
+sudo ostium-migrate verify /root/ostium-before-upgrade.tar.gz
 ```
 
 The package declares runtime dependencies with `dpkg-shlibdeps`, checks kernel/BTF in `preinst`, warns on a major Debian upgrade through an apt hook, and never starts the service before host-network takeover. Full path: [docs/UPGRADE.en.md](./docs/UPGRADE.en.md) / [docs/UPGRADE.zh.md](./docs/UPGRADE.zh.md).
@@ -104,7 +90,7 @@ What it does:
 3. Runs `scripts/hostnet.sh takeover`: marks the target NICs unmanaged in NetworkManager, backs up and removes `systemd-networkd` configs, comments out `ifupdown` stanzas, disables `dhcpcd`, releases port 53 from `systemd-resolved`, disables `ufw`, then flushes stale IPv4 addresses/routes so Ostium can hand out its own.
 4. Writes the systemd unit and starts the service.
 
-Every change is recorded in `/var/lib/landscape-hostnet/state`, so it can be rolled back exactly.
+Every change is recorded in `/var/lib/ostium-hostnet/state`, so it can be rolled back exactly.
 
 ```bash
 sudo ./scripts/hostnet.sh status                 # inspect current host-side state
@@ -117,12 +103,12 @@ If the target NIC also carries your SSH session, takeover/restore automatically 
 
 #### Stopping the service vs rolling back: restore first
 
-Takeover points `/etc/resolv.conf` at `127.0.0.1` (DNS is served by Ostium itself). If you run `systemctl stop landscape` alone, the host instantly loses DNS and `curl`/`apt`/`ping` on names fail with "could not resolve host" — it looks like broken networking, but it is just a nameserver pointing at a listener that is gone.
+Takeover points `/etc/resolv.conf` at `127.0.0.1` (DNS is served by Ostium itself). If you run `systemctl stop ostium` alone, the host instantly loses DNS and `curl`/`apt`/`ping` on names fail with "could not resolve host" — it looks like broken networking, but it is just a nameserver pointing at a listener that is gone.
 
 Do it in this order:
 
 ```bash
-systemctl stop landscape
+systemctl stop ostium
 bash scripts/hostnet.sh restore     # restores NM/networkd/ifupdown/dhcpcd/resolved/ufw and the original resolv.conf
 ```
 
@@ -190,7 +176,7 @@ mkdir -p /root/.ostium
 
 ### 2. Download the release assets
 
-- From [Releases](https://github.com/ThisSeanZhang/landscape/releases) (backend binary and frontend static assets are released separately)
+- From [Releases](https://github.com/yunyu697/ostium/releases) (backend binary and frontend static assets are released separately)
   - Download `static.zip`
   - Download the `ostium-webserver` binary for your architecture
 - Extract it to `/root/.ostium/static` (this is the default path, but it can be customized)
@@ -244,4 +230,4 @@ Build guide: [BUILD.md](./BUILD.md) | [BUILD.zh.md](./BUILD.zh.md)
 - `landscape-ebpf`: [GNU General Public License v2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
 - Other parts: [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html)
 
-If you have suggestions or run into a problem, please open an [issue](https://github.com/ThisSeanZhang/landscape/issues).
+If you have suggestions or run into a problem, please open an [issue](https://github.com/yunyu697/ostium/issues).

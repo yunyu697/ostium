@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# landscape-install —— 手动安装 Ostium，并让 Ostium 完全接管宿主网络。
+# ostium-install —— 手动安装 Ostium，并让 Ostium 完全接管宿主网络。
 #
 # 用法:
 #   sudo ./scripts/install.sh --binary /root/ostium-webserver --static-dir /root/ostium-static
@@ -79,7 +79,7 @@ elif [ ! -f "$HOME_DIR/static/index.html" ]; then
 fi
 
 # 3. 宿主网络接管（若已接管则跳过）
-if [ -f /var/lib/landscape-hostnet/state ]; then
+if [ -f /var/lib/ostium-hostnet/state ]; then
     log "检测到已有接管状态，跳过 takeover"
 else
     log "开始接管宿主网络…"

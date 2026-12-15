@@ -2,7 +2,7 @@
 # 220 发布入口：一条命令做完「门禁章 → release 构建 → 部署」。
 #
 # 为什么要有这层：构建和部署是两条独立脚本，中间靠人记着"先跑门禁、再跑构建、
-# 构建要 release profile、产物路径是 output/landscape-webserver-x86_64"。任何一步
+# 构建要 release profile、产物路径是 output/ostium-webserver-x86_64"。任何一步
 # 靠人记，就会出现"门禁过了但上机的是另一份"。这里把三步串成一条，任一步失败即停。
 #
 # 关键约束（踩过的坑，别改）：
@@ -82,7 +82,7 @@ else
       && export SCRIPT_DIR="${TREE}" TARGET=x86_64 TARGET_ARCH=x86_64-unknown-linux-gnu \
          BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
       && bash scripts/build_server.sh ) || { echo "[release] 构建失败" >&2; log_step "build FAIL"; exit 1; }
-    BIN="${TREE}/output/landscape-webserver-x86_64"
+    BIN="${TREE}/output/ostium-webserver-x86_64"
     log_step "build ok bin=${BIN}"
 fi
 

@@ -199,7 +199,7 @@ jobs:
       - name: Build and push Docker image (by digest)
         run: |
           OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          IMAGE_NAME="ghcr.io/${OWNER_LOWER}/landscape-edge"
+          IMAGE_NAME="ghcr.io/${OWNER_LOWER}/ostium-edge"
 
           # 单架构镜像按 digest 推送（不打标签，不产生可拉取的中间标签），
           # 由 publish_manifest 通过 digest 合并为多架构
@@ -243,7 +243,7 @@ jobs:
       - name: Create multi-arch manifest
         run: |
           OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          IMAGE_NAME="ghcr.io/${OWNER_LOWER}/landscape-edge"
+          IMAGE_NAME="ghcr.io/${OWNER_LOWER}/ostium-edge"
 
           digest() {
             python3 -c "import json;print(json.load(open('digests/digest-$1.json'))['containerimage.digest'])"

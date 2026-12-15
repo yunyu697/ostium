@@ -15,7 +15,7 @@
 # 默认 STATIC=1 编译全静态二进制（单文件无 so 依赖，加 -static 后缀）：
 # By default STATIC=1 builds fully static binaries (single file with no .so
 # dependencies, suffixed with -static):
-#   output/landscape-webserver-<arch>-static
+#   output/ostium-webserver-<arch>-static
 #   output/redirect_pkg_handler-<arch>-static
 # STATIC=0 时为动态链接 musl libc 的二进制（不加后缀，与现有发布命名一致）。
 # With STATIC=0 it builds binaries dynamically linked against musl libc
@@ -261,8 +261,8 @@ env "${CROSS_ENV[@]}" cargo zigbuild --locked --release --target "$TARGET" --no-
 # ---------- 收集产物 ----------
 
 mkdir -p output
-cp "target/$TARGET/release/landscape-webserver" "output/landscape-webserver-$ARCH${STATIC_SUFFIX}"
+cp "target/$TARGET/release/landscape-webserver" "output/ostium-webserver-$ARCH${STATIC_SUFFIX}"
 cp "target/$TARGET/release/redirect_pkg_handler" "output/redirect_pkg_handler-$ARCH${STATIC_SUFFIX}"
 
-file "output/landscape-webserver-$ARCH${STATIC_SUFFIX}" "output/redirect_pkg_handler-$ARCH${STATIC_SUFFIX}"
+file "output/ostium-webserver-$ARCH${STATIC_SUFFIX}" "output/redirect_pkg_handler-$ARCH${STATIC_SUFFIX}"
 echo "Done, artifacts are in output/"

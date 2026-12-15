@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# landscape-uninstall —— 停止 Ostium 并回滚宿主网络接管。
+# ostium-uninstall —— 停止 Ostium 并回滚宿主网络接管。
 #
 # 用法:
 #   sudo ./scripts/uninstall.sh              # 停服务、删单元、回滚宿主网络，保留配置与数据库
-#   sudo ./scripts/uninstall.sh --purge      # 额外删除 /root/.landscape-router
+#   sudo ./scripts/uninstall.sh --purge      # 额外删除 /root/.ostium
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-HOME_DIR="/root/.landscape-router"
-UNIT="/etc/systemd/system/landscape.service"
+HOME_DIR="/root/.ostium"
+UNIT="/etc/systemd/system/ostium.service"
 PURGE=0
 
 log() { printf '[uninstall] %s\n' "$*"; }
@@ -27,7 +27,7 @@ done
 [ "$(id -u)" -eq 0 ] || die "请用 root 运行"
 
 log "停止并禁用服务"
-systemctl disable --now landscape.service >/dev/null 2>&1 || true
+systemctl disable --now ostium.service >/dev/null 2>&1 || true
 rm -f "$UNIT"
 systemctl daemon-reload
 

@@ -2,13 +2,13 @@
 set -eu
 
 HOME_DIR="${LANDSCAPE_HOME:-/root/.ostium}"
-STATE_DIR="/var/lib/landscape-hostnet"
-RELEASE_FILE="/var/lib/landscape/system-release"
+STATE_DIR="/var/lib/ostium-hostnet"
+RELEASE_FILE="/var/lib/ostium/system-release"
 
 mkdir -p "$HOME_DIR"
 chmod 700 "$HOME_DIR" || true
-mkdir -p /var/lib/landscape
-mkdir -p /run/landscape
+mkdir -p /var/lib/ostium
+mkdir -p /run/ostium
 
 if [ -r /etc/os-release ]; then
     # shellcheck disable=SC1091
@@ -16,7 +16,7 @@ if [ -r /etc/os-release ]; then
     printf '%s\n' "${VERSION_ID:-unknown}" >"$RELEASE_FILE"
 fi
 
-chmod 0755 /usr/lib/ostium/hostnet.sh /usr/lib/ostium/landscape-migrate /usr/lib/ostium/apt-guard /usr/lib/ostium/landscape-upgrade-check 2>/dev/null || true
+chmod 0755 /usr/lib/ostium/hostnet.sh /usr/lib/ostium/ostium-migrate /usr/lib/ostium/apt-guard /usr/lib/ostium/ostium-upgrade-check 2>/dev/null || true
 systemctl daemon-reload >/dev/null 2>&1 || true
 
 if [ -f "$STATE_DIR/state" ]; then
@@ -25,6 +25,6 @@ if [ -f "$STATE_DIR/state" ]; then
     echo "Ostium installed; existing host-network takeover detected, service restarted."
 else
     echo "Ostium installed, service is not started yet."
-    echo "Next: landscape-hostnet takeover --ifaces '<wan> <lan>'"
+    echo "Next: ostium-hostnet takeover --ifaces '<wan> <lan>'"
     echo "Then:  systemctl enable --now ostium.service"
 fi

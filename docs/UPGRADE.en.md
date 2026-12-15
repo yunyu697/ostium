@@ -6,13 +6,13 @@ Rules of thumb:
 
 - Security updates inside the same Debian release are low risk. Normal `apt upgrade` is fine.
 - Do not attempt an in-place major Debian upgrade over SSH. Prefer a fresh machine, install, import, then re-run network takeover.
-- You must carry `/root/.landscape-router/landscape_db.sqlite` and `landscape_init.lock`. Without the lock, Ostium treats the machine as new and may wipe existing configuration.
-- Do not carry `/var/lib/landscape-hostnet`. It is tied to interface names; takeover must be re-run on the new machine.
+- You must carry `/root/.ostium/ostium_db.sqlite` and `ostium_init.lock`. Without the lock, Ostium treats the machine as new and may wipe existing configuration.
+- Do not carry `/var/lib/ostium-hostnet`. It is tied to interface names; takeover must be re-run on the new machine.
 
 ## 1. Check the host first
 
 ```bash
-landscape-upgrade-check
+ostium-upgrade-check
 ```
 
 This prints the kernel, Debian release, BTF, service state, and installed baseline. The hard requirements are:
@@ -35,19 +35,19 @@ Do not point `debian.sources` at the next major release just to “clean up”. 
 ### 3.1 Export on the old machine
 
 ```bash
-sudo landscape-migrate export --with-token \
-  --output /root/landscape-before-upgrade.tar.gz
-sudo landscape-migrate verify /root/landscape-before-upgrade.tar.gz
+sudo ostium-migrate export --with-token \
+  --output /root/ostium-before-upgrade.tar.gz
+sudo ostium-migrate verify /root/ostium-before-upgrade.tar.gz
 ```
 
 The default export uses the SQLite online backup API and keeps the service running. The bundle contains:
 
-- `landscape_db.sqlite`
-- `landscape_init.lock`
-- `landscape_init.toml` when present
+- `ostium_db.sqlite`
+- `ostium_init.lock`
+- `ostium_init.toml` when present
 - `metric/*.sqlite`
 - `geo/cache`
-- `landscape_api_token` with `--with-token`
+- `ostium_api_token` with `--with-token`
 - `manifest.env` and `SHA256SUMS`
 
 `manifest.env` records the old interface names in `INTERFACES`. Compare them with `ip -o link show` on the new machine. If the names differ, rename the new NICs with udev / systemd `.link` before importing. Otherwise WAN/LAN and static NAT entries will point at the wrong interface.
@@ -57,16 +57,16 @@ The default export uses the SQLite online backup API and keeps the service runni
 Install Debian 13.x and confirm kernel and BTF, then:
 
 ```bash
-sudo apt install ./landscape-router_0.29.0_amd64.deb
-sudo LANDSCAPE_START_SERVICE=0 landscape-migrate import \
-  /root/landscape-before-upgrade.tar.gz --force
+sudo apt install ./ostium_26.1.0_amd64.deb
+sudo OSTIUM_START_SERVICE=0 ostium-migrate import \
+  /root/ostium-before-upgrade.tar.gz --force
 ```
 
 Do not let the service run before host-network takeover. After import:
 
 ```bash
-sudo landscape-hostnet takeover --ifaces 'ens18 ens19'
-sudo systemctl enable --now landscape.service
+sudo ostium-hostnet takeover --ifaces 'ens18 ens19'
+sudo systemctl enable --now ostium.service
 ```
 
 `--ifaces` takes “WAN LAN” in that order; use the real names on the new machine.
@@ -74,8 +74,8 @@ sudo systemctl enable --now landscape.service
 ### 3.3 Verify
 
 ```bash
-landscape-upgrade-check
-systemctl is-active landscape.service
+ostium-upgrade-check
+systemctl is-active ostium.service
 ip route
 ```
 
@@ -87,83 +87,83 @@ Only do this with console / IPMI / physical access. A remote SSH major upgrade c
 
 ```bash
 # 1. Export and verify
-sudo landscape-migrate export --with-token \
-  --output /root/landscape-before-upgrade.tar.gz
-sudo landscape-migrate verify /root/landscape-before-upgrade.tar.gz
+sudo ostium-migrate export --with-token \
+  --output /root/ostium-before-upgrade.tar.gz
+sudo ostium-migrate verify /root/ostium-before-upgrade.tar.gz
 
 # 2. Give the network back to Debian
-sudo landscape-hostnet restore
+sudo ostium-hostnet restore
 
 # 3. Point sources at the new Debian release, then
 sudo apt update
 sudo apt full-upgrade
 
 # 4. Install the new Ostium package
-sudo apt install ./landscape-router_0.29.0_amd64.deb
+sudo apt install ./ostium_26.1.0_amd64.deb
 
 # 5. Import without starting the service
-sudo LANDSCAPE_START_SERVICE=0 landscape-migrate import \
-  /root/landscape-before-upgrade.tar.gz --force
+sudo OSTIUM_START_SERVICE=0 ostium-migrate import \
+  /root/ostium-before-upgrade.tar.gz --force
 
 # 6. Take over the network, then start
-sudo landscape-hostnet takeover --ifaces 'ens18 ens19'
-sudo systemctl enable --now landscape.service
+sudo ostium-hostnet takeover --ifaces 'ens18 ens19'
+sudo systemctl enable --now ostium.service
 ```
 
-If the machine does not come back after step 3, do not reinstall repeatedly on site. Keep the disk, pull `landscape_db.sqlite` and `landscape_init.lock` from a console, and use the fresh-machine path.
+If the machine does not come back after step 3, do not reinstall repeatedly on site. Keep the disk, pull `ostium_db.sqlite` and `ostium_init.lock` from a console, and use the fresh-machine path.
 
 ## 5. apt upgrade warning
 
-The package installs `/etc/apt/apt.conf.d/99landscape-guard`. When the `base-files` candidate crosses a Debian major release, apt prints a warning and writes:
+The package installs `/etc/apt/apt.conf.d/99ostium-guard`. When the `base-files` candidate crosses a Debian major release, apt prints a warning and writes:
 
 ```bash
-cat /run/landscape/upgrade-warning
+cat /run/ostium/upgrade-warning
 ```
 
 It warns only; it does not block security updates. To block major upgrades in unattended environments:
 
 ```bash
-sudo LANDSCAPE_BLOCK_DIST_UPGRADE=1 apt upgrade
+sudo OSTIUM_BLOCK_DIST_UPGRADE=1 apt upgrade
 ```
 
 ## 6. Rollback
 
-`landscape-migrate import` backs up the current database before copying:
+`ostium-migrate import` backs up the current database before copying:
 
 ```bash
-/root/landscape-pre-migrate-<timestamp>.tar.gz
+/root/ostium-pre-migrate-<timestamp>.tar.gz
 ```
 
 To roll back:
 
 ```bash
-sudo systemctl stop landscape.service
-sudo tar -C /root/.landscape-router -xzf /root/landscape-pre-migrate-<timestamp>.tar.gz
-sudo systemctl start landscape.service
+sudo systemctl stop ostium.service
+sudo tar -C /root/.ostium -xzf /root/ostium-pre-migrate-<timestamp>.tar.gz
+sudo systemctl start ostium.service
 ```
 
-Never delete `/root/.landscape-router`. It holds the database, certificates, metrics, Geo cache, and the initialization lock.
+Never delete `/root/.ostium`. It holds the database, certificates, metrics, Geo cache, and the initialization lock.
 
 ## 7. Do not copy
 
-- `/var/lib/landscape-hostnet`: takeover state, backups, interface bindings. Re-run takeover.
-- `/root/.landscape-router/static*`: the package ships the frontend.
-- `/root/.landscape-router/*.bak-*`, `static.old-*`: stale backups, wasted space.
-- `/root/.landscape-router/logs`: no migration value.
+- `/var/lib/ostium-hostnet`: takeover state, backups, interface bindings. Re-run takeover.
+- `/root/.ostium/static*`: the package ships the frontend.
+- `/root/.ostium/*.bak-*`, `static.old-*`: stale backups, wasted space.
+- `/root/.ostium/logs`: no migration value.
 - `unix_link/register.sock`: runtime socket.
 - Docker data: migrate `/var/lib/docker` separately if containers must survive.
 
 ## 8. Bundle verification
 
 ```bash
-sudo landscape-migrate verify /path/to/bundle.tar.gz
+sudo ostium-migrate verify /path/to/bundle.tar.gz
 ```
 
 Verification checks structure and unsafe paths only; it does not import. After import, confirm:
 
-- `systemctl is-active landscape.service`
+- `systemctl is-active ostium.service`
 - 8443 console reachable
-- `landscape_init.lock` still present
+- `ostium_init.lock` still present
 - devices, DNS, flow rules, and certificates still there
 
 If interface names changed, rename the NICs first, then adjust configuration. Do not start the service and guess.

@@ -16,7 +16,7 @@
 #   libc/libelf.so 等动态库）：
 #   Artifacts (no suffix, matching the release naming of native cross builds;
 #   at runtime they depend on the target's libc/libelf.so etc.):
-#     output/landscape-webserver-<arch>
+#     output/ostium-webserver-<arch>
 #     output/redirect_pkg_handler-<arch>
 #
 # 环境变量:
@@ -262,8 +262,8 @@ env "${CROSS_ENV[@]}" cargo zigbuild --locked --release --target "$ZIG_TARGET" -
 # Note: artifacts are collected from the suffix-less directory (see the
 # comment in the build section above)
 mkdir -p output
-cp "target/$TARGET/release/landscape-webserver" "output/landscape-webserver-$ARCH"
+cp "target/$TARGET/release/landscape-webserver" "output/ostium-webserver-$ARCH"
 cp "target/$TARGET/release/redirect_pkg_handler" "output/redirect_pkg_handler-$ARCH"
 
-file "output/landscape-webserver-$ARCH" "output/redirect_pkg_handler-$ARCH"
+file "output/ostium-webserver-$ARCH" "output/redirect_pkg_handler-$ARCH"
 echo "Done, artifacts are in output/"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# landscape-hostnet —— 让 Ostium 独占宿主网络栈，并提供可回滚的恢复。
+# ostium-hostnet —— 让 Ostium 独占宿主网络栈，并提供可回滚的恢复。
 #
 # 用法:
 #   sudo ./scripts/hostnet.sh status                     # 查看宿主侧网络管理现状
@@ -17,14 +17,14 @@
 #
 set -euo pipefail
 
-STATE_DIR="/var/lib/landscape-hostnet"
+STATE_DIR="/var/lib/ostium-hostnet"
 STATE_FILE="${STATE_DIR}/state"
 BACKUP_DIR="${STATE_DIR}/backup"
 GUARD_DELAY="${GUARD_DELAY:-180}"
 
-NM_CONF="/etc/NetworkManager/conf.d/99-landscape-hostnet.conf"
+NM_CONF="/etc/NetworkManager/conf.d/99-ostium-hostnet.conf"
 RESOLVED_DROPIN_DIR="/etc/systemd/resolved.conf.d"
-RESOLVED_DROPIN="${RESOLVED_DROPIN_DIR}/99-landscape-hostnet.conf"
+RESOLVED_DROPIN="${RESOLVED_DROPIN_DIR}/99-ostium-hostnet.conf"
 IFUPDOWN_CONF="/etc/network/interfaces"
 
 log()  { printf '[hostnet] %s\n' "$*"; }
@@ -86,7 +86,7 @@ maybe_detach() {
     [ "$hit" = "1" ] || return 0
 
     local unit
-    unit="landscape-hostnet-${cmd}-$(date +%s)"
+    unit="ostium-hostnet-${cmd}-$(date +%s)"
     log "目标网卡包含 ssh 承载网卡($carrier)，改由 systemd 单元 ${unit} 后台执行"
     systemd-run --unit="$unit" --collect --no-block \
         --property=Type=oneshot \
@@ -103,7 +103,7 @@ nm_conf_content() {
     local list="" iface
     for iface in $TARGET_IFACES; do list="${list}interface-name:${iface};"; done
     cat <<EOF
-# 由 landscape-hostnet 生成：这些网卡交给 Ostium 管理，NetworkManager 不再插手
+# 由 ostium-hostnet 生成：这些网卡交给 Ostium 管理，NetworkManager 不再插手
 [keyfile]
 unmanaged-devices=${list}
 EOF
@@ -158,13 +158,13 @@ takeover_ifupdown() {
         BEGIN { n = split(ifaces, a, " "); for (i = 1; i <= n; i++) t[a[i]] = 1 }
         /^[[:space:]]*(auto|allow-[a-z]+)[[:space:]]/ {
             hit = 0; for (i = 2; i <= NF; i++) if (t[$i]) hit = 1
-            if (hit) { print "# [landscape-hostnet] " $0; next }
+            if (hit) { print "# [ostium-hostnet] " $0; next }
         }
         /^[[:space:]]*iface[[:space:]]/ {
-            hit = ($2 in t); if (hit) { inblk = 1; print "# [landscape-hostnet] " $0; next }
+            hit = ($2 in t); if (hit) { inblk = 1; print "# [ostium-hostnet] " $0; next }
             inblk = 0
         }
-        { if (inblk) print "# [landscape-hostnet] " $0; else print }
+        { if (inblk) print "# [ostium-hostnet] " $0; else print }
     ' "${BACKUP_DIR}/interfaces" >"$IFUPDOWN_CONF"
     # 关键：仅改文件不够，正在跑的 ifup / dhcp 客户端会把地址再加回来，必须显式 down 掉
     if systemctl is-active --quiet networking 2>/dev/null; then
@@ -201,7 +201,7 @@ takeover_resolved() {
     if systemctl is-active --quiet systemd-resolved; then
         mkdir -p "$RESOLVED_DROPIN_DIR"
         cat >"$RESOLVED_DROPIN" <<'EOF'
-# 由 landscape-hostnet 生成：释放 53 端口给 Ostium DNS
+# 由 ostium-hostnet 生成：释放 53 端口给 Ostium DNS
 [Resolve]
 DNSStubListener=no
 EOF
@@ -213,7 +213,7 @@ EOF
     if [ -f /etc/resolv.conf ]; then
         cp -a /etc/resolv.conf "${BACKUP_DIR}/resolv.conf" 2>/dev/null || true
         state_put RESOLV_CONF_TOUCHED 1
-        printf '# 由 landscape-hostnet 生成：指向 Ostium 内置 DNS\nnameserver 127.0.0.1\n' >/etc/resolv.conf
+        printf '# 由 ostium-hostnet 生成：指向 Ostium 内置 DNS\nnameserver 127.0.0.1\n' >/etc/resolv.conf
     fi
 }
 
@@ -355,13 +355,13 @@ cmd_takeover() {
     takeover_flush
 
     state_put DONE 1
-    log "接管完成。接下来启动 Ostium：systemctl enable --now landscape"
+    log "接管完成。接下来启动 Ostium：systemctl enable --now ostium"
 
     # 安全网：接管会清掉宿主地址，若 Ostium 在 GUARD_DELAY 秒内没接住网络（无 IPv4 / 443 未监听），
     # 自动回滚到接管前，避免把机器锁在网络外只能进 console。
     if [ "${NO_GUARD:-0}" != "1" ]; then
-        systemctl stop landscape-hostnet-guard.timer >/dev/null 2>&1 || true
-        systemd-run --on-active="${GUARD_DELAY}" --unit=landscape-hostnet-guard --collect \
+        systemctl stop ostium-hostnet-guard.timer >/dev/null 2>&1 || true
+        systemd-run --on-active="${GUARD_DELAY}" --unit=ostium-hostnet-guard --collect \
             --property=Type=oneshot /usr/bin/env bash "$(readlink -f "$0")" guard --no-guard >/dev/null 2>&1 \
             && log "已排入验收守护：${GUARD_DELAY} 秒后若仍未接住网络将自动回滚" \
             || warn "未能排入验收守护（继续手动执行 $0 guard 检查）"
@@ -488,7 +488,7 @@ cmd_guard() {
     for iface in $(state_get IFACES); do
         if has_ipv4 "$iface"; then ok=1; fi
     done
-    if [ "$ok" = "1" ] && systemctl is-active --quiet landscape && has_listener; then
+    if [ "$ok" = "1" ] && systemctl is-active --quiet ostium && has_listener; then
         log "验收通过：目标网卡已有 IPv4，${UI_LAN_PORT} 正在监听"
         # 顺手把 WAN 侧管理口保活映射补上，否则 WAN 链一开就只能在 PVE console 里救。
         if cmd_mgmt >/dev/null 2>&1; then
@@ -498,9 +498,9 @@ cmd_guard() {
         fi
         return 0
     fi
-    warn "验收失败：Ostium 没有接住网络（IPv4=${ok}, service=$(svc_state landscape), listener=$(has_listener && echo yes || echo no)）"
+    warn "验收失败：Ostium 没有接住网络（IPv4=${ok}, service=$(svc_state ostium), listener=$(has_listener && echo yes || echo no)）"
     warn "正在自动回滚到接管前的宿主网络……"
-    systemctl stop landscape >/dev/null 2>&1 || true
+    systemctl stop ostium >/dev/null 2>&1 || true
     DETACHED=1 cmd_restore
     warn "已回滚：宿主网络管理器恢复、地址重新下发。请排查 Ostium 的 WAN/LAN 配置后再重试。"
     return 1

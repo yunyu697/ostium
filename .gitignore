@@ -9,8 +9,8 @@ landscape-ebpf/src/bpf/vmlinux.h
 # docker build dir
 dockerfiles/redirect_prog/apps
 redirect_server*
-dockerfiles/landscape/.landscape-router
-dockerfiles/landscape/apps
+dockerfiles/ostium/.ostium
+dockerfiles/ostium/apps
 push_*.sh
 net.sh
 *.sqlite
@@ -35,7 +35,7 @@ landscape-types/.bindings.lock
 .env
 
 # Release artifacts
-landscape-webserver-*.gz
+ostium-webserver-*.gz
 landscape-webui-*.zip
 landscape-webui/landscape-webui-*.zip
 /dist/

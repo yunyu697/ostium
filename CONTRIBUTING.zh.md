@@ -12,7 +12,7 @@
 
 ### 报告 Bug
 
-请使用 [Bug 报告模板](https://github.com/ThisSeanZhang/landscape/issues/new?template=bug-报告模板---bug-report-template.md)。需包含：
+请使用 [Bug 报告模板](https://github.com/yunyu697/ostium/issues/new?template=bug-报告模板---bug-report-template.md)。需包含：
 
 - 操作系统、内核版本、软件版本
 - 精确的复现步骤
@@ -21,13 +21,13 @@
 
 ### 请求新功能
 
-请使用 [功能请求模板](https://github.com/ThisSeanZhang/landscape/issues/new?template=功能请求模板---feature-request-template.md)，说明使用场景以及现有功能为何不满足需求。
+请使用 [功能请求模板](https://github.com/yunyu697/ostium/issues/new?template=功能请求模板---feature-request-template.md)，说明使用场景以及现有功能为何不满足需求。
 
 假设想要贡献一个新功能，不妨先发起一个 Issue 说明一下思路。这样既能避免和其他贡献者重复劳动，也方便在投入较多时间之前一起讨论方案。
 
 ### 提议改进
 
-请使用 [功能请求模板](https://github.com/ThisSeanZhang/landscape/issues/new?template=功能请求模板---feature-request-template.md)，清楚说明动机和影响范围。
+请使用 [功能请求模板](https://github.com/yunyu697/ostium/issues/new?template=功能请求模板---feature-request-template.md)，清楚说明动机和影响范围。
 
 ### 新手贡献者
 
@@ -140,4 +140,4 @@ pnpm --filter landscape-webui build
 
 ## 有疑问？
 
-可以在 [Question 讨论区](https://github.com/ThisSeanZhang/landscape/issues/new?template=疑问---questions.md) 提问，或查阅[项目文档](https://landscape.whileaway.dev/en/)。
+可以在 [Question 讨论区](https://github.com/yunyu697/ostium/issues/new?template=疑问---questions.md) 提问，或查阅[项目文档](https://landscape.whileaway.dev/en/)。

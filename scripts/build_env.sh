@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEFAULT_ARCH="$(uname -m)"
 
 # 镜像名称
-IMAGE_NAME="landscape"
+IMAGE_NAME="ostium"
 
 # 定义支持的架构（Rust目标）
 declare -A TARGETS=(

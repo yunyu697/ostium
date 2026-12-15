@@ -13,7 +13,7 @@
 #         --prune-static（默认开；配合 --web 按引用闭包删孤儿）、--keep-orphans（关掉自动清理）
 #         --check-only（只读体检通道与现役版本）、--rollback-test（部署成功后走一次真回滚再退出 3）
 #
-# 重启即断网：landscape 是路由器本体，`systemctl restart` 会重置接口，ssh 一定掉线一次。
+# 重启即断网：ostium 是路由器本体，`systemctl restart` 会重置接口，ssh 一定掉线一次。
 # 所以"重启后检查"不能是一次同步 ssh，必须按 3s 间隔重连轮询（默认 20 次）；回滚也不能
 # 直接覆盖正在运行的文件（会 ETXTBSY），必须 stop → cp → start。
 #
@@ -404,10 +404,10 @@ if [[ -n "${WEB}" ]]; then
     echo "[deploy] 上传前端 ${WEB}"
     TMP_TGZ="$(mktemp -t webXXXX.tgz)"
     ( cd "${WEB}" && tar -czf "${TMP_TGZ}" . ) || exit 1
-    timeout 180 sshpass -e scp ${SSH_OPTS} "${TMP_TGZ}" "root@${HOST}:/tmp/landscape-web.tgz" || exit 1
+    timeout 180 sshpass -e scp ${SSH_OPTS} "${TMP_TGZ}" "root@${HOST}:/tmp/ostium-web.tgz" || exit 1
     remote "set -e; rm -rf ${HOME_DIR}/static.prev; cp -a ${HOME_DIR}/static ${HOME_DIR}/static.prev 2>/dev/null || true; \
             rm -rf ${HOME_DIR}/static && mkdir -p ${HOME_DIR}/static && \
-            tar -xzf /tmp/landscape-web.tgz -C ${HOME_DIR}/static && rm -f /tmp/landscape-web.tgz" || exit 1
+            tar -xzf /tmp/ostium-web.tgz -C ${HOME_DIR}/static && rm -f /tmp/ostium-web.tgz" || exit 1
     WEB_SHA="$(sha256sum "${WEB}/index.html" | cut -d' ' -f1)"
     # 旧写法是拿 /api/version 的 web_index_sha256 比对——那个字段由服务端对"当前 static/index.html"
     # 现算（version.rs:63 index_sha256(&ctx.web_root.join("index.html"))），等于拿刚写进去的文件跟自己比，

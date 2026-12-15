@@ -1,4 +1,4 @@
 // Warn before a Debian major upgrade can run under an installed Ostium.
 // The hook only warns; it never pins packages or blocks security updates.
-APT::Update::Post-Invoke-Success { "/usr/lib/landscape/apt-guard" ; };
-DPkg::Pre-Invoke { "/usr/lib/landscape/apt-guard" ; };
+APT::Update::Post-Invoke-Success { "/usr/lib/ostium/apt-guard" ; };
+DPkg::Pre-Invoke { "/usr/lib/ostium/apt-guard" ; };

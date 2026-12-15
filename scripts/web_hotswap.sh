@@ -144,7 +144,7 @@ elif [[ "$MODE" == "assets" ]]; then
         echo "HTTP $code $u"
     done
 elif [[ "$MODE" == "extract" ]]; then
-    tar -xzf /tmp/landscape-web.tgz -C "$D" && rm -f /tmp/landscape-web.tgz && echo EXTRACT ok
+    tar -xzf /tmp/ostium-web.tgz -C "$D" && rm -f /tmp/ostium-web.tgz && echo EXTRACT ok
 fi
 REMOTE
 
@@ -201,7 +201,7 @@ TGZ="$(mktemp -t webXXXX.tgz)"
 tar czf "${TGZ}" -C "${WEB}" .
 
 echo "[hotswap] 上传"
-timeout 180 sshpass -e scp ${SSH_OPTS} "${TGZ}" "root@${HOST}:/tmp/landscape-web.tgz" || { echo "[hotswap] scp 失败" >&2; exit 1; }
+timeout 180 sshpass -e scp ${SSH_OPTS} "${TGZ}" "root@${HOST}:/tmp/ostium-web.tgz" || { echo "[hotswap] scp 失败" >&2; exit 1; }
 rm -f "${TGZ}"
 
 echo "[hotswap] 远端解包（不重启）"

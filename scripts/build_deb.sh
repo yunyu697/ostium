@@ -45,37 +45,37 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/pkg"
 mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/lib/ostium" "$STAGE/usr/lib/ostium/static" "$STAGE/usr/bin" \
-    "$STAGE/usr/lib/systemd/system" "$STAGE/etc/apt/apt.conf.d" "$STAGE/var/lib/landscape"
+    "$STAGE/usr/lib/systemd/system" "$STAGE/etc/apt/apt.conf.d" "$STAGE/var/lib/ostium"
 
 install -m 0755 "$BINARY" "$STAGE/usr/lib/ostium/ostium-webserver"
 cp -a "$STATIC_DIR/." "$STAGE/usr/lib/ostium/static/"
 install -m 0755 "$ROOT/scripts/hostnet.sh" "$STAGE/usr/lib/ostium/hostnet.sh"
-install -m 0755 "$ROOT/scripts/landscape-migrate.sh" "$STAGE/usr/lib/ostium/landscape-migrate"
+install -m 0755 "$ROOT/scripts/ostium-migrate.sh" "$STAGE/usr/lib/ostium/ostium-migrate"
 install -m 0755 "$ROOT/packaging/debian/apt-guard" "$STAGE/usr/lib/ostium/apt-guard"
-install -m 0755 "$ROOT/packaging/debian/landscape-upgrade-check" "$STAGE/usr/lib/ostium/landscape-upgrade-check"
+install -m 0755 "$ROOT/packaging/debian/ostium-upgrade-check" "$STAGE/usr/lib/ostium/ostium-upgrade-check"
 install -m 0644 "$ROOT/packaging/debian/ostium.service" "$STAGE/usr/lib/systemd/system/ostium.service"
-install -m 0644 "$ROOT/packaging/debian/99landscape-guard" "$STAGE/etc/apt/apt.conf.d/99landscape-guard"
-ln -s ../lib/landscape/hostnet.sh "$STAGE/usr/bin/landscape-hostnet"
-ln -s ../lib/landscape/landscape-migrate "$STAGE/usr/bin/landscape-migrate"
-ln -s ../lib/landscape/landscape-upgrade-check "$STAGE/usr/bin/landscape-upgrade-check"
+install -m 0644 "$ROOT/packaging/debian/99ostium-guard" "$STAGE/etc/apt/apt.conf.d/99ostium-guard"
+ln -s ../lib/ostium/hostnet.sh "$STAGE/usr/bin/ostium-hostnet"
+ln -s ../lib/ostium/ostium-migrate "$STAGE/usr/bin/ostium-migrate"
+ln -s ../lib/ostium/ostium-upgrade-check "$STAGE/usr/bin/ostium-upgrade-check"
 
 install -m 0755 "$ROOT/packaging/debian/preinst" "$STAGE/DEBIAN/preinst"
 install -m 0755 "$ROOT/packaging/debian/postinst" "$STAGE/DEBIAN/postinst"
 install -m 0755 "$ROOT/packaging/debian/prerm" "$STAGE/DEBIAN/prerm"
 install -m 0755 "$ROOT/packaging/debian/postrm" "$STAGE/DEBIAN/postrm"
-printf '%s\n' "/etc/apt/apt.conf.d/99landscape-guard" >"$STAGE/DEBIAN/conffiles"
+printf '%s\n' "/etc/apt/apt.conf.d/99ostium-guard" >"$STAGE/DEBIAN/conffiles"
 
 DEPS="iproute2"
 if [ "$VARIANT" = "dynamic" ]; then
     mkdir -p "$WORK/dpkg-src/debian"
     cat >"$WORK/dpkg-src/debian/control" <<EOF
-Source: landscape-router
+Source: ostium
 Section: net
 Priority: optional
 Maintainer: Ostium Maintainers <yunyu697@users.noreply.github.com>
 Standards-Version: 4.6.2
 
-Package: landscape-router
+Package: ostium
 Architecture: any
 Description: Ostium router
 EOF
@@ -94,7 +94,7 @@ sed -e "s|@VERSION@|$VERSION|g" \
 (cd "$STAGE" && find . -type f ! -path './DEBIAN/*' -printf '%P\0' | sort -z | xargs -0 -r md5sum) >"$STAGE/DEBIAN/md5sums"
 
 mkdir -p "$OUTPUT_DIR"
-OUT="$OUTPUT_DIR/landscape-router_${VERSION}_${ARCH}.deb"
+OUT="$OUTPUT_DIR/ostium_${VERSION}_${ARCH}.deb"
 dpkg-deb --build --root-owner-group "$STAGE" "$OUT" >/dev/null
 echo "$OUT"
 dpkg-deb -f "$OUT" Version Depends Installed-Size

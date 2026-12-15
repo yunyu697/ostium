@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$1" = "purge" ]; then
-    rm -rf /run/landscape
+    rm -rf /run/ostium
 fi
 
 # Never delete /root/.ostium on purge. It contains the database,

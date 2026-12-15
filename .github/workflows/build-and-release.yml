@@ -87,7 +87,7 @@ jobs:
             fi
             cargo build --locked --release --package landscape-ebpf --bin redirect_pkg_handler --target ${{ matrix.settings.target }}
             mkdir -p output
-            cp target/${{ matrix.settings.target }}/release/landscape-webserver output/landscape-webserver-${{ matrix.settings.architecture }}
+            cp target/${{ matrix.settings.target }}/release/landscape-webserver output/ostium-webserver-${{ matrix.settings.architecture }}
             cp target/${{ matrix.settings.target }}/release/redirect_pkg_handler output/redirect_pkg_handler-${{ matrix.settings.architecture }}
 
       - name: Export OpenAPI spec
@@ -104,7 +104,7 @@ jobs:
       - name: Upload binary
         uses: actions/upload-artifact@v7
         with:
-          name: landscape-webserver-${{ matrix.settings.target }}
+          name: ostium-webserver-${{ matrix.settings.target }}
           path: output/*
 
       - name: Show sccache stats
@@ -113,19 +113,19 @@ jobs:
 
   # 交叉编译（cargo-zigbuild + 发行版 sysroot，见 scripts/build_musl_static.sh
   # 与 scripts/build_gnu.sh）：
-  #   - musl 目标：全静态单文件，无 so 依赖，产物 landscape-webserver-<arch>-static
+  #   - musl 目标：全静态单文件，无 so 依赖，产物 ostium-webserver-<arch>-static
   #     （s390x 无 musl std，Rust Tier 3，不参与）
   #   - gnu 目标：动态链接 glibc（运行时依赖目标机 libc/libelf.so），产物
-  #     landscape-webserver-<arch>，与原生发行版行为一致；sysroot 取 Ubuntu
+  #     ostium-webserver-<arch>，与原生发行版行为一致；sysroot 取 Ubuntu
   #     noble ports（riscv64/s390x）与 Debian sid（loong64），替代原先的
   #     gcc 交叉工具链与源码编译 zlib/elfutils
   # Cross-compilation (cargo-zigbuild + distro sysroots, see
   # scripts/build_musl_static.sh and scripts/build_gnu.sh):
   #   - musl targets: fully static single-file artifacts with no .so deps,
-  #     named landscape-webserver-<arch>-static (s390x has no musl std and is
+  #     named ostium-webserver-<arch>-static (s390x has no musl std and is
   #     excluded)
   #   - gnu targets: dynamically linked glibc binaries (runtime deps on the
-  #     target libc/libelf.so), named landscape-webserver-<arch>, matching
+  #     target libc/libelf.so), named ostium-webserver-<arch>, matching
   #     native distro behavior; sysroots come from Ubuntu noble ports
   #     (riscv64/s390x) and Debian sid (loong64), replacing the previous gcc
   #     cross toolchains and from-source zlib/elfutils builds
@@ -229,8 +229,8 @@ jobs:
       - name: Verify static linking
         if: contains(matrix.settings.target, 'musl')
         run: |
-          file output/landscape-webserver-${{ matrix.settings.architecture }}-static
-          if readelf -d output/landscape-webserver-${{ matrix.settings.architecture }}-static | grep -q NEEDED; then
+          file output/ostium-webserver-${{ matrix.settings.architecture }}-static
+          if readelf -d output/ostium-webserver-${{ matrix.settings.architecture }}-static | grep -q NEEDED; then
             echo "::error::Static artifact has dynamic dependencies"
             exit 1
           fi
@@ -238,7 +238,7 @@ jobs:
       - name: Upload binary
         uses: actions/upload-artifact@v7
         with:
-          name: landscape-webserver-${{ matrix.settings.target }}${{ contains(matrix.settings.target, 'musl') && '-static' || '' }}
+          name: ostium-webserver-${{ matrix.settings.target }}${{ contains(matrix.settings.target, 'musl') && '-static' || '' }}
           path: output/*
 
       - name: Show sccache stats
@@ -296,7 +296,7 @@ jobs:
       - name: Upload frontend
         uses: actions/upload-artifact@v7
         with:
-          name: landscape-frontend-none-all
+          name: ostium-frontend-none-all
           path: output/static.zip
 
   publish:
@@ -311,7 +311,7 @@ jobs:
       - name: Download binary
         uses: actions/download-artifact@v8
         with:
-          pattern: landscape-*
+          pattern: ostium-*
           path: output
           merge-multiple: true
 

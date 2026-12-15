@@ -2,7 +2,7 @@
 
 ## v26.1.0 — 2026-12-15
 
-这一版完成品牌层与运行时标识从 Landscape 到 Ostium 的迁移，旧安装可原地升级。
+这一版完成品牌层与运行时标识从 Landscape 到 Ostium 的迁移，并把发布产物、CLI 与安装目录统一到 Ostium 命名。当前不保留旧包名/旧资产名的双名兼容。
 
 ### 品牌与界面
 
@@ -17,6 +17,14 @@
 - mDNS 主名为 `ostium.local`，继续应答旧 `landscape.local`；证书 SAN 同时包含新旧域名。
 - Tailscale 默认 hostname 改为 `ostium`。
 - 新增 `scripts/migrate_to_ostium.sh`：原地改目录、数据文件与单元名，不删除旧数据；支持 `--rollback` 整体回退到旧服务。
+
+### 发布与安装链路
+
+- Debian 包名改为 `ostium`，产物 `dist/ostium_<version>_<arch>.deb`；安装目录 `/usr/lib/ostium`、`/var/lib/ostium`。
+- 命令改为 `ostium-hostnet`、`ostium-migrate`、`ostium-upgrade-check`；apt 守卫改为 `/etc/apt/apt.conf.d/99ostium-guard`。
+- GitHub Release 资产改为 `ostium-webserver-<arch>` 与 `ostium-frontend-none-all`；GHCR 边缘镜像改为 `ostium-edge`。
+- 构建脚本 `build_gnu.sh`、`build_musl_static.sh`、`build_server.sh`、`release_220.sh` 输出统一为 `output/ostium-webserver-*`。
+- README / UPGRADE 的包名、命令、目录、数据库与备份文件名全部改为 Ostium；上游 lkit 安装器明确标注不适用于本仓库。
 
 ### 交付与验证
 

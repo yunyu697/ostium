@@ -1,4 +1,4 @@
-Package: landscape-router
+Package: ostium
 Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: Ostium Maintainers <yunyu697@users.noreply.github.com>

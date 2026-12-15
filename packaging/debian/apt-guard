@@ -1,9 +1,9 @@
 #!/bin/sh
 set -u
 
-BASELINE_FILE="/var/lib/landscape/system-release"
-WARNING_FILE="/run/landscape/upgrade-warning"
-mkdir -p /run/landscape 2>/dev/null || true
+BASELINE_FILE="/var/lib/ostium/system-release"
+WARNING_FILE="/run/ostium/upgrade-warning"
+mkdir -p /run/ostium 2>/dev/null || true
 
 current="unknown"
 if [ -r /etc/os-release ]; then
@@ -20,7 +20,7 @@ if [ -n "${candidate_major:-}" ] && [ -n "${current_major:-}" ] && [ "$candidate
     msg="Ostium: a Debian major upgrade is queued (${current} -> ${candidate}). Export a migration bundle and verify it on a clone before upgrading. / 检测到 Debian 大版本升级，请先导出迁移包并在克隆机验证。"
     printf '%s\n' "$msg" >"$WARNING_FILE"
     printf '%s\n' "$msg" >&2
-    if [ "${LANDSCAPE_BLOCK_DIST_UPGRADE:-0}" = "1" ]; then
+    if [ "${OSTIUM_BLOCK_DIST_UPGRADE:-0}" = "1" ]; then
         exit 1
     fi
     exit 0
@@ -29,7 +29,7 @@ fi
 if [ -r "$BASELINE_FILE" ]; then
     baseline="$(cat "$BASELINE_FILE" 2>/dev/null || true)"
     if [ -n "$baseline" ] && [ "$baseline" != "$current" ]; then
-        msg="Ostium: the running Debian release (${current}) differs from the installed baseline (${baseline}). Run landscape-upgrade-check before starting the service. / 当前 Debian 版本与安装基线不一致，启动前请先运行 landscape-upgrade-check。"
+        msg="Ostium: the running Debian release (${current}) differs from the installed baseline (${baseline}). Run ostium-upgrade-check before starting the service. / 当前 Debian 版本与安装基线不一致，启动前请先运行 ostium-upgrade-check。"
         printf '%s\n' "$msg" >"$WARNING_FILE"
         printf '%s\n' "$msg" >&2
     fi
