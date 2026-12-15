@@ -21,14 +21,18 @@ pub mod runtime;
 pub mod singbox;
 pub mod spec;
 pub mod tailscale;
+pub mod zerotier;
 
 pub use compile::{CompileOutput, PreviewSummary, compile_mihomo, preview};
 pub use model::*;
 pub use presets::{FixDef, RuleSetDef, SceneDef, fixes, rule_sets, scenes};
-pub use runtime::{Archive, RuntimeSpec, probe_defs, spec as runtime_spec, unit_file};
+pub use runtime::{
+    Archive, RuntimeSpec, probe_defs, spec as runtime_spec, unit_file, unit_file_with_args,
+};
 pub use singbox::{SingBoxOutput, compile_singbox};
 pub use spec::{AppId, AppSpec};
 pub use tailscale::{TailscalePlan, TailscaleProfile, plan as tailscale_plan};
+pub use zerotier::{ZerotierPlan, ZerotierProfile, plan as zerotier_plan};
 
 /// 各应用在配置目录下的位置（相对 `/root/.ostium/apps`）。
 pub fn app_dir(kind: &str) -> String {

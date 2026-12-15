@@ -463,11 +463,6 @@ onMounted(async () => {
                   <span class="nm">
                     {{ dev.name }}
                   </span>
-                  <span class="sub">{{
-                    appMap.has(dev.name)
-                      ? t("netset.app_managed")
-                      : typeLabel(dev)
-                  }}</span>
                 </td>
                 <td>
                   <span class="chip" :data-tone="zoneTone(dev.zone_type)">
@@ -825,30 +820,34 @@ onMounted(async () => {
   border-collapse: collapse;
 }
 .netset-table th {
-  padding: 8px 14px;
+  height: 36px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--hig-separator);
   background: var(--hig-field);
   color: var(--hig-text3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
 }
 .netset-table td {
-  padding: 10px 14px;
+  height: 40px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--hig-separator);
   color: var(--hig-text2);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 .netset-table tr.grp td {
-  padding: 6px 14px;
+  height: 36px;
+  padding: 0 12px;
   background: var(--hig-field);
   color: var(--hig-text3);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .netset-table tr.grp b {
   color: var(--hig-text2);
-  font-size: 11px;
+  font-size: 12px;
 }
 .netset-table tr.grp em {
   margin-left: 8px;
@@ -873,12 +872,7 @@ onMounted(async () => {
   gap: 5px;
   color: var(--hig-text);
   font-weight: 600;
-}
-.netset-table .sub {
-  display: block;
-  margin-top: 2px;
-  color: var(--hig-text3);
-  font-size: 10.5px;
+  line-height: 20px;
 }
 .netset-table .dim {
   color: var(--hig-text3);

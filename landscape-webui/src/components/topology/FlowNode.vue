@@ -527,8 +527,8 @@ const node_style = computed(() => ({
 
 .topology-node :deep(.service-pill) {
   padding: 3px 5px;
-  border-radius: 3px;
-  font-size: 9.5px;
+  border-radius: 4px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;

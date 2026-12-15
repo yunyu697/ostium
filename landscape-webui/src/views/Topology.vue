@@ -428,7 +428,7 @@ onMounted(() => {
   background: var(--hig-field);
 }
 .pg-tools button {
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border: 0;
   border-radius: calc(var(--hig-r-ctl) - 4px);
@@ -529,7 +529,7 @@ onMounted(() => {
   flex: 0 0 auto;
 }
 .pg-seg button {
-  height: 26px;
+  height: 28px;
   padding: 0 12px;
   border: 0;
   border-radius: calc(var(--hig-r-ctl) - 4px);
@@ -600,27 +600,29 @@ onMounted(() => {
   }
 }
 
-/* 接口列表：原型同款七列，行高 32，操作两处都落到下面详情卡 */
+/* 接口列表：原型同款七列，行高 40，操作两处都落到下面详情卡 */
 .pg-iftbl {
   width: 100%;
   margin-top: 10px;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--hig-text2);
 }
 .pg-iftbl th {
-  height: 30px;
-  padding: 0 10px;
+  height: 36px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--hig-separator);
   color: var(--hig-text3);
+  font-size: 12px;
   font-weight: 500;
   text-align: left;
 }
 .pg-iftbl td {
-  height: 32px;
-  padding: 0 10px;
+  height: 40px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--hig-separator);
+  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

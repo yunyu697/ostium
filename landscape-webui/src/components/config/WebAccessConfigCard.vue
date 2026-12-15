@@ -62,56 +62,84 @@ async function save() {
       </n-button>
     </template>
 
-    <div class="web-access-desc">{{ t("config.web_access_desc") }}</div>
+    <div class="web-access-layout">
+      <div class="web-access-main">
+        <div class="web-access-desc">{{ t("config.web_access_desc") }}</div>
 
-    <n-form label-placement="left" label-width="140">
-      <n-form-item :label="t('config.web_access_http')">
-        <n-input-number
-          v-model:value="store.port"
-          :min="1"
-          :max="65535"
-          :show-button="false"
-          style="width: 160px"
-        />
-        <template #feedback>{{ t("config.web_access_http_desc") }}</template>
-      </n-form-item>
-      <n-form-item :label="t('config.web_access_https')">
-        <n-input-number
-          v-model:value="store.httpsPort"
-          :min="1"
-          :max="65535"
-          :show-button="false"
-          style="width: 160px"
-        />
-        <template #feedback>{{ t("config.web_access_https_desc") }}</template>
-      </n-form-item>
-    </n-form>
-
-    <div class="web-access-urls">
-      <div>
-        <span class="web-access-label">{{
-          t("config.web_access_current")
-        }}</span>
-        <span class="web-access-url">{{ liveUrl }}</span>
+        <n-form label-placement="left" label-width="140">
+          <n-form-item :label="t('config.web_access_http')">
+            <n-input-number
+              v-model:value="store.port"
+              :min="1"
+              :max="65535"
+              :show-button="false"
+              style="width: 160px"
+            />
+            <template #feedback>{{
+              t("config.web_access_http_desc")
+            }}</template>
+          </n-form-item>
+          <n-form-item :label="t('config.web_access_https')">
+            <n-input-number
+              v-model:value="store.httpsPort"
+              :min="1"
+              :max="65535"
+              :show-button="false"
+              style="width: 160px"
+            />
+            <template #feedback>{{
+              t("config.web_access_https_desc")
+            }}</template>
+          </n-form-item>
+        </n-form>
       </div>
-      <div>
-        <span class="web-access-label">{{ t("config.web_access_next") }}</span>
-        <span class="web-access-url">{{ nextUrl }}</span>
+
+      <div class="web-access-side">
+        <div class="web-access-urls">
+          <div>
+            <span class="web-access-label">{{
+              t("config.web_access_current")
+            }}</span>
+            <span class="web-access-url">{{ liveUrl }}</span>
+          </div>
+          <div>
+            <span class="web-access-label">{{
+              t("config.web_access_next")
+            }}</span>
+            <span class="web-access-url">{{ nextUrl }}</span>
+          </div>
+        </div>
+
+        <n-alert
+          v-if="restartPending"
+          type="info"
+          :show-icon="true"
+          class="web-access-note"
+        >
+          {{ t("config.web_access_restart") }}
+        </n-alert>
+
+        <div v-if="$slots.diagnostics" class="web-access-diag">
+          <slot name="diagnostics" />
+        </div>
       </div>
     </div>
-
-    <n-alert
-      v-if="restartPending"
-      type="info"
-      :show-icon="true"
-      class="web-access-note"
-    >
-      {{ t("config.web_access_restart") }}
-    </n-alert>
   </n-card>
 </template>
 
 <style scoped>
+.web-access-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+}
+
+.web-access-main,
+.web-access-side {
+  min-width: 0;
+}
+
 .web-access-desc {
   margin-bottom: 14px;
   font-size: 12px;
@@ -123,7 +151,6 @@ async function save() {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 2px;
   padding: 10px 12px;
   border-radius: var(--hig-r-ctl);
   background: var(--hig-subtle);
@@ -154,5 +181,18 @@ async function save() {
 
 .web-access-note {
   margin-top: 12px;
+}
+
+.web-access-diag {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hig-separator);
+}
+
+@media (max-width: 900px) {
+  .web-access-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
 }
 </style>

@@ -71,11 +71,29 @@ pub fn spec(id: AppId) -> RuntimeSpec {
             start_args: " --state=tailscaled.state --socket=tailscaled.sock --port=41641",
             listen: None,
         },
+        AppId::Zerotier => RuntimeSpec {
+            kind: "zerotier",
+            service: "ostium-app-zerotier.service",
+            binary: "zerotier-one",
+            extra_binary: Some("zerotier-cli"),
+            github_repo: Some("zerotier/ZeroTierOne"),
+            // 端口与 home 都由 profile/应用目录决定，真正写单元时用
+            // `start_args()` 渲染成「-p<port> <app_dir>」；这里的默认值只服务
+            // 不读 profile 的展示路径。
+            start_args: " -p9994",
+            listen: None,
+        },
     }
 }
 
 /// 生成 systemd unit。`dir` 是应用的绝对目录（含 bin/）。
 pub fn unit_file(s: &RuntimeSpec, dir: &str) -> String {
+    unit_file_with_args(s, dir, s.start_args)
+}
+
+/// 启动参数需要从 profile 现算（ZeroTier 的端口可改）时走这一支，
+/// 避免「预览按 profile、单元文件按常量」的静默分叉。
+pub fn unit_file_with_args(s: &RuntimeSpec, dir: &str, args: &str) -> String {
     let path_env =
         format!("{dir}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
     format!(
@@ -105,7 +123,7 @@ pub fn unit_file(s: &RuntimeSpec, dir: &str) -> String {
         dir = dir,
         path = path_env,
         bin = s.binary,
-        args = s.start_args,
+        args = args,
     )
 }
 
@@ -151,19 +169,19 @@ pub fn pick_github_asset(
             found.map(|(n, u)| (u.clone(), n.clone(), Archive::TarGz))
         }
         AppId::Tailscale => None,
+        AppId::Zerotier => None,
     }
 }
 
-/// 从 pkgs.tailscale.com/stable/ 的目录页里挑出最新的 linux 静态包。
-///
-/// 返回 `(版本, 下载地址)`。页面里同时有 `_arm64.tgz` / `_amd64.tgz`，只取 amd64。
-pub fn pick_tailscale_tarball(html: &str, arch: &str) -> Option<(String, String)> {
+/// 从 pkgs.tailscale.com/stable/ 的目录页里挑出全部可用的 linux 静态包。
+/// 返回按版本从新到旧排序的 `(版本, 下载地址)`。
+pub fn list_tailscale_tarballs(html: &str, arch: &str) -> Vec<(String, String)> {
     let arch_tag = match arch {
         "x86_64" | "amd64" => "amd64",
         "aarch64" | "arm64" => "arm64",
-        _ => return None,
+        _ => return Vec::new(),
     };
-    let mut best: Option<(Vec<u32>, String, String)> = None;
+    let mut all: Vec<(Vec<u32>, String, String)> = Vec::new();
     for token in html.split(|c: char| {
         c == '"'
             || c == '\''
@@ -189,12 +207,76 @@ pub fn pick_tailscale_tarball(html: &str, arch: &str) -> Option<(String, String)
         if nums.len() != 3 {
             continue;
         }
-        match &best {
-            Some((b, _, _)) if b >= &nums => {}
-            _ => best = Some((nums, version, t.to_string())),
+        if all.iter().any(|(_, v, _)| v == &version) {
+            continue;
         }
+        all.push((nums, version, t.to_string()));
     }
-    best.map(|(_, v, f)| (v, format!("https://pkgs.tailscale.com/stable/{f}")))
+    all.sort_by(|a, b| b.0.cmp(&a.0));
+    all.into_iter().map(|(_, v, f)| (v, format!("https://pkgs.tailscale.com/stable/{f}"))).collect()
+}
+
+/// 最新一个 Tailscale 包，等价于版本列表的第一项。
+pub fn pick_tailscale_tarball(html: &str, arch: &str) -> Option<(String, String)> {
+    list_tailscale_tarballs(html, arch).into_iter().next()
+}
+
+/// 从 download.zerotier.com 的 Debian 包目录页里挑出全部本机架构的包。
+/// 返回按版本从新到旧排序的 `(版本, 下载地址)`。
+pub fn list_zerotier_debs(html: &str, arch: &str) -> Vec<(String, String)> {
+    let arch_tag = match arch {
+        "x86_64" | "amd64" => "amd64",
+        "aarch64" | "arm64" => "arm64",
+        "armv7" | "armv7l" => "armhf",
+        "i686" | "i386" => "i386",
+        "ppc64le" => "ppc64el",
+        "s390x" => "s390x",
+        _ => return Vec::new(),
+    };
+    let mut all: Vec<(Vec<u32>, String, String)> = Vec::new();
+    for token in html.split(|c: char| {
+        c == '"'
+            || c == '\''
+            || c == '>'
+            || c == '<'
+            || c == ' '
+            || c == '\n'
+            || c == '\t'
+            || c == '='
+    }) {
+        let file = token.trim().rsplit('/').next().unwrap_or("");
+        if !file.starts_with("zerotier-one_") || !file.ends_with(&format!("_{arch_tag}.deb")) {
+            continue;
+        }
+        let version = file
+            .trim_start_matches("zerotier-one_")
+            .trim_end_matches(&format!("_{arch_tag}.deb"))
+            .to_string();
+        let nums: Vec<u32> = version.split('.').filter_map(|p| p.parse::<u32>().ok()).collect();
+        if nums.len() != 3 {
+            continue;
+        }
+        if all.iter().any(|(_, v, _)| v == &version) {
+            continue;
+        }
+        all.push((nums, version, file.to_string()));
+    }
+    all.sort_by(|a, b| b.0.cmp(&a.0));
+    all.into_iter()
+        .map(|(_, v, f)| {
+            (
+                v,
+                format!(
+                    "https://download.zerotier.com/debian/bookworm/pool/main/z/zerotier-one/{f}"
+                ),
+            )
+        })
+        .collect()
+}
+
+/// 最新一个 ZeroTier 包，等价于版本列表的第一项。
+pub fn pick_zerotier_deb(html: &str, arch: &str) -> Option<(String, String)> {
+    list_zerotier_debs(html, arch).into_iter().next()
 }
 
 /// 一个探测步骤。`key` 与 `spec.rs` 里声明的 probes 一致。
@@ -210,6 +292,21 @@ pub struct ProbeDef {
 ///
 /// 顺序有意义：先证明「端口在听」，再证明「出口能用」，最后才是「位置」和「分流」。
 pub fn probe_defs(id: AppId) -> Vec<ProbeDef> {
+    if id == AppId::Zerotier {
+        return vec![
+            ProbeDef {
+                key: "daemon", label: "守护进程在跑", url: None
+            },
+            ProbeDef {
+                key: "online",
+                label: "能连上 ZeroTier 根节点",
+                url: None,
+            },
+            ProbeDef {
+                key: "networks", label: "已加入的网络", url: None
+            },
+        ];
+    }
     let proxy = matches!(id, AppId::Mihomo | AppId::SingBox);
     if !proxy {
         return vec![
@@ -314,6 +411,33 @@ mod tests {
         assert!(parse_active("active\n"));
         assert!(!parse_active("inactive"));
         assert!(!parse_active("failed"));
+    }
+
+    #[test]
+    fn zerotier_picks_highest_version_and_arch() {
+        let html = r#"
+        <a href="/debian/bookworm/pool/main/z/zerotier-one/zerotier-one_1.14.0_amd64.deb">zerotier-one_1.14.0_amd64.deb</a>
+        <a href="/debian/bookworm/pool/main/z/zerotier-one/zerotier-one_1.16.2_amd64.deb">zerotier-one_1.16.2_amd64.deb</a>
+        <a href="/debian/bookworm/pool/main/z/zerotier-one/zerotier-one_1.16.2_arm64.deb">zerotier-one_1.16.2_arm64.deb</a>
+        "#;
+        let (v, url) = pick_zerotier_deb(html, "x86_64").unwrap();
+        assert_eq!(v, "1.16.2");
+        assert!(url.ends_with("zerotier-one_1.16.2_amd64.deb"));
+        assert!(pick_zerotier_deb(html, "riscv64").is_none());
+    }
+
+    #[test]
+    fn zerotier_unit_uses_profile_port() {
+        let s = spec(AppId::Zerotier);
+        let p = crate::zerotier::ZerotierProfile { primary_port: 19993, ..Default::default() };
+        let u = unit_file_with_args(
+            &s,
+            "/root/.ostium/apps/zerotier",
+            &p.start_args("/root/.ostium/apps/zerotier"),
+        );
+        assert!(u.contains(
+            "ExecStart=/root/.ostium/apps/zerotier/bin/zerotier-one -p19993 /root/.ostium/apps/zerotier"
+        ));
     }
 
     #[test]

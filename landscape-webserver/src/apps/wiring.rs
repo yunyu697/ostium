@@ -908,6 +908,7 @@ pub async fn on_app_started(id: AppId) {
         AppId::Mihomo => mihomo_desc(),
         AppId::SingBox => singbox_desc(),
         AppId::Tailscale => return,
+        AppId::Zerotier => return,
     };
     if let Err(e) = sync_transparent_app(&db, &desc).await {
         tracing::warn!(app = desc.key, "app wiring update after start failed: {e}");

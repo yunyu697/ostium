@@ -21,6 +21,7 @@ import Login from "@/views/Login.vue";
 import StaticNatMappingV4 from "@/views/firewall/StaticNatMappingV4.vue";
 import StaticNatMappingV6 from "@/views/firewall/StaticNatMappingV6.vue";
 import DeviceManagement from "@/views/DeviceManagement.vue";
+import { LANDSCAPE_TOKEN_KEY } from "@/lib/common";
 
 import DnsRedirect from "@/views/dns/DnsRedirect.vue";
 import DnsUpstream from "@/views/dns/DnsUpstream.vue";
@@ -136,6 +137,12 @@ const inner_zone: Array<RouteRecordRaw> = [
     props: { kind: "tailscale" },
   },
   {
+    path: "/apps/zerotier",
+    name: "routes.app-zerotier",
+    component: AppDetail,
+    props: { kind: "zerotier" },
+  },
+  {
     path: "/firewall-nat/firewall",
     name: "routes.firewall",
     component: Firewall,
@@ -226,7 +233,37 @@ const routes: Array<RouteRecordRaw> = [
 
 const router = createRouter({ history: createWebHistory(), routes });
 
+/** 同一 token 只验一次；登录后换 token 会自然重新验。 */
+let verifiedToken: string | null = null;
+
 router.beforeEach(async (to, from) => {
+  // 先验 token 再挂任何页面。以前没有这一步：首屏 `/` 会先把系统概览挂出来，
+  // 概览的接口 401 后才被拦截器踢到登录页，肉眼就是「先闪一下概览」。
+  if (to.path !== "/login") {
+    const token = localStorage.getItem(LANDSCAPE_TOKEN_KEY);
+    if (!token) {
+      return { path: "/login", state: { redirect: to.fullPath } };
+    }
+    if (token !== verifiedToken) {
+      try {
+        const resp = await fetch("/api/auth/session", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!resp.ok) throw new Error("session invalid");
+        verifiedToken = token;
+      } catch {
+        localStorage.removeItem(LANDSCAPE_TOKEN_KEY);
+        verifiedToken = null;
+        return { path: "/login", state: { redirect: to.fullPath } };
+      }
+    }
+  } else {
+    const token = localStorage.getItem(LANDSCAPE_TOKEN_KEY);
+    if (token && token === verifiedToken) {
+      return { path: "/" };
+    }
+  }
+
   const capability = to.meta.capability as string | undefined;
   if (!capability) {
     return true;

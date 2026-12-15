@@ -50,6 +50,9 @@ const useBrandBg = computed(() => bgCfg.value.mode === "brand");
 const useCanvas = computed(
   () => bgCfg.value.mode !== "brand" && bgCfg.value.mode !== "off",
 );
+const loginPageStyle = computed(() =>
+  bgCfg.value.mode === "off" ? { background: bgCfg.value.color } : undefined,
+);
 
 function paintBackdrop() {
   if (!useCanvas.value || !bgCanvas.value) return;
@@ -180,6 +183,7 @@ function back_to_password() {
   <div
     class="login-page"
     :class="{ 'login-page--brand-dark': useBrandBg && brandBg.tone === 'dark' }"
+    :style="loginPageStyle"
   >
     <div
       v-if="bgCfg.mode !== 'off'"

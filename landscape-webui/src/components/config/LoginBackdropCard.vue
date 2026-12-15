@@ -2,7 +2,12 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLoginBgStore } from "@/stores/login_bg";
-import { LOGIN_BG_MODES, type LoginBgMode } from "@/lib/loginBgPrefs";
+import {
+  LOGIN_BG_COLORS,
+  LOGIN_BG_MODES,
+  type LoginBgMode,
+} from "@/lib/loginBgPrefs";
+import { BRAND_BACKDROPS } from "@/lib/brandBackdrops";
 
 const { t } = useI18n();
 const bg = useLoginBgStore();
@@ -15,8 +20,24 @@ const motionModes = computed(() =>
   })),
 );
 
+const brands = computed(() =>
+  BRAND_BACKDROPS.map((b) => ({ ...b, label: t(b.nameKey) })),
+);
+
 function setMode(mode: LoginBgMode) {
   bg.save({ ...cfg.value, mode });
+}
+
+function pickBrand(id: (typeof BRAND_BACKDROPS)[number]["id"]) {
+  bg.save({ ...cfg.value, mode: "brand", image: id });
+}
+
+function setColor(color: string) {
+  bg.save({ ...cfg.value, mode: "off", color: color.toLowerCase() });
+}
+
+function onCustomColor(event: Event) {
+  setColor((event.target as HTMLInputElement).value);
 }
 
 // 拖动只改本地值，松手（change）再写后端，避免一拖几十次请求
@@ -60,7 +81,22 @@ function commit() {
       </button>
     </div>
 
-    <template v-if="cfg.mode !== 'off' && cfg.mode !== 'brand'">
+    <div v-if="cfg.mode === 'brand'" class="bd-grid" role="group">
+      <button
+        v-for="b in brands"
+        :key="b.id"
+        type="button"
+        class="bd-tile"
+        :class="{ on: cfg.image === b.id }"
+        :aria-label="b.label"
+        @click="pickBrand(b.id)"
+      >
+        <img :src="b.src" alt="" />
+        <span class="bd-tile__name">{{ b.label }}</span>
+      </button>
+    </div>
+
+    <template v-else-if="cfg.mode !== 'off'">
       <div class="bd-chips" role="group">
         <button
           v-for="m in motionModes"
@@ -128,6 +164,32 @@ function commit() {
         </label>
       </div>
     </template>
+
+    <div v-else class="bd-solid">
+      <div class="bd-colors" role="group">
+        <button
+          v-for="c in LOGIN_BG_COLORS"
+          :key="c"
+          type="button"
+          class="bd-color"
+          :class="{ on: cfg.color === c }"
+          :style="{ background: c }"
+          :aria-label="c"
+          :title="c"
+          @click="setColor(c)"
+        />
+      </div>
+      <label class="bd-custom">
+        <span>{{ t("config.background_color") }}</span>
+        <input
+          type="color"
+          :value="cfg.color"
+          :aria-label="t('config.background_color')"
+          @change="onCustomColor"
+        />
+        <code>{{ cfg.color }}</code>
+      </label>
+    </div>
   </n-card>
 </template>
 
@@ -139,36 +201,32 @@ function commit() {
 }
 .bd-preview {
   font-size: 12px;
+  line-height: 32px;
   color: var(--hig-accent);
   text-decoration: none;
 }
 .bd-preview:hover {
   text-decoration: underline;
 }
-.bd-desc {
-  margin: 0 0 12px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--hig-text3);
-}
 
+/* 外壳与页面页签、主题模式完全同档：26 内项、8 圆角、10 外壳。 */
 .bd-modes {
   display: inline-flex;
   gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
+  padding: 3px;
+  border-radius: var(--hig-r-ctl);
   background: var(--hig-subtle);
-  border: 0.5px solid var(--hig-separator);
+  border: 1px solid var(--hig-separator);
 }
 .bd-modes button {
-  height: 26px;
-  padding: 0 14px;
+  height: 28px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--hig-r-8);
   background: transparent;
   color: var(--hig-text2);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -185,15 +243,15 @@ function commit() {
 .bd-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
+  gap: 12px;
+  margin-top: 16px;
 }
 .bd-tile {
   position: relative;
   display: block;
   padding: 0;
   border: 1px solid var(--hig-separator);
-  border-radius: 10px;
+  border-radius: var(--hig-r-ctl);
   overflow: hidden;
   background: var(--hig-subtle);
   cursor: pointer;
@@ -207,13 +265,13 @@ function commit() {
 .bd-tile__name {
   position: absolute;
   left: 8px;
-  bottom: 7px;
-  padding: 2px 7px;
+  bottom: 8px;
+  padding: 2px 8px;
   border-radius: 6px;
   background: rgba(7, 14, 22, 0.56);
   color: #fff;
   font-size: 11px;
-  line-height: 15px;
+  line-height: 16px;
   backdrop-filter: blur(6px);
 }
 .bd-tile.on {
@@ -227,18 +285,18 @@ function commit() {
 .bd-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 16px;
 }
 .bd-chips button {
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--hig-separator);
-  border-radius: 7px;
+  border-radius: var(--hig-r-8);
   background: var(--hig-card);
   color: var(--hig-text2);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 .bd-chips button:hover {
@@ -254,17 +312,17 @@ function commit() {
 
 .bd-sliders {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 4px 24px;
-  margin-top: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 24px;
+  margin-top: 16px;
 }
 .bd-slider {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
-  height: 26px;
-  font-size: 11px;
+  height: 32px;
+  font-size: 12px;
   color: var(--hig-text2);
 }
 .bd-slider em {
@@ -300,10 +358,55 @@ function commit() {
   background: var(--hig-accent);
   cursor: pointer;
 }
-.bd-hint {
-  margin: 10px 0 0;
-  font-size: 11px;
-  line-height: 17px;
+
+.bd-solid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-top: 16px;
+}
+.bd-colors {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bd-color {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  cursor: pointer;
+}
+.bd-color:hover {
+  border-color: var(--hig-accent);
+}
+.bd-color.on {
+  border-color: var(--hig-accent);
+  box-shadow: 0 0 0 2px var(--hig-selected);
+}
+.bd-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  font-size: 12px;
+  color: var(--hig-text2);
+}
+.bd-custom input[type="color"] {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  background: var(--hig-card);
+  cursor: pointer;
+}
+.bd-custom code {
+  font-family: var(--hig-font-mono);
+  font-size: 12px;
   color: var(--hig-text3);
 }
 

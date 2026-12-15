@@ -16,6 +16,7 @@ pub enum AppId {
     Mihomo,
     SingBox,
     Tailscale,
+    Zerotier,
 }
 
 impl AppId {
@@ -24,6 +25,7 @@ impl AppId {
             AppId::Mihomo => "mihomo",
             AppId::SingBox => "sing-box",
             AppId::Tailscale => "tailscale",
+            AppId::Zerotier => "zerotier",
         }
     }
 
@@ -32,6 +34,7 @@ impl AppId {
             "mihomo" => Some(AppId::Mihomo),
             "sing-box" => Some(AppId::SingBox),
             "tailscale" => Some(AppId::Tailscale),
+            "zerotier" => Some(AppId::Zerotier),
             _ => None,
         }
     }
@@ -149,6 +152,50 @@ pub fn spec(id: AppId) -> AppSpec {
                 },
             ],
         },
+        AppId::Zerotier => AppSpec {
+            id,
+            name: crate::manifest::manifest(id).display_name,
+            summary: "把设备连成一张虚拟二层网络，跨公网也能像在同一根交换机上。",
+            minimal: vec![MinimalField {
+                key: "networks",
+                label: "网络 ID",
+                kind: FieldKind::Textarea,
+                required: false,
+                help: "一行一个 16 位十六进制网络 ID；留空可先启动守护进程，稍后再加入。",
+            }],
+            scenes: vec![
+                SceneSpec {
+                    id: "private_access",
+                    name: "只访问这个网络",
+                    desc: "只下发私网地址与路由，不改变本机默认出口。",
+                },
+                SceneSpec {
+                    id: "allow_global",
+                    name: "使用公网地址",
+                    desc: "允许下发公网地址/路由（通常是 IPv6），适合同一私有网络的定向访问。",
+                },
+                SceneSpec {
+                    id: "allow_default",
+                    name: "通过它上网",
+                    desc: "允许改写默认路由，所有流量绕行；注意带宽与回路风险。",
+                },
+            ],
+            slots: vec![SlotSpec {
+                key: "network",
+                label: "网络与端口",
+                desc: "网络列表、本地控制端口、DNS 与默认路由开关。",
+            }],
+            probes: vec![
+                ProbeSpec { key: "daemon", label: "守护进程在跑".into() },
+                ProbeSpec {
+                    key: "online",
+                    label: "是否连上 ZeroTier 根节点".into(),
+                },
+                ProbeSpec {
+                    key: "networks", label: "已加入的网络".into()
+                },
+            ],
+        },
     }
 }
 
@@ -231,7 +278,7 @@ mod tests {
 
     #[test]
     fn every_app_has_probes() {
-        for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale] {
+        for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale, AppId::Zerotier] {
             assert!(!spec(id).probes.is_empty(), "{:?} 缺少验证闭环", id);
         }
     }
@@ -254,7 +301,7 @@ mod tests {
     /// 界面显示的应用名必须就是清单里的 `display_name`，不能另抄一份。
     #[test]
     fn app_names_come_from_the_manifest() {
-        for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale] {
+        for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale, AppId::Zerotier] {
             assert_eq!(
                 spec(id).name,
                 crate::manifest::manifest(id).display_name,

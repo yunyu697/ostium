@@ -38,6 +38,7 @@ export default {
   background_motion: "动态",
   background_off: "纯色",
   background_preview: "在新窗口预览登录页",
+  background_color: "纯色颜色",
   background_static_hint:
     "品牌图中央已留空，登录卡不会压在主体上；浅色图适合浅色主题，深色图两套主题都能用。",
   group_access: "访问",

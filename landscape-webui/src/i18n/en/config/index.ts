@@ -39,6 +39,7 @@ export default {
   background_motion: "Motion",
   background_off: "Solid",
   background_preview: "Preview the sign-in page in a new window",
+  background_color: "Solid colour",
   background_static_hint:
     "Brand artwork leaves the centre clear so the card never sits on the subject; light artwork suits light themes, dark artwork works in both.",
   group_access: "Access",

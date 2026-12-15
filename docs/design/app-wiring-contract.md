@@ -21,7 +21,7 @@
 
 ## 2. 闭集应用模型
 
-`app_id` 是编译期枚举，只允许产品已实现的应用。当前闭集为 `mihomo`、`sing-box`、`tailscale`；未知 `app_id` 返回 422，不进入安装流程。`capabilitiesOf()` 不允许对未知 kind 回退到 mihomo。
+`app_id` 是编译期枚举，只允许产品已实现的应用。当前闭集为 `mihomo`、`sing-box`、`tailscale`、`zerotier`；未知 `app_id` 返回 422，不进入安装流程。`capabilitiesOf()` 不允许对未知 kind 回退到 mihomo。
 
 每个应用必须有：
 

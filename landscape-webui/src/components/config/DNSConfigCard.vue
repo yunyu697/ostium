@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useDnsConfigStore } from "@/stores/dns_config";
-import { computed, ref } from "vue";
-import { useMediaQuery } from "@vueuse/core";
+import { ref } from "vue";
 import type { FormInst, FormRules } from "naive-ui";
 import { useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
@@ -9,10 +8,10 @@ import { useI18n } from "vue-i18n";
 const dnsStore = useDnsConfigStore();
 const message = useMessage();
 const { t } = useI18n();
+const { part } = defineProps<{ part: "cache" | "doh" }>();
 
-// 窄屏 label 放不下就换到输入框上方：120px 固定宽度会把长标签挤成三行
-const narrow = useMediaQuery("(max-width: 560px)");
-const labelPlacement = computed(() => (narrow.value ? "top" : "left"));
+// 标签统一左置；窄窗口由设置页统一改成上下排，不在卡片里各自判断。
+const labelPlacement = "left" as const;
 
 const formRef = ref<FormInst | null>(null);
 const rules: FormRules = {
@@ -47,101 +46,105 @@ async function saveBlock(save: () => Promise<void>) {
 </script>
 
 <template>
-  <n-space vertical size="large">
-    <n-card :title="t('config.dns_title')" id="dns-config">
-      <template #header-extra>
-        <n-button
-          type="primary"
-          :disabled="dnsStore.cache.hash === null || dnsStore.cache.saving"
-          :loading="dnsStore.cache.saving"
-          @click="saveBlock(dnsStore.saveCache)"
-        >
-          {{ t("config.save_cache") }}
-        </n-button>
-      </template>
-      <n-form
-        :model="dnsStore.cache"
+  <n-card v-if="part === 'cache'" :title="t('config.dns_title')" id="dns-config">
+    <template #header-extra>
+      <n-button
+        type="primary"
         :disabled="dnsStore.cache.hash === null || dnsStore.cache.saving"
-        :label-placement="labelPlacement"
-        label-width="120"
+        :loading="dnsStore.cache.saving"
+        @click="saveBlock(dnsStore.saveCache)"
       >
-        <n-form-item :label="t('config.cache_capacity')">
-          <n-input-number
-            v-model:value="dnsStore.cache.capacity"
-            :precision="0"
-            :min="1024"
-            :max="1048576"
-            placeholder="4096"
-            style="width: 200px"
-          />
-          <template #feedback> {{ t("config.cache_capacity_desc") }} </template>
-        </n-form-item>
-        <n-form-item :label="t('config.cache_ttl')">
-          <n-input-number
-            v-model:value="dnsStore.cache.ttl"
-            :precision="0"
-            :min="60"
-            :max="2592000"
-            placeholder="86400"
-            style="width: 200px"
-          />
-          <template #feedback> {{ t("config.cache_ttl_desc") }} </template>
-        </n-form-item>
-        <n-form-item :label="t('config.cache_negative_ttl')">
-          <n-input-number
-            v-model:value="dnsStore.cache.negativeTtl"
-            :precision="0"
-            :min="5"
-            :max="3600"
-            placeholder="120"
-            style="width: 200px"
-          />
-          <template #feedback>
-            {{ t("config.cache_negative_ttl_desc") }}
-          </template>
-        </n-form-item>
-      </n-form>
-      <n-text depth="3">{{ t("config.dns_transports") }}</n-text>
-    </n-card>
-    <n-card :title="t('config.doh_title')" id="doh-config">
-      <template #header-extra>
-        <n-button
-          type="primary"
-          :disabled="dnsStore.doh.hash === null || dnsStore.doh.saving"
-          :loading="dnsStore.doh.saving"
-          @click="saveDoh"
-        >
-          {{ t("config.save_doh") }}
-        </n-button>
-      </template>
-      <n-form
-        ref="formRef"
-        :model="dnsStore.doh"
-        :rules="rules"
+        {{ t("config.save_cache") }}
+      </n-button>
+    </template>
+    <n-form
+      :model="dnsStore.cache"
+      :disabled="dnsStore.cache.hash === null || dnsStore.cache.saving"
+      :label-placement="labelPlacement"
+      label-width="120"
+    >
+      <n-form-item :label="t('config.cache_capacity')">
+        <n-input-number
+          v-model:value="dnsStore.cache.capacity"
+          :precision="0"
+          :min="1024"
+          :max="1048576"
+          placeholder="4096"
+        />
+        <template #feedback> {{ t("config.cache_capacity_desc") }} </template>
+      </n-form-item>
+      <n-form-item :label="t('config.cache_ttl')">
+        <n-input-number
+          v-model:value="dnsStore.cache.ttl"
+          :precision="0"
+          :min="60"
+          :max="2592000"
+          placeholder="86400"
+        />
+        <template #feedback> {{ t("config.cache_ttl_desc") }} </template>
+      </n-form-item>
+      <n-form-item :label="t('config.cache_negative_ttl')">
+        <n-input-number
+          v-model:value="dnsStore.cache.negativeTtl"
+          :precision="0"
+          :min="5"
+          :max="3600"
+          placeholder="120"
+        />
+        <template #feedback>
+          {{ t("config.cache_negative_ttl_desc") }}
+        </template>
+      </n-form-item>
+    </n-form>
+    <p class="dns-note">{{ t("config.dns_transports") }}</p>
+  </n-card>
+  <n-card v-else :title="t('config.doh_title')" id="doh-config">
+    <template #header-extra>
+      <n-button
+        type="primary"
         :disabled="dnsStore.doh.hash === null || dnsStore.doh.saving"
-        :label-placement="labelPlacement"
-        label-width="120"
+        :loading="dnsStore.doh.saving"
+        @click="saveDoh"
       >
-        <n-form-item :label="t('config.doh_listen_port')" path="listenPort">
-          <n-input-number
-            v-model:value="dnsStore.doh.listenPort"
-            :min="0"
-            :max="65535"
-            :precision="0"
-            placeholder="6053"
-          />
-          <template #feedback>{{ t("config.doh_port_desc") }}</template>
-        </n-form-item>
-        <n-form-item :label="t('config.doh_http_endpoint')">
-          <n-input
-            v-model:value="dnsStore.doh.httpEndpoint"
-            clearable
-            placeholder="/dns-query"
-          />
-          <template #feedback>{{ t("config.empty_uses_default") }}</template>
-        </n-form-item>
-      </n-form>
-      <n-text depth="3">{{ t("config.doh_dhcp_renewal") }}</n-text>
-    </n-card>
-  </n-space>
+        {{ t("config.save_doh") }}
+      </n-button>
+    </template>
+    <n-form
+      ref="formRef"
+      :model="dnsStore.doh"
+      :rules="rules"
+      :disabled="dnsStore.doh.hash === null || dnsStore.doh.saving"
+      :label-placement="labelPlacement"
+      label-width="120"
+    >
+      <n-form-item :label="t('config.doh_listen_port')" path="listenPort">
+        <n-input-number
+          v-model:value="dnsStore.doh.listenPort"
+          :min="0"
+          :max="65535"
+          :precision="0"
+          placeholder="6053"
+        />
+        <template #feedback>{{ t("config.doh_port_desc") }}</template>
+      </n-form-item>
+      <n-form-item :label="t('config.doh_http_endpoint')">
+        <n-input
+          v-model:value="dnsStore.doh.httpEndpoint"
+          clearable
+          placeholder="/dns-query"
+        />
+        <template #feedback>{{ t("config.empty_uses_default") }}</template>
+      </n-form-item>
+    </n-form>
+    <p class="dns-note">{{ t("config.doh_dhcp_renewal") }}</p>
+  </n-card>
 </template>
+
+<style scoped>
+.dns-note {
+  margin: 12px 0 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--hig-text3);
+}
+</style>

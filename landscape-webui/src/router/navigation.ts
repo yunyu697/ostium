@@ -18,6 +18,7 @@ export const APP_ROUTE: Record<string, string> = {
   mihomo: "routes.app-mihomo",
   "sing-box": "routes.app-singbox",
   tailscale: "routes.app-tailscale",
+  zerotier: "routes.app-zerotier",
 };
 
 /**

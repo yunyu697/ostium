@@ -5,7 +5,7 @@ const appsAxios = applyInterceptors(
   axios.create({ baseURL: "/api/v1/apps", timeout: 60000 }),
 );
 
-export type AppKind = "mihomo" | "sing-box" | "tailscale";
+export type AppKind = "mihomo" | "sing-box" | "tailscale" | "zerotier";
 
 export interface AppSummary {
   kind: AppKind;
@@ -114,6 +114,14 @@ export interface TailscalePrefs {
   ssh: boolean;
 }
 
+export interface TailscaleTailnet {
+  id: string;
+  nickname: string;
+  tailnet: string;
+  account: string;
+  selected: boolean;
+}
+
 /** `status --json` + `debug prefs` 收敛后的运行态；界面只读这一份，不再各自解析。 */
 export interface TailscaleStatus {
   available: boolean;
@@ -129,6 +137,8 @@ export interface TailscaleStatus {
     online: boolean;
   };
   account: { login_name: string; display_name: string };
+  tailnets: TailscaleTailnet[];
+  active_tailnet: string | null;
   peers: TailscalePeer[];
   peer_count: number;
   online_peers: number;
@@ -142,6 +152,58 @@ export interface TailscaleLoginResult {
   login_url: string;
   detail: string;
   tailscale: TailscaleStatus;
+}
+
+/** ZeroTier 的一个已加入网络；`status=OK` 才代表 Central 已授权且下发了配置。 */
+export interface ZerotierNetwork {
+  nwid: string;
+  name: string;
+  status: string;
+  type: string;
+  assigned: string[];
+  mac: string;
+  device: string;
+  mtu: number | null;
+  dhcp: boolean;
+}
+
+export interface ZerotierPeer {
+  address: string;
+  role: string;
+  version: string;
+  latency: number | null;
+  direct: boolean;
+  tunneled: boolean;
+  path: string;
+}
+
+/** `zerotier-cli info/listnetworks/listpeers` 收敛后的运行态，界面只读这一份。 */
+export interface ZerotierStatus {
+  available: boolean;
+  /** Online / Offline / Unreachable / NotInstalled */
+  backend_state: string;
+  error?: string;
+  node_id: string;
+  online: boolean;
+  version: string;
+  primary_port: number | null;
+  tcp_fallback: boolean;
+  networks: ZerotierNetwork[];
+  network_count: number;
+  authorized_count: number;
+  peers: ZerotierPeer[];
+  peer_count: number;
+  direct_peers: number;
+}
+
+/** ZeroTier 保存/预览返回的命令计划；网络与端口来自 profile。 */
+export interface ZerotierPlanResult {
+  ready: boolean;
+  warnings: string[];
+  commands: { program: string; args: string[]; note: string }[];
+  networks: string[];
+  primary_port: number;
+  profile_path?: string;
 }
 
 export async function list_apps(): Promise<AppSummary[]> {
@@ -161,14 +223,14 @@ export async function get_profile(kind: AppKind): Promise<any> {
 export async function preview_profile(
   kind: AppKind,
   profile: any,
-): Promise<CompileResult | TailscalePlanResult> {
+): Promise<CompileResult | TailscalePlanResult | ZerotierPlanResult> {
   return appsAxios.post(`/${kind}/preview`, profile);
 }
 
 export async function save_profile(
   kind: AppKind,
   profile: any,
-): Promise<CompileResult | TailscalePlanResult> {
+): Promise<CompileResult | TailscalePlanResult | ZerotierPlanResult> {
   return appsAxios.put(`/${kind}/profile`, profile);
 }
 
@@ -231,6 +293,8 @@ export interface AppRuntimeStatus {
   listen: string | null;
   /** Tailscale 没有监听端口，真正的运行态在这份快照里。 */
   tailscale?: TailscaleStatus;
+  /** ZeroTier 的控制面在本地端口，网络与对端同样只认这份快照。 */
+  zerotier?: ZerotierStatus;
 }
 
 export interface AppProbeResult {
@@ -251,7 +315,7 @@ export interface EnableReport {
   steps: EnableStep[];
   probes: AppProbeResult[];
   status: AppRuntimeStatus;
-  compile?: CompileResult | TailscalePlanResult;
+  compile?: CompileResult | TailscalePlanResult | ZerotierPlanResult;
 }
 
 export async function get_status(kind: AppKind): Promise<AppRuntimeStatus> {
@@ -273,6 +337,22 @@ export async function stop_app(kind: AppKind): Promise<any> {
 /** 走 Tailscale 的登录/重新授权；没填 key 时返回一条浏览器授权链接。 */
 export async function login_tailscale(): Promise<TailscaleLoginResult> {
   return appsAxios.post(`/tailscale/login`, undefined, { timeout: 30000 });
+}
+
+export interface TailnetSwitchResult {
+  ok: boolean;
+  needs_login: boolean;
+  detail: string;
+  tailscale: TailscaleStatus;
+}
+
+/** 切到已登录的另一个 tailnet；id 来自状态里的 tailnets。 */
+export async function switch_tailnet(id: string): Promise<TailnetSwitchResult> {
+  return appsAxios.post(
+    `/tailscale/switch`,
+    { id },
+    { timeout: 30000 },
+  );
 }
 
 /** 一条「指着这个应用」的数据面配置。停用会把它置灰，真正启动后再放回去。 */
@@ -534,6 +614,54 @@ export interface KernelJob {
   error: string | null;
 }
 
+export interface AppUpdateInfo {
+  supported: boolean;
+  reason?: string;
+  installed: string | null;
+  latest: string | null;
+  update_available: boolean;
+  source: string | null;
+  /** 代理应用首屏还没上游缓存时为 true，界面挂骨架而不是「查询失败」 */
+  pending?: boolean;
+  checked_at?: number;
+  cached?: boolean;
+  cache_age_secs?: number;
+  /** 官方源里可选的版本；代理应用只给稳定/预览两个通道版本 */
+  versions?: string[];
+}
+
+/** 只查版本，不下载。refresh=false 只读服务端缓存，用于页面自动检查。 */
+export async function check_app_update(
+  kind: AppKind,
+  refresh = true,
+): Promise<AppUpdateInfo> {
+  return appsAxios.get(`/${kind}/update`, {
+    params: refresh ? undefined : { refresh: false },
+    timeout: 120000,
+  });
+}
+
+export interface AppUpdateApplyResult {
+  ok: boolean;
+  from: string | null;
+  to: string | null;
+  downtime_ms: number;
+  restarted: boolean;
+  restart_error?: string | null;
+  binary?: string;
+}
+
+/** 组网应用更新：可指定官方目录里的版本；留空装最新版。 */
+export async function apply_app_update(
+  kind: AppKind,
+  version?: string,
+): Promise<AppUpdateApplyResult> {
+  return appsAxios.post(`/${kind}/update/apply`, null, {
+    params: version ? { version } : undefined,
+    timeout: 300000,
+  });
+}
+
 export interface KernelInfo {
   kind: AppKind;
   supported?: boolean;
@@ -577,6 +705,14 @@ export async function start_kernel_upgrade(
 
 export async function get_kernel_upgrade(kind: AppKind): Promise<KernelJob> {
   return appsAxios.get(`/${kind}/kernel/upgrade`);
+}
+
+/** 安装指定 GitHub tag 的内核；允许降级和同版本重装。 */
+export async function start_kernel_version(
+  kind: AppKind,
+  version: string,
+): Promise<KernelJob> {
+  return appsAxios.post(`/${kind}/kernel/version`, { version });
 }
 
 /** 面板重启后核对中断的作业。只读取实际状态，不自动重装/回滚。 */

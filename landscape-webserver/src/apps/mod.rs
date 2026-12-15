@@ -2,7 +2,8 @@
 //!
 //! 三个应用共用同一套接口形状，区别只在 profile 的结构与编译产物：
 //! - mihomo / sing-box：输出 config.yaml / config.json；
-//! - Tailscale：输出要执行的命令序列（计划），没有配置文件。
+//! - Tailscale：输出要执行的命令序列（计划），没有配置文件；
+//! - ZeroTier：同样只输出命令序列，网络列表与端口来自 profile。
 //!
 //! 所有接口都不碰系统网络，只做「保存选择 → 编译 → 回传结果与覆写清单」。
 
@@ -22,7 +23,7 @@ use axum::extract::{DefaultBodyLimit, Path, Query};
 use axum::http::StatusCode;
 use landscape_apps::model::MihomoProfile;
 use landscape_apps::spec as app_spec;
-use landscape_apps::{AppId, TailscaleProfile, presets};
+use landscape_apps::{AppId, TailscaleProfile, ZerotierProfile, presets};
 use landscape_common::args::LAND_HOME_PATH;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -57,6 +58,7 @@ pub fn get_apps_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(import_origin))
         .routes(routes!(app_status))
         .routes(routes!(app_login))
+        .routes(routes!(switch_tailnet))
         .routes(routes!(app_install))
         .routes(routes!(app_start))
         .routes(routes!(app_stop))
@@ -72,7 +74,10 @@ pub fn get_apps_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(app_rule_sets_refresh))
         .routes(routes!(app_tun_link))
         .routes(routes!(app_kernel))
+        .routes(routes!(app_update))
+        .routes(routes!(app_update_apply))
         .routes(routes!(app_kernel_upgrade))
+        .routes(routes!(app_kernel_version))
         .routes(routes!(app_kernel_upgrade_status))
         .routes(routes!(app_kernel_reconcile))
         .routes(routes!(app_kernel_rollback))
@@ -238,7 +243,7 @@ fn is_proxy_app(id: AppId) -> bool {
 )]
 async fn list_apps() -> ApiResult {
     let mut items = vec![];
-    for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale] {
+    for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale, AppId::Zerotier] {
         let s = app_spec::spec(id);
         let path = profile_file(id.key());
         let configured = path.exists();
@@ -248,6 +253,10 @@ async fn list_apps() -> ApiResult {
                 AppId::Tailscale => serde_json::from_str::<TailscaleProfile>(&raw)
                     .map(|p| p.auth_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false))
                     .unwrap_or(false),
+                AppId::Zerotier => {
+                    let p = serde_json::from_str::<ZerotierProfile>(&raw).unwrap_or_default();
+                    landscape_apps::zerotier_plan(&p).ready
+                }
                 _ => serde_json::from_str::<MihomoProfile>(&raw)
                     .map(|p| p.is_ready())
                     .unwrap_or(false),
@@ -362,6 +371,13 @@ async fn get_app_profile(Path(kind): Path<String>) -> ApiResult {
             }
             _ => (serde_json::to_value(TailscaleProfile::default()).map_err(io_err)?, false),
         },
+        AppId::Zerotier => match raw.as_deref().map(serde_json::from_str::<ZerotierProfile>) {
+            Some(Ok(p)) => {
+                let ready = landscape_apps::zerotier_plan(&p).ready;
+                (serde_json::to_value(p).map_err(io_err)?, ready)
+            }
+            _ => (serde_json::to_value(ZerotierProfile::default()).map_err(io_err)?, false),
+        },
         _ => match raw.as_deref().map(serde_json::from_str::<MihomoProfile>) {
             Some(Ok(mut p)) => {
                 // 老库里的条目还是原件，这里补一次覆写并留档，再决定 ready
@@ -459,6 +475,12 @@ async fn preview_app_profile(
             let plan = landscape_apps::tailscale_plan(&p);
             Ok(Json(serde_json::to_value(plan).map_err(io_err)?))
         }
+        AppId::Zerotier => {
+            let p: ZerotierProfile =
+                serde_json::from_value(body).map_err(|e| bad_req(e.to_string()))?;
+            let plan = landscape_apps::zerotier_plan(&p);
+            Ok(Json(serde_json::to_value(plan).map_err(io_err)?))
+        }
         _ => {
             let p: MihomoProfile =
                 serde_json::from_value(body).map_err(|e| bad_req(e.to_string()))?;
@@ -483,9 +505,48 @@ async fn save_app_profile(
     Json(body): Json<serde_json::Value>,
 ) -> ApiResult {
     let id = resolve(&kind)?;
-    let out = apply_profile(id, body).await?;
-    if id == AppId::Tailscale {
+    // 控制端口变了必须重启守护进程：CLI 按 profile 里的新端口连，
+    // 但老进程还在听老端口，就地 sync 只会得到一堆「连不上」。
+    let old_zt_port = if id == AppId::Zerotier {
+        std::fs::read_to_string(profile_file(id.key()))
+            .ok()
+            .and_then(|s| serde_json::from_str::<ZerotierProfile>(&s).ok())
+            .map(|p| p.port())
+    } else {
+        None
+    };
+    // 改端口时先验冲突：不验就整只重启，用户只会看到服务起不来；
+    // 端口没变时不验，否则会把自己正占着的端口当成冲突。
+    if id == AppId::Zerotier
+        && let Some(port) = body.get("primary_port").and_then(|v| v.as_u64())
+    {
+        let port = port as u16;
+        let old_port = old_zt_port.unwrap_or_else(|| ZerotierProfile::default().port());
+        if (1024..=65535).contains(&port) && port != old_port {
+            runtime::zt_port_free(port).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        }
+    }
+    let mut out = apply_profile(id, body).await?;
+    if matches!(id, AppId::Tailscale | AppId::Zerotier) {
         crate::system::management_access::refresh(&state.home_path, state.web_https_port()).await;
+    }
+    // 保存设置就该生效：运行中的 ZeroTier 立即按新网络列表对账，
+    // 不让用户再猜「是不是要重启一次」。端口变了则整只重启。
+    if id == AppId::Zerotier && runtime::status(id).await["active"].as_bool().unwrap_or(false) {
+        let new_port = out["primary_port"].as_u64().map(|p| p as u16);
+        let old_port = old_zt_port.unwrap_or_else(|| ZerotierProfile::default().port());
+        let port_changed = new_port.is_some_and(|p| p != old_port);
+        if port_changed {
+            out["restart"] = match runtime::start(id).await {
+                Ok(v) => serde_json::json!({ "ok": true, "status": v }),
+                Err(e) => serde_json::json!({ "ok": false, "error": e }),
+            };
+        } else {
+            out["sync"] = match runtime::zerotier_sync().await {
+                Ok(v) => v,
+                Err(e) => serde_json::json!({ "joined": [], "left": [], "warnings": [e] }),
+            };
+        }
     }
     Ok(Json(out))
 }
@@ -502,7 +563,7 @@ async fn save_app_profile(
 async fn app_config(Path(kind): Path<String>) -> ApiResult {
     let id = resolve(&kind)?;
     let (file, format) = match id {
-        AppId::Tailscale => {
+        AppId::Tailscale | AppId::Zerotier => {
             return Ok(Json(serde_json::json!({ "path": null, "content": "", "exists": false })));
         }
         AppId::Mihomo => ("config.yaml", "yaml"),
@@ -732,6 +793,19 @@ async fn apply_profile(
             v["profile_path"] = serde_json::json!(profile_file(id.key()));
             Ok(v)
         }
+        AppId::Zerotier => {
+            let p: ZerotierProfile =
+                serde_json::from_value(body).map_err(|e| bad_req(e.to_string()))?;
+            std::fs::write(
+                profile_file(id.key()),
+                serde_json::to_string_pretty(&p).map_err(io_err)?,
+            )
+            .map_err(io_err)?;
+            let plan = landscape_apps::zerotier_plan(&p);
+            let mut v = serde_json::to_value(&plan).map_err(io_err)?;
+            v["profile_path"] = serde_json::json!(profile_file(id.key()));
+            Ok(v)
+        }
         _ => {
             let mut p: MihomoProfile =
                 serde_json::from_value(body).map_err(|e| bad_req(e.to_string()))?;
@@ -825,6 +899,37 @@ async fn app_login(Path(kind): Path<String>) -> ApiResult {
         return Err(bad_req("只有 Tailscale 需要登录"));
     }
     Ok(Json(runtime::tailscale_login().await.map_err(io_err)?))
+}
+
+#[derive(serde::Deserialize)]
+struct SwitchTailnetBody {
+    id: String,
+}
+
+/// 切换已登录的 tailnet；id 来自 `switch --list`，不接受任意账户名。
+#[utoipa::path(
+    post,
+    path = "/{kind}/switch",
+    tag = "Apps",
+    operation_id = "switch_app_tailnet",
+    params(("kind" = String, Path, description = "应用标识")),
+    responses((status = 200, description = "Success"))
+)]
+async fn switch_tailnet(
+    Path(kind): Path<String>,
+    Json(body): Json<SwitchTailnetBody>,
+) -> ApiResult {
+    let id = resolve(&kind)?;
+    if id != AppId::Tailscale {
+        return Err(bad_req("只有 Tailscale 支持切换 tailnet"));
+    }
+    match runtime::tailscale_switch(&body.id).await {
+        Ok(v) => Ok(Json(v)),
+        Err(e) if e.to_string().contains("No profile named") => {
+            Err(bad_req("目标 tailnet 不在已登录列表里，请先在设置里用该 tailnet 的授权 Key 登录"))
+        }
+        Err(e) => Err(io_err(e)),
+    }
 }
 
 /// 查询串里的布尔：`?force=1` 和 `?force=true` 都得认。
@@ -1063,7 +1168,7 @@ async fn app_enable(
     let id = resolve(&kind)?;
     ensure_lifecycle_allowed(id)?;
     let compiled = apply_profile(id, body).await?;
-    if id == AppId::Tailscale {
+    if matches!(id, AppId::Tailscale | AppId::Zerotier) {
         crate::system::management_access::refresh(&state.home_path, state.web_https_port()).await;
     }
     // 本来就在跑的应用，保存完必须按新配置重来一遍，否则改了等于没改。
@@ -1239,6 +1344,51 @@ async fn app_kernel(Path(kind): Path<String>, Query(q): Query<KernelQuery>) -> A
     Ok(Json(kernel::info(id, q.refresh.unwrap_or(false)).await))
 }
 
+/// 检查应用更新：只比较本机版本与官方最新版，不触发下载。
+#[utoipa::path(
+    get,
+    path = "/{kind}/update",
+    tag = "Apps",
+    operation_id = "check_app_update",
+    params(("kind" = String, Path, description = "应用标识")),
+    responses((status = 200, description = "Success"))
+)]
+async fn app_update(Path(kind): Path<String>, Query(q): Query<UpdateQuery>) -> ApiResult {
+    let id = resolve(&kind)?;
+    // 自动检查只读缓存；手动点「检查更新」默认强制回源。
+    Ok(Json(runtime::check_update(id, q.refresh.unwrap_or(true)).await))
+}
+
+#[derive(serde::Deserialize, Default)]
+struct UpdateQuery {
+    refresh: Option<bool>,
+}
+
+/// 组网应用更新（Tailscale / ZeroTier）：停服、替换二进制、恢复原启停状态。
+/// 代理应用不走这里，仍由内核升级作业负责镜像测速、出口复验与回滚。
+#[utoipa::path(
+    post,
+    path = "/{kind}/update/apply",
+    tag = "Apps",
+    operation_id = "apply_app_update",
+    params(("kind" = String, Path, description = "应用标识")),
+    responses((status = 200, description = "Success"))
+)]
+async fn app_update_apply(
+    Path(kind): Path<String>,
+    Query(q): Query<UpdateApplyQuery>,
+) -> ApiResult {
+    let id = resolve(&kind)?;
+    ensure_lifecycle_allowed(id)?;
+    runtime::apply_update(id, q.version.as_deref()).await.map(Json).map_err(bad_req)
+}
+
+#[derive(serde::Deserialize, Default)]
+struct UpdateApplyQuery {
+    /// 留空装官方最新版；填版本号装官方目录里对应的那一份。
+    version: Option<String>,
+}
+
 #[derive(serde::Deserialize, Default)]
 struct KernelUpgradeBody {
     /// stable（默认）/ preview
@@ -1266,6 +1416,30 @@ async fn app_kernel_upgrade(
     let ch =
         kernel::Channel::parse(body.channel.as_deref().unwrap_or("stable")).map_err(bad_req)?;
     kernel::start_upgrade(id, ch, body.force.unwrap_or(false), state).map(Json).map_err(bad_req)
+}
+
+/// 安装用户指定的内核版本（GitHub tag）。允许降级和同版本重装。
+#[utoipa::path(
+    post,
+    path = "/{kind}/kernel/version",
+    tag = "Apps",
+    operation_id = "start_app_kernel_version",
+    params(("kind" = String, Path, description = "应用标识")),
+    responses((status = 200, description = "Success"))
+)]
+async fn app_kernel_version(
+    State(state): State<LandscapeApp>,
+    Path(kind): Path<String>,
+    Json(body): Json<KernelVersionBody>,
+) -> ApiResult {
+    let id = resolve(&kind)?;
+    kernel::start_version(id, &body.version, state).map(Json).map_err(bad_req)
+}
+
+#[derive(serde::Deserialize)]
+struct KernelVersionBody {
+    /// `1.2.3` 或 `v1.2.3`，都按 GitHub tag 解析
+    version: String,
 }
 
 /// 升级作业的当前状态（阶段、进度、选中的镜像、结果、断流时长）。

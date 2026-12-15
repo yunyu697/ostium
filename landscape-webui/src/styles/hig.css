@@ -12,6 +12,11 @@ html[data-skin="hig"] {
   --hig-rail-collapsed: 96px;
   --hig-head-h: 56px;
   --hig-row-h: 32px;
+  /* 表格独立行高：单行 40，两行 56，表头 36；不跟侧栏 32 的行高走。 */
+  --hig-table-row-h: 40px;
+  --hig-table-row-h-2: 56px;
+  --hig-table-head-h: 36px;
+  --hig-table-gutter: 12px;
   /* 合同 control.height.regular = 32（样稿 .ib 32×32）：图标按钮的命中区与常规控件同档 */
   --hig-ctl-h: 32px;
   --hig-r-4: 4px;
@@ -206,8 +211,8 @@ html[data-skin="hig"] .m3-rail .rail-item {
   padding: 0 10px;
   gap: 8px;
   border-radius: var(--hig-r-ctl);
-  font-size: 14px;
-  line-height: 16px;
+  font-size: var(--hig-ts-13);
+  line-height: 18px;
   font-weight: 400;
   color: var(--hig-text2);
 }
@@ -257,14 +262,14 @@ html[data-skin="hig"] .m3-rail .rail-item.is-collapsed-only .rail-label {
 }
 html[data-skin="hig"] .m3-rail .rail-child {
   /* 设计稿 .it（d 皮肤侧栏实测）：高 32（--rowh，不是 --childh）、内距 0 10、
-   * 图标 16 + 间距 8、文字 14、圆角 --r-ctl=10；图标左沿落在 20。 */
+   * 图标 16 + 间距 8、文字 13、圆角 --r-ctl=10；图标左沿落在 20。 */
   height: var(--hig-row-h);
   min-height: var(--hig-row-h);
   padding: 0 10px;
   gap: 8px;
   border-radius: var(--hig-r-ctl);
-  font-size: 14px;
-  line-height: 16px;
+  font-size: var(--hig-ts-13);
+  line-height: 18px;
   font-weight: 400;
   color: var(--hig-text2);
 }
@@ -364,8 +369,8 @@ html[data-skin="hig"] .m3-rail .rail-rule {
   background: var(--hig-separator);
 }
 html[data-skin="hig"] .m3-rail .rail-head-btn {
-  height: 27px;
-  min-height: 27px;
+  height: 28px;
+  min-height: 28px;
   padding: 5px 10px;
   gap: 6px;
   border-radius: var(--hig-r-ctl);
@@ -567,20 +572,20 @@ html[data-skin="hig"] .n-data-table {
   box-shadow: var(--hig-shadow-card);
 }
 html[data-skin="hig"] .n-data-table .n-data-table-th {
-  height: 30px;
-  padding: 0 var(--hig-gutter);
-  font-size: var(--hig-ts-11);
-  line-height: 14px;
+  height: var(--hig-table-head-h);
+  padding: 0 var(--hig-table-gutter);
+  font-size: var(--hig-ts-12);
+  line-height: 18px;
   font-weight: 500;
   color: var(--hig-text2);
   background: var(--hig-card);
   border-bottom: 0.5px solid var(--hig-separator);
 }
 html[data-skin="hig"] .n-data-table .n-data-table-td {
-  height: var(--hig-row-h);
-  padding: 0 var(--hig-gutter);
+  height: var(--hig-table-row-h);
+  padding: 0 var(--hig-table-gutter);
   font-size: var(--hig-ts-13);
-  line-height: 16px;
+  line-height: 20px;
   color: var(--hig-text);
   background: var(--hig-card);
   border-bottom: 0.5px solid var(--hig-separator);
@@ -735,11 +740,11 @@ html[data-skin="hig"] .n-tabs .n-tabs-tab--active::before {
 }
 
 /* ---------------- table rows ----------------
- * 合同：td 32 高 / 13/16；行内动作按钮 20 不得把行撑高。
+ * 合同：单行 td 40 / 13/20，两行 td 56；行内动作按钮 20 不得把行撑高。
  */
 html[data-skin="hig"] .n-data-table .n-data-table-td {
-  height: var(--hig-row-h);
-  padding: 0 var(--hig-gutter);
+  height: var(--hig-table-row-h);
+  padding: 0 var(--hig-table-gutter);
 }
 html[data-skin="hig"] .n-data-table .n-data-table-td .n-button {
   height: 20px;
@@ -2085,9 +2090,10 @@ html[data-skin="hig"] .ov-tbl {
   margin-top: 4px;
 }
 html[data-skin="hig"] .ov-tbl th {
-  padding: 0 12px 9px;
+  height: 36px;
+  padding: 0 12px;
   text-align: left;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.3px;
   color: var(--hig-text3);
@@ -2104,8 +2110,10 @@ html[data-skin="hig"] .ov-tbl td.is-end {
   text-align: right;
 }
 html[data-skin="hig"] .ov-tbl td {
-  padding: 12px;
+  height: 40px;
+  padding: 0 12px;
   font-size: 13px;
+  line-height: 20px;
   vertical-align: middle;
   border-bottom: 1px solid var(--hig-separator);
   white-space: nowrap;

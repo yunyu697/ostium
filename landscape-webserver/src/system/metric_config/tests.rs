@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use axum::{
-    Router,
-    body::{Body, to_bytes},
+    body::{to_bytes, Body},
     http::{Request, StatusCode},
+    Router,
 };
 use landscape::sys_service::config_service::LandscapeConfigService;
-use landscape_common::{LAND_CONFIG, args::WebCommArgs, sys_config::RuntimeConfig};
+use landscape_common::{args::WebCommArgs, sys_config::RuntimeConfig, LAND_CONFIG};
 use landscape_database::provider::LandscapeDBServiceProvider;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tokio::sync::Barrier;
 use tower::ServiceExt;
 

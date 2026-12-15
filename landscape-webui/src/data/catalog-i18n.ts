@@ -28,6 +28,10 @@ const EN: Record<string, Partial<Record<Field, string>>> = {
     summary:
       "Connects your devices into one private network — no public IP, no port forwarding.",
   },
+  "summary:zerotier": {
+    summary:
+      "Builds a virtual Layer 2 network across the internet, as if every device sat on the same switch.",
+  },
 
   // ---- 探测项 label（egress 端口随内核不同，按 kind 分开）----
   "probe:egress:mihomo": { label: "Exit reachable (127.0.0.1:7891)" },
@@ -68,6 +72,14 @@ const EN: Record<string, Partial<Record<Field, string>>> = {
     name: "Reach my own devices",
     desc: "Changes no routes on this machine — it only lets other devices reach it.",
   },
+  "scene:allow_global": {
+    name: "Use public addresses",
+    desc: "Allows public IPv6 addresses and routes from the network; useful for targeted access inside one private network.",
+  },
+  "scene:allow_default": {
+    name: "Route through it",
+    desc: "Allows rewriting the default route so all traffic detours — mind bandwidth and loop risks.",
+  },
   "scene:share_lan": {
     name: "Share my LAN",
     desc: "Advertises the chosen subnet into your Tailscale network, so you can reach home devices from anywhere.",
@@ -98,6 +110,8 @@ const EN: Record<string, Partial<Record<Field, string>>> = {
     label: "Network",
     desc: "Advertise subnets, pick an exit node, SSH login.",
   },
+  "probe:daemon": { label: "Daemon running" },
+  "probe:networks": { label: "Joined networks" },
 
   // ---- 必填字段 ----
   "field:subscription": {
@@ -111,6 +125,10 @@ const EN: Record<string, Partial<Record<Field, string>>> = {
   "field:accept_routes": {
     label: "Accept peer subnet routes",
     help: "When on, peer subnets enter this machine's routing table and may clash with your LAN.",
+  },
+  "field:networks": {
+    label: "Network ID",
+    help: "One 16-digit hex network ID per line; leave it empty to start the daemon and join later.",
   },
 
   // ---- 规则集 ----

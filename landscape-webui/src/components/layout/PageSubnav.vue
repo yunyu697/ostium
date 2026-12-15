@@ -38,7 +38,7 @@ const is_on = (name: string) => route.name === name;
 .pg-subnav a {
   display: inline-flex;
   align-items: center;
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border-radius: var(--hig-r-8);
   color: var(--hig-text2);

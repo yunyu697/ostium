@@ -96,7 +96,7 @@ async function handleSubmit() {
         />
       </n-form-item>
     </n-form>
-    <n-button type="warning" :loading="loading" @click="handleSubmit">
+    <n-button type="primary" :loading="loading" @click="handleSubmit">
       {{ t("config.change_password") }}
     </n-button>
   </n-card>

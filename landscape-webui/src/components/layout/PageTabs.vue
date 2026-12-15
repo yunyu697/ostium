@@ -46,7 +46,7 @@ const model = defineModel<string>({ required: true });
 .pg-tabs__item {
   display: inline-flex;
   align-items: center;
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--hig-r-8);

@@ -476,10 +476,10 @@ function pillStyle(status?: ServiceStatus) {
 .service-ab {
   flex: none;
   padding: 3px 5px;
-  border-radius: 3px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--hig-accent) 10%, transparent);
   color: var(--hig-accent);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;

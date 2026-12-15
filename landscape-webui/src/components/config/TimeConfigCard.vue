@@ -39,6 +39,7 @@ async function save() {
       </n-button>
     </template>
     <n-form
+      class="time-form"
       label-placement="left"
       label-width="140"
       :disabled="!store.loaded || store.saving"
@@ -46,7 +47,7 @@ async function save() {
       <n-form-item :label="t('config.time_enabled')">
         <n-select v-model:value="store.enabled" :options="options" />
       </n-form-item>
-      <n-form-item :label="t('config.time_servers')">
+      <n-form-item class="span-2" :label="t('config.time_servers')">
         <n-input
           v-model:value="store.servers"
           type="textarea"
@@ -97,3 +98,21 @@ async function save() {
     </n-form>
   </n-card>
 </template>
+
+<style scoped>
+/* 8 个字段的卡如果单列排满 12 栏，右半张卡会整片空着。
+   宽屏排两列，字段自己把横向空间用满；窄屏回到单列。 */
+.time-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.time-form :deep(.span-2) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 999px) {
+  .time-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

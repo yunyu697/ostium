@@ -216,8 +216,10 @@ rollback() {
 
 # 只读体检：不写远端任何文件，只读 ssh 通道 + 现役二进制 sha + /api/version。
 # 静态页体检脚本（远端执行）：先算引用闭包，再判定"缺引用 / 孤儿"。
-# 闭包两跳：index.html 的 src/href → CSS 里的 url(...)（字体）→ webmanifest 的 "src"（图标）。
+# 闭包三跳：index.html 的 src/href → CSS 里的 url(...)（字体）→ JS 里的 assets/ 字面路径
+# （Vite 动态/静态导入的图片，不在 HTML/CSS 里出现）→ webmanifest 的 "src"（图标）。
 # 首版只追一跳，把 3 个 woff2 和 icon-512.png 全报成孤儿（12 项里 11 项是假的）。
+# 第二版漏了 JS：4 张 bg-*.webp 被当孤儿删掉，登录页品牌图全坏，靠手工 scp 回滚。
 # 模式：check（只报）/ prune（删孤儿，删前逐个打印，再复查引用仍齐）。
 static_audit_body() {
     cat <<'REMOTE_CHECK'
@@ -244,6 +246,10 @@ while IFS= read -r a; do
                         *)    printf '%s\n' "${dir}/${u}";;
                     esac
                 done ;;
+        *.js|*.mjs)
+            [ -f "$D/$a" ] || continue
+            grep -oE 'assets/[A-Za-z0-9._-]+\.(webp|png|jpe?g|svg|gif|woff2?|ttf|otf|ico)' "$D/$a" 2>/dev/null \
+                | sort -u | while IFS= read -r u; do printf '%s\n' "$u"; done ;;
         *.webmanifest|*.json)
             [ -f "$D/$a" ] || continue
             grep -oE '"src"\s*:\s*"[^"]+"' "$D/$a" 2>/dev/null \

@@ -26,6 +26,7 @@ export default {
   "app-mihomo": "mihomo",
   "app-singbox": "sing-box",
   "app-tailscale": "Tailscale",
+  "app-zerotier": "ZeroTier",
   firewall: "防火墙",
   geo: "Geo 数据库",
   "geo-domain": "Geo 数据",

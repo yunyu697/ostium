@@ -241,6 +241,7 @@ pub async fn auth_handler_from_query(
 pub fn get_auth_openapi_router() -> OpenApiRouter<Arc<ArcSwap<AuthRuntimeConfig>>> {
     OpenApiRouter::new()
         .routes(routes!(login_handler))
+        .routes(routes!(session_handler))
         .routes(routes!(get_totp_status))
         .routes(routes!(totp_setup))
         .routes(routes!(totp_enable))
@@ -308,6 +309,31 @@ fn require_admin(
         return Err(AuthError::InvalidToken);
     };
     if data.claims.sub == auth.admin_user { Ok(()) } else { Err(AuthError::UnauthorizedUser) }
+}
+
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct SessionResp {
+    pub username: String,
+}
+
+/// 前端首屏在挂载任何页面之前先验一次 token。
+/// 只做校验，不刷新、不延长有效期；过期就返回 401 让界面直接去登录页。
+#[utoipa::path(
+    get,
+    path = "/session",
+    tag = "Auth",
+    operation_id = "get_auth_session",
+    responses(
+        (status = 200, description = "Success", body = CommonApiResp<SessionResp>),
+        (status = 401, description = "Unauthorized")
+    )
+)]
+async fn session_handler(
+    State(auth): State<Arc<ArcSwap<AuthRuntimeConfig>>>,
+    headers: axum::http::HeaderMap,
+) -> LandscapeApiResult<SessionResp> {
+    require_admin(&headers, &auth.load())?;
+    LandscapeApiResp::success(SessionResp { username: auth.load().admin_user.clone() })
 }
 
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]

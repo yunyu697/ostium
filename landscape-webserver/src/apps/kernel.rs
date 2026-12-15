@@ -957,6 +957,30 @@ pub async fn fetch_release_ex(
     }
 }
 
+// ---------------------------------------------------------------- 指定版本
+
+/// 按 GitHub tag 查单个 release；`1.2.3` 与 `v1.2.3` 两种写法都接受。
+pub async fn fetch_release_tag(id: AppId, version: &str) -> Result<Release, String> {
+    let Some(repo) = runtime::spec(id).github_repo else {
+        return Err("这个应用不走 GitHub 发布，没有在线升级".to_string());
+    };
+    let v = version.trim();
+    if v.is_empty() {
+        return Err("版本号不能为空".to_string());
+    }
+    if !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_') {
+        return Err(format!("版本号不合法：{v}"));
+    }
+    let tag = if v.starts_with('v') { v.to_string() } else { format!("v{v}") };
+    let body = fetch_json(&format!("/repos/{repo}/releases/tags/{tag}"), 30).await?;
+    if let Some(hint) = api_error_hint(&body) {
+        return Err(format!("{tag}：{hint}"));
+    }
+    let value: Value =
+        serde_json::from_str(&body).map_err(|e| format!("解析 release 失败：{e}"))?;
+    parse_release(&value).ok_or_else(|| format!("{tag} 的 release 结构不认识"))
+}
+
 // ---------------------------------------------------------------- 选资产
 
 fn arch_tag() -> &'static str {
@@ -1045,6 +1069,7 @@ fn pick_asset_variant(id: AppId, rel: &Release, want_compatible: bool) -> Option
                 if n.contains(&format!("-linux-{arch}.tar.gz")) { 90 } else { 50 }
             }
             AppId::Tailscale => continue,
+            AppId::Zerotier => continue,
         };
         if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
             best = Some((score, a.clone()));
@@ -1420,6 +1445,7 @@ async fn binary_line(path: &Path, id: AppId) -> Option<String> {
         AppId::Mihomo => &["-v"],
         AppId::SingBox => &["version"],
         AppId::Tailscale => &["--version"],
+        AppId::Zerotier => &["-v"],
     };
     let (code, out, err) = runtime::run_timeout(&p, args, 15).await.ok()?;
     if code != 0 {
@@ -2462,6 +2488,7 @@ pub async fn reconcile(id: AppId, state: LandscapeApp) -> Result<Value, String> 
 /// 三条入口只决定“准备什么”，替换、重启、闸门和终态收口走同一条 `run_job`。
 enum JobRequest {
     Upgrade { ch: Channel, force: bool },
+    Exact { version: String },
     Rollback,
     Upload { bytes: Vec<u8>, filename: String, expect_sha: Option<String>, force: bool },
 }
@@ -2496,14 +2523,35 @@ pub fn start_upgrade(
     Ok(job_snapshot(id))
 }
 
+/// 安装用户指定的 GitHub tag；允许降级与同版本重装，因此不走「已是最新」短路。
+pub fn start_version(id: AppId, version: &str, state: LandscapeApp) -> Result<Value, String> {
+    let v = version.trim();
+    if v.is_empty() {
+        return Err("版本号不能为空".to_string());
+    }
+    let h = start_job(id, "upgrade", Some("exact"), &format!("准备安装 {v}"))?;
+    let version = v.to_string();
+    tokio::spawn(async move { run_job(id, JobRequest::Exact { version }, h, state).await });
+    Ok(job_snapshot(id))
+}
+
 async fn run_job(id: AppId, req: JobRequest, h: Arc<Mutex<JobState>>, state: LandscapeApp) {
     let started = Instant::now();
     let r = match req {
-        JobRequest::Upgrade { ch, force } => match prepare_upgrade(id, ch, force, &h).await {
-            Ok(Prepared::Skip(v)) => Ok(v),
-            Ok(Prepared::Install(plan)) => install_plan(id, *plan, &h, &state).await,
-            Err(e) => Err(e),
-        },
+        JobRequest::Upgrade { ch, force } => {
+            match prepare_upgrade(id, Some(ch), force, None, &h).await {
+                Ok(Prepared::Skip(v)) => Ok(v),
+                Ok(Prepared::Install(plan)) => install_plan(id, *plan, &h, &state).await,
+                Err(e) => Err(e),
+            }
+        }
+        JobRequest::Exact { version } => {
+            match prepare_upgrade(id, None, true, Some(&version), &h).await {
+                Ok(Prepared::Skip(v)) => Ok(v),
+                Ok(Prepared::Install(plan)) => install_plan(id, *plan, &h, &state).await,
+                Err(e) => Err(e),
+            }
+        }
         JobRequest::Rollback => match prepare_rollback(id, &h).await {
             Ok(Prepared::Skip(v)) => Ok(v),
             Ok(Prepared::Install(plan)) => install_plan(id, *plan, &h, &state).await,
@@ -2584,16 +2632,25 @@ async fn install_plan(
 
 async fn prepare_upgrade(
     id: AppId,
-    ch: Channel,
+    ch: Option<Channel>,
     force: bool,
+    exact: Option<&str>,
     h: &Arc<Mutex<JobState>>,
 ) -> Result<Prepared, String> {
     set(id, h, |s| {
         s.stage = "checking".into();
         s.progress = 2;
-        s.message = "查询上游最新版本".into();
+        s.message = if exact.is_some() {
+            "查询上游指定版本".into()
+        } else {
+            "查询上游最新版本".into()
+        };
     });
-    let rel = fetch_release(id, ch).await?;
+    let ch = ch.unwrap_or(Channel::Stable);
+    let (rel, channel_label) = match exact {
+        Some(v) => (fetch_release_tag(id, v).await?, "exact".to_string()),
+        None => (fetch_release(id, ch).await?, ch.as_str().to_string()),
+    };
     let predicted =
         pick_asset(id, &rel).ok_or_else(|| format!("{} 没有本机架构的可用包", rel.tag))?;
     let predicted_to = describe_asset(&predicted.name, &rel.version);
@@ -2657,7 +2714,7 @@ async fn prepare_upgrade(
         manifest: Manifest {
             version: Some(to.clone()),
             tag: Some(rel.tag.clone()),
-            channel: Some(ch.as_str().into()),
+            channel: Some(channel_label),
             sha256: asset.sha256.clone(),
             source: Some(mirror.clone()),
             installed_at: 0,

@@ -56,7 +56,33 @@ const maskId = `app-mark-${useId().replace(/:/g, "")}`;
     </g>
   </svg>
 
-  <svg v-else class="app-mark" viewBox="0 0 24 24" aria-hidden="true">
+  <svg
+    v-else-if="kind === 'zerotier'"
+    class="app-mark"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <!-- ZeroTier 官方图标（Media Kit 默认款）的红绘：顶部横杆 + 圆环 + 下伸支杆 -->
+    <g transform="translate(-9.317 -9.315) scale(0.23684)">
+      <rect x="54" y="52" width="72" height="8" fill="currentColor" />
+      <rect x="86" y="52" width="8" height="76" fill="currentColor" />
+      <circle
+        cx="90"
+        cy="92"
+        r="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="8"
+      />
+    </g>
+  </svg>
+
+  <svg
+    v-else-if="kind === 'tailscale'"
+    class="app-mark"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
     <!-- Tailscale 九点阵：中行与底中点提亮，组成 T -->
     <g fill="currentColor">
       <circle cx="6" cy="6" r="1.55" opacity=".52" />
@@ -68,6 +94,21 @@ const maskId = `app-mark-${useId().replace(/:/g, "")}`;
       <circle cx="6" cy="18" r="1.55" opacity=".52" />
       <circle cx="12" cy="18" r="1.55" />
       <circle cx="18" cy="18" r="1.55" opacity=".52" />
+    </g>
+  </svg>
+
+  <svg v-else class="app-mark" viewBox="0 0 24 24" aria-hidden="true">
+    <!-- 未知应用：一个中性的圆点方阵，避免落到某个具体产品的图标上 -->
+    <g fill="currentColor">
+      <circle cx="6" cy="6" r="1.4" opacity=".4" />
+      <circle cx="12" cy="6" r="1.4" opacity=".4" />
+      <circle cx="18" cy="6" r="1.4" opacity=".4" />
+      <circle cx="6" cy="12" r="1.4" opacity=".4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="18" cy="12" r="1.4" opacity=".4" />
+      <circle cx="6" cy="18" r="1.4" opacity=".4" />
+      <circle cx="12" cy="18" r="1.4" opacity=".4" />
+      <circle cx="18" cy="18" r="1.4" opacity=".4" />
     </g>
   </svg>
 </template>

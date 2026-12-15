@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, h } from "vue";
 import { useI18n } from "vue-i18n";
-import { useMessage } from "naive-ui";
+import { useDialog, useMessage } from "naive-ui";
 import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
 import type { TailscalePeer, TailscaleStatus } from "@/api/apps";
 
@@ -20,10 +20,12 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: "login"): void;
   (e: "refresh"): void;
+  (e: "switch", id: string): void;
 }>();
 
 const { t } = useI18n();
 const message = useMessage();
+const dialog = useDialog();
 
 const state = computed(() => props.ts?.backend_state ?? "");
 const stateLabel = computed(() => {
@@ -79,6 +81,26 @@ const account = computed(() => {
   const a = props.ts?.account;
   return a?.display_name || a?.login_name || t("apps.ts.unbound");
 });
+const tailnets = computed(() => props.ts?.tailnets ?? []);
+const activeTailnet = computed(
+  () =>
+    tailnets.value.find((n) => n.selected) ??
+    tailnets.value.find((n) => n.id === props.ts?.active_tailnet) ??
+    null,
+);
+const tailnetLabel = computed(
+  () =>
+    activeTailnet.value?.tailnet ||
+    activeTailnet.value?.nickname ||
+    t("apps.ts.tailnet_none"),
+);
+const tailnetOptions = computed(() =>
+  tailnets.value.map((n) => ({
+    label: n.tailnet || n.nickname || n.id,
+    value: n.id,
+    disabled: n.selected,
+  })),
+);
 const deviceName = computed(
   () => props.ts?.device.hostname || props.ts?.device.dns_name || "—",
 );
@@ -119,6 +141,17 @@ const emptyText = computed(() =>
 function openAuth() {
   if (!authUrl.value) return;
   window.open(authUrl.value, "_blank", "noopener,noreferrer");
+}
+
+function askSwitch(id: string) {
+  if (!id || id === props.ts?.active_tailnet) return;
+  dialog.warning({
+    title: t("apps.ts.tailnet_switch_title"),
+    content: t("apps.ts.tailnet_switch_warn"),
+    positiveText: t("apps.ts.tailnet_switch_confirm"),
+    negativeText: t("apps.cancel"),
+    onPositiveClick: () => emit("switch", id),
+  });
 }
 
 async function copyAuth() {
@@ -262,6 +295,27 @@ const columns = computed(() => [
             <dd class="mono">{{ ts.device.dns_name || "—" }}</dd>
           </div>
         </dl>
+
+        <div class="ts-tailnet">
+          <div class="ts-tailnet-head">
+            <span class="ts-tailnet-k">{{ t("apps.ts.tailnet") }}</span>
+            <span class="ov-chip" :data-tone="activeTailnet ? 'mint' : ''">
+              {{ tailnetLabel }}
+            </span>
+          </div>
+          <n-select
+            v-if="tailnets.length > 1"
+            size="small"
+            :value="ts.active_tailnet"
+            :options="tailnetOptions"
+            :disabled="busy"
+            :placeholder="t('apps.ts.tailnet_switch_placeholder')"
+            @update:value="askSwitch"
+          />
+          <div class="ts-tailnet-help">
+            {{ tailnets.length > 1 ? t("apps.ts.tailnet_switch_help") : t("apps.ts.tailnet_single_help") }}
+          </div>
+        </div>
       </div>
     </section>
 
@@ -323,6 +377,10 @@ const columns = computed(() => [
 <style scoped>
 .ts-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.ts-grid > section {
+  align-self: start;
 }
 .ts-empty {
   padding: 48px 0;
@@ -431,6 +489,37 @@ const columns = computed(() => [
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ts-tailnet {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hig-separator);
+}
+.ts-tailnet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.ts-tailnet-k {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--hig-text3);
+}
+.ts-tailnet-head .ov-chip {
+  max-width: 72%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-tailnet-help {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--hig-text3);
 }
 
 .ts-caps {

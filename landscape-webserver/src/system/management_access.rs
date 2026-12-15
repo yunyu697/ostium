@@ -11,12 +11,13 @@ use tokio::io::AsyncWriteExt;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::LandscapeApp;
 use crate::api::{JsonBody, LandscapeApiResp};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
+use crate::LandscapeApp;
 
 const MANAGEMENT_ACCESS_FILE: &str = "management_access.json";
 const TAILSCALE_PROFILE_FILE: &str = "apps/tailscale/profile.json";
+const ZEROTIER_PROFILE_FILE: &str = "apps/zerotier/profile.json";
 const NFT_TABLE: &str = "ostium_mgmt";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, utoipa::ToSchema)]
@@ -89,11 +90,12 @@ async fn update_management_access(
     let previous = load_config(&app.home_path);
     let https_port = app.web_https_port();
     let allow_tailscale = tailscale_panel_access(&app.home_path);
-    apply(&config, https_port, allow_tailscale)
+    let allow_zerotier = zerotier_panel_access(&app.home_path);
+    apply(&config, https_port, allow_tailscale, allow_zerotier)
         .await
         .map_err(LandscapeApiError::ManagementAccessApply)?;
     if let Err(error) = save_config(&app.home_path, &config) {
-        if let Err(rollback) = apply(&previous, https_port, allow_tailscale).await {
+        if let Err(rollback) = apply(&previous, https_port, allow_tailscale, allow_zerotier).await {
             tracing::error!("management access rollback failed: {rollback}");
         }
         return Err(LandscapeApiError::ManagementAccessApply(error));
@@ -136,7 +138,8 @@ pub fn load_config(home_path: &Path) -> ManagementAccessConfig {
 pub async fn init(home_path: &Path, https_port: u16) {
     let config = load_config(home_path);
     let allow_tailscale = tailscale_panel_access(home_path);
-    if let Err(error) = apply(&config, https_port, allow_tailscale).await {
+    let allow_zerotier = zerotier_panel_access(home_path);
+    if let Err(error) = apply(&config, https_port, allow_tailscale, allow_zerotier).await {
         tracing::warn!(%error, "management access guard not applied at startup");
     }
 }
@@ -146,7 +149,8 @@ pub async fn init(home_path: &Path, https_port: u16) {
 pub async fn refresh(home_path: &Path, https_port: u16) {
     let config = load_config(home_path);
     let allow_tailscale = tailscale_panel_access(home_path);
-    if let Err(error) = apply(&config, https_port, allow_tailscale).await {
+    let allow_zerotier = zerotier_panel_access(home_path);
+    if let Err(error) = apply(&config, https_port, allow_tailscale, allow_zerotier).await {
         tracing::warn!(%error, "management access guard not refreshed");
     }
 }
@@ -159,6 +163,17 @@ pub fn tailscale_panel_access(home_path: &Path) -> bool {
     std::fs::read_to_string(path)
         .ok()
         .and_then(|raw| serde_json::from_str::<landscape_apps::TailscaleProfile>(&raw).ok())
+        .map(|profile| profile.panel_access)
+        .unwrap_or(true)
+}
+
+/// ZeroTier 的网卡按网络 ID 命名（`zt*`），没有固定名字；这里只回答
+/// 「这个应用是否允许 ZeroTier 网段访问面板」，具体匹配交给 nft 的接口通配。
+pub fn zerotier_panel_access(home_path: &Path) -> bool {
+    let path = home_path.join(ZEROTIER_PROFILE_FILE);
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<landscape_apps::ZerotierProfile>(&raw).ok())
         .map(|profile| profile.panel_access)
         .unwrap_or(true)
 }
@@ -282,6 +297,7 @@ async fn apply(
     config: &ManagementAccessConfig,
     https_port: u16,
     allow_tailscale: bool,
+    allow_zerotier: bool,
 ) -> Result<(), String> {
     // Tear down the previous generation first. A missing table is the normal
     // first-run result and is intentionally ignored.
@@ -317,6 +333,12 @@ async fn apply(
         // whitelist to every Tailscale address; only the panel port is let through.
         script.push_str(&format!(
             "add rule inet {NFT_TABLE} input iifname \"tailscale0\" tcp dport {https_port} accept\n"
+        ));
+    }
+    if allow_zerotier {
+        // ZeroTier 每个网络一张 zt* 网卡，名字随网络 ID 变，不能写死一张。
+        script.push_str(&format!(
+            "add rule inet {NFT_TABLE} input iifname \"zt*\" tcp dport {https_port} accept\n"
         ));
     }
     script.push_str(&format!(
@@ -416,5 +438,19 @@ mod tests {
 
         std::fs::write(&path, r#"{"panel_access":false}"#).unwrap();
         assert!(!tailscale_panel_access(dir.path()), "explicit off is honored");
+    }
+
+    #[test]
+    fn zerotier_panel_access_defaults_on_and_follows_the_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(ZEROTIER_PROFILE_FILE);
+        assert!(zerotier_panel_access(dir.path()), "missing profile means on");
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, r#"{"networks":[]}"#).unwrap();
+        assert!(zerotier_panel_access(dir.path()), "legacy profile means on");
+
+        std::fs::write(&path, r#"{"networks":[],"panel_access":false}"#).unwrap();
+        assert!(!zerotier_panel_access(dir.path()), "explicit off is honored");
     }
 }

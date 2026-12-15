@@ -23,6 +23,7 @@ import {
   type CompileResult,
   type EnableStep,
   type TailscalePlanResult,
+  type ZerotierPlanResult,
 } from "@/api/apps";
 import {
   catSummary as catSummaryOf,
@@ -41,6 +42,8 @@ const props = defineProps<{
   /** inline 时只显示这一段，其余 section 收起来 */
   only?: "settings" | "rules" | "config";
 }>();
+/** 后端 `DEFAULT_PRIMARY_PORT` 的前端镜像；只用于后端没回值时的兜底。 */
+const ZT_DEFAULT_PORT = 9994;
 const emit = defineEmits<{
   (e: "update:show", v: boolean): void;
   (e: "saved"): void;
@@ -65,7 +68,7 @@ const loading = ref(false);
 const busy = ref(false);
 const tab = ref("basic");
 const result = ref<CompileResult | null>(null);
-const plan = ref<TailscalePlanResult | null>(null);
+const plan = ref<TailscalePlanResult | ZerotierPlanResult | null>(null);
 const rs_refreshing = ref(false);
 type RuleSetCacheItem = {
   tag: string;
@@ -92,7 +95,28 @@ const showLogs = ref(false);
 const enabling = ref(false);
 const probing = ref(false);
 
-const isProxy = computed(() => props.kind !== "tailscale");
+/** 只有代理内核走接入源 + 规则 + 配置文件；两个组网应用共用「连接」一段。 */
+const isProxy = computed(() => caps.value.proxy);
+const isTailscale = computed(() => caps.value.mesh === "tailscale");
+const isZerotier = computed(() => caps.value.mesh === "zerotier");
+
+/** 网络 ID 是 16 位十六进制；这里只给即时反馈，真正对账仍以后端 normalized 为准。 */
+const ztNetworks = computed(() => {
+  const lines = String(profile.networks_text ?? "")
+    .split(/\r?\n/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const line of lines) {
+    if (!/^[0-9a-f]{16}$/.test(line)) {
+      if (!invalid.includes(line)) invalid.push(line);
+      continue;
+    }
+    if (!valid.includes(line)) valid.push(line);
+  }
+  return { valid, invalid };
+});
 
 /** 出口节点只列「可作出口」的在线对端；当前值即使不在列表里也要留住。 */
 const exitOptions = computed(() => {
@@ -188,6 +212,7 @@ function showSub(id: SubId): boolean {
 
 // 影响面只在抬头写一次，不再用一排 chip 占掉一整块
 const impactSummary = computed(() => {
+  if (isZerotier.value) return t("apps.drawer.zt_impact");
   if (!isProxy.value) return t("apps.drawer.status_after_login");
   const rs = (profile.rule_sets ?? []).length;
   const fx = (profile.fixes ?? []).length;
@@ -603,6 +628,19 @@ async function load() {
       if (Array.isArray(profile.advertise_subnets)) {
         profile.subnet_text = profile.advertise_subnets.join("\n");
       }
+    } else if (props.kind === "zerotier") {
+      Object.assign(profile, {
+        networks_text: "",
+        primary_port: ZT_DEFAULT_PORT,
+        allow_global: false,
+        allow_default_route: false,
+        allow_dns: false,
+        panel_access: true,
+        ...p,
+      });
+      profile.networks_text = (
+        Array.isArray(p.networks) ? p.networks : []
+      ).join("\n");
     } else {
       resetProxyProfile();
       Object.assign(profile, p);
@@ -744,6 +782,19 @@ function buildPayload() {
       tun_enabled: caps.value.tun ? !!profile.tun_enabled : false,
     };
   }
+  if (isZerotier.value) {
+    return {
+      networks: String(profile.networks_text ?? "")
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      allow_global: !!profile.allow_global,
+      allow_default_route: !!profile.allow_default_route,
+      allow_dns: !!profile.allow_dns,
+      primary_port: Number(profile.primary_port ?? ZT_DEFAULT_PORT),
+      panel_access: !!profile.panel_access,
+    };
+  }
   return {
     auth_key: profile.auth_key || null,
     accept_routes: profile.accept_routes,
@@ -755,6 +806,7 @@ function buildPayload() {
     advertise_exit_node: profile.advertise_exit_node,
     accept_dns: profile.accept_dns,
     ssh: profile.ssh,
+    panel_access: profile.panel_access !== false,
   };
 }
 
@@ -762,8 +814,8 @@ async function runPreview() {
   busy.value = true;
   try {
     const r = await preview_profile(props.kind, buildPayload());
-    if (props.kind === "tailscale") {
-      plan.value = r as TailscalePlanResult;
+    if (!isProxy.value) {
+      plan.value = r as TailscalePlanResult | ZerotierPlanResult;
     } else {
       result.value = r as CompileResult;
     }
@@ -780,8 +832,8 @@ async function runSave() {
   busy.value = true;
   try {
     const r = await save_profile(props.kind, buildPayload());
-    if (props.kind === "tailscale") {
-      plan.value = r as TailscalePlanResult;
+    if (!isProxy.value) {
+      plan.value = r as TailscalePlanResult | ZerotierPlanResult;
     } else {
       result.value = r as CompileResult;
     }
@@ -799,7 +851,8 @@ async function runSave() {
 }
 
 function applyCompile(r: any) {
-  if (props.kind === "tailscale") plan.value = r as TailscalePlanResult;
+  if (!isProxy.value)
+    plan.value = r as TailscalePlanResult | ZerotierPlanResult;
   else result.value = r as CompileResult;
 }
 
@@ -1296,7 +1349,7 @@ const ruleCount = computed(() => {
                     ? t("apps.drawer.basic_title_proxy")
                     : kind === "tailscale"
                       ? t("apps.drawer.ts_title")
-                      : t("apps.drawer.basic_title")
+                      : t("apps.drawer.zt_title")
                 }}
               </h2>
             </header>
@@ -1347,7 +1400,7 @@ const ruleCount = computed(() => {
               </n-flex>
             </template>
 
-            <template v-else>
+            <template v-else-if="isTailscale">
               <div class="ts-cols">
                 <div class="ts-col">
                   <div>
@@ -1359,6 +1412,9 @@ const ruleCount = computed(() => {
                       :placeholder="t('apps.drawer.auth_key_placeholder')"
                       clearable
                     />
+                    <div class="app-help">
+                      {{ t("apps.drawer.auth_key_note") }}
+                    </div>
                   </div>
                   <n-flex
                     align="center"
@@ -1458,6 +1514,118 @@ const ruleCount = computed(() => {
                       </div>
                     </div>
                     <n-switch v-model:value="profile.accept_dns" />
+                  </n-flex>
+                </div>
+              </div>
+            </template>
+
+            <template v-else-if="isZerotier">
+              <div class="ts-cols">
+                <div class="ts-col">
+                  <div>
+                    <div class="app-label">
+                      {{ t("apps.drawer.networks_label") }}
+                    </div>
+                    <n-input
+                      v-model:value="profile.networks_text"
+                      type="textarea"
+                      :autosize="{ minRows: 3, maxRows: 7 }"
+                      :placeholder="t('apps.drawer.networks_placeholder')"
+                    />
+                    <div class="app-help">
+                      {{
+                        t("apps.drawer.networks_count", {
+                          n: ztNetworks.valid.length,
+                        })
+                      }}
+                    </div>
+                    <div v-if="ztNetworks.invalid.length" class="app-help zt-bad">
+                      {{
+                        t("apps.drawer.networks_invalid", {
+                          ids: ztNetworks.invalid.join("、"),
+                        })
+                      }}
+                    </div>
+                  </div>
+                  <div>
+                    <div class="app-label">
+                      {{ t("apps.drawer.port_label") }}
+                    </div>
+                    <n-input-number
+                      v-model:value="profile.primary_port"
+                      :min="1024"
+                      :max="65535"
+                      :step="1"
+                      class="zt-port"
+                    />
+                    <div class="app-help">
+                      {{ t("apps.drawer.port_note") }}
+                    </div>
+                  </div>
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
+                    <div>
+                      <div class="app-label">
+                        {{ t("apps.drawer.allow_global") }}
+                      </div>
+                      <div class="app-help">
+                        {{ t("apps.drawer.allow_global_note") }}
+                      </div>
+                    </div>
+                    <n-switch v-model:value="profile.allow_global" />
+                  </n-flex>
+                </div>
+
+                <div class="ts-col">
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
+                    <div>
+                      <div class="app-label">
+                        {{ t("apps.drawer.allow_default") }}
+                      </div>
+                      <div class="app-help">
+                        {{ t("apps.drawer.allow_default_note") }}
+                      </div>
+                    </div>
+                    <n-switch v-model:value="profile.allow_default_route" />
+                  </n-flex>
+
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
+                    <div>
+                      <div class="app-label">
+                        {{ t("apps.drawer.allow_dns") }}
+                      </div>
+                      <div class="app-help">
+                        {{ t("apps.drawer.allow_dns_note") }}
+                      </div>
+                    </div>
+                    <n-switch v-model:value="profile.allow_dns" />
+                  </n-flex>
+
+                  <n-flex
+                    align="center"
+                    justify="space-between"
+                    class="app-row"
+                  >
+                    <div>
+                      <div class="app-label">
+                        {{ t("apps.drawer.zt_panel_access") }}
+                      </div>
+                      <div class="app-help">
+                        {{ t("apps.drawer.zt_panel_access_note") }}
+                      </div>
+                    </div>
+                    <n-switch v-model:value="profile.panel_access" />
                   </n-flex>
                 </div>
               </div>
@@ -2213,6 +2381,9 @@ const ruleCount = computed(() => {
 </template>
 
 <style scoped>
+.zt-bad {
+  color: var(--hig-err);
+}
 /* 与 Sluice 同一套做法：页面 surface-low，卡片升到 surface-lowest；
    层高只靠色阶，不画描边、不加外发光；主色只出现在「选中」和「主行动」两处。
    间距只用 8 / 12 / 16 / 24 四档，圆角只用 12（小件）与 16（区块）。 */
@@ -2448,6 +2619,11 @@ const ruleCount = computed(() => {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+/* 端口只占一行宽度上限，拉满 720px 会看起来像一个可填长文本的框。 */
+.zt-port {
+  width: 180px;
+  max-width: 100%;
 }
 @media (max-width: 1100px) {
   .ts-cols {

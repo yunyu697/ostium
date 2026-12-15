@@ -56,7 +56,7 @@ Ostium 的应用是闭集，用户不能添加未实现应用。因此每个应�
 
 ## 3. 当前应用
 
-当前 `AppKind` 闭集为：`mihomo`、`sing-box`、`tailscale`。三者都必须有 manifest；未知 kind 不得回退到 mihomo。
+当前 `AppKind` 闭集为：`mihomo`、`sing-box`、`tailscale`、`zerotier`。四者都必须有 manifest；未知 kind 不得回退到 mihomo。
 
 ### 3.1 mihomo
 
@@ -159,6 +159,40 @@ Ostium 的应用是闭集，用户不能添加未实现应用。因此每个应�
 - 停止/卸载 tailscale 只影响它自己的接口和连接，不改变 scope。
 - 如果以后要让 tailscale 成为出口，必须单独评审，不允许直接复用代理应用的接线。
 
+### 3.4 zerotier
+
+| 字段 | 值 |
+|---|---|
+| `app_id` | `zerotier` |
+| `wiring_kind` | `none` |
+| `provides_egress` | false |
+| `tun` | false（每个网络自己的 `zt*` 网卡由 ZeroTier 管） |
+| `dns` | false |
+| `controller` | false |
+| `ipv6_support` | true（`allow_global` 可让网络下发公网 IPv6） |
+| `iface_name` | null（名字随网络 ID 变化，不能写死一张） |
+| `subnet` | null |
+| `link_id` | null |
+| `mixed_port` | null |
+| `controller_port` | null（ZeroTier 的本地控制口属于守护进程自身，不是 Ostium 代理控制器） |
+| `other_ports` | 9994（默认；1024–65535 可由 profile 改，本地控制与 UDP 对等共用同一端口） |
+| `config_zone.managed` | `networks`、`primary_port` |
+| `config_zone.user` | `allow_global`、`allow_default_route`、`allow_dns`、`panel_access` |
+| `scope_participation.primary` | false |
+| `scope_participation.standby` | false |
+| `scope_participation.auto_takeover` | false |
+| `health_checks` | 进程、在线、已加入网络数 |
+| `impact_ifaces` | 无固定网卡（`zt*` 动态） |
+| `migration` | 无 Ostium 旧资源；与系统包分目录、分端口 |
+| `ui_badge` | ZeroTier |
+
+说明：
+
+- 每个网络一张 `zt*` 网卡，名字由网络 ID 决定，不能写死一个接口名。
+- 进透明出口与主备一律不做；`allow_default_route` 只影响 ZeroTier 自己的路由，不改变 Ostium scope。
+- 管理面放行按 `iifname "zt*"` 匹配，默认随 profile 的 `panel_access` 开启。
+- `allow_dns` 只改 ZeroTier 网络下发给本机的解析设置，不让 Ostium 把 ZeroTier 当成 DNS 上游；开启会与 Ostium 的 DNS 策略冲突，默认关闭。
+
 ## 4. 非代理应用
 
 非代理应用也必须进清单，但不进入 scope：
@@ -175,7 +209,7 @@ Ostium 的应用是闭集，用户不能添加未实现应用。因此每个应�
 - 停止/卸载只影响自身，不影响 scope。
 - 仍需 health、impact、配置分区。
 
-当前非代理应用是 tailscale，按 `none` 处理；AdGuard、Docker 等后续应用先按 `none` 评审，再决定是否需要 `dns_only`。
+当前非代理应用是 tailscale 与 zerotier，均按 `none` 处理；AdGuard、Docker 等后续应用先按 `none` 评审，再决定是否需要 `dns_only`。
 
 ## 5. 新应用接入检查表
 

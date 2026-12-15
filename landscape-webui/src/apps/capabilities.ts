@@ -10,6 +10,8 @@ import type { AppKind } from "@/api/apps";
 export type AppCapabilities = {
   /** 代理类应用：有接入源、规则、配置产物的概念 */
   proxy: boolean;
+  /** 组网类应用：页签是「连接 / 网络 / 对端」，不是代理那五页 */
+  mesh: "tailscale" | "zerotier" | null;
   /** 有真正的 TUN 网卡开关（sing-box 可选 landscape-tun2 作为备出口） */
   tun: boolean;
   /** 支持 Clash 订阅链接直读（sing-box 只收节点链接或导入 JSON） */
@@ -22,6 +24,7 @@ export type AppCapabilities = {
 
 const MIHOMO: AppCapabilities = {
   proxy: true,
+  mesh: null,
   tun: true,
   clashSubscription: true,
   insight: true,
@@ -30,6 +33,7 @@ const MIHOMO: AppCapabilities = {
 
 const SING_BOX: AppCapabilities = {
   proxy: true,
+  mesh: null,
   tun: true,
   clashSubscription: false,
   insight: true,
@@ -38,6 +42,26 @@ const SING_BOX: AppCapabilities = {
 
 const TAILSCALE: AppCapabilities = {
   proxy: false,
+  mesh: "tailscale",
+  tun: false,
+  clashSubscription: false,
+  insight: false,
+  configExt: "json",
+};
+
+const ZEROTIER: AppCapabilities = {
+  proxy: false,
+  mesh: "zerotier",
+  tun: false,
+  clashSubscription: false,
+  insight: false,
+  configExt: "json",
+};
+
+/** 未知 kind 不给任何能力，避免被当成 mihomo 渲染出错误页面。 */
+const UNKNOWN: AppCapabilities = {
+  proxy: false,
+  mesh: null,
   tun: false,
   clashSubscription: false,
   insight: false,
@@ -45,7 +69,9 @@ const TAILSCALE: AppCapabilities = {
 };
 
 export function capabilitiesOf(kind: AppKind | string): AppCapabilities {
+  if (kind === "mihomo") return MIHOMO;
   if (kind === "sing-box") return SING_BOX;
   if (kind === "tailscale") return TAILSCALE;
-  return MIHOMO;
+  if (kind === "zerotier") return ZEROTIER;
+  return UNKNOWN;
 }

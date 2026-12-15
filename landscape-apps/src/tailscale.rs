@@ -141,7 +141,9 @@ pub fn plan(p: &TailscaleProfile) -> TailscalePlan {
         warnings.push("已把这台设备宣告为出口节点；还需要在 Tailscale 后台批准，才会出现在其它设备的出口列表里。".into());
     }
     if p.accept_dns {
-        warnings.push("已允许 Tailscale 接管 DNS，会和 Ostium 的 DNS 抢 53 端口。".into());
+        warnings.push(
+            "已允许 Tailscale 接管 DNS：它会改写系统的解析设置，与 Ostium 的 DNS 策略冲突。".into(),
+        );
     }
 
     TailscalePlan {

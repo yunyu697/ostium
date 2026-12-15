@@ -7,6 +7,8 @@ import { useDialog, useMessage } from "naive-ui";
 import { useRoute, useRouter } from "vue-router";
 
 import {
+  apply_app_update,
+  check_app_update,
   get_kernel,
   get_kernel_upgrade,
   get_logs,
@@ -16,20 +18,26 @@ import {
   start_app,
   start_kernel_rollback,
   start_kernel_upgrade,
+  start_kernel_version,
   stop_app,
+  switch_tailnet,
   upload_kernel,
   type AppKind,
   type AppRuntimeStatus,
+  type AppUpdateApplyResult,
+  type AppUpdateInfo,
   type KernelBackup,
   type KernelChannel,
   type KernelInfo,
   type KernelJob,
   type TailscaleStatus,
+  type ZerotierStatus,
 } from "@/api/apps";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
 import MihomoInsight from "@/views/apps/MihomoInsight.vue";
 import TailscalePanel from "@/views/apps/TailscalePanel.vue";
+import ZeroTierPanel from "@/views/apps/ZeroTierPanel.vue";
 import { capabilitiesOf } from "@/apps/capabilities";
 
 const props = defineProps<{ kind: AppKind }>();
@@ -45,6 +53,7 @@ const catalog = useAppsCatalog();
 
 const status = ref<AppRuntimeStatus | null>(null);
 const busy = ref(false);
+const switchBusy = ref(false);
 
 const summary = computed(() => catalog.apps.find((a) => a.kind === props.kind));
 
@@ -66,9 +75,24 @@ const running = computed(() => phase.value === "running");
 // 页签跟着能力走，不能把 mihomo 的五个页签硬套上去。
 const PROXY_TABS = ["settings", "rules", "config", "insight", "log"] as const;
 const TAILSCALE_TABS = ["overview", "nodes", "settings", "log"] as const;
-type TabId = (typeof PROXY_TABS)[number] | (typeof TAILSCALE_TABS)[number];
-const tabIds = computed<readonly TabId[]>(() =>
-  props.kind === "tailscale" ? TAILSCALE_TABS : PROXY_TABS,
+const ZEROTIER_TABS = [
+  "overview",
+  "networks",
+  "peers",
+  "settings",
+  "log",
+] as const;
+type TabId =
+  | (typeof PROXY_TABS)[number]
+  | (typeof TAILSCALE_TABS)[number]
+  | (typeof ZEROTIER_TABS)[number];
+const tabIds = computed<readonly TabId[]>(() => {
+  if (caps.value.mesh === "tailscale") return TAILSCALE_TABS;
+  if (caps.value.mesh === "zerotier") return ZEROTIER_TABS;
+  return PROXY_TABS;
+});
+const defaultTab = computed<TabId>(() =>
+  caps.value.mesh ? "overview" : "settings",
 );
 const tabs = computed(() =>
   tabIds.value.map((id) => ({ id, label: t(`apps.sec_${id}`) })),
@@ -85,9 +109,7 @@ const tab = ref<TabId>(
     tabAvailable(route.query.tab) &&
     !tabOff(route.query.tab)
     ? route.query.tab
-    : props.kind === "tailscale"
-      ? "overview"
-      : "settings",
+    : defaultTab.value,
 );
 
 watch(
@@ -115,7 +137,7 @@ onMounted(() => {
   if (typeof q === "string" && tabAvailable(q) && !tabOff(q)) {
     tab.value = q;
   } else {
-    tab.value = props.kind === "tailscale" ? "overview" : "settings";
+    tab.value = defaultTab.value;
   }
 });
 
@@ -165,6 +187,38 @@ const tsExitText = computed(() =>
 );
 const loginBusy = ref(false);
 
+/** ZeroTier 的页头只看这四件事：连上没有、节点 ID、控制端口、吃到几个网络。 */
+const zt = computed<ZerotierStatus | null>(
+  () => status.value?.zerotier ?? null,
+);
+const ztStateLabel = computed(() => {
+  switch (zt.value?.backend_state) {
+    case "Online":
+      return t("apps.zt.state_online");
+    case "Offline":
+      return t("apps.zt.state_offline");
+    case "Unreachable":
+      return t("apps.zt.state_unreachable");
+    case "NotInstalled":
+      return t("apps.zt.state_not_installed");
+    default:
+      return zt.value?.backend_state || "—";
+  }
+});
+const ztNodeId = computed(() => zt.value?.node_id || "—");
+const ztPort = computed(() =>
+  zt.value?.primary_port == null ? "—" : String(zt.value.primary_port),
+);
+const ztNetRatio = computed(
+  () => `${zt.value?.authorized_count ?? 0} / ${zt.value?.network_count ?? 0}`,
+);
+const ztPeerSummary = computed(() =>
+  t("apps.zt.peer_count", {
+    n: zt.value?.peer_count ?? 0,
+    direct: zt.value?.direct_peers ?? 0,
+  }),
+);
+
 /** 生成一次浏览器授权链接；填了 auth key 的话这里直接完成登录。 */
 async function login() {
   loginBusy.value = true;
@@ -185,15 +239,33 @@ async function login() {
   }
 }
 
+async function switchTailnet(id: string) {
+  switchBusy.value = true;
+  try {
+    const r = await switch_tailnet(id);
+    if (r.ok) message.success(t("apps.ts.tailnet_switch_ok"));
+    else if (r.needs_login) message.warning(t("apps.ts.tailnet_switch_needs_login"));
+    else message.warning(r.detail || t("apps.ts.tailnet_switch_failed"));
+  } catch (e: any) {
+    // 通过被切走的 tailnet 访问面板时，请求可能先断；不要把它误报成配置失败。
+    message.warning(
+      typeof e?.response?.data === "string"
+        ? e.response.data
+        : t("apps.ts.tailnet_switch_maybe_disconnected"),
+    );
+  } finally {
+    switchBusy.value = false;
+    await refresh();
+  }
+}
+
 async function refreshNodes() {
   try {
     status.value = await get_status(props.kind);
   } catch {
     // 保留上一份读数，别把节点列表清空
   }
-}
-
-async function refresh() {
+}async function refresh() {
   try {
     status.value = await get_status(props.kind);
   } catch {
@@ -267,6 +339,139 @@ const kernelIsPreview = computed(() =>
     kernelInfo.value?.installed.version ?? "",
   ),
 );
+
+/** 页头「检查更新」：代理应用打开内核弹窗，mesh 应用打开同一套布局的更新面板。 */
+const updateBusy = ref(false);
+const updateInfo = ref<AppUpdateInfo | null>(null);
+const updateChecked = ref(false);
+const meshUpdateOpen = ref(false);
+const meshApplyBusy = ref(false);
+const meshResult = ref<AppUpdateApplyResult | null>(null);
+const meshError = ref("");
+const targetVersion = ref<string | null>(null);
+
+const UPDATE_NOTIFY_KEY = `ostium.apps.update.notify.${props.kind}`;
+const updateNotify = ref(
+  localStorage.getItem(UPDATE_NOTIFY_KEY) !== "0",
+);
+function saveUpdateNotify(on: boolean) {
+  localStorage.setItem(UPDATE_NOTIFY_KEY, on ? "1" : "0");
+  if (on && !updateChecked.value) void autoCheckUpdate();
+}
+
+const updateVersions = computed(() => {
+  const all = [...(updateInfo.value?.versions ?? [])];
+  if (updateInfo.value?.latest) all.unshift(updateInfo.value.latest);
+  return [...new Set(all)].filter(Boolean);
+});
+const versionOptions = computed(() =>
+  updateVersions.value.map((v) => ({ label: v, value: v })),
+);
+const kernelVersionOptions = computed(() => {
+  const all = new Set(updateVersions.value);
+  const installed = kernelInfo.value?.installed.version;
+  if (installed) all.add(installed);
+  return [...all].map((v) => ({ label: v, value: v }));
+});
+const targetVersionLabel = computed(
+  () =>
+    targetVersion.value ||
+    updateInfo.value?.latest ||
+    "",
+);
+
+const updateNotice = computed(
+  () =>
+    updateNotify.value &&
+    !!updateInfo.value?.update_available &&
+    !!updateInfo.value?.latest,
+);
+const updateButtonText = computed(() =>
+  updateNotice.value
+    ? t("apps.update_btn_new", { v: updateInfo.value?.latest || "—" })
+    : t("apps.check_update"),
+);
+
+async function checkUpdate(refresh = true, silent = false) {
+  updateBusy.value = true;
+  try {
+    const info = await check_app_update(props.kind, refresh);
+    updateInfo.value = info;
+    // 手动点按钮：不管有没有新版本都打开面板；自动检查只更新页头提醒。
+    if (!silent) {
+      targetVersion.value = null;
+      if (caps.value.mesh) {
+        meshResult.value = null;
+        meshError.value = "";
+        meshUpdateOpen.value = true;
+      } else {
+        openKernel();
+      }
+    }
+    if (!info.supported) {
+      if (!silent) message.warning(info.reason || t("apps.update_unsupported"));
+      return;
+    }
+    if (info.pending) {
+      if (!silent) message.info(t("apps.update_pending"));
+      return;
+    }
+    if (!info.update_available) {
+      if (!silent)
+        message.success(t("apps.update_latest", { version: info.latest || "—" }));
+      return;
+    }
+    if (!silent)
+      message.info(
+        t("apps.update_available", {
+          latest: info.latest || "—",
+          installed: info.installed || "—",
+        }),
+      );
+  } catch (e: any) {
+    if (!silent)
+      message.error(
+        String(e?.response?.data ?? e?.message ?? e) ||
+          t("apps.update_failed"),
+      );
+  } finally {
+    updateBusy.value = false;
+  }
+}
+
+/** 进入页面先读一次服务端缓存，有新版本就把页头按钮换文案；不弹窗、不打断操作。 */
+async function autoCheckUpdate() {
+  if (updateChecked.value || !updateNotify.value) return;
+  updateChecked.value = true;
+  await checkUpdate(false, true);
+  // 代理应用首次没有上游缓存时会返回 pending：后台补一次回源，按钮随后自己亮。
+  if (updateInfo.value?.pending) {
+    setTimeout(() => void checkUpdate(true, true), 1200);
+  }
+}
+
+async function applyMeshUpdate(version?: string) {
+  meshApplyBusy.value = true;
+  meshError.value = "";
+  try {
+    meshResult.value = await apply_app_update(
+      props.kind,
+      version || undefined,
+    );
+    const r = meshResult.value;
+    message.success(
+      r.from && r.from !== r.to
+        ? t("apps.update.done", { from: r.from, to: r.to || "—" })
+        : t("apps.update.done_reinstall", { v: r.to || "—" }),
+    );
+    await refresh();
+    await checkUpdate(false, true);
+  } catch (e: any) {
+    meshError.value = String(e?.response?.data ?? e?.message ?? e);
+  } finally {
+    meshApplyBusy.value = false;
+  }
+}
 
 const channels = computed(() => [
   { id: "stable" as KernelChannel, rel: kernelInfo.value?.stable },
@@ -474,6 +679,26 @@ async function doUpgrade(force = false) {
   }
 }
 
+/** 装指定 tag：允许降级，不与「已是最新」短路冲突。 */
+async function doExactVersion() {
+  const v = (targetVersion.value || "").trim();
+  if (!v) {
+    message.warning(t("apps.update.version_ph"));
+    return;
+  }
+  kernelBusy.value = true;
+  try {
+    kernelJob.value = await start_kernel_version(props.kind, v);
+    kernelNotified = 0;
+    startKernelPoll();
+  } catch (e: any) {
+    const msg = e?.response?.data ?? e?.message ?? String(e);
+    message.error(typeof msg === "string" ? msg : JSON.stringify(msg));
+  } finally {
+    kernelBusy.value = false;
+  }
+}
+
 async function doReconcile() {
   kernelBusy.value = true;
   try {
@@ -590,7 +815,10 @@ onBeforeUnmount(() => {
   if (statusTimer) clearInterval(statusTimer);
 });
 
-refresh();
+(async () => {
+  await refresh();
+  if (installed.value) await autoCheckUpdate();
+})();
 statusTimer = setInterval(pollStatus, 5000);
 </script>
 
@@ -621,11 +849,21 @@ statusTimer = setInterval(pollStatus, 5000);
             {{ t("apps.ts.login") }}
           </n-button>
           <n-button
-            v-if="kind !== 'tailscale'"
+            v-if="installed"
             size="small"
-            @click="openKernel"
+            :type="updateNotice ? 'primary' : 'default'"
+            :title="
+              updateNotice
+                ? t('apps.update_available', {
+                    latest: updateInfo?.latest || '—',
+                    installed: updateInfo?.installed || '—',
+                  })
+                : undefined
+            "
+            :loading="updateBusy"
+            @click="checkUpdate()"
           >
-            {{ t("apps.kernel.entry") }}
+            {{ updateButtonText }}
           </n-button>
           <n-button
             size="small"
@@ -652,8 +890,14 @@ statusTimer = setInterval(pollStatus, 5000);
           </span>
           <span class="k">{{ t("apps.stat_state") }}</span>
         </div>
-        <div class="v" :class="{ 'is-text': kind === 'tailscale' }">
-          {{ kind === "tailscale" ? tsStateLabel : t(`apps.state_${phase}`) }}
+        <div class="v" :class="{ 'is-text': !!caps.mesh }">
+          {{
+            kind === "tailscale"
+              ? tsStateLabel
+              : kind === "zerotier"
+                ? ztStateLabel
+                : t(`apps.state_${phase}`)
+          }}
         </div>
         <div class="f mono">{{ status?.service || "—" }}</div>
       </div>
@@ -667,14 +911,28 @@ statusTimer = setInterval(pollStatus, 5000);
           <span class="k">{{
             kind === "tailscale"
               ? t("apps.ts.stat_device")
-              : t("apps.stat_version")
+              : kind === "zerotier"
+                ? t("apps.zt.node_id")
+                : t("apps.stat_version")
           }}</span>
         </div>
-        <div class="v mono" :class="{ 'is-text': kind === 'tailscale' }">
-          {{ kind === "tailscale" ? ts?.device.hostname || "—" : verShort }}
+        <div class="v mono" :class="{ 'is-text': !!caps.mesh }">
+          {{
+            kind === "tailscale"
+              ? ts?.device.hostname || "—"
+              : kind === "zerotier"
+                ? ztNodeId
+                : verShort
+          }}
         </div>
         <div class="f mono">
-          {{ kind === "tailscale" ? ts?.device.dns_name || "—" : binName }}
+          {{
+            kind === "tailscale"
+              ? ts?.device.dns_name || "—"
+              : kind === "zerotier"
+                ? `${t("apps.zt.version")} ${verShort}`
+                : binName
+          }}
         </div>
       </div>
       <div class="pg-stat">
@@ -686,19 +944,33 @@ statusTimer = setInterval(pollStatus, 5000);
             </svg>
           </span>
           <span class="k">{{
-            kind === "tailscale" ? t("apps.ts.stat_ip") : t("apps.stat_listen")
+            kind === "tailscale"
+              ? t("apps.ts.stat_ip")
+              : kind === "zerotier"
+                ? t("apps.zt.port")
+                : t("apps.stat_listen")
           }}</span>
         </div>
         <div class="v mono is-text">
-          {{ kind === "tailscale" ? tsDeviceIp : listenAddr }}
+          {{
+            kind === "tailscale"
+              ? tsDeviceIp
+              : kind === "zerotier"
+                ? `127.0.0.1:${ztPort}`
+                : listenAddr
+          }}
         </div>
         <div class="f">
           {{
             kind === "tailscale"
               ? `${t("apps.ts.version")} ${verShort}`
-              : status?.listening
-                ? t("apps.stat_listen_on")
-                : t("apps.stat_listen_off")
+              : kind === "zerotier"
+                ? zt?.online
+                  ? t("apps.zt.state_online")
+                  : t("apps.zt.state_offline")
+                : status?.listening
+                  ? t("apps.stat_listen_on")
+                  : t("apps.stat_listen_off")
           }}
         </div>
       </div>
@@ -713,25 +985,31 @@ statusTimer = setInterval(pollStatus, 5000);
           <span class="k">{{
             kind === "tailscale"
               ? t("apps.ts.stat_peers")
-              : t("apps.stat_autostart")
+              : kind === "zerotier"
+                ? t("apps.zt.col_network")
+                : t("apps.stat_autostart")
           }}</span>
         </div>
         <div class="v">
           {{
             kind === "tailscale"
               ? tsPeerRatio
-              : status?.enabled
-                ? t("apps.stat_on")
-                : t("apps.stat_off")
+              : kind === "zerotier"
+                ? ztNetRatio
+                : status?.enabled
+                  ? t("apps.stat_on")
+                  : t("apps.stat_off")
           }}
         </div>
         <div class="f">
           {{
             kind === "tailscale"
               ? tsExitText
-              : status?.enabled
-                ? t("apps.stat_autostart_on")
-                : t("apps.stat_autostart_off")
+              : kind === "zerotier"
+                ? ztPeerSummary
+                : status?.enabled
+                  ? t("apps.stat_autostart_on")
+                  : t("apps.stat_autostart_off")
           }}
         </div>
       </div>
@@ -748,23 +1026,45 @@ statusTimer = setInterval(pollStatus, 5000);
     </div>
 
     <div class="app-body">
-      <div v-show="tab === 'overview'" class="app-bare">
+      <div
+        v-if="caps.mesh === 'tailscale' && tab === 'overview'"
+        class="app-bare"
+      >
         <TailscalePanel
           :ts="ts"
           pane="overview"
-          :busy="loginBusy"
+          :busy="loginBusy || switchBusy"
           @login="login"
+          @switch="switchTailnet"
           @refresh="refreshNodes"
         />
       </div>
 
-      <div v-show="tab === 'nodes'" class="app-bare">
+      <div v-if="caps.mesh === 'tailscale' && tab === 'nodes'" class="app-bare">
         <TailscalePanel
           :ts="ts"
           pane="nodes"
           @login="login"
           @refresh="refreshNodes"
         />
+      </div>
+
+      <div
+        v-if="caps.mesh === 'zerotier' && tab === 'overview'"
+        class="app-bare"
+      >
+        <ZeroTierPanel :zt="zt" pane="overview" @refresh="refreshNodes" />
+      </div>
+
+      <div
+        v-if="caps.mesh === 'zerotier' && tab === 'networks'"
+        class="app-bare"
+      >
+        <ZeroTierPanel :zt="zt" pane="networks" @refresh="refreshNodes" />
+      </div>
+
+      <div v-if="caps.mesh === 'zerotier' && tab === 'peers'" class="app-bare">
+        <ZeroTierPanel :zt="zt" pane="peers" @refresh="refreshNodes" />
       </div>
 
       <div v-show="tab === 'settings'" class="app-bare">
@@ -779,7 +1079,7 @@ statusTimer = setInterval(pollStatus, 5000);
 
       <!-- 规则页不再套外层白卡：分组底板本身已经是容器，
            再来一层页壳只会多一层边和一圈空内距。 -->
-      <div v-if="kind !== 'tailscale' && tab === 'rules'" class="app-bare">
+      <div v-if="caps.proxy && tab === 'rules'" class="app-bare">
         <AppDrawer
           inline
           only="rules"
@@ -789,7 +1089,7 @@ statusTimer = setInterval(pollStatus, 5000);
         />
       </div>
 
-      <div v-if="kind !== 'tailscale' && tab === 'config'" class="app-bare">
+      <div v-if="caps.proxy && tab === 'config'" class="app-bare">
         <AppDrawer
           inline
           only="config"
@@ -829,8 +1129,158 @@ statusTimer = setInterval(pollStatus, 5000);
       </n-card>
     </div>
 
-    <!-- 内核版本：查上游 → 选通道 → 下载校验 → 换内核 -->
-    <!-- 内核版本：查上游 → 选通道 → 下载校验 → 换内核 -->
+    <!-- 组网应用更新：与内核面板同一套行/值/徽标布局，去掉通道、镜像和备份 -->
+    <n-modal
+      v-model:show="meshUpdateOpen"
+      preset="card"
+      class="kh-modal"
+      :title="t('apps.update.title')"
+      :bordered="false"
+      :style="{ width: '560px', maxWidth: '94vw' }"
+    >
+      <p v-if="updateInfo && !updateInfo.supported" class="kh-empty">
+        {{ updateInfo.reason }}
+      </p>
+      <template v-else>
+        <p v-if="updateBusy" class="kh-checking">
+          <i class="kh-spin" />{{ t("apps.update.checking") }}
+        </p>
+        <div class="kh-rows">
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.current") }}</span>
+            <span class="kh-v">
+              <i v-if="!updateInfo" class="kh-skel" />
+              <template v-else-if="updateInfo.installed">
+                {{ updateInfo.installed }}
+              </template>
+              <span v-else class="kh-dim">{{ t("apps.kernel.none") }}</span>
+            </span>
+          </div>
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.latest") }}</span>
+            <span class="kh-v">
+              <i v-if="!updateInfo || updateInfo.pending" class="kh-skel" />
+              <template v-else-if="updateInfo.latest">
+                <span>{{ updateInfo.latest }}</span>
+                <em v-if="updateInfo.update_available" class="kh-badge">
+                  {{ t("apps.update.newer") }}
+                </em>
+                <span v-if="updateInfo.cached" class="kh-dim">
+                  {{ t("apps.update.cached") }}
+                  <template v-if="fmtAge(updateInfo.checked_at)">
+                    · {{ fmtAge(updateInfo.checked_at) }}
+                  </template>
+                </span>
+              </template>
+              <span v-else class="kh-dim">
+                {{ t("apps.kernel.query_failed") }}
+              </span>
+            </span>
+          </div>
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.source") }}</span>
+            <span class="kh-v mono kh-dim">{{ updateInfo?.source || "—" }}</span>
+          </div>
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.version") }}</span>
+            <span class="kh-v">
+              <n-select
+                v-model:value="targetVersion"
+                size="small"
+                clearable
+                filterable
+                tag
+                :options="versionOptions"
+                :placeholder="updateInfo?.latest || t('apps.update.version_ph')"
+                style="width: 220px"
+              />
+              <span class="kh-dim">{{ t("apps.update.version_hint") }}</span>
+            </span>
+          </div>
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.notify") }}</span>
+            <span class="kh-v">
+              <n-switch
+                size="small"
+                :value="updateNotify"
+                @update:value="saveUpdateNotify"
+              />
+              <span class="kh-dim">{{ t("apps.update.notify_hint") }}</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="kh-pick">
+          <span class="kh-dim">{{ t("apps.update.hint_mesh") }}</span>
+        </div>
+
+        <div v-if="meshResult" class="kh-job">
+          <p class="kh-ok">
+            {{
+              meshResult.from && meshResult.from !== meshResult.to
+                ? t("apps.update.done", {
+                    from: meshResult.from,
+                    to: meshResult.to || "—",
+                  })
+                : t("apps.update.done_reinstall", {
+                    v: meshResult.to || "—",
+                  })
+            }}
+            · {{ meshResult.downtime_ms }} ms
+          </p>
+          <p v-if="meshResult.restart_error" class="kh-warn">
+            {{
+              t("apps.update.restart_failed", {
+                msg: meshResult.restart_error,
+              })
+            }}
+          </p>
+          <p v-else-if="!meshResult.restarted" class="kh-dim">
+            {{ t("apps.update.was_stopped") }}
+          </p>
+        </div>
+        <pre v-if="meshError" class="kh-err">{{ errText(meshError) }}</pre>
+
+        <div class="kh-acts">
+          <n-button
+            size="small"
+            quaternary
+            :loading="updateBusy"
+            :disabled="meshApplyBusy"
+            @click="checkUpdate()"
+          >
+            {{ t("apps.kernel.recheck") }}
+          </n-button>
+          <n-button
+            size="small"
+            :disabled="meshApplyBusy || !updateInfo?.installed"
+            @click="applyMeshUpdate(updateInfo?.installed || undefined)"
+          >
+            {{ t("apps.kernel.reinstall") }}
+          </n-button>
+          <n-button
+            v-if="updateInfo?.update_available || targetVersion"
+            size="small"
+            type="primary"
+            :loading="meshApplyBusy"
+            :disabled="!!updateInfo?.pending || meshApplyBusy"
+            @click="applyMeshUpdate(targetVersion || undefined)"
+          >
+            {{
+              meshApplyBusy
+                ? t("apps.update.applying")
+                : targetVersion
+                  ? t("apps.update.apply", { v: targetVersion })
+                  : updateInfo?.latest
+                    ? t("apps.update.apply", { v: updateInfo.latest })
+                    : t("apps.kernel.start")
+            }}
+          </n-button>
+        </div>
+      </template>
+    </n-modal>
+
+    <!-- 内核版本：查上游 → 选通道 / 指定版本 → 下载校验 → 换内核 -->
     <n-modal
       v-model:show="kernelOpen"
       preset="card"
@@ -928,6 +1378,37 @@ statusTimer = setInterval(pollStatus, 5000);
               t("apps.kernel.preview_error", { msg: kernelInfo.preview.error })
             }}
           </span>
+        </div>
+
+        <div class="kh-rows">
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.version") }}</span>
+            <span class="kh-v">
+              <n-select
+                v-model:value="targetVersion"
+                size="small"
+                clearable
+                filterable
+                tag
+                :options="kernelVersionOptions"
+                :placeholder="t('apps.update.version_ph')"
+                :disabled="kernelRunning"
+                style="width: 220px"
+              />
+              <span class="kh-dim">{{ t("apps.update.version_hint") }}</span>
+            </span>
+          </div>
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.notify") }}</span>
+            <span class="kh-v">
+              <n-switch
+                size="small"
+                :value="updateNotify"
+                @update:value="saveUpdateNotify"
+              />
+              <span class="kh-dim">{{ t("apps.update.notify_hint") }}</span>
+            </span>
+          </div>
         </div>
 
         <div
@@ -1133,10 +1614,14 @@ statusTimer = setInterval(pollStatus, 5000);
             type="primary"
             :loading="kernelBusy || kernelRunning"
             :disabled="!kernelSupported"
-            @click="doUpgrade(false)"
+            @click="targetVersion ? doExactVersion() : doUpgrade(false)"
           >
             {{
-              kernelRunning ? t("apps.kernel.working") : t("apps.kernel.start")
+              kernelRunning
+                ? t("apps.kernel.working")
+                : targetVersion
+                  ? t("apps.update.apply", { v: targetVersion })
+                  : t("apps.kernel.start")
             }}
           </n-button>
         </div>

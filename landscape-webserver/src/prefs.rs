@@ -71,6 +71,7 @@ fn login_bg_default() -> Value {
     json!({
         "mode": "network",
         "image": "contour",
+        "color": "#0b1220",
         "density": 1.0,
         "speed": 1.0,
         "lines": 1.0,
@@ -92,9 +93,19 @@ fn normalize_login_bg(v: &Value) -> Result<Value, String> {
     }
     let image = obj.get("image").and_then(|x| x.as_str()).unwrap_or("contour");
     let image = if LOGIN_BG_IMAGES.contains(&image) { image } else { "contour" };
+    let color = obj.get("color").and_then(|x| x.as_str()).unwrap_or("#0b1220");
+    let color = if color.len() == 7
+        && color.starts_with('#')
+        && color[1..].chars().all(|c| c.is_ascii_hexdigit())
+    {
+        color.to_ascii_lowercase()
+    } else {
+        "#0b1220".to_string()
+    };
     Ok(json!({
         "mode": mode,
         "image": image,
+        "color": color,
         "density": num_or(v, "density", 1.0, 0.3, 2.0),
         "speed": num_or(v, "speed", 1.0, 0.0, 2.0),
         "lines": num_or(v, "lines", 1.0, 0.0, 1.6),

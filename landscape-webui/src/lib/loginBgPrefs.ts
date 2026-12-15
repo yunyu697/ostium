@@ -13,6 +13,8 @@ export interface LoginBgConfig {
   mode: LoginBgMode;
   /** 品牌背景图 id，只在 mode === "brand" 时生效 */
   image: BrandBackdropId;
+  /** 纯色背景色，只在 mode === "off" 时生效，#rrggbb */
+  color: string;
   /** 元素数量倍率，0.3 ~ 2 */
   density: number;
   /** 运动速度倍率，0 ~ 2（0 = 静止） */
@@ -74,9 +76,21 @@ export const LOGIN_BG_MODES: {
   },
 ];
 
+export const LOGIN_BG_COLORS = [
+  "#0b1220",
+  "#10233a",
+  "#16302b",
+  "#31251a",
+  "#1f2937",
+  "#f2f4f7",
+  "#e9eff7",
+  "#f4ece8",
+] as const;
+
 export const LOGIN_BG_DEFAULT: LoginBgConfig = {
   mode: "network",
   image: "contour",
+  color: "#0b1220",
   density: 1,
   speed: 1,
   lines: 1,
@@ -96,6 +110,10 @@ export function normalizeLoginBg(raw: unknown): LoginBgConfig {
   const image = BRAND_BACKDROPS.some((x) => x.id === o.image)
     ? (o.image as BrandBackdropId)
     : LOGIN_BG_DEFAULT.image;
+  const color =
+    typeof o.color === "string" && /^#[0-9a-f]{6}$/i.test(o.color)
+      ? o.color.toLowerCase()
+      : LOGIN_BG_DEFAULT.color;
   const num = (
     k: "density" | "speed" | "lines" | "glow",
     lo: number,
@@ -109,6 +127,7 @@ export function normalizeLoginBg(raw: unknown): LoginBgConfig {
   return {
     mode,
     image,
+    color,
     density: num("density", 0.3, 2),
     speed: num("speed", 0, 2),
     lines: num("lines", 0, 1.6),

@@ -13,7 +13,6 @@ import TimeConfigCard from "@/components/config/TimeConfigCard.vue";
 import UIConfigCard from "@/components/config/UIConfigCard.vue";
 import AppearanceConfigCard from "@/components/config/AppearanceConfigCard.vue";
 import LoginBackdropCard from "@/components/config/LoginBackdropCard.vue";
-import BrandBackdropCard from "@/components/config/BrandBackdropCard.vue";
 import DNSConfigCard from "@/components/config/DNSConfigCard.vue";
 import LanHostnameConfigCard from "@/components/config/LanHostnameConfigCard.vue";
 import SelfMonitorConfigCard from "@/components/config/SelfMonitorConfigCard.vue";
@@ -124,46 +123,48 @@ onMounted(reload);
 
       <section class="cfg-body">
         <div v-show="active_group === 'appearance'" class="cfg-grid">
-          <AppearanceConfigCard />
-          <UIConfigCard />
-          <LoginBackdropCard />
-          <BrandBackdropCard />
+          <AppearanceConfigCard class="cfg-7" />
+          <UIConfigCard class="cfg-5" />
+          <LoginBackdropCard class="cfg-12 cfg-backdrop" />
         </div>
 
         <div v-show="active_group === 'access'" class="cfg-grid">
-          <PasswordConfigCard />
-          <TwoFactorConfigCard />
+          <PasswordConfigCard class="cfg-6" />
+          <TwoFactorConfigCard class="cfg-6" />
         </div>
 
         <div v-show="active_group === 'data'" class="cfg-grid">
-          <BackupConfigCard />
-          <TimeConfigCard />
-          <LanHostnameConfigCard />
+          <BackupConfigCard class="cfg-7" />
+          <LanHostnameConfigCard class="cfg-5" />
+          <TimeConfigCard class="cfg-12" />
         </div>
 
         <div v-show="active_group === 'network'" class="cfg-grid">
-          <WebAccessConfigCard />
-          <n-card id="diag-config" size="small" class="diag-card">
-            <div class="diag-card__row">
-              <div class="diag-card__text">
+          <WebAccessConfigCard class="cfg-12">
+            <template #diagnostics>
+              <div class="diag-side">
                 <div class="diag-card__title">
                   {{ t("config.diagnostics_title") }}
                 </div>
                 <div class="diag-card__desc">
                   {{ t("config.diagnostics_desc") }}
                 </div>
+                <router-link to="/self-monitor/memory">
+                  <n-button secondary type="primary">
+                    {{ t("config.diagnostics_open") }}
+                  </n-button>
+                </router-link>
               </div>
-              <router-link to="/self-monitor/memory">
-                <n-button size="small" secondary type="primary">
-                  {{ t("config.diagnostics_open") }}
-                </n-button>
-              </router-link>
-            </div>
-          </n-card>
-          <DNSConfigCard />
-          <MetricConfigCard kind="connect" />
-          <MetricConfigCard kind="dns" />
-          <SelfMonitorConfigCard v-if="capabilities.HAS('mem_track')" />
+            </template>
+          </WebAccessConfigCard>
+          <DNSConfigCard part="cache" class="cfg-7" />
+          <DNSConfigCard part="doh" class="cfg-5" />
+          <MetricConfigCard kind="connect" class="cfg-12" />
+          <MetricConfigCard kind="dns" class="cfg-12" />
+          <SelfMonitorConfigCard
+            v-if="capabilities.HAS('mem_track')"
+            class="cfg-12"
+          />
         </div>
       </section>
     </n-spin>
@@ -190,33 +191,135 @@ onMounted(reload);
 }
 
 .cfg-body {
-  margin-top: 16px;
+  margin-top: 20px;
   min-width: 0;
 }
 
-/* 设置项两列并排：同一组里的卡片高度差不再拉成长条，宽屏也不留大片空右区。 */
+/*
+ * 12 栏网格：卡片跨度按内容定，不按「一半」硬切。
+ * 只放两个短字段的卡用 5 栏，带表单/说明/操作组的卡用 7 栏，
+ * 背景、时间同步、自监控这类横向内容多的卡整行。
+ */
 .cfg-grid {
+  --cfg-label-w: 160px;
   display: grid;
-  /* 宽屏三卡一行；常规桌面两列半宽卡，卡内不被拉成一片空白。 */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 20px;
+  /* 卡片高度由内容决定：同一行顶部对齐、不互相拉伸，避免短卡里出现大片空白。 */
   align-items: start;
 }
-@media (min-width: 1200px) {
-  .cfg-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.cfg-5 {
+  grid-column: span 5;
+}
+.cfg-6 {
+  grid-column: span 6;
+}
+.cfg-7 {
+  grid-column: span 7;
+}
+.cfg-12 {
+  grid-column: 1 / -1;
+}
+/* 品牌图/动态需要整行；纯色只有 8 个色块和取色器，缩到 7 栏，
+   与上方主题卡同宽，不再用全宽把半张卡留白。 */
+.cfg-grid > :deep(.cfg-backdrop:has(.bd-solid)) {
+  grid-column: span 7;
 }
 
-/* 卡片按内容收高，不强行拉齐到同排最高的一张，短卡不会留半片空白。 */
+/* 卡片外壳只定义一次：标题行 48、正文 16/20/20、圆角 14、无阴影。 */
 .cfg-grid > :deep(.n-card) {
   height: auto;
   border-radius: var(--hig-r-card);
   box-shadow: none;
 }
+.cfg-page :deep(.n-card-header) {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 16px 20px 0;
+  align-items: flex-start;
+}
+.cfg-page :deep(.n-card-header__main) {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.cfg-page :deep(.n-card-content) {
+  padding: 16px 20px 20px;
+}
+
+/*
+ * 表单行只占「32 控件 + 反馈」两行。Naive 默认给空反馈也留 24px，
+ * 两行字段就凭空多出 48px，这是设置页显得又散又空的直接原因。
+ */
+.cfg-page :deep(.n-form-item) {
+  grid-template-columns: var(--cfg-label-w) minmax(0, 1fr) !important;
+  grid-template-rows: 32px auto !important;
+  margin-bottom: 12px;
+}
+.cfg-page :deep(.n-form-item:last-child) {
+  margin-bottom: 0;
+}
+.cfg-page :deep(.n-form-item-label) {
+  grid-column: 1;
+  width: var(--cfg-label-w) !important;
+  padding: 0 12px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--hig-text2);
+  text-align: right;
+}
+.cfg-page :deep(.n-form-item-blank) {
+  grid-column: 2;
+  min-height: 32px;
+}
+.cfg-page :deep(.n-form-item-feedback-wrapper) {
+  min-height: 0;
+}
+.cfg-page :deep(.n-form-item-feedback) {
+  grid-column: 2;
+  min-height: 0;
+  padding-top: 2px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--hig-text3);
+}
+
+/* 控件宽度按类型固定：数值 160、选择 360、文本 520、文本域 640。 */
+.cfg-page :deep(.n-input-number) {
+  width: 160px !important;
+}
+.cfg-page :deep(.n-select) {
+  width: 100%;
+  max-width: 360px !important;
+}
+.cfg-page :deep(.n-input:not(.n-input--textarea)) {
+  width: 100% !important;
+  max-width: 520px !important;
+}
+.cfg-page :deep(.n-input--textarea) {
+  width: 100% !important;
+  max-width: 640px !important;
+}
+.cfg-page :deep(.n-button) {
+  border-radius: var(--hig-r-ctl);
+}
+.cfg-page :deep(.n-divider) {
+  margin: 16px 0;
+}
 
 .cfg-span {
   grid-column: 1 / -1;
+}
+
+.diag-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.diag-side :deep(.n-button) {
+  margin-top: 8px;
 }
 
 .diag-card__row {
@@ -243,10 +346,44 @@ onMounted(reload);
 @media (max-width: 999px) {
   .cfg-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .cfg-5,
+  .cfg-6,
+  .cfg-7,
+  .cfg-12 {
+    grid-column: 1 / -1;
+  }
+  .cfg-grid > :deep(.cfg-backdrop:has(.bd-solid)) {
+    grid-column: 1 / -1;
   }
 }
 
+/* 窄窗口标签换到控件上方，固定 140px 标签列不再挤压输入框。 */
 @media (max-width: 640px) {
+  .cfg-page :deep(.n-card-header) {
+    padding: 16px 16px 0;
+  }
+  .cfg-page :deep(.n-card-content) {
+    padding: 16px;
+  }
+  /* 窄窗口改成横排表单：标签在上、控件满宽，直接绕开 Naive 的命名网格行。 */
+  .cfg-page :deep(.n-form-item) {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .cfg-page :deep(.n-form-item-label) {
+    width: auto !important;
+    min-height: 20px !important;
+    padding: 0 !important;
+    text-align: left;
+  }
+  .cfg-page :deep(.n-form-item-blank),
+  .cfg-page :deep(.n-form-item-feedback) {
+    width: 100%;
+  }
   .diag-card__row {
     align-items: flex-start;
     flex-direction: column;

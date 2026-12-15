@@ -181,13 +181,53 @@ const TAILSCALE: AppManifest = AppManifest {
 /// tailscaled 的固定守护端口。写在这里是为了让 `validate()` 也能查端口唯一性。
 pub const TAILSCALE_DAEMON_PORT: u16 = 41641;
 
-const ALL: [&AppManifest; 3] = [&MIHOMO, &SING_BOX, &TAILSCALE];
+/// ZeroTier 的默认本地控制/对等端口。可在 profile 里改，清单用默认值占位。
+pub const ZEROTIER_PRIMARY_PORT: u16 = crate::zerotier::DEFAULT_PRIMARY_PORT;
+
+const ZEROTIER: AppManifest = AppManifest {
+    app_id: AppId::Zerotier,
+    display_name: "ZeroTier",
+    wiring_kind: WiringKind::None,
+    provides_egress: false,
+    config_file: None,
+    tun: false,
+    dns: false,
+    controller: false,
+    iface_name: None,
+    subnet: None,
+    mixed_port: None,
+    controller_port: None,
+    dns_port: None,
+    other_ports: &[ZEROTIER_PRIMARY_PORT],
+    dns_upstream: None,
+    stack: None,
+    auto_route: false,
+    auto_detect_interface: false,
+    ipv6_support: true,
+    config_zone: ConfigZone {
+        managed: &["networks", "primary_port"],
+        user: &["allow_global", "allow_default_route", "allow_dns", "panel_access"],
+    },
+    scope: ScopeParticipation {
+        primary: false,
+        standby: false,
+        auto_takeover: false,
+    },
+    health_checks: &["process", "connection", "networks"],
+    impact_ifaces: &[],
+    migration: "无 Ostium 旧资源",
+    ui_badge: "ZeroTier",
+    notes: "每个网络建一张 zt* 网卡，名字由网络 ID 决定，不能写死；不进透明出口与主备。",
+};
+
+const ALL: [&AppManifest; 4] = [&MIHOMO, &SING_BOX, &TAILSCALE, &ZEROTIER];
 
 pub fn manifest(id: AppId) -> &'static AppManifest {
     match id {
         AppId::Mihomo => &MIHOMO,
         AppId::SingBox => &SING_BOX,
         AppId::Tailscale => &TAILSCALE,
+        AppId::Zerotier => &ZEROTIER,
     }
 }
 
@@ -411,7 +451,7 @@ mod tests {
 
     #[test]
     fn every_app_has_a_manifest() {
-        for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale] {
+        for id in [AppId::Mihomo, AppId::SingBox, AppId::Tailscale, AppId::Zerotier] {
             let m = manifest(id);
             assert_eq!(m.app_id, id, "manifest 的 app_id 必须与查询的 id 一致");
         }

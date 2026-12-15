@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-16 04:05（Wave 0 端口 owner / 依赖冲突检查完成；220 API 与 1440/760 实机截图验收）
+最后更新：2026-12-16 05:40（全应用更新面板收口；mihomo / Tailscale / ZeroTier 1440 实机验收）
+
+历史 2026-12-16 05:40（全应用更新面板）：更新入口统一收口到一套面板，不再只有 mihomo 能开。① 后端 `check_update` 统一返回 `installed/latest/versions/update_available`：mesh 走官方目录抓取并落盘 `apps/{kind}/update-check.json`（6 小时 TTL），代理走 `kernel::info` 并补 stable/preview 版本；新增 `POST /apps/{kind}/update/apply?version=` 与 `POST /apps/{kind}/kernel/version`，mesh 指定版本只在官方目录精确匹配，找不到直接报错，不静默退回最新。② 前端手动点「检查更新」无论有没有新版本都先开面板；Tailscale/ZeroTier 面板增加「指定版本」下拉（官方目录全量历史版本，可输入 tag）与「更新提醒」开关；代理面板同样补这两项。进入应用页自动读缓存检查，有更新时页头按钮变主色并显示「有新版本 x」，关闭提醒后恢复「检查更新」。③ 220 实测：mihomo 当前 `v1.19.34`、最新 `1.19.35`、指定版本面板可开；Tailscale 当前 `1.106.5`、最新 `1.106.6`、页头提醒与面板均出现；ZeroTier 当前 `1.16.2` 已最新，按钮保持「检查更新」但面板照常打开，版本列表返回 25 个历史版本。三张 1440×900 截图 `docs/design/audit-2026-12-16/update-panel-{mihomo,tailscale,zerotier}-1440.png`，线上 `https://aka.doubaocdn.com/s/AncKUtI4C6`、`https://aka.doubaocdn.com/s/GR2ceUySjD`、`https://aka.doubaocdn.com/s/uNkLmNSVqg`。④ 清掉 220 上测试指定错误 tag 留下的 `kernel-job.json` 失败作业并重启服务，面板不再显示无关失败记录。限制：更新提醒开关存浏览器 localStorage，不跨设备同步；代理指定版本预置 stable/preview 两项，其它历史版本需手输 tag。
 
 历史 2026-12-16 04:05（Wave 0 端口 owner）：新增只读 `GET /api/v1/system/ports`，用 `ss -H -lntup` 读主机真实监听，返回端口、协议、地址、进程、PID、预留用途、期望进程与 `free/used/conflict`；默认检查 53、80/443、1883、8123、3000、8086、9993、41641，支持 `?ports=` 自定义。修两处实测问题：`comm` 15 字节把 `ostium-webserver` 截成 `ostium-webserve`，匹配按截断形态放行；同一进程同一地址重复监听按四元组去重。应用管理页新增「端口占用」卡（全宽数据表，表头 36 / 行 40 / 单元格 12），窄窗按内容收列不压缩字号。验证：端口解析 6 条单测通过；220 `ports` 返回 200，53/80/443 判 `used`（`ostium-webserve` 207885），41641 判 `used`（`tailscaled` 94155），其余空闲；1440 卡 1152×478，`pageOverflow=false`；760 卡 728 宽、9 行完整、无页面横向溢出。截图 `docs/design/audit-2026-12-16/apps-ports-{1440,760}.png`，线上 `https://aka.doubaocdn.com/s/ra7L22kCqv`、`https://aka.doubaocdn.com/s/hT7TUWlcPo`。构建 `ostium-webserver-x86_64` 64,358,112 B、sha256 `ade94b08…`；回滚点 `/root/.ostium/bak-deploy-faf222f7c-20261216-035735`（sha 462a5b87c）。Wave 0 剩余：通用服务外壳、Compose 最小闭环、应用数据备份。
 
@@ -165,6 +167,7 @@
 |---|---|---|---|
 | 前置 | ZeroTier 多网络（`networks: Vec<String>`） | 已完成 | 220 实测：加第二个网络后 `network_count=2`，再退回单网络后 `network_count=1`；`sync.joined`/`sync.left` 均返回目标网络 ID。第二网络只作计数证据，未取得授权配置 |
 | 前置 | Tailscale tailnet 切换 | 已完成 | 状态附 `switch --list`，`POST /tailscale/switch` 与详情页切换器已通；220 同账号 no-op 返回 `Already on account "1b83"`，错误 id 给 400 与登录提示。限制：账号只有一个 tailnet，跨 tailnet 实切未做 |
+| 前置 | 全应用更新面板 | 已完成 | 一套面板覆盖 mihomo / Tailscale / ZeroTier：无更新也开、指定版本可装、更新提醒开关、进入应用页自动检查并在按钮提醒；220 三应用 1440 实机验收 |
 | 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
 | Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 未开始 | 不做成 21 个独立闭集应用，先做一套外壳 |
 | Wave 0 | 端口 owner / 依赖冲突检查 | 已完成 | `GET /system/ports` 读 `ss`，默认 9 个端口 + 自定义列表；应用管理页「端口占用」卡；220 实测 53/80/443 与 41641 归属正确，1440/760 截图无溢出 |

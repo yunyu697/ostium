@@ -695,19 +695,23 @@ function openEdit() {
 .rule-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rule-table th {
+  height: 36px;
   text-align: left;
+  font-size: 12px;
   font-weight: 500;
   color: var(--hig-text3);
-  padding: 0 16px 10px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--hig-separator);
   white-space: nowrap;
 }
 .rule-table td {
-  padding: 11px 16px;
+  height: 40px;
+  padding: 0 16px;
   color: var(--hig-text);
+  line-height: 20px;
   border-bottom: 1px solid var(--hig-separator);
   vertical-align: middle;
 }

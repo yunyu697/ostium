@@ -68,29 +68,29 @@ const accents = computed(() =>
   color: var(--hig-text3);
 }
 .ap-block {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .ap-label {
   margin: 0 0 8px;
-  font-size: 11px;
-  line-height: 13px;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 500;
   color: var(--hig-text2);
 }
-/* 与顶栏主题面板同一套：24 高、2px 内距、选中铺 tint */
+/* 与设置页页签、登录背景同档：26 内项、8 圆角、10 外壳、3 内距。 */
 .ap-seg {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
+  padding: 3px;
+  border-radius: var(--hig-r-ctl);
   background: var(--hig-subtle);
-  border: 0.5px solid var(--hig-separator);
+  border: 1px solid var(--hig-separator);
 }
 .ap-seg button {
-  height: 26px;
+  height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--hig-r-8);
   background: transparent;
   color: var(--hig-text2);
   font: inherit;
@@ -119,15 +119,15 @@ const accents = computed(() =>
 .ap-swatch {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 32px;
-  padding: 0 9px;
+  padding: 0 10px;
   border: 1px solid var(--hig-separator);
-  border-radius: 9px;
+  border-radius: var(--hig-r-ctl);
   background: var(--hig-card);
   color: var(--hig-text2);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   transition:
     border-color 0.15s ease,
