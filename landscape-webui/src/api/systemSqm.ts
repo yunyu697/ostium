@@ -56,7 +56,9 @@ export async function get_sqm(): Promise<SqmStatus> {
   return body?.data ?? body;
 }
 
-export async function apply_sqm(payload: SqmApplyPayload): Promise<SqmApplyResult> {
+export async function apply_sqm(
+  payload: SqmApplyPayload,
+): Promise<SqmApplyResult> {
   const body: any = await api.post("/apply", payload);
   return body?.data ?? body;
 }

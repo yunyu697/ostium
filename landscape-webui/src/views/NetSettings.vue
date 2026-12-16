@@ -69,16 +69,14 @@ const appMap = computed(() => store.app_wiring_by_iface);
 const sqmWanOptions = computed(() =>
   devs.value
     .filter(
-      (d) =>
-        d.zone_type === IfaceZoneType.wan && !appMap.value.has(d.name),
+      (d) => d.zone_type === IfaceZoneType.wan && !appMap.value.has(d.name),
     )
     .map((d) => ({ label: `${d.name} · WAN`, value: d.name })),
 );
 const sqmLanOptions = computed(() =>
   devs.value
     .filter(
-      (d) =>
-        d.zone_type === IfaceZoneType.lan && !appMap.value.has(d.name),
+      (d) => d.zone_type === IfaceZoneType.lan && !appMap.value.has(d.name),
     )
     .map((d) => ({ label: `${d.name} · LAN`, value: d.name })),
 );
@@ -825,7 +823,9 @@ onBeforeUnmount(clearSqmTimer);
               <em>byte</em>
             </div>
           </label>
-          <span class="sqm-extra__hint">{{ t("netset.sqm_overhead_hint") }}</span>
+          <span class="sqm-extra__hint">{{
+            t("netset.sqm_overhead_hint")
+          }}</span>
           <span class="pg-sp" />
           <div class="sqm-fixed">
             <span>{{ t("netset.sqm_fixed") }}</span>
@@ -878,11 +878,7 @@ onBeforeUnmount(clearSqmTimer);
               }}
             </p>
           </div>
-          <n-button
-            type="primary"
-            :loading="sqmBusy"
-            @click="confirmSqm"
-          >
+          <n-button type="primary" :loading="sqmBusy" @click="confirmSqm">
             {{ t("netset.sqm_confirm", { seconds: sqmCountdown }) }}
           </n-button>
         </div>
@@ -1802,7 +1798,8 @@ onBeforeUnmount(clearSqmTimer);
   justify-content: space-between;
   gap: 16px;
   padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--hig-accent) 45%, var(--hig-separator));
+  border: 1px solid
+    color-mix(in srgb, var(--hig-accent) 45%, var(--hig-separator));
   border-radius: var(--hig-r-ctl);
   background: color-mix(in srgb, var(--hig-accent) 8%, transparent);
 }

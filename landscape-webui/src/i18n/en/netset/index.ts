@@ -194,8 +194,7 @@ export default {
   sqm_pending_title: "60-second safety window",
   sqm_pending_desc:
     "Shaping is live temporarily. Without confirmation within {seconds}s it rolls back automatically, so a bad setting cannot lock you out of the console or SSH.",
-  sqm_applied_temp:
-    "Shaping is live temporarily; confirm within 60 seconds",
+  sqm_applied_temp: "Shaping is live temporarily; confirm within 60 seconds",
   sqm_saved: "Shaping configuration confirmed",
   sqm_disabled: "Shaping stopped and default qdisc restored",
   sqm_failed: "Shaping operation failed: {message}",
