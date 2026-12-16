@@ -193,3 +193,4 @@
 | 2026-12-16 10:10 | Ostium 自更新 | 新增 §11「Ostium 自更新」：签名清单、stable/beta、无更新开面板、指定版本、两槽位原子替换、独立 cgroup 探活与自动回滚 |
 | 2026-12-16 11:59 | Ostium 自更新发布 | 明确发布只认 CI：tag `v26.2.0` 正式 Release 含 `ostium-update.json` 与签名；220 已从真实 Release 指定版本安装并回滚；Release 二进制 `git=unknown`（CI 未注入 `LANDSCAPE_GIT_SHA`）为已知限制 |
 | 2026-12-16 20:40 | WireGuard | 新增 §11「WireGuard」：单 `wg0` hub、私钥不外露、CIDR/端口/地址校验、`wg-quick` 重启与失败回滚、LAN NAT 与 DNS 取接口地址、三块全宽页面 |
+| 2026-12-16 22:10 | WireGuard 收口 | 220 前端热替换到 `a97d1d4d…`，`/wireguard` 上线；真握手 3s、`ping 10.66.0.1` 3/3；页面新增/导出/删除对端 E2E 通过；限制：`wg-quick@wg0` 未启用，整机重启不会自动拉起 |

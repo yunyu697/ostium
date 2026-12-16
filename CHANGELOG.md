@@ -29,6 +29,15 @@
 - 220 实测：`br-lan` 启动后 `192.168.5.1:5201` 监听；本机下载 15,653.9 Mbps / 重传 0，上传 15,508.9 Mbps / 重传 0；WAN 25 MB 下载 54.2 Mbps、10 MB 上传 15.3 Mbps、延迟 1,372 ms；`stop` 后 5201 无监听。首次 WAN 调用遇 Cloudflare DNS 暂态解析失败，重试成功。
 - 终版二进制 65,692,384 B、sha256 `7e085cc23800444f…`；220 `/api/version` `git=f6cf1d4e9`、`web_index_sha256=4f965ade19c6e414…`、`started_at=1797418053`，回滚点 `/root/.ostium/bak-deploy-f6cf1d4e9-20261216-184730`。截图 `docs/design/audit-2026-12-16/speedtest-{1440,760}.png`。
 
+### WireGuard（Wave 1）
+
+- 新增 `landscape-webserver/src/system/wireguard.rs`：固定 `wg0` hub，`wireguard.json` 与 `/etc/wireguard/wg0.conf` 均 0600；服务端私钥与对端私钥只留本机，列表接口不回传私钥。
+- `GET /api/v1/system/wireguard`、`POST /install|up|down`、`PUT /config`、`POST /peers`、`DELETE /peers/{id}`、`GET /peers/{id}/config`；CIDR 前缀 8–30、监听端口 1024–65535、接口网段重叠、隧道地址重复均校验。
+- 修改配置或增删对端时，若 `wg0` 已启动先 `wg-quick down`，写文件后再 `up`；失败恢复旧配置并重启旧接口。放行 LAN 用 `PostUp/PostDown` 做 IPv4 转发与 `MASQUERADE`，NAT 只针对隧道网段与所选 LAN 接口。
+- 新增 `/wireguard` 页（网络组）：状态卡、服务端配置卡、对端表；1440/760 两档实拍无横向溢出，表头 36 / 行 40。
+- 220 实测：`wg0` UP、`10.66.0.1/24`、UDP 51820、peer `10.66.0.2/32`；临时客户端 `ping 10.66.0.1` 3/3，`latest handshake=3s`，客户端侧 180 B / 92 B、服务端 360 B / 184 B；页面新增 `e2e-peer`（`10.66.0.3`）→ 导出含 `[Interface]`/`[Peer]` → 删除回到 1 条。截图 `docs/design/audit-2026-12-16/wireguard-{1440,760}.png`。
+- 前端热替换到 `a97d1d4d5f8780a7…` / `index-C6mAshkW.js`，引用资产 200、孤儿 0、`started_at=1797426562` 不变。限制：`wg-quick@wg0` 未启用，整机重启不会自动拉起；未做跨公网真实手机/笔记本客户端验收。
+
 ## v26.2.0 — 2026-12-16
 
 这一版给 Ostium 本体补上可验证的自更新通道：签名清单、stable/beta 双通道、无更新也能打开的面板、指定版本安装、两槽位原子替换、重启探活与失败自动回滚。
