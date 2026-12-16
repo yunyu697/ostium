@@ -3,7 +3,9 @@
 //! 只做「按接口开一次采集 → 停止/超时收尾 → 下载 pcap」的最小闭环：
 //! - 每次采集由一个 systemd 临时 unit 承载，带 `RuntimeMaxSec` 自动收尾，
 //!   Ostium 重启不会留下无主 tcpdump；
-//! - 元数据与 pcap 同目录、同 id，`<LAND_HOME_PATH>/captures/<id>.json|.pcap`；
+//! - 元数据与 pcap 同目录、同 id，`/var/lib/ostium/captures/<id>.json|.pcap`；
+//!   不能放 `<LAND_HOME_PATH>`：Debian 的 tcpdump AppArmor 配置对 `$HOME` 下点目录
+//!   直接 `deny mrwkl`，`/root/.ostium/captures` 会以 `Permission denied` 失败；
 //! - 接口必须存在于 `/sys/class/net`，过滤表达式只作为 tcpdump 参数传入，
 //!   不经过 shell，也不接受以 `-` 开头的串；
 //! - 删除是不可逆的：先停 unit，再删 pcap 与元数据。
@@ -17,7 +19,6 @@ use axum::extract::{Path as AxumPath, Query};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
-use landscape_common::args::LAND_HOME_PATH;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
@@ -31,6 +32,7 @@ use crate::apps::runtime::run_timeout;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
 const TCPDUMP: &str = "/usr/bin/tcpdump";
+const CAPTURE_DIR: &str = "/var/lib/ostium/captures";
 const UNIT_PREFIX: &str = "ostium-capture-";
 const MIN_SECONDS: u32 = 10;
 const MAX_SECONDS: u32 = 3600;
@@ -89,7 +91,7 @@ pub struct CaptureStartInput {
 }
 
 fn dir_path() -> PathBuf {
-    LAND_HOME_PATH.join("captures")
+    PathBuf::from(CAPTURE_DIR)
 }
 
 fn ensure_dir() -> Result<(), String> {
