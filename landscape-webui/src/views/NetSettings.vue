@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMessage } from "naive-ui";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
@@ -13,6 +13,13 @@ import {
   create_bridge,
   create_vlan,
 } from "@/api/network";
+import {
+  apply_sqm,
+  confirm_sqm,
+  disable_sqm,
+  get_sqm,
+  type SqmStatus,
+} from "@/api/systemSqm";
 import { create_wan_link } from "@/api/services/wan_link";
 import { default_ethernet_link } from "@/lib/wan/wan_link";
 import { NetDev } from "@/lib/network/dev";
@@ -38,6 +45,19 @@ const pppoeAcknowledged = ref(false);
 const creating = ref(false);
 const createError = ref("");
 
+/* ---------------- SQM ---------------- */
+const sqm = ref<SqmStatus | null>(null);
+const sqmLoaded = ref(false);
+const sqmWan = ref("");
+const sqmLan = ref("");
+const sqmUpload = ref<number | null>(null);
+const sqmDownload = ref<number | null>(null);
+const sqmOverhead = ref<number | null>(0);
+const sqmBusy = ref(false);
+const sqmError = ref("");
+const sqmCountdown = ref(0);
+let sqmTimer: ReturnType<typeof setInterval> | null = null;
+
 const devs = computed(() =>
   store.visible_net_devs.filter(
     (d) => d.dev_type?.toLowerCase() !== "loopback",
@@ -45,6 +65,45 @@ const devs = computed(() =>
 );
 
 const appMap = computed(() => store.app_wiring_by_iface);
+
+const sqmWanOptions = computed(() =>
+  devs.value
+    .filter(
+      (d) =>
+        d.zone_type === IfaceZoneType.wan && !appMap.value.has(d.name),
+    )
+    .map((d) => ({ label: `${d.name} · WAN`, value: d.name })),
+);
+const sqmLanOptions = computed(() =>
+  devs.value
+    .filter(
+      (d) =>
+        d.zone_type === IfaceZoneType.lan && !appMap.value.has(d.name),
+    )
+    .map((d) => ({ label: `${d.name} · LAN`, value: d.name })),
+);
+const sqmCanApply = computed(
+  () =>
+    !!sqm.value?.supported &&
+    !sqmBusy.value &&
+    !sqm.value?.pending &&
+    !!sqmWan.value &&
+    !!sqmLan.value &&
+    (sqmUpload.value ?? 0) > 0 &&
+    (sqmDownload.value ?? 0) > 0,
+);
+const sqmStateLabel = computed(() => {
+  if (!sqm.value) return "—";
+  if (sqm.value.pending) return t("netset.sqm_status_pending");
+  if (sqm.value.config.enabled) return t("netset.sqm_status_on");
+  return t("netset.sqm_status_off");
+});
+const sqmStateTone = computed(() => {
+  if (!sqm.value) return "gray";
+  if (sqm.value.pending) return "prim";
+  if (sqm.value.config.enabled) return "mint";
+  return "gray";
+});
 
 const groups = computed(() => {
   const wan: NetDev[] = [];
@@ -371,6 +430,127 @@ async function refreshAll() {
   await store.UPDATE_INFO();
 }
 
+function defaultSqmWan() {
+  return sqmWanOptions.value[0]?.value ?? "";
+}
+function defaultSqmLan() {
+  return (
+    sqmLanOptions.value.find((o) => o.value === "br-lan")?.value ??
+    sqmLanOptions.value[0]?.value ??
+    ""
+  );
+}
+function clearSqmTimer() {
+  if (sqmTimer !== null) {
+    clearInterval(sqmTimer);
+    sqmTimer = null;
+  }
+}
+function startSqmCountdown(seconds: number) {
+  clearSqmTimer();
+  sqmCountdown.value = Math.max(0, Math.floor(seconds));
+  sqmTimer = setInterval(() => {
+    if (sqmCountdown.value > 0) sqmCountdown.value -= 1;
+    if (sqmCountdown.value <= 0) {
+      clearSqmTimer();
+      void loadSqm();
+    }
+  }, 1000);
+}
+function fillSqmForm(s: SqmStatus) {
+  if (sqmLoaded.value) return;
+  sqmWan.value = s.config.wan_iface || defaultSqmWan();
+  sqmLan.value = s.config.lan_iface || defaultSqmLan();
+  sqmUpload.value = s.config.upload_kbps || null;
+  sqmDownload.value = s.config.download_kbps || null;
+  sqmOverhead.value = s.config.overhead ?? 0;
+  sqmLoaded.value = true;
+}
+async function loadSqm() {
+  try {
+    const s = await get_sqm();
+    sqm.value = s;
+    fillSqmForm(s);
+    if (s.pending?.seconds_left) startSqmCountdown(s.pending.seconds_left);
+  } catch (e: any) {
+    sqmError.value = t("netset.sqm_failed", {
+      message: e?.response?.data?.message || e?.message || "",
+    });
+  }
+}
+async function submitSqm() {
+  sqmError.value = "";
+  if (!sqmWan.value || !sqmLan.value) {
+    sqmError.value = t("netset.sqm_need_iface");
+    return;
+  }
+  const up = sqmUpload.value ?? 0;
+  const down = sqmDownload.value ?? 0;
+  if (up <= 0 || down <= 0) {
+    sqmError.value = t("netset.sqm_need_rate");
+    return;
+  }
+  sqmBusy.value = true;
+  try {
+    const res = await apply_sqm({
+      wan_iface: sqmWan.value,
+      lan_iface: sqmLan.value,
+      upload_kbps: up,
+      download_kbps: down,
+      overhead: sqmOverhead.value ?? 0,
+    });
+    sqm.value = await get_sqm();
+    startSqmCountdown(res.seconds_left);
+    message.success(t("netset.sqm_applied_temp"));
+  } catch (e: any) {
+    sqmError.value = t("netset.sqm_failed", {
+      message: e?.response?.data?.message || e?.message || "",
+    });
+  } finally {
+    sqmBusy.value = false;
+  }
+}
+async function confirmSqm() {
+  const token = sqm.value?.pending?.token;
+  if (!token) return;
+  sqmBusy.value = true;
+  sqmError.value = "";
+  try {
+    sqm.value = await confirm_sqm(token);
+    clearSqmTimer();
+    sqmCountdown.value = 0;
+    message.success(t("netset.sqm_saved"));
+  } catch (e: any) {
+    sqmError.value = t("netset.sqm_failed", {
+      message: e?.response?.data?.message || e?.message || "",
+    });
+  } finally {
+    sqmBusy.value = false;
+  }
+}
+async function stopSqm() {
+  sqmBusy.value = true;
+  sqmError.value = "";
+  try {
+    sqm.value = await disable_sqm();
+    clearSqmTimer();
+    sqmCountdown.value = 0;
+    message.success(t("netset.sqm_disabled"));
+  } catch (e: any) {
+    sqmError.value = t("netset.sqm_failed", {
+      message: e?.response?.data?.message || e?.message || "",
+    });
+  } finally {
+    sqmBusy.value = false;
+  }
+}
+function formatSqmRate(kbps: number) {
+  if (!kbps) return "—";
+  return kbps >= 1000
+    ? `${(kbps / 1000).toFixed(kbps % 1000 === 0 ? 0 : 1)} Mbit/s`
+    : `${kbps} kbit/s`;
+}
+
 const queryIface = new URLSearchParams(window.location.search).get("iface");
 
 watch(
@@ -393,7 +573,9 @@ watch(
 
 onMounted(async () => {
   await store.UPDATE_INFO();
+  await loadSqm();
 });
+onBeforeUnmount(clearSqmTimer);
 </script>
 
 <template>
@@ -546,6 +728,182 @@ onMounted(async () => {
         </div>
         <div v-if="!devs.length" class="netset-empty">
           {{ t("netset.empty") }}
+        </div>
+      </div>
+    </section>
+
+    <section class="pg-card netset-sqm">
+      <div class="netset-sqm__head">
+        <div>
+          <strong>{{ t("netset.sqm_title") }}</strong>
+          <span class="meta">{{ t("netset.sqm_desc") }}</span>
+        </div>
+        <span class="pg-sp" />
+        <span class="chip" :data-tone="sqmStateTone">
+          <i class="dot" />{{ sqmStateLabel }}
+        </span>
+      </div>
+
+      <div class="netset-sqm__body">
+        <div v-if="sqm && !sqm.supported" class="sqm-warn">
+          {{ t("netset.sqm_unsupported") }}
+        </div>
+        <div v-if="sqm?.config.last_error" class="sqm-warn">
+          {{ t("netset.sqm_last_error", { message: sqm.config.last_error }) }}
+        </div>
+
+        <div class="sqm-grid">
+          <div class="sqm-side">
+            <div class="sqm-side__head">
+              <b>{{ t("netset.sqm_wan") }}</b>
+              <span>{{ t("netset.sqm_wan_desc") }}</span>
+            </div>
+            <label class="sqm-field">
+              <span>{{ t("netset.sqm_iface") }}</span>
+              <n-select
+                v-model:value="sqmWan"
+                :options="sqmWanOptions"
+                :placeholder="t('netset.sqm_iface_ph')"
+              />
+            </label>
+            <label class="sqm-field">
+              <span>{{ t("netset.sqm_rate") }}</span>
+              <div class="sqm-rate">
+                <n-input-number
+                  v-model:value="sqmUpload"
+                  :min="1"
+                  :max="1000000"
+                  :step="1000"
+                  :show-button="false"
+                  :placeholder="t('netset.sqm_rate_ph')"
+                />
+                <em>kbit/s</em>
+              </div>
+            </label>
+          </div>
+
+          <div class="sqm-side">
+            <div class="sqm-side__head">
+              <b>{{ t("netset.sqm_lan") }}</b>
+              <span>{{ t("netset.sqm_lan_desc") }}</span>
+            </div>
+            <label class="sqm-field">
+              <span>{{ t("netset.sqm_iface") }}</span>
+              <n-select
+                v-model:value="sqmLan"
+                :options="sqmLanOptions"
+                :placeholder="t('netset.sqm_iface_ph')"
+              />
+            </label>
+            <label class="sqm-field">
+              <span>{{ t("netset.sqm_rate") }}</span>
+              <div class="sqm-rate">
+                <n-input-number
+                  v-model:value="sqmDownload"
+                  :min="1"
+                  :max="1000000"
+                  :step="1000"
+                  :show-button="false"
+                  :placeholder="t('netset.sqm_rate_ph')"
+                />
+                <em>kbit/s</em>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="sqm-extra">
+          <label class="sqm-field sqm-field--inline">
+            <span>{{ t("netset.sqm_overhead") }}</span>
+            <div class="sqm-rate">
+              <n-input-number
+                v-model:value="sqmOverhead"
+                :min="0"
+                :max="100"
+                :show-button="false"
+              />
+              <em>byte</em>
+            </div>
+          </label>
+          <span class="sqm-extra__hint">{{ t("netset.sqm_overhead_hint") }}</span>
+          <span class="pg-sp" />
+          <div class="sqm-fixed">
+            <span>{{ t("netset.sqm_fixed") }}</span>
+            <b>{{ t("netset.sqm_fixed_value") }}</b>
+          </div>
+        </div>
+
+        <div class="sqm-status">
+          <table class="sqm-table">
+            <thead>
+              <tr>
+                <th>{{ t("netset.sqm_col_role") }}</th>
+                <th>{{ t("netset.sqm_col_iface") }}</th>
+                <th class="num">{{ t("netset.sqm_col_rate") }}</th>
+                <th>{{ t("netset.sqm_col_qdisc") }}</th>
+                <th class="act">{{ t("netset.sqm_col_state") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="link in sqm?.links ?? []" :key="link.role">
+                <td>{{ link.role === "wan" ? "WAN" : "LAN" }}</td>
+                <td class="mono">{{ link.iface || "—" }}</td>
+                <td class="num">{{ formatSqmRate(link.configured_kbps) }}</td>
+                <td class="qdisc" :title="link.qdisc">{{ link.qdisc }}</td>
+                <td class="act">
+                  <span
+                    class="chip"
+                    :data-tone="link.applied ? 'mint' : 'gray'"
+                  >
+                    <i class="dot" />{{
+                      link.applied
+                        ? t("netset.sqm_applied")
+                        : t("netset.sqm_not_applied")
+                    }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-if="sqm?.pending" class="sqm-pending">
+          <div>
+            <b>{{ t("netset.sqm_pending_title") }}</b>
+            <p>
+              {{
+                t("netset.sqm_pending_desc", {
+                  seconds: sqmCountdown,
+                })
+              }}
+            </p>
+          </div>
+          <n-button
+            type="primary"
+            :loading="sqmBusy"
+            @click="confirmSqm"
+          >
+            {{ t("netset.sqm_confirm", { seconds: sqmCountdown }) }}
+          </n-button>
+        </div>
+
+        <div v-if="sqmError" class="add-err">{{ sqmError }}</div>
+
+        <div class="netset-sqm__foot">
+          <n-button
+            :disabled="sqmBusy || (!sqm?.config.enabled && !sqm?.pending)"
+            @click="stopSqm"
+          >
+            {{ t("netset.sqm_disable") }}
+          </n-button>
+          <n-button
+            type="primary"
+            :loading="sqmBusy"
+            :disabled="!sqmCanApply"
+            @click="submitSqm"
+          >
+            {{ t("netset.sqm_apply") }}
+          </n-button>
         </div>
       </div>
     </section>
@@ -1222,6 +1580,237 @@ onMounted(async () => {
   font-weight: 600;
 }
 
+.netset-sqm {
+  flex: 0 0 auto;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-card);
+  background: var(--hig-card);
+  overflow: hidden;
+}
+.netset-sqm__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--hig-separator);
+}
+.netset-sqm__head strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hig-text);
+}
+.netset-sqm__head .meta {
+  margin-left: 8px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+.netset-sqm__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px 20px;
+}
+.sqm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(280px, 1fr));
+  gap: 24px;
+}
+.sqm-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+}
+.sqm-side__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sqm-side__head b {
+  color: var(--hig-text);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sqm-side__head span {
+  min-width: 0;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+.sqm-field {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.sqm-field > span {
+  color: var(--hig-text2);
+  font-size: 13px;
+  line-height: 20px;
+}
+.sqm-field :deep(.n-select),
+.sqm-field :deep(.n-input-number) {
+  width: 100%;
+}
+.sqm-rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sqm-rate :deep(.n-input-number) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sqm-rate em {
+  flex: 0 0 auto;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+  font-style: normal;
+}
+.sqm-extra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sqm-field--inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sqm-field--inline > span {
+  white-space: nowrap;
+}
+.sqm-field--inline :deep(.n-input-number) {
+  width: 120px;
+}
+.sqm-extra__hint {
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+.sqm-fixed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+.sqm-fixed b {
+  color: var(--hig-text2);
+  font-weight: 600;
+}
+.sqm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+.sqm-table th {
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hig-separator);
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  text-align: left;
+}
+.sqm-table td {
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hig-separator);
+  color: var(--hig-text);
+}
+.sqm-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sqm-table .num,
+.sqm-table .act {
+  text-align: right;
+}
+.sqm-table .mono {
+  color: var(--hig-text2);
+  font-family: var(--hig-font-mono, ui-monospace, monospace);
+}
+.sqm-table .qdisc {
+  max-width: 380px;
+  overflow: hidden;
+  color: var(--hig-text3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sqm-table .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--hig-field);
+  color: var(--hig-text3);
+  font-size: 11px;
+  line-height: 18px;
+}
+.sqm-table .chip .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sqm-table .chip[data-tone="mint"] {
+  background: color-mix(in srgb, var(--hig-mint, #2bb673) 14%, transparent);
+  color: var(--hig-mint, #2bb673);
+}
+.sqm-table .chip[data-tone="gray"] {
+  background: var(--hig-field);
+  color: var(--hig-text3);
+}
+.sqm-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--hig-accent) 45%, var(--hig-separator));
+  border-radius: var(--hig-r-ctl);
+  background: color-mix(in srgb, var(--hig-accent) 8%, transparent);
+}
+.sqm-pending b {
+  color: var(--hig-text);
+  font-size: 13px;
+  line-height: 20px;
+}
+.sqm-pending p {
+  margin: 2px 0 0;
+  color: var(--hig-text2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.sqm-warn {
+  padding: 10px 12px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  background: var(--hig-field);
+  color: var(--hig-text2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.netset-sqm__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 @media (max-width: 900px) {
   .netset-table-wrap .netset-table {
     display: none;
@@ -1281,8 +1870,39 @@ onMounted(async () => {
   .netset-detail__body :deep(.service-list) {
     grid-template-columns: 1fr;
   }
+  .sqm-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .netset-sqm__body {
+    padding: 16px;
+  }
   .add-types {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .sqm-field {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .sqm-field--inline {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .netset-sqm__head .meta {
+    display: none;
+  }
+  .sqm-pending {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .netset-sqm__foot {
+    justify-content: stretch;
+  }
+  .netset-sqm__foot :deep(.n-button) {
+    flex: 1 1 0;
   }
 }
 </style>

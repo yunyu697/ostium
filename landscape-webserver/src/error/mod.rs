@@ -105,6 +105,10 @@ pub enum LandscapeApiError {
     UpdateConflict(String),
     #[error("update unsupported: {0}")]
     UpdateUnsupported(String),
+    #[error("sqm failed: {0}")]
+    Sqm(String),
+    #[error("sqm conflict: {0}")]
+    SqmConflict(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -151,6 +155,8 @@ impl LandscapeApiError {
             Self::Update(_) => "update.failed",
             Self::UpdateConflict(_) => "update.conflict",
             Self::UpdateUnsupported(_) => "update.unsupported",
+            Self::Sqm(_) => "sqm.failed",
+            Self::SqmConflict(_) => "sqm.conflict",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -193,6 +199,8 @@ impl LandscapeApiError {
             Self::Update(_) => StatusCode::BAD_REQUEST,
             Self::UpdateConflict(_) => StatusCode::CONFLICT,
             Self::UpdateUnsupported(_) => StatusCode::NOT_IMPLEMENTED,
+            Self::Sqm(_) => StatusCode::BAD_REQUEST,
+            Self::SqmConflict(_) => StatusCode::CONFLICT,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -236,6 +244,7 @@ impl LandscapeApiError {
             Self::Update(_) | Self::UpdateConflict(_) | Self::UpdateUnsupported(_) => {
                 serde_json::json!({})
             }
+            Self::Sqm(_) | Self::SqmConflict(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -283,6 +292,7 @@ impl LandscapeApiError {
             Self::Update(message)
             | Self::UpdateConflict(message)
             | Self::UpdateUnsupported(message) => message.clone(),
+            Self::Sqm(message) | Self::SqmConflict(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

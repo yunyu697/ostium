@@ -191,6 +191,7 @@ async fn run_system(
     landscape_app_status.managed.gateway_rules.sync_dynamic_dns_redirects().await;
     system::management_access::init(&home_path, config.web.https_port).await;
     system::update::init(config.web.web_root.clone(), config.web.https_port);
+    system::sqm::init();
 
     // 初始化结束
     let tls_config = build_tls_server_config_with_shared_resolver(

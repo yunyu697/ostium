@@ -40,6 +40,7 @@ use crate::services::wan::get_route_wan_paths;
 use crate::services::wan_link::get_wan_link_paths;
 use crate::services::wifi::get_wifi_service_paths;
 use crate::system::config::get_sys_config_paths;
+use crate::system::sqm::get_sqm_paths;
 
 struct SecurityAddon;
 
@@ -161,6 +162,7 @@ pub fn build_system_openapi_router() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .merge(get_sys_config_paths())
         .merge(crate::system::update::get_update_paths())
+        .merge(get_sqm_paths())
 }
 
 /// /self-monitor — router process self-monitoring (memory now, CPU later)
