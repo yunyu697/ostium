@@ -122,7 +122,11 @@ onMounted(load);
           <div class="bk-main">
             <span class="bk-name">{{ item.name }}</span>
             <span class="bk-meta">
-              {{ t("platform.backup.data_size", { size: sizeText(item.data_bytes) }) }}
+              {{
+                t("platform.backup.data_size", {
+                  size: sizeText(item.data_bytes),
+                })
+              }}
               · {{ t("platform.backup.files", { n: item.backups.length }) }}
             </span>
             <span class="bk-latest">
@@ -166,11 +170,7 @@ onMounted(load);
       :title="current?.name ?? t('platform.backup.title')"
     >
       <div v-if="current" class="bk-files">
-        <div
-          v-for="file in current.backups"
-          :key="file.file"
-          class="bk-file"
-        >
+        <div v-for="file in current.backups" :key="file.file" class="bk-file">
           <div class="bk-file-main">
             <span class="bk-file-name">{{ file.file }}</span>
             <span class="bk-file-meta">

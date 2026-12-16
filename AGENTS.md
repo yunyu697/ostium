@@ -152,6 +152,15 @@
 - 备份只服务端生成，存 `LAND_HOME_PATH/platform/backups/<kind>`；tar 用 `-C app_dir .`，sidecar JSON 记 bytes / sha256 / created_at，不接受上传覆盖。
 - 恢复前校验 tar 成员无绝对路径与 `..`；先停 unit、解包到临时目录、目录换名，按恢复前 active 状态启回；失败回滚旧目录。
 
+### Ostium 自更新
+
+- 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed25519 签名，设备侧先验签再下载。
+- 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。
+- 指定版本允许降级与同版本重装；版本选择器可清空，清空后装该通道最新版。提醒默认开启，关闭后停止自动检查与页头提醒，手动检查仍可用。
+- 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/api/version` 校验 `started_at` 变化与目标版本 → 失败自动回滚并重启。
+- 更新脚本必须跑在独立 systemd transient unit 中，不能留在 `ostium.service` 的 cgroup，否则 restart 会把脚本自身杀掉；失败路径必须清 `install.lock`。
+- 发布产物只认 CI 从 tag 生成的签名清单；手工部署只作 bootstrap，不作为更新通道替代。
+
 ### ZeroTier
 
 - 默认控制端口 9994，避开系统包 9993；端口变更与启用时必须做冲突校验。- 设置包含：网络 ID 列表、控制端口、使用公网地址、接管默认路由、允许下发 DNS、通过 ZeroTier 访问 Ostium。
@@ -171,3 +180,4 @@
 | 2026-12-16 04:05 | Wave 0 端口 owner | 新增 `/system/ports` 与应用页「端口占用」卡；端口归属唯一来源写进 §10 规则 7，含 15 字节 `comm` 截断匹配 |
 | 2026-12-16 05:20 | 全应用更新面板收口 | §3 增加「无更新也必须开面板」「指定版本」「更新提醒开关」；新增 `/apps/{kind}/update/apply?version=` 与 `/apps/{kind}/kernel/version` |
 | 2026-12-16 08:10 | Wave 0 平台层 | 新增 §10 规则 8 与 §11「平台层」：服务壳/uninstall 保留数据、Compose 目录与校验/删除、备份 tar 与恢复回滚口径 |
+| 2026-12-16 10:10 | Ostium 自更新 | 新增 §11「Ostium 自更新」：签名清单、stable/beta、无更新开面板、指定版本、两槽位原子替换、独立 cgroup 探活与自动回滚 |

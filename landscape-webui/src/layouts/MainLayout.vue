@@ -15,6 +15,7 @@ import IntervalFetch from "@/components/layout/header/IntervalFetch.vue";
 import GlobalTerminal from "@/components/GlobalTerminal.vue";
 import OstiumSiderBar from "@/layouts/OstiumSiderBar.vue";
 import ThemeMenu from "@/components/layout/header/ThemeMenu.vue";
+import UpdateBadge from "@/components/layout/header/UpdateBadge.vue";
 
 import { useMobileLayout } from "@/composables/useMobileLayout";
 
@@ -99,6 +100,7 @@ function focusRegion(id: string) {
             <n-flex :size="[4, 0]" class="header-actions">
               <ThemeMenu />
               <PresentationMode></PresentationMode>
+              <UpdateBadge />
               <n-flex align="center">
                 <n-button
                   quaternary

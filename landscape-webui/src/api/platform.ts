@@ -42,7 +42,12 @@ export interface ComposeProject {
   name: string;
   path: string;
   updated_at: number;
-  services: { Name?: string; Service?: string; State?: string; Status?: string }[];
+  services: {
+    Name?: string;
+    Service?: string;
+    State?: string;
+    Status?: string;
+  }[];
   running: number;
   state: string;
   error: string | null;
@@ -117,7 +122,9 @@ export async function create_backup(id: string): Promise<BackupFile> {
 }
 
 export async function restore_backup(id: string, file: string) {
-  const resp: any = await platformAxios.post(`/backups/${id}/restore`, { file });
+  const resp: any = await platformAxios.post(`/backups/${id}/restore`, {
+    file,
+  });
   return resp;
 }
 

@@ -9,5 +9,6 @@ pub mod metric_config;
 pub mod ports;
 pub mod time_config;
 pub mod ui_config;
+pub mod update;
 pub mod version;
 pub mod web_config;

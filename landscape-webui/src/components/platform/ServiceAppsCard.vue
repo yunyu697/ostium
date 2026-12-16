@@ -36,7 +36,10 @@ async function load() {
   }
 }
 
-async function run(id: string, action: "install" | "start" | "stop" | "uninstall") {
+async function run(
+  id: string,
+  action: "install" | "start" | "stop" | "uninstall",
+) {
   busy.value = `${id}:${action}`;
   error.value = "";
   try {
@@ -156,9 +159,9 @@ onMounted(load);
             </td>
           </tr>
           <tr v-if="!items.length && !loading">
-            <td colspan="4" class="svc-empty">{{
-              t("platform.services.empty")
-            }}</td>
+            <td colspan="4" class="svc-empty">
+              {{ t("platform.services.empty") }}
+            </td>
           </tr>
         </tbody>
       </table>

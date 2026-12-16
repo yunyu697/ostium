@@ -158,7 +158,9 @@ pub fn build_interfaces_openapi_router() -> OpenApiRouter<LandscapeApp> {
 
 /// /system — system info + global config (sysinfo has its own state type, handled separately)
 pub fn build_system_openapi_router() -> OpenApiRouter<LandscapeApp> {
-    OpenApiRouter::new().merge(get_sys_config_paths())
+    OpenApiRouter::new()
+        .merge(get_sys_config_paths())
+        .merge(crate::system::update::get_update_paths())
 }
 
 /// /self-monitor — router process self-monitoring (memory now, CPU later)

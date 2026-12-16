@@ -1,17 +1,52 @@
 <script setup lang="ts">
+import { computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
+import { Renew } from "@vicons/carbon";
 import OstiumMark from "../components/brand/OstiumMark.vue";
+import { useSystemUpdateStore } from "@/stores/systemUpdate";
 
 const { t } = useI18n();
-const version = __APP_VERSION__;
+const route = useRoute();
+const router = useRouter();
+const update = useSystemUpdateStore();
+const version = computed(() => update.current || __APP_VERSION__);
+
+function openUpdate() {
+  update.openPanel();
+}
+
+onMounted(() => {
+  void update.load();
+  if (route.query.update === "1") {
+    update.openPanel();
+    void router.replace({ path: "/about", query: {} });
+  }
+});
 </script>
 
 <template>
   <div class="pg-page pg-narrow about-page">
-    <div class="pg-head">
+    <div class="pg-head about-head-row">
       <div>
         <h1 class="pg-title">{{ t("routes.about") }}</h1>
         <div class="pg-lede">{{ t("about.lede") }}</div>
+      </div>
+      <div class="about-head-actions">
+        <n-tag
+          v-if="update.available && update.latest"
+          size="small"
+          type="warning"
+          :bordered="false"
+        >
+          {{ t("about.update.newer") }} · v{{ update.latest.version }}
+        </n-tag>
+        <n-button size="small" secondary @click="openUpdate">
+          <template #icon>
+            <n-icon :component="Renew" :size="16" />
+          </template>
+          {{ t("about.update.check") }}
+        </n-button>
       </div>
     </div>
 
@@ -67,6 +102,17 @@ const version = __APP_VERSION__;
 <style scoped>
 .about-page {
   max-width: 860px;
+}
+
+.about-head-row {
+  align-items: flex-end;
+}
+
+.about-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 .about-inner {
@@ -213,6 +259,17 @@ const version = __APP_VERSION__;
 }
 
 @media (max-width: 720px) {
+  .about-head-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .about-head-actions {
+    align-self: stretch;
+    justify-content: space-between;
+  }
+
   .about-inner {
     padding: 18px 16px 16px;
   }

@@ -1,5 +1,29 @@
 # Changelog
 
+## v26.2.0 — 2026-12-16
+
+这一版给 Ostium 本体补上可验证的自更新通道：签名清单、stable/beta 双通道、无更新也能打开的面板、指定版本安装、两槽位原子替换、重启探活与失败自动回滚。
+
+### 自更新后端
+
+- 新增 `landscape-webserver/src/system/update.rs`，路由挂 `/api/v1/system/update`：`status`、`check`、`versions`、`install`、`rollback`、`job`、`settings`。
+- 发布清单 `ostium-update.json` 固定 schema，Ed25519 验签后再下载；stable 取 GitHub latest 正式版，beta 取 prerelease；支持 `OSTIUM_UPDATE_MANIFEST_URL` 指向本地清单做测试。
+- 安装下载到 `update/staging/<job>`，校验 size 与 sha256；备份当前二进制与 `static` 到 `update/backup/previous`，原子替换后重启 `ostium.service`，轮询 `/api/version` 比对 `started_at` 与目标版本；失败恢复备份并重启。
+- 更新脚本改为在独立 `systemd-run` transient unit 中执行，避免 `systemctl restart` 把脚本自身随服务 cgroup 杀掉；失败路径清理 `install.lock`。
+
+### 前端与界面
+
+- 页头新增 `UpdateBadge`：有更新时主色按钮 + 圆点 + 版本号，点击打开面板并跳关于页；无更新也可打开。
+- 关于页新增 `UpdatePanel`：当前版本、官方最新、更新通道、更新源、提醒开关、指定版本选择器、发布说明、任务进度与日志、检查 / 回滚 / 安装。
+- 关于页版本号改为优先读后端 `current_version`，不再固定读构建期常量；`package.json` 版本同步到 26.2.0。
+
+### 发布与验证
+
+- 新增 `scripts/update_manifest.py`：按 tag 生成两架构清单并用 Ed25519 私钥签名；CI 从 `OSTIUM_UPDATE_SIGNING_KEY` 写临时私钥，生成 `ostium-update.json` 并随 Release 发布；`prerelease` 按 tag 是否含 `-` 判定。
+- 220 实测：指定 v26.2.0 安装成功，`started_at` 1797386961→1797386991；回滚成功；构造 v26.2.1 清单但二进制仍为 26.2.0，探活失败后自动回退到 26.2.0，`install.lock` 已清。
+- 实拍 `docs/design/audit-2026-12-16/update-panel-{1440,760}.png`：面板 620×425 / 453、6 行、无横向溢出、`pageerror=[]`。
+- 构建 `ostium-webserver-x86_64` 65,032,768 B，sha256 `dcd092b1dbd7ff90f6a565ace15920006896d5afe5aa399ac3e4e906067dc07f`。
+
 ## v26.1.0 — 2026-12-15
 
 这一版完成品牌层与运行时标识从 Landscape 到 Ostium 的迁移，并把发布产物、CLI 与安装目录统一到 Ostium 命名。当前不保留旧包名/旧资产名的双名兼容。

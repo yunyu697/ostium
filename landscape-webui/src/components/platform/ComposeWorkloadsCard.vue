@@ -53,7 +53,8 @@ async function load() {
 function openCreate() {
   editingName.value = null;
   name.value = "";
-  yaml.value = "services:\n  app:\n    image: alpine:3.20\n    command: sleep infinity\n";
+  yaml.value =
+    "services:\n  app:\n    image: alpine:3.20\n    command: sleep infinity\n";
   editorOpen.value = true;
 }
 
@@ -78,7 +79,8 @@ async function save() {
   }
 }
 
-async function act(item: ComposeProject, action: "up" | "down" | "restart") {  busy.value = `${item.name}:${action}`;
+async function act(item: ComposeProject, action: "up" | "down" | "restart") {
+  busy.value = `${item.name}:${action}`;
   error.value = "";
   try {
     await workload_action(item.name, action);
@@ -139,7 +141,12 @@ onMounted(load);
       </n-button>
     </div>
     <div class="ov-card-b">
-      <n-alert v-if="!available" type="warning" :bordered="false" class="compose-alert">
+      <n-alert
+        v-if="!available"
+        type="warning"
+        :bordered="false"
+        class="compose-alert"
+      >
         {{ t("platform.compose.unavailable") }}
         <span v-if="hint" class="compose-hint">{{ hint }}</span>
       </n-alert>
@@ -160,11 +167,18 @@ onMounted(load);
             </td>
             <td class="c-state">
               <span class="chip" :class="`is-${item.state}`">
-                {{ item.state === "running" ? t("platform.services.running") : t("platform.services.stopped") }}
+                {{
+                  item.state === "running"
+                    ? t("platform.services.running")
+                    : t("platform.services.stopped")
+                }}
               </span>
               <span class="compose-count">
                 {{ t("platform.compose.running", { n: item.running }) }}
-                / {{ t("platform.compose.services", { n: item.services.length }) }}
+                /
+                {{
+                  t("platform.compose.services", { n: item.services.length })
+                }}
               </span>
             </td>
             <td class="c-act">
@@ -243,7 +257,9 @@ onMounted(load);
         />
         <p v-if="error" class="compose-error">{{ error }}</p>
         <n-flex justify="end" :size="8">
-          <n-button @click="editorOpen = false">{{ t("common.cancel") }}</n-button>
+          <n-button @click="editorOpen = false">{{
+            t("common.cancel")
+          }}</n-button>
           <n-button type="primary" :loading="saving" @click="save">
             {{ t("platform.compose.create") }}
           </n-button>

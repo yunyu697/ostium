@@ -323,6 +323,22 @@ jobs:
           name: openapi-spec
           path: output
 
+      - name: Generate update manifest
+        env:
+          OSTIUM_UPDATE_SIGNING_KEY: ${{ secrets.OSTIUM_UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$OSTIUM_UPDATE_SIGNING_KEY" ]; then
+            echo "::error::缺少 OSTIUM_UPDATE_SIGNING_KEY，无法签名自更新清单"
+            exit 1
+          fi
+          printf '%s' "$OSTIUM_UPDATE_SIGNING_KEY" > /tmp/ostium-update-key.pem
+          python3 scripts/update_manifest.py \
+            --tag "${{ github.ref_name }}" \
+            --output output \
+            --key /tmp/ostium-update-key.pem \
+            --notes "Ostium ${{ github.ref_name }}"
+          rm -f /tmp/ostium-update-key.pem
+
       - name: Generate SHASUM
         run: |
           cd output
@@ -335,7 +351,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           body: |
             Auto-generated release from GitHub Actions.
-          prerelease: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           files: |
             output/*

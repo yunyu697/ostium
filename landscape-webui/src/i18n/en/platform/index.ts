@@ -1,7 +1,8 @@
 export default {
   services: {
     title: "Service apps",
-    subtitle: "Debian package services: install, start/stop, logs; removal keeps data.",
+    subtitle:
+      "Debian package services: install, start/stop, logs; removal keeps data.",
     empty: "No managed service apps",
     installed: "Installed",
     not_installed: "Not installed",
@@ -16,7 +17,8 @@ export default {
     logs: "Logs",
     ports: "Ports",
     data_dirs: "Data dirs",
-    uninstall_confirm: "Removal only removes the package and keeps data directories.",
+    uninstall_confirm:
+      "Removal only removes the package and keeps data directories.",
     uninstall_hint: "Keeps {dirs}",
     log_title: "{name} · logs",
     log_empty: "No logs yet",
@@ -24,8 +26,10 @@ export default {
   },
   compose: {
     title: "Compose workloads",
-    subtitle: "Projects live in /root/.ostium/compose and are validated before saving.",
-    unavailable: "docker compose is missing; install the docker-compose package first.",
+    subtitle:
+      "Projects live in /root/.ostium/compose and are validated before saving.",
+    unavailable:
+      "docker compose is missing; install the docker-compose package first.",
     empty: "No Compose projects yet",
     name: "Project name",
     services_label: "Services",
@@ -35,7 +39,8 @@ export default {
     edit_title: "Edit {name}",
     edit: "Edit",
     delete: "Delete",
-    delete_confirm: "Delete stops the containers and irreversibly removes the project directory.",
+    delete_confirm:
+      "Delete stops the containers and irreversibly removes the project directory.",
     name_placeholder: "e.g. home-stack",
     yaml_placeholder: "services:\n  ...",
     up: "Start",
@@ -48,7 +53,8 @@ export default {
   },
   backup: {
     title: "App data backup",
-    subtitle: "Only apps/<kind> is archived; restore stops the unit, swaps dirs, restarts.",
+    subtitle:
+      "Only apps/<kind> is archived; restore stops the unit, swaps dirs, restarts.",
     empty: "No apps to back up",
     data_size: "Data {size}",
     latest: "Latest {time}",
@@ -56,7 +62,8 @@ export default {
     backup: "Back up now",
     restore: "Restore",
     download: "Download",
-    restore_confirm: "Restore overwrites current data and briefly stops the app.",
+    restore_confirm:
+      "Restore overwrites current data and briefly stops the app.",
     backup_done: "Backup completed",
     restore_done: "Restore completed; app restarted in its previous state",
     files: "{n} backups",

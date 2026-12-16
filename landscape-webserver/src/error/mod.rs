@@ -99,6 +99,12 @@ pub enum LandscapeApiError {
     WebAccessValidation(String),
     #[error("port probe failed: {0}")]
     PortProbe(String),
+    #[error("update failed: {0}")]
+    Update(String),
+    #[error("update conflict: {0}")]
+    UpdateConflict(String),
+    #[error("update unsupported: {0}")]
+    UpdateUnsupported(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -142,6 +148,9 @@ impl LandscapeApiError {
             Self::ManagementAccessApply(_) => "management_access.apply_failed",
             Self::WebAccessValidation(_) => "web_access.invalid",
             Self::PortProbe(_) => "ports.probe_failed",
+            Self::Update(_) => "update.failed",
+            Self::UpdateConflict(_) => "update.conflict",
+            Self::UpdateUnsupported(_) => "update.unsupported",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -181,6 +190,9 @@ impl LandscapeApiError {
             Self::ManagementAccessApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::WebAccessValidation(_) => StatusCode::BAD_REQUEST,
             Self::PortProbe(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Update(_) => StatusCode::BAD_REQUEST,
+            Self::UpdateConflict(_) => StatusCode::CONFLICT,
+            Self::UpdateUnsupported(_) => StatusCode::NOT_IMPLEMENTED,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -221,6 +233,9 @@ impl LandscapeApiError {
             | Self::ManagementAccessConflict(_)
             | Self::ManagementAccessApply(_) => serde_json::json!({}),
             Self::WebAccessValidation(_) | Self::PortProbe(_) => serde_json::json!({}),
+            Self::Update(_) | Self::UpdateConflict(_) | Self::UpdateUnsupported(_) => {
+                serde_json::json!({})
+            }
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -265,6 +280,9 @@ impl LandscapeApiError {
             | Self::ManagementAccessConflict(message)
             | Self::ManagementAccessApply(message) => message.clone(),
             Self::WebAccessValidation(message) | Self::PortProbe(message) => message.clone(),
+            Self::Update(message)
+            | Self::UpdateConflict(message)
+            | Self::UpdateUnsupported(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

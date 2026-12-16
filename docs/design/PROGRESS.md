@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-16 08:38（Wave 0 三项平台能力收口；220 接口与 1440/760 实机截图验收）
+最后更新：2026-12-16 10:20（Ostium 自更新通道落地；220 指定版本安装 / 回滚 / 失败自动回退实测；关于页面板 1440/760 实拍）
+
+历史 2026-12-16 10:20（Ostium 自更新）：① 后端新增 `system/update.rs` 七条路由挂 `/api/v1/system/update`，清单 `ostium-update.json` 用 Ed25519 验签，stable 走 latest、beta 走 prerelease；安装两槽位原子替换，独立 systemd transient unit 跑脚本，重启后轮询 `/api/version` 校验 `started_at` 与版本，失败自动回滚并清 `install.lock`。② 前端新增 API/store、页头 `UpdateBadge` 与 `UpdatePanel`，关于页可打开面板；无更新可开、可指定版本、可回滚、提醒开关；顺手修正关于页版本号仍读构建常量导致显示 26.1.0 的问题，改为优先读后端 `current_version`。③ 220 实测：指定版本 v26.2.0 安装成功（`started_at` 1797386961→1797386991）、回滚成功、假 v26.2.1 探活失败自动回退 26.2.0 且锁已清。④ 截图 `docs/design/audit-2026-12-16/update-panel-{1440,760}.png`，面板 620×425/453、6 行、无横向溢出。⑤ 发布脚本 `scripts/update_manifest.py` 与 CI 签名步骤已接入；构建产物 65,032,768 B、sha256 `dcd092b1…`。
 
 历史 2026-12-16 08:38（Wave 0 平台层）：① 新增 `landscape-webserver/src/platform/{services,compose,backup}.rs`，14 条路由挂 `/api/v1/platform`：服务壳（mosquitto / netdata 预设、apt 安装、启停、journalctl 日志、卸载保留数据）、Compose（项目目录、名称白名单、`config -q` 校验、up/down/restart/logs、删除）、备份（四应用目录、tar + sidecar sha256、下载、恢复回滚）。② 修前端响应解包：拦截器已返回 payload，`platform.ts` 统一改读顶层字段，服务/Compose/备份卡才显示真实数据。③ 220 实测：docker-compose 2.26.1-4 安装；mosquitto 安装→启动→日志→停止→卸载，unit 回 inactive、`/var/lib/mosquitto` 保留；Compose 非法 YAML 400、创建→up（1/1 running）→down→删除→列表归零；ZeroTier 备份 4,447,636 B、sha256 `50593c07…` 下载一致，恢复后 unit active。④ 截图 `docs/design/audit-2026-12-16/wave0-{services,compose,backup}-{1440,760}.png`。⑤ 后端 clippy、5 条平台单测、前端 build 通过；回滚点 `/root/.ostium/bak-deploy-fd65e9921-20261216-083016`。
 
@@ -170,6 +172,7 @@
 | 前置 | ZeroTier 多网络（`networks: Vec<String>`） | 已完成 | 220 实测：加第二个网络后 `network_count=2`，再退回单网络后 `network_count=1`；`sync.joined`/`sync.left` 均返回目标网络 ID。第二网络只作计数证据，未取得授权配置 |
 | 前置 | Tailscale tailnet 切换 | 已完成 | 状态附 `switch --list`，`POST /tailscale/switch` 与详情页切换器已通；220 同账号 no-op 返回 `Already on account "1b83"`，错误 id 给 400 与登录提示。限制：账号只有一个 tailnet，跨 tailnet 实切未做 |
 | 前置 | 全应用更新面板 | 已完成 | 一套面板覆盖 mihomo / Tailscale / ZeroTier：无更新也开、指定版本可装、更新提醒开关、进入应用页自动检查并在按钮提醒；220 三应用 1440 实机验收 |
+| 前置 | Ostium 自更新通道 | 已完成 | 签名清单 + stable/beta；`/api/v1/system/update/*` 七条路由；220 实测指定版本安装成功、探活 `started_at` 1797386961→1797386991、回滚成功、假 26.2.1 探活失败自动回退 26.2.0 且清锁；关于页面板 1440/760 实拍 |
 | 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
 | Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 已完成 | `/api/v1/platform/services`：mosquitto / netdata 预设；220 实测 mosquitto 安装→启动→日志→停止→卸载，卸载保留 `/var/lib/mosquitto`，unit 回 inactive |
 | Wave 0 | 端口 owner / 依赖冲突检查 | 已完成 | `GET /system/ports` 读 `ss`，默认 9 个端口 + 自定义列表；应用管理页「端口占用」卡；220 实测 53/80/443 与 41641 归属正确，1440/760 截图无溢出 |
