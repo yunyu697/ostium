@@ -7,6 +7,7 @@ pub mod lan_hostname_config;
 pub mod management_access;
 pub mod metric_config;
 pub mod ports;
+pub mod speedtest;
 pub mod sqm;
 pub mod time_config;
 pub mod ui_config;

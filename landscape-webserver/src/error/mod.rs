@@ -115,6 +115,10 @@ pub enum LandscapeApiError {
     WolConflict(String),
     #[error("wol not found: {0}")]
     WolNotFound(String),
+    #[error("speedtest failed: {0}")]
+    Speedtest(String),
+    #[error("speedtest conflict: {0}")]
+    SpeedtestConflict(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -166,6 +170,8 @@ impl LandscapeApiError {
             Self::Wol(_) => "wol.failed",
             Self::WolConflict(_) => "wol.conflict",
             Self::WolNotFound(_) => "wol.not_found",
+            Self::Speedtest(_) => "speedtest.failed",
+            Self::SpeedtestConflict(_) => "speedtest.conflict",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -213,6 +219,8 @@ impl LandscapeApiError {
             Self::Wol(_) => StatusCode::BAD_REQUEST,
             Self::WolConflict(_) => StatusCode::CONFLICT,
             Self::WolNotFound(_) => StatusCode::NOT_FOUND,
+            Self::Speedtest(_) => StatusCode::BAD_REQUEST,
+            Self::SpeedtestConflict(_) => StatusCode::CONFLICT,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -258,6 +266,7 @@ impl LandscapeApiError {
             }
             Self::Sqm(_) | Self::SqmConflict(_) => serde_json::json!({}),
             Self::Wol(_) | Self::WolConflict(_) | Self::WolNotFound(_) => serde_json::json!({}),
+            Self::Speedtest(_) | Self::SpeedtestConflict(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -309,6 +318,7 @@ impl LandscapeApiError {
             Self::Wol(message) | Self::WolConflict(message) | Self::WolNotFound(message) => {
                 message.clone()
             }
+            Self::Speedtest(message) | Self::SpeedtestConflict(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

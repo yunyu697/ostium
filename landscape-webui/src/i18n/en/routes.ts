@@ -21,6 +21,7 @@ export default {
   apps: "Apps Management",
   topology: "Topology",
   wol: "Wake-on-LAN",
+  speedtest: "Speed Test",
   "net-settings": "Interfaces",
   "apps-manage": "App management",
   "app-mihomo": "mihomo",

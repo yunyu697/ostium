@@ -4,6 +4,7 @@ import Overview from "@/views/Overview.vue";
 import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
 import WakeOnLan from "@/views/WakeOnLan.vue";
+import Speedtest from "@/views/Speedtest.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
 import FlowDetail from "@/views/FlowDetail.vue";
@@ -59,6 +60,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/wol",
     name: "routes.wol",
     component: WakeOnLan,
+  },
+  {
+    path: "/speedtest",
+    name: "routes.speedtest",
+    component: Speedtest,
   },
   {
     path: "/dns/redirect",
