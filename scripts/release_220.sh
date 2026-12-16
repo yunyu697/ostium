@@ -99,6 +99,9 @@ echo "[3/3] 委托 scripts/deploy_220.sh（门禁章 → 上传 → 备份 → �
 # （2026-12-09 实测：--skip-build 部署 e1dff48fe 的产物，显式 --git=HEAD 必然回滚）。
 DEPLOY_ARGS=(--bin "${BIN}")
 [[ ${SKIP_BUILD} -eq 0 ]] && DEPLOY_ARGS+=(--git "${HEAD_SHA}")
+# 门禁章是 release_220 这一层跳过的；deploy_220 自己还会再查一次章。
+# 不把 --skip-ci 透传下去，--skip-ci 构建出来的产物会被 deploy 的章检查直接拦停。
+[[ ${SKIP_CI} -eq 1 ]] && DEPLOY_ARGS+=(--skip-ci)
 bash "${ROOT}/scripts/deploy_220.sh" "${DEPLOY_ARGS[@]}" "${PASSTHRU[@]+"${PASSTHRU[@]}"}"
 rc=$?
 echo "[release] 部署返回码 ${rc}"

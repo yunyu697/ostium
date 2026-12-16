@@ -463,7 +463,14 @@ pub fn init() {
 }
 
 pub fn get_sqm_paths() -> OpenApiRouter<LandscapeApp> {
-    OpenApiRouter::new().routes(routes!(get_sqm, apply_sqm, confirm_sqm, disable_sqm))
+    // 一个 `routes!` 里不能放多个同方法 handler：宏会把它们折进同一个 MethodRouter，
+    // 三个 POST 会直接触发 axum 的 “Overlapping method route” panic（release 是 panic=abort，
+    // 启动即整个进程退出）。这里按 handler 分开注册，每个 path 只带自己的方法。
+    OpenApiRouter::new()
+        .routes(routes!(get_sqm))
+        .routes(routes!(apply_sqm))
+        .routes(routes!(confirm_sqm))
+        .routes(routes!(disable_sqm))
 }
 
 #[cfg(test)]
