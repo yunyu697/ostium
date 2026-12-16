@@ -20,7 +20,7 @@
 ### 发布与验证
 
 - 新增 `scripts/update_manifest.py`：按 tag 生成两架构清单并用 Ed25519 私钥签名；CI 从 `OSTIUM_UPDATE_SIGNING_KEY` 写临时私钥，生成 `ostium-update.json` 并随 Release 发布；`prerelease` 按 tag 是否含 `-` 判定。
-- 220 实测：指定 v26.2.0 安装成功，`started_at` 1797386961→1797386991；回滚成功；构造 v26.2.1 清单但二进制仍为 26.2.0，探活失败后自动回退到 26.2.0，`install.lock` 已清。
+- 220 实测：先在本地清单下验证指定 v26.2.0 安装成功（`started_at` 1797386961→1797386991）、回滚成功、构造 v26.2.1 清单但二进制仍为 26.2.0 时探活失败自动回退且清锁；随后清理本地测试源，改从 GitHub `v26.2.0` 正式 Release 检查与指定版本安装，`started_at` 1797393181→1797393196，`web_index_sha256` `f8f88620…`，回滚任务 success，提醒开关 false/true 往返实测。
 - 实拍 `docs/design/audit-2026-12-16/update-panel-{1440,760}.png`：面板 620×425 / 453、6 行、无横向溢出、`pageerror=[]`。
 - 构建 `ostium-webserver-x86_64` 65,032,768 B，sha256 `dcd092b1dbd7ff90f6a565ace15920006896d5afe5aa399ac3e4e906067dc07f`。
 

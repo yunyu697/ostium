@@ -181,3 +181,4 @@
 | 2026-12-16 05:20 | 全应用更新面板收口 | §3 增加「无更新也必须开面板」「指定版本」「更新提醒开关」；新增 `/apps/{kind}/update/apply?version=` 与 `/apps/{kind}/kernel/version` |
 | 2026-12-16 08:10 | Wave 0 平台层 | 新增 §10 规则 8 与 §11「平台层」：服务壳/uninstall 保留数据、Compose 目录与校验/删除、备份 tar 与恢复回滚口径 |
 | 2026-12-16 10:10 | Ostium 自更新 | 新增 §11「Ostium 自更新」：签名清单、stable/beta、无更新开面板、指定版本、两槽位原子替换、独立 cgroup 探活与自动回滚 |
+| 2026-12-16 11:59 | Ostium 自更新发布 | 明确发布只认 CI：tag `v26.2.0` 正式 Release 含 `ostium-update.json` 与签名；220 已从真实 Release 指定版本安装并回滚；Release 二进制 `git=unknown`（CI 未注入 `LANDSCAPE_GIT_SHA`）为已知限制 |
