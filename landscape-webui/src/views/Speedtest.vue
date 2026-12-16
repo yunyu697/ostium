@@ -348,7 +348,9 @@ function formatBytes(bytes: number): string {
                   v-model:value="serverForm.iface"
                   :options="ifaceOptions"
                   :placeholder="t('speedtest.iface_ph')"
-                  :disabled="snapshot.server.running || ifaceOptions.length === 0"
+                  :disabled="
+                    snapshot.server.running || ifaceOptions.length === 0
+                  "
                 />
               </label>
               <label class="spt-field">

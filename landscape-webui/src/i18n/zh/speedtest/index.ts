@@ -3,7 +3,8 @@ export default {
   lede: "用 iperf3 测内网链路，用 HTTP 端点测 WAN 出口；服务端只在选定接口上监听。",
   unsupported: "当前主机不是 Linux，无法启用 iperf3 服务端与 WAN 测速。",
   iperf3_title: "iperf3 内网测速",
-  iperf3_desc: "在选定接口起一个临时服务端，再用客户端跑一次；输出吞吐、重传与实际传输量。",
+  iperf3_desc:
+    "在选定接口起一个临时服务端，再用客户端跑一次；输出吞吐、重传与实际传输量。",
   server_title: "iperf3 服务端",
   server_desc: "在路由器上开一个临时测速服务端，测完可以随时停止。",
   server_not_installed: "iperf3 未安装",

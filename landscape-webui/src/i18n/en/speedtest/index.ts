@@ -23,7 +23,8 @@ export default {
   autostart: "Start on boot",
   autostart_hint:
     "Ostium restores it 8 seconds after boot so panel startup is not blocked.",
-  no_iface: "No IPv4 interface is available; make sure a network interface is up.",
+  no_iface:
+    "No IPv4 interface is available; make sure a network interface is up.",
   field_iface: "Interface",
   iface_ph: "Interface the server listens on",
   field_port: "Port",
@@ -72,6 +73,5 @@ export default {
   col_latency: "Latency ms",
   col_down_size: "Downloaded",
   col_up_size: "Uploaded",
-  no_history:
-    "No history yet. Run a WAN speed test and it will appear here.",
+  no_history: "No history yet. Run a WAN speed test and it will appear here.",
 };
