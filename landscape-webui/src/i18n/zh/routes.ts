@@ -21,6 +21,7 @@ export default {
   docker: "Docker 管理",
   apps: "应用管理",
   topology: "网络拓扑",
+  wol: "网络唤醒",
   "net-settings": "内外网设置",
   "apps-manage": "应用管理",
   "app-mihomo": "mihomo",

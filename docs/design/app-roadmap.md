@@ -32,7 +32,7 @@
 | frp | 服务应用（只做 frpc） | P1 | 有公网服务器时的反向隧道，和 Tailscale/ZeroTier 是不同场景。只做客户端，frps 留在外部；必须做 token/TLS/面板端口放行提示。 |
 | Mosquitto | 服务应用 | P1（IoT 线） | 轻量 MQTT broker，适合 Tasmota/ESP 设备。若 HA/Z2M 放在外部主机，broker 应跟 HA 同机，不必在路由器上单独做。 |
 | iperf3 | 工具 | P1 | 做「网络工具」里的服务端开关 + 客户端跑一次，输出吞吐/重传。不要做成常驻应用卡。 |
-| Wake-on-LAN | 核心能力（设备动作） | P1 | 设备列表每行加「唤醒」，输入/记住 MAC，发 magic packet。做成独立应用页没有意义。 |
+| Wake-on-LAN | 核心能力（设备动作） | P1 / 已完成 | 独立 `/wol` 页挂在“网络”组，不开应用卡；设备表 + 侧栏表单，MAC 归一后广播 magic packet。 |
 | udpxy + igmpproxy | 服务应用（IPTV 组合） | P2（条件） | 只有走 ISP 组播 IPTV 才需要。两个必须打包成一个「IPTV」页面，先查 WAN 组播、IGMP snooping、防火墙，再谈应用。 |
 | netdata | 服务应用 / 外链 | P2 | 比内置概览多了进程、磁盘、容器、告警。资源占用高，先做「安装 + 打开面板 + 卸载」，不要复刻它的图表。 |
 

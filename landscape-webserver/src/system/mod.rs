@@ -13,3 +13,4 @@ pub mod ui_config;
 pub mod update;
 pub mod version;
 pub mod web_config;
+pub mod wol;

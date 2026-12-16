@@ -63,6 +63,7 @@ export const navigation: NavigationItem[] = [
       { name: "routes.topology", iconRole: "network" },
       { name: "routes.mac-binding", iconRole: "devices" },
       { name: "routes.lan-devices", iconRole: "ip" },
+      { name: "routes.wol", iconRole: "monitor" },
       { name: "routes.routes", iconRole: "flow" },
       { name: "routes.ipv6-pd", iconRole: "prefix" },
     ],

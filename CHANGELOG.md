@@ -11,6 +11,13 @@
 - 220 实测：100Mbit apply 后两段 cake；65 秒未确认自动回退；确认落盘；Ostium 重启后恢复；disable 后回 `fq_codel`/`noqueue`。截图 `docs/design/audit-2026-12-16/sqm-{1440,760}.png`。限制：未做端到端吞吐测速。
 - 收口提交 `202db4a6`：clippy 告警收敛（`Default` 派生、`collapsible_if`）、前端 Prettier 格式化；二进制 sha256 `6ce808d1f3fa99e1…`，已部署 220 并核对 `/api/version`、静态页资产 sha256 与回滚点。
 
+### Wake-on-LAN（Wave 1）
+
+- 新增 `landscape-webserver/src/system/wol.rs`：`wol.json` 设备表，`GET /api/v1/system/wol`、`POST /wol/devices`、`PUT/DELETE /wol/devices/{id}`、`POST /wol/devices/{id}/wake`；MAC 归一、重复 MAC 拒绝、配置原子替换。
+- 唤醒用接口 IPv4 绑定 UDP socket，向该接口 `brd` 广播地址发 6 字节 `0xFF` + MAC 重复 16 次，共 102 字节，默认端口 9。
+- 新增 `/wol` 页（网络组）：主列设备表 + 侧列 360px 新增/编辑表单，760 堆叠；表格百分比列宽，1440 / 760 均无横向溢出。
+- 220 实测：四个广播接口可选；`br-lan` 设备唤醒返回 `192.168.5.255:9`，`tcpdump` 抓到 `UDP length 102`；`last_woken_at` 回填、删除归零。截图 `docs/design/audit-2026-12-16/wol-{1440,760}.png`。
+
 ## v26.2.0 — 2026-12-16
 
 这一版给 Ostium 本体补上可验证的自更新通道：签名清单、stable/beta 双通道、无更新也能打开的面板、指定版本安装、两槽位原子替换、重启探活与失败自动回滚。

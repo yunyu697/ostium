@@ -20,6 +20,7 @@ export default {
   docker: "Docker Management",
   apps: "Apps Management",
   topology: "Topology",
+  wol: "Wake-on-LAN",
   "net-settings": "Interfaces",
   "apps-manage": "App management",
   "app-mihomo": "mihomo",

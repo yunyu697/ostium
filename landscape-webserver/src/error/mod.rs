@@ -109,6 +109,12 @@ pub enum LandscapeApiError {
     Sqm(String),
     #[error("sqm conflict: {0}")]
     SqmConflict(String),
+    #[error("wol failed: {0}")]
+    Wol(String),
+    #[error("wol conflict: {0}")]
+    WolConflict(String),
+    #[error("wol not found: {0}")]
+    WolNotFound(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -157,6 +163,9 @@ impl LandscapeApiError {
             Self::UpdateUnsupported(_) => "update.unsupported",
             Self::Sqm(_) => "sqm.failed",
             Self::SqmConflict(_) => "sqm.conflict",
+            Self::Wol(_) => "wol.failed",
+            Self::WolConflict(_) => "wol.conflict",
+            Self::WolNotFound(_) => "wol.not_found",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -201,6 +210,9 @@ impl LandscapeApiError {
             Self::UpdateUnsupported(_) => StatusCode::NOT_IMPLEMENTED,
             Self::Sqm(_) => StatusCode::BAD_REQUEST,
             Self::SqmConflict(_) => StatusCode::CONFLICT,
+            Self::Wol(_) => StatusCode::BAD_REQUEST,
+            Self::WolConflict(_) => StatusCode::CONFLICT,
+            Self::WolNotFound(_) => StatusCode::NOT_FOUND,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -245,6 +257,7 @@ impl LandscapeApiError {
                 serde_json::json!({})
             }
             Self::Sqm(_) | Self::SqmConflict(_) => serde_json::json!({}),
+            Self::Wol(_) | Self::WolConflict(_) | Self::WolNotFound(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -293,6 +306,9 @@ impl LandscapeApiError {
             | Self::UpdateConflict(message)
             | Self::UpdateUnsupported(message) => message.clone(),
             Self::Sqm(message) | Self::SqmConflict(message) => message.clone(),
+            Self::Wol(message) | Self::WolConflict(message) | Self::WolNotFound(message) => {
+                message.clone()
+            }
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

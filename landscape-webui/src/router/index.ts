@@ -3,6 +3,7 @@ import { createRouter, createWebHistory, RouteRecordRaw } from "vue-router";
 import Overview from "@/views/Overview.vue";
 import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
+import WakeOnLan from "@/views/WakeOnLan.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
 import FlowDetail from "@/views/FlowDetail.vue";
@@ -53,6 +54,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/topology",
     name: "routes.topology",
     component: Topology,
+  },
+  {
+    path: "/wol",
+    name: "routes.wol",
+    component: WakeOnLan,
   },
   {
     path: "/dns/redirect",

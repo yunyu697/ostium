@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-16 15:52（Wave 1 SQM：CAKE 上下行整形、60 秒未确认自动回退、确认落盘、进程启动恢复；220 终版复验与部署）
+最后更新：2026-12-16 16:33（Wave 1 WoL：网络唤醒登记表、魔术包发送、220 实机抓包与页面收口）
+
+历史 2026-12-16 16:33（Wave 1 Wake-on-LAN）：① 后端新增 `system/wol.rs`，配置 `<LAND_HOME_PATH>/wol.json`；`GET /api/v1/system/wol` 返回设备列表与带 IPv4 广播的接口，`POST /wol/devices`、`PUT/DELETE /wol/devices/{id}`、`POST /wol/devices/{id}/wake` 完成增改删与唤醒；MAC 归一为 `AA:BB:CC:DD:EE:FF`，设备 ID 重复 MAC 拒绝，配置原子写临时文件后 rename。② 唤醒用接口自身 IPv4 绑定 UDP socket，目标取该接口 `brd` 广播地址，默认端口 9；魔术包 6 字节 `0xFF` + MAC 重复 16 次，共 102 字节。③ 前端新增 `/wol` 页，侧栏“网络”组放在设备管理之后；主列设备表（名称 / MAC / 接口 / 端口 / 最近唤醒 / 操作），侧列 360px 新增/编辑表单；760 下堆叠，表格列宽用百分比，页面无横向溢出。④ 220 实测：`GET` 返回 `br-lan`、`docker0`、`ens18`、`mihomo-tun` 四个广播接口；创建 `br-lan` 设备后 `wake` 返回 `target=192.168.5.255:9`，`tcpdump` 在 `br-lan` 抓到一条 `UDP length 102`；`last_woken_at` 回填成功；删除后列表归零。⑤ 截图 `docs/design/audit-2026-12-16/wol-1440.png`、`wol-760.png`；1440 主卡 776×171、侧表单 360×275，760 主卡 728×171、表单 728×279，两档 `pageOverflow=false`。⑥ 构建 65,373,248 B、sha256 `074a27b5…`，220 `/api/version` `git=b854e3f7a`，回滚点 `/root/.ostium/bak-deploy-b854e3f7a-20261216-162606`。限制：只支持 IPv4 广播域；未做跨 VLAN / 定向单播 WoL。
 
 历史 2026-12-16 14:52（Wave 1 SQM）：① 后端新增 `system/sqm.rs`，配置 `sqm.json`、待确认 `sqm.pending.json`；`apply` 先写 pending 并执行 `tc qdisc replace ... root cake bandwidth ...`，60 秒未确认由后台自动恢复上一份 qdisc 并清 pending，确认后才落盘；`init()` 延迟 8 秒回退残留 pending 并恢复已启用配置。四路由 `GET /system/sqm`、`POST /apply|confirm|disable`。上行挂 WAN 出口 `ens18`，下行挂 LAN 出口 `br-lan`；不再做 WAN ingress + IFB（`ens18` clsact 的 eBPF direct-action 会绕过）。② 修启动崩溃：`routes!(get,apply,confirm,disable)` 把三个 POST 折进同一 `MethodRouter`，`utoipa-axum` 构造时 panic，release `panic=abort` 直接整进程退出；改为每个 handler 独立 `.routes(...)`，并让 `release_220.sh --skip-ci` 透传给 deploy。③ 220 实测：apply 100000 kbit/s 后 `ens18`/`br-lan` 都出现 `cake ... bandwidth 100Mbit`；65 秒不确认，两段自动回 `fq_codel`/`noqueue`，pending 清空；再 apply + confirm 后 `sqm.json` 落盘、qdisc 保持；`systemctl restart ostium` 后 cake 恢复；disable 后默认 qdisc 恢复。整机重启未执行（系统禁止远程重启），用服务重启覆盖 `init()` 恢复路径。④ 前端 SQM 卡表格改 `table-layout: fixed` + 固定列宽，760 下状态不再逐字换行；截图 `docs/design/audit-2026-12-16/sqm-1440.png`、`sqm-760.png`，1440 卡 1152×453、760 卡 728×601，`pageOverflow=false`。⑤ 最终二进制 65,207,712 B、sha256 `6ce808d1f3fa99e1…`，`git=202db4a6`；220 `/api/version` `git=202db4a6`、`web_index_sha256=b2fec2a4…`；回滚点 `/root/.ostium/bak-deploy-202db4a6-20261216-154200`（上一版 `b5cfee9c…`），看门狗 205 秒后复核 `healthy`。终版二进制独立复验：apply 100Mbit 两段 cake → confirm 落盘 → `systemctl restart ostium` 后 cake 与 `enabled=true` 恢复 → disable 回 `fq_codel`/`noqueue`。限制：实际吞吐整形效果未做端到端测速，只验证 qdisc 配置与状态。
 
@@ -183,7 +185,7 @@
 | Wave 0 | Compose 工作负载最小闭环 | 已完成 | `/api/v1/platform/compose`：YAML 校验 400、创建、up、state running 1/1、down、删除、列表归零全通；220 安装 docker-compose 2.26.1-4，`docker compose` 可用 |
 | Wave 0 | 应用数据备份 / 恢复 | 已完成 | `/api/v1/platform/backups`：220 ZeroTier 备份 4,447,636 B、sha256 `50593c07…`，下载 sha 一致；恢复停服换目录后 unit active；回滚目录 `zerotier.pre-restore-1797379552` |
 | Wave 1 | SQM | 已完成 | 做进现有网络页，不单独开应用卡。220：apply 100Mbit → `ens18`/`br-lan` 均 cake；65 秒不确认自动回退；confirm 后 `sqm.json` 落盘；`systemctl restart ostium` 后恢复；disable 后默认 qdisc。限制：未做端到端吞吐测速 |
-| Wave 1 | Wake-on-LAN | 未开始 | 做进设备管理，不单独开应用卡 |
+| Wave 1 | Wake-on-LAN | 已完成 | 独立 `/wol` 页：设备登记表 + 侧栏表单；IPv4 广播魔术包，220 抓包 102 B |
 | Wave 1 | iperf3 + WAN 测速客户端 | 未开始 | iperf3 只测两端，需另补 ISP 测速 |
 | Wave 1 | WireGuard | 未开始 | 清单外补漏；Tailscale/ZeroTier 不能替代经典 hub-and-spoke |
 | Wave 1 | frp（只做 frpc） | 未开始 | 只做客户端，服务端不做 |
