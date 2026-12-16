@@ -86,9 +86,9 @@
 
 ### Wave 1：网关刚需
 
-1. SQM（核心）
-2. Wake-on-LAN（设备动作）
-3. iperf3 + WAN 测速（工具）
+1. SQM（核心）（已完成）
+2. Wake-on-LAN（设备动作）（已完成）
+3. iperf3 + WAN 测速（工具）（已完成）
 4. WireGuard（核心/服务应用）
 5. frp（只做 frpc）
 

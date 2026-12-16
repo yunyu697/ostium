@@ -19,6 +19,16 @@
 - 220 实测：四个广播接口可选；`br-lan` 设备唤醒返回 `192.168.5.255:9`，`tcpdump` 抓到 `UDP length 102`；`last_woken_at` 回填、删除归零。页面 E2E 跑通新增 → 编辑 → 删除 → 空状态；非法 MAC 返回 400。截图 `docs/design/audit-2026-12-16/wol-{1440,760}.png`。
 - 终版二进制 65,373,184 B、sha256 `5bd262c3…`；220 `/api/version` `git=04a05cdca`、`web_index_sha256=7ed7e045…`，回滚点 `/root/.ostium/bak-deploy-04a05cdca-20261216-165749`。
 
+### iperf3 + WAN 测速（Wave 1）
+
+- 新增 `landscape-webserver/src/system/speedtest.rs`：`speedtest.json` 存端口、接口、开机自启、WAN 下载/上传/延迟 URL 与测速体积；路由挂 `/api/v1/system/speedtest`（`GET`、`PUT /config`、`POST /iperf3/install`、`POST /iperf3/server/start|stop`、`GET /iperf3/logs`、`POST /iperf3/run`、`POST /wan/run`）。
+- iperf3 服务端用 `systemd-run --unit=ostium-iperf3-server --collect` 起临时 unit，绑定所选接口 IPv4，默认端口 5201；`init()` 延迟 8 秒按 `iperf3_autostart` 恢复，不做常驻 systemd unit。`start` 的 `autostart` 缺省为 false。
+- 校验：端口 1024–65535、接口必须存在且有 IPv4、目标主机不以 `-` 开头、时长 1–60 秒、并发流 1–16、URL 仅 http/https、测速体积 1–100 MB。
+- 客户端 `iperf3 -J` 解析 `end.sum_sent/sum_received`，输出 Mbps、重传、字节与秒数，支持 upload/download（`-R`）；WAN 用 curl 读 `%{speed_download}` / `%{speed_upload}` / `%{time_connect}`，上传用临时文件并删除，结果内存保留最近 5 条。
+- 新增 `/speedtest` 页（网络组）：一张 12 栏卡内分服务端/客户端两段，两列表单列间 24、标签列 160；WAN 卡左结果右配置、下方历史表（表头 36 / 行 40）。初版 7/5 分卡造成左卡下 214px 空场，已合并单卡；1440 卡 1152×596、WAN 1152×316，760 卡 728×780、WAN 728×461，两档 `pageOverflow=false`。
+- 220 实测：`br-lan` 启动后 `192.168.5.1:5201` 监听；本机下载 15,653.9 Mbps / 重传 0，上传 15,508.9 Mbps / 重传 0；WAN 25 MB 下载 54.2 Mbps、10 MB 上传 15.3 Mbps、延迟 1,372 ms；`stop` 后 5201 无监听。首次 WAN 调用遇 Cloudflare DNS 暂态解析失败，重试成功。
+- 终版二进制 65,692,384 B、sha256 `7e085cc23800444f…`；220 `/api/version` `git=f6cf1d4e9`、`web_index_sha256=4f965ade19c6e414…`、`started_at=1797418053`，回滚点 `/root/.ostium/bak-deploy-f6cf1d4e9-20261216-184730`。截图 `docs/design/audit-2026-12-16/speedtest-{1440,760}.png`。
+
 ## v26.2.0 — 2026-12-16
 
 这一版给 Ostium 本体补上可验证的自更新通道：签名清单、stable/beta 双通道、无更新也能打开的面板、指定版本安装、两槽位原子替换、重启探活与失败自动回滚。

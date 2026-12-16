@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-16 16:33（Wave 1 WoL：网络唤醒登记表、魔术包发送、220 实机抓包与页面收口）
+最后更新：2026-12-16 18:50（Wave 1 iperf3 + WAN 测速：服务端/客户端、WAN 历史与 220 实测收口）
+
+历史 2026-12-16 18:50（Wave 1 iperf3 + WAN 测速）：① 后端新增 `system/speedtest.rs`，配置 `<LAND_HOME_PATH>/speedtest.json`（端口、接口、开机自启、WAN 三条 URL、下载/上传体积）；iperf3 服务端用 `systemd-run --unit=ostium-iperf3-server --collect` 起临时 unit，绑定所选接口 IPv4，默认端口 5201，不做常驻 systemd unit；`init()` 延迟 8 秒按 `iperf3_autostart` 恢复。② 校验：端口 1024–65535、接口必须存在且有 IPv4、目标主机不以 `-` 开头、时长 1–60 秒、并发流 1–16、URL 仅 http/https、测速体积 1–100 MB。③ 客户端 `iperf3 -J` 取 `end.sum_sent/sum_received`，输出 Mbps、重传、字节与秒数，方向 `upload` / `download`（`-R`）；WAN 用 curl 取 `%{speed_download}` / `%{speed_upload}` / `%{time_connect}`，上传用 `ostium` 目录下临时文件，完成后删除，结果内存保留最近 5 条。④ 路由 8 条挂 `/api/v1/system/speedtest`：`GET`、`PUT /config`、`POST /iperf3/install`、`POST /iperf3/server/start|stop`、`GET /iperf3/logs`、`POST /iperf3/run`、`POST /wan/run`；`start` 的 `autostart` 缺省为 false。⑤ 220 实测：`br-lan` 启动后 `192.168.5.1:5201` 监听、`systemctl status` 为 transient active；本机下载 15,653.9 Mbps / 9.79 GB / 重传 0，上传 15,508.9 Mbps / 9.70 GB / 重传 0；WAN 25 MB 下载 54.2 Mbps、10 MB 上传 15.3 Mbps、延迟 1,372 ms；`stop` 后 5201 无监听，`GET/PUT` 往返正常，配置保持 `25,000,000 / 10,000,000`、`autostart=false`。首次 WAN 调用曾遇 Cloudflare DNS 暂态解析失败，重试成功，未再复现。⑥ 前端新增 `/speedtest` 页（网络组）：一张 12 栏 iperf3 卡内分“服务端/客户端”两段，服务端 2 字段、客户端 6 字段都用两列表单（列间 24、标签列 160）；WAN 卡左结果右配置、下方历史表（表头 36 / 行 40）。初版 7/5 分卡造成服务端卡 246 高、客户端卡 460 高，客户端卡下方整列空场；已合并为单卡并复拍。1440 卡 1152×596、WAN 1152×316；760 卡 728×780、WAN 728×461；两档 `pageOverflow=false`。⑦ 终版二进制 65,692,384 B、sha256 `7e085cc23800444f…`，220 `/api/version` `git=f6cf1d4e9`、`web_index_sha256=4f965ade19c6e414…`、`started_at=1797418053`，回滚点 `/root/.ostium/bak-deploy-f6cf1d4e9-20261216-184730`（上一版 `881f62c98…`）。限制：WAN 端点默认 Cloudflare，可在面板改 URL；WAN 历史只存内存，Ostium 重启后清空；iperf3 开机自启跨服务重启未单独验证。
 
 历史 2026-12-16 16:33（Wave 1 Wake-on-LAN）：① 后端新增 `system/wol.rs`，配置 `<LAND_HOME_PATH>/wol.json`；`GET /api/v1/system/wol` 返回设备列表与带 IPv4 广播的接口，`POST /wol/devices`、`PUT/DELETE /wol/devices/{id}`、`POST /wol/devices/{id}/wake` 完成增改删与唤醒；MAC 归一为 `AA:BB:CC:DD:EE:FF`，设备 ID 重复 MAC 拒绝，配置原子写临时文件后 rename。② 唤醒用接口自身 IPv4 绑定 UDP socket，目标取该接口 `brd` 广播地址，默认端口 9；魔术包 6 字节 `0xFF` + MAC 重复 16 次，共 102 字节。③ 前端新增 `/wol` 页，侧栏“网络”组放在设备管理之后；主列设备表（名称 / MAC / 接口 / 端口 / 最近唤醒 / 操作），侧列 360px 新增/编辑表单；760 下堆叠，表格列宽用百分比，页面无横向溢出。④ 220 实测：`GET` 返回 `br-lan`、`docker0`、`ens18`、`mihomo-tun` 四个广播接口；创建 `br-lan` 设备后 `wake` 返回 `target=192.168.5.255:9`，`tcpdump` 在 `br-lan` 抓到一条 `UDP length 102`；`last_woken_at` 回填成功；删除后列表归零。⑤ 截图 `docs/design/audit-2026-12-16/wol-1440.png`、`wol-760.png`；1440 主卡 776×171、侧表单 360×275，760 主卡 728×171、表单 728×279，两档 `pageOverflow=false`。⑥ 页面 E2E 跑通新增 → 编辑 → 删除 → 空状态；非法 MAC `GG:BB:...` 返回 400 `wol.failed`。⑦ 终版构建 65,373,184 B、sha256 `5bd262c3…`，220 `/api/version` `git=04a05cdca`、`web_index_sha256=7ed7e045…`，回滚点 `/root/.ostium/bak-deploy-04a05cdca-20261216-165749`。限制：只支持 IPv4 广播域；未做跨 VLAN / 定向单播 WoL。
 
@@ -186,7 +188,7 @@
 | Wave 0 | 应用数据备份 / 恢复 | 已完成 | `/api/v1/platform/backups`：220 ZeroTier 备份 4,447,636 B、sha256 `50593c07…`，下载 sha 一致；恢复停服换目录后 unit active；回滚目录 `zerotier.pre-restore-1797379552` |
 | Wave 1 | SQM | 已完成 | 做进现有网络页，不单独开应用卡。220：apply 100Mbit → `ens18`/`br-lan` 均 cake；65 秒不确认自动回退；confirm 后 `sqm.json` 落盘；`systemctl restart ostium` 后恢复；disable 后默认 qdisc。限制：未做端到端吞吐测速 |
 | Wave 1 | Wake-on-LAN | 已完成 | 独立 `/wol` 页：设备登记表 + 侧栏表单；IPv4 广播魔术包，220 抓包 102 B |
-| Wave 1 | iperf3 + WAN 测速客户端 | 未开始 | iperf3 只测两端，需另补 ISP 测速 |
+| Wave 1 | iperf3 + WAN 测速客户端 | 已完成 | 独立 `/speedtest` 页：服务端临时 unit + 客户端一次 + WAN 历史；220 本机 15.6 Gbps、WAN 54/15 Mbps；单卡内分区，无空场 |
 | Wave 1 | WireGuard | 未开始 | 清单外补漏；Tailscale/ZeroTier 不能替代经典 hub-and-spoke |
 | Wave 1 | frp（只做 frpc） | 未开始 | 只做客户端，服务端不做 |
 | Wave 2 | AdGuard Home | 未开始 | 先与内置 DNS 做能力差对比，只能作为可选 DNS 引擎 |
