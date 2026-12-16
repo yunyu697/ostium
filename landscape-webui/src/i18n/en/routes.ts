@@ -22,6 +22,7 @@ export default {
   topology: "Topology",
   wol: "Wake-on-LAN",
   speedtest: "Speed Test",
+  wireguard: "WireGuard",
   "net-settings": "Interfaces",
   "apps-manage": "App management",
   "app-mihomo": "mihomo",

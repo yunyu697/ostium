@@ -55,6 +55,7 @@ import wifiUi from "./wifi/index";
 import wiringUi from "./wiring/index";
 import wolUi from "./wol/index";
 import speedtestUi from "./speedtest/index";
+import wireguardUi from "./wireguard/index";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -102,6 +103,7 @@ export default {
   wiring: wiringUi,
   wol: wolUi,
   speedtest: speedtestUi,
+  wireguard: wireguardUi,
   // "metric" is a cross-cutting concern for metrics display pages.
   // DNS metrics here display query analytics, not DNS feature configuration.
   metric: {

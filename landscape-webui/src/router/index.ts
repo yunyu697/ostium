@@ -5,6 +5,7 @@ import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
 import WakeOnLan from "@/views/WakeOnLan.vue";
 import Speedtest from "@/views/Speedtest.vue";
+import WireGuard from "@/views/WireGuard.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
 import FlowDetail from "@/views/FlowDetail.vue";
@@ -65,6 +66,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/speedtest",
     name: "routes.speedtest",
     component: Speedtest,
+  },
+  {
+    path: "/wireguard",
+    name: "routes.wireguard",
+    component: WireGuard,
   },
   {
     path: "/dns/redirect",

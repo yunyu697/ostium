@@ -23,6 +23,7 @@ export default {
   topology: "网络拓扑",
   wol: "网络唤醒",
   speedtest: "网络测速",
+  wireguard: "WireGuard",
   "net-settings": "内外网设置",
   "apps-manage": "应用管理",
   "app-mihomo": "mihomo",

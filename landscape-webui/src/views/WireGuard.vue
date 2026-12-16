@@ -1,0 +1,877 @@
+<script lang="ts" setup>
+import PageFresh from "@/components/layout/PageFresh.vue";
+import {
+  add_wireguard_peer,
+  delete_wireguard_peer,
+  down_wireguard,
+  get_wireguard,
+  get_wireguard_peer_config,
+  install_wireguard,
+  save_wireguard_config,
+  up_wireguard,
+  type WireGuardClientConfig,
+  type WireGuardPeerView,
+  type WireGuardStatus,
+} from "@/api/systemWireguard";
+import { computed, onMounted, reactive, ref } from "vue";
+import {
+  NButton,
+  NInput,
+  NInputNumber,
+  NModal,
+  NSelect,
+  NSwitch,
+  useDialog,
+  useMessage,
+} from "naive-ui";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
+const message = useMessage();
+const dialog = useDialog();
+
+const emptyStatus = (): WireGuardStatus => ({
+  supported: true,
+  installed: false,
+  up: false,
+  public_key: "",
+  server_address: "",
+  listen_port: 51820,
+  config: {
+    address: "",
+    listen_port: 51820,
+    endpoint: "",
+    access_lan: true,
+    lan_iface: "br-lan",
+    wan_iface: "ens18",
+    updated_at: 0,
+  },
+  peers: [],
+  ifaces: [],
+  last_error: "",
+});
+
+const snapshot = ref<WireGuardStatus>(emptyStatus());
+const loading = ref(true);
+const loadError = ref("");
+const busy = ref("");
+const configForm = reactive({
+  address: "10.66.0.1/24",
+  listen_port: 51820,
+  endpoint: "",
+  access_lan: true,
+  lan_iface: "br-lan",
+  wan_iface: "ens18",
+});
+const peerForm = reactive({ name: "" });
+const addOpen = ref(false);
+const clientConfig = ref<WireGuardClientConfig | null>(null);
+const clientOpen = ref(false);
+
+const ifaceOptions = computed(() =>
+  snapshot.value.ifaces.map((item) => ({
+    label: `${item.name} · ${item.ipv4}`,
+    value: item.name,
+  })),
+);
+
+const lanOptions = computed(() =>
+  ifaceOptions.value.filter((item) => item.value !== configForm.wan_iface),
+);
+
+const wanOptions = computed(() =>
+  ifaceOptions.value.filter((item) => item.value !== configForm.lan_iface),
+);
+
+const statusText = computed(() => {
+  if (!snapshot.value.supported) return t("wireguard.unsupported");
+  if (!snapshot.value.installed) return t("wireguard.not_installed");
+  return snapshot.value.up ? t("wireguard.running") : t("wireguard.stopped");
+});
+
+const canSave = computed(
+  () =>
+    snapshot.value.installed &&
+    configForm.address.trim().length > 0 &&
+    Number(configForm.listen_port) >= 1024 &&
+    Number(configForm.listen_port) <= 65535,
+);
+
+const canAddPeer = computed(
+  () =>
+    snapshot.value.installed &&
+    snapshot.value.up &&
+    configForm.endpoint.trim().length > 0 &&
+    peerForm.name.trim().length > 0,
+);
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function applySnapshot(next: WireGuardStatus) {
+  snapshot.value = next;
+  configForm.address = next.config.address || "10.66.0.1/24";
+  configForm.listen_port = next.config.listen_port || 51820;
+  configForm.endpoint = next.config.endpoint || "";
+  configForm.access_lan = next.config.access_lan;
+  configForm.lan_iface = next.config.lan_iface || "br-lan";
+  configForm.wan_iface = next.config.wan_iface || "ens18";
+}
+
+async function refresh() {
+  loading.value = true;
+  loadError.value = "";
+  try {
+    applySnapshot(await get_wireguard());
+  } catch (error) {
+    loadError.value = errorText(error);
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function run(name: string, action: () => Promise<WireGuardStatus>) {
+  if (busy.value) return;
+  busy.value = name;
+  try {
+    applySnapshot(await action());
+  } catch (error) {
+    message.error(errorText(error));
+  } finally {
+    busy.value = "";
+  }
+}
+
+async function install() {
+  await run("install", install_wireguard);
+  if (snapshot.value.installed) message.success(t("wireguard.install_ok"));
+}
+
+async function saveConfig() {
+  if (!canSave.value) {
+    message.warning(t("wireguard.config_incomplete"));
+    return;
+  }
+  await run("save", () =>
+    save_wireguard_config({
+      address: configForm.address.trim(),
+      listen_port: Number(configForm.listen_port),
+      endpoint: configForm.endpoint.trim(),
+      access_lan: configForm.access_lan,
+      lan_iface: configForm.access_lan ? configForm.lan_iface : "",
+      wan_iface: configForm.access_lan ? configForm.wan_iface : "",
+    }),
+  );
+  message.success(t("wireguard.config_saved"));
+}
+
+async function toggleInterface() {
+  if (snapshot.value.up) {
+    await run("down", down_wireguard);
+    message.success(t("wireguard.stop_ok"));
+  } else {
+    await run("up", up_wireguard);
+    message.success(t("wireguard.start_ok"));
+  }
+}
+
+function openAddPeer() {
+  if (!snapshot.value.up) {
+    message.warning(t("wireguard.need_up_before_peer"));
+    return;
+  }
+  if (!snapshot.value.config.endpoint.trim()) {
+    message.warning(t("wireguard.need_endpoint"));
+    return;
+  }
+  peerForm.name = "";
+  addOpen.value = true;
+}
+
+async function createPeer() {
+  if (!canAddPeer.value) {
+    message.warning(t("wireguard.peer_incomplete"));
+    return;
+  }
+  addOpen.value = false;
+  await run("peer", () => add_wireguard_peer(peerForm.name.trim()));
+  message.success(t("wireguard.peer_added"));
+}
+
+async function removePeer(peer: WireGuardPeerView) {
+  dialog.warning({
+    title: t("wireguard.delete_title"),
+    content: t("wireguard.delete_confirm", { name: peer.name }),
+    positiveText: t("wireguard.delete"),
+    negativeText: t("wireguard.cancel"),
+    onPositiveClick: async () => {
+      await run("delete", () => delete_wireguard_peer(peer.id));
+      message.success(t("wireguard.peer_deleted"));
+    },
+  });
+}
+
+async function showPeerConfig(peer: WireGuardPeerView) {
+  if (!peer.exportable) {
+    message.warning(t("wireguard.peer_not_exportable"));
+    return;
+  }
+  try {
+    clientConfig.value = await get_wireguard_peer_config(peer.id);
+    clientOpen.value = true;
+  } catch (error) {
+    message.error(errorText(error));
+  }
+}
+
+async function copyClientConfig() {
+  if (!clientConfig.value) return;
+  try {
+    await navigator.clipboard.writeText(clientConfig.value.content);
+    message.success(t("wireguard.copied"));
+  } catch {
+    message.warning(t("wireguard.copy_failed"));
+  }
+}
+
+function formatHandshake(seconds: number): string {
+  if (!seconds) return t("wireguard.never");
+  const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - seconds);
+  if (elapsed < 60) return t("wireguard.seconds_ago", { n: elapsed });
+  if (elapsed < 3600)
+    return t("wireguard.minutes_ago", { n: Math.floor(elapsed / 60) });
+  return t("wireguard.hours_ago", { n: Math.floor(elapsed / 3600) });
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return "—";
+  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(2)} GB`;
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  if (bytes >= 1_000) return `${(bytes / 1_000).toFixed(1)} KB`;
+  return `${bytes} B`;
+}
+
+onMounted(refresh);
+</script>
+
+<template>
+  <div class="pg-page">
+    <div class="pg-head">
+      <div>
+        <h1 class="pg-title">{{ t("wireguard.title") }}</h1>
+        <div class="pg-lede">{{ t("wireguard.lede") }}</div>
+      </div>
+      <PageFresh @refresh="refresh" />
+    </div>
+
+    <div v-if="loadError" class="wg-alert">{{ loadError }}</div>
+    <div v-if="!snapshot.supported" class="wg-alert">
+      {{ t("wireguard.unsupported") }}
+    </div>
+
+    <div class="wg-grid">
+      <section class="pg-card wg-status">
+        <div class="wg-status-main">
+          <span class="wg-dot" :class="{ on: snapshot.up }"></span>
+          <div>
+            <strong>{{ statusText }}</strong>
+            <div class="wg-sub">
+              <template v-if="snapshot.installed">
+                {{ snapshot.config.address || t("wireguard.address_empty") }} ·
+                {{ t("wireguard.port_short", { port: snapshot.listen_port }) }}
+              </template>
+              <template v-else>{{ t("wireguard.install_hint") }}</template>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="snapshot.installed" class="wg-status-meta">
+          <div class="wg-meta">
+            <span>{{ t("wireguard.public_key") }}</span>
+            <code :title="snapshot.public_key">{{
+              snapshot.public_key || "—"
+            }}</code>
+          </div>
+          <div class="wg-meta">
+            <span>{{ t("wireguard.endpoint") }}</span>
+            <strong>{{
+              snapshot.config.endpoint || t("wireguard.endpoint_empty")
+            }}</strong>
+          </div>
+        </div>
+
+        <div class="wg-status-actions">
+          <NButton
+            v-if="!snapshot.installed"
+            type="primary"
+            :loading="busy === 'install'"
+            @click="install"
+          >
+            {{ t("wireguard.install") }}
+          </NButton>
+          <template v-else>
+            <NButton
+              :type="snapshot.up ? 'default' : 'primary'"
+              :loading="busy === 'up' || busy === 'down'"
+              @click="toggleInterface"
+            >
+              {{ snapshot.up ? t("wireguard.stop") : t("wireguard.start") }}
+            </NButton>
+          </template>
+        </div>
+      </section>
+
+      <section class="pg-card wg-server">
+        <div class="wg-card-head">
+          <div>
+            <strong>{{ t("wireguard.server_title") }}</strong>
+            <span class="wg-sub">{{ t("wireguard.server_desc") }}</span>
+          </div>
+        </div>
+
+        <div class="wg-form">
+          <div class="wg-form-row">
+            <label class="wg-field">
+              <span>{{ t("wireguard.field_address") }}</span>
+              <NInput
+                v-model:value="configForm.address"
+                placeholder="10.66.0.1/24"
+                :disabled="!snapshot.installed"
+              />
+            </label>
+            <label class="wg-field">
+              <span>{{ t("wireguard.field_port") }}</span>
+              <NInputNumber
+                v-model:value="configForm.listen_port"
+                :min="1024"
+                :max="65535"
+                :show-button="false"
+                :disabled="!snapshot.installed"
+              />
+            </label>
+          </div>
+
+          <label class="wg-field wg-field-wide">
+            <span>{{ t("wireguard.field_endpoint") }}</span>
+            <NInput
+              v-model:value="configForm.endpoint"
+              :placeholder="t('wireguard.endpoint_ph')"
+              :disabled="!snapshot.installed"
+            />
+          </label>
+
+          <div class="wg-lan-row">
+            <div class="wg-switch-field">
+              <span>{{ t("wireguard.field_access_lan") }}</span>
+              <NSwitch
+                v-model:value="configForm.access_lan"
+                :disabled="!snapshot.installed"
+              />
+              <em>{{ t("wireguard.access_lan_hint") }}</em>
+            </div>
+            <label class="wg-field">
+              <span>{{ t("wireguard.field_lan") }}</span>
+              <NSelect
+                v-model:value="configForm.lan_iface"
+                :options="lanOptions"
+                :placeholder="t('wireguard.iface_ph')"
+                :disabled="!snapshot.installed || !configForm.access_lan"
+              />
+            </label>
+            <label class="wg-field">
+              <span>{{ t("wireguard.field_wan") }}</span>
+              <NSelect
+                v-model:value="configForm.wan_iface"
+                :options="wanOptions"
+                :placeholder="t('wireguard.iface_ph')"
+                :disabled="!snapshot.installed || !configForm.access_lan"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div class="wg-card-foot">
+          <span class="wg-foot-hint">{{ t("wireguard.conf_hint") }}</span>
+          <NButton
+            type="primary"
+            :disabled="!canSave"
+            :loading="busy === 'save'"
+            @click="saveConfig"
+          >
+            {{ t("wireguard.save") }}
+          </NButton>
+        </div>
+      </section>
+
+      <section class="pg-card wg-peers">
+        <div class="wg-card-head wg-peers-head">
+          <div>
+            <strong>{{ t("wireguard.peers_title") }}</strong>
+            <span class="wg-sub">
+              {{ t("wireguard.peers_desc", { n: snapshot.peers.length }) }}
+            </span>
+          </div>
+          <NButton
+            type="primary"
+            size="small"
+            :disabled="!snapshot.up || !snapshot.installed"
+            :loading="busy === 'peer'"
+            @click="openAddPeer"
+          >
+            {{ t("wireguard.add_peer") }}
+          </NButton>
+        </div>
+
+        <div class="wg-table-wrap">
+          <table class="wg-table">
+            <thead>
+              <tr>
+                <th>{{ t("wireguard.col_name") }}</th>
+                <th>{{ t("wireguard.col_ip") }}</th>
+                <th>{{ t("wireguard.col_key") }}</th>
+                <th>{{ t("wireguard.col_handshake") }}</th>
+                <th class="num">{{ t("wireguard.col_traffic") }}</th>
+                <th class="wg-col-actions">
+                  {{ t("wireguard.col_actions") }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="peer in snapshot.peers" :key="peer.id">
+                <td>
+                  <span class="wg-peer-name">{{ peer.name }}</span>
+                  <span class="wg-peer-state" :class="{ on: peer.online }">
+                    {{
+                      peer.online
+                        ? t("wireguard.online")
+                        : t("wireguard.offline")
+                    }}
+                  </span>
+                </td>
+                <td class="mono">{{ peer.tunnel_ip }}</td>
+                <td class="mono wg-key" :title="peer.public_key">
+                  {{ peer.public_key }}
+                </td>
+                <td class="time">{{ formatHandshake(peer.handshake_secs) }}</td>
+                <td class="num">
+                  ↓{{ formatBytes(peer.rx_bytes) }} / ↑{{
+                    formatBytes(peer.tx_bytes)
+                  }}
+                </td>
+                <td class="wg-col-actions">
+                  <NButton
+                    text
+                    type="primary"
+                    :disabled="!peer.exportable"
+                    @click="showPeerConfig(peer)"
+                  >
+                    {{ t("wireguard.config") }}
+                  </NButton>
+                  <NButton text type="error" @click="removePeer(peer)">
+                    {{ t("wireguard.delete") }}
+                  </NButton>
+                </td>
+              </tr>
+              <tr v-if="snapshot.peers.length === 0">
+                <td colspan="6" class="wg-empty">
+                  {{
+                    snapshot.up
+                      ? t("wireguard.empty")
+                      : t("wireguard.empty_down")
+                  }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <NModal
+      v-model:show="addOpen"
+      preset="card"
+      :title="t('wireguard.add_peer')"
+      style="width: 480px"
+    >
+      <label class="wg-field wg-field-wide">
+        <span>{{ t("wireguard.peer_name") }}</span>
+        <NInput
+          v-model:value="peerForm.name"
+          :placeholder="t('wireguard.peer_name_ph')"
+          maxlength="32"
+          @keyup.enter="createPeer"
+        />
+      </label>
+      <div class="wg-modal-foot">
+        <span class="wg-foot-hint">{{ t("wireguard.peer_hint") }}</span>
+        <NButton type="primary" :disabled="!canAddPeer" @click="createPeer">
+          {{ t("wireguard.create") }}
+        </NButton>
+      </div>
+    </NModal>
+
+    <NModal
+      v-model:show="clientOpen"
+      preset="card"
+      :title="clientConfig?.filename || t('wireguard.client_config')"
+      style="width: 720px"
+    >
+      <pre class="wg-client-pre">{{ clientConfig?.content }}</pre>
+      <div class="wg-modal-foot">
+        <span class="wg-foot-hint">{{ t("wireguard.client_hint") }}</span>
+        <NButton type="primary" @click="copyClientConfig">
+          {{ t("wireguard.copy") }}
+        </NButton>
+      </div>
+    </NModal>
+  </div>
+</template>
+
+<style scoped>
+.wg-alert {
+  padding: 10px 14px;
+  border: 1px solid var(--hig-separator);
+  border-radius: 10px;
+  background: var(--hig-field);
+  color: var(--hig-text2);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.wg-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.wg-status,
+.wg-server,
+.wg-peers {
+  grid-column: span 12;
+}
+
+.wg-status {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 20px;
+}
+
+.wg-status-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wg-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--hig-text3);
+}
+
+.wg-dot.on {
+  background: var(--hig-ok);
+}
+
+.wg-status-main strong {
+  color: var(--hig-text1);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.wg-status-meta {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+  flex: 1;
+}
+
+.wg-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wg-meta span {
+  flex: 0 0 auto;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.wg-meta code,
+.wg-meta strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--hig-text2);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wg-meta code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.wg-status-actions {
+  flex: 0 0 auto;
+}
+
+.wg-sub {
+  display: block;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.wg-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.wg-card-head strong {
+  color: var(--hig-text1);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.wg-peers-head {
+  align-items: center;
+}
+
+.wg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wg-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.wg-field {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+.wg-field > span {
+  padding-right: 12px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.wg-field-wide {
+  width: 100%;
+}
+
+.wg-lan-row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.wg-switch-field {
+  display: grid;
+  grid-template-columns: 160px auto;
+  align-items: center;
+}
+
+.wg-switch-field > span {
+  padding-right: 12px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.wg-switch-field em {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 18px;
+}
+
+.wg-card-foot,
+.wg-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.wg-foot-hint {
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.wg-table-wrap {
+  overflow-x: auto;
+}
+
+.wg-table {
+  width: 100%;
+  min-width: 760px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.wg-table th {
+  height: 36px;
+  padding: 0 12px;
+  background: var(--hig-field);
+  border-top: 1px solid var(--hig-separator);
+  border-bottom: 1px solid var(--hig-separator);
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.wg-table td {
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hig-separator);
+  color: var(--hig-text2);
+  vertical-align: middle;
+}
+
+.wg-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.wg-table th:nth-child(1) {
+  width: 20%;
+}
+
+.wg-table th:nth-child(2) {
+  width: 14%;
+}
+
+.wg-table th:nth-child(3) {
+  width: 24%;
+}
+
+.wg-table th:nth-child(4) {
+  width: 13%;
+}
+
+.wg-table th:nth-child(5) {
+  width: 17%;
+}
+
+.wg-col-actions {
+  width: 12%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wg-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.wg-table .time {
+  color: var(--hig-text3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.wg-table .mono {
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wg-peer-name {
+  margin-right: 8px;
+  color: var(--hig-text1);
+}
+
+.wg-peer-state {
+  color: var(--hig-text3);
+  font-size: 11px;
+}
+
+.wg-peer-state.on {
+  color: var(--hig-ok);
+}
+
+.wg-empty {
+  padding: 18px 12px !important;
+  color: var(--hig-text3) !important;
+  text-align: center;
+}
+
+.wg-client-pre {
+  max-height: 420px;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--hig-separator);
+  border-radius: 10px;
+  background: var(--hig-field);
+  color: var(--hig-text2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 19px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+@media (max-width: 1100px) {
+  .wg-form-row,
+  .wg-lan-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .wg-status {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .wg-status-meta {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 900px) {
+  .wg-field,
+  .wg-switch-field {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  .wg-table {
+    min-width: 720px;
+  }
+}
+</style>
