@@ -38,6 +38,24 @@
 - 220 实测：`wg0` UP、`10.66.0.1/24`、UDP 51820、peer `10.66.0.2/32`；临时客户端 `ping 10.66.0.1` 3/3，`latest handshake=3s`，客户端侧 180 B / 92 B、服务端 360 B / 184 B；页面新增 `e2e-peer`（`10.66.0.3`）→ 导出含 `[Interface]`/`[Peer]` → 删除回到 1 条。截图 `docs/design/audit-2026-12-16/wireguard-{1440,760}.png`。
 - 前端热替换到 `a97d1d4d5f8780a7…` / `index-C6mAshkW.js`，引用资产 200、孤儿 0、`started_at=1797426562` 不变。限制：`wg-quick@wg0` 未启用，整机重启不会自动拉起；未做跨公网真实手机/笔记本客户端验收。
 
+### frp 客户端（Wave 1）
+
+- 新增 `landscape-webserver/src/system/frp.rs` 与 `/frp` 页：只做 frpc，安装 `0.72.1`、生成 `frpc.toml`、注册 `ostium-frpc.service`，支持服务端地址/端口/传输协议/token 与 tcp/udp/http/https 代理增删改、启动/停止、日志。
+- 校验：服务端地址不含空白/斜杠/控制字符，端口 1–65535，传输只 tcp/kcp/quic/websocket，token ≤256，代理名 1–64 且唯一，tcp/udp 远程端口唯一，http/https 必须有域名或子域。
+- 更新入口沿用统一更新面板：无更新也可打开、可指定版本、带更新提醒开关；有更新时页头按钮显示版本徽标。
+- 220 实测：临时 frps + python HTTP 目标，`curl http://127.0.0.1:18080/` 返回 200，frpc 日志 `login to server success` / `start proxy success`；页面新增代理 → 启动 → 停止 → 删除 E2E 通过。测试 frps、`frp.json`、`frpc.toml` 与 unit 已清理，frpc 二进制保留且服务 `disabled/inactive`。
+- 截图 `docs/design/audit-2026-12-16/frp-{1440,760,update,update-badge}.png`；开关行宽屏/窄屏都紧贴标签，表头 36 / 行 40。限制：只做 frpc，frps 留外部。
+
+### 抓包（Wave 1）
+
+- 新增 `landscape-webserver/src/system/capture.rs`：按接口起一次 `systemd-run --unit=ostium-capture-<id>.service --collect` 的 tcpdump，`RuntimeMaxSec` 自动收尾，Ostium 重启不留无主进程；产物 `<id>.pcap` + `<id>.json`。
+- 路由挂 `/api/v1/system/capture`：`GET`、`POST /start`、`POST /{id}/stop`、`GET /{id}/download`、`DELETE /{id}`；下载返回 `application/vnd.tcpdump.pcap` + `Content-Disposition: attachment`，空文件拒绝下载。
+- 校验：接口必须在 `/sys/class/net`，过滤器 ≤200 字符、无控制字符、不以 `-` 开头且直接作为 argv 不经 shell，时长 10–3600 秒，备注 ≤80 字符；删除先停 unit 再 `remove_file`，不可逆。
+- pcap 目录定为 `/var/lib/ostium/captures`：Debian tcpdump AppArmor 对 `$HOME` 点目录 `deny mrwkl`，最初放 `<LAND_HOME_PATH>/captures` 时 `Permission denied`；修正随 `5986b4a5` 部署。
+- 新增 `/capture` 页（网络组）：开始抓包表单 + 抓包记录表，运行中 5 秒静默刷新；1440 表单卡 1152×157、记录卡 1152×131、表头 36 / 行 40，760 表单 728×421、表 728×77、行 41，两档 `pageOverflow=false`。
+- 220 实测：`lo` + `icmp` 采集 8 秒、ping 5 次，产物 1,585 B、magic `d4c3b2a1`、约 97 条记录；下载头类型与文件名正确；删除后列表归零、目录清空、无残留 `ostium-capture-*` unit。截图 `docs/design/audit-2026-12-16/capture-{1440,760}.png`。
+- 终版二进制 66,389,568 B、sha256 `d54abd8d153c7139…`，220 `/api/version` `git=5986b4a5c`；前端热替换 `index-CcWVmkc3.js` / `index-CtMpN1lR.css`。限制：无磁盘配额与并发上限；UI 运行中只显示停止，下载运行中的 pcap 可能未收尾。
+
 ## v26.2.0 — 2026-12-16
 
 这一版给 Ostium 本体补上可验证的自更新通道：签名清单、stable/beta 双通道、无更新也能打开的面板、指定版本安装、两槽位原子替换、重启探活与失败自动回滚。

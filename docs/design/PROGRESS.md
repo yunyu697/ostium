@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-16 22:10（Wave 1 WireGuard：后端部署、前端热替换、握手与页面 CRUD 收口）
+最后更新：2026-12-17 00:20（Wave 1 frp + 抓包收口，Wave 1 全部完成）
+
+历史 2026-12-17 00:20（Wave 1 收口：frp + 抓包）：① frp 只做 frpc，后端 `system/frp.rs` 与 `/frp` 页随 `21377869` 落地，220 安装 frpc `0.72.1`，用临时 frps + python HTTP 目标完成真实穿透（`curl http://127.0.0.1:18080/` 返回 200，frpc 日志 `login to server success` / `start proxy success`）；页面 1440/760 与更新面板、更新徽标截图提交 `b4fad9b0`，测试 frps、配置与 unit 已清，frpc 保留在 `/root/.ostium/frp/bin/frpc` 且服务 `disabled/inactive`。② 抓包后端 `system/capture.rs` 随 `0261d754` 落地：按接口起一次性 `systemd-run` tcpdump，`RuntimeMaxSec` 自动收尾，停止/下载/不可逆删除；接口、过滤器、时长 10–3600、备注均校验。首次 220 E2E 暴露路径问题：Debian 的 tcpdump AppArmor 配置对 `$HOME` 点目录 `deny mrwkl`，`/root/.ostium/captures` 写 pcap 直接 `Permission denied`；改为 `/var/lib/ostium/captures` 后随 `5986b4a5` 重建部署。③ 抓包 E2E：`lo` + `icmp` 采集 8 秒，ping 5 次，产物 1,585 B、magic `d4c3b2a1`、约 97 条记录；下载头 `application/vnd.tcpdump.pcap`、`Content-Disposition: attachment`；页面记录「已停止」可下载；删除后列表归零、目录清空、无残留 `ostium-capture-*` unit。④ 前端 `0261d754` 随 `web_hotswap.sh` 热替换：`index-CcWVmkc3.js` / `index-CtMpN1lR.css`，引用缺失 0、孤儿 2 个旧 bundle 已清，`started_at=1797437742` 不变；实拍 `docs/design/audit-2026-12-16/capture-1440.png`（表单卡 1152×157、记录卡 1152×131、表 1152×76、表头 36 / 行 40）与 `capture-760.png`（表单 728×421、表 728×77、行 41），两档 `pageOverflow=false`。⑤ 终版二进制 66,389,568 B、sha256 `d54abd8d153c7139…`，220 `/api/version` `git=5986b4a5c`、`started_at=1797437742`，回滚点 `/root/.ostium/bak-deploy-5986b4a5c-20261217-001538`。Wave 1 六项（SQM / Wake-on-LAN / iperf3+WAN / WireGuard / frp / 抓包）全部完成，本文档提交后打 `wave-1`。限制：frp 不做 frps；抓包不做磁盘配额与并发上限；下载运行中的 pcap 可能拿到未收尾文件，UI 运行中只显示停止。
 
 历史 2026-12-16 22:10（Wave 1 WireGuard）：① 后端 `landscape-webserver/src/system/wireguard.rs` 与 `/wireguard` 页随 `21e145c7` 落地：固定 `wg0` hub、`wireguard.json`/`/etc/wireguard/wg0.conf` 0600、CIDR/端口/网段重叠校验、Peer 密钥与隧道地址分配、修改时 `wg-quick down → 写文件 → up` 失败回滚、LAN 转发与 NAT。② 220 二进制已为 `26.2.0`、`git=21e145c7a`、`started_at=1797426562`；`wg0` UP、`10.66.0.1/24`、UDP 51820 监听、既有 peer `10.66.0.2/32`。③ 前端此前未部署：220 static 仍是 18:33 的 `index-QzHmSMKI.js`（`/wireguard` 命中 0），本轮用 `web_hotswap.sh --web landscape-webui/dist` 换到 `a97d1d4d5f8780a7…`、`index-C6mAshkW.js`，引用资产 200、孤儿 0、`started_at` 不变。④ 真握手：在 220 上用临时 `wgtest` 接口（客户端公钥 `qPzI1x76…`）连 `10.0.0.220:51820`，`ping 10.66.0.1` 3/3，`latest handshake=3s`、客户端侧 `180 B received / 92 B sent`；服务端 `wg show wg0` 同步出现握手与流量，测试接口已删除。⑤ 页面 E2E：新增 `e2e-peer` 分配 `10.66.0.3`，导出配置含 `[Interface]`/`[Peer]`，删除后对端回到 1 条；220 实拍 `wireguard-1440.png`（卡 1152×76/272/133、表 1152×77）与 `wireguard-760.png`（卡 728×96/368/133、表 728×77），表头 36 / 行 40，两档 `pageOverflow=false`。⑥ 限制：`wg-quick@wg0` 当前 `disabled`/`inactive`，整机重启后不会自动拉起；未做跨公网的真实手机/笔记本客户端验收。
 
@@ -192,7 +194,8 @@
 | Wave 1 | Wake-on-LAN | 已完成 | 独立 `/wol` 页：设备登记表 + 侧栏表单；IPv4 广播魔术包，220 抓包 102 B |
 | Wave 1 | iperf3 + WAN 测速客户端 | 已完成 | 独立 `/speedtest` 页：服务端临时 unit + 客户端一次 + WAN 历史；220 本机 15.6 Gbps、WAN 54/15 Mbps；单卡内分区，无空场 |
 | Wave 1 | WireGuard | 已完成 | 后端 `21e145c7` 已部署 220（`26.2.0`、`git=21e145c7a`）；前端热替换到 `a97d1d4d…` / `index-C6mAshkW.js`，`/wireguard` 已上线；真握手 `ping 10.66.0.1` 3/3、`latest handshake=3s`；页面新增/导出/删除对端 E2E 通过；截图 1440/760，两档无溢出。限制：`wg-quick@wg0` 未启用，整机重启不会自动拉起；未做跨公网真实客户端验收 |
-| Wave 1 | frp（只做 frpc） | 未开始 | 只做客户端，服务端不做 |
+| Wave 1 | frp（只做 frpc） | 已完成 | `/frp` 页 + 更新面板；220 安装 frpc `0.72.1`，临时 frps 真实穿透 `HTTP=200`，页面新增代理 → 启动 → 停止 → 删除 E2E 通过；测试 frps/配置/unit 已清，frpc 保留但服务停用。限制：不做 frps |
+| Wave 1 | 抓包（tcpdump / pcap 下载） | 已完成 | `/capture` 页 + `/api/v1/system/capture`：一次性 `systemd-run` tcpdump、停止/下载/不可逆删除；220 `lo` + `icmp` 采集 8 秒得 1,585 B 有效 pcap（magic `d4c3b2a1`、约 97 条），下载头正确；页面 1440/760 表头 36 / 行 40、无页面溢出。pcap 落 `/var/lib/ostium/captures`（`$HOME` 点目录被 tcpdump AppArmor deny） |
 | Wave 2 | AdGuard Home | 未开始 | 先与内置 DNS 做能力差对比，只能作为可选 DNS 引擎 |
 | Wave 2 | Mosquitto | 未开始 | 跟 IoT 线一起做，不单独铺 |
 | Wave 2 | 统一应用入口 / 认证 | 未开始 | 避免十几个应用各自端口与登录 |
@@ -206,7 +209,6 @@
 | 不进闭集 | librespeed | 不做 | 与 iperf3 重复 |
 | 不进闭集 | rathole / nps | 不做 | 与 frp 重复，只保留 frp |
 | 不进闭集 | Avahi | 不做 | 仓库已有 mDNS 服务，会抢 5353 / `.local` |
-| 补漏 | 抓包（tcpdump / pcap 下载） | 未开始 | 平台能力，Wave 1 前补 |
 | 补漏 | UPnP IGD / NAT-PMP | 未开始 | 按需，默认关闭 |
 | 补漏 | UPS / NUT | 未开始 | 路由器可用性，按需 |
 
