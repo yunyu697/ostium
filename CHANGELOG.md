@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — 2026-12-16
+
+### SQM（Wave 1）
+
+- 新增 `landscape-webserver/src/system/sqm.rs`：`sqm.json` 配置、`sqm.pending.json` 待确认状态；上行挂 WAN 出口、下行挂 LAN 出口，两段都用 CAKE；`GET /api/v1/system/sqm` 与 `POST /apply|confirm|disable`。
+- `apply` 先执行 qdisc、60 秒内不确认由后台自动恢复上一份配置并清 pending；确认后才落盘。`init()` 启动 8 秒后回退残留 pending，并恢复 `enabled=true` 的配置。
+- 修 `routes!(get, apply, confirm, disable)` 把三个 POST 折进同一 `MethodRouter` 导致的启动 panic；改为按 handler 分开注册。`release_220.sh --skip-ci` 现在会透传给 deploy。
+- 前端内外网设置页新增 SQM 卡：WAN 上传 / LAN 下载、每包开销、固定参数、5 列状态表、倒计时确认与停止整形；状态表改固定列宽，760 下不再逐字换行。
+- 220 实测：100Mbit apply 后两段 cake；65 秒未确认自动回退；确认落盘；Ostium 重启后恢复；disable 后回 `fq_codel`/`noqueue`。截图 `docs/design/audit-2026-12-16/sqm-{1440,760}.png`。限制：未做端到端吞吐测速。
+
 ## v26.2.0 — 2026-12-16
 
 这一版给 Ostium 本体补上可验证的自更新通道：签名清单、stable/beta 双通道、无更新也能打开的面板、指定版本安装、两槽位原子替换、重启探活与失败自动回滚。

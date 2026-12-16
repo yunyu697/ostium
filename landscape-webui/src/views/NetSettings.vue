@@ -1711,9 +1711,26 @@ onBeforeUnmount(clearSqmTimer);
 }
 .sqm-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 13px;
   line-height: 20px;
+}
+.sqm-table th:nth-child(1),
+.sqm-table td:nth-child(1) {
+  width: 54px;
+}
+.sqm-table th:nth-child(2),
+.sqm-table td:nth-child(2) {
+  width: 88px;
+}
+.sqm-table th:nth-child(3),
+.sqm-table td:nth-child(3) {
+  width: 104px;
+}
+.sqm-table th:nth-child(5),
+.sqm-table td:nth-child(5) {
+  width: 92px;
 }
 .sqm-table th {
   height: 36px;
@@ -1738,12 +1755,15 @@ onBeforeUnmount(clearSqmTimer);
 .sqm-table .act {
   text-align: right;
 }
+.sqm-table .num {
+  white-space: nowrap;
+}
 .sqm-table .mono {
   color: var(--hig-text2);
   font-family: var(--hig-font-mono, ui-monospace, monospace);
 }
 .sqm-table .qdisc {
-  max-width: 380px;
+  max-width: 100%;
   overflow: hidden;
   color: var(--hig-text3);
   text-overflow: ellipsis;
@@ -1760,6 +1780,7 @@ onBeforeUnmount(clearSqmTimer);
   color: var(--hig-text3);
   font-size: 11px;
   line-height: 18px;
+  white-space: nowrap;
 }
 .sqm-table .chip .dot {
   width: 5px;

@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-16 11:59（Ostium 自更新发布：tag `v26.2.0`、CI 全绿、GitHub stable Release、220 从真实 Release 安装与回滚实测）
+最后更新：2026-12-16 14:52（Wave 1 SQM：CAKE 上下行整形、60 秒未确认自动回退、确认落盘、进程启动恢复；220 实机验收）
+
+历史 2026-12-16 14:52（Wave 1 SQM）：① 后端新增 `system/sqm.rs`，配置 `sqm.json`、待确认 `sqm.pending.json`；`apply` 先写 pending 并执行 `tc qdisc replace ... root cake bandwidth ...`，60 秒未确认由后台自动恢复上一份 qdisc 并清 pending，确认后才落盘；`init()` 延迟 8 秒回退残留 pending 并恢复已启用配置。四路由 `GET /system/sqm`、`POST /apply|confirm|disable`。上行挂 WAN 出口 `ens18`，下行挂 LAN 出口 `br-lan`；不再做 WAN ingress + IFB（`ens18` clsact 的 eBPF direct-action 会绕过）。② 修启动崩溃：`routes!(get,apply,confirm,disable)` 把三个 POST 折进同一 `MethodRouter`，`utoipa-axum` 构造时 panic，release `panic=abort` 直接整进程退出；改为每个 handler 独立 `.routes(...)`，并让 `release_220.sh --skip-ci` 透传给 deploy。③ 220 实测：apply 100000 kbit/s 后 `ens18`/`br-lan` 都出现 `cake ... bandwidth 100Mbit`；65 秒不确认，两段自动回 `fq_codel`/`noqueue`，pending 清空；再 apply + confirm 后 `sqm.json` 落盘、qdisc 保持；`systemctl restart ostium` 后 cake 恢复；disable 后默认 qdisc 恢复。整机重启未执行（系统禁止远程重启），用服务重启覆盖 `init()` 恢复路径。④ 前端 SQM 卡表格改 `table-layout: fixed` + 固定列宽，760 下状态不再逐字换行；截图 `docs/design/audit-2026-12-16/sqm-1440.png`、`sqm-760.png`，1440 卡 1152×453、760 卡 728×601，`pageOverflow=false`。⑤ 二进制 65,207,712 B、sha256 `b5cfee9ca6c74d38…`；220 `/api/version` `git=a96a82ee`、`web_index_sha256=616b0b9f…`；回滚点 `/root/.ostium/bak-deploy-a96a82ee-20261216-143008`。限制：实际吞吐整形效果未做端到端测速，只验证 qdisc 配置与状态。
 
 历史 2026-12-16 11:59（Ostium 自更新发布）：① 提交 `621498df`、tag `v26.2.0`，CI `Build and Release` 全绿；GitHub Release `v26.2.0` 为正式版（非 prerelease），资产含 `ostium-update.json` 1,446 B、`ostium-webserver-x86_64` 56,843,056 B（sha256 `f6caf805…`）、`static.zip` 2,668,914 B（sha256 `3fdb9bd5…`）。② 220 清理本地测试清单 / drop-in / 8099 服务后，stable 检查返回 `v26.2.0`、`has_manifest:true`；指定版本安装从 GitHub 真实下载并验签成功，`started_at` 1797393181→1797393196，前端 `web_index_sha256` `f8f88620…`；回滚任务 success；提醒开关 false/true 往返、`versions` 返回数组均实测。③ 已知限制：CI 构建未注入 `LANDSCAPE_GIT_SHA`，Release 二进制 `/api/version` 的 `git` 为 `unknown`；本轮从旧手工二进制 bootstrap 时，旧安装器先替换后备份，回滚槽被写成新 Release 自身，当前 Release 已修正为“先备份、后替换”。
 
@@ -180,7 +182,7 @@
 | Wave 0 | 端口 owner / 依赖冲突检查 | 已完成 | `GET /system/ports` 读 `ss`，默认 9 个端口 + 自定义列表；应用管理页「端口占用」卡；220 实测 53/80/443 与 41641 归属正确，1440/760 截图无溢出 |
 | Wave 0 | Compose 工作负载最小闭环 | 已完成 | `/api/v1/platform/compose`：YAML 校验 400、创建、up、state running 1/1、down、删除、列表归零全通；220 安装 docker-compose 2.26.1-4，`docker compose` 可用 |
 | Wave 0 | 应用数据备份 / 恢复 | 已完成 | `/api/v1/platform/backups`：220 ZeroTier 备份 4,447,636 B、sha256 `50593c07…`，下载 sha 一致；恢复停服换目录后 unit active；回滚目录 `zerotier.pre-restore-1797379552` |
-| Wave 1 | SQM | 未开始 | 做进现有网络页，不单独开应用卡 |
+| Wave 1 | SQM | 已完成 | 做进现有网络页，不单独开应用卡。220：apply 100Mbit → `ens18`/`br-lan` 均 cake；65 秒不确认自动回退；confirm 后 `sqm.json` 落盘；`systemctl restart ostium` 后恢复；disable 后默认 qdisc。限制：未做端到端吞吐测速 |
 | Wave 1 | Wake-on-LAN | 未开始 | 做进设备管理，不单独开应用卡 |
 | Wave 1 | iperf3 + WAN 测速客户端 | 未开始 | iperf3 只测两端，需另补 ISP 测速 |
 | Wave 1 | WireGuard | 未开始 | 清单外补漏；Tailscale/ZeroTier 不能替代经典 hub-and-spoke |
