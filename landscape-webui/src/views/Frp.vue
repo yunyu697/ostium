@@ -971,8 +971,9 @@ onMounted(async () => {
 
 .frp-switch-field {
   display: grid;
-  grid-template-columns: 160px auto;
+  grid-template-columns: 160px max-content;
   align-items: center;
+  justify-content: start;
 }
 
 .frp-switch-field > span {
