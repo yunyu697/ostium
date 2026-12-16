@@ -9,6 +9,7 @@
 - 修 `routes!(get, apply, confirm, disable)` 把三个 POST 折进同一 `MethodRouter` 导致的启动 panic；改为按 handler 分开注册。`release_220.sh --skip-ci` 现在会透传给 deploy。
 - 前端内外网设置页新增 SQM 卡：WAN 上传 / LAN 下载、每包开销、固定参数、5 列状态表、倒计时确认与停止整形；状态表改固定列宽，760 下不再逐字换行。
 - 220 实测：100Mbit apply 后两段 cake；65 秒未确认自动回退；确认落盘；Ostium 重启后恢复；disable 后回 `fq_codel`/`noqueue`。截图 `docs/design/audit-2026-12-16/sqm-{1440,760}.png`。限制：未做端到端吞吐测速。
+- 收口提交 `202db4a6`：clippy 告警收敛（`Default` 派生、`collapsible_if`）、前端 Prettier 格式化；二进制 sha256 `6ce808d1f3fa99e1…`，已部署 220 并核对 `/api/version`、静态页资产 sha256 与回滚点。
 
 ## v26.2.0 — 2026-12-16
 
