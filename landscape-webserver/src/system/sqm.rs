@@ -38,7 +38,7 @@ const MAX_OVERHEAD: u16 = 100;
 
 static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
-#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub struct SqmConfig {
     pub enabled: bool,
@@ -52,21 +52,6 @@ pub struct SqmConfig {
     pub overhead: u16,
     pub updated_at: u64,
     pub last_error: String,
-}
-
-impl Default for SqmConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            wan_iface: String::new(),
-            lan_iface: String::new(),
-            upload_kbps: 0,
-            download_kbps: 0,
-            overhead: 0,
-            updated_at: 0,
-            last_error: String::new(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -354,11 +339,12 @@ pub async fn apply_sqm(Json(req): Json<SqmApplyRequest>) -> LandscapeApiResult<S
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(CONFIRM_SECONDS)).await;
         let _guard = LOCK.lock().await;
-        if let Some(current) = load_pending() {
-            if current.token == token_for_timer && current.deadline <= now_secs() {
-                let _ = restore_previous(&current).await;
-                let _ = fs::remove_file(pending_path());
-            }
+        if let Some(current) = load_pending()
+            && current.token == token_for_timer
+            && current.deadline <= now_secs()
+        {
+            let _ = restore_previous(&current).await;
+            let _ = fs::remove_file(pending_path());
         }
     });
 
@@ -428,12 +414,12 @@ pub struct ConfirmRequest {
 async fn restore_previous(pending: &Pending) -> Result<(), String> {
     let _ = clear_config(&pending.next).await;
     let mut previous = pending.previous.clone();
-    if previous.enabled {
-        if let Err(e) = apply_config(&previous).await {
-            previous.last_error = e;
-            let _ = write_config(&previous);
-            return Err(previous.last_error);
-        }
+    if previous.enabled
+        && let Err(e) = apply_config(&previous).await
+    {
+        previous.last_error = e;
+        let _ = write_config(&previous);
+        return Err(previous.last_error);
     }
     previous.last_error.clear();
     write_config(&previous)
@@ -451,12 +437,16 @@ pub fn init() {
         }
         let mut config = load_config();
         if config.enabled {
-            if let Err(e) = apply_config(&config).await {
-                config.last_error = e;
-                let _ = write_config(&config);
-            } else if !config.last_error.is_empty() {
-                config.last_error.clear();
-                let _ = write_config(&config);
+            match apply_config(&config).await {
+                Err(e) => {
+                    config.last_error = e;
+                    let _ = write_config(&config);
+                }
+                Ok(()) if !config.last_error.is_empty() => {
+                    config.last_error.clear();
+                    let _ = write_config(&config);
+                }
+                Ok(()) => {}
             }
         }
     });
