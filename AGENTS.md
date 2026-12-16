@@ -120,6 +120,7 @@
 5. 收尾更新进度文档与踩坑台账，记录时间、任务、条目号。
 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验收未过不得打 tag。
 7. 端口占用只认 `GET /api/v1/system/ports`（后端读 `ss -lntup`）；安装、启用、冲突提示都复用这一份，不在页面里另拼 `netstat/ss` 或写死端口归属。`comm` 最多 15 字节，`ostium-webserver` 会显示成 `ostium-webserve`，匹配要接受截断形态。
+8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端常量伪造“已安装 / 运行中 / 已备份”。卸载服务只 `apt remove` 并保留数据目录；Compose 删除与备份恢复都是不可逆操作，必须二次确认。
 
 ### 判定口径
 
@@ -142,10 +143,18 @@
 - 必须支持多个已登录 tailnet：账号列表来自 `tailscale switch --list --json`，不得在 profile 里复制多份 auth key；切换走 `tailscale switch <id>`，切换前提示会短暂断开当前 tailnet。
 - 切换后重新应用 `accept-routes / accept-dns / ssh / advertise-routes / exit-node / panel_access`；目标 tailnet 未授权时显示需登录，不吞掉错误。
 
+### 平台层（Wave 0 服务外壳 / Compose / 备份）
+
+- 服务应用只按“Debian 包 + systemd unit”管理，预设集中在一处；安装走 `apt-get install -y`，卸载只 `apt remove` 保留数据目录。
+- 健康 = unit active 且声明端口可连；`installed` 取 `dpkg -s` 的 `Status: install ok installed`，不得只看 unit 存在。
+- Compose 项目目录固定 `LAND_HOME_PATH/compose/<name>`；名称只允许字母、数字、下划线、短横线（1–32）；保存前必须 `docker compose config -q`，失败不落盘。
+- Compose 启停只做 `up -d --remove-orphans` / `down` / `restart`；删除项目必须停容器并不可逆移除目录，界面二次确认写明“不进回收站”。
+- 备份只服务端生成，存 `LAND_HOME_PATH/platform/backups/<kind>`；tar 用 `-C app_dir .`，sidecar JSON 记 bytes / sha256 / created_at，不接受上传覆盖。
+- 恢复前校验 tar 成员无绝对路径与 `..`；先停 unit、解包到临时目录、目录换名，按恢复前 active 状态启回；失败回滚旧目录。
+
 ### ZeroTier
 
-- 默认控制端口 9994，避开系统包 9993；端口变更与启用时必须做冲突校验。
-- 设置包含：网络 ID 列表、控制端口、使用公网地址、接管默认路由、允许下发 DNS、通过 ZeroTier 访问 Ostium。
+- 默认控制端口 9994，避开系统包 9993；端口变更与启用时必须做冲突校验。- 设置包含：网络 ID 列表、控制端口、使用公网地址、接管默认路由、允许下发 DNS、通过 ZeroTier 访问 Ostium。
 - 必须支持同时加入多个网络：网络 ID 一行一个，保存后按列表 leave 清单外、join 清单内，并为每个网络写四项权限开关；非法或重复 ID 不入库。
 - “通过 ZeroTier 访问 Ostium”默认勾选；只对 `zt*` 网卡放行面板端口，多个网络共用这条规则。
 - 网络列表显示：名称、网络 ID、状态、分配地址、网卡、MTU、DHCP；网卡取 `portDeviceName`，不得写死 `zt0`。
@@ -161,3 +170,4 @@
 | 2026-12-16 00:00 | 前置收口与实机验收 | ZeroTier 双网络 join/leave 与计数实测通过；Tailscale 同账号 no-op、错误 id 400、详情页 Tailnet 区块与 `align-items:start` 收口；跨 tailnet 实切待第二账号 |
 | 2026-12-16 04:05 | Wave 0 端口 owner | 新增 `/system/ports` 与应用页「端口占用」卡；端口归属唯一来源写进 §10 规则 7，含 15 字节 `comm` 截断匹配 |
 | 2026-12-16 05:20 | 全应用更新面板收口 | §3 增加「无更新也必须开面板」「指定版本」「更新提醒开关」；新增 `/apps/{kind}/update/apply?version=` 与 `/apps/{kind}/kernel/version` |
+| 2026-12-16 08:10 | Wave 0 平台层 | 新增 §10 规则 8 与 §11「平台层」：服务壳/uninstall 保留数据、Compose 目录与校验/删除、备份 tar 与恢复回滚口径 |

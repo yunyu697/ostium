@@ -20,6 +20,7 @@ import dhcpV4Err from "./dhcp_v4/error";
 import dnsUi from "./dns/index";
 import dnsErr from "./dns/error";
 import dockerUi from "./docker/index";
+import platformUi from "./platform/index";
 import dockerErr from "./docker/error";
 import firewallUi from "./firewall/index";
 import firewallErr from "./firewall/error";
@@ -74,6 +75,7 @@ export default {
   dhcp_v4: dhcpV4Ui,
   dns: dnsUi,
   docker: dockerUi,
+  platform: platformUi,
   firewall: firewallUi,
   flow: flowUi,
   gateway: gatewayUi,

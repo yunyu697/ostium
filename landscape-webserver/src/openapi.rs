@@ -26,6 +26,7 @@ use crate::interfaces::get_iface_paths;
 use crate::metrics::get_metric_paths;
 use crate::nat::static_nat4_mappings::get_static_nat_mapping_v4_paths;
 use crate::nat::static_nat6_mappings::get_static_nat_mapping_v6_paths;
+use crate::platform::get_platform_paths;
 use crate::self_monitor::memory::get_memory_paths;
 use crate::services::client::get_client_paths;
 use crate::services::dhcp_v4::get_dhcp_v4_service_paths;
@@ -99,6 +100,7 @@ impl Modify for SecurityAddon {
         (name = "Certificate Accounts", description = "ACME certificate account management"),
         (name = "Certificates", description = "Certificate management"),
         (name = "Docker", description = "Docker container management"),
+        (name = "Platform", description = "Service app shell, Compose workloads, app data backups"),
         (name = "Docker Images", description = "Docker image management"),
         (name = "Docker Networks", description = "Docker network management"),
         (name = "Metric", description = "Metric data and statistics"),
@@ -233,6 +235,11 @@ pub fn build_apps_openapi_router() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new().merge(get_apps_paths())
 }
 
+/// /platform — 服务应用外壳、Compose 工作负载、应用数据备份
+pub fn build_platform_openapi_router() -> OpenApiRouter<LandscapeApp> {
+    OpenApiRouter::new().merge(get_platform_paths())
+}
+
 /// /app-wirings、/scopes、/system-flows、/failover-events、/migration —
 /// Phase 1 只读观测面。
 pub fn build_wiring_openapi_router() -> OpenApiRouter<LandscapeApp> {
@@ -340,6 +347,10 @@ pub fn build_full_openapi_spec() -> utoipa::openapi::OpenApi {
     let (_, mut apps_openapi) = build_apps_openapi_router().split_for_parts();
     prefix_paths(&mut apps_openapi, "/api/v1/apps");
     spec.merge(apps_openapi);
+
+    let (_, mut platform_openapi) = build_platform_openapi_router().split_for_parts();
+    prefix_paths(&mut platform_openapi, "/api/v1/platform");
+    spec.merge(platform_openapi);
 
     let (_, mut wiring_openapi) = build_wiring_openapi_router().split_for_parts();
     prefix_paths(&mut wiring_openapi, "/api/v1");

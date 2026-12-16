@@ -17,6 +17,7 @@ import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
 import AppMark from "@/components/apps/AppMark.vue";
 import PortOwnerCard from "@/components/apps/PortOwnerCard.vue";
+import ServiceAppsCard from "@/components/platform/ServiceAppsCard.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import { APP_ROUTE } from "@/router/navigation";
 
@@ -318,6 +319,8 @@ onMounted(reload);
         </div>
       </n-grid-item>
     </n-grid>
+
+    <ServiceAppsCard />
 
     <PortOwnerCard />
 

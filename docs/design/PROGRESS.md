@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-16 05:40（全应用更新面板收口；mihomo / Tailscale / ZeroTier 1440 实机验收）
+最后更新：2026-12-16 08:38（Wave 0 三项平台能力收口；220 接口与 1440/760 实机截图验收）
+
+历史 2026-12-16 08:38（Wave 0 平台层）：① 新增 `landscape-webserver/src/platform/{services,compose,backup}.rs`，14 条路由挂 `/api/v1/platform`：服务壳（mosquitto / netdata 预设、apt 安装、启停、journalctl 日志、卸载保留数据）、Compose（项目目录、名称白名单、`config -q` 校验、up/down/restart/logs、删除）、备份（四应用目录、tar + sidecar sha256、下载、恢复回滚）。② 修前端响应解包：拦截器已返回 payload，`platform.ts` 统一改读顶层字段，服务/Compose/备份卡才显示真实数据。③ 220 实测：docker-compose 2.26.1-4 安装；mosquitto 安装→启动→日志→停止→卸载，unit 回 inactive、`/var/lib/mosquitto` 保留；Compose 非法 YAML 400、创建→up（1/1 running）→down→删除→列表归零；ZeroTier 备份 4,447,636 B、sha256 `50593c07…` 下载一致，恢复后 unit active。④ 截图 `docs/design/audit-2026-12-16/wave0-{services,compose,backup}-{1440,760}.png`。⑤ 后端 clippy、5 条平台单测、前端 build 通过；回滚点 `/root/.ostium/bak-deploy-fd65e9921-20261216-083016`。
 
 历史 2026-12-16 05:40（全应用更新面板）：更新入口统一收口到一套面板，不再只有 mihomo 能开。① 后端 `check_update` 统一返回 `installed/latest/versions/update_available`：mesh 走官方目录抓取并落盘 `apps/{kind}/update-check.json`（6 小时 TTL），代理走 `kernel::info` 并补 stable/preview 版本；新增 `POST /apps/{kind}/update/apply?version=` 与 `POST /apps/{kind}/kernel/version`，mesh 指定版本只在官方目录精确匹配，找不到直接报错，不静默退回最新。② 前端手动点「检查更新」无论有没有新版本都先开面板；Tailscale/ZeroTier 面板增加「指定版本」下拉（官方目录全量历史版本，可输入 tag）与「更新提醒」开关；代理面板同样补这两项。进入应用页自动读缓存检查，有更新时页头按钮变主色并显示「有新版本 x」，关闭提醒后恢复「检查更新」。③ 220 实测：mihomo 当前 `v1.19.34`、最新 `1.19.35`、指定版本面板可开；Tailscale 当前 `1.106.5`、最新 `1.106.6`、页头提醒与面板均出现；ZeroTier 当前 `1.16.2` 已最新，按钮保持「检查更新」但面板照常打开，版本列表返回 25 个历史版本。三张 1440×900 截图 `docs/design/audit-2026-12-16/update-panel-{mihomo,tailscale,zerotier}-1440.png`，线上 `https://aka.doubaocdn.com/s/AncKUtI4C6`、`https://aka.doubaocdn.com/s/GR2ceUySjD`、`https://aka.doubaocdn.com/s/uNkLmNSVqg`。④ 清掉 220 上测试指定错误 tag 留下的 `kernel-job.json` 失败作业并重启服务，面板不再显示无关失败记录。限制：更新提醒开关存浏览器 localStorage，不跨设备同步；代理指定版本预置 stable/preview 两项，其它历史版本需手输 tag。
 
@@ -169,10 +171,10 @@
 | 前置 | Tailscale tailnet 切换 | 已完成 | 状态附 `switch --list`，`POST /tailscale/switch` 与详情页切换器已通；220 同账号 no-op 返回 `Already on account "1b83"`，错误 id 给 400 与登录提示。限制：账号只有一个 tailnet，跨 tailnet 实切未做 |
 | 前置 | 全应用更新面板 | 已完成 | 一套面板覆盖 mihomo / Tailscale / ZeroTier：无更新也开、指定版本可装、更新提醒开关、进入应用页自动检查并在按钮提醒；220 三应用 1440 实机验收 |
 | 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
-| Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 未开始 | 不做成 21 个独立闭集应用，先做一套外壳 |
+| Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 已完成 | `/api/v1/platform/services`：mosquitto / netdata 预设；220 实测 mosquitto 安装→启动→日志→停止→卸载，卸载保留 `/var/lib/mosquitto`，unit 回 inactive |
 | Wave 0 | 端口 owner / 依赖冲突检查 | 已完成 | `GET /system/ports` 读 `ss`，默认 9 个端口 + 自定义列表；应用管理页「端口占用」卡；220 实测 53/80/443 与 41641 归属正确，1440/760 截图无溢出 |
-| Wave 0 | Compose 工作负载最小闭环 | 未开始 | 现 Docker 页只有宿主与容器，缺项目编排 |
-| Wave 0 | 应用数据备份 / 恢复 | 未开始 | 每应用配置目录、证书、DB 是否进包逐个确认 |
+| Wave 0 | Compose 工作负载最小闭环 | 已完成 | `/api/v1/platform/compose`：YAML 校验 400、创建、up、state running 1/1、down、删除、列表归零全通；220 安装 docker-compose 2.26.1-4，`docker compose` 可用 |
+| Wave 0 | 应用数据备份 / 恢复 | 已完成 | `/api/v1/platform/backups`：220 ZeroTier 备份 4,447,636 B、sha256 `50593c07…`，下载 sha 一致；恢复停服换目录后 unit active；回滚目录 `zerotier.pre-restore-1797379552` |
 | Wave 1 | SQM | 未开始 | 做进现有网络页，不单独开应用卡 |
 | Wave 1 | Wake-on-LAN | 未开始 | 做进设备管理，不单独开应用卡 |
 | Wave 1 | iperf3 + WAN 测速客户端 | 未开始 | iperf3 只测两端，需另补 ISP 测速 |

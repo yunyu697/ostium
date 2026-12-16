@@ -19,6 +19,7 @@ import SelfMonitorConfigCard from "@/components/config/SelfMonitorConfigCard.vue
 import { useCapabilityStore } from "@/stores/capability";
 import MetricConfigCard from "@/components/config/MetricConfigCard.vue";
 import BackupConfigCard from "@/components/config/BackupConfigCard.vue";
+import AppDataBackupCard from "@/components/platform/AppDataBackupCard.vue";
 import PasswordConfigCard from "@/components/config/PasswordConfigCard.vue";
 import TwoFactorConfigCard from "@/components/config/TwoFactorConfigCard.vue";
 import WebAccessConfigCard from "@/components/config/WebAccessConfigCard.vue";
@@ -135,6 +136,7 @@ onMounted(reload);
 
         <div v-show="active_group === 'data'" class="cfg-grid">
           <BackupConfigCard class="cfg-7" />
+          <AppDataBackupCard class="cfg-5" />
           <LanHostnameConfigCard class="cfg-5" />
           <TimeConfigCard class="cfg-12" />
         </div>

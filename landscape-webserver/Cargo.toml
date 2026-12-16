@@ -37,6 +37,7 @@ sha1 = { workspace = true }
 sha2 = { workspace = true }
 
 tokio = { workspace = true, features = ["full"] }
+tokio-util = { workspace = true, features = ["io-util"] }
 clap = { workspace = true }
 
 axum = { workspace = true }

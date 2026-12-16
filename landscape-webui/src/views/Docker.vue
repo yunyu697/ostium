@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageFresh from "@/components/layout/PageFresh.vue";
 import DockerImageDrawer from "@/components/docker/image/DockerImageDrawer.vue";
+import ComposeWorkloadsCard from "@/components/platform/ComposeWorkloadsCard.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMessage, useThemeVars } from "naive-ui";
@@ -703,6 +704,8 @@ onBeforeUnmount(() => {
         </n-card>
       </n-flex>
     </n-spin>
+
+    <ComposeWorkloadsCard />
 
     <DockerImageDrawer v-model:show="show_image_drawer" />
   </div>
