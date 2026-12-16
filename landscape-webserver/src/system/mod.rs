@@ -1,4 +1,5 @@
 pub mod auth_config;
+pub mod capture;
 pub mod config;
 pub mod dns_config;
 pub mod frp;

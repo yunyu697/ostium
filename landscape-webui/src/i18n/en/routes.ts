@@ -24,6 +24,7 @@ export default {
   speedtest: "Speed Test",
   wireguard: "WireGuard",
   frp: "frp tunnel",
+  capture: "Packet Capture",
   "net-settings": "Interfaces",
   "apps-manage": "App management",
   "app-mihomo": "mihomo",

@@ -39,6 +39,7 @@ use crate::services::routing::get_route_paths;
 use crate::services::wan::get_route_wan_paths;
 use crate::services::wan_link::get_wan_link_paths;
 use crate::services::wifi::get_wifi_service_paths;
+use crate::system::capture::get_capture_paths;
 use crate::system::config::get_sys_config_paths;
 use crate::system::frp::get_frp_paths;
 use crate::system::speedtest::get_speedtest_paths;
@@ -169,6 +170,7 @@ pub fn build_system_openapi_router() -> OpenApiRouter<LandscapeApp> {
         .merge(get_sqm_paths())
         .merge(get_speedtest_paths())
         .merge(get_frp_paths())
+        .merge(get_capture_paths())
         .merge(get_wol_paths())
         .merge(get_wireguard_paths())
 }

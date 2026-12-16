@@ -67,6 +67,7 @@ export const navigation: NavigationItem[] = [
       { name: "routes.speedtest", iconRole: "metrics" },
       { name: "routes.wireguard", iconRole: "network" },
       { name: "routes.frp", iconRole: "exit" },
+      { name: "routes.capture", iconRole: "monitor" },
       { name: "routes.routes", iconRole: "flow" },
       { name: "routes.ipv6-pd", iconRole: "prefix" },
     ],

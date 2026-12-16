@@ -127,6 +127,8 @@ pub enum LandscapeApiError {
     WireGuardNotFound(String),
     #[error("frp failed: {0}")]
     Frp(String),
+    #[error("capture failed: {0}")]
+    Capture(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -184,6 +186,7 @@ impl LandscapeApiError {
             Self::WireGuardConflict(_) => "wireguard.conflict",
             Self::WireGuardNotFound(_) => "wireguard.not_found",
             Self::Frp(_) => "frp.failed",
+            Self::Capture(_) => "capture.failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -237,6 +240,7 @@ impl LandscapeApiError {
             Self::WireGuardConflict(_) => StatusCode::CONFLICT,
             Self::WireGuardNotFound(_) => StatusCode::NOT_FOUND,
             Self::Frp(_) => StatusCode::BAD_REQUEST,
+            Self::Capture(_) => StatusCode::BAD_REQUEST,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -287,6 +291,7 @@ impl LandscapeApiError {
                 serde_json::json!({})
             }
             Self::Frp(_) => serde_json::json!({}),
+            Self::Capture(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -343,6 +348,7 @@ impl LandscapeApiError {
             | Self::WireGuardConflict(message)
             | Self::WireGuardNotFound(message) => message.clone(),
             Self::Frp(message) => message.clone(),
+            Self::Capture(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }
