@@ -103,8 +103,8 @@ function editDevice(device: WolDevice) {
 }
 
 function normalizeMac(value: string): string {
-  const hex = value.replace(/[^0-9a-fA-F]/g, "").toUpperCase();
-  if (hex.length !== 12) return value.trim().toUpperCase();
+  const hex = value.replace(/[:\-.\s]/g, "").toUpperCase();
+  if (!/^[0-9A-F]{12}$/.test(hex)) return value.trim().toUpperCase();
   return hex.match(/.{2}/g)!.join(":");
 }
 

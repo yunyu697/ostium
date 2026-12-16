@@ -121,8 +121,16 @@ fn valid_iface(name: &str) -> bool {
 }
 
 fn normalize_mac(input: &str) -> Result<String, String> {
-    let hex: String =
-        input.chars().filter(|c| c.is_ascii_hexdigit()).collect::<String>().to_uppercase();
+    let mut hex = String::with_capacity(12);
+    for c in input.chars() {
+        if matches!(c, ':' | '-' | '.' | ' ') {
+            continue;
+        }
+        if !c.is_ascii_hexdigit() {
+            return Err("MAC 只能包含十六进制数字与 : - . 分隔符".into());
+        }
+        hex.push(c.to_ascii_uppercase());
+    }
     if hex.len() != 12 {
         return Err("MAC 必须是 12 位十六进制，例如 AA:BB:CC:DD:EE:FF".into());
     }
@@ -408,6 +416,7 @@ mod tests {
         assert_eq!(normalize_mac("aa-bb-cc-dd-ee-ff").unwrap(), "AA:BB:CC:DD:EE:FF");
         assert_eq!(normalize_mac("AABBCCDDEEFF").unwrap(), "AA:BB:CC:DD:EE:FF");
         assert!(normalize_mac("AA:BB:CC:DD:EE").is_err());
+        assert!(normalize_mac("GG:BB:CC:DD:EE:FF").is_err());
     }
 
     #[test]
