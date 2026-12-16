@@ -16,7 +16,8 @@
 - 新增 `landscape-webserver/src/system/wol.rs`：`wol.json` 设备表，`GET /api/v1/system/wol`、`POST /wol/devices`、`PUT/DELETE /wol/devices/{id}`、`POST /wol/devices/{id}/wake`；MAC 归一、重复 MAC 拒绝、配置原子替换。
 - 唤醒用接口 IPv4 绑定 UDP socket，向该接口 `brd` 广播地址发 6 字节 `0xFF` + MAC 重复 16 次，共 102 字节，默认端口 9。
 - 新增 `/wol` 页（网络组）：主列设备表 + 侧列 360px 新增/编辑表单，760 堆叠；表格百分比列宽，1440 / 760 均无横向溢出。
-- 220 实测：四个广播接口可选；`br-lan` 设备唤醒返回 `192.168.5.255:9`，`tcpdump` 抓到 `UDP length 102`；`last_woken_at` 回填、删除归零。截图 `docs/design/audit-2026-12-16/wol-{1440,760}.png`。
+- 220 实测：四个广播接口可选；`br-lan` 设备唤醒返回 `192.168.5.255:9`，`tcpdump` 抓到 `UDP length 102`；`last_woken_at` 回填、删除归零。页面 E2E 跑通新增 → 编辑 → 删除 → 空状态；非法 MAC 返回 400。截图 `docs/design/audit-2026-12-16/wol-{1440,760}.png`。
+- 终版二进制 65,373,184 B、sha256 `5bd262c3…`；220 `/api/version` `git=04a05cdca`、`web_index_sha256=7ed7e045…`，回滚点 `/root/.ostium/bak-deploy-04a05cdca-20261216-165749`。
 
 ## v26.2.0 — 2026-12-16
 
