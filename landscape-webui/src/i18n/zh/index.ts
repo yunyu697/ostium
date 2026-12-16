@@ -56,6 +56,7 @@ import wiringUi from "./wiring/index";
 import wolUi from "./wol/index";
 import speedtestUi from "./speedtest/index";
 import wireguardUi from "./wireguard/index";
+import frpUi from "./frp/index";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -104,6 +105,7 @@ export default {
   wol: wolUi,
   speedtest: speedtestUi,
   wireguard: wireguardUi,
+  frp: frpUi,
   // "metric" 是跨切面关注的指标展示页。
   // 此处的 DNS 指标用于查询分析展示，而非 DNS 功能配置。
   metric: {

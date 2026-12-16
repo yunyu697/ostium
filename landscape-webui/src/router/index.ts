@@ -6,6 +6,7 @@ import NetSettings from "@/views/NetSettings.vue";
 import WakeOnLan from "@/views/WakeOnLan.vue";
 import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
+import Frp from "@/views/Frp.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
 import FlowDetail from "@/views/FlowDetail.vue";
@@ -71,6 +72,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/wireguard",
     name: "routes.wireguard",
     component: WireGuard,
+  },
+  {
+    path: "/frp",
+    name: "routes.frp",
+    component: Frp,
   },
   {
     path: "/dns/redirect",

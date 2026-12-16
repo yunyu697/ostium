@@ -1,6 +1,7 @@
 pub mod auth_config;
 pub mod config;
 pub mod dns_config;
+pub mod frp;
 pub mod gateway_config;
 pub mod info;
 pub mod lan_hostname_config;

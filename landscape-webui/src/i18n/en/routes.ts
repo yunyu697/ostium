@@ -23,6 +23,7 @@ export default {
   wol: "Wake-on-LAN",
   speedtest: "Speed Test",
   wireguard: "WireGuard",
+  frp: "frp tunnel",
   "net-settings": "Interfaces",
   "apps-manage": "App management",
   "app-mihomo": "mihomo",

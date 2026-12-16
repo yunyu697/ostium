@@ -1,0 +1,1193 @@
+<script lang="ts" setup>
+import PageFresh from "@/components/layout/PageFresh.vue";
+import {
+  get_frp,
+  get_frp_logs,
+  get_frp_panel_hint,
+  get_frp_releases,
+  install_frp,
+  save_frp_config,
+  start_frp,
+  stop_frp,
+  type FrpProxyView,
+  type FrpReleaseInfo,
+  type FrpStatus,
+} from "@/api/systemFrp";
+import { computed, onMounted, reactive, ref } from "vue";
+import {
+  NButton,
+  NInput,
+  NInputNumber,
+  NModal,
+  NSelect,
+  NSwitch,
+  useDialog,
+  useMessage,
+} from "naive-ui";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
+const message = useMessage();
+const dialog = useDialog();
+
+const NOTIFY_KEY = "ostium.frp.update.notify";
+const CHECKED_KEY = "ostium.frp.update.checkedAt";
+const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+
+const emptyStatus = (): FrpStatus => ({
+  supported: true,
+  installed: false,
+  running: false,
+  enabled: false,
+  current_version: "",
+  binary_path: "",
+  config_path: "",
+  unit: "ostium-frpc.service",
+  config: {
+    server_addr: "",
+    server_port: 7000,
+    has_token: false,
+    tls_enable: true,
+    transport: "tcp",
+    login_fail_exit: false,
+    check_updates: true,
+    proxies: [],
+    updated_at: 0,
+  },
+  last_error: "",
+});
+
+const snapshot = ref<FrpStatus>(emptyStatus());
+const loading = ref(true);
+const loadError = ref("");
+const busy = ref("");
+const configForm = reactive({
+  server_addr: "",
+  server_port: 7000,
+  token: "",
+  clear_token: false,
+  tls_enable: true,
+  transport: "tcp",
+  login_fail_exit: false,
+});
+const proxies = ref<FrpProxyView[]>([]);
+const panelHint = ref("");
+
+const notify = ref(localStorage.getItem(NOTIFY_KEY) !== "0");
+const updateOpen = ref(false);
+const updateBusy = ref(false);
+const updateError = ref("");
+const releaseInfo = ref<FrpReleaseInfo | null>(null);
+const targetVersion = ref("");
+
+const proxyOpen = ref(false);
+const proxyIndex = ref(-1);
+const proxyForm = reactive({
+  name: "",
+  type: "tcp",
+  local_ip: "127.0.0.1",
+  local_port: 8080,
+  remote_port: 6000 as number | null,
+  custom_domains: "",
+  subdomain: "",
+});
+
+const logsOpen = ref(false);
+const logsBody = ref("");
+const logsLoading = ref(false);
+
+const transportOptions = computed(() => [
+  { label: "TCP", value: "tcp" },
+  { label: "KCP", value: "kcp" },
+  { label: "QUIC", value: "quic" },
+  { label: "WebSocket", value: "websocket" },
+]);
+
+const proxyTypeOptions = computed(() => [
+  { label: t("frp.type_tcp"), value: "tcp" },
+  { label: t("frp.type_udp"), value: "udp" },
+  { label: t("frp.type_http"), value: "http" },
+  { label: t("frp.type_https"), value: "https" },
+]);
+
+const statusText = computed(() => {
+  if (!snapshot.value.supported) return t("frp.unsupported");
+  if (!snapshot.value.installed) return t("frp.not_installed");
+  return snapshot.value.running ? t("frp.running") : t("frp.stopped");
+});
+
+const currentLabel = computed(
+  () => snapshot.value.current_version || t("frp.version_unknown"),
+);
+
+const hasUpdate = computed(() => {
+  const info = releaseInfo.value;
+  if (!info?.latest || !snapshot.value.current_version) return false;
+  return (
+    versionValue(info.latest) > versionValue(snapshot.value.current_version)
+  );
+});
+
+const checkUpdateText = computed(() =>
+  hasUpdate.value && notify.value && releaseInfo.value?.latest
+    ? t("frp.check_update_new", { v: releaseInfo.value.latest })
+    : t("frp.check_update"),
+);
+
+const canSave = computed(
+  () =>
+    snapshot.value.installed &&
+    configForm.server_addr.trim().length > 0 &&
+    Number(configForm.server_port) >= 1 &&
+    Number(configForm.server_port) <= 65535,
+);
+
+const versionChips = computed(() =>
+  (releaseInfo.value?.versions ?? []).slice(0, 6).map((v) => ({
+    label: `v${v}`,
+    value: v,
+  })),
+);
+
+const proxyIsPortType = computed(
+  () => proxyForm.type === "tcp" || proxyForm.type === "udp",
+);
+
+function versionValue(raw: string): number {
+  const parts = raw.trim().replace(/^v/, "").split(".");
+  const [a = 0, b = 0, c = 0] = parts.map((p) => Number(p) || 0);
+  return a * 1_000_000 + b * 1_000 + c;
+}
+
+function errorText(error: unknown): string {
+  const anyError = error as any;
+  if (anyError?.response?.data?.message) return anyError.response.data.message;
+  if (anyError?.response?.data) return String(anyError.response.data);
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function applySnapshot(next: FrpStatus) {
+  snapshot.value = next;
+  configForm.server_addr = next.config.server_addr || "";
+  configForm.server_port = next.config.server_port || 7000;
+  configForm.token = "";
+  configForm.clear_token = false;
+  configForm.tls_enable = next.config.tls_enable;
+  configForm.transport = next.config.transport || "tcp";
+  configForm.login_fail_exit = next.config.login_fail_exit;
+  proxies.value = next.config.proxies.map((p) => ({ ...p }));
+}
+
+async function refresh() {
+  loading.value = true;
+  loadError.value = "";
+  try {
+    applySnapshot(await get_frp());
+  } catch (error) {
+    loadError.value = errorText(error);
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function run(name: string, action: () => Promise<FrpStatus>) {
+  if (busy.value) return;
+  busy.value = name;
+  try {
+    applySnapshot(await action());
+  } catch (error) {
+    message.error(errorText(error));
+  } finally {
+    busy.value = "";
+  }
+}
+
+function saveUpdateNotify(on: boolean) {
+  notify.value = on;
+  localStorage.setItem(NOTIFY_KEY, on ? "1" : "0");
+  if (on && !hasUpdate.value) void checkReleases(true);
+}
+
+async function checkReleases(silent = false) {
+  if (updateBusy.value) return;
+  updateBusy.value = true;
+  updateError.value = "";
+  try {
+    releaseInfo.value = await get_frp_releases();
+    localStorage.setItem(CHECKED_KEY, String(Date.now()));
+  } catch (error) {
+    if (!silent) updateError.value = errorText(error);
+  } finally {
+    updateBusy.value = false;
+  }
+}
+
+async function autoCheck() {
+  if (!notify.value || !snapshot.value.installed) return;
+  const last = Number(localStorage.getItem(CHECKED_KEY) || 0);
+  if (Date.now() - last < CHECK_INTERVAL) {
+    const cached = sessionStorage.getItem("ostium.frp.release.cache");
+    if (cached) {
+      try {
+        releaseInfo.value = JSON.parse(cached);
+      } catch {
+        /* ignore */
+      }
+    }
+    return;
+  }
+  await checkReleases(true);
+  if (releaseInfo.value) {
+    sessionStorage.setItem(
+      "ostium.frp.release.cache",
+      JSON.stringify(releaseInfo.value),
+    );
+  }
+}
+
+async function openUpdatePanel() {
+  targetVersion.value = "";
+  updateError.value = "";
+  updateOpen.value = true;
+  await checkReleases(false);
+}
+
+async function installVersion(version?: string) {
+  const target = (version ?? targetVersion.value).trim().replace(/^v/, "");
+  if (!target) {
+    message.warning(t("frp.version_required"));
+    return;
+  }
+  updateBusy.value = true;
+  updateError.value = "";
+  busy.value = "install";
+  try {
+    applySnapshot(await install_frp(target));
+    message.success(t("frp.install_ok", { v: target }));
+    updateOpen.value = false;
+    await refresh();
+    await checkReleases(true);
+  } catch (error) {
+    updateError.value = errorText(error);
+  } finally {
+    updateBusy.value = false;
+    busy.value = "";
+  }
+}
+
+async function saveConfig() {
+  if (!canSave.value) {
+    message.warning(t("frp.config_incomplete"));
+    return;
+  }
+  await run("save", () =>
+    save_frp_config({
+      server_addr: configForm.server_addr.trim(),
+      server_port: Number(configForm.server_port),
+      token: configForm.token.trim() || undefined,
+      clear_token: configForm.clear_token,
+      tls_enable: configForm.tls_enable,
+      transport: configForm.transport,
+      login_fail_exit: configForm.login_fail_exit,
+      check_updates: notify.value,
+      proxies: proxies.value.map((p) => ({ ...p })),
+    }),
+  );
+  message.success(t("frp.config_saved"));
+}
+
+async function toggleRunning() {
+  if (snapshot.value.running) {
+    await run("stop", stop_frp);
+    message.success(t("frp.stop_ok"));
+  } else {
+    await run("start", start_frp);
+    message.success(t("frp.start_ok"));
+  }
+}
+
+function openProxy(index = -1) {
+  proxyIndex.value = index;
+  if (index >= 0) {
+    Object.assign(proxyForm, proxies.value[index]);
+  } else {
+    Object.assign(proxyForm, {
+      name: "",
+      type: "tcp",
+      local_ip: "127.0.0.1",
+      local_port: 8080,
+      remote_port: 6000,
+      custom_domains: "",
+      subdomain: "",
+    });
+  }
+  proxyOpen.value = true;
+}
+
+function proxyError(): string {
+  const name = proxyForm.name.trim();
+  if (!name) return t("frp.proxy_name_required");
+  if (
+    proxies.value.some(
+      (p, idx) => idx !== proxyIndex.value && p.name.trim() === name,
+    )
+  ) {
+    return t("frp.proxy_name_duplicate");
+  }
+  if (!proxyForm.local_ip.trim()) return t("frp.proxy_local_required");
+  if (
+    Number(proxyForm.local_port) < 1 ||
+    Number(proxyForm.local_port) > 65535
+  ) {
+    return t("frp.proxy_local_port_invalid");
+  }
+  if (
+    proxyIsPortType.value &&
+    (!proxyForm.remote_port ||
+      proxyForm.remote_port < 1 ||
+      proxyForm.remote_port > 65535)
+  ) {
+    return t("frp.proxy_remote_required");
+  }
+  if (
+    proxyIsPortType.value &&
+    proxies.value.some(
+      (p, idx) =>
+        idx !== proxyIndex.value &&
+        (p.type === "tcp" || p.type === "udp") &&
+        p.remote_port === proxyForm.remote_port,
+    )
+  ) {
+    return t("frp.proxy_remote_duplicate");
+  }
+  if (
+    !proxyIsPortType.value &&
+    !proxyForm.custom_domains.trim() &&
+    !proxyForm.subdomain.trim()
+  ) {
+    return t("frp.proxy_domain_required");
+  }
+  return "";
+}
+
+function saveProxy() {
+  const error = proxyError();
+  if (error) {
+    message.warning(error);
+    return;
+  }
+  const next: FrpProxyView = {
+    name: proxyForm.name.trim(),
+    type: proxyForm.type,
+    local_ip: proxyForm.local_ip.trim(),
+    local_port: Number(proxyForm.local_port),
+    remote_port: proxyIsPortType.value ? Number(proxyForm.remote_port) : null,
+    custom_domains: proxyIsPortType.value
+      ? ""
+      : proxyForm.custom_domains.trim(),
+    subdomain: proxyIsPortType.value ? "" : proxyForm.subdomain.trim(),
+  };
+  if (proxyIndex.value >= 0) {
+    proxies.value.splice(proxyIndex.value, 1, next);
+  } else {
+    proxies.value.push(next);
+  }
+  proxyOpen.value = false;
+}
+
+function removeProxy(index: number) {
+  const proxy = proxies.value[index];
+  dialog.warning({
+    title: t("frp.delete_proxy_title"),
+    content: t("frp.delete_proxy_confirm", { name: proxy.name }),
+    positiveText: t("frp.delete"),
+    negativeText: t("frp.cancel"),
+    onPositiveClick: () => {
+      proxies.value.splice(index, 1);
+    },
+  });
+}
+
+function proxyTarget(proxy: FrpProxyView): string {
+  return `${proxy.local_ip}:${proxy.local_port}`;
+}
+
+function proxyRemote(proxy: FrpProxyView): string {
+  if (proxy.type === "tcp" || proxy.type === "udp")
+    return proxy.remote_port ? String(proxy.remote_port) : "—";
+  if (proxy.custom_domains) return proxy.custom_domains;
+  return proxy.subdomain || "—";
+}
+
+async function openLogs() {
+  logsOpen.value = true;
+  logsLoading.value = true;
+  logsBody.value = "";
+  try {
+    const body = await get_frp_logs(160);
+    logsBody.value = body.lines.trim() || t("frp.logs_empty");
+  } catch (error) {
+    logsBody.value = errorText(error);
+  } finally {
+    logsLoading.value = false;
+  }
+}
+
+async function loadPanelHint() {
+  try {
+    const hint = await get_frp_panel_hint();
+    panelHint.value = hint.exposed ? hint.hint : "";
+  } catch {
+    panelHint.value = "";
+  }
+}
+
+onMounted(async () => {
+  await refresh();
+  if (snapshot.value.installed) {
+    await autoCheck();
+    await loadPanelHint();
+  }
+});
+</script>
+
+<template>
+  <div class="pg-page">
+    <div class="pg-head">
+      <div>
+        <h1 class="pg-title">{{ t("frp.title") }}</h1>
+        <div class="pg-lede">{{ t("frp.lede") }}</div>
+      </div>
+      <PageFresh @refresh="refresh" />
+    </div>
+
+    <div v-if="loadError" class="frp-alert">{{ loadError }}</div>
+    <div v-if="!snapshot.supported" class="frp-alert">
+      {{ t("frp.unsupported") }}
+    </div>
+
+    <div class="frp-grid">
+      <section class="pg-card frp-status">
+        <div class="frp-status-main">
+          <span class="frp-dot" :class="{ on: snapshot.running }"></span>
+          <div>
+            <strong>{{ statusText }}</strong>
+            <div class="frp-sub">
+              <template v-if="snapshot.installed">
+                v{{ currentLabel }} ·
+                {{ t("frp.unit_short", { unit: snapshot.unit }) }}
+                <span v-if="!snapshot.enabled">
+                  · {{ t("frp.not_enabled") }}</span
+                >
+              </template>
+              <template v-else>{{ t("frp.install_hint") }}</template>
+            </div>
+          </div>
+        </div>
+
+        <div class="frp-status-actions">
+          <NButton
+            v-if="!snapshot.installed"
+            type="primary"
+            :loading="busy === 'install'"
+            @click="openUpdatePanel"
+          >
+            {{ t("frp.install") }}
+          </NButton>
+          <template v-else>
+            <NButton
+              :type="snapshot.running ? 'default' : 'primary'"
+              :loading="busy === 'start' || busy === 'stop'"
+              @click="toggleRunning"
+            >
+              {{ snapshot.running ? t("frp.stop") : t("frp.start") }}
+            </NButton>
+            <NButton
+              :type="hasUpdate && notify ? 'primary' : 'default'"
+              :loading="updateBusy"
+              @click="openUpdatePanel"
+            >
+              {{ checkUpdateText }}
+            </NButton>
+            <NButton quaternary @click="openLogs">
+              {{ t("frp.logs") }}
+            </NButton>
+          </template>
+        </div>
+      </section>
+
+      <section class="pg-card frp-server">
+        <div class="frp-card-head">
+          <div>
+            <strong>{{ t("frp.server_title") }}</strong>
+            <span class="frp-sub">{{ t("frp.server_desc") }}</span>
+          </div>
+        </div>
+
+        <div class="frp-form">
+          <div class="frp-form-row">
+            <label class="frp-field">
+              <span>{{ t("frp.field_server_addr") }}</span>
+              <NInput
+                v-model:value="configForm.server_addr"
+                placeholder="frps.example.com"
+                :disabled="!snapshot.installed"
+              />
+            </label>
+            <label class="frp-field">
+              <span>{{ t("frp.field_server_port") }}</span>
+              <NInputNumber
+                v-model:value="configForm.server_port"
+                :min="1"
+                :max="65535"
+                :show-button="false"
+                :disabled="!snapshot.installed"
+              />
+            </label>
+          </div>
+
+          <div class="frp-form-row">
+            <label class="frp-field">
+              <span>{{ t("frp.field_token") }}</span>
+              <NInput
+                v-model:value="configForm.token"
+                type="password"
+                show-password-on="click"
+                :placeholder="
+                  snapshot.config.has_token
+                    ? t('frp.token_saved')
+                    : t('frp.token_ph')
+                "
+                :disabled="!snapshot.installed"
+              />
+            </label>
+            <label class="frp-field">
+              <span>{{ t("frp.field_transport") }}</span>
+              <NSelect
+                v-model:value="configForm.transport"
+                :options="transportOptions"
+                :disabled="!snapshot.installed"
+              />
+            </label>
+          </div>
+
+          <div class="frp-switch-row">
+            <div class="frp-switch-field">
+              <span>{{ t("frp.field_tls") }}</span>
+              <NSwitch
+                v-model:value="configForm.tls_enable"
+                :disabled="!snapshot.installed"
+              />
+            </div>
+            <div class="frp-switch-field">
+              <span>{{ t("frp.field_clear_token") }}</span>
+              <NSwitch
+                v-model:value="configForm.clear_token"
+                :disabled="!snapshot.installed || !snapshot.config.has_token"
+              />
+            </div>
+            <div class="frp-switch-field">
+              <span>{{ t("frp.field_login_fail_exit") }}</span>
+              <NSwitch
+                v-model:value="configForm.login_fail_exit"
+                :disabled="!snapshot.installed"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="frp-card-foot">
+          <span class="frp-foot-hint">{{ t("frp.conf_hint") }}</span>
+          <NButton
+            type="primary"
+            :disabled="!canSave"
+            :loading="busy === 'save'"
+            @click="saveConfig"
+          >
+            {{ t("frp.save") }}
+          </NButton>
+        </div>
+      </section>
+
+      <section class="pg-card frp-proxies">
+        <div class="frp-card-head frp-proxies-head">
+          <div>
+            <strong>{{ t("frp.proxies_title") }}</strong>
+            <span class="frp-sub">
+              {{ t("frp.proxies_desc", { n: proxies.length }) }}
+            </span>
+          </div>
+          <NButton
+            type="primary"
+            size="small"
+            :disabled="!snapshot.installed"
+            @click="openProxy()"
+          >
+            {{ t("frp.add_proxy") }}
+          </NButton>
+        </div>
+
+        <div class="frp-table-wrap">
+          <table class="frp-table">
+            <thead>
+              <tr>
+                <th>{{ t("frp.col_name") }}</th>
+                <th>{{ t("frp.col_type") }}</th>
+                <th>{{ t("frp.col_local") }}</th>
+                <th>{{ t("frp.col_remote") }}</th>
+                <th class="frp-col-actions">{{ t("frp.col_actions") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(proxy, index) in proxies" :key="proxy.name">
+                <td>
+                  <span class="frp-proxy-name">{{ proxy.name }}</span>
+                </td>
+                <td>
+                  <span class="frp-type">{{ proxy.type }}</span>
+                </td>
+                <td class="mono">{{ proxyTarget(proxy) }}</td>
+                <td class="mono frp-remote" :title="proxyRemote(proxy)">
+                  {{ proxyRemote(proxy) }}
+                </td>
+                <td class="frp-col-actions">
+                  <NButton text type="primary" @click="openProxy(index)">
+                    {{ t("frp.edit") }}
+                  </NButton>
+                  <NButton text type="error" @click="removeProxy(index)">
+                    {{ t("frp.delete") }}
+                  </NButton>
+                </td>
+              </tr>
+              <tr v-if="proxies.length === 0">
+                <td colspan="5" class="frp-empty">
+                  {{
+                    snapshot.installed
+                      ? t("frp.proxy_empty")
+                      : t("frp.proxy_empty_uninstalled")
+                  }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="panelHint" class="frp-hint-bar">{{ panelHint }}</div>
+      </section>
+    </div>
+
+    <NModal
+      v-model:show="updateOpen"
+      preset="card"
+      :title="t('frp.update_title')"
+      style="width: 560px"
+    >
+      <div class="frp-panel">
+        <div class="frp-panel-row">
+          <span>{{ t("frp.panel_current") }}</span>
+          <strong>{{
+            snapshot.current_version
+              ? `v${snapshot.current_version}`
+              : t("frp.version_unknown")
+          }}</strong>
+        </div>
+        <div class="frp-panel-row">
+          <span>{{ t("frp.panel_latest") }}</span>
+          <strong>{{
+            releaseInfo?.latest ? `v${releaseInfo.latest}` : "—"
+          }}</strong>
+        </div>
+        <div class="frp-panel-row frp-panel-stack">
+          <span>{{ t("frp.panel_target") }}</span>
+          <NInput
+            v-model:value="targetVersion"
+            :placeholder="releaseInfo?.latest || '0.72.1'"
+          />
+        </div>
+        <div class="frp-version-chips">
+          <NButton
+            v-for="chip in versionChips"
+            :key="chip.value"
+            size="tiny"
+            quaternary
+            @click="targetVersion = chip.value"
+          >
+            {{ chip.label }}
+          </NButton>
+        </div>
+        <div class="frp-panel-row">
+          <span>{{ t("frp.panel_notify") }}</span>
+          <NSwitch :value="notify" @update:value="saveUpdateNotify" />
+        </div>
+        <p class="frp-panel-note">{{ t("frp.panel_note") }}</p>
+        <div v-if="updateError" class="frp-alert">{{ updateError }}</div>
+      </div>
+      <div class="frp-modal-foot">
+        <span class="frp-foot-hint">{{ t("frp.panel_hint") }}</span>
+        <div class="frp-modal-actions">
+          <NButton @click="updateOpen = false">{{ t("frp.cancel") }}</NButton>
+          <NButton
+            v-if="releaseInfo?.latest"
+            :loading="updateBusy"
+            @click="installVersion(releaseInfo.latest)"
+          >
+            {{ t("frp.install_latest", { v: releaseInfo.latest }) }}
+          </NButton>
+          <NButton
+            type="primary"
+            :loading="updateBusy"
+            :disabled="!targetVersion.trim()"
+            @click="installVersion()"
+          >
+            {{ t("frp.install_target") }}
+          </NButton>
+        </div>
+      </div>
+    </NModal>
+
+    <NModal
+      v-model:show="proxyOpen"
+      preset="card"
+      :title="proxyIndex >= 0 ? t('frp.edit_proxy') : t('frp.add_proxy')"
+      style="width: 560px"
+    >
+      <div class="frp-proxy-form">
+        <div class="frp-form-row">
+          <label class="frp-field">
+            <span>{{ t("frp.proxy_name") }}</span>
+            <NInput
+              v-model:value="proxyForm.name"
+              :placeholder="t('frp.proxy_name_ph')"
+              maxlength="64"
+            />
+          </label>
+          <label class="frp-field">
+            <span>{{ t("frp.proxy_type") }}</span>
+            <NSelect
+              v-model:value="proxyForm.type"
+              :options="proxyTypeOptions"
+            />
+          </label>
+        </div>
+        <div class="frp-form-row">
+          <label class="frp-field">
+            <span>{{ t("frp.proxy_local_ip") }}</span>
+            <NInput
+              v-model:value="proxyForm.local_ip"
+              placeholder="127.0.0.1"
+            />
+          </label>
+          <label class="frp-field">
+            <span>{{ t("frp.proxy_local_port") }}</span>
+            <NInputNumber
+              v-model:value="proxyForm.local_port"
+              :min="1"
+              :max="65535"
+              :show-button="false"
+            />
+          </label>
+        </div>
+        <label v-if="proxyIsPortType" class="frp-field frp-field-wide">
+          <span>{{ t("frp.proxy_remote_port") }}</span>
+          <NInputNumber
+            v-model:value="proxyForm.remote_port"
+            :min="1"
+            :max="65535"
+            :show-button="false"
+          />
+        </label>
+        <template v-else>
+          <label class="frp-field frp-field-wide">
+            <span>{{ t("frp.proxy_domains") }}</span>
+            <NInput
+              v-model:value="proxyForm.custom_domains"
+              placeholder="a.example.com, b.example.com"
+            />
+          </label>
+          <label class="frp-field frp-field-wide">
+            <span>{{ t("frp.proxy_subdomain") }}</span>
+            <NInput v-model:value="proxyForm.subdomain" placeholder="demo" />
+          </label>
+        </template>
+      </div>
+      <div class="frp-modal-foot">
+        <span class="frp-foot-hint">
+          {{
+            proxyIsPortType
+              ? t("frp.proxy_port_hint")
+              : t("frp.proxy_http_hint")
+          }}
+        </span>
+        <div class="frp-modal-actions">
+          <NButton @click="proxyOpen = false">{{ t("frp.cancel") }}</NButton>
+          <NButton type="primary" @click="saveProxy">
+            {{ t("frp.save_proxy") }}
+          </NButton>
+        </div>
+      </div>
+    </NModal>
+
+    <NModal
+      v-model:show="logsOpen"
+      preset="card"
+      :title="t('frp.logs_title')"
+      style="width: 760px"
+    >
+      <pre class="frp-logs">{{
+        logsLoading ? t("frp.logs_loading") : logsBody
+      }}</pre>
+      <div class="frp-modal-foot">
+        <span class="frp-foot-hint">{{ t("frp.logs_hint") }}</span>
+        <NButton @click="logsOpen = false">{{ t("frp.close") }}</NButton>
+      </div>
+    </NModal>
+  </div>
+</template>
+
+<style scoped>
+.frp-alert {
+  padding: 10px 14px;
+  border: 1px solid var(--hig-separator);
+  border-radius: 10px;
+  background: var(--hig-field);
+  color: var(--hig-text2);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.frp-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.frp-status,
+.frp-server,
+.frp-proxies {
+  grid-column: span 12;
+}
+
+.frp-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 20px;
+}
+
+.frp-status-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.frp-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--hig-text3);
+}
+
+.frp-dot.on {
+  background: var(--hig-ok);
+}
+
+.frp-status-main strong {
+  color: var(--hig-text1);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.frp-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.frp-sub {
+  display: block;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.frp-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.frp-card-head strong {
+  color: var(--hig-text1);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.frp-proxies-head {
+  align-items: center;
+}
+
+.frp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.frp-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.frp-field {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+}
+
+.frp-field > span {
+  padding-right: 12px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.frp-field-wide {
+  width: 100%;
+}
+
+.frp-switch-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.frp-switch-field {
+  display: grid;
+  grid-template-columns: 160px auto;
+  align-items: center;
+}
+
+.frp-switch-field > span {
+  padding-right: 12px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.frp-card-foot,
+.frp-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.frp-foot-hint {
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.frp-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.frp-table-wrap {
+  overflow-x: auto;
+}
+
+.frp-table {
+  width: 100%;
+  min-width: 660px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.frp-table th {
+  height: 36px;
+  padding: 0 12px;
+  background: var(--hig-field);
+  border-top: 1px solid var(--hig-separator);
+  border-bottom: 1px solid var(--hig-separator);
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.frp-table td {
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hig-separator);
+  color: var(--hig-text2);
+  vertical-align: middle;
+}
+
+.frp-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.frp-table th:nth-child(1) {
+  width: 26%;
+}
+
+.frp-table th:nth-child(2) {
+  width: 12%;
+}
+
+.frp-table th:nth-child(3) {
+  width: 24%;
+}
+
+.frp-table th:nth-child(4) {
+  width: 24%;
+}
+
+.frp-col-actions {
+  width: 14%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.frp-table .mono {
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frp-proxy-name {
+  color: var(--hig-text1);
+}
+
+.frp-type {
+  color: var(--hig-text3);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.frp-empty {
+  padding: 18px 12px !important;
+  color: var(--hig-text3) !important;
+  text-align: center;
+}
+
+.frp-hint-bar {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--hig-field);
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.frp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.frp-panel-row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.frp-panel-row > span {
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.frp-panel-row strong {
+  color: var(--hig-text1);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.frp-panel-stack {
+  grid-template-columns: 160px minmax(0, 1fr);
+}
+
+.frp-version-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 172px;
+}
+
+.frp-panel-note {
+  margin: 0;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.frp-proxy-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.frp-logs {
+  max-height: 420px;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--hig-separator);
+  border-radius: 10px;
+  background: var(--hig-field);
+  color: var(--hig-text2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 19px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+@media (max-width: 1100px) {
+  .frp-form-row,
+  .frp-switch-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .frp-status {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .frp-status-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 900px) {
+  .frp-table {
+    min-width: 620px;
+  }
+
+  .frp-version-chips {
+    padding-left: 0;
+  }
+}
+</style>
