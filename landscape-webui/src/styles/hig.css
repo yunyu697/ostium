@@ -877,9 +877,12 @@ html[data-skin="hig"] .pg-page {
   flex: 1 1 auto;
   box-sizing: border-box;
 }
-/* 页内节奏只由容器的 gap 决定；页面自带的 margin 一律清零，避免“这页有间距、那页没有”。 */
+/* 页内节奏只由容器的 gap 决定；页面自带的 margin 一律清零，避免“这页有间距、那页没有”。
+   同时禁止纵向收缩：.pg-page 是 flex 列，默认 flex-shrink:1 会把卡片压到比内容还矮，
+   .pg-card 的 overflow:hidden 再把内容裁掉（Mosquitto 状态卡实测 132 高内容被压成 36）。 */
 html[data-skin="hig"] .pg-page > * {
   margin-block: 0 !important;
+  flex: 0 0 auto;
 }
 html[data-skin="hig"] .pg-page.pg-wide,
 html[data-skin="hig"] .topology-page {

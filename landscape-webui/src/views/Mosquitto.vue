@@ -410,7 +410,7 @@ onMounted(async () => {
           <NButton quaternary @click="openLogs">{{
             t("mosquitto.logs")
           }}</NButton>
-          <NButton text type="error" @click="confirmUninstall">
+          <NButton quaternary type="error" @click="confirmUninstall">
             {{ t("mosquitto.uninstall") }}
           </NButton>
         </template>
@@ -530,7 +530,6 @@ onMounted(async () => {
         <div class="mq-user-actions">
           <span class="mq-hint">{{ t("mosquitto.user_hint") }}</span>
           <NButton
-            size="small"
             type="primary"
             :disabled="!snapshot.installed || !newUser.trim()"
             :loading="busy === 'user'"

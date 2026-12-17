@@ -7,10 +7,13 @@
 - 新增 `landscape-webserver/src/platform/mosquitto.rs`：`GET /api/v1/platform/mosquitto`、`GET /releases`、`POST /install`、`POST /start|stop`、`POST /uninstall`、`GET /logs`、`POST /config`、`POST /users`、`DELETE /users/{username}`。安装与版本只走 Debian apt，指定版本先与 `apt-cache madison` 列表对账，不在列表内直接报错并列出可用版本。
 - 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，保留发行版主配置；默认 `listener 1883 0.0.0.0`、`allow_anonymous true`、`persistence true`。保存前校验端口 1024–65535、避开面板/DNS/AdGuard 端口、绑定只允许 `0.0.0.0` 或 `127.0.0.1`；关闭匿名前必须已有密码用户，否则拒绝保存。
 - 配置与用户变更先写临时文件再原子替换；运行中保存会 `systemctl restart mosquitto.service`，重启失败自动恢复旧配置并按旧端口重启。安装/升降级启动后 6 秒内验 unit active 与端口可连，失败尝试回滚旧版本。
-- 密码用户走 `mosquitto_passwd`，密码文件 `/etc/mosquitto/passwd`；Ostium 只读用户名、不回传密码、不把明文入库；删除最后一个用户且匿名已关闭时拒绝。
+- 密码用户走 `mosquitto_passwd`，密码文件 `/etc/mosquitto/passwd`；首个用户用 `-c -b` 创建，随后 `chmod 640` + `chown root:mosquitto`。Ostium 只读用户名、不回传密码、不把明文入库；删除最后一个用户且匿名已关闭时拒绝。
+- 托管配置不再重复写 `persistence_location`（Debian 主配置已有，重复会让服务起不来）；`ensure_default_config` 每次按现有配置与用户重新渲染，旧的非规范文件会在安装/启动时被规范化。
 - 前端新增 `/mosquitto` 页（侧栏「应用」组）：状态卡、监听与认证卡、密码用户卡；页头固定「刷新 → 检查更新 → 启动/停止」，更新面板含当前/最新/更新源/指定版本/提醒开关，无更新也能打开；6 小时自动检查并按 `hasUpdate` 把按钮高亮成「有新版本」。
 - 通用服务壳安装/启动 Mosquitto 时也会先写托管默认配置，避免从应用管理页安装后实际监听与页面默认值不一致。
-- 测试：新增 4 条 Mosquitto 单测（apt 版本解析、版本号解析、配置渲染与输入校验）；`cargo check -p landscape-webserver`、`cargo test -p landscape-webserver` 过滤 Mosquitto 4 条通过；`npm run build` 通过。220 安装、端口冲突、匿名开关、用户增删、同版本重装与截图仍待验收。
+- 全站 UI 修复：`.pg-page` 子项改为 `flex: 0 0 auto`，禁止卡片被纵向压缩后由 `overflow:hidden` 裁掉（Mosquitto 状态卡实测 132 高内容曾被压成 36）；页头/状态卡危险按钮改为 32 高 `quaternary`，`text` 危险按钮只留表格行内；密码用户「添加用户」去掉 `size=small`，统一 32 高。
+- 测试：新增 4 条 Mosquitto 单测（apt 版本解析、版本号解析、配置渲染与输入校验）；`cargo check -p landscape-webserver`、`cargo test -p landscape-webserver` 过滤 Mosquitto 4 条通过；`npm run build` 通过。220 全量验收 31/31 通过：安装/启停、默认配置落盘、匿名连接、首建密码文件、关闭匿名后匿名 `CONNACK=5`、密码认证 `CONNACK=0`、拒绝删除最后用户、第二用户增删、53/80 端口与非法绑定拒绝、坏版本 9.9.9 拒绝、同版本重装保持配置用户、卸载保留 `/etc/mosquitto/conf.d/ostium.conf`、`passwd`、`/var/lib/mosquitto/mosquitto.db`、再次安装恢复；更新面板无更新可开、提醒开关持久化、关闭后无自动检查、开启后恢复自动检查，页头假版本提醒实测高亮。
+- 截图：`docs/design/audit-2026-12-17/mosquitto-1440.png`、`mosquitto-760.png`、`mosquitto-390.png`、`mosquitto-390-users.png`、`mosquitto-update-1440.png`、`mosquitto-metrics.json`；1440 页头/状态卡按钮均 32 高，三视口无页面横向溢出，390 用户区滚动到底部完整可见。
 
 ### AdGuard Home 安装、更新与门户（Wave 2）
 

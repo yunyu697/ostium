@@ -345,7 +345,7 @@ onMounted(async () => {
           <NButton quaternary @click="openLogs">{{
             t("adguard.logs")
           }}</NButton>
-          <NButton text type="error" @click="confirmUninstall">
+          <NButton quaternary type="error" @click="confirmUninstall">
             {{ t("adguard.uninstall") }}
           </NButton>
         </template>

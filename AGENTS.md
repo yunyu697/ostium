@@ -86,6 +86,8 @@
 7. 空态、加载态、错误态占位高度一致，切换时不引起页面跳动。
 8. 窄窗口必须单独验收：侧栏折叠、按钮轮廓统一、分隔线对齐、边距不被压缩、文字不截断、开关不变形。
 9. 表格密度只按行内容判定：单行 40、表头 36、真实主副两行 56；禁止 32/33/45/59 等 padding 凑出来的行高。副文本与相邻列重复时删副文本，不得抬成 56。单元格左右内距统一 12；窄窗口只允许表格自身横向滚动。
+10. 页面是纵向滚动内容，卡片不得被 flex 压缩：`.pg-page` 的直接子项必须 `flex: 0 0 auto`，卡片高度随内容增长。禁止用 `overflow: hidden` 把超出内容裁掉；发现内容被裁先查容器是否被迫收缩。
+11. 页头与状态卡的动作按钮统一 32 高点击区；`text` 型危险按钮只用于表格行内操作，不得放页头/状态卡做成 13 高点击区。
 
 ## 8. 窄窗口侧栏
 
@@ -194,7 +196,7 @@
 
 - 产品形态是独立 `/mosquitto` 应用页，不再只靠应用管理页的通用服务表；入口放侧栏「应用」组。
 - 安装与版本只认 Debian apt：安装包 `mosquitto`、unit `mosquitto.service`；版本源展示 apt 源地址，指定版本必须是 `apt-cache madison` 真实存在的版本，不静默退回最新。
-- 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；密码库固定 `/etc/mosquitto/passwd`，只保存 `mosquitto_passwd` 哈希，Ostium 不回显明文、不把明文入库。
+- 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；`persistence_location` 由 Debian 主配置提供，托管片段不得重复写。密码库固定 `/etc/mosquitto/passwd`，首个用户必须用 `mosquitto_passwd -c -b` 建文件，随后 `chmod 640`、`chown root:mosquitto`；只保存 `mosquitto_passwd` 哈希，Ostium 不回显明文、不把明文入库。
 - 监听端口只允许 1024–65535，并避开面板、DNS 与 AdGuard 端口；绑定只允许 `0.0.0.0` 或 `127.0.0.1`。关闭匿名访问前必须至少有一个密码用户；删除最后一个用户时若匿名已关闭必须拒绝。
 - 保存配置先写临时文件再原子替换；服务运行中保存会重启，重启失败必须恢复旧配置并重启旧端口。安装、指定版本更新/降级失败必须尝试回滚原版本。
 - 卸载只 `apt remove`，`/etc/mosquitto`、密码用户与 `/var/lib/mosquitto` 数据全部保留；界面确认文案写明可再次安装恢复。
@@ -229,3 +231,4 @@
 | 2026-12-17 11:58 | Wave 2 DNS 过滤上游 | 过滤钩子落地：`adguard_filter`/`adguard_port` 三处配置贯通，保存前 2 s 探测、运行期 300 ms/ServFail/截断回退，过滤结果不入 Ostium 缓存；前端 DNS 缓存卡加开关与端口 |
 | 2026-12-17 13:50 | Wave 2 AdGuard 安装与门户 | 官方 Release 1.0.2 在 220 安装成功，`checksums.txt` 的 `./` 前缀已兼容；仅监听 `127.0.0.1:3000/5353`、YAML `0600`；门户票据 → AdGuard 登录页 → `/control/status` 200；过滤命中 `0.0.0.0`、停服回退有效；1.0.1↔1.0.2 升降级与坏版本失败保持原版通过；`/adguard` 更新面板无更新可开、可指定版本、带提醒开关 |
 | 2026-12-17 15:10 | Wave 2 Mosquitto | 新增 §11「Mosquitto」：独立 `/mosquitto` 页、Debian apt 版本源、托管 `conf.d/ostium.conf`、密码只存哈希、端口与匿名校验、保存/更新失败回滚、卸载保留配置与数据；页头刷新 → 检查更新 → 启停，更新面板无更新可开、可指定版本、带提醒开关 |
+| 2026-12-17 16:20 | Wave 2 Mosquitto 验收 | 补 §7.10 页面卡片禁止 flex 收缩（全站 `.pg-page` 子项 `flex:0 0 auto`）、§7.11 页头/状态卡按钮 32 高；§11 Mosquitto 补 `persistence_location` 禁止重复与首个用户 `-c` 建密码文件 |
