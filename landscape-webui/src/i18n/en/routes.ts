@@ -25,6 +25,7 @@ export default {
   speedtest: "Speed Test",
   wireguard: "WireGuard",
   frp: "frp tunnel",
+  adguard: "AdGuard Home",
   capture: "Packet Capture",
   "net-settings": "Interfaces",
   "apps-manage": "App management",

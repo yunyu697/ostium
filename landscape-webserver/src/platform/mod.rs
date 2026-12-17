@@ -3,6 +3,7 @@
 //! 这一层不新增 `AppId`。服务应用按 Debian 包 + systemd unit 的约定管理，
 //! Compose 工作负载按项目目录管理，应用备份只覆盖已有四个内置应用的数据目录。
 
+pub mod adguard;
 pub mod backup;
 pub mod compose;
 pub mod portal;
@@ -31,4 +32,5 @@ pub fn get_platform_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(backup::restore_backup))
         .routes(routes!(backup::download_backup))
         .merge(portal::get_portal_api_paths())
+        .merge(adguard::get_adguard_paths())
 }

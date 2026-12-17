@@ -88,6 +88,7 @@ export const navigation: NavigationItem[] = [
     children: [
       // 上游与拦截同理：侧栏一个「DNS 与拦截」，页内切上游 / 重定向。
       { name: "routes.dns-upstream", iconRole: "dns" },
+      { name: "routes.adguard", iconRole: "firewall" },
     ],
   },
   {

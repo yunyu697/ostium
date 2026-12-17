@@ -1,0 +1,743 @@
+//! AdGuard Home：官方 Release 安装、指定版本更新/降级、回滚与启停。
+//!
+//! 硬约束（AGENTS §11）：只监听 `127.0.0.1:5353`（DNS）与 `127.0.0.1:3000`
+//! （Web），不碰 53；只认官方 `checksums.txt`；数据目录保留在卸载之后。
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use axum::Json;
+use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
+use once_cell::sync::Lazy;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tokio::sync::Mutex;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use crate::LandscapeApp;
+use crate::api::LandscapeApiResp;
+use crate::apps::runtime::run_timeout;
+use crate::error::{LandscapeApiError, LandscapeApiResult};
+
+const REPO: &str = "AdguardTeam/AdGuardHome";
+const UNIT_NAME: &str = "adguardhome.service";
+const UNIT_PATH: &str = "/etc/systemd/system/adguardhome.service";
+const BIN_DIR: &str = "/opt/AdGuardHome";
+const DATA_DIR: &str = "/var/lib/adguardhome";
+const DNS_PORT: u16 = 5353;
+const WEB_PORT: u16 = 3000;
+const DEFAULT_UPSTREAM: &str = "223.5.5.5";
+static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
+
+fn bin_path() -> PathBuf {
+    Path::new(BIN_DIR).join("AdGuardHome")
+}
+fn config_path() -> PathBuf {
+    Path::new(DATA_DIR).join("AdGuardHome.yaml")
+}
+fn manifest_path() -> PathBuf {
+    Path::new(DATA_DIR).join("ostium-manifest.json")
+}
+fn next_bin() -> PathBuf {
+    Path::new(BIN_DIR).join(".AdGuardHome.next")
+}
+fn backup_bin() -> PathBuf {
+    Path::new(BIN_DIR).join(".AdGuardHome.prev")
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct Manifest {
+    version: String,
+    tag: String,
+    sha256: String,
+    source: String,
+    upstream: String,
+    installed_at: u64,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AdguardStatus {
+    pub supported: bool,
+    pub installed: bool,
+    pub running: bool,
+    pub enabled: bool,
+    pub current_version: String,
+    pub binary_path: String,
+    pub config_path: String,
+    pub unit: String,
+    pub dns_port: u16,
+    pub web_port: u16,
+    pub upstream: String,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AdguardReleases {
+    pub current: String,
+    pub latest: String,
+    pub versions: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AdguardInstallResult {
+    #[serde(flatten)]
+    pub status: AdguardStatus,
+    pub version: String,
+    pub admin_password: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
+pub struct AdguardInstallInput {
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub upstream: String,
+}
+
+fn valid_upstream(raw: &str) -> bool {
+    let value = raw.trim();
+    !value.is_empty()
+        && value.len() <= 255
+        && !value.contains("127.0.0.1")
+        && !value.contains("localhost")
+        && !value.ends_with(":53")
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | ':' | '/' | '-' | '_'))
+}
+
+fn normalize_version(raw: &str) -> Result<String, String> {
+    let value = raw.trim().trim_start_matches('v');
+    if value.is_empty()
+        || !value.starts_with(|c: char| c.is_ascii_digit())
+        || !value.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | 'b'))
+    {
+        return Err("AdGuard Home 版本必须形如 0.107.71".into());
+    }
+    Ok(value.to_string())
+}
+
+async fn unit_state() -> (bool, bool) {
+    let running = run_timeout("systemctl", &["is-active", UNIT_NAME], 10)
+        .await
+        .map(|(_, out, _)| out.trim() == "active")
+        .unwrap_or(false);
+    let enabled = run_timeout("systemctl", &["is-enabled", UNIT_NAME], 10)
+        .await
+        .map(|(_, out, _)| matches!(out.trim(), "enabled" | "enabled-runtime"))
+        .unwrap_or(false);
+    (running, enabled)
+}
+
+async fn current_version() -> String {
+    if !bin_path().is_file() {
+        return String::new();
+    }
+    let path = bin_path().to_string_lossy().into_owned();
+    let Ok((code, out, _)) = run_timeout(&path, &["--version"], 10).await else {
+        return String::new();
+    };
+    if code != 0 {
+        return String::new();
+    }
+    extract_version(&out).unwrap_or_default()
+}
+
+fn extract_version(text: &str) -> Option<String> {
+    text.split_whitespace()
+        .map(|t| t.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-'))
+        .map(|t| t.trim_start_matches('v'))
+        .find(|t| {
+            t.starts_with(|c: char| c.is_ascii_digit())
+                && t.contains('.')
+                && t.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | 'b'))
+        })
+        .map(str::to_string)
+}
+
+async fn port_open(port: u16) -> bool {
+    tokio::time::timeout(
+        std::time::Duration::from_millis(700),
+        tokio::net::TcpStream::connect(("127.0.0.1", port)),
+    )
+    .await
+    .map(|r| r.is_ok())
+    .unwrap_or(false)
+}
+
+fn read_manifest() -> Manifest {
+    fs::read_to_string(manifest_path())
+        .ok()
+        .and_then(|body| serde_json::from_str(&body).ok())
+        .unwrap_or_default()
+}
+
+fn write_manifest(m: &Manifest) -> Result<(), String> {
+    let body = serde_json::to_string_pretty(m).map_err(|e| format!("序列化清单失败：{e}"))?;
+    fs::write(manifest_path(), body).map_err(|e| format!("写入清单失败：{e}"))
+}
+
+async fn status_snapshot() -> AdguardStatus {
+    let installed = bin_path().is_file();
+    let (running, enabled) = if installed { unit_state().await } else { (false, false) };
+    let version = if installed { current_version().await } else { String::new() };
+    let manifest = read_manifest();
+    let upstream =
+        if manifest.upstream.is_empty() { DEFAULT_UPSTREAM.to_string() } else { manifest.upstream };
+    AdguardStatus {
+        supported: cfg!(target_os = "linux"),
+        installed,
+        running,
+        enabled,
+        current_version: version,
+        binary_path: bin_path().to_string_lossy().into_owned(),
+        config_path: config_path().to_string_lossy().into_owned(),
+        unit: UNIT_NAME.to_string(),
+        dns_port: DNS_PORT,
+        web_port: WEB_PORT,
+        upstream,
+    }
+}
+
+async fn github_releases() -> Result<Vec<String>, String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=40");
+    let (code, out, err) = run_timeout(
+        "curl",
+        &[
+            "-fsSL",
+            "-m",
+            "30",
+            "-H",
+            "Accept: application/vnd.github+json",
+            "-H",
+            "User-Agent: ostium-adguard",
+            &url,
+        ],
+        40,
+    )
+    .await
+    .map_err(|e| format!("请求 GitHub Releases 失败：{e}"))?;
+    if code != 0 {
+        let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+        return Err(format!("请求 GitHub Releases 失败：{detail}"));
+    }
+    let releases: Vec<Value> =
+        serde_json::from_str(&out).map_err(|e| format!("解析 GitHub Releases 失败：{e}"))?;
+    let mut versions: Vec<String> = Vec::new();
+    for release in releases {
+        if release.get("draft").and_then(Value::as_bool).unwrap_or(false) {
+            continue;
+        }
+        let Some(tag) = release.get("tag_name").and_then(Value::as_str) else {
+            continue;
+        };
+        if let Ok(v) = normalize_version(tag)
+            && !versions.contains(&v)
+        {
+            versions.push(v);
+        }
+    }
+    if versions.is_empty() {
+        return Err("GitHub 没有返回可用的 AdGuard Home 版本".into());
+    }
+    Ok(versions)
+}
+
+async fn arch_name() -> Result<&'static str, String> {
+    let (_, out, _) =
+        run_timeout("uname", &["-m"], 5).await.map_err(|e| format!("读取 CPU 架构失败：{e}"))?;
+    Ok(match out.trim() {
+        "x86_64" | "amd64" => "amd64",
+        "aarch64" | "arm64" => "arm64",
+        "armv7l" | "armv7" => "armv7",
+        "armv6l" | "armv6" => "armv6",
+        "i386" | "i686" | "x86" => "386",
+        other => return Err(format!("当前 CPU 架构 {other} 没有官方 AdGuard Home 包")),
+    })
+}
+
+fn url_candidates(url: &str) -> Vec<String> {
+    vec![
+        format!("https://gh-proxy.com/{url}"),
+        format!("https://ghfast.top/{url}"),
+        url.to_string(),
+    ]
+}
+
+async fn fetch_text(url: &str, limit_secs: u64) -> Result<String, String> {
+    let mut last = String::from("没有可用下载通道");
+    for candidate in url_candidates(url) {
+        let (code, out, err) = run_timeout(
+            "curl",
+            &["-fsSL", "-m", &limit_secs.to_string(), &candidate],
+            limit_secs + 10,
+        )
+        .await
+        .map_err(|e| format!("请求 {candidate} 失败：{e}"))?;
+        if code == 0 && !out.trim().is_empty() {
+            return Ok(out);
+        }
+        let detail =
+            if err.trim().is_empty() { out.trim().to_string() } else { err.trim().to_string() };
+        last = format!("{candidate}：{detail}");
+    }
+    Err(last)
+}
+
+async fn download_to(url: &str, dest: &Path) -> Result<(), String> {
+    let mut last = String::from("没有可用下载通道");
+    for candidate in url_candidates(url) {
+        let (code, out, err) = run_timeout(
+            "curl",
+            &[
+                "-fsSL",
+                "--retry",
+                "2",
+                "--connect-timeout",
+                "10",
+                "-m",
+                "280",
+                "-o",
+                &dest.to_string_lossy(),
+                &candidate,
+            ],
+            300,
+        )
+        .await
+        .map_err(|e| format!("下载 {candidate} 失败：{e}"))?;
+        if code == 0 && dest.metadata().map(|m| m.len() > 0).unwrap_or(false) {
+            return Ok(());
+        }
+        let detail =
+            if err.trim().is_empty() { out.trim().to_string() } else { err.trim().to_string() };
+        last = format!("{candidate}：{detail}");
+    }
+    Err(last)
+}
+
+fn checksum_for(list: &str, asset: &str) -> Option<String> {
+    list.lines().find_map(|line| {
+        let mut parts = line.split_whitespace();
+        let sha = parts.next()?;
+        let name = parts.next()?.trim_start_matches('*');
+        let name = name.trim_start_matches("./");
+        (name == asset && sha.len() == 64).then(|| sha.to_ascii_lowercase())
+    })
+}
+
+async fn download_release(version: &str) -> Result<(String, String), String> {
+    let arch = arch_name().await?;
+    let asset = format!("AdGuardHome_linux_{arch}.tar.gz");
+    let dir = Path::new(DATA_DIR).join("download").join(format!("v{version}-{}", now_secs()));
+    fs::create_dir_all(&dir).map_err(|e| format!("创建下载目录失败：{e}"))?;
+    let tar_path = dir.join(&asset);
+    let base = format!("https://github.com/{REPO}/releases/download/v{version}");
+    let url = format!("{base}/{asset}");
+    download_to(&url, &tar_path).await.map_err(|e| format!("下载 {asset} 失败：{e}"))?;
+
+    let checksum_url = format!("{base}/checksums.txt");
+    let checksums =
+        fetch_text(&checksum_url, 30).await.map_err(|e| format!("下载 checksums.txt 失败：{e}"))?;
+    let expected =
+        checksum_for(&checksums, &asset).ok_or_else(|| format!("checksums.txt 里没有 {asset}"))?;
+    let (code, actual, err) = run_timeout("sha256sum", &[&tar_path.to_string_lossy()], 30)
+        .await
+        .map_err(|e| format!("计算 SHA256 失败：{e}"))?;
+    if code != 0 {
+        return Err(format!("计算 SHA256 失败：{}", err.trim()));
+    }
+    let actual = actual.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+    if actual != expected {
+        return Err(format!("SHA256 不匹配：期望 {expected}，实际 {actual}"));
+    }
+
+    let (code, out, err) = run_timeout(
+        "tar",
+        &["-xzf", &tar_path.to_string_lossy(), "-C", &dir.to_string_lossy()],
+        120,
+    )
+    .await
+    .map_err(|e| format!("解压 {asset} 失败：{e}"))?;
+    if code != 0 {
+        let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+        return Err(format!("解压 {asset} 失败：{detail}"));
+    }
+    let extracted = dir.join("AdGuardHome").join("AdGuardHome");
+    if !extracted.is_file() {
+        return Err("解压后没有找到 AdGuardHome 可执行文件".into());
+    }
+    fs::create_dir_all(BIN_DIR).map_err(|e| format!("创建 {BIN_DIR} 失败：{e}"))?;
+    fs::copy(&extracted, next_bin()).map_err(|e| format!("安装二进制失败：{e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(next_bin(), fs::Permissions::from_mode(0o755))
+            .map_err(|e| format!("设置可执行权限失败：{e}"))?;
+    }
+    let verify = next_bin().to_string_lossy().into_owned();
+    let (code, out, err) = run_timeout(&verify, &["--version"], 15)
+        .await
+        .map_err(|e| format!("校验新二进制失败：{e}"))?;
+    if code != 0 || extract_version(&out).is_none() {
+        let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+        return Err(format!("新二进制无法运行：{detail}"));
+    }
+    let _ = fs::remove_dir_all(&dir);
+    Ok((actual, format!("github/{asset}")))
+}
+
+fn write_secret(path: &Path, body: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("创建目录失败：{e}"))?;
+    }
+    fs::write(path, body).map_err(|e| format!("写入 {} 失败：{e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+fn initial_config(password_hash: &str, upstream: &str) -> String {
+    format!(
+        "http:\n  address: 127.0.0.1:{WEB_PORT}\nusers:\n  - name: admin\n    password: \"{password_hash}\"\ndns:\n  bind_hosts:\n    - 127.0.0.1\n  port: {DNS_PORT}\n  upstream_dns:\n    - \"{upstream}\"\n  cache_size: 0\nfiltering:\n  protection_enabled: true\n  filtering_enabled: true\nschema_version: 27\n"
+    )
+}
+
+fn unit_body() -> String {
+    format!(
+        "[Unit]\nDescription=AdGuard Home\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nExecStart={BIN_DIR}/AdGuardHome --no-check-update -c {}\nWorkingDirectory={DATA_DIR}\nRestart=always\nRestartSec=5\nLimitNOFILE=1048576\n\n[Install]\nWantedBy=multi-user.target\n",
+        config_path().display()
+    )
+}
+
+async fn write_unit() -> Result<(), String> {
+    write_secret(Path::new(UNIT_PATH), &unit_body())?;
+    let (code, out, err) = run_timeout("systemctl", &["daemon-reload"], 30)
+        .await
+        .map_err(|e| format!("systemctl daemon-reload 失败：{e}"))?;
+    if code != 0 {
+        let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+        return Err(format!("systemctl daemon-reload 失败：{detail}"));
+    }
+    Ok(())
+}
+
+async fn logs_tail(lines: &str) -> String {
+    run_timeout("journalctl", &["-u", UNIT_NAME, "-n", lines, "--no-pager", "-o", "cat"], 20)
+        .await
+        .map(|(_, out, _)| out.trim().to_string())
+        .unwrap_or_default()
+}
+
+async fn verify_running() -> Result<(), String> {
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    if !unit_state().await.0 {
+        return Err(format!("{UNIT_NAME} 未进入 active。最近日志：{}", logs_tail("20").await));
+    }
+    for _ in 0..20 {
+        if port_open(WEB_PORT).await && port_open(DNS_PORT).await {
+            return Ok(());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    Err(format!(
+        "AdGuard Home 没有同时监听 {WEB_PORT}/{DNS_PORT}。最近日志：{}",
+        logs_tail("20").await
+    ))
+}
+
+fn random_password() -> String {
+    use rand::RngExt as _;
+    rand::rng().sample_iter(rand::distr::Alphanumeric).take(16).map(char::from).collect()
+}
+
+async fn apply_version(version: &str, upstream: &str) -> Result<AdguardInstallResult, String> {
+    let first_install = !bin_path().is_file();
+    if first_install && (port_open(WEB_PORT).await || port_open(DNS_PORT).await) {
+        return Err(format!("端口 {WEB_PORT}/{DNS_PORT} 已被占用，不能安装 AdGuard Home"));
+    }
+
+    let (sha256, source) = download_release(version).await?;
+
+    let mut password = None;
+    if first_install || !config_path().is_file() {
+        if !valid_upstream(upstream) {
+            let _ = fs::remove_file(next_bin());
+            return Err(format!("无效的 AdGuard 上游 DNS：{upstream}"));
+        }
+        let plain = random_password();
+        let hash = bcrypt::hash(&plain, 10).map_err(|e| format!("生成管理员密码失败：{e}"))?;
+        write_secret(&config_path(), &initial_config(&hash, upstream.trim()))?;
+        password = Some(plain);
+    }
+
+    if first_install {
+        write_unit().await?;
+    }
+
+    let was_running = unit_state().await.0;
+    if was_running {
+        let (code, out, err) = run_timeout("systemctl", &["stop", UNIT_NAME], 60)
+            .await
+            .map_err(|e| format!("停止 {UNIT_NAME} 失败：{e}"))?;
+        if code != 0 {
+            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+            return Err(format!("停止 {UNIT_NAME} 失败：{detail}"));
+        }
+    }
+
+    let had_old = bin_path().is_file();
+    if had_old {
+        fs::copy(bin_path(), backup_bin()).map_err(|e| format!("备份旧二进制失败：{e}"))?;
+    }
+    if let Err(e) = fs::rename(next_bin(), bin_path()) {
+        let _ = fs::remove_file(next_bin());
+        return Err(format!("替换 AdGuard 二进制失败：{e}"));
+    }
+
+    let start_result = async {
+        let args = if first_install {
+            vec!["enable", "--now", UNIT_NAME]
+        } else {
+            vec!["start", UNIT_NAME]
+        };
+        let (code, out, err) = run_timeout("systemctl", &args, 60)
+            .await
+            .map_err(|e| format!("启动 {UNIT_NAME} 失败：{e}"))?;
+        if code != 0 {
+            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+            return Err(format!("启动 {UNIT_NAME} 失败：{detail}"));
+        }
+        verify_running().await
+    }
+    .await;
+
+    if let Err(error) = start_result {
+        let _ = run_timeout("systemctl", &["stop", UNIT_NAME], 30).await;
+        if had_old {
+            let _ = fs::copy(backup_bin(), bin_path());
+            let _ = run_timeout("systemctl", &["start", UNIT_NAME], 60).await;
+        } else {
+            let _ = fs::remove_file(bin_path());
+        }
+        return Err(format!("{error}（已回滚）"));
+    }
+    let _ = fs::remove_file(backup_bin());
+    write_manifest(&Manifest {
+        version: version.to_string(),
+        tag: format!("v{version}"),
+        sha256,
+        source,
+        upstream: upstream.trim().to_string(),
+        installed_at: now_secs(),
+    })?;
+
+    Ok(AdguardInstallResult {
+        status: status_snapshot().await,
+        version: version.to_string(),
+        admin_password: password,
+    })
+}
+
+#[utoipa::path(
+    get,
+    path = "/adguard",
+    tag = "Platform",
+    operation_id = "get_adguard",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardStatus>)))
+)]
+pub async fn get_adguard() -> LandscapeApiResult<AdguardStatus> {
+    let _guard = LOCK.lock().await;
+    LandscapeApiResp::success(status_snapshot().await)
+}
+
+#[utoipa::path(
+    get,
+    path = "/adguard/releases",
+    tag = "Platform",
+    operation_id = "adguard_releases",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardReleases>)))
+)]
+pub async fn adguard_releases() -> LandscapeApiResult<AdguardReleases> {
+    let versions = github_releases().await.map_err(LandscapeApiError::Adguard)?;
+    let latest =
+        versions.iter().find(|v| !v.contains('-')).cloned().unwrap_or_else(|| versions[0].clone());
+    LandscapeApiResp::success(AdguardReleases {
+        current: current_version().await,
+        latest,
+        versions,
+    })
+}
+
+#[utoipa::path(
+    post,
+    path = "/adguard/install",
+    tag = "Platform",
+    operation_id = "install_adguard",
+    request_body = AdguardInstallInput,
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardInstallResult>)))
+)]
+pub async fn install_adguard(
+    Json(req): Json<AdguardInstallInput>,
+) -> LandscapeApiResult<AdguardInstallResult> {
+    let _guard = LOCK.lock().await;
+    if !cfg!(target_os = "linux") {
+        return Err(LandscapeApiError::Adguard("AdGuard Home 只在 Linux 上安装".into()));
+    }
+    let version = if req.version.trim().is_empty() {
+        let versions = github_releases().await.map_err(LandscapeApiError::Adguard)?;
+        versions.iter().find(|v| !v.contains('-')).cloned().unwrap_or_else(|| versions[0].clone())
+    } else {
+        normalize_version(&req.version).map_err(LandscapeApiError::Adguard)?
+    };
+    let upstream = if req.upstream.trim().is_empty() {
+        let manifest = read_manifest();
+        if manifest.upstream.is_empty() { DEFAULT_UPSTREAM.to_string() } else { manifest.upstream }
+    } else {
+        req.upstream.trim().to_string()
+    };
+    if !valid_upstream(&upstream) {
+        return Err(LandscapeApiError::Adguard(format!("无效的 AdGuard 上游 DNS：{upstream}")));
+    }
+    let result = apply_version(&version, &upstream).await.map_err(LandscapeApiError::Adguard)?;
+    LandscapeApiResp::success(result)
+}
+
+#[utoipa::path(
+    post,
+    path = "/adguard/start",
+    tag = "Platform",
+    operation_id = "start_adguard",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardStatus>)))
+)]
+pub async fn start_adguard() -> LandscapeApiResult<AdguardStatus> {
+    let _guard = LOCK.lock().await;
+    if !bin_path().is_file() {
+        return Err(LandscapeApiError::Adguard("AdGuard Home 尚未安装".into()));
+    }
+    let (code, out, err) = run_timeout("systemctl", &["start", UNIT_NAME], 60)
+        .await
+        .map_err(|e| LandscapeApiError::Adguard(format!("启动 {UNIT_NAME} 失败：{e}")))?;
+    if code != 0 {
+        let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+        return Err(LandscapeApiError::Adguard(format!("启动 {UNIT_NAME} 失败：{detail}")));
+    }
+    verify_running().await.map_err(LandscapeApiError::Adguard)?;
+    LandscapeApiResp::success(status_snapshot().await)
+}
+
+#[utoipa::path(
+    post,
+    path = "/adguard/stop",
+    tag = "Platform",
+    operation_id = "stop_adguard",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardStatus>)))
+)]
+pub async fn stop_adguard() -> LandscapeApiResult<AdguardStatus> {
+    let _guard = LOCK.lock().await;
+    let (code, _, stderr) = run_timeout("systemctl", &["stop", UNIT_NAME], 60)
+        .await
+        .map_err(|e| LandscapeApiError::Adguard(format!("停止 {UNIT_NAME} 失败：{e}")))?;
+    if code != 0 {
+        return Err(LandscapeApiError::Adguard(format!(
+            "停止 {UNIT_NAME} 失败：{}",
+            stderr.trim()
+        )));
+    }
+    LandscapeApiResp::success(status_snapshot().await)
+}
+
+#[utoipa::path(
+    post,
+    path = "/adguard/uninstall",
+    tag = "Platform",
+    operation_id = "uninstall_adguard",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardStatus>)))
+)]
+pub async fn uninstall_adguard() -> LandscapeApiResult<AdguardStatus> {
+    let _guard = LOCK.lock().await;
+    let _ = run_timeout("systemctl", &["stop", UNIT_NAME], 60).await;
+    let _ = run_timeout("systemctl", &["disable", UNIT_NAME], 60).await;
+    let _ = fs::remove_file(UNIT_PATH);
+    let _ = fs::remove_file(bin_path());
+    let _ = run_timeout("systemctl", &["daemon-reload"], 30).await;
+    LandscapeApiResp::success(status_snapshot().await)
+}
+
+#[utoipa::path(
+    get,
+    path = "/adguard/logs",
+    tag = "Platform",
+    operation_id = "adguard_logs",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<Value>)))
+)]
+pub async fn adguard_logs() -> LandscapeApiResult<Value> {
+    LandscapeApiResp::success(json!({ "logs": logs_tail("120").await }))
+}
+
+pub fn get_adguard_paths() -> OpenApiRouter<LandscapeApp> {
+    OpenApiRouter::new()
+        .routes(routes!(get_adguard))
+        .routes(routes!(adguard_releases))
+        .routes(routes!(install_adguard))
+        .routes(routes!(start_adguard))
+        .routes(routes!(stop_adguard))
+        .routes(routes!(uninstall_adguard))
+        .routes(routes!(adguard_logs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_versions() {
+        assert_eq!(normalize_version("v0.107.71").unwrap(), "0.107.71");
+        assert_eq!(normalize_version("0.108.0-b.68").unwrap(), "0.108.0-b.68");
+        assert!(normalize_version("latest").is_err());
+        assert!(normalize_version("0.107.71;rm").is_err());
+    }
+
+    #[test]
+    fn extracts_version_from_banner() {
+        assert_eq!(extract_version("AdGuard Home, version v0.107.71"), Some("0.107.71".into()));
+        assert_eq!(extract_version("0.107.71"), Some("0.107.71".into()));
+        assert_eq!(extract_version("no version"), None);
+    }
+
+    #[test]
+    fn finds_checksum_for_asset() {
+        let a = "a".repeat(64);
+        let b = "b".repeat(64);
+        let list = format!(
+            "{a}  ./AdGuardHome_linux_amd64.tar.gz\n{b}  *./AdGuardHome_linux_arm64.tar.gz"
+        );
+        assert_eq!(
+            checksum_for(&list, "AdGuardHome_linux_amd64.tar.gz").as_deref(),
+            Some(a.as_str())
+        );
+        assert_eq!(
+            checksum_for(&list, "AdGuardHome_linux_arm64.tar.gz").as_deref(),
+            Some(b.as_str())
+        );
+        assert!(checksum_for(&list, "AdGuardHome_linux_armv6.tar.gz").is_none());
+    }
+
+    #[test]
+    fn validates_upstream() {
+        assert!(valid_upstream("223.5.5.5"));
+        assert!(valid_upstream("https://dns.example/dns-query"));
+        assert!(!valid_upstream("127.0.0.1:53"));
+        assert!(!valid_upstream("bad; rm -rf"));
+    }
+}

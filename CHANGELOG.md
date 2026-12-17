@@ -2,6 +2,18 @@
 
 ## Unreleased — 2026-12-17
 
+### AdGuard Home 安装、更新与门户（Wave 2）
+
+- 新增 `landscape-webserver/src/platform/adguard.rs`：`GET /api/v1/platform/adguard`、`GET /releases`、`POST /install`、`POST /start|stop`、`POST /uninstall`、`GET /logs`。安装只认官方 GitHub Release，下载通道按 `gh-proxy.com` → `ghfast.top` → 直连回退，`checksums.txt` 校验后才解压；新二进制先跑 `--version` 再替换。
+- 兼容官方清单的 `./` 前缀：`checksums_for` 先剥 `*` 再剥 `./`，否则 `AdGuardHome_linux_amd64.tar.gz` 永远匹配不到；补进单测样例。
+- 首次安装生成最小 YAML：Web `127.0.0.1:3000`、DNS `127.0.0.1:5353`、`cache_size: 0`、上游取请求或 manifest；`admin` 密码 16 位随机 + bcrypt，明文只在安装响应返回一次。unit 为 `adguardhome.service`，`ExecStart` 带 `--no-check-update` 与固定配置路径。
+- 更新/降级：先备份旧二进制为 `.AdGuardHome.prev`，替换后 `systemctl enable --now`；800 ms 验 active、5 秒内验 3000 与 5353 同时监听，失败自动回滚旧版并重启。manifest 落 `/var/lib/adguardhome/ostium-manifest.json`。
+- 前端新增 `/adguard` 页（解析 · DNS 与拦截 之后）：运行状态、版本、unit、端口与上游；打开走门户票据，另有启停、检查更新、日志、卸载。更新面板在无更新时也能打开，列出当前/最新、版本 chips、指定版本输入、更新提醒开关；6 小时自动检查并按 `hasUpdate` 把「检查更新」按钮高亮成「新版本 vX」。
+- 修 `openapi` 路径前缀：handler 上写 `/platform/adguard...` 会被统一前缀拼成 `/api/v1/platform/platform/adguard`，改为 `/adguard...` 后 220 返回 200。
+- 下载进度不再进错误体：`curl` 由 `-fL` 改 `-fsSL`，坏版本只返回一行 curl 错误，不再把进度条写进 API message。
+- 220 验收：安装 1.0.2 成功，`ss` 仅 `127.0.0.1:3000/5353`、YAML `0600`；门户票据 303 换 Cookie → AdGuard 登录页 200 → 登录 `/control/status` 200；过滤开启后 `doubleclick.net` 返回 `0.0.0.0`，停服后 `iana.org` 仍解析；1.0.1 降级再升 1.0.2 正常；9.9.9 报错且服务保持 1.0.2。截图 `docs/design/audit-2026-12-17/adguard-{1440,760,390}.png` 与 `adguard-update-1440.png`。
+- 限制：管理员密码丢失后只能改 YAML 重启；WebSocket/SSE 未代理；过滤上游只支持 IPv4 回环 UDP。
+
 ### AdGuard Home DNS 过滤上游（Wave 2）
 
 - 配置层新增 `adguard_filter`（默认关闭）与 `adguard_port`（默认 5353）：`CacheRuntimeConfig`、`LandscapeDnsCacheConfig`、`DnsFileConfig` 三处贯通，旧配置文件不带字段时保持关闭；保存时校验端口 ≥1024 且不等于 53。

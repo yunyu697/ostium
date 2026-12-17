@@ -7,6 +7,7 @@ import WakeOnLan from "@/views/WakeOnLan.vue";
 import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
 import Frp from "@/views/Frp.vue";
+import Adguard from "@/views/Adguard.vue";
 import Capture from "@/views/Capture.vue";
 import Portal from "@/views/Portal.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
@@ -79,6 +80,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/frp",
     name: "routes.frp",
     component: Frp,
+  },
+  {
+    path: "/adguard",
+    name: "routes.adguard",
+    component: Adguard,
   },
   {
     path: "/capture",

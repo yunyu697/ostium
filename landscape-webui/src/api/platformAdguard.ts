@@ -1,0 +1,77 @@
+import axios from "axios";
+import { applyInterceptors } from "@/api";
+
+const api = applyInterceptors(
+  axios.create({ baseURL: "/api/v1/platform/adguard", timeout: 30000 }),
+);
+
+export interface AdguardStatus {
+  supported: boolean;
+  installed: boolean;
+  running: boolean;
+  enabled: boolean;
+  current_version: string;
+  binary_path: string;
+  config_path: string;
+  unit: string;
+  dns_port: number;
+  web_port: number;
+  upstream: string;
+}
+
+export interface AdguardReleases {
+  current: string;
+  latest: string;
+  versions: string[];
+}
+
+export interface AdguardInstallResult extends AdguardStatus {
+  version: string;
+  admin_password: string | null;
+}
+
+export interface AdguardLogs {
+  logs: string;
+}
+
+export async function get_adguard(): Promise<AdguardStatus> {
+  const body: any = await api.get("");
+  return body?.data ?? body;
+}
+
+export async function get_adguard_releases(): Promise<AdguardReleases> {
+  const body: any = await api.get("/releases");
+  return body?.data ?? body;
+}
+
+export async function install_adguard(
+  version = "",
+  upstream = "",
+): Promise<AdguardInstallResult> {
+  const body: any = await api.post(
+    "/install",
+    { version, upstream },
+    { timeout: 360000 },
+  );
+  return body?.data ?? body;
+}
+
+export async function start_adguard(): Promise<AdguardStatus> {
+  const body: any = await api.post("/start", null, { timeout: 60000 });
+  return body?.data ?? body;
+}
+
+export async function stop_adguard(): Promise<AdguardStatus> {
+  const body: any = await api.post("/stop", null, { timeout: 60000 });
+  return body?.data ?? body;
+}
+
+export async function uninstall_adguard(): Promise<AdguardStatus> {
+  const body: any = await api.post("/uninstall", null, { timeout: 60000 });
+  return body?.data ?? body;
+}
+
+export async function get_adguard_logs(): Promise<AdguardLogs> {
+  const body: any = await api.get("/logs");
+  return body?.data ?? body;
+}

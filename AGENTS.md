@@ -217,3 +217,4 @@
 | 2026-12-17 08:10 | Wave 2 统一应用门户 | 新增 §11「应用门户」：`/portal` + `/portal/<id>/`、`portal.json` 注册表、60 s 票据换 8 h scoped Cookie、反代只走 loopback 且禁止跟跳 3xx、表格/表单控件口径 |
 | 2026-12-17 09:20 | Wave 2 AdGuard Home | 新增 §11「AdGuard Home」：不替代内置 DNS、53 独占、固定 5353/3000、过滤上游与 300 ms 回退、官方二进制安装与指定版本更新 |
 | 2026-12-17 11:58 | Wave 2 DNS 过滤上游 | 过滤钩子落地：`adguard_filter`/`adguard_port` 三处配置贯通，保存前 2 s 探测、运行期 300 ms/ServFail/截断回退，过滤结果不入 Ostium 缓存；前端 DNS 缓存卡加开关与端口 |
+| 2026-12-17 13:50 | Wave 2 AdGuard 安装与门户 | 官方 Release 1.0.2 在 220 安装成功，`checksums.txt` 的 `./` 前缀已兼容；仅监听 `127.0.0.1:3000/5353`、YAML `0600`；门户票据 → AdGuard 登录页 → `/control/status` 200；过滤命中 `0.0.0.0`、停服回退有效；1.0.1↔1.0.2 升降级与坏版本失败保持原版通过；`/adguard` 更新面板无更新可开、可指定版本、带提醒开关 |
