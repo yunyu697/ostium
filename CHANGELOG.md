@@ -2,6 +2,15 @@
 
 ## Unreleased — 2026-12-17
 
+### AdGuard Home 能力对比与接入决定（Wave 2）
+
+- 新增 `docs/design/adguard-home-decision.md`：逐项对比内置 DNS 与 AdGuard Home，明确 scope 选出口、Flow mark、按 scope 清缓存与 IPv6 策略只有内置 DNS 有；AdGuard 的过滤、逐条查询日志、DoH/DoT、按客户端策略是它的独有能力。
+- 否决「AdGuard 接管 53」与「独立 5353 但 LAN 不用」两种形态；采用**过滤上游**：内置 DNS 保留 53 与 scope 逻辑，查询送 AdGuard `127.0.0.1:5353`，AdGuard 上游必须是 Ostium 的外部上游，300 ms 超时或 SERVFAIL 立即回退。
+- 硬约束写入 `AGENTS.md` §11：固定回环端口、缓存默认关闭、scope 切换清 AdGuard 缓存、官方 Release 安装与指定版本回滚、门户只代理 3000。
+- `PROGRESS.md` Wave 2 的 AdGuard 行改为「进行中」，下一步实现 DNS 上游钩子、安装/更新/回滚与 220 验收。
+
+## Unreleased — 2026-12-17
+
 ### 统一应用门户（Wave 2）
 
 - 新增 `landscape-webserver/src/platform/portal.rs`：`portal.json` 应用登记表（`id/name/summary/port/mode/base_path/health_path/enabled`），`GET /api/v1/platform/portal`、`POST /apps`、`PUT/DELETE /apps/{id}`、`POST /ticket/{id}`；默认登记 AdGuard Home 3000、netdata 19999、Home Assistant 8123（直连、停用）。

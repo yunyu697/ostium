@@ -180,6 +180,16 @@
 - 放行 LAN 时用 `PostUp/PostDown` 做 IPv4 转发与 `MASQUERADE`，NAT 只针对隧道网段与所选 LAN 接口（`-o <lan_iface>`）；客户端配置里的 `DNS` 取 LAN 接口自身地址，不填网段地址。
 - 页面固定三块：状态卡（安装/启停/公钥与入口）、服务端配置卡（12 栏全宽、两列表单）、对端表（表头 36 / 行 40）。不拆成左右半卡造成空场。
 
+### AdGuard Home
+
+- 不替代内置 DNS。53 永远归 Ostium；AdGuard 固定 `127.0.0.1:5353`（DNS）与 `127.0.0.1:3000`（Web），不得监听 `0.0.0.0`，不得占用 53/80/443。
+- 只做可选「过滤上游」：内置 DNS 按 scope 决定出口与 mark，查询再送 5353；AdGuard 上游必须是 Ostium 的外部上游，禁止指向 `127.0.0.1:53` 或 `<LAN IP>:53`。
+- 过滤开关默认关闭；开启前必须探测 5353 可解析，失败不允许保存。单次查询超过 300 ms 或 SERVFAIL 必须立即回退直连上游。
+- AdGuard 缓存默认关闭；若开启，scope 切换与失效切换时必须调用 `POST /control/cache/clear`，失败只记日志、不阻断切换。
+- 安装只认官方 GitHub Release 的 `AdGuardHome_linux_<arch>.tar.gz` 并校验 `checksums.txt`；落 `/opt/AdGuardHome`，配置与数据落 `/var/lib/adguardhome`，unit `adguardhome.service`。
+- 更新/降级走指定版本：下载 → 校验 → 备份 → 原子替换 → 重启 → `--version` 校验，失败回滚；不得在页面上只留「升级到最新」。
+- 门户只代理 Web 3000；未安装或未运行「打开」置灰并说明原因。查询日志只留 AdGuard 本地，不同步进 Ostium。
+
 ### 应用门户（Wave 2 统一入口）
 
 - 门户页固定 `/portal`，反代固定 `/portal/<id>/`；不得占用 SPA 的 `/apps`、`/apps/{kind}`，根路径 `/portal/<id>` 只做 307 到带斜杠路径。
@@ -205,3 +215,4 @@
 | 2026-12-16 20:40 | WireGuard | 新增 §11「WireGuard」：单 `wg0` hub、私钥不外露、CIDR/端口/地址校验、`wg-quick` 重启与失败回滚、LAN NAT 与 DNS 取接口地址、三块全宽页面 |
 | 2026-12-16 22:10 | WireGuard 收口 | 220 前端热替换到 `a97d1d4d…`，`/wireguard` 上线；真握手 3s、`ping 10.66.0.1` 3/3；页面新增/导出/删除对端 E2E 通过；限制：`wg-quick@wg0` 未启用，整机重启不会自动拉起 |
 | 2026-12-17 08:10 | Wave 2 统一应用门户 | 新增 §11「应用门户」：`/portal` + `/portal/<id>/`、`portal.json` 注册表、60 s 票据换 8 h scoped Cookie、反代只走 loopback 且禁止跟跳 3xx、表格/表单控件口径 |
+| 2026-12-17 09:20 | Wave 2 AdGuard Home | 新增 §11「AdGuard Home」：不替代内置 DNS、53 独占、固定 5353/3000、过滤上游与 300 ms 回退、官方二进制安装与指定版本更新 |
