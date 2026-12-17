@@ -27,7 +27,8 @@ export default {
   not_enabled: "未开机自启",
   version_unknown: "未知",
   policy_title: "防护策略",
-  policy_desc: "三条 jail 独立启停；写入 jail.d/ostium.conf，不覆盖发行版配置。",
+  policy_desc:
+    "三条 jail 独立启停；写入 jail.d/ostium.conf，不覆盖发行版配置。",
   jail_sshd: "SSH",
   jail_ostium: "面板与门户",
   jail_mosquitto: "Mosquitto",

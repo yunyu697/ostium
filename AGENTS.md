@@ -210,8 +210,9 @@
 - 安装与版本只认 Debian apt：包 `fail2ban`、unit `fail2ban.service`；指定版本必须是 `apt-cache madison` 真实存在的版本，安装/降级失败回滚原版本。
 - 托管配置固定 `/etc/fail2ban/jail.d/ostium.conf` 与 `/etc/fail2ban/filter.d/ostium-auth.conf`、`mosquitto-auth.conf`，不覆盖发行版 `jail.conf`；卸载只 `apt remove`，配置与 `/var/lib/fail2ban` 保留。
 - 固定三条 jail：`sshd`（22）、`ostium-auth`（80/443，含 Ostium 面板登录与门户上游登录失败）、`mosquitto-auth`（1883）；每条可独立启停，默认开启，任意一条配置错误不得让整服务起不来。
-- Ostium 登录失败与门户上游登录失败（`POST` 路径含 `login` 的 401/403）写 `/var/log/ostium/auth.log`，单行 `YYYY-MM-DD HH:MM:SS ostium_auth_failed ip=<ip> service=<svc> user=<name> reason=<reason>`；用户名与原因过滤换行，不回传密码。
-- `ignoreip` 默认包含 loopback 与 RFC1918，避免管理员从局域网被锁在门外；禁止把 `0.0.0.0/0` 加入忽略表。
+- Ostium 登录失败与门户上游登录失败（`POST` 路径含 `login` 的 401/403）写 `/var/log/ostium/auth.log`，单行 `YYYY-MM-DD HH:MM:SS ostium_auth_failed ip=<ip> service=<svc> user=<name> reason=<reason>`；用户名与原因过滤换行，不回传密码。服务启动、保存配置前必须创建该文件（目录 `0700`、文件 `0600`），否则 fail2ban 会因 `logpath` 不存在拒绝启动。
+- `sshd` 与 `mosquitto-auth` 使用 `backend = systemd`：`sshd` 的 `journalmatch` 覆盖 `ssh.service`、`sshd.service`、`sshd@.service`；Mosquitto 固定 `_SYSTEMD_UNIT=mosquitto.service`，不依赖 `/var/log/mosquitto` 的文件权限。
+- `ignoreip` 默认包含 loopback 与 RFC1918，避免管理员从局域网被锁在门外；禁止把 `0.0.0.0/0` 加入忽略表。Tailscale CGNAT `100.64.0.0/10` 未默认忽略，从 tailnet 连续失败会按规则封禁，需在忽略地址中手动加入。
 - 封禁动作优先 `nftables-multiport`，动作文件不存在时回退 `iptables-multiport`；`bantime`/`findtime`/`maxretry` 统一按秒存储与渲染，范围 `60–2592000` / `60–86400` / `2–20`。
 - 页面固定四块：状态卡（安装/启停/日志/卸载）、防护策略卡（三条 jail 开关与全局参数）、封禁表（按 jail 列当前/累计/封禁 IP，可单条解封）、更新面板；封禁表表头 36 / 行 40，IP 等宽。
 - 更新面板同 §3：无更新也能打开、可指定版本、带更新提醒开关；门户打开更新面板不阻塞其它操作。
@@ -246,3 +247,4 @@
 | 2026-12-17 15:10 | Wave 2 Mosquitto | 新增 §11「Mosquitto」：独立 `/mosquitto` 页、Debian apt 版本源、托管 `conf.d/ostium.conf`、密码只存哈希、端口与匿名校验、保存/更新失败回滚、卸载保留配置与数据；页头刷新 → 检查更新 → 启停，更新面板无更新可开、可指定版本、带提醒开关 |
 | 2026-12-17 16:20 | Wave 2 Mosquitto 验收 | 补 §7.10 页面卡片禁止 flex 收缩（全站 `.pg-page` 子项 `flex:0 0 auto`）、§7.11 页头/状态卡按钮 32 高；§11 Mosquitto 补 `persistence_location` 禁止重复与首个用户 `-c` 建密码文件 |
 | 2026-12-17 16:35 | Wave 2 登录防护 | 新增 §11「登录防护（fail2ban）」：独立 `/guard` 页、三条固定 jail、Ostium/门户登录失败审计日志、忽略私网、nftables 动作回退、封禁表与更新面板口径 |
+| 2026-12-17 17:55 | Wave 2 登录防护验收 | 审计日志在启动/保存前自动建 `0600` 文件；`sshd`/Mosquitto 改 systemd journal，`sshd` 覆盖三个 unit、Mosquitto 固定 `mosquitto.service`；补 Tailscale CGNAT 不在默认忽略表的说明；220 验收 55/55、更新行为 12/12 |

@@ -46,9 +46,11 @@ export default {
     "Space-separated IPs or CIDRs; 0.0.0.0/0 and ::/0 are rejected so protection cannot be excluded wholesale.",
   save: "Save policy",
   save_ok: "Protection policy saved",
-  config_hint: "Saving reloads fail2ban; on failure the old config is restored and reloaded.",
+  config_hint:
+    "Saving reloads fail2ban; on failure the old config is restored and reloaded.",
   bans_title: "Current bans",
-  bans_desc: "{n} IPs currently banned; unban removes the current ban only, not the cumulative count.",
+  bans_desc:
+    "{n} IPs currently banned; unban removes the current ban only, not the cumulative count.",
   col_jail: "Jail",
   col_port: "Port",
   col_state: "State",
@@ -62,8 +64,7 @@ export default {
   no_bans: "No bans",
   unban: "Unban",
   unban_ok: "{ip} unbanned from {jail}",
-  config_invalid:
-    "Check ban time, window, failure count and ignored addresses",
+  config_invalid: "Check ban time, window, failure count and ignored addresses",
   bans_short: "{n} IPs currently banned",
   check_updates: "Check for updates",
   has_update: "Update {v} available",
@@ -79,7 +80,8 @@ export default {
   panel_notify: "Update reminders",
   panel_note:
     "Versions come from Debian apt and must exist in the source; clear the field to install the latest.",
-  panel_hint: "Updating or downgrading restarts the service; failures roll back to the previous version.",
+  panel_hint:
+    "Updating or downgrading restarts the service; failures roll back to the previous version.",
   install_latest: "Install latest {v}",
   install_target: "Install specific version",
   version_required: "Enter a version to install",

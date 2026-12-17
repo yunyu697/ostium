@@ -40,7 +40,13 @@ const defaultConfig = (): GuardConfig => ({
   bantime: 3600,
   findtime: 600,
   maxretry: 5,
-  ignoreip: ["127.0.0.1/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
+  ignoreip: [
+    "127.0.0.1/8",
+    "::1",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+  ],
   sshd: true,
   ostium: true,
   mosquitto: true,
@@ -138,11 +144,17 @@ const configValid = computed(
     form.findtime <= 86400 &&
     form.maxretry >= 2 &&
     form.maxretry <= 20 &&
-    splitIgnore().every((item) => !/^(0\.0\.0\.0\/0|::\/0|0\.0\.0\.0|::)$/.test(item)),
+    splitIgnore().every(
+      (item) => !/^(0\.0\.0\.0\/0|::\/0|0\.0\.0\.0|::)$/.test(item),
+    ),
 );
 
 const canSave = computed(
-  () => snapshot.value.installed && !busy.value && configDirty.value && configValid.value,
+  () =>
+    snapshot.value.installed &&
+    !busy.value &&
+    configDirty.value &&
+    configValid.value,
 );
 
 function errorText(error: unknown): string {
@@ -234,7 +246,8 @@ async function checkReleases(silent = false, announce = false) {
         message.info(
           t("guard.update_result", {
             v: releaseInfo.value.latest,
-            current: snapshot.value.current_version || t("guard.version_unknown"),
+            current:
+              snapshot.value.current_version || t("guard.version_unknown"),
           }),
         );
       } else if (releaseInfo.value.latest) {
@@ -287,7 +300,9 @@ async function installVersion(version?: string) {
     const result = await install_fail2ban(target);
     applySnapshot(result);
     updateOpen.value = false;
-    message.success(t("guard.install_ok", { v: result.current_version || target }));
+    message.success(
+      t("guard.install_ok", { v: result.current_version || target }),
+    );
     await refresh();
     await checkReleases(true, false);
   } catch (error) {
@@ -436,9 +451,7 @@ onMounted(async () => {
           {{ t("guard.install") }}
         </NButton>
         <template v-else>
-          <NButton quaternary @click="openLogs">{{
-            t("guard.logs")
-          }}</NButton>
+          <NButton quaternary @click="openLogs">{{ t("guard.logs") }}</NButton>
           <NButton quaternary type="error" @click="confirmUninstall">
             {{ t("guard.uninstall") }}
           </NButton>
@@ -461,7 +474,10 @@ onMounted(async () => {
               <strong>{{ t("guard.jail_sshd") }}</strong>
               <span class="gd-sub">{{ t("guard.jail_sshd_hint") }}</span>
             </div>
-            <NSwitch v-model:value="form.sshd" :disabled="!snapshot.installed" />
+            <NSwitch
+              v-model:value="form.sshd"
+              :disabled="!snapshot.installed"
+            />
           </div>
           <div class="gd-jail-row">
             <div>
@@ -616,7 +632,11 @@ onMounted(async () => {
               </tr>
               <tr v-if="snapshot.jails.length === 0">
                 <td colspan="6" class="gd-empty">
-                  {{ snapshot.installed ? t("guard.no_bans") : t("guard.install_hint") }}
+                  {{
+                    snapshot.installed
+                      ? t("guard.no_bans")
+                      : t("guard.install_hint")
+                  }}
                 </td>
               </tr>
             </tbody>
@@ -669,7 +689,9 @@ onMounted(async () => {
           <NSwitch :value="notify" @update:value="saveUpdateNotify" />
         </div>
         <p class="gd-hint">{{ t("guard.panel_note") }}</p>
-        <div v-if="installing" class="gd-alert">{{ t("guard.install_wait") }}</div>
+        <div v-if="installing" class="gd-alert">
+          {{ t("guard.install_wait") }}
+        </div>
         <div v-if="updateError" class="gd-alert">{{ updateError }}</div>
       </div>
       <div class="gd-modal-foot">

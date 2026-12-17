@@ -2,6 +2,17 @@
 
 ## Unreleased — 2026-12-17
 
+### 登录防护（fail2ban，Wave 2）
+
+- 新增 `landscape-webserver/src/platform/fail2ban.rs`：`GET /api/v1/platform/fail2ban`、`GET /releases`、`POST /install`、`POST /start|stop|uninstall`、`GET /logs`、`POST /config`、`POST /unban`。安装与版本只走 Debian apt，指定版本必须是 `apt-cache madison` 真实存在的版本；安装/升降级失败回滚原版本。
+- 托管配置写 `/etc/fail2ban/jail.d/ostium.conf`，过滤器 `ostium-auth.conf`、`mosquitto-auth.conf`；三条 jail `sshd`（22）、`ostium-auth`（80/443）、`mosquitto-auth`（1883）。`sshd` 走 systemd journal，`journalmatch` 覆盖 `ssh.service`、`sshd.service`、`sshd@.service`；Mosquitto 同样走 `_SYSTEMD_UNIT=mosquitto.service`，避免依赖日志文件权限。
+- Ostium 登录失败与门户上游登录失败写 `/var/log/ostium/auth.log`；启动/保存前自动创建目录与 `0600` 文件，否则 fail2ban 会因 `logpath` 不存在直接拒绝启动。审计行固定 `YYYY-MM-DD HH:MM:SS ostium_auth_failed ip=<ip> service=<svc> user=<name> reason=<reason>`，不写密码。
+- 封禁动作优先 `nftables-multiport`，动作文件缺失时回退 `iptables-multiport`；`bantime/findtime/maxretry` 范围 `60–2592000 / 60–86400 / 2–20`；`ignoreip` 默认 loopback + RFC1918，拒绝把 `0.0.0.0/0`、`::/0` 加入忽略表。
+- 前端新增 `/guard` 页（侧栏「应用」组）：状态卡、防护策略卡、当前封禁表与逐条解封、更新面板、服务日志与审计日志；页头固定「检查更新 → 启停」，更新面板按 mihomo 模板：无更新可开、指定版本、更新提醒开关、6 小时自动检查，有更新时按钮高亮为「有新版本 x」。
+- 220 全量验收 55/55：坏版本拒绝、apt 安装 1.1.0-8、三 jail active、单位 enabled、版本回读、托管配置与过滤器落盘、5 次错误登录写审计、门户票据/上游 403 审计、手工 ban/unban、配置 120/3 保存回读并恢复 3600/5、两个 `fail2ban-regex` 过滤器、stop/start、卸载保留配置与数据、重装恢复；更新行为 12/12：自动检查、假版本提醒、关闭提醒恢复常态、无更新开面板、6 小时缓存抑制重复请求。
+- 截图：`docs/design/audit-2026-12-17/guard-1440.png`、`guard-760.png`、`guard-390.png`、`guard-update-1440.png`、`guard-update-alert-1440.png`、`guard-metrics.json`、`guard-update-behavior.json`；三视口无横向溢出，按钮 32 高。
+- 限制：220 的 fail2ban 自动封禁未用真实公网源 IP 触发（默认忽略 RFC1918），以 `fail2ban-regex` 与手工 ban/unban 验证规则；`sshd` journal 捕获未用真实错误密码压测，避免把管理入口锁死。
+
 ### Mosquitto 应用页与更新通道（Wave 2）
 
 - 新增 `landscape-webserver/src/platform/mosquitto.rs`：`GET /api/v1/platform/mosquitto`、`GET /releases`、`POST /install`、`POST /start|stop`、`POST /uninstall`、`GET /logs`、`POST /config`、`POST /users`、`DELETE /users/{username}`。安装与版本只走 Debian apt，指定版本先与 `apt-cache madison` 列表对账，不在列表内直接报错并列出可用版本。

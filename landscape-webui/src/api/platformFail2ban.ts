@@ -106,10 +106,6 @@ export async function unban_fail2ban_ip(
   jail: string,
   ip: string,
 ): Promise<GuardStatus> {
-  const body: any = await api.post(
-    "/unban",
-    { jail, ip },
-    { timeout: 30000 },
-  );
+  const body: any = await api.post("/unban", { jail, ip }, { timeout: 30000 });
   return body?.data ?? body;
 }

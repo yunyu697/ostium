@@ -39,7 +39,6 @@ const FILTER_DIR: &str = "/etc/fail2ban/filter.d";
 const OSTIUM_FILTER_PATH: &str = "/etc/fail2ban/filter.d/ostium-auth.conf";
 const MOSQ_FILTER_PATH: &str = "/etc/fail2ban/filter.d/mosquitto-auth.conf";
 const AUDIT_PATH: &str = "/var/log/ostium/auth.log";
-const MOSQ_LOG_PATH: &str = "/var/log/mosquitto/mosquitto.log";
 
 const JAIL_SSHD: &str = "sshd";
 const JAIL_OSTIUM: &str = "ostium-auth";
@@ -247,7 +246,7 @@ fn render_config(config: &GuardConfig) -> String {
         if action == "nftables-multiport" { "nftables-allports" } else { "iptables-allports" },
     ));
     out.push_str(&format!(
-        "[{JAIL_SSHD}]\nenabled = {}\nbackend = systemd\nport = 22\n\n",
+        "[{JAIL_SSHD}]\nenabled = {}\nbackend = systemd\njournalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _SYSTEMD_UNIT=sshd@.service\nport = 22\n\n",
         config.sshd
     ));
     out.push_str(&format!(
@@ -255,7 +254,7 @@ fn render_config(config: &GuardConfig) -> String {
         config.ostium
     ));
     out.push_str(&format!(
-        "[{JAIL_MOSQ}]\nenabled = {}\nbackend = polling\nlogpath = {MOSQ_LOG_PATH}\nfilter = mosquitto-auth\nport = 1883\n",
+        "[{JAIL_MOSQ}]\nenabled = {}\nbackend = systemd\njournalmatch = _SYSTEMD_UNIT=mosquitto.service\nfilter = mosquitto-auth\nport = 1883\n",
         config.mosquitto
     ));
     out
@@ -270,9 +269,28 @@ fn render_mosquitto_filter() -> &'static str {
     "[Definition]\nmaxlines = 8\nfailregex = ^.*New connection from <HOST>:\\d+ on port \\d+.*\\n(?:.*\\n){0,7}.*disconnected, not authorised\\.$\nignoreregex =\n"
 }
 
+fn ensure_audit_log() -> Result<(), String> {
+    let path = Path::new(AUDIT_PATH);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("创建 {} 失败：{e}", dir.display()))?;
+    }
+    fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(|e| format!("创建审计日志失败：{e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
 fn write_managed_files(config: &GuardConfig) -> Result<(), String> {
     fs::create_dir_all(CONFIG_DIR).map_err(|e| format!("创建 {CONFIG_DIR} 失败：{e}"))?;
     fs::create_dir_all(FILTER_DIR).map_err(|e| format!("创建 {FILTER_DIR} 失败：{e}"))?;
+    ensure_audit_log()?;
     write_atomic(Path::new(CONFIG_PATH), &render_config(config))?;
     write_atomic(Path::new(OSTIUM_FILTER_PATH), render_ostium_filter())?;
     write_atomic(Path::new(MOSQ_FILTER_PATH), render_mosquitto_filter())?;
