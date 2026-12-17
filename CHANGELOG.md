@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — 2026-12-17
+
+### 统一应用门户（Wave 2）
+
+- 新增 `landscape-webserver/src/platform/portal.rs`：`portal.json` 应用登记表（`id/name/summary/port/mode/base_path/health_path/enabled`），`GET /api/v1/platform/portal`、`POST /apps`、`PUT/DELETE /apps/{id}`、`POST /ticket/{id}`；默认登记 AdGuard Home 3000、netdata 19999、Home Assistant 8123（直连、停用）。
+- 鉴权：一次性票据 60 秒 → 303 换 8 小时会话，Cookie `ostium_portal_<id>` 带 `Path=/portal/<id>/`、`HttpOnly`、`Secure`、`SameSite=Lax`；无票据、坏票据、复用票据、跨应用 Cookie 全部 401。
+- 反代：`/portal/{id}` 307 到 `/portal/{id}/`，其余路径进 `http://127.0.0.1:<port>`；转发原始 Host 与 `X-Forwarded-For/Proto/Prefix`、过滤门户 Cookie、拒绝 `..` 与反斜杠、32 MiB 请求体、60 秒上游超时；改写 `Location` 与 `Set-Cookie` 的 Path。
+- **修掉反代默认跟随上游 302 的 bug**：`reqwest` 默认 `Policy::follow`，把上游登录跳转在服务端吃掉并从 302 变成 401；改为 `portal_client()` 固定 `Policy::none`，3xx 原样交给浏览器。补 `portal_client_does_not_follow_upstream_redirects` 与 `rewrite_location_adds_the_portal_prefix`，门户单测 9 → 11。
+- 前端新增 `/portal` 页（侧栏「应用 · 应用门户」）：登记/编辑表单 + 已登记应用表；代理模式先开空白窗口再取票据，直连模式按当前 hostname + 端口直开；表单宽屏 160 标签右对齐、≤640 标签上移；表格表头 36 / 单行 40、首末列贴正文、宽屏无横向溢出。新增 `api/portal.ts`、zh/en 文案与路由。
+- 220 实测：票据换 Cookie 303、`/login` 302 且 `Location=/portal/adguard/home`、上游 `Set-Cookie Path=/portal/adguard/`、`/home` 200、POST/HEAD 200、票据复用 401、跨应用 401；CRUD 建/改/删通过，配置落盘 `/root/.ostium/platform/portal.json`，端口冲突返回 400。截图 `docs/design/audit-2026-12-16/portal-{1440,760,390}.png`。
+- 二进制 66,578,176 B、sha256 `b59d3854ca637e5c…`；220 `/api/version` `git=54885414a`；静态页 `index-BllbbSNI.css` / `index-DR1_3ZMv.js`，热替换后 `started_at=1797464803` 未变；回滚点 `/root/.ostium/bak-deploy-54885414a-20261217-080559`。限制：只做 HTTP，WebSocket/SSE 升级未实现；`health_path` 未参与健康判定；AdGuard Home 仅登记未安装。
+
 ## Unreleased — 2026-12-16
 
 ### SQM（Wave 1）

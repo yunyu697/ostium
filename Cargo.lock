@@ -3218,6 +3218,7 @@ dependencies = [
  "pem 4.0.0",
  "rand 0.10.3",
  "rcgen",
+ "reqwest",
  "ring",
  "rustls",
  "rustls-pki-types",

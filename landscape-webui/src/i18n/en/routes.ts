@@ -19,6 +19,7 @@ export default {
   "flow-detail": "Flow detail",
   docker: "Docker Management",
   apps: "Apps Management",
+  portal: "App Portal",
   topology: "Topology",
   wol: "Wake-on-LAN",
   speedtest: "Speed Test",

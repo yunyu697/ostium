@@ -20,6 +20,7 @@ export default {
   "flow-detail": "Flow 详情",
   docker: "Docker 管理",
   apps: "应用管理",
+  portal: "应用门户",
   topology: "网络拓扑",
   wol: "网络唤醒",
   speedtest: "网络测速",

@@ -105,7 +105,10 @@ export const navigation: NavigationItem[] = [
     // 不再需要先进应用管理再点卡片，详情路径从三级降到两级。
     name: "routes.group_apps",
     iconRole: "apps",
-    children: [{ name: "routes.apps-manage", iconRole: "apps" }],
+    children: [
+      { name: "routes.apps-manage", iconRole: "apps" },
+      { name: "routes.portal", iconRole: "apps" },
+    ],
   },
   {
     name: "routes.group_platform",

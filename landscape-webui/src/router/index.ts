@@ -8,6 +8,7 @@ import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
 import Frp from "@/views/Frp.vue";
 import Capture from "@/views/Capture.vue";
+import Portal from "@/views/Portal.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
 import FlowDetail from "@/views/FlowDetail.vue";
@@ -147,6 +148,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/apps/manage",
     name: "routes.apps-manage",
     component: Apps,
+  },
+  {
+    path: "/portal",
+    name: "routes.portal",
+    component: Portal,
   },
   {
     path: "/apps/mihomo",

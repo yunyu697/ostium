@@ -328,6 +328,9 @@ async fn run_system(
         .nest("/api", api_route)
         // .nest("/sock", sockets_route)
         .route("/foo", get(|| async { "Hi from /foo" }))
+        // 应用门户的页面与反代路径不走 `/api`，也不参与 Bearer 鉴权；
+        // 门户自己用一次性票据换 HttpOnly cookie。
+        .merge(platform::portal::get_portal_page_router())
         .fallback_service(serve_dir)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http());

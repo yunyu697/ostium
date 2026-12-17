@@ -180,6 +180,16 @@
 - 放行 LAN 时用 `PostUp/PostDown` 做 IPv4 转发与 `MASQUERADE`，NAT 只针对隧道网段与所选 LAN 接口（`-o <lan_iface>`）；客户端配置里的 `DNS` 取 LAN 接口自身地址，不填网段地址。
 - 页面固定三块：状态卡（安装/启停/公钥与入口）、服务端配置卡（12 栏全宽、两列表单）、对端表（表头 36 / 行 40）。不拆成左右半卡造成空场。
 
+### 应用门户（Wave 2 统一入口）
+
+- 门户页固定 `/portal`，反代固定 `/portal/<id>/`；不得占用 SPA 的 `/apps`、`/apps/{kind}`，根路径 `/portal/<id>` 只做 307 到带斜杠路径。
+- 登记表落 `LAND_HOME_PATH/platform/portal.json`；`id` 只允许小写字母、数字与短横线，建后不可改；端口不得与已登记应用冲突。
+- 代理模式只认 `http://127.0.0.1:<port>` 上游；转发原始 Host、`X-Forwarded-For/Proto/Prefix`；过滤 `ostium_portal_*` Cookie；`..` 与反斜杠直接 400。
+- 鉴权固定两段：一次性票据 60 秒 → 303 换 8 小时 HttpOnly Cookie `ostium_portal_<id>`（`Path=/portal/<id>/`、`Secure`、`SameSite=Lax`）；无票据、坏票据、过期、跨应用一律 401 并给回门户入口。
+- 上游 3xx 必须原样返回：反代客户端 `redirect` 策略固定 `none`，只改写 `Location` 与 `Set-Cookie` 的 Path；禁止服务端替浏览器跟跳。请求体上限 32 MiB、上游超时 60 秒。
+- 直连模式只登记入口、不接管登录；上游只监听 `127.0.0.1` 的应用必须用代理模式。健康只看端口可连，不得把 TCP 通当成应用可用。
+- 页面表格与表单按 `docs/design/ui-control-baseline.md`：表头 36 / 单行 40、首末列贴正文、宽屏标签 160 右对齐、≤640 标签上移。
+
 ## 12. 变更记录
 
 | 时间 | 任务 | 变更 |
@@ -194,3 +204,4 @@
 | 2026-12-16 11:59 | Ostium 自更新发布 | 明确发布只认 CI：tag `v26.2.0` 正式 Release 含 `ostium-update.json` 与签名；220 已从真实 Release 指定版本安装并回滚；Release 二进制 `git=unknown`（CI 未注入 `LANDSCAPE_GIT_SHA`）为已知限制 |
 | 2026-12-16 20:40 | WireGuard | 新增 §11「WireGuard」：单 `wg0` hub、私钥不外露、CIDR/端口/地址校验、`wg-quick` 重启与失败回滚、LAN NAT 与 DNS 取接口地址、三块全宽页面 |
 | 2026-12-16 22:10 | WireGuard 收口 | 220 前端热替换到 `a97d1d4d…`，`/wireguard` 上线；真握手 3s、`ping 10.66.0.1` 3/3；页面新增/导出/删除对端 E2E 通过；限制：`wg-quick@wg0` 未启用，整机重启不会自动拉起 |
+| 2026-12-17 08:10 | Wave 2 统一应用门户 | 新增 §11「应用门户」：`/portal` + `/portal/<id>/`、`portal.json` 注册表、60 s 票据换 8 h scoped Cookie、反代只走 loopback 且禁止跟跳 3xx、表格/表单控件口径 |

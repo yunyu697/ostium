@@ -5,6 +5,7 @@
 
 pub mod backup;
 pub mod compose;
+pub mod portal;
 pub mod services;
 
 use utoipa_axum::router::OpenApiRouter;
@@ -29,4 +30,5 @@ pub fn get_platform_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(backup::create_backup))
         .routes(routes!(backup::restore_backup))
         .routes(routes!(backup::download_backup))
+        .merge(portal::get_portal_api_paths())
 }

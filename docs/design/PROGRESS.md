@@ -198,7 +198,7 @@
 | Wave 1 | 抓包（tcpdump / pcap 下载） | 已完成 | `/capture` 页 + `/api/v1/system/capture`：一次性 `systemd-run` tcpdump、停止/下载/不可逆删除；220 `lo` + `icmp` 采集 8 秒得 1,585 B 有效 pcap（magic `d4c3b2a1`、约 97 条），下载头正确；页面 1440/760 表头 36 / 行 40、无页面溢出。pcap 落 `/var/lib/ostium/captures`（`$HOME` 点目录被 tcpdump AppArmor deny） |
 | Wave 2 | AdGuard Home | 未开始 | 先与内置 DNS 做能力差对比，只能作为可选 DNS 引擎 |
 | Wave 2 | Mosquitto | 未开始 | 跟 IoT 线一起做，不单独铺 |
-| Wave 2 | 统一应用入口 / 认证 | 未开始 | 避免十几个应用各自端口与登录 |
+| Wave 2 | 统一应用入口 / 认证 | 已完成 | `/portal` 门户页 + `/api/v1/platform/portal` 注册表（`platform/portal.json`）；一次性票据（60 s）换 8 h HttpOnly 会话 Cookie（`Path=/portal/<id>/`、`SameSite=Lax`）；反代固定 `127.0.0.1:<port>`，32 MiB / 60 s，改写 `Location` 与 `Set-Cookie` Path。修掉 reqwest 默认跟随上游 302 的 bug（登录页曾被吃成 401），11 个单测。220 实测：无票据/坏票据 401、`/portal/adguard` 307、票据换 Cookie 303、票据复用 401、跨应用 Cookie 401、GET/POST/HEAD 200、`/login` 302 且 `Location=/portal/adguard/home`；CRUD 建/改/删与端口冲突 400 通过，配置落盘 `portal.json`。截图 1440/760/390：1440 表头 36 / 行 40 / 无横向溢出，≤640 标签上移。限制：只做 HTTP，WebSocket/SSE 升级未实现；健康只看 TCP 端口，`health_path` 未参与判定；AdGuard Home 仅登记，未安装 |
 | Wave 2 | fail2ban / CrowdSec | 未开始 | 暴露端口的应用需要登录失败限流 |
 | Wave 3 | udpxy + igmpproxy | 未开始 | IPTV 组合，按场景开启 |
 | Wave 3 | netdata | 未开始 | 外链/可选，不内置成闭集应用 |
