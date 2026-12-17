@@ -370,15 +370,6 @@ fn parse_madison(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn parse_source(raw: &str) -> String {
-    raw.lines()
-        .filter_map(|line| line.split('|').nth(2))
-        .filter_map(|tail| tail.split_whitespace().next())
-        .find(|part| part.starts_with("http"))
-        .unwrap_or("Debian apt")
-        .to_string()
-}
-
 fn parse_candidate(raw: &str) -> Option<String> {
     for line in raw.lines() {
         let line = line.trim().replace('：', ":");
@@ -404,10 +395,7 @@ async fn apt_versions() -> Result<AptVersions, String> {
     let latest = parse_candidate(&policy)
         .or_else(|| versions.first().cloned())
         .ok_or_else(|| "Debian 软件源没有 fail2ban 可用版本".to_string())?;
-    let source = {
-        let src = parse_source(&madison);
-        if src.is_empty() { "Debian apt".to_string() } else { src }
-    };
+    let source = crate::platform::apt::source_label(&madison);
     Ok(AptVersions { latest, versions, source })
 }
 

@@ -1174,9 +1174,7 @@ statusTimer = setInterval(pollStatus, 5000);
           </div>
           <div class="kh-row">
             <span class="kh-k">{{ t("apps.update.source") }}</span>
-            <span class="kh-v mono kh-dim">{{
-              updateInfo?.source || "—"
-            }}</span>
+            <span class="kh-v kh-dim">{{ updateInfo?.source || "—" }}</span>
           </div>
           <div class="kh-row">
             <span class="kh-k">{{ t("apps.update.version") }}</span>

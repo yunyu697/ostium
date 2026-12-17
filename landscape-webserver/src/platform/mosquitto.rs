@@ -262,15 +262,6 @@ fn parse_madison(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn parse_source(raw: &str) -> String {
-    raw.lines()
-        .filter_map(|line| line.split('|').nth(2))
-        .filter_map(|tail| tail.split_whitespace().next())
-        .find(|part| part.starts_with("http"))
-        .unwrap_or("Debian apt")
-        .to_string()
-}
-
 fn parse_candidate(raw: &str) -> Option<String> {
     for line in raw.lines() {
         let line = line.trim().replace('：', ":");
@@ -296,10 +287,7 @@ async fn apt_versions() -> Result<AptVersions, String> {
     let latest = parse_candidate(&policy)
         .or_else(|| versions.first().cloned())
         .ok_or_else(|| "Debian 软件源没有 mosquitto 可用版本".to_string())?;
-    let source = {
-        let src = parse_source(&madison);
-        if src.is_empty() { "Debian apt".to_string() } else { src }
-    };
+    let source = crate::platform::apt::source_label(&madison);
     Ok(AptVersions { latest, versions, source })
 }
 
@@ -827,7 +815,7 @@ mod tests {
         let raw = "mosquitto | 2.0.21-1 | http://mirrors.ustc.edu.cn/debian trixie/main amd64 Packages\n\
                    mosquitto | 2.0.21-1 | http://mirrors.ustc.edu.cn/debian trixie/main amd64 Packages\n";
         assert_eq!(parse_madison(raw), vec!["2.0.21-1"]);
-        assert_eq!(parse_source(raw), "http://mirrors.ustc.edu.cn/debian");
+        assert_eq!(crate::platform::apt::source_label(raw), "中科大镜像（mirrors.ustc.edu.cn）");
         let policy =
             "mosquitto:\n  已安装：(无)\n  候选： 2.0.21-1\n  版本列表：\n     2.0.21-1 500\n";
         assert_eq!(parse_candidate(policy).as_deref(), Some("2.0.21-1"));

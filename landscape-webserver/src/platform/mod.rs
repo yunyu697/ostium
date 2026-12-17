@@ -4,6 +4,7 @@
 //! Compose 工作负载按项目目录管理，应用备份只覆盖已有四个内置应用的数据目录。
 
 pub mod adguard;
+pub mod apt;
 pub mod backup;
 pub mod compose;
 pub mod fail2ban;

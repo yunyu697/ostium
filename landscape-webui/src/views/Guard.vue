@@ -943,17 +943,18 @@ onMounted(async () => {
 
 .gd-table th {
   height: 36px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--hig-separator);
   color: var(--hig-text3);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   text-align: left;
+  white-space: nowrap;
 }
 
 .gd-table td {
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--hig-separator);
   color: var(--hig-text1);
   font-size: 13px;
@@ -985,7 +986,7 @@ onMounted(async () => {
 
 .gd-table th:nth-child(4),
 .gd-table th:nth-child(5) {
-  width: 96px;
+  width: 76px;
 }
 
 .gd-jail-name {
@@ -1094,15 +1095,8 @@ onMounted(async () => {
 }
 
 .gd-source {
-  font-family: var(
-    --hig-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace
-  );
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
 

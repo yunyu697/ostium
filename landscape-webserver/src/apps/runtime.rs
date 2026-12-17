@@ -331,12 +331,30 @@ pub async fn check_update(id: AppId, refresh: bool) -> serde_json::Value {
         "installed": installed,
         "latest": latest,
         "update_available": update_available,
-        "source": spec(id).github_repo,
+        "source": spec(id).github_repo.map(readable_update_source),
         "versions": versions,
         "pending": pending,
         "checked_at": now_secs(),
         "cached": !refresh,
     })
+}
+
+/// 更新源统一成用户能读懂的文案。后端继续用真实 URI 抓包，
+/// 面板只负责告诉用户「这个版本是从哪里查到的」。
+fn readable_update_source(source: &str) -> String {
+    if source.contains("pkgs.tailscale.com") {
+        return "Tailscale 官方软件源（pkgs.tailscale.com）".to_string();
+    }
+    if source.contains("download.zerotier.com") {
+        return "ZeroTier 官方软件源（download.zerotier.com）".to_string();
+    }
+    if let Some(asset) = source.strip_prefix("github/") {
+        return format!("GitHub 官方 Release（{asset}）");
+    }
+    if !source.starts_with("http") {
+        return format!("GitHub Release（{source}）");
+    }
+    source.to_string()
 }
 
 fn now_secs() -> u64 {
@@ -400,7 +418,7 @@ async fn check_mesh_update(
                             "installed": installed,
                             "latest": null,
                             "update_available": false,
-                            "source": URL,
+                            "source": readable_update_source(URL),
                             "versions": [],
                         })
                     });
@@ -425,7 +443,7 @@ async fn check_mesh_update(
                             "installed": installed,
                             "latest": null,
                             "update_available": false,
-                            "source": URL,
+                            "source": readable_update_source(URL),
                             "versions": [],
                         })
                     });
@@ -443,7 +461,7 @@ async fn check_mesh_update(
         "installed": installed,
         "latest": latest,
         "update_available": update_available,
-        "source": source,
+        "source": source.map(readable_update_source),
         "versions": versions,
         "pending": false,
         "checked_at": now_secs(),
@@ -1612,4 +1630,28 @@ pub async fn tailscale_switch(id: &str) -> Result<serde_json::Value, String> {
         "detail": detail,
         "tailscale": snap,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::readable_update_source;
+
+    #[test]
+    fn update_sources_are_user_readable() {
+        assert_eq!(
+            readable_update_source("https://pkgs.tailscale.com/stable/"),
+            "Tailscale 官方软件源（pkgs.tailscale.com）"
+        );
+        assert_eq!(
+            readable_update_source(
+                "https://download.zerotier.com/debian/bookworm/pool/main/z/zerotier-one/"
+            ),
+            "ZeroTier 官方软件源（download.zerotier.com）"
+        );
+        assert_eq!(readable_update_source("yunyu697/ostium"), "GitHub Release（yunyu697/ostium）");
+        assert_eq!(
+            readable_update_source("github/adguardhome_linux_amd64.tar.gz"),
+            "GitHub 官方 Release（adguardhome_linux_amd64.tar.gz）"
+        );
+    }
 }

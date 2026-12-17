@@ -925,15 +925,8 @@ onMounted(async () => {
 }
 
 .mq-source {
-  font-family: var(
-    --hig-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace
-  );
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
 
