@@ -10,7 +10,7 @@
 - netdata 从 `platform/services.rs` 的 Debian apt 预设移出（trixie 无 `netdata` 包，`apt-cache policy` 候选为空），固定走 `docker.m.daocloud.io/netdata/netdata:stable` Compose 外链；模板提示“无内置登录，只在内网使用”，不把 19999 直接暴露公网。
 - 新建弹窗加“模板”选择器；≤760 标签与选择器改为上下排，表格操作列由 300 放宽到 380，避免“打开/删除”折行；Compose 卡页头刷新/保存统一 32 高。
 - 测试：前端 `composeTemplates.test.ts` 3 例、后端 `platform::compose::tests` 4 例（含模板标识与侧车 round-trip）；`npm run build`、全量 118 个前端单测通过。
-- 220 实测：二进制 67,293,152 B、sha256 `a8dda6ea741baeb094012a8d9091dd01c8f3d267554f4d863fecfae346b1f1d7`；netdata 保存→up→`state=running open_port=19999 template=netdata`，`curl http://127.0.0.1:19999/api/v1/info` 200，`ostium.json` 为 `{"open_port":19999,"template":"netdata"}`；删除项目后列表归零、容器与项目目录一并移除，按模板重建→up 后恢复 running 与 200；HA/Z2M/ESPHome 三套模板保存 `config -q` 通过后删除。Compose 验收脚本全 PASS（`COMPOSE_ACCEPT_OK`）。
+- 220 实测：二进制 67,293,024 B、sha256 `3e24b415d4b23a77ae028fb77981a7e0502d72ad0ab4c5cb1a8edd4bbf8337b5`、`git=149969b62f8958f82079dfad2793838b53f85257`；netdata 保存→up→`state=running open_port=19999 template=netdata`，`curl http://127.0.0.1:19999/api/v1/info` 200，`ostium.json` 为 `{"open_port":19999,"template":"netdata"}`；删除项目后列表归零、容器与项目目录一并移除，按模板重建→up 后恢复 running 与 200；HA/Z2M/ESPHome 三套模板保存 `config -q` 通过后删除。Compose 验收脚本全 PASS（`COMPOSE_ACCEPT_OK`）。
 - 截图：`docs/design/audit-2026-12-17/compose-1440.png`、`compose-760.png`、`compose-390.png`、`compose-760-card.png`、`compose-390-card.png`、`compose-template-1440.png`、`compose-metrics.json`；三视口无页面横向溢出，Compose 行高 41、操作 7 项同排，页头与卡内按钮 32 高。
 - IPTV（udpxy + igmpproxy）在 220 核查为阻塞：`ens18` 有 MULTICAST 但 `mc_forwarding=0`、`/proc/net/igmp` 无 IPTV 组播组、`igmpproxy`/`udpxy` 均未安装。按路线“按场景开启”，拿到真实组播源后再安装与端到端验收，不用“能启动”冒充可用。
 
