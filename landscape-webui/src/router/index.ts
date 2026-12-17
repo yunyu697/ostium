@@ -8,6 +8,7 @@ import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
 import Frp from "@/views/Frp.vue";
 import Adguard from "@/views/Adguard.vue";
+import Mosquitto from "@/views/Mosquitto.vue";
 import Capture from "@/views/Capture.vue";
 import Portal from "@/views/Portal.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
@@ -85,6 +86,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/adguard",
     name: "routes.adguard",
     component: Adguard,
+  },
+  {
+    path: "/mosquitto",
+    name: "routes.mosquitto",
+    component: Mosquitto,
   },
   {
     path: "/capture",

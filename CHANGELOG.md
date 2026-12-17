@@ -2,6 +2,16 @@
 
 ## Unreleased — 2026-12-17
 
+### Mosquitto 应用页与更新通道（Wave 2）
+
+- 新增 `landscape-webserver/src/platform/mosquitto.rs`：`GET /api/v1/platform/mosquitto`、`GET /releases`、`POST /install`、`POST /start|stop`、`POST /uninstall`、`GET /logs`、`POST /config`、`POST /users`、`DELETE /users/{username}`。安装与版本只走 Debian apt，指定版本先与 `apt-cache madison` 列表对账，不在列表内直接报错并列出可用版本。
+- 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，保留发行版主配置；默认 `listener 1883 0.0.0.0`、`allow_anonymous true`、`persistence true`。保存前校验端口 1024–65535、避开面板/DNS/AdGuard 端口、绑定只允许 `0.0.0.0` 或 `127.0.0.1`；关闭匿名前必须已有密码用户，否则拒绝保存。
+- 配置与用户变更先写临时文件再原子替换；运行中保存会 `systemctl restart mosquitto.service`，重启失败自动恢复旧配置并按旧端口重启。安装/升降级启动后 6 秒内验 unit active 与端口可连，失败尝试回滚旧版本。
+- 密码用户走 `mosquitto_passwd`，密码文件 `/etc/mosquitto/passwd`；Ostium 只读用户名、不回传密码、不把明文入库；删除最后一个用户且匿名已关闭时拒绝。
+- 前端新增 `/mosquitto` 页（侧栏「应用」组）：状态卡、监听与认证卡、密码用户卡；页头固定「刷新 → 检查更新 → 启动/停止」，更新面板含当前/最新/更新源/指定版本/提醒开关，无更新也能打开；6 小时自动检查并按 `hasUpdate` 把按钮高亮成「有新版本」。
+- 通用服务壳安装/启动 Mosquitto 时也会先写托管默认配置，避免从应用管理页安装后实际监听与页面默认值不一致。
+- 测试：新增 4 条 Mosquitto 单测（apt 版本解析、版本号解析、配置渲染与输入校验）；`cargo check -p landscape-webserver`、`cargo test -p landscape-webserver` 过滤 Mosquitto 4 条通过；`npm run build` 通过。220 安装、端口冲突、匿名开关、用户增删、同版本重装与截图仍待验收。
+
 ### AdGuard Home 安装、更新与门户（Wave 2）
 
 - 新增 `landscape-webserver/src/platform/adguard.rs`：`GET /api/v1/platform/adguard`、`GET /releases`、`POST /install`、`POST /start|stop`、`POST /uninstall`、`GET /logs`。安装只认官方 GitHub Release，下载通道按 `gh-proxy.com` → `ghfast.top` → 直连回退，`checksums.txt` 校验后才解压；新二进制先跑 `--version` 再替换。

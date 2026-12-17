@@ -27,6 +27,7 @@ export default {
   wireguard: "WireGuard",
   frp: "frp 内网穿透",
   adguard: "AdGuard Home",
+  mosquitto: "Mosquitto",
   capture: "抓包",
   "net-settings": "内外网设置",
   "apps-manage": "应用管理",

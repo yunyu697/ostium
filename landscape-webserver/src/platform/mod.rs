@@ -6,6 +6,7 @@
 pub mod adguard;
 pub mod backup;
 pub mod compose;
+pub mod mosquitto;
 pub mod portal;
 pub mod services;
 
@@ -33,4 +34,5 @@ pub fn get_platform_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(backup::download_backup))
         .merge(portal::get_portal_api_paths())
         .merge(adguard::get_adguard_paths())
+        .merge(mosquitto::get_mosquitto_paths())
 }

@@ -26,6 +26,7 @@ export default {
   wireguard: "WireGuard",
   frp: "frp tunnel",
   adguard: "AdGuard Home",
+  mosquitto: "Mosquitto",
   capture: "Packet Capture",
   "net-settings": "Interfaces",
   "apps-manage": "App management",

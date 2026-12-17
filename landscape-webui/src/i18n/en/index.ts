@@ -60,6 +60,7 @@ import frpUi from "./frp/index";
 import captureUi from "./capture/index";
 import portalUi from "./portal/index";
 import adguardUi from "./adguard";
+import mosquittoUi from "./mosquitto";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -112,6 +113,7 @@ export default {
   capture: captureUi,
   portal: portalUi,
   adguard: adguardUi,
+  mosquitto: mosquittoUi,
   // "metric" is a cross-cutting concern for metrics display pages.
   // DNS metrics here display query analytics, not DNS feature configuration.
   metric: {

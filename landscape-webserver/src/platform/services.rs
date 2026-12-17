@@ -166,6 +166,9 @@ pub async fn install_service(Path(id): Path<String>) -> ApiResult {
     if package_installed(p.package).await {
         return ok(status_of(p).await);
     }
+    if p.id == "mosquitto" {
+        super::mosquitto::ensure_default_config().map_err(internal)?;
+    }
     let script = format!("DEBIAN_FRONTEND=noninteractive apt-get install -y {}", p.package);
     let (code, _, stderr) = run_timeout("sh", &["-c", &script], 300).await.map_err(internal)?;
     if code != 0 {
@@ -189,6 +192,9 @@ pub async fn install_service(Path(id): Path<String>) -> ApiResult {
 )]
 pub async fn start_service(Path(id): Path<String>) -> ApiResult {
     let p = preset(&id).ok_or_else(|| err(format!("未知服务应用：{id}")))?;
+    if p.id == "mosquitto" {
+        super::mosquitto::ensure_default_config().map_err(internal)?;
+    }
     run_timeout("systemctl", &["start", p.unit], 60).await.map_err(internal)?;
     ok(status_of(p).await)
 }

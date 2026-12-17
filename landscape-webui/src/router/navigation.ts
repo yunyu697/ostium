@@ -109,6 +109,7 @@ export const navigation: NavigationItem[] = [
     children: [
       { name: "routes.apps-manage", iconRole: "apps" },
       { name: "routes.portal", iconRole: "apps" },
+      { name: "routes.mosquitto", iconRole: "server" },
     ],
   },
   {
