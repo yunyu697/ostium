@@ -9,6 +9,7 @@ import WireGuard from "@/views/WireGuard.vue";
 import Frp from "@/views/Frp.vue";
 import Adguard from "@/views/Adguard.vue";
 import Mosquitto from "@/views/Mosquitto.vue";
+import Guard from "@/views/Guard.vue";
 import Capture from "@/views/Capture.vue";
 import Portal from "@/views/Portal.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
@@ -91,6 +92,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/mosquitto",
     name: "routes.mosquitto",
     component: Mosquitto,
+  },
+  {
+    path: "/guard",
+    name: "routes.guard",
+    component: Guard,
   },
   {
     path: "/capture",

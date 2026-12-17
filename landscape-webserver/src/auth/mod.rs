@@ -489,6 +489,12 @@ async fn login_handler(
     if let Some(challenge) = body.challenge.as_deref() {
         let claims = verify_challenge(challenge)?;
         if claims.sub != auth_config.admin_user {
+            crate::platform::fail2ban::record_auth_failure(
+                client_ip,
+                "ostium",
+                claims.sub.as_str(),
+                "unexpected-user",
+            );
             return Err(AuthError::UnauthorizedUser.into());
         }
         let code = body.code.as_deref().unwrap_or_default();
@@ -505,6 +511,12 @@ async fn login_handler(
             }
             totp::Redeem::None => {
                 LOGIN_LIMITER.record_failure(client_ip, now);
+                crate::platform::fail2ban::record_auth_failure(
+                    client_ip,
+                    "ostium",
+                    claims.sub.as_str(),
+                    "invalid-totp",
+                );
                 Err(AuthError::InvalidTotpCode.into())
             }
         };
@@ -533,6 +545,12 @@ async fn login_handler(
         })
     } else {
         LOGIN_LIMITER.record_failure(client_ip, now);
+        crate::platform::fail2ban::record_auth_failure(
+            client_ip,
+            "ostium",
+            body.username.as_str(),
+            "invalid-credentials",
+        );
         Err(AuthError::InvalidUsernameOrPassword.into())
     }
 }

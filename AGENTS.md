@@ -6,7 +6,7 @@
 
 ## 1. 适用范围
 
-- 应用清单：mihomo、sing-box、Tailscale、ZeroTier；服务应用 Mosquitto、AdGuard Home；网络工具页（WireGuard、网络唤醒、网络测速、frp、抓包等）同样适用；后续新增应用同样适用。
+- 应用清单：mihomo、sing-box、Tailscale、ZeroTier；服务应用 Mosquitto、AdGuard Home、登录防护（fail2ban）；网络工具页（WireGuard、网络唤醒、网络测速、frp、抓包等）同样适用；后续新增应用同样适用。
 - 覆盖位置：应用管理卡片、应用详情页、设置抽屉、侧栏/导航、状态卡、页签、列表、按钮、开关、空态、窄窗口布局。
 - 同时适用于浅色/深色主题与各皮肤；不得只为当前皮肤做一套。
 
@@ -203,6 +203,19 @@
 - 页头操作顺序同 §3：刷新 → 检查更新 → 启动/停止；状态卡只放安装、日志与卸载。更新面板必须有当前版本、最新版本、更新源、指定版本选择器、更新提醒开关；无更新也能打开，清空选择器装最新版。
 - 页面三块：状态卡、监听与认证卡（12 栏 7）、密码用户卡（12 栏 5）；≤1199 单列；表单宽屏标签 160 右对齐，≤640 标签上移；用户表表头 36 / 行 40。
 
+### 登录防护（fail2ban）
+
+- Wave 2 的安全兜底只选 fail2ban，不引入 CrowdSec：Debian 包 + systemd 已够覆盖 SSH、Ostium 面板与门户、Mosquitto；CrowdSec 需要 agent、bouncer 与中央 API，资源与运维面更大，留作后续评估。
+- 独立 `/guard` 页面与 `/api/v1/platform/fail2ban*`；入口放侧栏「应用」组，不占应用管理页的通用服务表。
+- 安装与版本只认 Debian apt：包 `fail2ban`、unit `fail2ban.service`；指定版本必须是 `apt-cache madison` 真实存在的版本，安装/降级失败回滚原版本。
+- 托管配置固定 `/etc/fail2ban/jail.d/ostium.conf` 与 `/etc/fail2ban/filter.d/ostium-auth.conf`、`mosquitto-auth.conf`，不覆盖发行版 `jail.conf`；卸载只 `apt remove`，配置与 `/var/lib/fail2ban` 保留。
+- 固定三条 jail：`sshd`（22）、`ostium-auth`（80/443，含 Ostium 面板登录与门户上游登录失败）、`mosquitto-auth`（1883）；每条可独立启停，默认开启，任意一条配置错误不得让整服务起不来。
+- Ostium 登录失败与门户上游登录失败（`POST` 路径含 `login` 的 401/403）写 `/var/log/ostium/auth.log`，单行 `YYYY-MM-DD HH:MM:SS ostium_auth_failed ip=<ip> service=<svc> user=<name> reason=<reason>`；用户名与原因过滤换行，不回传密码。
+- `ignoreip` 默认包含 loopback 与 RFC1918，避免管理员从局域网被锁在门外；禁止把 `0.0.0.0/0` 加入忽略表。
+- 封禁动作优先 `nftables-multiport`，动作文件不存在时回退 `iptables-multiport`；`bantime`/`findtime`/`maxretry` 统一按秒存储与渲染，范围 `60–2592000` / `60–86400` / `2–20`。
+- 页面固定四块：状态卡（安装/启停/日志/卸载）、防护策略卡（三条 jail 开关与全局参数）、封禁表（按 jail 列当前/累计/封禁 IP，可单条解封）、更新面板；封禁表表头 36 / 行 40，IP 等宽。
+- 更新面板同 §3：无更新也能打开、可指定版本、带更新提醒开关；门户打开更新面板不阻塞其它操作。
+
 ### 应用门户（Wave 2 统一入口）
 - 门户页固定 `/portal`，反代固定 `/portal/<id>/`；不得占用 SPA 的 `/apps`、`/apps/{kind}`，根路径 `/portal/<id>` 只做 307 到带斜杠路径。
 - 登记表落 `LAND_HOME_PATH/platform/portal.json`；`id` 只允许小写字母、数字与短横线，建后不可改；端口不得与已登记应用冲突。
@@ -232,3 +245,4 @@
 | 2026-12-17 13:50 | Wave 2 AdGuard 安装与门户 | 官方 Release 1.0.2 在 220 安装成功，`checksums.txt` 的 `./` 前缀已兼容；仅监听 `127.0.0.1:3000/5353`、YAML `0600`；门户票据 → AdGuard 登录页 → `/control/status` 200；过滤命中 `0.0.0.0`、停服回退有效；1.0.1↔1.0.2 升降级与坏版本失败保持原版通过；`/adguard` 更新面板无更新可开、可指定版本、带提醒开关 |
 | 2026-12-17 15:10 | Wave 2 Mosquitto | 新增 §11「Mosquitto」：独立 `/mosquitto` 页、Debian apt 版本源、托管 `conf.d/ostium.conf`、密码只存哈希、端口与匿名校验、保存/更新失败回滚、卸载保留配置与数据；页头刷新 → 检查更新 → 启停，更新面板无更新可开、可指定版本、带提醒开关 |
 | 2026-12-17 16:20 | Wave 2 Mosquitto 验收 | 补 §7.10 页面卡片禁止 flex 收缩（全站 `.pg-page` 子项 `flex:0 0 auto`）、§7.11 页头/状态卡按钮 32 高；§11 Mosquitto 补 `persistence_location` 禁止重复与首个用户 `-c` 建密码文件 |
+| 2026-12-17 16:35 | Wave 2 登录防护 | 新增 §11「登录防护（fail2ban）」：独立 `/guard` 页、三条固定 jail、Ostium/门户登录失败审计日志、忽略私网、nftables 动作回退、封禁表与更新面板口径 |

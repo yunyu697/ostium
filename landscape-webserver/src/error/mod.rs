@@ -133,6 +133,8 @@ pub enum LandscapeApiError {
     Adguard(String),
     #[error("mosquitto failed: {0}")]
     Mosquitto(String),
+    #[error("fail2ban failed: {0}")]
+    Fail2ban(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -193,6 +195,7 @@ impl LandscapeApiError {
             Self::Capture(_) => "capture.failed",
             Self::Adguard(_) => "adguard.failed",
             Self::Mosquitto(_) => "mosquitto.failed",
+            Self::Fail2ban(_) => "fail2ban.failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -249,6 +252,7 @@ impl LandscapeApiError {
             Self::Capture(_) => StatusCode::BAD_REQUEST,
             Self::Adguard(_) => StatusCode::BAD_REQUEST,
             Self::Mosquitto(_) => StatusCode::BAD_REQUEST,
+            Self::Fail2ban(_) => StatusCode::BAD_REQUEST,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -302,6 +306,7 @@ impl LandscapeApiError {
             Self::Capture(_) => serde_json::json!({}),
             Self::Adguard(_) => serde_json::json!({}),
             Self::Mosquitto(_) => serde_json::json!({}),
+            Self::Fail2ban(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -361,6 +366,7 @@ impl LandscapeApiError {
             Self::Capture(message) => message.clone(),
             Self::Adguard(message) => message.clone(),
             Self::Mosquitto(message) => message.clone(),
+            Self::Fail2ban(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

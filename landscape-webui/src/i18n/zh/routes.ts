@@ -28,6 +28,7 @@ export default {
   frp: "frp 内网穿透",
   adguard: "AdGuard Home",
   mosquitto: "Mosquitto",
+  guard: "登录防护",
   capture: "抓包",
   "net-settings": "内外网设置",
   "apps-manage": "应用管理",

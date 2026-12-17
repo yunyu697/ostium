@@ -27,6 +27,7 @@ export default {
   frp: "frp tunnel",
   adguard: "AdGuard Home",
   mosquitto: "Mosquitto",
+  guard: "Login Guard",
   capture: "Packet Capture",
   "net-settings": "Interfaces",
   "apps-manage": "App management",
