@@ -266,21 +266,21 @@ pub async fn create_workload(JsonBody(body): JsonBody<CreateWorkload>) -> ApiRes
             "Compose 文件为空或超过 200 KB".to_string(),
         ));
     }
-    if let Some(port) = body.open_port {
-        if !(1..=65535).contains(&port) {
-            return Err((
-                axum::http::StatusCode::BAD_REQUEST,
-                "面板入口端口必须在 1–65535 之间".to_string(),
-            ));
-        }
+    if let Some(port) = body.open_port
+        && !(1..=65535).contains(&port)
+    {
+        return Err((
+            axum::http::StatusCode::BAD_REQUEST,
+            "面板入口端口必须在 1–65535 之间".to_string(),
+        ));
     }
-    if let Some(template) = &body.template {
-        if !valid_template_id(template) {
-            return Err((
-                axum::http::StatusCode::BAD_REQUEST,
-                "模板标识只允许小写字母、数字和短横线，长度 1–32".to_string(),
-            ));
-        }
+    if let Some(template) = &body.template
+        && !valid_template_id(template)
+    {
+        return Err((
+            axum::http::StatusCode::BAD_REQUEST,
+            "模板标识只允许小写字母、数字和短横线，长度 1–32".to_string(),
+        ));
     }
     let tool = detect_tool()
         .await
