@@ -10,6 +10,19 @@ pub struct CacheRuntimeConfig {
     pub cache_capacity: u32,
     pub cache_ttl: u32,
     pub negative_cache_ttl: u32,
+    /// Optional AdGuard Home filtering hop. Off by default; when on, the
+    /// resolver sends the query to `127.0.0.1:<adguard_port>` first and falls
+    /// back to its own upstream on timeout or SERVFAIL.
+    #[serde(default)]
+    pub adguard_filter: bool,
+    #[serde(default = "default_adguard_port")]
+    pub adguard_port: u16,
+}
+
+pub const DEFAULT_ADGUARD_FILTER_PORT: u16 = 5353;
+
+fn default_adguard_port() -> u16 {
+    DEFAULT_ADGUARD_FILTER_PORT
 }
 
 impl Default for CacheRuntimeConfig {
@@ -18,6 +31,8 @@ impl Default for CacheRuntimeConfig {
             cache_capacity: crate::DEFAULT_DNS_CACHE_CAPACITY,
             cache_ttl: crate::DEFAULT_DNS_CACHE_TTL,
             negative_cache_ttl: crate::DEFAULT_DNS_NEGATIVE_CACHE_TTL,
+            adguard_filter: false,
+            adguard_port: DEFAULT_ADGUARD_FILTER_PORT,
         }
     }
 }
@@ -34,6 +49,12 @@ impl RuntimeConfigSource for LandscapeDnsCacheConfig {
     type Error = DnsServiceError;
 
     fn validate(&self) -> Result<(), Self::Error> {
+        if self.adguard_filter.unwrap_or(false) {
+            let port = self.adguard_port.unwrap_or(DEFAULT_ADGUARD_FILTER_PORT);
+            if port == crate::DNS_LISTEN_PORT || port < 1024 {
+                return Err(DnsServiceError::AdguardPortConflict { port });
+            }
+        }
         Ok(())
     }
 
@@ -42,6 +63,8 @@ impl RuntimeConfigSource for LandscapeDnsCacheConfig {
             cache_capacity: self.capacity.unwrap_or(crate::DEFAULT_DNS_CACHE_CAPACITY),
             cache_ttl: self.ttl.unwrap_or(crate::DEFAULT_DNS_CACHE_TTL),
             negative_cache_ttl: self.negative_ttl.unwrap_or(crate::DEFAULT_DNS_NEGATIVE_CACHE_TTL),
+            adguard_filter: self.adguard_filter.unwrap_or(false),
+            adguard_port: self.adguard_port.unwrap_or(DEFAULT_ADGUARD_FILTER_PORT),
         }
     }
 }

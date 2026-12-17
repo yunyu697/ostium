@@ -23,6 +23,7 @@ use crate::{
         RuntimeSnapshot,
         answer::{DnsAnswer, DnsQueryAnswer},
         cache::CacheHandle,
+        filter_upstream,
         local::{LocalAnswer, LocalResolver},
         redirect::RedirectAnswer,
         rule::DNSResolveRuntime,
@@ -140,6 +141,24 @@ impl<'a> ResolveChain<'a> {
         domain: &ParsedDomain,
         query_type: RecordType,
     ) -> DnsQueryAnswer {
+        // Optional AdGuard Home filtering hop. It only changes where the
+        // answer comes from; scope/mark/cache semantics stay with Ostium, so
+        // filtered answers are deliberately not inserted into the cache.
+        let filter_port = {
+            let config = self.runtime.runtime_config.load();
+            config.adguard_filter.then_some(config.adguard_port)
+        };
+        if let Some(port) = filter_port
+            && let Ok(dns) = filter_upstream::query(port, domain, query_type).await
+        {
+            let outcome = match dns.response_code {
+                ResponseCode::NoError => DnsOutcome::Normal,
+                ResponseCode::NXDomain => DnsOutcome::NxDomain,
+                _ => DnsOutcome::Error,
+            };
+            return DnsQueryAnswer { dns, outcome, authoritative: false };
+        }
+
         if let Some((mut dns, filter)) = self.runtime.cache.lookup(domain, query_type).await {
             let filtered = is_type_filtered(query_type, &filter);
             let outcome = if dns.response_code == ResponseCode::NXDomain {

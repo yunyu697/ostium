@@ -67,6 +67,13 @@ impl SystemConfigEditor {
                     .await
             }
             DnsCache(req) => {
+                if req.new_cache.adguard_filter.unwrap_or(false) {
+                    let port = req
+                        .new_cache
+                        .adguard_port
+                        .unwrap_or(landscape_common::sys_config::dns::DEFAULT_ADGUARD_FILTER_PORT);
+                    landscape_common::sys_config::dns::probe_filter_upstream(port).await?;
+                }
                 self.config.update_dns_cache_config(req.new_cache, req.expected_hash).await
             }
             Doh(req) => self.config.update_doh_config(req.new_doh, req.expected_hash).await,

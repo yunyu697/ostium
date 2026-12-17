@@ -2,6 +2,14 @@
 
 ## Unreleased — 2026-12-17
 
+### AdGuard Home DNS 过滤上游（Wave 2）
+
+- 配置层新增 `adguard_filter`（默认关闭）与 `adguard_port`（默认 5353）：`CacheRuntimeConfig`、`LandscapeDnsCacheConfig`、`DnsFileConfig` 三处贯通，旧配置文件不带字段时保持关闭；保存时校验端口 ≥1024 且不等于 53。
+- 开启前探测：保存接口先向 `127.0.0.1:<port>` 发一条 `example.com A` 查询（2 秒上限），必须有 `NoError` 且带应答才允许落盘，否则返回 `dns_service.adguard_unreachable`。
+- 运行时钩子：`ResolveChain` 在 cache→upstream 之前读快照里的 runtime config，过滤开启时先查 AdGuard；单次 300 ms 超时、ServFail、截断、ID 不匹配一律回退原路径。过滤命中不写 Ostium 缓存，避免 scope/mark 语义被旁路。
+- 前端 `DNS 缓存` 卡片新增「AdGuard Home 过滤」开关与端口输入（关时端口置灰），文案说明 300 ms 回退与不入缓存；接入 `dns_config` store 与生成类型。
+- 测试：`filter_upstream` 3 例（应答命中、ServFail 回退、死端口 300 ms 内失败）+ 保存探测 2 类；`cargo check -p landscape-webserver` 与 `npm run build` 通过。安装/指定版本更新/门户联动仍在后续任务。
+
 ### AdGuard Home 能力对比与接入决定（Wave 2）
 
 - 新增 `docs/design/adguard-home-decision.md`：逐项对比内置 DNS 与 AdGuard Home，明确 scope 选出口、Flow mark、按 scope 清缓存与 IPv6 策略只有内置 DNS 有；AdGuard 的过滤、逐条查询日志、DoH/DoT、按客户端策略是它的独有能力。

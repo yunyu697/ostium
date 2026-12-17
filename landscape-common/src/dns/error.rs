@@ -11,6 +11,14 @@ pub enum DnsServiceError {
     #[api_error(id = "dns_service.doh_port_conflict", status = 422)]
     DohPortConflict { port: u16 },
 
+    #[error("AdGuard filter port {port} is invalid: must be >=1024 and must not be 53")]
+    #[api_error(id = "dns_service.adguard_port_conflict", status = 422)]
+    AdguardPortConflict { port: u16 },
+
+    #[error("AdGuard Home at 127.0.0.1:{port} did not answer the probe query")]
+    #[api_error(id = "dns_service.adguard_unreachable", status = 422)]
+    AdguardUnreachable { port: u16 },
+
     #[error("Invalid domain name '{domain}'")]
     #[api_error(id = "dns_domain.invalid", status = 400)]
     Invalid { domain: String },

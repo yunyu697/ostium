@@ -99,6 +99,21 @@ async function saveBlock(save: () => Promise<void>) {
           {{ t("config.cache_negative_ttl_desc") }}
         </template>
       </n-form-item>
+      <n-form-item :label="t('config.adguard_filter')">
+        <n-switch v-model:value="dnsStore.cache.adguardFilter" />
+        <template #feedback>{{ t("config.adguard_filter_desc") }}</template>
+      </n-form-item>
+      <n-form-item :label="t('config.adguard_port')">
+        <n-input-number
+          v-model:value="dnsStore.cache.adguardPort"
+          :precision="0"
+          :min="1024"
+          :max="65535"
+          :disabled="!dnsStore.cache.adguardFilter"
+          placeholder="5353"
+        />
+        <template #feedback>{{ t("config.adguard_port_desc") }}</template>
+      </n-form-item>
     </n-form>
     <p class="dns-note">{{ t("config.dns_transports") }}</p>
   </n-card>

@@ -9,6 +9,12 @@ export default {
   cache_negative_ttl: "Negative Cache TTL (s)",
   cache_negative_ttl_desc:
     "Retention time for negative (NXDOMAIN/NODATA) DNS records",
+  adguard_filter: "AdGuard Home Filtering",
+  adguard_filter_desc:
+    "Query the local AdGuard Home first; fall back to the built-in upstream after a 300 ms timeout or ServFail. Filtered answers are not cached by Ostium.",
+  adguard_port: "AdGuard DNS Port",
+  adguard_port_desc:
+    "DNS port of AdGuard Home, default 5353. Port 53 is reserved.",
 
   doh_title: "DNS over HTTPS (DoH)",
   save_doh: "Save DoH Settings",

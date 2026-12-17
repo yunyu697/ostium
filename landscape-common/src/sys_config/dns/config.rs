@@ -20,6 +20,13 @@ pub struct LandscapeDnsCacheConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "openapi", schema(required = false, nullable = false))]
     pub negative_ttl: Option<u32>,
+    /// Optional AdGuard Home filtering hop; disabled unless explicitly turned on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(required = false, nullable = false))]
+    pub adguard_filter: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(required = false, nullable = false))]
+    pub adguard_port: Option<u16>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
@@ -42,6 +49,8 @@ struct DnsFileConfig {
     cache_capacity: Option<u32>,
     cache_ttl: Option<u32>,
     negative_cache_ttl: Option<u32>,
+    adguard_filter: Option<bool>,
+    adguard_port: Option<u16>,
     doh_listen_port: Option<u16>,
     doh_http_endpoint: Option<String>,
 }
@@ -53,6 +62,8 @@ impl From<DnsFileConfig> for LandscapeDnsConfig {
                 capacity: file.cache.capacity.or(file.cache_capacity),
                 ttl: file.cache.ttl.or(file.cache_ttl),
                 negative_ttl: file.cache.negative_ttl.or(file.negative_cache_ttl),
+                adguard_filter: file.cache.adguard_filter.or(file.adguard_filter),
+                adguard_port: file.cache.adguard_port.or(file.adguard_port),
             },
             doh: LandscapeDohConfig {
                 listen_port: file.doh.listen_port.or(file.doh_listen_port),

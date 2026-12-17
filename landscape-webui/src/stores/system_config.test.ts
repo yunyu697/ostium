@@ -52,7 +52,13 @@ describe("DNS settings", () => {
     store.cache.ttl = 120;
     await store.saveCache();
     expect(updateDnsCacheConfig).toHaveBeenCalledWith({
-      new_cache: { capacity: 4096, ttl: 120, negative_ttl: 10 },
+      new_cache: {
+        capacity: 4096,
+        ttl: 120,
+        negative_ttl: 10,
+        adguard_filter: false,
+        adguard_port: undefined,
+      },
       expected_hash: "cache",
     });
     expect(store.doh.httpEndpoint).toBe("/pending");

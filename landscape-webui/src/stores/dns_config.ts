@@ -12,6 +12,8 @@ export const useDnsConfigStore = defineStore("dns_config", () => {
     capacity: null as number | null,
     ttl: null as number | null,
     negativeTtl: null as number | null,
+    adguardFilter: false,
+    adguardPort: null as number | null,
     hash: null as string | null,
     saving: false,
   });
@@ -28,6 +30,8 @@ export const useDnsConfigStore = defineStore("dns_config", () => {
     cache.capacity = response.cache.capacity ?? null;
     cache.ttl = response.cache.ttl ?? null;
     cache.negativeTtl = response.cache.negative_ttl ?? null;
+    cache.adguardFilter = response.cache.adguard_filter ?? false;
+    cache.adguardPort = response.cache.adguard_port ?? null;
     cache.hash = response.hash;
   }
 
@@ -40,6 +44,8 @@ export const useDnsConfigStore = defineStore("dns_config", () => {
           capacity: cache.capacity ?? undefined,
           ttl: cache.ttl ?? undefined,
           negative_ttl: cache.negativeTtl ?? undefined,
+          adguard_filter: cache.adguardFilter,
+          adguard_port: cache.adguardPort ?? undefined,
         },
         expected_hash: cache.hash,
       });

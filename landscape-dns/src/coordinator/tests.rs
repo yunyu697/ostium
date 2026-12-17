@@ -87,6 +87,8 @@ fn apply_cache_config_updates_cache_settings() {
                 cache_capacity: 32,
                 cache_ttl: 90,
                 negative_cache_ttl: 15,
+                adguard_filter: false,
+                adguard_port: 5353,
             })
             .await;
 

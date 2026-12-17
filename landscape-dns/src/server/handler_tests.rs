@@ -160,6 +160,8 @@ pub(crate) fn redirect_test_handler_with_addrs(
             cache_capacity: 16,
             cache_ttl: 60,
             negative_cache_ttl: 5,
+            adguard_filter: false,
+            adguard_port: 5353,
         })),
         1,
         DnsMetricReporter::default(),
@@ -238,6 +240,8 @@ mod tests {
             cache_capacity: 16,
             cache_ttl: 60,
             negative_cache_ttl,
+            adguard_filter: false,
+            adguard_port: 5353,
         }
     }
 
@@ -1461,6 +1465,8 @@ mod tests {
                 cache_capacity: 16,
                 cache_ttl: 120,
                 negative_cache_ttl: 22,
+                adguard_filter: false,
+                adguard_port: 5353,
             }));
             handler.renew_runtime_config(true).await;
 

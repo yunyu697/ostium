@@ -8,6 +8,12 @@ export default {
   cache_ttl_desc: "DNS 缓存记录的最长保存时间",
   cache_negative_ttl: "否定缓存 TTL (秒)",
   cache_negative_ttl_desc: "DNS 否定缓存（NXDOMAIN/NODATA）记录的保存时间",
+  adguard_filter: "AdGuard Home 过滤",
+  adguard_filter_desc:
+    "开启后先向本机 AdGuard Home 查询，超时 300ms 或返回 ServFail 时自动回退到原有上游；过滤结果不进入 Ostium 缓存。",
+  adguard_port: "AdGuard DNS 端口",
+  adguard_port_desc:
+    "AdGuard Home 的 DNS 监听端口，默认 5353，不能使用端口 53。",
 
   doh_title: "DNS over HTTPS（DoH）",
   save_doh: "保存 DoH 配置",

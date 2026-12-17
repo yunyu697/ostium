@@ -216,3 +216,4 @@
 | 2026-12-16 22:10 | WireGuard 收口 | 220 前端热替换到 `a97d1d4d…`，`/wireguard` 上线；真握手 3s、`ping 10.66.0.1` 3/3；页面新增/导出/删除对端 E2E 通过；限制：`wg-quick@wg0` 未启用，整机重启不会自动拉起 |
 | 2026-12-17 08:10 | Wave 2 统一应用门户 | 新增 §11「应用门户」：`/portal` + `/portal/<id>/`、`portal.json` 注册表、60 s 票据换 8 h scoped Cookie、反代只走 loopback 且禁止跟跳 3xx、表格/表单控件口径 |
 | 2026-12-17 09:20 | Wave 2 AdGuard Home | 新增 §11「AdGuard Home」：不替代内置 DNS、53 独占、固定 5353/3000、过滤上游与 300 ms 回退、官方二进制安装与指定版本更新 |
+| 2026-12-17 11:58 | Wave 2 DNS 过滤上游 | 过滤钩子落地：`adguard_filter`/`adguard_port` 三处配置贯通，保存前 2 s 探测、运行期 300 ms/ServFail/截断回退，过滤结果不入 Ostium 缓存；前端 DNS 缓存卡加开关与端口 |

@@ -61,6 +61,7 @@ impl SnapshotStore {
                 redirect_engine: Arc::new(redirect_engine),
                 resolve_engine: Arc::new(resolve_engine),
                 cache,
+                runtime_config: runtime_config.clone(),
             })),
             runtime_config,
             flow_id,
@@ -149,6 +150,7 @@ impl SnapshotStore {
             redirect_engine,
             resolve_engine,
             cache: new_cache,
+            runtime_config: self.runtime_config.clone(),
         }));
     }
 

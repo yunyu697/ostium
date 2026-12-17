@@ -551,6 +551,8 @@ mod tests {
             cache_capacity: 16,
             cache_ttl: 60,
             negative_cache_ttl: 10,
+            adguard_filter: false,
+            adguard_port: 5353,
         }
     }
 
