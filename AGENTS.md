@@ -150,6 +150,9 @@
 - 服务应用只按“Debian 包 + systemd unit”管理，预设集中在一处；安装走 `apt-get install -y`，卸载只 `apt remove` 保留数据目录。
 - 健康 = unit active 且声明端口可连；`installed` 取 `dpkg -s` 的 `Status: install ok installed`，不得只看 unit 存在。
 - Compose 项目目录固定 `LAND_HOME_PATH/compose/<name>`；名称只允许字母、数字、下划线、短横线（1–32）；保存前必须 `docker compose config -q`，失败不落盘。
+- Compose 模板（netdata / Home Assistant / Zigbee2MQTT / ESPHome）只是新建时的 YAML 起点，不替用户编配置；模板可写 `open_port` 到项目旁 `ostium.json`，只在 `state=running` 时显示“打开”，不得用前端常量伪造运行态。
+- netdata 不走 Debian apt 预设（trixie 无包），固定用 Compose 外链；默认镜像走 `docker.m.daocloud.io/netdata/netdata:stable`（上游 `netdata/netdata:stable` 在 Docker Hub 直连超时时改用镜像前缀）。它没有内置登录，页面必须提示只在内网使用，不把 19999 直接暴露公网。
+- IPTV（udpxy + igmpproxy）按场景开启：先查 WAN 组播、`mc_forwarding`、IGMP snooping、防火墙与真实组播组；任一不满足只显示条件与原因，不装包、不把“能启动”当验收。
 - Compose 启停只做 `up -d --remove-orphans` / `down` / `restart`；删除项目必须停容器并不可逆移除目录，界面二次确认写明“不进回收站”。
 - 备份只服务端生成，存 `LAND_HOME_PATH/platform/backups/<kind>`；tar 用 `-C app_dir .`，sidecar JSON 记 bytes / sha256 / created_at，不接受上传覆盖。
 - 恢复前校验 tar 成员无绝对路径与 `..`；先停 unit、解包到临时目录、目录换名，按恢复前 active 状态启回；失败回滚旧目录。
@@ -248,3 +251,4 @@
 | 2026-12-17 16:20 | Wave 2 Mosquitto 验收 | 补 §7.10 页面卡片禁止 flex 收缩（全站 `.pg-page` 子项 `flex:0 0 auto`）、§7.11 页头/状态卡按钮 32 高；§11 Mosquitto 补 `persistence_location` 禁止重复与首个用户 `-c` 建密码文件 |
 | 2026-12-17 16:35 | Wave 2 登录防护 | 新增 §11「登录防护（fail2ban）」：独立 `/guard` 页、三条固定 jail、Ostium/门户登录失败审计日志、忽略私网、nftables 动作回退、封禁表与更新面板口径 |
 | 2026-12-17 17:55 | Wave 2 登录防护验收 | 审计日志在启动/保存前自动建 `0600` 文件；`sshd`/Mosquitto 改 systemd journal，`sshd` 覆盖三个 unit、Mosquitto 固定 `mosquitto.service`；补 Tailscale CGNAT 不在默认忽略表的说明；220 验收 55/55、更新行为 12/12 |
+| 2026-12-17 23:55 | Wave 3 Compose 模板 | 新增四套模板（netdata/HA/Z2M/ESPHome）与 `open_port` 侧车 `ostium.json`；netdata 从 apt 预设移出改 Compose 外链；IPTV 按真实组播源条件阻塞。Compose 操作列 380、页头/卡内按钮 32、三视口无页面横向溢出；220 netdata `19999` 200、三套模板 `config -q` 通过 |

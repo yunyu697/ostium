@@ -29,28 +29,16 @@ pub struct Preset {
     pub config_dirs: &'static [&'static str],
 }
 
-pub const PRESETS: &[Preset] = &[
-    Preset {
-        id: "mosquitto",
-        name: "Mosquitto",
-        summary: "轻量 MQTT broker，给 Tasmota / ESP 设备用。",
-        package: "mosquitto",
-        unit: "mosquitto.service",
-        ports: &[1883],
-        data_dirs: &["/var/lib/mosquitto"],
-        config_dirs: &["/etc/mosquitto"],
-    },
-    Preset {
-        id: "netdata",
-        name: "netdata",
-        summary: "主机与容器实时监控，先只做安装、打开与卸载。",
-        package: "netdata",
-        unit: "netdata.service",
-        ports: &[19999],
-        data_dirs: &["/var/lib/netdata"],
-        config_dirs: &["/etc/netdata"],
-    },
-];
+pub const PRESETS: &[Preset] = &[Preset {
+    id: "mosquitto",
+    name: "Mosquitto",
+    summary: "轻量 MQTT broker，给 Tasmota / ESP 设备用。",
+    package: "mosquitto",
+    unit: "mosquitto.service",
+    ports: &[1883],
+    data_dirs: &["/var/lib/mosquitto"],
+    config_dirs: &["/etc/mosquitto"],
+}];
 
 pub fn preset(id: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.id == id)

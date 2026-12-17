@@ -9,6 +9,7 @@ import {
   workload_logs,
   type ComposeProject,
 } from "@/api/platform";
+import { COMPOSE_TEMPLATES, compose_template } from "@/lib/composeTemplates";
 
 const { t } = useI18n();
 const projects = ref<ComposeProject[]>([]);
@@ -23,6 +24,19 @@ const editingName = ref<string | null>(null);
 const name = ref("");
 const yaml = ref("");
 const saving = ref(false);
+const templateId = ref("");
+const openPort = ref<number | null>(null);
+const templateWarning = ref("");
+
+const templateOptions = [
+  { label: t("platform.compose.template_blank"), value: "" },
+  ...COMPOSE_TEMPLATES.map((item) => ({
+    label: item.name,
+    value: item.id,
+  })),
+];
+const BLANK_YAML =
+  "services:\n  app:\n    image: alpine:3.20\n    command: sleep infinity\n";
 
 const logOpen = ref(false);
 const logTitle = ref("");
@@ -52,14 +66,35 @@ async function load() {
 
 function openCreate() {
   editingName.value = null;
+  templateId.value = "";
+  openPort.value = null;
+  templateWarning.value = "";
   name.value = "";
-  yaml.value =
-    "services:\n  app:\n    image: alpine:3.20\n    command: sleep infinity\n";
+  yaml.value = BLANK_YAML;
   editorOpen.value = true;
+}
+
+function applyTemplate(id: string) {
+  templateId.value = id;
+  const tpl = compose_template(id);
+  if (!tpl) {
+    templateWarning.value = "";
+    openPort.value = null;
+    name.value = "";
+    yaml.value = BLANK_YAML;
+    return;
+  }
+  name.value = tpl.project;
+  yaml.value = tpl.yaml;
+  openPort.value = tpl.open_port;
+  templateWarning.value = tpl.warning ?? "";
 }
 
 function openEdit(item: ComposeProject) {
   editingName.value = item.name;
+  templateId.value = item.template ?? "";
+  openPort.value = item.open_port ?? null;
+  templateWarning.value = compose_template(item.template ?? "")?.warning ?? "";
   name.value = item.name;
   yaml.value = item.content ?? "";
   editorOpen.value = true;
@@ -69,7 +104,10 @@ async function save() {
   saving.value = true;
   error.value = "";
   try {
-    await save_workload(name.value.trim(), yaml.value);
+    await save_workload(name.value.trim(), yaml.value, {
+      open_port: openPort.value,
+      template: templateId.value || null,
+    });
     editorOpen.value = false;
     await load();
   } catch (e: any) {
@@ -77,6 +115,16 @@ async function save() {
   } finally {
     saving.value = false;
   }
+}
+
+function panelUrl(item: ComposeProject) {
+  if (!item.open_port) return "";
+  return `http://${window.location.hostname}:${item.open_port}`;
+}
+
+function openPanel(item: ComposeProject) {
+  const url = panelUrl(item);
+  if (url) window.open(url, "_blank", "noopener,noreferrer");
 }
 
 async function act(item: ComposeProject, action: "up" | "down" | "restart") {
@@ -128,15 +176,10 @@ onMounted(load);
       <span class="t">{{ t("platform.compose.title") }}</span>
       <span class="n">{{ t("platform.compose.subtitle") }}</span>
       <span class="sp" />
-      <n-button size="small" :loading="loading" @click="load">
+      <n-button :loading="loading" @click="load">
         {{ t("common.refresh") }}
       </n-button>
-      <n-button
-        size="small"
-        type="primary"
-        :disabled="!available"
-        @click="openCreate"
-      >
+      <n-button type="primary" :disabled="!available" @click="openCreate">
         {{ t("platform.compose.create") }}
       </n-button>
     </div>
@@ -207,6 +250,14 @@ onMounted(load);
                 >
                   {{ t("platform.compose.restart") }}
                 </n-button>
+                <n-button
+                  v-if="item.open_port && item.state === 'running'"
+                  size="small"
+                  quaternary
+                  @click="openPanel(item)"
+                >
+                  {{ t("platform.compose.open") }}
+                </n-button>
                 <n-button size="small" quaternary @click="openLogs(item)">
                   {{ t("platform.compose.logs") }}
                 </n-button>
@@ -242,6 +293,24 @@ onMounted(load);
       "
     >
       <n-flex vertical :size="12">
+        <div v-if="!editingName" class="compose-template-row">
+          <span class="compose-template-label">{{
+            t("platform.compose.template")
+          }}</span>
+          <n-select
+            :value="templateId"
+            :options="templateOptions"
+            @update:value="applyTemplate"
+          />
+        </div>
+        <n-alert
+          v-if="templateWarning"
+          type="warning"
+          :bordered="false"
+          class="compose-warning"
+        >
+          {{ templateWarning }}
+        </n-alert>
         <n-input
           v-model:value="name"
           :placeholder="t('platform.compose.name_placeholder')"
@@ -304,7 +373,7 @@ onMounted(load);
   width: 190px;
 }
 .c-act {
-  width: 300px;
+  width: 380px;
 }
 .compose-count {
   display: block;
@@ -336,6 +405,25 @@ onMounted(load);
 }
 .compose-alert {
   margin-bottom: 4px;
+}
+.compose-template-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.compose-template-label {
+  flex: none;
+  width: 64px;
+  color: var(--hig-text2);
+  font-size: 13px;
+  line-height: 20px;
+}
+.compose-template-row :deep(.n-select) {
+  flex: 1;
+  min-width: 0;
+}
+.compose-warning {
+  margin: 0;
 }
 .compose-hint {
   margin-left: 6px;
@@ -379,6 +467,14 @@ onMounted(load);
   }
   .compose-act {
     justify-content: flex-start;
+  }
+  .compose-template-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .compose-template-label {
+    width: auto;
   }
 }
 </style>

@@ -86,6 +86,51 @@ async fn run_tool(
 pub struct CreateWorkload {
     pub name: String,
     pub content: String,
+    /// 面板入口端口；只用于“打开”按钮，不参与 Compose 校验。
+    #[serde(default)]
+    pub open_port: Option<u16>,
+    /// 创建时使用的模板标识；只作展示，不决定 YAML 内容。
+    #[serde(default)]
+    pub template: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+struct WorkloadMeta {
+    #[serde(default)]
+    open_port: Option<u16>,
+    #[serde(default)]
+    template: Option<String>,
+}
+
+fn meta_path(dir: &Path) -> PathBuf {
+    dir.join("ostium.json")
+}
+
+fn read_meta(dir: &Path) -> WorkloadMeta {
+    std::fs::read_to_string(meta_path(dir))
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+fn valid_template_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 32
+        && id.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+}
+
+fn write_meta(dir: &Path, meta: &WorkloadMeta) -> Result<(), String> {
+    let path = meta_path(dir);
+    if meta.open_port.is_none() && meta.template.is_none() {
+        if path.is_file() {
+            std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
+    let tmp = dir.join("ostium.json.tmp");
+    let raw = serde_json::to_vec_pretty(meta).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, raw).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
 #[utoipa::path(
@@ -118,6 +163,7 @@ pub async fn list_workloads() -> ApiResult {
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
+            let meta = read_meta(&entry.path());
             let mut item = serde_json::json!({
                 "name": name,
                 "path": entry.path(),
@@ -127,6 +173,8 @@ pub async fn list_workloads() -> ApiResult {
                 "state": "unknown",
                 "error": null,
                 "content": std::fs::read_to_string(&file).unwrap_or_default(),
+                "open_port": meta.open_port,
+                "template": meta.template,
             });
             if let Some(t) = &tool {
                 match run_tool(t, &name, &file, &["ps", "--format", "json"]).await {
@@ -218,6 +266,22 @@ pub async fn create_workload(JsonBody(body): JsonBody<CreateWorkload>) -> ApiRes
             "Compose 文件为空或超过 200 KB".to_string(),
         ));
     }
+    if let Some(port) = body.open_port {
+        if !(1..=65535).contains(&port) {
+            return Err((
+                axum::http::StatusCode::BAD_REQUEST,
+                "面板入口端口必须在 1–65535 之间".to_string(),
+            ));
+        }
+    }
+    if let Some(template) = &body.template {
+        if !valid_template_id(template) {
+            return Err((
+                axum::http::StatusCode::BAD_REQUEST,
+                "模板标识只允许小写字母、数字和短横线，长度 1–32".to_string(),
+            ));
+        }
+    }
     let tool = detect_tool()
         .await
         .ok_or((axum::http::StatusCode::BAD_REQUEST, "未安装 docker compose".to_string()))?;
@@ -239,9 +303,19 @@ pub async fn create_workload(JsonBody(body): JsonBody<CreateWorkload>) -> ApiRes
         ));
     }
     std::fs::rename(&tmp, &target).map_err(|e| internal(e.to_string()))?;
+    write_meta(
+        &dir,
+        &WorkloadMeta {
+            open_port: body.open_port,
+            template: body.template.clone(),
+        },
+    )
+    .map_err(internal)?;
     ok(serde_json::json!({
         "name": body.name,
         "path": target,
+        "open_port": body.open_port,
+        "template": body.template,
     }))
 }
 
@@ -379,5 +453,32 @@ mod tests {
         let nd = "{\"Name\":\"a\",\"State\":\"running\"}\n{\"Name\":\"b\",\"State\":\"exited\"}";
         assert_eq!(parse_ps(nd).unwrap().len(), 2);
         assert!(parse_ps("  ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn template_ids_are_lowercase_slugs() {
+        assert!(valid_template_id("homeassistant"));
+        assert!(valid_template_id("zigbee2mqtt"));
+        assert!(!valid_template_id(""));
+        assert!(!valid_template_id("HomeAssistant"));
+        assert!(!valid_template_id("../netdata"));
+        assert!(!valid_template_id("x".repeat(33).as_str()));
+    }
+
+    #[test]
+    fn workload_meta_round_trips_and_empty_meta_is_none() {
+        let dir = std::env::temp_dir().join(format!("ostium-compose-meta-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let meta = WorkloadMeta {
+            open_port: Some(8123),
+            template: Some("homeassistant".to_string()),
+        };
+        write_meta(&dir, &meta).unwrap();
+        let back = read_meta(&dir);
+        assert_eq!(back.open_port, Some(8123));
+        assert_eq!(back.template.as_deref(), Some("homeassistant"));
+        write_meta(&dir, &WorkloadMeta::default()).unwrap();
+        assert!(!meta_path(&dir).exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

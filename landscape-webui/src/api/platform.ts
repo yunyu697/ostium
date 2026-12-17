@@ -52,6 +52,8 @@ export interface ComposeProject {
   state: string;
   error: string | null;
   content?: string;
+  open_port?: number | null;
+  template?: string | null;
 }
 
 export async function list_service_apps(): Promise<ServiceApp[]> {
@@ -86,8 +88,22 @@ export async function list_workloads(): Promise<{
     : { available: false, tool: null, install_hint: null, projects: [] };
 }
 
-export async function save_workload(name: string, content: string) {
-  const resp: any = await platformAxios.post("/compose", { name, content });
+export interface WorkloadMetaInput {
+  open_port?: number | null;
+  template?: string | null;
+}
+
+export async function save_workload(
+  name: string,
+  content: string,
+  meta: WorkloadMetaInput = {},
+) {
+  const resp: any = await platformAxios.post("/compose", {
+    name,
+    content,
+    open_port: meta.open_port ?? undefined,
+    template: meta.template ?? undefined,
+  });
   return resp;
 }
 

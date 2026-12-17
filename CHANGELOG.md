@@ -2,6 +2,18 @@
 
 ## Unreleased — 2026-12-17
 
+### Compose 模板与 netdata 外链（Wave 3）
+
+- 新增 `landscape-webui/src/lib/composeTemplates.ts`：netdata、Home Assistant、Zigbee2MQTT、ESPHome 四套 Compose 模板，随模板带默认项目名、面板端口与风险提示；新建时只填入 YAML 起点，保存仍由宿主 `docker compose config -q` 校验，不替用户编配置。
+- Compose 创建接口新增可选 `open_port` 与 `template`：端口限 1–65535，模板标识限小写字母/数字/短横线（1–32）；侧车写 `LAND_HOME_PATH/compose/<name>/ostium.json`，列表回读，删除项目时随目录一起不可逆移除。
+- 编辑与删除沿用既有 `ostium.json`；老项目无侧车时 `open_port`/`template` 为空，不伪造“打开”入口；`state=running` 且 `open_port` 存在才显示“打开”，点开为 `http://<当前面板主机>:<port>`。
+- netdata 从 `platform/services.rs` 的 Debian apt 预设移出（trixie 无 `netdata` 包，`apt-cache policy` 候选为空），固定走 `docker.m.daocloud.io/netdata/netdata:stable` Compose 外链；模板提示“无内置登录，只在内网使用”，不把 19999 直接暴露公网。
+- 新建弹窗加“模板”选择器；≤760 标签与选择器改为上下排，表格操作列由 300 放宽到 380，避免“打开/删除”折行；Compose 卡页头刷新/保存统一 32 高。
+- 测试：前端 `composeTemplates.test.ts` 3 例、后端 `platform::compose::tests` 4 例（含模板标识与侧车 round-trip）；`npm run build`、全量 118 个前端单测通过。
+- 220 实测：二进制 67,293,152 B、sha256 `a8dda6ea741baeb094012a8d9091dd01c8f3d267554f4d863fecfae346b1f1d7`；netdata 保存→up→`state=running open_port=19999 template=netdata`，`curl http://127.0.0.1:19999/api/v1/info` 200，`ostium.json` 为 `{"open_port":19999,"template":"netdata"}`；删除项目后列表归零、容器与项目目录一并移除，按模板重建→up 后恢复 running 与 200；HA/Z2M/ESPHome 三套模板保存 `config -q` 通过后删除。Compose 验收脚本全 PASS（`COMPOSE_ACCEPT_OK`）。
+- 截图：`docs/design/audit-2026-12-17/compose-1440.png`、`compose-760.png`、`compose-390.png`、`compose-760-card.png`、`compose-390-card.png`、`compose-template-1440.png`、`compose-metrics.json`；三视口无页面横向溢出，Compose 行高 41、操作 7 项同排，页头与卡内按钮 32 高。
+- IPTV（udpxy + igmpproxy）在 220 核查为阻塞：`ens18` 有 MULTICAST 但 `mc_forwarding=0`、`/proc/net/igmp` 无 IPTV 组播组、`igmpproxy`/`udpxy` 均未安装。按路线“按场景开启”，拿到真实组播源后再安装与端到端验收，不用“能启动”冒充可用。
+
 ### 登录防护（fail2ban，Wave 2）
 
 - 新增 `landscape-webserver/src/platform/fail2ban.rs`：`GET /api/v1/platform/fail2ban`、`GET /releases`、`POST /install`、`POST /start|stop|uninstall`、`GET /logs`、`POST /config`、`POST /unban`。安装与版本只走 Debian apt，指定版本必须是 `apt-cache madison` 真实存在的版本；安装/升降级失败回滚原版本。

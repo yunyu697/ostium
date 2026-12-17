@@ -186,7 +186,7 @@
 | 前置 | 全应用更新面板 | 已完成 | 一套面板覆盖 mihomo / Tailscale / ZeroTier：无更新也开、指定版本可装、更新提醒开关、进入应用页自动检查并在按钮提醒；220 三应用 1440 实机验收 |
 | 前置 | Ostium 自更新通道 | 已完成 | tag `v26.2.0` + GitHub stable Release（非 prerelease）；CI 全绿；220 清理测试源后从真实 Release check/install/rollback 实测，`started_at` 1797393181→1797393196、`web_index_sha256` `f8f88620…`；提醒开关与 `versions` 数组已验；已知 `git=unknown`（CI 未注入 `LANDSCAPE_GIT_SHA`） |
 | 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
-| Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 已完成 | `/api/v1/platform/services`：mosquitto / netdata 预设；220 实测 mosquitto 安装→启动→日志→停止→卸载，卸载保留 `/var/lib/mosquitto`，unit 回 inactive |
+| Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 已完成 | `/api/v1/platform/services`：mosquitto 预设；220 实测 mosquitto 安装→启动→日志→停止→卸载，卸载保留 `/var/lib/mosquitto`，unit 回 inactive。netdata 因 Debian trixie 无 apt 包，已从服务预设移出，改走 Compose 模板 |
 | Wave 0 | 端口 owner / 依赖冲突检查 | 已完成 | `GET /system/ports` 读 `ss`，默认 9 个端口 + 自定义列表；应用管理页「端口占用」卡；220 实测 53/80/443 与 41641 归属正确，1440/760 截图无溢出 |
 | Wave 0 | Compose 工作负载最小闭环 | 已完成 | `/api/v1/platform/compose`：YAML 校验 400、创建、up、state running 1/1、down、删除、列表归零全通；220 安装 docker-compose 2.26.1-4，`docker compose` 可用 |
 | Wave 0 | 应用数据备份 / 恢复 | 已完成 | `/api/v1/platform/backups`：220 ZeroTier 备份 4,447,636 B、sha256 `50593c07…`，下载 sha 一致；恢复停服换目录后 unit active；回滚目录 `zerotier.pre-restore-1797379552` |
@@ -200,9 +200,9 @@
 | Wave 2 | Mosquitto | 已完成 | 独立 `/mosquitto` 页与 `/api/v1/platform/mosquitto*`：状态/配置/密码用户/启停/日志/安装/指定版本/卸载；配置写 `conf.d/ostium.conf`（不再重复 `persistence_location`），密码只存 `mosquitto_passwd` 哈希，首个用户 `-c` 建文件并 `640 root:mosquitto`；版本源为 Debian apt，安装/降级失败回滚；页头刷新 → 检查更新 → 启停，更新面板含当前/最新/更新源/指定版本/提醒开关。**220 验收 31/31**：匿名 `CONNACK=0`、关闭匿名后匿名 `5`、密码认证 `0`、拒绝删最后用户、53/80 与非法绑定拒绝、坏版本拒绝、同版本重装保留配置用户、卸载保留配置/密码/数据、再装恢复；更新面板无更新可开，提醒关闭后无自动检查、开启恢复。全站修 `.pg-page` 子项 flex 收缩（状态卡曾被压到 36 裁掉内容），页头/状态卡按钮统一 32 高。限制：`health` 仅 TCP 可连，不验 MQTT CONNECT/PUB；不提供明文密码回显 |
 | Wave 2 | 统一应用入口 / 认证 | 已完成 | `/portal` 门户页 + `/api/v1/platform/portal` 注册表（`platform/portal.json`）；一次性票据（60 s）换 8 h HttpOnly 会话 Cookie（`Path=/portal/<id>/`、`SameSite=Lax`）；反代固定 `127.0.0.1:<port>`，32 MiB / 60 s，改写 `Location` 与 `Set-Cookie` Path。修掉 reqwest 默认跟随上游 302 的 bug（登录页曾被吃成 401），11 个单测。220 实测：无票据/坏票据 401、`/portal/adguard` 307、票据换 Cookie 303、票据复用 401、跨应用 Cookie 401、GET/POST/HEAD 200、`/login` 302 且 `Location=/portal/adguard/home`；CRUD 建/改/删与端口冲突 400 通过，配置落盘 `portal.json`。截图 1440/760/390：1440 表头 36 / 行 40 / 无横向溢出，≤640 标签上移。限制：只做 HTTP，WebSocket/SSE 升级未实现；健康只看 TCP 端口，`health_path` 未参与判定；AdGuard Home 仅登记，未安装 |
 | Wave 2 | fail2ban（登录防护） | 已完成 | 独立 `/guard` 页与 `/api/v1/platform/fail2ban*`：状态/版本/安装/启停/卸载/日志/配置/解封；三条 jail `sshd` 22、`ostium-auth` 80/443、`mosquitto-auth` 1883，托管配置写 `jail.d/ostium.conf`，过滤器 `ostium-auth.conf`、`mosquitto-auth.conf`；`sshd`/Mosquitto 走 systemd journal，Ostium/门户登录失败写 `/var/log/ostium/auth.log`（启动前自动建 `0600` 文件）；封禁优先 `nftables-multiport`，回退 `iptables-multiport`；忽略 loopback+RFC1918 且拒绝全放行。更新面板同 mihomo 模板：无更新可开、指定版本、提醒开关、6 h 自动检查并有更新时按钮高亮。**220 验收 55/55**：安装 1.1.0-8、三 jail active、审计日志、门户上游 403、手工 ban/unban、配置回读、两个 `fail2ban-regex`、stop/start、卸载保留配置与重装恢复；更新行为 12/12（自动检查、假版本提醒、关提醒仍可开、无更新开面板、6 h 缓存）。截图 1440/760/390 无横向溢出。限制：未用真实公网源 IP 触发自动封禁（默认忽略私网），以 regex 与手工 ban 验证；CrowdSec 不做 |
-| Wave 3 | udpxy + igmpproxy | 未开始 | IPTV 组合，按场景开启 |
-| Wave 3 | netdata | 未开始 | 外链/可选，不内置成闭集应用 |
-| Wave 3 | Home Assistant / Zigbee2MQTT / ESPHome | 未开始 | 走 Compose 模板，不进 `AppId` 闭集 |
+| Wave 3 | udpxy + igmpproxy | 阻塞 | 220 无 `igmpproxy`/`udpxy`、`mc_forwarding=0`、无真实 IPTV 组播组；按“按场景开启”只登记阻塞与原因，不自检页面、不把“能启动”当验收，拿到真实组播源后再安装与端到端验收 |
+| Wave 3 | netdata | 已完成 | 外链/可选，不内置成闭集应用。Debian 无 apt 包，改走 Compose 模板（`docker.m.daocloud.io/netdata/netdata:stable`，`0.0.0.0:19999`，无登录风险提示）；工作负载带 `open_port` 与“打开”，220 已验安装→运行→`19999/api/v1/info` 200→删除→按模板重建→恢复 running/200，`ostium.json` 回读端口/模板 |
+| Wave 3 | Home Assistant / Zigbee2MQTT / ESPHome | 已完成 | 走 Compose 模板，不进 `AppId` 闭集；四套模板已入库（netdata/HA/Z2M/ESPHome），保存走 `docker compose config -q`；220 已验三套模板保存与删除，未启动真实设备/实例 |
 | 不进闭集 | Pi-hole | 不做 | 与 AdGuard 二选一；保留容器模板路径 |
 | 不进闭集 | mosdns / unbound（作为应用） | 不做 | 与内置 DNS 能力重叠，避免抢 53 |
 | 不进闭集 | softflowd / ntopng | 不做 | 与内置 Flow/eBPF 重复 |
