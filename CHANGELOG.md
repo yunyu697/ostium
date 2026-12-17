@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — 2026-12-18
+
+### 更新源文案与登录防护表格
+
+- 新增 `landscape-webserver/src/platform/apt.rs`：`source_label` 把 `apt-cache madison` 的源 URI 映射成“来源名称（主机）”，覆盖 Debian 官方源、中科大 / 清华 / 阿里云 / 华为云 / 腾讯云 / 上海交大 / 北外镜像；未知主机只显示主机名，无 URI 按 Debian 官方源。fail2ban 与 Mosquitto 删除各自重复的 `parse_source`，统一调用共享函数。
+- 新增 `apps/runtime.rs::readable_update_source`：Tailscale / ZeroTier 显示“官方软件源（主机）”，GitHub Release 显示“GitHub Release（owner/repo 或 asset）”，其他 URL 原样保留；`check_update` 与 `check_mesh_update` 的成功和缓存失败返回都改用它。前端更新面板去掉等宽字体，Guard / Mosquitto 来源改为 13px / 20px 普通字体。
+- `/guard` 封禁表表头收为“失败”“封禁”，说明补“当前 / 累计”；表头 `nowrap`、36 高，失败 / 封禁列 76px，单元格内距 12px，行固定 56px；中英文 jail 提示缩短为单行，避免把行撑到 69。
+- 220 实测：Guard 更新源显示“中科大镜像（mirrors.ustc.edu.cn）”、Mosquitto 同源；Tailscale 显示“Tailscale 官方软件源（pkgs.tailscale.com）”、ZeroTier 显示“ZeroTier 官方软件源（download.zerotier.com）”、mihomo / sing-box 显示“GitHub Release（MetaCubeX/mihomo）”“GitHub Release（SagerNet/sing-box）”。封禁表 1440/760/390 表头 36、三行 56，表宽 624/688/560，390 只在表内横向滚动。
+- 测试：前端 20 文件 / 118 项、`vue-tsc`、`npm run build` 通过；后端 `platform::apt` 3 项、`apps::runtime` 1 项与 clippy 通过。220 `/api/version git=019ab996b513`、二进制 sha256 `588f55251ca68d461a5d7e661f40036ba7a2f7f6b66d4320b14eec8ee6fe28e4`。
+- 限制：mihomo 内核升级面板本身没有“更新源”行，本轮只统一已展示该字段的 apt / mesh 面板；GitHub 未配置 token 时仍有每小时 60 次的刷新限流提示。
+
 ## Unreleased — 2026-12-17
 
 ### Compose 模板与 netdata 外链（Wave 3）

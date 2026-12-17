@@ -954,6 +954,7 @@ onMounted(async () => {
 }
 
 .gd-table td {
+  height: 56px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--hig-separator);
   color: var(--hig-text1);

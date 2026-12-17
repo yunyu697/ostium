@@ -1,0 +1,14 @@
+{
+  "tailscale": [
+    "更新源",
+    "Tailscale 官方软件源（pkgs.tailscale.com）"
+  ],
+  "zerotier": [
+    "更新源",
+    "ZeroTier 官方软件源（download.zerotier.com）"
+  ],
+  "mosquitto": [
+    "更新源",
+    "中科大镜像（mirrors.ustc.edu.cn）"
+  ]
+}

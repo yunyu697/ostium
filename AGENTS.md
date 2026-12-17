@@ -252,3 +252,4 @@
 | 2026-12-17 16:35 | Wave 2 登录防护 | 新增 §11「登录防护（fail2ban）」：独立 `/guard` 页、三条固定 jail、Ostium/门户登录失败审计日志、忽略私网、nftables 动作回退、封禁表与更新面板口径 |
 | 2026-12-17 17:55 | Wave 2 登录防护验收 | 审计日志在启动/保存前自动建 `0600` 文件；`sshd`/Mosquitto 改 systemd journal，`sshd` 覆盖三个 unit、Mosquitto 固定 `mosquitto.service`；补 Tailscale CGNAT 不在默认忽略表的说明；220 验收 55/55、更新行为 12/12 |
 | 2026-12-17 23:55 | Wave 3 Compose 模板 | 新增四套模板（netdata/HA/Z2M/ESPHome）与 `open_port` 侧车 `ostium.json`；netdata 从 apt 预设移出改 Compose 外链；IPTV 按真实组播源条件阻塞。Compose 操作列 380、页头/卡内按钮 32、三视口无页面横向溢出；220 netdata `19999` 200、三套模板 `config -q` 通过 |
+| 2026-12-18 02:05 | 更新源文案 + 登录防护表格 | 新增 `platform/apt.rs::source_label` 与 `apps/runtime.rs::readable_update_source`，apt / Tailscale / ZeroTier / GitHub Release 不再回显原始 URI；fail2ban / Mosquitto 共用一套来源标签。`/guard` 表头 36 / 行 56、失败与封禁列 76、内距 12、jail 提示单行；三档无页面横向溢出。220 已回读 Guard / Mosquitto / Tailscale / ZeroTier / mihomo / sing-box 来源文案 |
