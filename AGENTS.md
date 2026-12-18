@@ -166,6 +166,16 @@
 - 差异按行级 LCS 输出 `same/add/remove` 与新增/删除计数；超过 4000 行整段替换并标 `truncated`，不引入新 diff 依赖。
 - 设置页入口固定在「数据」组，卡内动作顺序为查看 → 与当前对比 → 下载 → 恢复；恢复必须二次确认并说明“重启后生效”。
 
+### 安全模式（变更保护）
+
+- 安全模式只包住“应用配置版本”这一条会重启的路径：`POST /safe-mode/apply` 自动开启会话（已有未过期会话则复用），先创建 `pre-safe-mode <id>` 快照，再把版本写入 `ostium_init.toml`、移除新旧初始化锁，最后请求重启；普通页面里即时生效的字段不走这条路径。
+- 会话落 `LAND_HOME_PATH/safe-mode/session.json`，基线落同目录 `<id>.toml`，目录 `0700`、文件 `0600`；确认时限 60 秒，心跳每次续到“现在 + 60 秒”，但不得超过开启后 30 分钟；超时后不能再确认。
+- 超时回滚不能依赖 Ostium 进程：应用前必须先用独立 systemd transient unit 起看门狗脚本，脚本自己 `mkdir` 锁保证同一会话只有一个；到达 `expires_at` 仍未确认时写回基线、移除初始化锁、`systemctl restart ostium.service`，并留下 `outcome.json`。
+- 看门狗在服务启动后由 `resume_on_start` 重新拉起；重复启动的那个因锁目录已存在直接退出，不得出现两个看门狗同时回滚。
+- 前端全局横幅显示剩余秒数；页面可见且会话有效时每 10 秒心跳一次，`document.hidden` 时不续期，倒计时归零交给看门狗。确认保留会停止倒计时并留存一份 `safe-mode <id> confirmed` 快照；立即回滚写回基线并重启。
+- `armed` 状态取消只清会话、不重启；`applied` 状态回滚必须先写回基线再请求重启。非 Linux 环境不提供自动重启，接口直接拒绝，不得假装成功。
+- 会话文件损坏、id 不合法、快照缺失都必须在写任何初始化文件前拒绝；基线写入失败时不得留下半写入的 `ostium_init.toml`。
+
 ### Ostium 自更新
 
 - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed25519 签名，设备侧先验签再下载。

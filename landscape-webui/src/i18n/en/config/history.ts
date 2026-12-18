@@ -17,6 +17,7 @@ export default {
   history_action_diff: "Diff current",
   history_action_download: "Download",
   history_action_restore: "Restore",
+  history_action_safe_apply: "Safe apply",
   history_create_success: "Snapshot created",
   history_create_failed: "Failed to create snapshot",
   history_load_failed: "Failed to load config versions",
@@ -33,6 +34,12 @@ export default {
   history_restore_staged:
     "Restore prepared. It takes effect after the panel service restarts; the running configuration was backed up as {backup}.",
   history_restore_failed: "Failed to prepare restore",
+  history_safe_title: "Apply config version in safe mode",
+  history_safe_confirm:
+    "This writes the snapshot to the init file and restarts the panel. A 60-second safe mode window starts after restart: keep the configuration from the top banner, or it rolls back automatically when heartbeats stop or time runs out.",
+  history_safe_confirm_btn: "Apply and restart",
+  history_safe_applied:
+    "Applied; the panel is restarting. Confirm from the top banner after it comes back. The running configuration was backed up as {backup}.",
   history_download_failed: "Failed to download config snapshot",
   history_auto_note:
     "New snapshots do not change the running configuration. Only Restore writes the next-boot init file.",

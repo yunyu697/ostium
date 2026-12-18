@@ -17,6 +17,7 @@ export default {
   history_action_diff: "与当前对比",
   history_action_download: "下载",
   history_action_restore: "恢复",
+  history_action_safe_apply: "安全应用",
   history_create_success: "已创建快照",
   history_create_failed: "创建快照失败",
   history_load_failed: "加载配置版本失败",
@@ -32,6 +33,12 @@ export default {
   history_restore_staged:
     "已准备恢复，重启面板服务后生效；当前配置已备份为 {backup}。",
   history_restore_failed: "准备恢复失败",
+  history_safe_title: "安全应用配置版本",
+  history_safe_confirm:
+    "将把该快照写入初始化文件并重启面板。应用后会开启 60 秒安全模式：在页面横幅上确认保留才会生效，心跳中断或超时未确认会自动回滚到应用前配置并重启。",
+  history_safe_confirm_btn: "应用并重启",
+  history_safe_applied:
+    "已应用，面板即将重启；重启后请在顶部横幅确认保留。当前配置已备份为 {backup}。",
   history_download_failed: "下载配置快照失败",
   history_auto_note:
     "新快照不会自动应用到运行中的配置；只有“恢复”会写入下次启动的初始化文件。",

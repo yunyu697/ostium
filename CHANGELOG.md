@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.2.2 — 2026-12-18
+
+### 安全模式事务与自动回滚（26.2.2）
+
+- 新增 `landscape-webserver/src/system/safe_mode.rs` 与 `/api/v1/system/safe-mode`：状态、开启、心跳、应用版本、确认保留、立即回滚六条接口。会话与基线落 `LAND_HOME_PATH/safe-mode/`，目录 `0700`、文件 `0600`；确认窗口 60 秒，心跳续期上限 30 分钟。
+- `POST /safe-mode/apply` 自动开启会话：先创建 `pre-safe-mode <id>` 快照，再把指定配置版本写入 `ostium_init.toml`、移除新旧初始化锁，最后请求重启。应用前先启动独立 systemd transient unit 的看门狗，超时未确认会写回基线、移除锁并 `systemctl restart ostium.service`，即使新配置把面板打挂也能回滚。
+- 服务启动时 `resume_on_start` 重新拉起未完成会话的看门狗；看门狗用 `mkdir` 锁保证同一会话只有一个实例。确认保留会停止倒计时并留一份 `safe-mode <id> confirmed` 快照；立即回滚写回基线并重启；`armed` 状态取消只清会话、不重启。
+- 前端新增 `SafeModeBanner.vue` 全局横幅：显示剩余秒数，页面可见时每 10 秒心跳，剩余 15 秒转危险色；确认保留与立即回滚都有二次确认。配置版本卡新增「安全应用」动作，恢复路径仍保留为手动暂存。
+- 版本号 `26.2.1` → `26.2.2`（`Cargo.toml` / `Cargo.lock` / `landscape-webui/package.json`）。
+- 测试：`cargo check`、`test-webserver`（333s）、`vue-tsc` + `vite build` 全绿；新增 4 条安全模式单测（会话与权限、心跳上限、看门狗脚本契约、非法 id 拒绝）。
+- 限制：安全模式只覆盖“应用配置版本”这条会重启的路径，普通页面即时生效字段不进入事务；看门狗依赖 Linux `systemd-run`/`setsid`，非 Linux 直接拒绝；整机断电重启不在本机制内。
+
 ## 26.2.1 — 2026-12-18
 
 ### 配置版本与恢复暂存（26.2.1）

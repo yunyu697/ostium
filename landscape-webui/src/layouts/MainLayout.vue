@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import RouteTabs from "@/components/layout/header/RouteTabs.vue";
 
@@ -16,6 +16,8 @@ import GlobalTerminal from "@/components/GlobalTerminal.vue";
 import OstiumSiderBar from "@/layouts/OstiumSiderBar.vue";
 import ThemeMenu from "@/components/layout/header/ThemeMenu.vue";
 import UpdateBadge from "@/components/layout/header/UpdateBadge.vue";
+import SafeModeBanner from "@/components/layout/SafeModeBanner.vue";
+import { useSafeModeStore } from "@/stores/safe_mode";
 
 import { useMobileLayout } from "@/composables/useMobileLayout";
 
@@ -33,6 +35,10 @@ const frontEndStore = useFrontEndStore();
 const capabilityStore = useCapabilityStore();
 const ptyStore = usePtyStore();
 const enrolledDeviceStore = useEnrolledDeviceStore();
+const safeModeStore = useSafeModeStore();
+
+onMounted(() => safeModeStore.START_POLLING());
+onUnmounted(() => safeModeStore.STOP_POLLING());
 
 void capabilityStore.LOAD();
 
@@ -136,9 +142,14 @@ function focusRegion(id: string) {
           </n-flex>
         </n-layout-header>
 
+        <SafeModeBanner />
+
         <div
           class="workspace"
-          :class="{ 'dock-bottom': ptyStore.dockPosition === 'bottom' }"
+          :class="{
+            'dock-bottom': ptyStore.dockPosition === 'bottom',
+            'has-safe-banner': safeModeStore.active,
+          }"
         >
           <GlobalTerminal />
           <n-layout
@@ -186,6 +197,9 @@ function focusRegion(id: string) {
 .workspace.dock-bottom {
   flex-direction: column-reverse;
 }
+.workspace.has-safe-banner {
+  inset: 112px 0 0 0;
+}
 .layout-content {
   flex: 1;
   min-width: 0;
@@ -200,6 +214,9 @@ function focusRegion(id: string) {
   }
   .workspace {
     inset: 56px 0 0 0;
+  }
+  .workspace.has-safe-banner {
+    inset: 144px 0 0 0;
   }
   .layout-content {
     padding: 0 16px;

@@ -192,6 +192,7 @@ async fn run_system(
     system::management_access::init(&home_path, config.web.https_port).await;
     system::update::init(config.web.web_root.clone(), config.web.https_port);
     system::sqm::init();
+    system::safe_mode::resume_on_start(&home_path);
     system::speedtest::init();
 
     // 初始化结束

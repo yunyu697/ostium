@@ -43,6 +43,7 @@ use crate::system::capture::get_capture_paths;
 use crate::system::config::get_sys_config_paths;
 use crate::system::config_revision::get_config_revision_paths;
 use crate::system::frp::get_frp_paths;
+use crate::system::safe_mode::get_safe_mode_paths;
 use crate::system::speedtest::get_speedtest_paths;
 use crate::system::sqm::get_sqm_paths;
 use crate::system::wireguard::get_wireguard_paths;
@@ -168,6 +169,7 @@ pub fn build_system_openapi_router() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .merge(get_sys_config_paths())
         .merge(get_config_revision_paths())
+        .merge(get_safe_mode_paths())
         .merge(crate::system::update::get_update_paths())
         .merge(get_sqm_paths())
         .merge(get_speedtest_paths())

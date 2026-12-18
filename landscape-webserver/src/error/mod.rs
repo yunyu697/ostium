@@ -139,6 +139,10 @@ pub enum LandscapeApiError {
     ConfigRevisionInvalid(String),
     #[error("config revision not found: {0}")]
     ConfigRevisionNotFound(String),
+    #[error("safe mode failed: {0}")]
+    SafeMode(String),
+    #[error("safe mode conflict: {0}")]
+    SafeModeConflict(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -202,6 +206,8 @@ impl LandscapeApiError {
             Self::Fail2ban(_) => "fail2ban.failed",
             Self::ConfigRevisionInvalid(_) => "config_revision.invalid",
             Self::ConfigRevisionNotFound(_) => "config_revision.not_found",
+            Self::SafeMode(_) => "safe_mode.failed",
+            Self::SafeModeConflict(_) => "safe_mode.conflict",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -261,6 +267,8 @@ impl LandscapeApiError {
             Self::Fail2ban(_) => StatusCode::BAD_REQUEST,
             Self::ConfigRevisionInvalid(_) => StatusCode::BAD_REQUEST,
             Self::ConfigRevisionNotFound(_) => StatusCode::NOT_FOUND,
+            Self::SafeMode(_) => StatusCode::BAD_REQUEST,
+            Self::SafeModeConflict(_) => StatusCode::CONFLICT,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -318,6 +326,7 @@ impl LandscapeApiError {
             Self::ConfigRevisionInvalid(_) | Self::ConfigRevisionNotFound(_) => {
                 serde_json::json!({})
             }
+            Self::SafeMode(_) | Self::SafeModeConflict(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -381,6 +390,7 @@ impl LandscapeApiError {
             Self::ConfigRevisionInvalid(message) | Self::ConfigRevisionNotFound(message) => {
                 message.clone()
             }
+            Self::SafeMode(message) | Self::SafeModeConflict(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

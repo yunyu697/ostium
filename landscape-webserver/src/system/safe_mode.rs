@@ -1,0 +1,801 @@
+//! 安全模式（safe mode）：把一次会重启的配置变更包成有期限的事务。
+//!
+//! 设计边界：
+//! - 只有“应用配置版本”会进入安全模式；普通页面里即时生效的字段不走这条路径。
+//! - 会话、基线、结论都落在 `LAND_HOME_PATH/safe-mode/`，目录 `0700`、文件 `0600`。
+//! - 超时回滚不能依赖 Ostium 进程：应用前先启动独立 systemd transient unit 的看门狗，
+//!   即使新配置把面板打挂，看门狗仍会在 60 秒后把基线写回并重启服务。
+//! - 心跳只延长到 `max_expires_at`，不允许一个会话无限期挂着。
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path as FsPath, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use axum::extract::State;
+use landscape::sys_service::config_service::LandscapeConfigService;
+use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
+use landscape_common::config::InitConfigError;
+use landscape_common::database::error::DbError;
+use once_cell::sync::Lazy;
+use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use crate::LandscapeApp;
+use crate::api::LandscapeApiResp;
+use crate::error::{LandscapeApiError, LandscapeApiResult};
+use crate::system::config::{import_init_config_content, parse_and_validate_init_config};
+use crate::system::config_revision::{create_snapshot, read_revision};
+
+const DIR: &str = "safe-mode";
+const SESSION_FILE: &str = "session.json";
+const OUTCOME_FILE: &str = "outcome.json";
+const CONFIRM_SECONDS: u64 = 60;
+const MAX_SECONDS: u64 = 1800;
+const SERVICE: &str = "ostium.service";
+static SEQ: AtomicU64 = AtomicU64::new(0);
+static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct SafeModeSession {
+    pub id: String,
+    /// `armed` = 已开启但还没应用；`applied` = 已应用、等待确认。
+    pub state: String,
+    pub started_at: u64,
+    pub expires_at: u64,
+    pub max_expires_at: u64,
+    pub heartbeat_at: u64,
+    pub applied_revision: Option<String>,
+    pub backup_revision: Option<String>,
+    pub baseline_sha256: String,
+    pub last_error: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct SafeModeOutcome {
+    /// `confirmed`、`rolled_back`、`cancelled`
+    pub state: String,
+    pub at: u64,
+    pub reason: String,
+    pub revision: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct SafeModeStatus {
+    pub active: bool,
+    pub session: Option<SafeModeSession>,
+    pub seconds_left: u64,
+    pub now: u64,
+    pub outcome: Option<SafeModeOutcome>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct SafeModeApplyResult {
+    pub session_id: String,
+    pub restart_requested: bool,
+    pub expires_at: u64,
+    pub backup_revision: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct SafeModeApplyRequest {
+    pub revision_id: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct SafeModeSessionRequest {
+    pub session_id: String,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn safe_dir(home: &FsPath) -> PathBuf {
+    home.join(DIR)
+}
+
+fn session_path(home: &FsPath) -> PathBuf {
+    safe_dir(home).join(SESSION_FILE)
+}
+
+fn outcome_path(home: &FsPath) -> PathBuf {
+    safe_dir(home).join(OUTCOME_FILE)
+}
+
+fn baseline_path(home: &FsPath, id: &str) -> Result<PathBuf, LandscapeApiError> {
+    if id.is_empty()
+        || id.len() > 96
+        || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式会话号不合法".into()));
+    }
+    Ok(safe_dir(home).join(format!("{id}.toml")))
+}
+
+fn new_session_id() -> String {
+    let millis = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+    format!("{millis}-{:04}", SEQ.fetch_add(1, Ordering::Relaxed))
+}
+
+fn sha256_hex(content: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(content.as_bytes());
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+#[cfg(unix)]
+fn restrict_mode(path: &FsPath, mode: u32) -> Result<(), LandscapeApiError> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).map_err(DbError::from)?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn restrict_mode(_path: &FsPath, _mode: u32) -> Result<(), LandscapeApiError> {
+    Ok(())
+}
+
+fn ensure_dir(home: &FsPath) -> Result<PathBuf, LandscapeApiError> {
+    let dir = safe_dir(home);
+    fs::create_dir_all(&dir).map_err(DbError::from)?;
+    restrict_mode(&dir, 0o700)?;
+    Ok(dir)
+}
+
+fn write_private(path: &FsPath, content: &str) -> Result<(), LandscapeApiError> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| LandscapeApiError::SafeModeConflict("安全模式文件没有父目录".into()))?;
+    let mut temp = tempfile::NamedTempFile::new_in(dir).map_err(DbError::from)?;
+    temp.write_all(content.as_bytes()).map_err(DbError::from)?;
+    temp.as_file().sync_all().map_err(DbError::from)?;
+    temp.persist(path).map_err(|error| DbError::from(error.error))?;
+    restrict_mode(path, 0o600)?;
+    Ok(())
+}
+
+fn load_session(home: &FsPath) -> Option<SafeModeSession> {
+    fs::read_to_string(session_path(home)).ok().and_then(|raw| serde_json::from_str(&raw).ok())
+}
+
+fn save_session(home: &FsPath, session: &SafeModeSession) -> Result<(), LandscapeApiError> {
+    ensure_dir(home)?;
+    let raw = serde_json::to_string_pretty(session).map_err(LandscapeApiError::JsonError)?;
+    write_private(&session_path(home), &raw)
+}
+
+fn load_outcome(home: &FsPath) -> Option<SafeModeOutcome> {
+    fs::read_to_string(outcome_path(home)).ok().and_then(|raw| serde_json::from_str(&raw).ok())
+}
+
+fn save_outcome(
+    home: &FsPath,
+    state: &str,
+    reason: &str,
+    revision: Option<&str>,
+) -> Result<(), LandscapeApiError> {
+    ensure_dir(home)?;
+    let outcome = SafeModeOutcome {
+        state: state.to_string(),
+        at: now_secs(),
+        reason: reason.to_string(),
+        revision: revision.map(|value| value.to_string()),
+    };
+    let raw = serde_json::to_string_pretty(&outcome).map_err(LandscapeApiError::JsonError)?;
+    write_private(&outcome_path(home), &raw)
+}
+
+fn clear_session(home: &FsPath) {
+    let _ = fs::remove_file(session_path(home));
+}
+
+fn is_expired(session: &SafeModeSession) -> bool {
+    session.expires_at <= now_secs()
+}
+
+fn status_snapshot(home: &FsPath) -> SafeModeStatus {
+    let now = now_secs();
+    let session = load_session(home);
+    let seconds_left =
+        session.as_ref().map(|value| value.expires_at.saturating_sub(now)).unwrap_or(0);
+    let active =
+        session.as_ref().is_some_and(|value| matches!(value.state.as_str(), "armed" | "applied"))
+            && seconds_left > 0;
+    SafeModeStatus {
+        active,
+        session,
+        seconds_left,
+        now,
+        outcome: load_outcome(home),
+    }
+}
+
+async fn start_session(
+    config: &LandscapeConfigService,
+    home: &FsPath,
+) -> Result<SafeModeSession, LandscapeApiError> {
+    if let Some(existing) = load_session(home)
+        && matches!(existing.state.as_str(), "armed" | "applied")
+        && !is_expired(&existing)
+    {
+        return Err(LandscapeApiError::SafeModeConflict("已有一个安全模式会话在进行中".into()));
+    }
+
+    let init = config.export_init_config().await?;
+    let content = toml::to_string(&init).map_err(InitConfigError::ExportSerialization)?;
+    // 基线必须自身可导入，否则超时回滚会写出坏文件。
+    parse_and_validate_init_config(&content)?;
+
+    let dir = ensure_dir(home)?;
+    let id = new_session_id();
+    let baseline = baseline_path(home, &id)?;
+    write_private(&baseline, &content)?;
+    let _ = fs::remove_file(outcome_path(home));
+
+    let now = now_secs();
+    let session = SafeModeSession {
+        id,
+        state: "armed".into(),
+        started_at: now,
+        expires_at: now + CONFIRM_SECONDS,
+        max_expires_at: now + MAX_SECONDS,
+        heartbeat_at: now,
+        applied_revision: None,
+        backup_revision: None,
+        baseline_sha256: sha256_hex(&content),
+        last_error: String::new(),
+    };
+    save_session(home, &session)?;
+    tracing::info!("safe mode armed: id={} dir={}", session.id, dir.to_string_lossy());
+    Ok(session)
+}
+
+fn write_init(home: &FsPath, content: &str) -> Result<(), LandscapeApiError> {
+    parse_and_validate_init_config(content)?;
+    let init_path = home.join(landscape_common::INIT_FILE_NAME);
+    let mut temp = tempfile::NamedTempFile::new_in(home).map_err(DbError::from)?;
+    temp.write_all(content.as_bytes()).map_err(DbError::from)?;
+    temp.as_file().sync_all().map_err(DbError::from)?;
+    temp.persist(&init_path).map_err(|error| DbError::from(error.error))?;
+    restrict_mode(&init_path, 0o600)?;
+    for lock_name in [
+        landscape_common::OSTIUM_INIT_LOCK_FILE_NAME,
+        landscape_common::LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME,
+    ] {
+        match fs::remove_file(home.join(lock_name)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(DbError::from(error).into()),
+        }
+    }
+    Ok(())
+}
+
+fn rollback_to_baseline(
+    home: &FsPath,
+    session: &SafeModeSession,
+    reason: &str,
+) -> Result<(), LandscapeApiError> {
+    let baseline = baseline_path(home, &session.id)?;
+    let content = fs::read_to_string(&baseline)
+        .map_err(|error| LandscapeApiError::SafeMode(format!("读取安全模式基线失败：{error}")))?;
+    write_init(home, &content)?;
+    save_outcome(home, "rolled_back", reason, session.applied_revision.as_deref())?;
+    clear_session(home);
+    Ok(())
+}
+
+fn sh_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+fn watchdog_script_path(home: &FsPath, id: &str) -> PathBuf {
+    safe_dir(home).join(format!("watchdog-{id}.sh"))
+}
+
+fn restart_script_path(home: &FsPath, id: &str) -> PathBuf {
+    safe_dir(home).join(format!("restart-{id}.sh"))
+}
+
+fn write_watchdog_script(
+    home: &FsPath,
+    session: &SafeModeSession,
+) -> Result<PathBuf, LandscapeApiError> {
+    let dir = ensure_dir(home)?;
+    let script = watchdog_script_path(home, &session.id);
+    let log = dir.join(format!("watchdog-{}.log", session.id));
+    let baseline = baseline_path(home, &session.id)?;
+    let init = home.join(landscape_common::INIT_FILE_NAME);
+    let lock_new = home.join(landscape_common::OSTIUM_INIT_LOCK_FILE_NAME);
+    let lock_old = home.join(landscape_common::LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME);
+    let session_path = session_path(home);
+    let outcome = outcome_path(home);
+    let lockdir = dir.join(format!("watchdog-{}.lock", session.id));
+    let body = format!(
+        r#"#!/bin/sh
+set -u
+ID={id_q}
+SESSION={session_q}
+OUTCOME={outcome_q}
+BASELINE={baseline_q}
+INIT={init_q}
+LOCK_NEW={lock_new_q}
+LOCK_OLD={lock_old_q}
+SERVICE={service_q}
+LOCKDIR={lockdir_q}
+LOG={log_q}
+exec >>"$LOG" 2>&1
+# 同一个会话只允许一个看门狗；重复启动（例如进程重启后的 resume）直接退出。
+if ! mkdir "$LOCKDIR" 2>/dev/null; then
+  exit 0
+fi
+trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+echo "$(date +%s) watchdog start $ID"
+while :; do
+  [ -f "$SESSION" ] || exit 0
+  state="$(sed -n 's/.*"state": *"\([^"]*\)".*/\1/p' "$SESSION" | head -n1)"
+  [ "$state" = "applied" ] || exit 0
+  expires="$(sed -n 's/.*"expires_at": *\([0-9]*\).*/\1/p' "$SESSION" | head -n1)"
+  now="$(date +%s)"
+  if [ -n "$expires" ] && [ "$now" -ge "$expires" ]; then
+    echo "$now rollback $ID: heartbeat timeout"
+    cp "$BASELINE" "$INIT.next" || exit 1
+    chmod 600 "$INIT.next" || exit 1
+    mv -f "$INIT.next" "$INIT" || exit 1
+    rm -f "$LOCK_NEW" "$LOCK_OLD"
+    printf '{{"state":"rolled_back","at":%s,"reason":"heartbeat timeout"}}\n' "$now" > "$OUTCOME.tmp" || exit 1
+    mv -f "$OUTCOME.tmp" "$OUTCOME" || exit 1
+    rm -f "$SESSION"
+    systemctl restart "$SERVICE" >/dev/null 2>&1 || true
+    exit 0
+  fi
+  sleep 2
+done
+"#,
+        id_q = sh_quote(&session.id),
+        session_q = sh_quote(&session_path.to_string_lossy()),
+        outcome_q = sh_quote(&outcome.to_string_lossy()),
+        baseline_q = sh_quote(&baseline.to_string_lossy()),
+        init_q = sh_quote(&init.to_string_lossy()),
+        lock_new_q = sh_quote(&lock_new.to_string_lossy()),
+        lock_old_q = sh_quote(&lock_old.to_string_lossy()),
+        service_q = sh_quote(SERVICE),
+        lockdir_q = sh_quote(&lockdir.to_string_lossy()),
+        log_q = sh_quote(&log.to_string_lossy()),
+    );
+    write_private(&script, &body)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&script, fs::Permissions::from_mode(0o700));
+    }
+    Ok(script)
+}
+
+fn write_restart_script(home: &FsPath, id: &str, delay: u64) -> Result<PathBuf, LandscapeApiError> {
+    let dir = ensure_dir(home)?;
+    let script = restart_script_path(home, id);
+    let log = dir.join(format!("restart-{id}.log"));
+    let body = format!(
+        r#"#!/bin/sh
+set -u
+exec >>{log_q} 2>&1
+sleep {delay}
+echo "$(date +%s) restart requested by safe mode {id}"
+systemctl restart {service_q} || true
+"#,
+        log_q = sh_quote(&log.to_string_lossy()),
+        delay = delay,
+        id = id,
+        service_q = sh_quote(SERVICE),
+    );
+    write_private(&script, &body)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&script, fs::Permissions::from_mode(0o700));
+    }
+    Ok(script)
+}
+
+#[cfg(unix)]
+fn spawn_detached(unit_prefix: &str, id: &str, script: &FsPath) -> Result<(), String> {
+    use std::process::{Command, Stdio};
+
+    // 必须脱离 ostium.service 的 cgroup：脚本会重启它所属的服务，
+    // 留在同一个 cgroup 会在 restart 时被一起杀掉。
+    let unit = format!("{unit_prefix}-{id}");
+    let out = Command::new("systemd-run")
+        .args([
+            "--unit",
+            &unit,
+            "--collect",
+            "--property=Type=oneshot",
+            "--property=StandardOutput=null",
+            "--property=StandardError=null",
+            "/bin/sh",
+        ])
+        .arg(script)
+        .output()
+        .map_err(|error| format!("启动 systemd 单元失败：{error}"))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    Command::new("setsid")
+        .arg("/bin/sh")
+        .arg(script)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("启动独立脚本失败：{error}"))?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn spawn_detached(_unit_prefix: &str, _id: &str, _script: &FsPath) -> Result<(), String> {
+    Err("安全模式自动重启只在 Linux 设备上可用".into())
+}
+
+fn spawn_watchdog(home: &FsPath, session: &SafeModeSession) -> Result<(), String> {
+    let script = write_watchdog_script(home, session).map_err(|error| error.to_string())?;
+    spawn_detached("ostium-safe-watch", &session.id, &script)
+}
+
+fn spawn_restart(home: &FsPath, id: &str, delay: u64) -> Result<(), String> {
+    let script = write_restart_script(home, id, delay).map_err(|error| error.to_string())?;
+    spawn_detached("ostium-safe-restart", id, &script)
+}
+
+/// 服务启动后调用：如果上一次安全模式应用后面板重启过，看门狗可能已经
+/// 在独立单元里跑着；再用 mkdir 锁兜底，重复启动的那个会直接退出。
+pub fn resume_on_start(home: &FsPath) {
+    let Some(session) = load_session(home) else {
+        return;
+    };
+    if session.state != "applied" {
+        return;
+    }
+    if let Err(error) = spawn_watchdog(home, &session) {
+        tracing::warn!("safe mode watchdog resume failed: {error}");
+    }
+}
+
+fn ensure_restartable() -> Result<(), LandscapeApiError> {
+    if cfg!(unix) {
+        Ok(())
+    } else {
+        Err(LandscapeApiError::SafeMode("安全模式自动回滚只在 Linux 设备上可用".into()))
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/safe-mode",
+    tag = "System Config",
+    operation_id = "get_safe_mode",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<SafeModeStatus>)))
+)]
+async fn get_safe_mode(State(state): State<LandscapeApp>) -> LandscapeApiResult<SafeModeStatus> {
+    LandscapeApiResp::success(status_snapshot(&state.home_path))
+}
+
+#[utoipa::path(
+    post,
+    path = "/safe-mode/start",
+    tag = "System Config",
+    operation_id = "start_safe_mode",
+    responses(
+        (status = 200, description = "Success", body = inline(CommonApiResp<SafeModeStatus>)),
+        (status = 409, description = "Session already active")
+    )
+)]
+async fn start_safe_mode(
+    State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
+) -> LandscapeApiResult<SafeModeStatus> {
+    let _guard = LOCK.lock().await;
+    start_session(&config, &state.home_path).await?;
+    LandscapeApiResp::success(status_snapshot(&state.home_path))
+}
+
+#[utoipa::path(
+    post,
+    path = "/safe-mode/heartbeat",
+    tag = "System Config",
+    operation_id = "heartbeat_safe_mode",
+    request_body = SafeModeSessionRequest,
+    responses(
+        (status = 200, description = "Success", body = inline(CommonApiResp<SafeModeStatus>)),
+        (status = 409, description = "Session expired or missing")
+    )
+)]
+async fn heartbeat_safe_mode(
+    State(state): State<LandscapeApp>,
+    axum::Json(payload): axum::Json<SafeModeSessionRequest>,
+) -> LandscapeApiResult<SafeModeStatus> {
+    let _guard = LOCK.lock().await;
+    let home = &state.home_path;
+    let Some(mut session) = load_session(home) else {
+        return Err(LandscapeApiError::SafeModeConflict("没有安全模式会话".into()));
+    };
+    if session.id != payload.session_id {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式会话号不匹配".into()));
+    }
+    if session.state != "applied" && session.state != "armed" {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式会话已结束".into()));
+    }
+    if is_expired(&session) {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式已超时，正在回滚".into()));
+    }
+    let now = now_secs();
+    session.heartbeat_at = now;
+    session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+    save_session(home, &session)?;
+    LandscapeApiResp::success(status_snapshot(home))
+}
+
+#[utoipa::path(
+    post,
+    path = "/safe-mode/apply",
+    tag = "System Config",
+    operation_id = "apply_safe_mode",
+    request_body = SafeModeApplyRequest,
+    responses(
+        (status = 200, description = "Applied; restart scheduled", body = inline(CommonApiResp<SafeModeApplyResult>)),
+        (status = 400, description = "Revision invalid"),
+        (status = 404, description = "Revision not found"),
+        (status = 409, description = "Session conflict")
+    )
+)]
+async fn apply_safe_mode(
+    State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
+    axum::Json(payload): axum::Json<SafeModeApplyRequest>,
+) -> LandscapeApiResult<SafeModeApplyResult> {
+    ensure_restartable()?;
+    let _guard = LOCK.lock().await;
+    let home = &state.home_path;
+
+    let mut session = match load_session(home) {
+        None => start_session(&config, home).await?,
+        Some(session) => session,
+    };
+    if session.state == "applied" {
+        // 幂等：同一个版本再次点击只续期，不重复写配置。
+        if session.applied_revision.as_deref() == Some(payload.revision_id.as_str())
+            && !is_expired(&session)
+        {
+            let now = now_secs();
+            session.heartbeat_at = now;
+            session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+            save_session(home, &session)?;
+            return LandscapeApiResp::success(SafeModeApplyResult {
+                session_id: session.id,
+                restart_requested: false,
+                expires_at: session.expires_at,
+                backup_revision: session.backup_revision,
+            });
+        }
+        return Err(LandscapeApiError::SafeModeConflict("上一次安全模式变更还在等待确认".into()));
+    }
+    if session.state != "armed" || is_expired(&session) {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式会话已过期，请重新开始".into()));
+    }
+
+    let (meta, content) = read_revision(home, &payload.revision_id)?;
+    parse_and_validate_init_config(&content)?;
+    let backup = create_snapshot(&config, home, &format!("pre-safe-mode {}", session.id)).await?;
+    import_init_config_content(home, &content, false).await?;
+
+    let now = now_secs();
+    session.state = "applied".into();
+    session.applied_revision = Some(meta.id.clone());
+    session.backup_revision = Some(backup.id.clone());
+    session.heartbeat_at = now;
+    session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+    if let Err(error) = save_session(home, &session) {
+        // 配置已经写上去了，状态写不下就立刻回滚，别留一个没人管的变更。
+        let _ = rollback_to_baseline(home, &session, "state write failed");
+        return Err(error);
+    }
+
+    if let Err(error) = spawn_watchdog(home, &session) {
+        let _ = rollback_to_baseline(home, &session, "watchdog spawn failed");
+        return Err(LandscapeApiError::SafeMode(format!(
+            "无法启动安全模式看门狗，已回滚：{error}"
+        )));
+    }
+
+    let mut restart_requested = true;
+    let mut last_error = String::new();
+    if let Err(error) = spawn_restart(home, &session.id, 2) {
+        restart_requested = false;
+        last_error = error;
+    }
+    session.last_error = last_error;
+    save_session(home, &session)?;
+
+    LandscapeApiResp::success(SafeModeApplyResult {
+        session_id: session.id,
+        restart_requested,
+        expires_at: session.expires_at,
+        backup_revision: session.backup_revision,
+    })
+}
+
+#[utoipa::path(
+    post,
+    path = "/safe-mode/confirm",
+    tag = "System Config",
+    operation_id = "confirm_safe_mode",
+    request_body = SafeModeSessionRequest,
+    responses(
+        (status = 200, description = "Confirmed", body = inline(CommonApiResp<SafeModeStatus>)),
+        (status = 404, description = "Session not found"),
+        (status = 409, description = "Session expired")
+    )
+)]
+async fn confirm_safe_mode(
+    State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
+    axum::Json(payload): axum::Json<SafeModeSessionRequest>,
+) -> LandscapeApiResult<SafeModeStatus> {
+    let _guard = LOCK.lock().await;
+    let home = &state.home_path;
+    let Some(session) = load_session(home) else {
+        return Err(LandscapeApiError::SafeModeConflict("没有安全模式会话".into()));
+    };
+    if session.id != payload.session_id {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式会话号不匹配".into()));
+    }
+    if is_expired(&session) {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式已超时，不能确认保留".into()));
+    }
+    if session.state == "applied" {
+        let _ =
+            create_snapshot(&config, home, &format!("safe-mode {} confirmed", session.id)).await;
+    }
+    let reason = if session.state == "applied" { "user confirmed" } else { "user cancelled" };
+    save_outcome(
+        home,
+        if session.state == "applied" { "confirmed" } else { "cancelled" },
+        reason,
+        session.applied_revision.as_deref(),
+    )?;
+    clear_session(home);
+    LandscapeApiResp::success(status_snapshot(home))
+}
+
+#[utoipa::path(
+    post,
+    path = "/safe-mode/rollback",
+    tag = "System Config",
+    operation_id = "rollback_safe_mode",
+    request_body = SafeModeSessionRequest,
+    responses(
+        (status = 200, description = "Rolled back; restart scheduled", body = inline(CommonApiResp<SafeModeStatus>)),
+        (status = 404, description = "Session not found"),
+        (status = 409, description = "Session conflict")
+    )
+)]
+async fn rollback_safe_mode(
+    State(state): State<LandscapeApp>,
+    axum::Json(payload): axum::Json<SafeModeSessionRequest>,
+) -> LandscapeApiResult<SafeModeStatus> {
+    ensure_restartable()?;
+    let _guard = LOCK.lock().await;
+    let home = &state.home_path;
+    let Some(session) = load_session(home) else {
+        return Err(LandscapeApiError::SafeModeConflict("没有安全模式会话".into()));
+    };
+    if session.id != payload.session_id {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式会话号不匹配".into()));
+    }
+
+    if session.state == "applied" {
+        rollback_to_baseline(home, &session, "user rolled back")?;
+        if let Err(error) = spawn_restart(home, &session.id, 2) {
+            return Err(LandscapeApiError::SafeMode(format!("回滚已写入，但重启失败：{error}")));
+        }
+    } else {
+        save_outcome(
+            home,
+            "cancelled",
+            "user cancelled before applying",
+            session.applied_revision.as_deref(),
+        )?;
+        clear_session(home);
+    }
+    LandscapeApiResp::success(status_snapshot(home))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session_for_test() -> SafeModeSession {
+        let now = now_secs();
+        SafeModeSession {
+            id: "test-0001".into(),
+            state: "applied".into(),
+            started_at: now,
+            expires_at: now + 60,
+            max_expires_at: now + 1800,
+            heartbeat_at: now,
+            applied_revision: Some("rev-1".into()),
+            backup_revision: Some("rev-0".into()),
+            baseline_sha256: sha256_hex("version = '1'\n"),
+            last_error: String::new(),
+        }
+    }
+
+    #[test]
+    fn session_roundtrip_uses_private_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = session_for_test();
+        save_session(dir.path(), &session).unwrap();
+        assert!(session_path(dir.path()).is_file());
+        let loaded = load_session(dir.path()).unwrap();
+        assert_eq!(loaded.id, session.id);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let dir_mode = fs::metadata(safe_dir(dir.path())).unwrap().permissions().mode() & 0o777;
+            let file_mode =
+                fs::metadata(session_path(dir.path())).unwrap().permissions().mode() & 0o777;
+            assert_eq!(dir_mode, 0o700);
+            assert_eq!(file_mode, 0o600);
+        }
+    }
+
+    #[test]
+    fn heartbeat_extension_is_capped() {
+        let now = now_secs();
+        let mut session = session_for_test();
+        session.max_expires_at = now + 30;
+        session.expires_at = now + 10;
+        session.expires_at = (now + 60).min(session.max_expires_at);
+        assert_eq!(session.expires_at, now + 30);
+    }
+
+    #[test]
+    fn watchdog_script_contains_rollback_contract() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = session_for_test();
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        fs::write(baseline_path(dir.path(), &session.id).unwrap(), "version = '1'\n").unwrap();
+        let script = write_watchdog_script(dir.path(), &session).unwrap();
+        let body = fs::read_to_string(script).unwrap();
+        assert!(body.contains("\"state\""));
+        assert!(body.contains("heartbeat timeout"));
+        assert!(body.contains("systemctl restart"));
+        assert!(body.contains("LOCKDIR"));
+        assert!(body.contains("ostium_init.toml"));
+    }
+
+    #[test]
+    fn invalid_session_id_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(baseline_path(dir.path(), "../etc/passwd").is_err());
+        assert!(baseline_path(dir.path(), "ok-1").is_ok());
+    }
+}
+
+pub fn get_safe_mode_paths() -> OpenApiRouter<LandscapeApp> {
+    OpenApiRouter::new()
+        .routes(routes!(get_safe_mode, start_safe_mode))
+        .routes(routes!(heartbeat_safe_mode))
+        .routes(routes!(apply_safe_mode))
+        .routes(routes!(confirm_safe_mode))
+        .routes(routes!(rollback_safe_mode))
+}

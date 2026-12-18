@@ -23,6 +23,7 @@ import {
   type ConfigRevisionDiff,
   type ConfigRevisionMeta,
 } from "@/api/systemConfigRevision";
+import { applySafeModeRevision } from "@/api/safeMode";
 
 const { t, locale } = useI18n();
 const message = useMessage();
@@ -47,6 +48,7 @@ const diff_meta = ref<ConfigRevisionMeta | null>(null);
 const diff_data = ref<ConfigRevisionDiff | null>(null);
 
 const restore_busy = ref<string | null>(null);
+const safe_busy = ref<string | null>(null);
 
 const date_fmt = computed(
   () =>
@@ -168,6 +170,31 @@ function confirm_restore(meta: ConfigRevisionMeta) {
   });
 }
 
+function confirm_safe_apply(meta: ConfigRevisionMeta) {
+  dialog.warning({
+    title: t("config.history_safe_title"),
+    content: t("config.history_safe_confirm"),
+    positiveText: t("config.history_safe_confirm_btn"),
+    negativeText: t("common.cancel"),
+    onPositiveClick: async () => {
+      safe_busy.value = meta.id;
+      try {
+        const result = await applySafeModeRevision(meta.id);
+        message.success(
+          t("config.history_safe_applied", {
+            backup: result.backup_revision ?? "—",
+          }),
+          { duration: 8000 },
+        );
+      } catch {
+        // The shared axios interceptor already shows the API error.
+      } finally {
+        safe_busy.value = null;
+      }
+    },
+  });
+}
+
 onMounted(refresh);
 
 defineExpose({ refresh });
@@ -247,6 +274,14 @@ defineExpose({ refresh });
                   </NButton>
                   <NButton text @click="download(meta)">
                     {{ t("config.history_action_download") }}
+                  </NButton>
+                  <NButton
+                    text
+                    type="warning"
+                    :loading="safe_busy === meta.id"
+                    @click="confirm_safe_apply(meta)"
+                  >
+                    {{ t("config.history_action_safe_apply") }}
                   </NButton>
                   <NButton
                     text
@@ -442,7 +477,7 @@ defineExpose({ refresh });
 
 .cfh-col-actions {
   width: 1%;
-  min-width: 252px;
+  min-width: 300px;
   white-space: nowrap;
 }
 

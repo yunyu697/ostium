@@ -365,7 +365,7 @@ fn read_meta(home: &FsPath, id: &str) -> Result<ConfigRevisionMeta, LandscapeApi
     Ok(meta)
 }
 
-fn read_revision(
+pub(crate) fn read_revision(
     home: &FsPath,
     id: &str,
 ) -> Result<(ConfigRevisionMeta, String), LandscapeApiError> {
@@ -421,7 +421,7 @@ async fn current_revision_hash(
 ) -> Result<String, LandscapeApiError> {
     Ok(sha256_hex(&current_revision_content(config).await?))
 }
-async fn create_snapshot(
+pub(crate) async fn create_snapshot(
     config: &LandscapeConfigService,
     home: &FsPath,
     reason: &str,

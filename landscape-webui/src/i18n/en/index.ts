@@ -62,6 +62,7 @@ import portalUi from "./portal/index";
 import adguardUi from "./adguard";
 import mosquittoUi from "./mosquitto";
 import guardUi from "./guard";
+import safeModeUi from "./safe_mode";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -116,6 +117,7 @@ export default {
   adguard: adguardUi,
   mosquitto: mosquittoUi,
   guard: guardUi,
+  safe_mode: safeModeUi,
   // "metric" is a cross-cutting concern for metrics display pages.
   // DNS metrics here display query analytics, not DNS feature configuration.
   metric: {
