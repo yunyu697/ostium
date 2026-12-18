@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.3.0 — 2026-12-18
+
+### 变更保护大轮收口（26.3.0）
+
+- 合并 A1 配置版本（`26.2.1`）与 A2 安全模式（`26.2.2`）为变更保护大轮 `26.3.0`：本版只做版本进位、文档与 220 全流程证据收口，不新增功能代码。版本号 `26.2.2` → `26.3.0`，`Cargo.toml`、`Cargo.lock` 全部 13 个 workspace 包与 `landscape-webui/package.json` 同步（只改 `landscape-webserver` 会让 `cargo check --locked` 失败）。
+- 220 集成验收：创建 `a3-220-accept` 快照 `1797573499983-0000`（5,879 B、`sha256=f0882d1f…`、282 行），与当前配置 diff 仅 `remove: debug = false`；安全应用返回 `session=1797573557861-0000`、`backup=1797573557875-0001`、`restart_required=true`；重启后 `started_at` 1797573410→1797573561，重新登录后确认，`outcome=confirmed`。
+- 应用结果：`ostium_init.toml` 首行 `version = "26.3.0"`、含 `debug = false`、sha 与快照一致；`ostium_init.lock` 重建、`ostium.service` active；确认后 current 快照 `1797573572517-0000`。回滚点 `1797573557875-0001` 下载 5,865 B、sha `3f3ce5db3799ce27…`，与元数据 `SHA_MATCH`。
+- 普通重启复核：`started_at` 1797573561→1797573599，版本与 git 不变，快照仍 7 份、current 未变，`GET /` 200。界面：1440 配置版本卡 1152×505.48、7 行、当前行「当前运行」标记、`pageOverflow=false`（`a3-overview-1440.png`、`a3-config-history-1440.png`、`a3-config-audit.json`）。
+- 构建与测试：fat LTO 二进制 67,696,224 B、sha256 `25f185f0a5ebd8cdf9fc8f28913daf33c13fb09d4db59a1979848969b9166477`；`/api/version` `26.3.0 / git=c065a59cc / web=9310594e…`；回滚点 `/root/.ostium/bak-deploy-c065a59cc-20261218-135646`（旧版 sha `a61feb8d7`）。`ci_local.sh --only check` 119s PASS、`test-webserver` PASS、前端 `vue-tsc` + `vite build` 通过。
+- 限制：安全模式只覆盖 `InitConfig`，不含 SQLite DB / Docker 卷 / 应用私有数据；看门狗 `LOCKDIR` 在 SIGKILL 下可能残留；服务重启会使旧 JWT 失效，确认前需重新登录，60 秒窗口实际余量约 45 秒。
+
 ## 26.2.2 — 2026-12-18
 
 ### 安全模式事务与自动回滚（26.2.2）

@@ -274,3 +274,4 @@
 | 2026-12-18 02:05 | 更新源文案 + 登录防护表格 | 新增 `platform/apt.rs::source_label` 与 `apps/runtime.rs::readable_update_source`，apt / Tailscale / ZeroTier / GitHub Release 不再回显原始 URI；fail2ban / Mosquitto 共用一套来源标签。`/guard` 表头 36 / 行 56、失败与封禁列 76、内距 12、jail 提示单行；三档无页面横向溢出。220 已回读 Guard / Mosquitto / Tailscale / ZeroTier / mihomo / sing-box 来源文案 |
 | 2026-12-18 | 配置版本 A1 | 新增 §11「配置版本与变更保护」：快照 `0700`/`0600`、最多 200、只读导出、恢复先校验再 `pre-restore` 备份、写 `ostium_init.toml` 并移除锁、返回 `restart_required`、坏快照不落盘；设置页「数据」组新增配置版本卡 |
 | 2026-12-18 | 安全模式 A2 | §11 补安全模式事务：仅覆盖「应用配置版本」这条会重启的路径，60 秒确认、10 秒心跳、独立看门狗超时回滚、启动恢复；横幅高度按实际测量写 `--safe-banner-height`，禁止用固定偏移压住窄屏换行；自动更新检查失败静默，手动检查才在面板内报因 |
+| 2026-12-18 14:10 | 变更保护大轮收口 A3 | A1/A2 合并为 `26.3.0`，无新功能代码：13 个 workspace 包与前端版本同步，否则 `cargo check --locked` 失败；220 完成快照 → diff → 安全应用 → 确认 → 配置写入与锁重建 → 普通重启恢复 → 回滚点下载；`/api/version` `26.3.0 / git=c065a59cc`、二进制 sha256 `25f185f0…`；tag `v26.3.0`。限制：只覆盖 `InitConfig`，重启后旧 JWT 失效需重登录 |

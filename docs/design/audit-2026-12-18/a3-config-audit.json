@@ -1,0 +1,84 @@
+{
+  "safe_mode": {
+    "active": false,
+    "outcome": {
+      "state": "confirmed",
+      "at": 1797573572,
+      "reason": "user confirmed",
+      "revision": "1797573499983-0000"
+    },
+    "seconds_left": 0
+  },
+  "revisions": {
+    "current_id": "1797573572517-0000",
+    "count": 7,
+    "rows": [
+      {
+        "id": "1797573572517-0000",
+        "reason": "safe-mode 1797573557861-0000 confirmed",
+        "version": "26.3.0",
+        "current": true,
+        "bytes": 5879,
+        "sha256": "f0882d1fdeb67d0466932ae63fc0eea24dc0dacc71bc1ee91820cf8f48187b2a"
+      },
+      {
+        "id": "1797573557875-0001",
+        "reason": "pre-safe-mode 1797573557861-0000",
+        "version": "26.3.0",
+        "current": false,
+        "bytes": 5865,
+        "sha256": "3f3ce5db3799ce2702112e250da6008367d7f70c1d17d4f3eb70d39b1c010704"
+      },
+      {
+        "id": "1797573499983-0000",
+        "reason": "a3-220-accept",
+        "version": "26.3.0",
+        "current": false,
+        "bytes": 5879,
+        "sha256": "f0882d1fdeb67d0466932ae63fc0eea24dc0dacc71bc1ee91820cf8f48187b2a"
+      },
+      {
+        "id": "1797565756799-0000",
+        "reason": "safe-mode acceptance 26.2.2",
+        "version": "26.2.2",
+        "current": false,
+        "bytes": 5865,
+        "sha256": "9d2278ddfe02b268df2433eaebea62f4c14c65d52bc1818a3dacfc2d51140e7d"
+      },
+      {
+        "id": "1797560912626-0002",
+        "reason": "pre-restore 1797560880505-0000",
+        "version": "26.2.1",
+        "current": false,
+        "bytes": 5865,
+        "sha256": "5bbd891a1febc5d339825e28892f51e56d12c9b7a2479640f35a87d2ac9900e4"
+      },
+      {
+        "id": "1797560898558-0001",
+        "reason": "a1-220-accept",
+        "version": "26.2.1",
+        "current": false,
+        "bytes": 5865,
+        "sha256": "5bbd891a1febc5d339825e28892f51e56d12c9b7a2479640f35a87d2ac9900e4"
+      },
+      {
+        "id": "1797560880505-0000",
+        "reason": "baseline",
+        "version": "26.2.1",
+        "current": false,
+        "bytes": 5865,
+        "sha256": "5bbd891a1febc5d339825e28892f51e56d12c9b7a2479640f35a87d2ac9900e4"
+      }
+    ]
+  },
+  "card": {
+    "box": {
+      "x": 268,
+      "y": 593.796875,
+      "width": 1151.984375,
+      "height": 505.484375
+    },
+    "pageOverflow": false,
+    "text": "配置版本\n\n每次创建快照都会保存当时完整的网络配置 TOML，最多保留 200 份；恢复前会先自动备份当前配置。\n7/200\n\n快照说明，例如“改 Flow 前”\n创建快照\n时间\t说明\t版本\t大小\t摘要\t操作\n2026年12月18日 13:59\n当前运行\n\tsafe-mode 1797573557861-0000 confirmed\t26.3.0\t5.7 KiB\tf0882d1fdeb6\t\n查看\n与当前对比\n下载\n安全应用\n恢复\n\n2026年12月18日 13:59\tpre-safe-mode 1797573557861-0000\t26.3.0\t5.7 KiB\t3f3ce5db3799\t\n查看\n与当前对比\n下载\n安全应用\n恢复\n\n2026年12月18日 13:58\ta3-220-accept\t26.3.0\t5.7 KiB\tf0882d1fdeb6\t\n查看\n与当前对比\n下载\n安全应用\n恢复\n\n2026年12月18日 11:49\tsafe-mode acceptance 26.2.2\t26.2.2\t5.7 KiB\t9d2278ddfe02\t\n查看\n与当前对比\n下载\n安全应用\n恢复\n\n2026年12月18日 10:28\tpre-restore 1797560880505-0000\t26.2.1\t5.7 KiB\t5bbd891a1feb\t\n查看\n与当前对比\n下载\n安全应用\n恢复\n\n2026年12月18日 10:28\ta1-220-accept\t26.2.1\t5.7 KiB\t5bbd891a1feb\t\n查看\n与当前对比\n下载\n安全应用\n恢复\n\n2026年12月18日 10:28\tbaseline\t26.2.1\t5.7 KiB\t5bbd891a1feb\t\n查看\n与当前对比\n下载\n安全应用\n恢复\n\n新快照不会自动应用到运行中的配置；只有“恢复”会写入下次启动的初始化文件。"
+  }
+}
