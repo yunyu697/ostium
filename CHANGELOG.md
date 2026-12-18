@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.4.2 — 2026-12-19
+
+### 设备治理 C2：暂停 / 隔离 / 审计（26.4.2）
+
+- 新增 `landscape-webserver/src/system/device_guard.rs`：独立 nft 表 `inet ostium_device_guard`，在 `forward` 钩子按 `ether saddr` 丢弃，并以设备当前 IPv4/IPv6 集合兜底；不动 `input` 链，被管控设备仍可访问 Ostium 管理页。每次变更先单独 `delete table` 忽略不存在错误，再在一个 nft 事务里重建表、集合与三条 drop 规则。
+- 控制状态落 `<LAND_HOME_PATH>/device_guard/state.json`（目录 `0700`、文件 `0600`、临时文件原子替换）；控制键优先 MAC，缺失时退化为 `entry:<uuid>`。暂停带 `until`（epoch 毫秒），后台 30 秒 tick 清理并自动恢复；隔离无到期时间，需手动恢复。审计环形保留 200 条，动作 `pause/isolate/resume/expired/apply_failed`。
+- 新增三条接口：`GET /api/v1/services/lan_devices/guard`、`GET /api/v1/services/lan_devices/guard/audit?limit=`、`POST /api/v1/services/lan_devices/{entry_id}/guard`（body `{action, duration?, note?}`）；暂停时长 `minutes_30/hour_1/tomorrow`，`tomorrow` 落本地次日午夜。新增 `device_guard.not_found/conflict/apply_failed` 三个错误（404/409/500）。
+- 操作返回语义修正：暂停/隔离返回新控制对象；恢复联网返回 `null`，不再把被删除的旧暂停记录当成操作结果返回。
+- 前端设备页操作区新增“管控”下拉：暂停 30 分钟/1 小时/到明天、恢复联网、隔离；隔离前二次确认；设备名旁显示暂停/隔离标签，暂停显示“暂停至 HH:MM”；新增“设备管控审计”卡片（最近 20 条，≤760 两列布局）。
+- 220 实测（`version=26.4.2`）：唯一设备 `bc:24:11:de:6f:30` / `192.168.5.35`。暂停 30 分钟与 1 小时均写入状态并下发 nft 集合与三条 drop 规则；隔离 `until=null`；恢复后 nft 集合清空、接口返回 `null`；把 `until` 置为过期后重启，启动清理写 `action=expired`、nft 归零。测试审计归档 `/root/.ostium/device-guard-evidence-20261219-022215` 与 `/root/.ostium/device-guard-expiry-evidence-final`，线上状态恢复空、审计 `total=0`。
+- 界面证据 `docs/design/audit-2026-12-18/devices-c2-{1440,760,390}.png`：暂停标签、审计卡片正常，三档 `pageOverflow=false`、`overflowX=false`。
+- 220 终版构建与部署（`git=64e4cf804`）：二进制 68,324,464 B、sha256 `af93f0fe2e410afe53b4c61e744d8775dc9da19d2131ec2cf34cd2878bfb5e89`，回滚点 `/root/.ostium/bak-deploy-64e4cf804-20261219-074525`；`/api/version` 返回 `26.4.2 / git=64e4cf804 / web_index_sha256=267e0da1…`、`started_at=1797637530`，静态资产引用缺失 0 / 孤儿 0。
+- 门禁：`check/clippy/test-webserver/frontend/frontend-types/frontend-tests` 全绿；`device_guard` 5 条单测通过。
+- 限制：到期清理只验证了启动路径，30 秒在线 tick 未单独造过期样本；真实阻断未做“暂停后无法新建连接”的端到端流量验证，只验证 nft 规则与集合；时间表、配额不在本小轮，顺延到 `26.4.3`。
+
 ## 26.4.1 — 2026-12-19
 
 ### 设备治理 C1：设备流量历史（26.4.1）
