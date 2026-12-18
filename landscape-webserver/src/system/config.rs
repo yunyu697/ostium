@@ -49,7 +49,7 @@ fn init_config_filename(version: &str) -> String {
     format!("ostium_init_v{version}.toml")
 }
 
-fn parse_and_validate_init_config(content: &str) -> Result<InitConfig, InitConfigError> {
+pub(crate) fn parse_and_validate_init_config(content: &str) -> Result<InitConfig, InitConfigError> {
     let init_config: InitConfig =
         toml::from_str(content).map_err(|e| InitConfigError::Invalid { reason: e.to_string() })?;
     landscape::boot::validate_init_config_version(&init_config)?;
@@ -155,7 +155,7 @@ async fn import_init_config(
     )
 }
 
-async fn import_init_config_content(
+pub(crate) async fn import_init_config_content(
     home_path: &Path,
     content: &str,
     upload_only: bool,

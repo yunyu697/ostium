@@ -157,6 +157,15 @@
 - 备份只服务端生成，存 `LAND_HOME_PATH/platform/backups/<kind>`；tar 用 `-C app_dir .`，sidecar JSON 记 bytes / sha256 / created_at，不接受上传覆盖。
 - 恢复前校验 tar 成员无绝对路径与 `..`；先停 unit、解包到临时目录、目录换名，按恢复前 active 状态启回；失败回滚旧目录。
 
+### 配置版本与变更保护
+
+- 快照只存 `InitConfig` 导出的 TOML，落 `LAND_HOME_PATH/config-revisions/`；目录 `0700`、快照与 sidecar `0600`，最多 200 份，超出按时间删最旧。应用私有数据（Docker 卷、AdGuard 数据）不进快照。
+- 快照创建是只读导出，不得改运行中的 DB / 运行态；首次列表可自动留一份 `baseline`，不得每次刷新重复创建。
+- 恢复必须先校验快照可导入，再自动创建 `pre-restore <id>` 当前配置快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；接口返回 `restart_required=true`，由用户显式重启，不在恢复接口里偷偷重启。
+- 坏快照、缺失快照、路径穿越 id 必须在写任何文件前拒绝；恢复失败不得留下半写入的初始化文件。
+- 差异按行级 LCS 输出 `same/add/remove` 与新增/删除计数；超过 4000 行整段替换并标 `truncated`，不引入新 diff 依赖。
+- 设置页入口固定在「数据」组，卡内动作顺序为查看 → 与当前对比 → 下载 → 恢复；恢复必须二次确认并说明“重启后生效”。
+
 ### Ostium 自更新
 
 - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed25519 签名，设备侧先验签再下载。
@@ -253,3 +262,4 @@
 | 2026-12-17 17:55 | Wave 2 登录防护验收 | 审计日志在启动/保存前自动建 `0600` 文件；`sshd`/Mosquitto 改 systemd journal，`sshd` 覆盖三个 unit、Mosquitto 固定 `mosquitto.service`；补 Tailscale CGNAT 不在默认忽略表的说明；220 验收 55/55、更新行为 12/12 |
 | 2026-12-17 23:55 | Wave 3 Compose 模板 | 新增四套模板（netdata/HA/Z2M/ESPHome）与 `open_port` 侧车 `ostium.json`；netdata 从 apt 预设移出改 Compose 外链；IPTV 按真实组播源条件阻塞。Compose 操作列 380、页头/卡内按钮 32、三视口无页面横向溢出；220 netdata `19999` 200、三套模板 `config -q` 通过 |
 | 2026-12-18 02:05 | 更新源文案 + 登录防护表格 | 新增 `platform/apt.rs::source_label` 与 `apps/runtime.rs::readable_update_source`，apt / Tailscale / ZeroTier / GitHub Release 不再回显原始 URI；fail2ban / Mosquitto 共用一套来源标签。`/guard` 表头 36 / 行 56、失败与封禁列 76、内距 12、jail 提示单行；三档无页面横向溢出。220 已回读 Guard / Mosquitto / Tailscale / ZeroTier / mihomo / sing-box 来源文案 |
+| 2026-12-18 | 配置版本 A1 | 新增 §11「配置版本与变更保护」：快照 `0700`/`0600`、最多 200、只读导出、恢复先校验再 `pre-restore` 备份、写 `ostium_init.toml` 并移除锁、返回 `restart_required`、坏快照不落盘；设置页「数据」组新增配置版本卡 |

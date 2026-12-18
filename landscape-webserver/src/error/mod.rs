@@ -135,6 +135,10 @@ pub enum LandscapeApiError {
     Mosquitto(String),
     #[error("fail2ban failed: {0}")]
     Fail2ban(String),
+    #[error("config revision invalid: {0}")]
+    ConfigRevisionInvalid(String),
+    #[error("config revision not found: {0}")]
+    ConfigRevisionNotFound(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -196,6 +200,8 @@ impl LandscapeApiError {
             Self::Adguard(_) => "adguard.failed",
             Self::Mosquitto(_) => "mosquitto.failed",
             Self::Fail2ban(_) => "fail2ban.failed",
+            Self::ConfigRevisionInvalid(_) => "config_revision.invalid",
+            Self::ConfigRevisionNotFound(_) => "config_revision.not_found",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -253,6 +259,8 @@ impl LandscapeApiError {
             Self::Adguard(_) => StatusCode::BAD_REQUEST,
             Self::Mosquitto(_) => StatusCode::BAD_REQUEST,
             Self::Fail2ban(_) => StatusCode::BAD_REQUEST,
+            Self::ConfigRevisionInvalid(_) => StatusCode::BAD_REQUEST,
+            Self::ConfigRevisionNotFound(_) => StatusCode::NOT_FOUND,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -307,6 +315,9 @@ impl LandscapeApiError {
             Self::Adguard(_) => serde_json::json!({}),
             Self::Mosquitto(_) => serde_json::json!({}),
             Self::Fail2ban(_) => serde_json::json!({}),
+            Self::ConfigRevisionInvalid(_) | Self::ConfigRevisionNotFound(_) => {
+                serde_json::json!({})
+            }
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -367,6 +378,9 @@ impl LandscapeApiError {
             Self::Adguard(message) => message.clone(),
             Self::Mosquitto(message) => message.clone(),
             Self::Fail2ban(message) => message.clone(),
+            Self::ConfigRevisionInvalid(message) | Self::ConfigRevisionNotFound(message) => {
+                message.clone()
+            }
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

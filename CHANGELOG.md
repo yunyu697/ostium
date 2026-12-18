@@ -2,6 +2,19 @@
 
 ## Unreleased — 2026-12-18
 
+### 配置版本与恢复暂存（26.2.1）
+
+- 新增 `landscape-webserver/src/system/config_revision.rs` 与 `/api/v1/system/config/revisions`：`GET /` 列表（首次访问自动留 baseline）、`POST /` 创建快照、`GET /{id}` 内容、`GET /{id}/download` 下载、`GET /{id}/diff` 行级差异、`POST /{id}/restore` 暂存恢复。
+- 快照内容为当前 `InitConfig` 导出的完整 TOML，存 `LAND_HOME_PATH/config-revisions/`，目录 `0700`、文件 `0600`；最多保留 200 份，超出按时间删最旧。元数据 sidecar 记录时间、说明、版本、字节数、行数与 sha256。
+- 恢复是“暂存”而不是热改运行库：先校验快照可导入，再自动创建 `pre-restore <id>` 当前配置快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；返回 `restart_required=true`，面板服务重启后按该版本初始化。坏快照在写任何文件前拒绝。
+- 差异按行级 LCS 输出 `same/add/remove` 与新增/删除行数；超过 4000 行退化为整段替换并标 `truncated`，不引入新 diff 依赖。
+- 系统设置「数据」组新增「配置版本」卡：创建快照、列表（时间/说明/版本/大小/摘要/当前标记）、查看 TOML、与当前对比、下载、恢复二次确认；窄屏表格表内横向滚动。
+- 版本号 `26.2.0` → `26.2.1`（`Cargo.toml` / `Cargo.lock` / `landscape-webui/package.json`）。
+- 测试：`cargo check --workspace --features metric-persistent`、`test-webserver` 全绿；`vue-tsc` + `vite build` 通过；新增 6 条配置版本单测（路径穿越、diff、快照 round-trip、恢复暂存、损坏元数据、权限）。
+- 限制：A1 只做快照与暂存恢复，不自动重启、不做安全模式心跳；应用私有数据（Docker 卷、AdGuard 数据）仍走应用备份，不进本快照。
+
+## Unreleased — 2026-12-18
+
 ### 更新源文案与登录防护表格
 
 - 新增 `landscape-webserver/src/platform/apt.rs`：`source_label` 把 `apt-cache madison` 的源 URI 映射成“来源名称（主机）”，覆盖 Debian 官方源、中科大 / 清华 / 阿里云 / 华为云 / 腾讯云 / 上海交大 / 北外镜像；未知主机只显示主机名，无 URI 按 Debian 官方源。fail2ban 与 Mosquitto 删除各自重复的 `parse_source`，统一调用共享函数。

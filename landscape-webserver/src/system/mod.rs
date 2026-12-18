@@ -1,6 +1,7 @@
 pub mod auth_config;
 pub mod capture;
 pub mod config;
+pub mod config_revision;
 pub mod dns_config;
 pub mod frp;
 pub mod gateway_config;

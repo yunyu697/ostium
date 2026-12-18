@@ -19,6 +19,7 @@ import SelfMonitorConfigCard from "@/components/config/SelfMonitorConfigCard.vue
 import { useCapabilityStore } from "@/stores/capability";
 import MetricConfigCard from "@/components/config/MetricConfigCard.vue";
 import BackupConfigCard from "@/components/config/BackupConfigCard.vue";
+import ConfigHistoryCard from "@/components/config/ConfigHistoryCard.vue";
 import AppDataBackupCard from "@/components/platform/AppDataBackupCard.vue";
 import PasswordConfigCard from "@/components/config/PasswordConfigCard.vue";
 import TwoFactorConfigCard from "@/components/config/TwoFactorConfigCard.vue";
@@ -37,6 +38,7 @@ const webAccessStore = useWebAccessConfigStore();
 const message = useMessage();
 const loading = ref(false);
 const load_error = ref(false);
+const history_ref = ref<{ refresh: () => Promise<void> } | null>(null);
 
 type GroupKey = "appearance" | "access" | "data" | "network";
 
@@ -82,6 +84,7 @@ async function reload() {
         webAccessStore.available = false;
         console.warn("web access config unavailable", e);
       }),
+      history_ref.value?.refresh() ?? Promise.resolve(),
     ]);
   } catch (e) {
     load_error.value = true;
@@ -137,6 +140,7 @@ onMounted(reload);
         <div v-show="active_group === 'data'" class="cfg-grid">
           <BackupConfigCard class="cfg-7" />
           <AppDataBackupCard class="cfg-5" />
+          <ConfigHistoryCard ref="history_ref" class="cfg-12" />
           <LanHostnameConfigCard class="cfg-5" />
           <TimeConfigCard class="cfg-12" />
         </div>

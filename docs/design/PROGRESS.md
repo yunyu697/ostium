@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-18 02:05（更新源可读文案 + 登录防护表格行高收口）
+最后更新：2026-12-18（配置版本 A1：快照 / diff / 暂存恢复）
+
+历史 2026-12-18（配置版本 A1）：① 新增 `landscape-webserver/src/system/config_revision.rs` 与 `/api/v1/system/config/revisions`：列表、创建、内容、下载、行级 diff、暂存恢复；快照存 `LAND_HOME_PATH/config-revisions/`，目录 `0700`、文件 `0600`，最多 200 份；首次列表自动留 baseline。② 恢复先校验快照可导入，再自动创建 `pre-restore` 当前快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；返回 `restart_required=true`，不热改运行 DB。③ 系统设置「数据」组新增「配置版本」卡，含创建、查看、对比、下载、恢复二次确认；差异超过 4000 行退化为整段替换。④ 版本 `26.2.1`；`cargo check`、`test-webserver`、`vue-tsc`、`vite build` 通过；新增 6 条单测。⑤ 220 待验收：快照创建/差异/暂存恢复/重启后初始化/坏快照拒绝。⑥ 限制：A1 不做自动重启与安全模式心跳；应用私有数据不进本快照。
 
 历史 2026-12-18 02:05（更新源可读文案 + 登录防护表格行高）：① 新增 `landscape-webserver/src/platform/apt.rs` 的 `source_label`，把 `apt-cache madison` 的源 URI 映射为用户可读文案：Debian 官方源、中科大 / 清华 / 阿里云 / 华为云 / 腾讯云 / 上海交大 / 北外镜像，未知主机只显示主机名；fail2ban 与 Mosquitto 删除各自重复的 `parse_source`，统一调用共享函数。② 新增 `apps/runtime.rs` 的 `readable_update_source`，Tailscale / ZeroTier 显示“官方软件源（主机）”，GitHub Release 显示“GitHub Release（owner/repo 或 asset）”；`check_update` 与 `check_mesh_update` 的成功和缓存失败返回都改用它。前端更新面板去掉等宽字体，Guard / Mosquitto 源文案改为 13px 普通字体并保留 `overflow-wrap:anywhere`。③ `/guard` 封禁表表头由“失败（当前/累计）”“封禁（当前/累计）”收为“失败”“封禁”，说明行补“当前 / 累计”；表头 `nowrap` 且 36 高，第 4/5 列 76px，单元格内距 12px，行固定 56px；中英文 jail 提示同步缩短为单行。④ 220 实测：Guard 更新面板显示“中科大镜像（mirrors.ustc.edu.cn）”，Mosquitto 同源；Tailscale 显示“Tailscale 官方软件源（pkgs.tailscale.com）”、ZeroTier 显示“ZeroTier 官方软件源（download.zerotier.com）”、mihomo / sing-box 显示“GitHub Release（MetaCubeX/mihomo）”“GitHub Release（SagerNet/sing-box）”。封禁表 1440/760/390 三档表头 36、三行 56，表宽 624/688/560，390 表内横向滚动、页面 `overflowX=false`。⑤ 前端 20 文件 / 118 项、`vue-tsc`、`npm run build` 通过；后端 `platform::apt` 3 项、`apps::runtime` 1 项单测与 clippy 通过。终版二进制 67,294,240 B、sha256 `588f55251ca68d461a5d7e661f40036ba7a2f7f6b66d4320b14eec8ee6fe28e4`，220 `/api/version git=019ab996b513 version=26.2.0`，回滚点 `/root/.ostium/bak-deploy-unknown-20261218-015449`。限制：mihomo 内核升级面板本身不展示“更新源”行，本轮只统一已展示该字段的 apt / mesh 面板；GitHub 接口一小时 60 次的未配置 token 限流仍会出现刷新失败提示。
 
@@ -186,6 +188,7 @@
 | 前置 | ZeroTier 多网络（`networks: Vec<String>`） | 已完成 | 220 实测：加第二个网络后 `network_count=2`，再退回单网络后 `network_count=1`；`sync.joined`/`sync.left` 均返回目标网络 ID。第二网络只作计数证据，未取得授权配置 |
 | 前置 | Tailscale tailnet 切换 | 已完成 | 状态附 `switch --list`，`POST /tailscale/switch` 与详情页切换器已通；220 同账号 no-op 返回 `Already on account "1b83"`，错误 id 给 400 与登录提示。限制：账号只有一个 tailnet，跨 tailnet 实切未做 |
 | 前置 | 全应用更新面板 | 已完成 | 一套面板覆盖 mihomo / Tailscale / ZeroTier：无更新也开、指定版本可装、更新提醒开关、进入应用页自动检查并在按钮提醒；220 三应用 1440 实机验收 |
+| 前置 | 配置版本 / 暂存恢复（A1） | 待验收 | `/api/v1/system/config/revisions`：快照（`0700`/`0600`，最多 200）、列表、内容、下载、行级 diff、恢复先自动备份当前配置再写 `ostium_init.toml` 并移除初始化锁；设置页「数据」组新增「配置版本」卡。`cargo check` / `test-webserver` / `vue-tsc` / `vite build` 通过，220 待验收 |
 | 前置 | Ostium 自更新通道 | 已完成 | tag `v26.2.0` + GitHub stable Release（非 prerelease）；CI 全绿；220 清理测试源后从真实 Release check/install/rollback 实测，`started_at` 1797393181→1797393196、`web_index_sha256` `f8f88620…`；提醒开关与 `versions` 数组已验；已知 `git=unknown`（CI 未注入 `LANDSCAPE_GIT_SHA`） |
 | 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
 | Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 已完成 | `/api/v1/platform/services`：mosquitto 预设；220 实测 mosquitto 安装→启动→日志→停止→卸载，卸载保留 `/var/lib/mosquitto`，unit 回 inactive。netdata 因 Debian trixie 无 apt 包，已从服务预设移出，改走 Compose 模板 |

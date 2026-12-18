@@ -1,5 +1,6 @@
 import backup from "./backup";
 import dns from "./dns";
+import history from "./history";
 import lanHostname from "./lan_hostname";
 import metric from "./metric/index";
 import password from "./password";
@@ -45,7 +46,7 @@ export default {
   group_access_contains: "密码 · 两步验证 · 登录会话",
   group_access_scope: "面板登录与接口调用",
   group_data: "数据",
-  group_data_contains: "备份与恢复 · 时间同步 · 主机名",
+  group_data_contains: "备份与恢复 · 配置版本 · 时间同步 · 主机名",
   group_data_scope: "路由配置与运行数据",
   group_network: "网络",
   group_network_contains:
@@ -86,6 +87,7 @@ export default {
 
   ...backup,
   ...dns,
+  ...history,
   ...lanHostname,
   ...metric,
   ...password,

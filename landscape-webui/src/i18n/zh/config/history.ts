@@ -1,0 +1,38 @@
+export default {
+  history_title: "配置版本",
+  history_desc:
+    "每次创建快照都会保存当时完整的网络配置 TOML，最多保留 200 份；恢复前会先自动备份当前配置。",
+  history_current: "当前运行",
+  history_create: "创建快照",
+  history_reason_ph: "快照说明，例如“改 Flow 前”",
+  history_reason: "说明",
+  history_empty: "还没有快照，创建第一份后会出现在这里。",
+  history_col_time: "时间",
+  history_col_reason: "说明",
+  history_col_version: "版本",
+  history_col_size: "大小",
+  history_col_hash: "摘要",
+  history_col_actions: "操作",
+  history_action_view: "查看",
+  history_action_diff: "与当前对比",
+  history_action_download: "下载",
+  history_action_restore: "恢复",
+  history_create_success: "已创建快照",
+  history_create_failed: "创建快照失败",
+  history_load_failed: "加载配置版本失败",
+  history_view_title: "配置快照 {id}",
+  history_diff_title: "与当前配置的差异",
+  history_diff_summary: "新增 {added} 行，删除 {removed} 行",
+  history_diff_truncated: "配置过大，已按整段替换展示，未做逐行对齐。",
+  history_diff_empty: "与当前配置完全一致。",
+  history_restore_title: "恢复配置版本",
+  history_restore_confirm:
+    "将把该快照写入 ostium_init.toml 并移除初始化锁，服务重启后按该版本初始化。恢复前会自动创建当前配置的快照。",
+  history_restore_confirm_btn: "准备恢复",
+  history_restore_staged:
+    "已准备恢复，重启面板服务后生效；当前配置已备份为 {backup}。",
+  history_restore_failed: "准备恢复失败",
+  history_download_failed: "下载配置快照失败",
+  history_auto_note:
+    "新快照不会自动应用到运行中的配置；只有“恢复”会写入下次启动的初始化文件。",
+};

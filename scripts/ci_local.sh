@@ -110,6 +110,7 @@ if [[ "${ROOT}" == *" "* && "${NOSYNC}" -eq 0 ]]; then
     # 但它们有几十万个小文件，走 9p 同步会把一次门禁拖到十几分钟。
     ( cd "${ROOT}" && tar -cf - \
         --exclude=./target --exclude=./.git \
+        --exclude=./node_modules \
         --exclude=./landscape-webui/node_modules --exclude=./landscape-webui/dist \
         --exclude=./.cache . ) | ( cd "${TREE}" && tar -xf - )
     RELOC=(--no-sync)

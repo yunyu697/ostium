@@ -1,5 +1,6 @@
 import backup from "./backup";
 import dns from "./dns";
+import history from "./history";
 import lanHostname from "./lan_hostname";
 import metric from "./metric/index";
 import password from "./password";
@@ -46,7 +47,8 @@ export default {
   group_access_contains: "Password · two-factor · sessions",
   group_access_scope: "Panel login and API calls",
   group_data: "Data",
-  group_data_contains: "Backup and restore · time sync · hostname",
+  group_data_contains:
+    "Backup and restore · config versions · time sync · hostname",
   group_data_scope: "Router config and runtime data",
   group_network: "Network",
   group_network_contains:
@@ -87,6 +89,7 @@ export default {
 
   ...backup,
   ...dns,
+  ...history,
   ...lanHostname,
   ...metric,
   ...password,

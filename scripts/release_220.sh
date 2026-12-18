@@ -54,7 +54,7 @@ if [[ "${SKIP_CI}" -eq 1 ]]; then
     echo "[1/3] 跳过门禁（--skip-ci，部署日志会记 ci=skipped）"
     # 副本没有 .git，跳门禁时仍要保证副本源码 == 当前工作区，否则构建的可能是旧代码。
     echo "[1/3] 同步源码到副本（不跑门禁）"
-    ( cd "${ROOT}" && tar -cf - --exclude=target --exclude=.git --exclude=node_modules --exclude=dist --exclude=.cache . ) \
+    ( cd "${ROOT}" && tar -cf - --exclude=target --exclude=.git --exclude=node_modules --exclude=landscape-webui/node_modules --exclude=landscape-webui/dist --exclude=.cache . ) \
         | ( cd "${TREE}" && tar -xf - ) || { echo "[release] 同步失败" >&2; exit 1; }
 else
     echo "[1/3] 本地对等门禁（全量，全绿才盖章）"
