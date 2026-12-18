@@ -1,0 +1,9 @@
+{
+  "viewport": 760,
+  "docWidth": 760,
+  "bodyWidth": 760,
+  "pageOverflow": false,
+  "overflowX": false,
+  "eventRows": 0,
+  "text": "跳到主要内容\n跳到主导航\nOstium\nRouter Console\n概览\n系统概览\n告警中心\n连接指标\nDNS 指标\n分流与出口\n分流策略\n出口与双活\n应用接线\n切换记录\n网络\n内外网设置\n网络拓扑\n设备管理\nDHCP 与地址\n网络唤醒\n网络测速\nWireGuard\nfrp 内网穿透\n抓包\n路由与转发\nIPv6\n防火墙与 NAT\n防火墙\nNAT 与映射\n解析\nDNS 与拦截\nAdGuard Home\n域名与证书\nDNS 服务商\nDDNS\nACME 账户\n证书管理\n应用\n应用管理\n应用门户\nMosquitto\n登录防护\nmihomo\nsing-box\nTailscale\nZeroTier\n数据与平台\nDocker 管理\n服务网关\nGeo 数据\n系统设置\n关于\n告警中心\n站内事件、通知渠道与维护窗口。站内事件始终保留，关闭渠道只影响外部推送。\n更新于 22:03:41\n刷新\n全部事件\n0\n未读\n0\n严重未读\n0\n事件流\n全部\n信息\n警告\n严重\n只看未读\n全部标为已读\n还没有告警事件。扫描到磁盘、证书或 failover 异常后会出现在这里。\n通知渠道\n启用外部推送\n地址\nhttps://"
+}

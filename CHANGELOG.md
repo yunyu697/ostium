@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.4.0 — 2026-12-18
+
+### 告警中心 B3：真实事件收口（26.4.0）
+
+- 本小轮无新功能代码，只做 `26.3.2` → `26.4.0` 版本进位（`Cargo.toml` / `Cargo.lock` 13 个 workspace 包 / `landscape-webui/package.json`）。
+- 220 真实磁盘事件：临时把 `disk_threshold_percent` 降到 50%，`statvfs("/")` 真实读到 82%，扫描器生成 `source=disk`、`kind=root_usage` 的 critical 事件。
+- 220 真实证书事件：用 `POST /api/v1/cert/certs` 导入 2 天后到期的自签证书（域名含一条超长 FQDN），证书扫描在当前 tick 生成 `source=cert`、`kind=expiry:<id>` 的 critical 事件，标题与详情在 390 宽度正常换行。
+- 220 真实 failover 事件：不使用 B1 的数据库自检行，也不在线切断出口；把 `alerts/store.json` 的 `failover_cursor` 回拨到 `1796645279`，由扫描器读取 `failover_event` 表真实窗口 244 行（上限 100 条/次），落库 `both_down`（6 次合并）、`auto_failover`（2 次）、`auto_failback`（2 次）。
+- 终版 220（`version=26.4.0`、`git=79897d399`、二进制 67,972,944 B、sha256 `711a4c95e4fc21e3cbeab238ad356ca6d9066ffad67c7f4eb0e69e8c3eb9fff2`、回滚点 `bak-deploy-79897d399-20261218-214602`）：告警 8 条、`critical_unacked=6`；webhook 关闭，全部投递 `skipped`，未伪造生产推送；1440/760/390 有事件态与空态均无横向溢出。
+- 清理：证据归档 `/root/.ostium/alerts-b3-evidence-20261218-215832`（事件列表、真实 failover 窗口 244 行、设置/store 原文、manifest）；删除测试证书，store 恢复空（`total=0`），磁盘阈值恢复 90，维护窗口保持关闭。
+- 构建期 WSL 根盘所在 E: 再次触发 NTFS 索引损坏（`\build\deps6\node_modules\@floating-ui\utils\dist`，Ntfs Event 55），`cargo` 写 `.fingerprint` 时 `SIGBUS`；`chkdsk E: /spotfix /x` 重挂卷后重跑构建成功。
+- 限制：failover 为真实历史事件回放，未在线切断出口验证；webhook 仍只验关闭态，不伪造生产推送。
+
 ## 26.3.2 — 2026-12-18
 
 ### 告警中心 B2：告警页、通知渠道与维护窗口（26.3.2）
