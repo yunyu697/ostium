@@ -1,5 +1,8 @@
 <script lang="ts" setup>
 import type {
+  DeviceGuardAuditEntry,
+  DeviceGuardControl,
+  DeviceGuardStateView,
   LanDeviceTrafficView,
   LanDeviceView,
 } from "@landscape-router/types/api/schemas";
@@ -9,7 +12,12 @@ import { useI18n } from "vue-i18n";
 
 import EnrolledDeviceEditModal from "@/components/device/EnrolledDeviceEditModal.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
-import { get_lan_device_traffic } from "@/api/lan_device";
+import {
+  get_device_guard,
+  get_device_guard_audit,
+  get_lan_device_traffic,
+  update_device_guard,
+} from "@/api/lan_device";
 import {
   get_management_access,
   update_management_access,
@@ -54,6 +62,149 @@ async function loadTraffic() {
   }
 }
 
+const guard_state = ref<DeviceGuardStateView | null>(null);
+const guard_audit = ref<DeviceGuardAuditEntry[]>([]);
+const guard_error = ref("");
+const guard_notice = ref("");
+const guard_pending = ref("");
+const isolate_target = ref<LanDeviceView | null>(null);
+const show_isolate_modal = ref(false);
+
+async function loadGuard() {
+  guard_error.value = "";
+  try {
+    const [state, audit] = await Promise.all([
+      get_device_guard(),
+      get_device_guard_audit(20),
+    ]);
+    guard_state.value = state;
+    guard_audit.value = audit.entries;
+  } catch (e) {
+    guard_error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
+function guardKey(device: LanDeviceView): string {
+  return (device.mac || `entry:${device.entry_id}`).toLowerCase();
+}
+
+function guardFor(device: LanDeviceView): DeviceGuardControl | null {
+  const key = guardKey(device);
+  return (
+    guard_state.value?.controls.find(
+      (control) =>
+        control.key.toLowerCase() === key ||
+        control.entry_id === device.entry_id,
+    ) ?? null
+  );
+}
+
+function guardLabel(device: LanDeviceView): string {
+  const control = guardFor(device);
+  if (!control) return "";
+  if (control.mode === "isolate") return t("device_mgmt.guard_isolated");
+  const until = control.until
+    ? new Date(control.until).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
+  return t("device_mgmt.guard_paused", { time: until });
+}
+
+function guardOptions(device: LanDeviceView) {
+  const control = guardFor(device);
+  const options = [
+    { label: t("device_mgmt.guard_pause_30"), key: "pause_minutes_30" },
+    { label: t("device_mgmt.guard_pause_1h"), key: "pause_hour_1" },
+    { label: t("device_mgmt.guard_pause_tomorrow"), key: "pause_tomorrow" },
+  ];
+  if (control) {
+    options.push({ label: t("device_mgmt.guard_resume"), key: "resume" });
+  }
+  if (control?.mode !== "isolate") {
+    options.push({ label: t("device_mgmt.guard_isolate"), key: "isolate" });
+  }
+  return options;
+}
+
+async function applyGuard(
+  device: LanDeviceView,
+  body: {
+    action: "pause" | "isolate" | "resume";
+    duration?: "minutes_30" | "hour_1" | "tomorrow";
+  },
+) {
+  guard_pending.value = guardKey(device);
+  guard_error.value = "";
+  guard_notice.value = "";
+  try {
+    await update_device_guard(device.entry_id, body);
+    await loadGuard();
+    guard_notice.value =
+      body.action === "resume"
+        ? t("device_mgmt.guard_resumed_notice")
+        : body.action === "isolate"
+          ? t("device_mgmt.guard_isolated_notice")
+          : t("device_mgmt.guard_paused_notice");
+  } catch (e) {
+    guard_error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    guard_pending.value = "";
+  }
+}
+
+function onGuardSelect(device: LanDeviceView, key: string | number) {
+  const action = String(key);
+  if (action === "isolate") {
+    isolate_target.value = device;
+    show_isolate_modal.value = true;
+    return;
+  }
+  if (action === "resume") {
+    applyGuard(device, { action: "resume" });
+    return;
+  }
+  const duration = action.replace("pause_", "") as
+    "minutes_30" | "hour_1" | "tomorrow";
+  if (
+    duration === "minutes_30" ||
+    duration === "hour_1" ||
+    duration === "tomorrow"
+  ) {
+    applyGuard(device, { action: "pause", duration });
+  }
+}
+
+async function confirmIsolate() {
+  const device = isolate_target.value;
+  show_isolate_modal.value = false;
+  if (device) await applyGuard(device, { action: "isolate" });
+  isolate_target.value = null;
+}
+
+function auditDeviceName(entry: DeviceGuardAuditEntry): string {
+  const device = lanDeviceStore.devices.find(
+    (item) =>
+      item.entry_id === entry.entry_id ||
+      (entry.mac && item.mac?.toLowerCase() === entry.mac.toLowerCase()),
+  );
+  if (device) return deviceName(device) || t("device_mgmt.unnamed");
+  if (entry.mac) return frontEndStore.MASK_INFO(entry.mac);
+  return "—";
+}
+
+function auditTime(ts: number): string {
+  return new Date(ts).toLocaleString([], {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+const guardAuditRows = computed(() => [...guard_audit.value].reverse());
+
 const show_edit_modal = ref(false);
 const edit_rule_id = ref<string | null>(null);
 const initial_values = ref<{
@@ -81,6 +232,7 @@ async function refresh(includeTraffic = true) {
       lanDeviceStore.UPDATE_INFO(),
       enrolledDeviceStore.UPDATE_INFO(),
       includeTraffic ? loadTraffic() : Promise.resolve(),
+      loadGuard(),
     ]);
     scopes.value = snapshot.items;
     updatedAt.value = Date.now();
@@ -400,6 +552,30 @@ async function saveManagementAccess() {
       </n-flex>
     </n-alert>
 
+    <n-alert
+      v-if="guard_error"
+      type="error"
+      :title="t('device_mgmt.guard_error')"
+    >
+      <span class="dm-error-text">{{ guard_error }}</span>
+    </n-alert>
+
+    <n-alert
+      v-if="guard_state && !guard_state.available"
+      type="warning"
+      :title="t('device_mgmt.guard_enforcement_error')"
+    >
+      <span class="dm-error-text">{{ guard_state.last_error }}</span>
+    </n-alert>
+
+    <n-alert
+      v-if="guard_notice"
+      type="success"
+      closable
+      :title="guard_notice"
+      @close="guard_notice = ''"
+    />
+
     <n-spin :show="loading" :description="t('device_mgmt.loading')">
       <n-flex vertical :size="16">
         <div class="pg-stats">
@@ -534,6 +710,16 @@ async function saveManagementAccess() {
                   >
                     {{ t("device_mgmt.enrolled") }}
                   </n-tag>
+                  <n-tag
+                    v-if="guardFor(device)"
+                    size="tiny"
+                    :type="
+                      guardFor(device)?.mode === 'isolate' ? 'error' : 'warning'
+                    "
+                    :bordered="false"
+                  >
+                    {{ guardLabel(device) }}
+                  </n-tag>
                 </div>
                 <div class="dm-device-sub">{{ deviceSubline(device) }}</div>
               </div>
@@ -614,6 +800,20 @@ async function saveManagementAccess() {
                       : t("device_mgmt.action_name")
                   }}
                 </n-button>
+                <n-dropdown
+                  trigger="click"
+                  :options="guardOptions(device)"
+                  :disabled="guard_pending === guardKey(device)"
+                  @select="(key: string | number) => onGuardSelect(device, key)"
+                >
+                  <n-button
+                    text
+                    size="small"
+                    :loading="guard_pending === guardKey(device)"
+                  >
+                    {{ t("device_mgmt.action_guard") }}
+                  </n-button>
+                </n-dropdown>
               </div>
             </div>
           </div>
@@ -690,8 +890,67 @@ async function saveManagementAccess() {
             </n-flex>
           </n-spin>
         </n-card>
+
+        <n-card class="m3-detail-card dm-card">
+          <template #header>
+            <div class="dm-card-title">
+              <strong>{{ t("device_mgmt.guard_audit_title") }}</strong>
+              <span class="dm-card-hint">{{
+                t("device_mgmt.guard_audit_hint")
+              }}</span>
+            </div>
+          </template>
+
+          <div
+            v-if="guardAuditRows.length === 0"
+            class="dm-card-hint dm-audit-empty"
+          >
+            {{ t("device_mgmt.guard_audit_empty") }}
+          </div>
+          <div v-else class="dm-audit">
+            <div class="dm-audit-head" role="row">
+              <span>{{ t("device_mgmt.guard_audit_time") }}</span>
+              <span>{{ t("device_mgmt.guard_audit_device") }}</span>
+              <span>{{ t("device_mgmt.guard_audit_action") }}</span>
+              <span>{{ t("device_mgmt.guard_audit_note") }}</span>
+            </div>
+            <div
+              v-for="entry in guardAuditRows"
+              :key="entry.id"
+              class="dm-audit-row"
+              role="row"
+            >
+              <span class="dm-audit-time">{{ auditTime(entry.at) }}</span>
+              <span class="dm-audit-device">{{ auditDeviceName(entry) }}</span>
+              <span class="dm-audit-action" :data-action="entry.action">
+                {{ t(`device_mgmt.audit_action_${entry.action}`) }}
+              </span>
+              <span class="dm-audit-note">{{ entry.note || "—" }}</span>
+            </div>
+          </div>
+        </n-card>
       </n-flex>
     </n-spin>
+
+    <n-modal
+      v-model:show="show_isolate_modal"
+      preset="dialog"
+      type="warning"
+      :title="t('device_mgmt.guard_isolate_title')"
+      :positive-text="t('device_mgmt.guard_isolate_confirm')"
+      :negative-text="t('device_mgmt.cancel')"
+      @positive-click="confirmIsolate"
+    >
+      <div class="dm-isolate-confirm">
+        {{
+          t("device_mgmt.guard_isolate_body", {
+            name: isolate_target
+              ? deviceName(isolate_target) || t("device_mgmt.unnamed")
+              : "",
+          })
+        }}
+      </div>
+    </n-modal>
 
     <EnrolledDeviceEditModal
       v-model:show="show_edit_modal"
@@ -753,12 +1012,69 @@ async function saveManagementAccess() {
   border-top: 1px solid var(--n-border-color);
 }
 
+.dm-audit {
+  width: 100%;
+  border-top: 1px solid var(--n-border-color);
+}
+
+.dm-audit-head,
+.dm-audit-row {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 88px minmax(0, 1.4fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--n-border-color);
+  font-size: 12px;
+}
+
+.dm-audit-head {
+  color: var(--n-text-color-3);
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.dm-audit-time,
+.dm-audit-note {
+  color: var(--n-text-color-3);
+  font-family: var(--n-font-family-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-audit-device {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-audit-action[data-action="isolate"],
+.dm-audit-action[data-action="apply_failed"] {
+  color: var(--n-error-color);
+}
+
+.dm-audit-action[data-action="pause"],
+.dm-audit-action[data-action="expired"] {
+  color: var(--n-warning-color);
+}
+
+.dm-audit-empty {
+  padding: 20px 0;
+  text-align: left;
+}
+
+.dm-isolate-confirm {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
 .dm-head,
 .dm-row {
   display: grid;
   grid-template-columns:
     minmax(0, 2.1fr) minmax(0, 1.65fr) minmax(0, 1.7fr) minmax(0, 1.15fr)
-    minmax(0, 1fr) 96px;
+    minmax(0, 1fr) 148px;
   align-items: center;
   gap: 16px;
 }
@@ -964,6 +1280,26 @@ async function saveManagementAccess() {
   .dm-ops {
     justify-content: flex-start;
     padding-top: 2px;
+  }
+
+  .dm-audit-head {
+    display: none;
+  }
+
+  .dm-audit-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px 2px;
+  }
+
+  .dm-audit-device,
+  .dm-audit-note {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+
+  .dm-audit-note {
+    line-height: 1.5;
   }
 }
 </style>

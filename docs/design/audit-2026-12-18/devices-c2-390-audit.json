@@ -1,0 +1,24 @@
+{
+  "viewport": 390,
+  "pageOverflow": false,
+  "overflowX": false,
+  "rows": 1,
+  "table": {
+    "x": 37,
+    "y": 540,
+    "w": 316,
+    "h": 240
+  },
+  "firstRow": {
+    "x": 37,
+    "y": 541,
+    "w": 316,
+    "h": 239
+  },
+  "actions": null,
+  "badge": "",
+  "audit": null,
+  "auditRows": 0,
+  "cards": [],
+  "text": "设备管理\n当前 LAN 上的设备、地址归属与在线时长。归属决定它走哪个作用域。\n新增绑定\n在线设备\n1\n共 1 台 · 0 台仅 IPv6\n已绑定作用域\n0\n全部走默认局域网\n未识别设备\n1\n等待命名\nDHCP 租约\n0\n暂无活跃租约\n设备清单\n流量来自连接历史 · 按当前地址汇总\n未知设备\n暂停至 03:21 AM\nbr-lan · bc:24:11:de:6f:30\n192.168.5.35\nARP\n24h\n—\n7d\n↑ 990 B · ↓ 630 B\n默认局域网\n在线 · 4 分钟\n命名\n管控\n管理访问白名单\n未启用\n默认拒绝管理端口\n仅允许白名单来源访问面板 443 与 SSH 22；已建立的连接和本机回环不受影响。\n每行一个 CIDR，例如 192.168.1.0/24 或 2001:db8::/64\n保存白名单\n设备管控审计\n最近 20 条 · 到期恢复也会记录\n12/19, 02:21 AM\n未知设备\n暂停\nc2 screenshot\n12/19, 02:21 AM\n未知设备\n恢复\nc2 final cleanup\n12/19, 02:21 AM\n未知设备\n暂停\nc2 final pause\n12/19, 01:55 AM\n未知设备\n恢复\ncleanup\n12/19, 01:55 AM\n未知设备\n隔离\nc2 isolate probe\n12/19, 01:55 AM\n未知设备\n恢复\n—\n12/19, 01:55 AM\n未知设备\n暂停\nc2 acceptance probe"
+}

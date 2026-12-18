@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use axum::extract::State;
+use axum::extract::{Path, Query, State};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::metric::connect::{ConnectHistoryQueryParams, IpHistoryStat};
 use landscape_common::net::MacAddr;
@@ -9,17 +9,44 @@ use landscape_common::utils::time::get_f64_timestamp;
 use landscape_core::lan_device::{
     AddressSourceV4, AddressSourceV6, DhcpLeaseTimes, LanDeviceEntry,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::LandscapeApp;
+use crate::error::LandscapeApiError;
+use crate::system::device_guard::{
+    DeviceGuardAction, DeviceGuardAuditResponse, DeviceGuardControl, DeviceGuardError,
+    DeviceGuardStateView, GuardPauseDuration,
+};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_lan_device_paths() -> OpenApiRouter<LandscapeApp> {
-    OpenApiRouter::new().routes(routes!(get_lan_devices)).routes(routes!(get_lan_device_traffic))
+    OpenApiRouter::new()
+        .routes(routes!(get_lan_devices))
+        .routes(routes!(get_lan_device_traffic))
+        .routes(routes!(get_device_guard))
+        .routes(routes!(get_device_guard_audit))
+        .routes(routes!(update_device_guard))
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct DeviceGuardActionRequest {
+    pub action: DeviceGuardAction,
+    /// `pause` 必填；`isolate` / `resume` 忽略。
+    #[schema(nullable = false)]
+    pub duration: Option<GuardPauseDuration>,
+    /// 操作备注，最多 80 字，会原样写进审计。
+    #[schema(nullable = false)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct DeviceGuardAuditQuery {
+    #[schema(nullable = false)]
+    pub limit: Option<usize>,
 }
 
 /// How the device's IPv4 address came to be observed.
@@ -407,6 +434,71 @@ async fn get_lan_devices(
         snapshot.entries.values().map(|entry| to_view(entry, now)).collect();
     views.sort_by_key(sort_key);
     LandscapeApiResp::success(views)
+}
+
+impl From<DeviceGuardError> for LandscapeApiError {
+    fn from(error: DeviceGuardError) -> Self {
+        match error {
+            DeviceGuardError::NotFound(message) => Self::DeviceGuardNotFound(message),
+            DeviceGuardError::Conflict(message) => Self::DeviceGuardConflict(message),
+            DeviceGuardError::Apply(message) => Self::DeviceGuardApply(message),
+        }
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/lan_devices/guard",
+    tag = "LAN Devices",
+    operation_id = "get_device_guard",
+    responses((status = 200, description = "Success", body = CommonApiResp<DeviceGuardStateView>))
+)]
+async fn get_device_guard(
+    State(state): State<LandscapeApp>,
+) -> LandscapeApiResult<DeviceGuardStateView> {
+    LandscapeApiResp::success(state.device_guard.state().await)
+}
+
+#[utoipa::path(
+    get,
+    path = "/lan_devices/guard/audit",
+    tag = "LAN Devices",
+    operation_id = "get_device_guard_audit",
+    params(("limit" = Option<usize>, Query, description = "最近 N 条，1-200")),
+    responses((status = 200, description = "Success", body = CommonApiResp<DeviceGuardAuditResponse>))
+)]
+async fn get_device_guard_audit(
+    State(state): State<LandscapeApp>,
+    Query(query): Query<DeviceGuardAuditQuery>,
+) -> LandscapeApiResult<DeviceGuardAuditResponse> {
+    let limit = query.limit.unwrap_or(50);
+    LandscapeApiResp::success(state.device_guard.audit(limit).await)
+}
+
+#[utoipa::path(
+    post,
+    path = "/lan_devices/{entry_id}/guard",
+    tag = "LAN Devices",
+    operation_id = "update_device_guard",
+    params(("entry_id" = Uuid, Path, description = "设备 entry_id")),
+    request_body = DeviceGuardActionRequest,
+    responses(
+        (status = 200, description = "Success；恢复联网返回 null", body = CommonApiResp<Option<DeviceGuardControl>>),
+        (status = 404, description = "设备或策略不存在"),
+        (status = 409, description = "暂停缺时长"),
+        (status = 500, description = "规则保存后 nft 下发失败")
+    )
+)]
+async fn update_device_guard(
+    State(state): State<LandscapeApp>,
+    Path(entry_id): Path<Uuid>,
+    axum::Json(request): axum::Json<DeviceGuardActionRequest>,
+) -> LandscapeApiResult<Option<DeviceGuardControl>> {
+    let control = state
+        .device_guard
+        .apply_action(entry_id, request.action, request.duration, request.note)
+        .await?;
+    LandscapeApiResp::success(control)
 }
 
 #[cfg(test)]

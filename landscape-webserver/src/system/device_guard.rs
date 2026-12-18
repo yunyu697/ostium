@@ -1,0 +1,670 @@
+//! 设备治理：按设备 MAC 阻断经路由器转发的流量。
+//!
+//! - 状态落 `<LAND_HOME_PATH>/device_guard/state.json`（目录 0700、文件 0600），
+//!   原子替换；同名 `.tmp` 只用于同目录 rename。
+//! - 数据面用独立的 `inet ostium_device_guard` 表，`forward` 钩子按 `ether saddr`
+//!   丢弃，并叠加设备当前 IPv4/IPv6 地址集合兜底（MAC 缺失或跨 VLAN 时仍能命中）。
+//! - 暂停有到期时间，后台 30 秒 tick 清理并自动恢复；隔离无到期时间，只能手动恢复。
+//! - 阻断只作用于 `forward`，设备仍能访问 Ostium 管理页，不会被彻底锁死。
+
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
+
+use chrono::{Local, TimeZone};
+use landscape_common::net::MacAddr;
+use landscape_core::lan_device::LanDeviceDirectory;
+use serde::{Deserialize, Serialize};
+use tokio::{io::AsyncWriteExt, sync::Mutex};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::system::management_access::run_nft_script;
+
+const STATE_FILE: &str = "state.json";
+const NFT_TABLE: &str = "ostium_device_guard";
+const AUDIT_LIMIT: usize = 200;
+const STARTUP_EXPIRE_LOG: &str = "startup";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceGuardMode {
+    Pause,
+    Isolate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceGuardAction {
+    Pause,
+    Isolate,
+    Resume,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GuardPauseDuration {
+    #[serde(rename = "minutes_30")]
+    Minutes30,
+    #[serde(rename = "hour_1")]
+    Hour1,
+    Tomorrow,
+}
+
+impl GuardPauseDuration {
+    fn deadline_ms(self, now_ms: f64) -> f64 {
+        match self {
+            Self::Minutes30 => now_ms + 30.0 * 60_000.0,
+            Self::Hour1 => now_ms + 60.0 * 60_000.0,
+            Self::Tomorrow => tomorrow_midnight_ms(now_ms),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceGuardAuditAction {
+    Pause,
+    Isolate,
+    Resume,
+    Expired,
+    ApplyFailed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DeviceGuardControl {
+    /// 持久键：优先 MAC，缺失时退化为 `entry:<uuid>`。重启后 entry_id 会变，
+    /// 所以不能用 entry_id 作为跨重启键。
+    pub key: String,
+    pub entry_id: Uuid,
+    #[schema(value_type = Option<String>)]
+    pub mac: Option<MacAddr>,
+    #[schema(value_type = Option<String>)]
+    pub ipv4: Option<std::net::Ipv4Addr>,
+    #[schema(value_type = Vec<String>)]
+    pub ipv6: Vec<std::net::Ipv6Addr>,
+    pub mode: DeviceGuardMode,
+    /// 暂停到期时间（epoch 毫秒）；隔离为 null。
+    pub until: Option<f64>,
+    pub note: Option<String>,
+    pub created_at: f64,
+    pub updated_at: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DeviceGuardAuditEntry {
+    pub id: u64,
+    pub at: f64,
+    pub action: DeviceGuardAuditAction,
+    pub entry_id: Uuid,
+    #[schema(value_type = Option<String>)]
+    pub mac: Option<MacAddr>,
+    #[schema(value_type = Option<String>)]
+    pub mode: Option<DeviceGuardMode>,
+    pub until: Option<f64>,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct GuardFile {
+    #[serde(default = "default_version")]
+    version: u32,
+    #[serde(default)]
+    next_audit_id: u64,
+    #[serde(default)]
+    controls: Vec<DeviceGuardControl>,
+    #[serde(default)]
+    audit: Vec<DeviceGuardAuditEntry>,
+    #[serde(default)]
+    last_applied_at: Option<f64>,
+    #[serde(default)]
+    last_error: Option<String>,
+}
+
+fn default_version() -> u32 {
+    1
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DeviceGuardStateView {
+    pub server_time: f64,
+    pub available: bool,
+    #[schema(nullable = false)]
+    pub last_error: Option<String>,
+    #[schema(nullable = false)]
+    pub last_applied_at: Option<f64>,
+    pub controls: Vec<DeviceGuardControl>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DeviceGuardAuditResponse {
+    pub total: usize,
+    pub entries: Vec<DeviceGuardAuditEntry>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum DeviceGuardError {
+    #[error("{0}")]
+    NotFound(String),
+    #[error("{0}")]
+    Conflict(String),
+    #[error("{0}")]
+    Apply(String),
+}
+
+#[derive(Clone)]
+pub struct DeviceGuardService {
+    path: PathBuf,
+    inner: Arc<Mutex<GuardFile>>,
+    directory: Arc<LanDeviceDirectory>,
+}
+
+impl DeviceGuardService {
+    pub fn new(home_path: PathBuf, directory: Arc<LanDeviceDirectory>) -> Self {
+        let path = home_path.join("device_guard").join(STATE_FILE);
+        let file = load_state(&path);
+        let service = Self { path, inner: Arc::new(Mutex::new(file)), directory };
+
+        // 启动时先处理停机期间到期的暂停，再重建数据面；表可能因重启丢失，
+        // 所以每次启动都无条件重建，不能假设上一代规则还在。
+        let clone = service.clone();
+        tokio::spawn(async move {
+            clone.expire_and_apply(STARTUP_EXPIRE_LOG).await;
+            let mut tick = tokio::time::interval(Duration::from_secs(30));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tick.tick().await;
+                clone.expire_and_apply("tick").await;
+            }
+        });
+
+        service
+    }
+
+    pub async fn state(&self) -> DeviceGuardStateView {
+        let inner = self.inner.lock().await;
+        let now = now_ms();
+        DeviceGuardStateView {
+            server_time: now,
+            available: inner.last_error.is_none(),
+            last_error: inner.last_error.clone(),
+            last_applied_at: inner.last_applied_at,
+            controls: inner.controls.clone(),
+        }
+    }
+
+    pub async fn audit(&self, limit: usize) -> DeviceGuardAuditResponse {
+        let inner = self.inner.lock().await;
+        let limit = limit.clamp(1, AUDIT_LIMIT);
+        let total = inner.audit.len();
+        let start = total.saturating_sub(limit);
+        DeviceGuardAuditResponse { total, entries: inner.audit[start..].to_vec() }
+    }
+
+    pub async fn apply_action(
+        &self,
+        entry_id: Uuid,
+        action: DeviceGuardAction,
+        duration: Option<GuardPauseDuration>,
+        note: Option<String>,
+    ) -> Result<Option<DeviceGuardControl>, DeviceGuardError> {
+        let entry =
+            self.directory.snapshot().entries.get(&entry_id).map(|entry| entry.as_ref().clone());
+        let Some(entry) = entry else {
+            return Err(DeviceGuardError::NotFound(format!(
+                "设备 {entry_id} 不在当前局域网设备表中"
+            )));
+        };
+
+        let now = now_ms();
+        let mac = entry.mac;
+        let key = mac.map(|mac| mac.to_string()).unwrap_or_else(|| format!("entry:{entry_id}"));
+        let ipv4 = entry.ipv4;
+        let ipv6 = entry.ipv6_addrs.keys().copied().collect::<Vec<_>>();
+
+        if mac.is_none() && ipv4.is_none() && ipv6.is_empty() {
+            return Err(DeviceGuardError::Conflict(
+                "该设备既没有 MAC 也没有可用的 IP，无法下发拦截".into(),
+            ));
+        }
+
+        let mut inner = self.inner.lock().await;
+        let position = inner.controls.iter().position(|control| control.key == key);
+
+        let control = if action == DeviceGuardAction::Resume {
+            let Some(position) = position else {
+                return Err(DeviceGuardError::NotFound("该设备当前没有暂停或隔离策略".into()));
+            };
+            let old = inner.controls.remove(position);
+            let audit_id = inner.next_audit_id;
+            push_audit(
+                &mut inner,
+                DeviceGuardAuditEntry {
+                    id: audit_id,
+                    at: now,
+                    action: DeviceGuardAuditAction::Resume,
+                    entry_id,
+                    mac,
+                    mode: Some(old.mode),
+                    until: old.until,
+                    note: note.map(clean_note),
+                },
+            );
+            inner.next_audit_id += 1;
+            persist(&self.path, &inner).await?;
+            drop(inner);
+            self.apply_active().await?;
+            return Ok(None);
+        } else {
+            let (mode, until) = match action {
+                DeviceGuardAction::Pause => {
+                    let Some(duration) = duration else {
+                        return Err(DeviceGuardError::Conflict("暂停必须带时长".into()));
+                    };
+                    (DeviceGuardMode::Pause, Some(duration.deadline_ms(now)))
+                }
+                DeviceGuardAction::Isolate => (DeviceGuardMode::Isolate, None),
+                DeviceGuardAction::Resume => unreachable!(),
+            };
+            let audit_action = match mode {
+                DeviceGuardMode::Pause => DeviceGuardAuditAction::Pause,
+                DeviceGuardMode::Isolate => DeviceGuardAuditAction::Isolate,
+            };
+            let created_at = position
+                .and_then(|index| inner.controls.get(index))
+                .map(|control| control.created_at)
+                .unwrap_or(now);
+            let control = DeviceGuardControl {
+                key,
+                entry_id,
+                mac,
+                ipv4,
+                ipv6,
+                mode,
+                until,
+                note: note.map(clean_note).filter(|note| !note.is_empty()),
+                created_at,
+                updated_at: now,
+            };
+            if let Some(index) = position {
+                inner.controls[index] = control.clone();
+            } else {
+                inner.controls.push(control.clone());
+            }
+            let audit_id = inner.next_audit_id;
+            push_audit(
+                &mut inner,
+                DeviceGuardAuditEntry {
+                    id: audit_id,
+                    at: now,
+                    action: audit_action,
+                    entry_id,
+                    mac,
+                    mode: Some(mode),
+                    until,
+                    note: control.note.clone(),
+                },
+            );
+            inner.next_audit_id += 1;
+            persist(&self.path, &inner).await?;
+            control
+        };
+
+        drop(inner);
+        self.apply_active().await?;
+        Ok(Some(control))
+    }
+
+    async fn expire_and_apply(&self, source: &str) {
+        let mut expired = vec![];
+        {
+            let mut inner = self.inner.lock().await;
+            let now = now_ms();
+            let mut kept = Vec::with_capacity(inner.controls.len());
+            for control in inner.controls.drain(..) {
+                if control.mode == DeviceGuardMode::Pause
+                    && control.until.is_some_and(|deadline| deadline <= now)
+                {
+                    expired.push(control);
+                } else {
+                    kept.push(control);
+                }
+            }
+            inner.controls = kept;
+            for control in &expired {
+                tracing::info!(
+                    mac = ?control.mac,
+                    entry_id = %control.entry_id,
+                    source,
+                    "device guard pause expired"
+                );
+                let audit_id = inner.next_audit_id;
+                push_audit(
+                    &mut inner,
+                    DeviceGuardAuditEntry {
+                        id: audit_id,
+                        at: now,
+                        action: DeviceGuardAuditAction::Expired,
+                        entry_id: control.entry_id,
+                        mac: control.mac,
+                        mode: Some(control.mode),
+                        until: control.until,
+                        note: Some(format!("到期自动恢复（{source}）")),
+                    },
+                );
+                inner.next_audit_id += 1;
+            }
+            if !expired.is_empty()
+                && let Err(error) = persist(&self.path, &inner).await
+            {
+                tracing::warn!(%error, "persist device guard expiry failed");
+            }
+        }
+
+        if let Err(error) = self.apply_active().await {
+            tracing::warn!(%error, source, "device guard dataplane apply failed");
+        }
+    }
+
+    async fn apply_active(&self) -> Result<(), DeviceGuardError> {
+        let active = {
+            let inner = self.inner.lock().await;
+            let now = now_ms();
+            inner
+                .controls
+                .iter()
+                .filter(|control| {
+                    !(control.mode == DeviceGuardMode::Pause
+                        && control.until.is_some_and(|deadline| deadline <= now))
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+
+        let snapshot = self.directory.snapshot();
+        let mut targets = Vec::with_capacity(active.len());
+        for control in &active {
+            let entry = snapshot
+                .entries
+                .values()
+                .find(|entry| entry.mac == control.mac && control.mac.is_some())
+                .or_else(|| snapshot.entries.get(&control.entry_id));
+            let mut mac = control.mac;
+            let mut v4 = control.ipv4;
+            let mut v6 = control.ipv6.clone();
+            if let Some(entry) = entry {
+                if mac.is_none() {
+                    mac = entry.mac;
+                }
+                v4 = entry.ipv4.or(v4);
+                v6 = entry.ipv6_addrs.keys().copied().collect();
+            }
+            targets.push((mac, v4, v6));
+        }
+
+        let script = render_nft_script(&targets);
+        // `delete` 单独执行：表不存在时 nft 会非零退出；和 add 放同一事务会
+        // 整个中止，导致首次启用永远建不出表。
+        let _ = run_nft_script(&format!("delete table inet {NFT_TABLE}")).await;
+        let result = run_nft_script(&script).await;
+
+        let mut inner = self.inner.lock().await;
+        match result {
+            Ok(()) => {
+                inner.last_error = None;
+                inner.last_applied_at = Some(now_ms());
+                if let Err(error) = persist(&self.path, &inner).await {
+                    tracing::warn!(%error, "persist device guard apply result failed");
+                }
+                Ok(())
+            }
+            Err(error) => {
+                inner.last_error = Some(error.clone());
+                let audit_id = inner.next_audit_id;
+                push_audit(
+                    &mut inner,
+                    DeviceGuardAuditEntry {
+                        id: audit_id,
+                        at: now_ms(),
+                        action: DeviceGuardAuditAction::ApplyFailed,
+                        entry_id: Uuid::nil(),
+                        mac: None,
+                        mode: None,
+                        until: None,
+                        note: Some(error.clone()),
+                    },
+                );
+                inner.next_audit_id += 1;
+                let _ = persist(&self.path, &inner).await;
+                Err(DeviceGuardError::Apply(format!("规则已保存，但数据面下发失败：{error}")))
+            }
+        }
+    }
+}
+
+fn now_ms() -> f64 {
+    landscape_common::utils::time::get_f64_timestamp()
+}
+
+fn clean_note(note: String) -> String {
+    note.trim().chars().take(80).collect()
+}
+
+fn tomorrow_midnight_ms(now_ms: f64) -> f64 {
+    let now = Local
+        .timestamp_millis_opt(now_ms as i64)
+        .single()
+        .unwrap_or_else(|| Local.timestamp_millis_opt(0).unwrap());
+    let next_date = now.date_naive().succ_opt().unwrap_or(now.date_naive());
+    let naive = next_date.and_hms_opt(0, 0, 0).unwrap_or(now.naive_local());
+    Local
+        .from_local_datetime(&naive)
+        .earliest()
+        .map(|date| date.timestamp_millis() as f64)
+        .unwrap_or(now_ms + 24.0 * 3_600_000.0)
+}
+
+fn push_audit(inner: &mut GuardFile, mut entry: DeviceGuardAuditEntry) {
+    entry.id = inner.next_audit_id;
+    inner.audit.push(entry);
+    if inner.audit.len() > AUDIT_LIMIT {
+        let excess = inner.audit.len() - AUDIT_LIMIT;
+        inner.audit.drain(0..excess);
+    }
+}
+
+fn render_nft_script(
+    targets: &[(Option<MacAddr>, Option<std::net::Ipv4Addr>, Vec<std::net::Ipv6Addr>)],
+) -> String {
+    // 旧表已由调用方单独删除；这里只做一次事务内重建。
+    let mut script = String::new();
+    script.push_str(&format!("add table inet {NFT_TABLE}\n"));
+    script.push_str(&format!(
+        "add chain inet {NFT_TABLE} forward {{ type filter hook forward priority 0; policy accept; }}\n"
+    ));
+    script.push_str(&format!("add set inet {NFT_TABLE} blocked_mac {{ type ether_addr; }}\n"));
+    script.push_str(&format!("add set inet {NFT_TABLE} blocked4 {{ type ipv4_addr; }}\n"));
+    script.push_str(&format!("add set inet {NFT_TABLE} blocked6 {{ type ipv6_addr; }}\n"));
+
+    let mut macs = HashSet::new();
+    let mut ips4 = HashSet::new();
+    let mut ips6 = HashSet::new();
+    for (mac, ipv4, ipv6) in targets {
+        if let Some(mac) = mac {
+            macs.insert(mac.to_string());
+        }
+        if let Some(ip) = ipv4 {
+            ips4.insert(ip.to_string());
+        }
+        for ip in ipv6 {
+            ips6.insert(ip.to_string());
+        }
+    }
+    for mac in macs {
+        script.push_str(&format!("add element inet {NFT_TABLE} blocked_mac {{ {mac} }}\n"));
+    }
+    for ip in ips4 {
+        script.push_str(&format!("add element inet {NFT_TABLE} blocked4 {{ {ip} }}\n"));
+    }
+    for ip in ips6 {
+        script.push_str(&format!("add element inet {NFT_TABLE} blocked6 {{ {ip} }}\n"));
+    }
+
+    // MAC 是主判据；IP 集合兜底 MAC 缺失或设备换到没有 L2 头的路径。
+    script.push_str(&format!("add rule inet {NFT_TABLE} forward ether saddr @blocked_mac drop\n"));
+    script.push_str(&format!("add rule inet {NFT_TABLE} forward ip saddr @blocked4 drop\n"));
+    script.push_str(&format!("add rule inet {NFT_TABLE} forward ip6 saddr @blocked6 drop\n"));
+    script
+}
+
+fn load_state(path: &Path) -> GuardFile {
+    match std::fs::read(path) {
+        Ok(bytes) => match serde_json::from_slice::<GuardFile>(&bytes) {
+            Ok(file) => file,
+            Err(error) => {
+                tracing::error!(%error, path = %path.display(), "device guard state is invalid; starting empty");
+                GuardFile {
+                    version: default_version(),
+                    next_audit_id: 1,
+                    ..GuardFile::default()
+                }
+            }
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => GuardFile {
+            version: default_version(),
+            next_audit_id: 1,
+            ..GuardFile::default()
+        },
+        Err(error) => {
+            tracing::error!(%error, path = %path.display(), "read device guard state failed");
+            GuardFile {
+                version: default_version(),
+                next_audit_id: 1,
+                ..GuardFile::default()
+            }
+        }
+    }
+}
+
+async fn persist(path: &Path, file: &GuardFile) -> Result<(), DeviceGuardError> {
+    let Some(dir) = path.parent() else {
+        return Err(DeviceGuardError::Apply("设备治理状态路径没有父目录".into()));
+    };
+    if let Err(error) = tokio::fs::create_dir_all(dir).await {
+        return Err(DeviceGuardError::Apply(format!("创建设备治理目录失败：{error}")));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    let bytes = serde_json::to_vec_pretty(file)
+        .map_err(|error| DeviceGuardError::Apply(format!("序列化设备治理状态失败：{error}")))?;
+    let tmp = path.with_extension("json.tmp");
+    let mut options = tokio::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        options.mode(0o600);
+    }
+    let mut handle = options
+        .open(&tmp)
+        .await
+        .map_err(|error| DeviceGuardError::Apply(format!("写入设备治理临时文件失败：{error}")))?;
+    handle
+        .write_all(&bytes)
+        .await
+        .map_err(|error| DeviceGuardError::Apply(format!("写入设备治理状态失败：{error}")))?;
+    handle
+        .sync_all()
+        .await
+        .map_err(|error| DeviceGuardError::Apply(format!("同步设备治理状态失败：{error}")))?;
+    drop(handle);
+    tokio::fs::rename(&tmp, path)
+        .await
+        .map_err(|error| DeviceGuardError::Apply(format!("替换设备治理状态失败：{error}")))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Timelike;
+    use std::net::{Ipv4Addr, Ipv6Addr};
+
+    #[test]
+    fn fixed_pause_deadlines_are_exact() {
+        let now = 1_000_000.0;
+        assert_eq!(GuardPauseDuration::Minutes30.deadline_ms(now), now + 1_800_000.0);
+        assert_eq!(GuardPauseDuration::Hour1.deadline_ms(now), now + 3_600_000.0);
+    }
+
+    #[test]
+    fn tomorrow_deadline_lands_on_next_local_midnight() {
+        let now =
+            Local.with_ymd_and_hms(2026, 12, 19, 10, 30, 0).single().unwrap().timestamp_millis()
+                as f64;
+        let deadline = GuardPauseDuration::Tomorrow.deadline_ms(now);
+        let at = Local.timestamp_millis_opt(deadline as i64).single().unwrap();
+        assert_eq!(at.date_naive(), chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap());
+        assert_eq!((at.hour(), at.minute(), at.second()), (0, 0, 0));
+    }
+
+    #[test]
+    fn nft_script_blocks_mac_and_addresses_but_not_management() {
+        let script = render_nft_script(&[(
+            Some(MacAddr::from([0xbc, 0x24, 0x11, 0xde, 0x6f, 0x30])),
+            Some(Ipv4Addr::new(192, 168, 5, 35)),
+            vec![Ipv6Addr::new(0xfd00, 0, 0, 0, 0, 0, 0, 0x35)],
+        )]);
+        assert!(script.contains("table inet ostium_device_guard"));
+        assert!(script.contains("ether saddr @blocked_mac drop"));
+        assert!(script.contains("ip saddr @blocked4 drop"));
+        assert!(script.contains("ip6 saddr @blocked6 drop"));
+        assert!(script.contains("bc:24:11:de:6f:30"));
+        assert!(script.contains("192.168.5.35"));
+        assert!(script.contains("fd00::35"));
+        assert!(!script.contains("ostium_mgmt"));
+        assert!(!script.contains("hook input"));
+    }
+
+    #[test]
+    fn empty_controls_still_rebuild_empty_table() {
+        let script = render_nft_script(&[]);
+        assert!(!script.contains("delete table"));
+        assert!(script.contains("add table inet ostium_device_guard"));
+        assert!(!script.contains("add element"));
+        assert!(script.contains("policy accept"));
+    }
+
+    #[test]
+    fn audit_ring_keeps_only_latest_entries() {
+        let mut file = GuardFile {
+            version: 1,
+            next_audit_id: 1,
+            ..GuardFile::default()
+        };
+        for _ in 0..AUDIT_LIMIT + 5 {
+            let id = file.next_audit_id;
+            push_audit(
+                &mut file,
+                DeviceGuardAuditEntry {
+                    id,
+                    at: 0.0,
+                    action: DeviceGuardAuditAction::Pause,
+                    entry_id: Uuid::nil(),
+                    mac: None,
+                    mode: Some(DeviceGuardMode::Pause),
+                    until: None,
+                    note: None,
+                },
+            );
+            file.next_audit_id += 1;
+        }
+        assert_eq!(file.audit.len(), AUDIT_LIMIT);
+        assert_eq!(file.audit.first().unwrap().id, 6);
+    }
+}

@@ -353,7 +353,7 @@ async fn apply(
     run_nft_script(&script).await
 }
 
-async fn run_nft_script(script: &str) -> Result<(), String> {
+pub(crate) async fn run_nft_script(script: &str) -> Result<(), String> {
     let mut child = tokio::process::Command::new("nft")
         .arg("-f")
         .arg("-")

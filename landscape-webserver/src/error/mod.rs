@@ -147,6 +147,12 @@ pub enum LandscapeApiError {
     Alert(String),
     #[error("alert not found: {0}")]
     AlertNotFound(String),
+    #[error("device guard conflict: {0}")]
+    DeviceGuardConflict(String),
+    #[error("device guard apply failed: {0}")]
+    DeviceGuardApply(String),
+    #[error("device guard target not found: {0}")]
+    DeviceGuardNotFound(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -214,6 +220,9 @@ impl LandscapeApiError {
             Self::SafeModeConflict(_) => "safe_mode.conflict",
             Self::Alert(_) => "alert.failed",
             Self::AlertNotFound(_) => "alert.not_found",
+            Self::DeviceGuardConflict(_) => "device_guard.conflict",
+            Self::DeviceGuardApply(_) => "device_guard.apply_failed",
+            Self::DeviceGuardNotFound(_) => "device_guard.not_found",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -277,6 +286,9 @@ impl LandscapeApiError {
             Self::SafeModeConflict(_) => StatusCode::CONFLICT,
             Self::Alert(_) => StatusCode::BAD_REQUEST,
             Self::AlertNotFound(_) => StatusCode::NOT_FOUND,
+            Self::DeviceGuardConflict(_) => StatusCode::CONFLICT,
+            Self::DeviceGuardApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::DeviceGuardNotFound(_) => StatusCode::NOT_FOUND,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -336,6 +348,9 @@ impl LandscapeApiError {
             }
             Self::SafeMode(_) | Self::SafeModeConflict(_) => serde_json::json!({}),
             Self::Alert(_) | Self::AlertNotFound(_) => serde_json::json!({}),
+            Self::DeviceGuardConflict(_)
+            | Self::DeviceGuardApply(_)
+            | Self::DeviceGuardNotFound(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -401,6 +416,9 @@ impl LandscapeApiError {
             }
             Self::SafeMode(message) | Self::SafeModeConflict(message) => message.clone(),
             Self::Alert(message) | Self::AlertNotFound(message) => message.clone(),
+            Self::DeviceGuardConflict(message)
+            | Self::DeviceGuardApply(message)
+            | Self::DeviceGuardNotFound(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

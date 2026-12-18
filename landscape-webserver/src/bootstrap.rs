@@ -51,6 +51,7 @@ use landscape_ebpf::runtime::EbpfRuntime;
 use tokio::sync::mpsc;
 
 use crate::app::{LandscapeApp, ManagedServices, SystemServices};
+use crate::system::device_guard::DeviceGuardService;
 use crate::{DNS_EVENT_CHANNEL_SIZE, DST_IP_EVENT_CHANNEL_SIZE, StartupError, log_startup_phase};
 
 pub(crate) struct BootstrappedApp {
@@ -353,11 +354,13 @@ pub(crate) async fn build_app(
     );
 
     let auth_share = config_service.shared_auth();
+    let device_guard = DeviceGuardService::new(home_path.clone(), lan_device_directory.clone());
     let app = LandscapeApp {
         home_path,
         ebpf_paths: ebpf_paths.clone(),
         route_service,
         lan_device_directory,
+        device_guard,
         docker_service,
         docker_host: DockerHostManager::new(),
         ebpf_service,
