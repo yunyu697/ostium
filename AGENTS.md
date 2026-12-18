@@ -273,3 +273,4 @@
 | 2026-12-17 23:55 | Wave 3 Compose 模板 | 新增四套模板（netdata/HA/Z2M/ESPHome）与 `open_port` 侧车 `ostium.json`；netdata 从 apt 预设移出改 Compose 外链；IPTV 按真实组播源条件阻塞。Compose 操作列 380、页头/卡内按钮 32、三视口无页面横向溢出；220 netdata `19999` 200、三套模板 `config -q` 通过 |
 | 2026-12-18 02:05 | 更新源文案 + 登录防护表格 | 新增 `platform/apt.rs::source_label` 与 `apps/runtime.rs::readable_update_source`，apt / Tailscale / ZeroTier / GitHub Release 不再回显原始 URI；fail2ban / Mosquitto 共用一套来源标签。`/guard` 表头 36 / 行 56、失败与封禁列 76、内距 12、jail 提示单行；三档无页面横向溢出。220 已回读 Guard / Mosquitto / Tailscale / ZeroTier / mihomo / sing-box 来源文案 |
 | 2026-12-18 | 配置版本 A1 | 新增 §11「配置版本与变更保护」：快照 `0700`/`0600`、最多 200、只读导出、恢复先校验再 `pre-restore` 备份、写 `ostium_init.toml` 并移除锁、返回 `restart_required`、坏快照不落盘；设置页「数据」组新增配置版本卡 |
+| 2026-12-18 | 安全模式 A2 | §11 补安全模式事务：仅覆盖「应用配置版本」这条会重启的路径，60 秒确认、10 秒心跳、独立看门狗超时回滚、启动恢复；横幅高度按实际测量写 `--safe-banner-height`，禁止用固定偏移压住窄屏换行；自动更新检查失败静默，手动检查才在面板内报因 |

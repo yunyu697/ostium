@@ -672,7 +672,9 @@ a:focus-visible {
     padding-top: env(safe-area-inset-top) !important;
   }
   .workspace {
-    top: calc(56px + env(safe-area-inset-top)) !important;
+    top: calc(
+      56px + var(--safe-banner-height, 0px) + env(safe-area-inset-top)
+    ) !important;
     padding-bottom: env(safe-area-inset-bottom);
   }
 }

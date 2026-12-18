@@ -352,7 +352,10 @@ while :; do
     chmod 600 "$INIT.next" || exit 1
     mv -f "$INIT.next" "$INIT" || exit 1
     rm -f "$LOCK_NEW" "$LOCK_OLD"
-    printf '{{"state":"rolled_back","at":%s,"reason":"heartbeat timeout"}}\n' "$now" > "$OUTCOME.tmp" || exit 1
+    rev="$(sed -n 's/.*"applied_revision": *"\([^"]*\)".*/\1/p' "$SESSION" | head -n1)"
+    rev_json=""
+    [ -n "$rev" ] && rev_json=",\"revision\":\"$rev\""
+    printf '{{"state":"rolled_back","at":%s,"reason":"heartbeat timeout"%s}}\n' "$now" "$rev_json" > "$OUTCOME.tmp" || exit 1
     mv -f "$OUTCOME.tmp" "$OUTCOME" || exit 1
     rm -f "$SESSION"
     systemctl restart "$SERVICE" >/dev/null 2>&1 || true
@@ -419,6 +422,10 @@ fn spawn_detached(unit_prefix: &str, id: &str, script: &FsPath) -> Result<(), St
             "--unit",
             &unit,
             "--collect",
+            // 这些单元要跑几十秒到几十分钟，必须异步排队：systemd-run 默认会等
+            // oneshot 结束，而它自己又在 ostium.service 的 cgroup 里，等待会让
+            // 重启停服务时连调用者一起卡住（实测 deactivating 40 秒以上）。
+            "--no-block",
             "--property=Type=oneshot",
             "--property=StandardOutput=null",
             "--property=StandardError=null",
@@ -566,8 +573,16 @@ async fn apply_safe_mode(
     let _guard = LOCK.lock().await;
     let home = &state.home_path;
 
+    // 先校验目标版本，再碰会话：坏版本必须在任何会话/基线落盘前拒绝。
+    let (meta, content) = read_revision(home, &payload.revision_id)?;
+    parse_and_validate_init_config(&content)?;
+
     let mut session = match load_session(home) {
         None => start_session(&config, home).await?,
+        Some(session) if session.state == "armed" && is_expired(&session) => {
+            // 过期但没应用的 armed 会话没有副作用，直接开启新会话。
+            start_session(&config, home).await?
+        }
         Some(session) => session,
     };
     if session.state == "applied" {
@@ -592,8 +607,6 @@ async fn apply_safe_mode(
         return Err(LandscapeApiError::SafeModeConflict("安全模式会话已过期，请重新开始".into()));
     }
 
-    let (meta, content) = read_revision(home, &payload.revision_id)?;
-    parse_and_validate_init_config(&content)?;
     let backup = create_snapshot(&config, home, &format!("pre-safe-mode {}", session.id)).await?;
     import_init_config_content(home, &content, false).await?;
 

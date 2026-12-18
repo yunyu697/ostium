@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { NButton, useDialog, useMessage } from "naive-ui";
-import { computed, onMounted, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useSafeModeStore } from "@/stores/safe_mode";
@@ -47,6 +54,25 @@ function ask_rollback() {
 
 const OUTCOME_KEY = "ostium_safe_mode_outcome_at";
 let last_active = false;
+const bannerEl = ref<HTMLElement | null>(null);
+let resize_observer: ResizeObserver | null = null;
+
+function sync_banner_height() {
+  const height = Math.ceil(bannerEl.value?.getBoundingClientRect().height ?? 0);
+  document.documentElement.style.setProperty(
+    "--safe-banner-height",
+    `${height}px`,
+  );
+}
+
+function observe_banner() {
+  resize_observer?.disconnect();
+  if (bannerEl.value) {
+    resize_observer = new ResizeObserver(sync_banner_height);
+    resize_observer.observe(bannerEl.value);
+  }
+  sync_banner_height();
+}
 
 function announce_outcome() {
   const outcome = store.status?.outcome;
@@ -67,6 +93,21 @@ onMounted(() => {
   last_active = store.active;
   const outcome = store.status?.outcome;
   if (outcome) localStorage.setItem(OUTCOME_KEY, String(outcome.at));
+  if (visible.value) void nextTick(observe_banner);
+});
+
+watch(visible, (active) => {
+  if (active) {
+    void nextTick(observe_banner);
+  } else {
+    resize_observer?.disconnect();
+    document.documentElement.style.setProperty("--safe-banner-height", "0px");
+  }
+});
+
+onBeforeUnmount(() => {
+  resize_observer?.disconnect();
+  document.documentElement.style.setProperty("--safe-banner-height", "0px");
 });
 
 watch(
@@ -79,7 +120,13 @@ watch(
 </script>
 
 <template>
-  <div v-if="visible" class="safe-banner" :class="`is-${tone}`" role="status">
+  <div
+    v-if="visible"
+    ref="bannerEl"
+    class="safe-banner"
+    :class="`is-${tone}`"
+    role="status"
+  >
     <div class="safe-banner__text">
       <strong>{{ t("safe_mode.safe_mode_title") }}</strong>
       <span>{{ text }}</span>
@@ -112,6 +159,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  box-sizing: border-box;
   min-height: 56px;
   padding: 0 var(--m3-header-inset, 16px);
   border-bottom: 1px solid var(--n-border-color);

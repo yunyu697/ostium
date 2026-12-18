@@ -63,7 +63,9 @@ export async function check_update(
   channel?: UpdateChannel,
   refresh = false,
 ): Promise<CheckResult> {
-  const body: any = await api.post("/check", { channel, refresh });
+  const body: any = await api.post("/check", { channel, refresh }, {
+    silent: true,
+  } as any);
   return body?.data ?? body;
 }
 
