@@ -119,7 +119,7 @@
 2. 给出修改前后全屏截图；至少覆盖：应用列表、目标应用详情、设置页、窄窗口侧栏。
 3. 逐条对照本文件勾选，未做到的不允许说“已统一”。
 4. 构建、单测、部署、实机验证按项目既有流程执行；UI 验收必须用真实运行页面截图，不用设计稿或拼图冒充。
-5. 收尾更新进度文档与踩坑台账，记录时间、任务、条目号。
+5. 收尾更新进度文档与踩坑台账，记录时间、任务、条目号；改了 `docs/design/PROGRESS.md` 必须同轮跑 `python3 scripts/render_progress.py` 并把 `PROGRESS.html` 一起提交——`ci_local.sh` 的 `docs` 门禁按 md 指纹拦截不同步的渲染版，避免在别的机器上打开 md 全是裸表格。
 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验收未过不得打 tag。
 7. 端口占用只认 `GET /api/v1/system/ports`（后端读 `ss -lntup`）；安装、启用、冲突提示都复用这一份，不在页面里另拼 `netstat/ss` 或写死端口归属。`comm` 最多 15 字节，`ostium-webserver` 会显示成 `ostium-webserve`，匹配要接受截断形态。
 8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端常量伪造“已安装 / 运行中 / 已备份”。卸载服务只 `apt remove` 并保留数据目录；Compose 删除与备份恢复都是不可逆操作，必须二次确认。
@@ -275,3 +275,4 @@
 | 2026-12-18 | 配置版本 A1 | 新增 §11「配置版本与变更保护」：快照 `0700`/`0600`、最多 200、只读导出、恢复先校验再 `pre-restore` 备份、写 `ostium_init.toml` 并移除锁、返回 `restart_required`、坏快照不落盘；设置页「数据」组新增配置版本卡 |
 | 2026-12-18 | 安全模式 A2 | §11 补安全模式事务：仅覆盖「应用配置版本」这条会重启的路径，60 秒确认、10 秒心跳、独立看门狗超时回滚、启动恢复；横幅高度按实际测量写 `--safe-banner-height`，禁止用固定偏移压住窄屏换行；自动更新检查失败静默，手动检查才在面板内报因 |
 | 2026-12-18 14:10 | 变更保护大轮收口 A3 | A1/A2 合并为 `26.3.0`，无新功能代码：13 个 workspace 包与前端版本同步，否则 `cargo check --locked` 失败；220 完成快照 → diff → 安全应用 → 确认 → 配置写入与锁重建 → 普通重启恢复 → 回滚点下载；`/api/version` `26.3.0 / git=c065a59cc`、二进制 sha256 `25f185f0…`；tag `v26.3.0`。限制：只覆盖 `InitConfig`，重启后旧 JWT 失效需重登录 |
+| 2026-12-18 14:20 | 进度页 HTML 同步 | `PROGRESS.html` 自 2026-12-17 后未重渲染，根因是 `ci_local.sh` 把 `docs/**` 当无门禁；新增 `docs` 门禁（`render_progress.py --check` 比 md 指纹），`gates_for_range` 命中 `PROGRESS.md`/`PROGRESS.html` 时选它，门禁 14→15；§10 收尾规则要求改 md 同轮重渲染并一起提交 HTML |

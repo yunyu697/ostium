@@ -25,6 +25,9 @@
 #   config-cli-e2e        → test-core / e2e  （该 job 先跑 common、database 的 lib 测试）
 #   c-format-check        → cformat   （自带 pinned clang-format，无需系统安装）
 #   frontend-format-check → frontend  （pnpm 装在 ~/opt/node/bin 时会自动补 PATH，缺则 SKIP）
+#
+# 仓库自有门禁：
+#   docs-progress         → docs      （PROGRESS.html 必须与 PROGRESS.md 同步，只看 md 指纹）
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -67,16 +70,18 @@ fi
 
 # 改动面 → 门禁的映射只写在这里；pre-push 钩子不再自带一份规则（两处规则会各自跑偏）。
 gates_for_range() {
-    local range="$1" f out="" want_rust=0 want_c=0 want_fe=0 want_scripts=0
+    local range="$1" f out="" want_rust=0 want_c=0 want_fe=0 want_scripts=0 want_docs=0
     while IFS= read -r f; do
         case "${f}" in
             landscape-ebpf/src/bpf/*) [[ "${f}" == *vmlinux.h ]] && continue; want_c=1 ;;
             *.rs|Cargo.toml|Cargo.lock|rust-toolchain*) want_rust=1 ;;
             landscape-webui/*) want_fe=1 ;;
             scripts/*.sh) want_scripts=1 ;;
+            docs/design/PROGRESS.md|docs/design/PROGRESS.html) want_docs=1 ;;
         esac
     done < <(git diff --name-only "${range}" 2>/dev/null)
     if [[ "${want_rust}" -eq 1 ]]; then out="check,clippy,fmt,test-core,test-apps,test-webserver"; fi
+    if [[ "${want_docs}" -eq 1 ]]; then out="${out:+${out},}docs"; fi
     if [[ "${want_c}" -eq 1 ]]; then out="${out:+${out},}cformat"; fi
     if [[ "${want_fe}" -eq 1 ]]; then out="${out:+${out},}frontend,frontend-types,frontend-tests"; fi
     if [[ "${want_scripts}" -eq 1 ]]; then out="${out:+${out},}scripts"; fi
@@ -237,6 +242,11 @@ frontend_tests() { fe_install && pnpm --filter landscape-webui run test; }
 # `${orph}`）只能靠人肉撞见。bash -n 查语法、shellcheck -S warning 查真实缺陷。
 scripts_check() { bash scripts/check_scripts.sh; }
 
+# ---------- docs-progress ----------
+# PROGRESS.md 改了但没重渲染 PROGRESS.html，是「人不在本机 / 没有 Markdown 查看器时
+# 打开全是裸表格」的直接原因。生成器只读 md，--check 只比源指纹，几百毫秒。
+docs_progress() { python3 scripts/render_progress.py --check; }
+
 if command -v cargo >/dev/null 2>&1; then
     run_gate deps        deps_sqlite
     run_gate check       cargo check --locked --workspace --features metric-persistent
@@ -288,6 +298,13 @@ else
     skip_gate scripts "没有 shellcheck（apt install shellcheck / brew install shellcheck）"
 fi
 
+# 进度页渲染同步：python3 缺失就显式 SKIP（--strict 下算失败），不静默当绿。
+if command -v python3 >/dev/null 2>&1; then
+    run_gate docs docs_progress
+else
+    skip_gate docs "没有 python3（无法校验 PROGRESS.html 与 md 同步）"
+fi
+
 echo
 echo "---- 汇总 ----"
 echo "${SUMMARY}"
@@ -299,9 +316,9 @@ stamp_pass() {
     local dir="${ORIG_ROOT}/target"
     mkdir -p "${dir}" || return 0
     # gates 的项数以这里为准（部署侧只按下界挡「少跑的章」，不再复制一份常数）。
-    printf 'result=pass\nfull=1\nsha=%s\ngates=14\ntime=%s\n' \
+    printf 'result=pass\nfull=1\nsha=%s\ngates=15\ntime=%s\n' \
         "${ORIG_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${dir}/ci-local-stamp"
-    echo "盖章: ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, 14 项全绿）"
+    echo "盖章: ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, 15 项全绿）"
 }
 
 if [[ "${FAILED}" -ne 0 ]]; then

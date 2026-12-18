@@ -1,9 +1,12 @@
 # Ostium 总进度
 
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
+> 本页 `PROGRESS.html` 是同一 md 的零依赖渲染版；改 md 必须同轮 `python3 scripts/render_progress.py`，`scripts/ci_local.sh` 的 `docs` 门禁按 md 指纹拦不同步的渲染版。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-18（变更保护大轮 A3 已收口：26.3.0 集成验收 / `v26.3.0`）
+最后更新：2026-12-18（变更保护大轮 A3 已收口：26.3.0 集成验收 / `v26.3.0`；进度页 HTML 已恢复同源渲染）
+
+历史 2026-12-18 14:20（进度页 HTML 与 md 脱同步）：① 根因不是生成器坏了，而是 `PROGRESS.html` 自 2026-12-17 00:21 后没人重渲染：`render_progress.py` 只在手工调用，`ci_local.sh` 的改动面映射把 `docs/**` 当「无门禁」，任何一轮只改文档的收口都不会被拦。② 本轮补 `docs` 门禁：`docs_progress()` 调 `python3 scripts/render_progress.py --check`，只比 HTML 头部的 md 指纹，几百毫秒；`gates_for_range` 命中 `docs/design/PROGRESS.md` 或 `PROGRESS.html` 时选它；门禁总数 14→15，章写 `gates=15`。③ 门禁实测：修复前 `--check` 报「PROGRESS.html 落后于 PROGRESS.md」，重渲染后源指纹一致并通过；`--range HEAD~1..HEAD --plan` 输出「门禁: docs」。④ `AGENTS.md` §10 收尾规则加一句：改 md 必须同轮重渲染并一起提交 `PROGRESS.html`，避免在别的机器打开 md 全是裸表格。限制：`python3` 缺失时该门禁显式 SKIP（`--strict` 下算失败），不静默当绿。
 
 历史 2026-12-18（变更保护 A3 大轮收口）：① A1（`26.2.1` 配置快照与暂存恢复）与 A2（`26.2.2` 安全模式事务）合并为 `26.3.0`，仅版本进位与文档收口，无新功能代码；`Cargo.toml` / `Cargo.lock` 13 个 workspace 包 / `landscape-webui/package.json` 全部从 `26.2.2` 调到 `26.3.0`，提交 `c065a59c`。② 门禁：前端 `vue-tsc` + `vite build` 20391 modules，`index-CwqpBy6H.js` 4,157.13 kB / `index-POs9wWHn.css` 364.04 kB；`ci_local.sh --only check` 119s PASS；`test-webserver` PASS。③ 构建部署：fat LTO 二进制 67,696,224 B、sha256 `25f185f0a5ebd8cdf9fc8f28913daf33c13fb09d4db59a1979848969b9166477`；220 `/api/version` `26.3.0 / git=c065a59cc / web=9310594e…`，回滚点 `/root/.ostium/bak-deploy-c065a59cc-20261218-135646`（旧版 sha `a61feb8d7`）。④ 220 集成验收：创建快照 `1797573499983-0000`（`a3-220-accept`，5,879 B、sha `f0882d1f…`、282 行）；diff 仅 `remove: debug = false`；安全应用返回 `session=1797573557861-0000`、`backup=1797573557875-0001`、`restart_requested=true`；重启后 `started_at` 1797573410→1797573561，重新登录后 `seconds_left=45` 并确认，`outcome=confirmed`；init 首行 `26.3.0`、`debug=false`、sha 与快照一致，`ostium_init.lock` 重建、服务 active；确认后 current 快照 `1797573572517-0000`。⑤ 回滚点可下载：`1797573557875-0001` 5,865 B、sha `3f3ce5db3799ce27…`，下载文件与元数据 `SHA_MATCH`。⑥ 普通重启：`started_at` 1797573561→1797573599，版本与 git 不变，快照仍 7 份、current 未变，`GET /` 200。⑦ 界面：`a3-overview-1440.png`、`a3-config-history-1440.png`、`a3-config-audit.json`，配置版本卡 1152×505.48、7 行、当前行带「当前运行」标记、`pageOverflow=false`。限制：安全模式只覆盖 `InitConfig`（不含 DB / Docker 卷 / 应用私有数据）；看门狗 `LOCKDIR` 在 SIGKILL 下可能残留；重启会使旧 JWT 失效，确认前需重登录，60 秒窗口余量约 45 秒。
 
