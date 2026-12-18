@@ -1,11 +1,9 @@
 export default {
   safe_mode_title: "安全模式",
-  safe_mode_armed:
-    "安全模式已开启，应用配置后需在 {seconds} 秒内确认保留。",
+  safe_mode_armed: "安全模式已开启，应用配置后需在 {seconds} 秒内确认保留。",
   safe_mode_applied:
     "配置已应用，剩余 {seconds} 秒。超时未确认将自动回滚并重启。",
-  safe_mode_critical:
-    "只剩 {seconds} 秒，请确认保留或立即回滚。",
+  safe_mode_critical: "只剩 {seconds} 秒，请确认保留或立即回滚。",
   safe_mode_confirm: "确认保留",
   safe_mode_rollback: "立即回滚",
   safe_mode_confirm_title: "确认保留新配置",

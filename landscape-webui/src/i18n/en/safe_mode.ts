@@ -19,7 +19,8 @@ export default {
   safe_mode_cancelled: "Safe mode cancelled",
   safe_mode_outcome_rolled_back:
     "Safe mode rolled back automatically: no heartbeat for over 60 seconds, so the panel restored the previous configuration.",
-  safe_mode_outcome_confirmed: "Safe mode confirmed; the configuration was kept.",
+  safe_mode_outcome_confirmed:
+    "Safe mode confirmed; the configuration was kept.",
   safe_mode_outcome_cancelled:
     "Safe mode cancelled; no configuration was applied.",
   safe_mode_load_failed: "Failed to read safe mode status",
