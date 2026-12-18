@@ -171,7 +171,7 @@ impl Default for AlertSettings {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AlertStore {
     #[serde(default = "store_version")]
     pub version: u8,
@@ -179,6 +179,16 @@ pub struct AlertStore {
     pub failover_cursor: Option<i64>,
     #[serde(default)]
     pub events: Vec<AlertEvent>,
+}
+
+impl Default for AlertStore {
+    fn default() -> Self {
+        Self {
+            version: store_version(),
+            failover_cursor: None,
+            events: Vec::new(),
+        }
+    }
 }
 
 fn store_version() -> u8 {
@@ -431,6 +441,16 @@ fn spawn_delivery(home: PathBuf, event: AlertEvent) {
             Err(_) => return,
         };
         if !config.enabled || config.secret.as_deref().unwrap_or("").is_empty() {
+            let _guard = LOCK.lock().await;
+            let Ok(mut store) = load_store(&home) else { return };
+            let Some(target) = store.events.iter_mut().find(|e| e.id == event.id) else { return };
+            target.delivery = AlertDelivery {
+                status: "skipped".into(),
+                attempts: 0,
+                last_at: Some(now_secs()),
+                last_error: "webhook 未启用或缺少签名密钥".into(),
+            };
+            let _ = save_store(&home, &store);
             return;
         }
         let (ok, attempts, error) = deliver_with_retry(&event, &config).await;
@@ -1052,6 +1072,7 @@ mod tests {
     #[test]
     fn store_round_trip_uses_private_file() {
         let dir = tempfile::tempdir().unwrap();
+        assert_eq!(AlertStore::default().version, 1);
         let mut store = AlertStore::default();
         insert_event(&mut store, input("info", "x"), InsertMode::Dedupe).unwrap();
         save_store(dir.path(), &store).unwrap();
