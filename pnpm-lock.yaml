@@ -15,7 +15,7 @@ importers:
         version: 1.18.1(debug@4.4.3)
       orval:
         specifier: ^8.18.0
-        version: 8.18.0(prettier@3.9.6)(typescript@6.0.3)
+        version: 8.18.0(prettier@3.10.1)(typescript@6.0.3)
 
   landscape-webui:
     dependencies:
@@ -126,8 +126,8 @@ importers:
         specifier: ^2.44.1
         version: 2.44.1(vue@3.5.40(typescript@6.0.3))
       prettier:
-        specifier: ^3.9.6
-        version: 3.9.6
+        specifier: ^3.10.1
+        version: 3.10.1
       seemly:
         specifier: ^0.3.10
         version: 0.3.10
@@ -2225,8 +2225,8 @@ packages:
     resolution: {integrity: sha512-8RyVklq0owXUTa4xlpzu4l9AaVKIdQvAcOHZWaMh98HgySsUtxRVf/chRe3dsSLqb6i40BzGRzEUddRaI+9TSw==}
     engines: {node: ^10 || ^12 || >=14}
 
-  prettier@3.9.6:
-    resolution: {integrity: sha512-OpN0zzVdiaiAhxpuuj5efpIS4sY9j7bY6uR5mnj5yPzGkdkjNKSJeUThPb60Jw29QuAZgA4o+/iB49kFiaBX6g==}
+  prettier@3.10.1:
+    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -5311,7 +5311,7 @@ snapshots:
 
   obug@2.1.3: {}
 
-  orval@8.18.0(prettier@3.9.6)(typescript@6.0.3):
+  orval@8.18.0(prettier@3.10.1)(typescript@6.0.3):
     dependencies:
       '@commander-js/extra-typings': 15.0.0(commander@15.0.0)
       '@orval/angular': 8.18.0(typescript@6.0.3)
@@ -5344,7 +5344,7 @@ snapshots:
       typedoc-plugin-coverage: 4.0.3(typedoc@0.28.19(typescript@6.0.3))
       typedoc-plugin-markdown: 4.12.0(typedoc@0.28.19(typescript@6.0.3))
     optionalDependencies:
-      prettier: 3.9.6
+      prettier: 3.10.1
     transitivePeerDependencies:
       - '@faker-js/faker'
       - supports-color
@@ -5430,7 +5430,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.1
 
-  prettier@3.9.6: {}
+  prettier@3.10.1: {}
 
   pretty-ms@9.3.0:
     dependencies:
