@@ -414,6 +414,7 @@ pub async fn create_portal_app(Json(input): Json<PortalApp>) -> Response {
     path = "/portal/apps/{id}",
     tag = "Platform",
     summary = "Update a portal app",
+    params(("id" = String, Path, description = "Portal app id")),
     request_body = Value,
     responses((status = 200, description = "Updated app", body = Value))
 )]
@@ -456,6 +457,7 @@ pub async fn update_portal_app(
     path = "/portal/apps/{id}",
     tag = "Platform",
     summary = "Delete a portal app",
+    params(("id" = String, Path, description = "Portal app id")),
     responses((status = 200, description = "Deleted"))
 )]
 pub async fn delete_portal_app(Path(id): Path<String>) -> Response {
@@ -483,6 +485,7 @@ pub async fn delete_portal_app(Path(id): Path<String>) -> Response {
     path = "/portal/ticket/{id}",
     tag = "Platform",
     summary = "Issue a one-time portal ticket",
+    params(("id" = String, Path, description = "Portal app id")),
     responses((status = 200, description = "Ticket", body = Value))
 )]
 pub async fn portal_ticket(Path(id): Path<String>) -> Response {

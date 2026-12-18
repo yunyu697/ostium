@@ -545,6 +545,16 @@ fn push_connect_common_filters(
         push_clause(qb, has_where, "src_ip LIKE ");
         qb.push_bind(format!("%{}%", ip));
     }
+    if let Some(ips) = params.src_ips.as_ref().filter(|ips| !ips.is_empty()) {
+        push_clause(qb, has_where, "src_ip IN (");
+        for (index, ip) in ips.iter().enumerate() {
+            if index > 0 {
+                qb.push(", ");
+            }
+            qb.push_bind(ip.clone());
+        }
+        qb.push(")");
+    }
     if let Some(ip) = params.dst_ip.as_ref().filter(|ip| !ip.is_empty()) {
         push_clause(qb, has_where, "dst_ip LIKE ");
         qb.push_bind(format!("%{}%", ip));
@@ -1572,6 +1582,23 @@ mod tests {
         assert!(sql.contains("ifindex = "));
         assert_eq!(sql.matches(" WHERE ").count(), 1, "single WHERE keyword");
         assert_eq!(sql.matches(" AND ").count(), 5, "one AND per extra filter");
+    }
+
+    #[test]
+    fn connect_common_filters_build_exact_source_ips() {
+        let params = ConnectHistoryQueryParams {
+            start_time: Some(1_000),
+            src_ips: Some(vec!["10.0.0.2".to_string(), "fd00::2".to_string()]),
+            ..Default::default()
+        };
+        let sql = build_common_filters_sql(&params);
+        assert!(sql.contains("src_ip IN ("));
+        assert!(sql.contains(", "));
+        assert_eq!(sql.matches(" WHERE ").count(), 1, "single WHERE keyword");
+        assert_eq!(sql.matches(" AND ").count(), 1, "one AND per extra filter");
+
+        let empty = ConnectHistoryQueryParams { src_ips: Some(Vec::new()), ..Default::default() };
+        assert_eq!(build_common_filters_sql(&empty), "SELECT * FROM conn_summaries");
     }
 
     #[test]

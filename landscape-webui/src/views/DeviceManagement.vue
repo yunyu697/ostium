@@ -1,11 +1,15 @@
 <script lang="ts" setup>
-import type { LanDeviceView } from "@landscape-router/types/api/schemas";
+import type {
+  LanDeviceTrafficView,
+  LanDeviceView,
+} from "@landscape-router/types/api/schemas";
 import { Add, Renew, Edit, Document } from "@vicons/carbon";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import EnrolledDeviceEditModal from "@/components/device/EnrolledDeviceEditModal.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import { get_lan_device_traffic } from "@/api/lan_device";
 import {
   get_management_access,
   update_management_access,
@@ -14,6 +18,7 @@ import { get_scope_snapshot, type EgressScope } from "@/api/wiring";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useLanDeviceStore } from "@/stores/lan_device";
+import { formatSize } from "@/lib/util";
 
 const { t } = useI18n();
 const enrolledDeviceStore = useEnrolledDeviceStore();
@@ -24,6 +29,30 @@ const loading = ref(false);
 const error = ref("");
 const updatedAt = ref(0);
 const scopes = ref<EgressScope[]>([]);
+const trafficByEntry = ref<Record<string, LanDeviceTrafficView>>({});
+const trafficLoading = ref(false);
+const trafficAvailable = ref(true);
+const trafficReason = ref("");
+
+async function loadTraffic() {
+  trafficLoading.value = true;
+  try {
+    const data = await get_lan_device_traffic();
+    const map: Record<string, LanDeviceTrafficView> = {};
+    for (const item of data.items) {
+      map[item.entry_id] = item;
+    }
+    trafficByEntry.value = map;
+    trafficAvailable.value = data.available;
+    trafficReason.value = data.reason ?? "";
+  } catch (e) {
+    trafficByEntry.value = {};
+    trafficAvailable.value = false;
+    trafficReason.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    trafficLoading.value = false;
+  }
+}
 
 const show_edit_modal = ref(false);
 const edit_rule_id = ref<string | null>(null);
@@ -43,7 +72,7 @@ const mgmt_saving = ref(false);
 const mgmt_error = ref("");
 const mgmt_saved = ref(false);
 
-async function refresh() {
+async function refresh(includeTraffic = true) {
   loading.value = true;
   error.value = "";
   try {
@@ -51,6 +80,7 @@ async function refresh() {
       get_scope_snapshot(),
       lanDeviceStore.UPDATE_INFO(),
       enrolledDeviceStore.UPDATE_INFO(),
+      includeTraffic ? loadTraffic() : Promise.resolve(),
     ]);
     scopes.value = snapshot.items;
     updatedAt.value = Date.now();
@@ -62,13 +92,16 @@ async function refresh() {
 }
 
 let timer: number | null = null;
+let trafficTimer: number | null = null;
 onMounted(async () => {
   await refresh();
   await loadManagementAccess();
-  timer = window.setInterval(refresh, 30_000);
+  timer = window.setInterval(() => refresh(false), 30_000);
+  trafficTimer = window.setInterval(loadTraffic, 300_000);
 });
 onUnmounted(() => {
   if (timer) window.clearInterval(timer);
+  if (trafficTimer) window.clearInterval(trafficTimer);
 });
 
 // ── IPv4/IPv6 CIDR matching: scope ownership is source-CIDR based. ──
@@ -255,6 +288,28 @@ const updatedText = computed(() =>
   updatedAt.value ? new Date(updatedAt.value).toLocaleTimeString() : "",
 );
 
+const trafficHint = computed(() => {
+  if (trafficLoading.value) {
+    return t("device_mgmt.traffic_loading");
+  }
+  if (!trafficAvailable.value) {
+    return t("device_mgmt.traffic_unavailable", {
+      reason: trafficReason.value,
+    });
+  }
+  return t("device_mgmt.traffic_hint");
+});
+
+function trafficText(device: LanDeviceView, window: "24h" | "7d"): string {
+  const item = trafficByEntry.value[device.entry_id];
+  const stat = window === "24h" ? item?.traffic_24h : item?.traffic_7d;
+  if (!stat) return "—";
+  return t("device_mgmt.traffic_pair", {
+    up: formatSize(stat.egress_bytes),
+    down: formatSize(stat.ingress_bytes),
+  });
+}
+
 function openDetail(device: LanDeviceView) {
   edit_rule_id.value = enrolledDeviceStore.GET_BINDING_ID(device.mac);
   initial_values.value = {
@@ -426,7 +481,7 @@ async function saveManagementAccess() {
           <template #header>
             <div class="dm-card-title">
               <strong>{{ t("device_mgmt.card_title") }}</strong>
-              <span class="dm-card-hint">{{ t("device_mgmt.card_hint") }}</span>
+              <span class="dm-card-hint">{{ trafficHint }}</span>
             </div>
           </template>
 
@@ -449,6 +504,9 @@ async function saveManagementAccess() {
             <div class="dm-head" role="row">
               <span role="columnheader">{{ t("device_mgmt.col_device") }}</span>
               <span role="columnheader">{{ t("device_mgmt.col_addr") }}</span>
+              <span role="columnheader">{{
+                t("device_mgmt.col_traffic")
+              }}</span>
               <span role="columnheader">{{ t("device_mgmt.col_scope") }}</span>
               <span role="columnheader">{{ t("device_mgmt.col_online") }}</span>
               <span role="columnheader" class="dm-head-ops">{{
@@ -496,6 +554,27 @@ async function saveManagementAccess() {
                 >
                   {{ t("device_mgmt.only_v6") }}
                 </n-tag>
+              </div>
+
+              <div
+                class="dm-cell dm-traffic"
+                role="cell"
+                :data-label="t('device_mgmt.traffic_label')"
+              >
+                <div class="dm-traffic-lines">
+                  <span class="dm-traffic-line">
+                    <span class="dm-traffic-k">24h</span>
+                    <span class="dm-traffic-v">{{
+                      trafficText(device, "24h")
+                    }}</span>
+                  </span>
+                  <span class="dm-traffic-line">
+                    <span class="dm-traffic-k">7d</span>
+                    <span class="dm-traffic-v">{{
+                      trafficText(device, "7d")
+                    }}</span>
+                  </span>
+                </div>
               </div>
 
               <div
@@ -656,6 +735,7 @@ async function saveManagementAccess() {
 .dm-card-hint {
   color: var(--n-text-color-3);
   font-size: 12px;
+  text-align: right;
 }
 
 .dm-empty {
@@ -677,8 +757,8 @@ async function saveManagementAccess() {
 .dm-row {
   display: grid;
   grid-template-columns:
-    minmax(0, 2.1fr) minmax(0, 1.7fr) minmax(0, 1.2fr)
-    minmax(0, 1.05fr) 96px;
+    minmax(0, 2.1fr) minmax(0, 1.65fr) minmax(0, 1.7fr) minmax(0, 1.15fr)
+    minmax(0, 1fr) 96px;
   align-items: center;
   gap: 16px;
 }
@@ -696,13 +776,46 @@ async function saveManagementAccess() {
 }
 
 .dm-row {
-  min-height: 62px;
-  padding: 11px 4px;
+  min-height: 56px;
+  padding: 8px 4px;
   border-bottom: 1px solid var(--n-border-color);
 }
 
 .dm-cell {
   min-width: 0;
+}
+
+.dm-traffic-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dm-traffic-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dm-traffic-k {
+  flex: 0 0 auto;
+  color: var(--n-text-color-3);
+  font-family: var(--n-font-family-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.dm-traffic-v {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--n-text-color-2);
+  font-family: var(--n-font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dm-device-name {
@@ -811,9 +924,19 @@ async function saveManagementAccess() {
     display: block;
   }
 
+  .dm-card-title {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .dm-card-hint {
+    text-align: left;
+  }
+
   .dm-addr,
   .dm-scope,
-  .dm-seen {
+  .dm-seen,
+  .dm-traffic {
     font-size: 12px;
     color: var(--n-text-color-2);
     justify-content: flex-start;
@@ -822,10 +945,20 @@ async function saveManagementAccess() {
 
   .dm-addr::before,
   .dm-scope::before,
-  .dm-seen::before {
+  .dm-seen::before,
+  .dm-traffic::before {
     content: attr(data-label);
     flex: 0 0 64px;
     color: var(--n-text-color-3);
+  }
+
+  .dm-traffic {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .dm-traffic-lines {
+    flex: 1;
   }
 
   .dm-ops {

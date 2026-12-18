@@ -332,6 +332,10 @@ pub struct ConnectHistoryQueryParams {
     pub offset: Option<usize>,
     #[cfg_attr(feature = "openapi", schema(nullable = false))]
     pub src_ip: Option<String>,
+    /// 精确源地址集合，用于设备页按当前地址批量聚合，避免 `LIKE` 前缀误匹配。
+    /// 空集合视为不过滤。
+    #[cfg_attr(feature = "openapi", schema(nullable = false))]
+    pub src_ips: Option<Vec<String>>,
     #[cfg_attr(feature = "openapi", schema(nullable = false))]
     pub dst_ip: Option<String>,
     #[cfg_attr(feature = "openapi", schema(nullable = false))]

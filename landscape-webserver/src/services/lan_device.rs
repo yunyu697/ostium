@@ -1,7 +1,9 @@
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::collections::{HashMap, HashSet};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
+use landscape_common::metric::connect::{ConnectHistoryQueryParams, IpHistoryStat};
 use landscape_common::net::MacAddr;
 use landscape_common::utils::time::get_f64_timestamp;
 use landscape_core::lan_device::{
@@ -17,7 +19,7 @@ use crate::LandscapeApp;
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_lan_device_paths() -> OpenApiRouter<LandscapeApp> {
-    OpenApiRouter::new().routes(routes!(get_lan_devices))
+    OpenApiRouter::new().routes(routes!(get_lan_devices)).routes(routes!(get_lan_device_traffic))
 }
 
 /// How the device's IPv4 address came to be observed.
@@ -175,6 +177,220 @@ fn sort_key(view: &LanDeviceView) -> (String, String, Uuid) {
     (view.iface_name.clone().unwrap_or_default(), name, view.entry_id)
 }
 
+/// 设备页的流量汇总。单位沿用连接历史：`ingress` 是下载，`egress` 是上传。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, ToSchema)]
+pub struct LanDeviceTrafficStat {
+    pub ingress_bytes: u64,
+    pub egress_bytes: u64,
+    pub ingress_packets: u64,
+    pub egress_packets: u64,
+    pub connect_count: u64,
+}
+
+impl LanDeviceTrafficStat {
+    fn merge(&mut self, other: &Self) {
+        self.ingress_bytes += other.ingress_bytes;
+        self.egress_bytes += other.egress_bytes;
+        self.ingress_packets += other.ingress_packets;
+        self.egress_packets += other.egress_packets;
+        self.connect_count += other.connect_count;
+    }
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct LanDeviceTrafficView {
+    pub entry_id: Uuid,
+    #[schema(nullable = false)]
+    pub mac: Option<MacAddr>,
+    #[schema(value_type = Option<String>, nullable = false)]
+    pub ipv4: Option<Ipv4Addr>,
+    /// 24 小时窗口；没有历史行时为 null，前端必须显示 `—`，不能伪装成 0。
+    #[schema(nullable = false)]
+    pub traffic_24h: Option<LanDeviceTrafficStat>,
+    #[schema(nullable = false)]
+    pub traffic_7d: Option<LanDeviceTrafficStat>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct LanDeviceTrafficResponse {
+    pub generated_at: f64,
+    pub window_24h_start: f64,
+    pub window_7d_start: f64,
+    pub window_end: f64,
+    /// 连接历史查询是否可用；`false` 时 `reason` 说明原因，页面按缺失处理。
+    pub available: bool,
+    #[schema(nullable = false)]
+    pub reason: Option<String>,
+    pub items: Vec<LanDeviceTrafficView>,
+}
+
+fn canonical_ip(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V6(v6) => {
+            v6.to_ipv4_mapped().map(|v4| v4.to_string()).unwrap_or_else(|| v6.to_string())
+        }
+        IpAddr::V4(v4) => v4.to_string(),
+    }
+}
+
+fn ip_history_map(stats: Vec<IpHistoryStat>) -> HashMap<String, LanDeviceTrafficStat> {
+    stats
+        .into_iter()
+        .map(|stat| {
+            (
+                canonical_ip(stat.ip),
+                LanDeviceTrafficStat {
+                    ingress_bytes: stat.total_ingress_bytes,
+                    egress_bytes: stat.total_egress_bytes,
+                    ingress_packets: stat.total_ingress_pkts,
+                    egress_packets: stat.total_egress_pkts,
+                    connect_count: u64::from(stat.connect_count),
+                },
+            )
+        })
+        .collect()
+}
+
+fn merge_entry_traffic(
+    ips: &[String],
+    stats: &HashMap<String, LanDeviceTrafficStat>,
+) -> Option<LanDeviceTrafficStat> {
+    let mut merged = LanDeviceTrafficStat::default();
+    let mut found = false;
+    for ip in ips {
+        if let Some(stat) = stats.get(ip) {
+            merged.merge(stat);
+            found = true;
+        }
+    }
+    found.then_some(merged)
+}
+
+fn traffic_views(
+    entries: &[LanDeviceEntry],
+    entry_ips: &HashMap<Uuid, Vec<String>>,
+    stats_24h: Option<&HashMap<String, LanDeviceTrafficStat>>,
+    stats_7d: Option<&HashMap<String, LanDeviceTrafficStat>>,
+) -> Vec<LanDeviceTrafficView> {
+    let mut views: Vec<LanDeviceTrafficView> = entries
+        .iter()
+        .map(|entry| {
+            let ips = entry_ips.get(&entry.entry_id).map(Vec::as_slice).unwrap_or_default();
+            LanDeviceTrafficView {
+                entry_id: entry.entry_id,
+                mac: entry.mac,
+                ipv4: entry.ipv4,
+                traffic_24h: stats_24h.and_then(|stats| merge_entry_traffic(ips, stats)),
+                traffic_7d: stats_7d.and_then(|stats| merge_entry_traffic(ips, stats)),
+            }
+        })
+        .collect();
+    views.sort_by_key(|view| view.entry_id);
+    views
+}
+
+/// 连接历史单次查询最多返回 200 个源地址；设备 IPv6 临时地址可能超过这个上限，
+/// 因此按 200 个地址分批查询再合并，避免高地址数设备被截断成缺失。
+const TRAFFIC_IP_CHUNK: usize = 200;
+
+async fn query_ip_stats_chunked(
+    state: &LandscapeApp,
+    start: f64,
+    end: f64,
+    ips: &[String],
+) -> Result<HashMap<String, LanDeviceTrafficStat>, String> {
+    let mut stats: HashMap<String, LanDeviceTrafficStat> = HashMap::new();
+    for chunk in ips.chunks(TRAFFIC_IP_CHUNK) {
+        let params = ConnectHistoryQueryParams {
+            start_time: Some(start as u64),
+            end_time: Some(end as u64),
+            limit: Some(chunk.len()),
+            src_ips: Some(chunk.to_vec()),
+            ..Default::default()
+        };
+        let rows = state
+            .system
+            .metric_service
+            .history_src_ip_stats(params)
+            .await
+            .map_err(|error| error.to_string())?;
+        for (ip, stat) in ip_history_map(rows) {
+            stats.insert(ip, stat);
+        }
+    }
+    Ok(stats)
+}
+
+#[utoipa::path(
+    get,
+    path = "/lan_devices/traffic",
+    tag = "LAN Devices",
+    operation_id = "get_lan_device_traffic",
+    responses((status = 200, description = "Success", body = CommonApiResp<LanDeviceTrafficResponse>))
+)]
+async fn get_lan_device_traffic(
+    State(state): State<LandscapeApp>,
+) -> LandscapeApiResult<LanDeviceTrafficResponse> {
+    let snapshot = state.lan_device_directory.snapshot();
+    let now = get_f64_timestamp();
+    let start_24h = now - 24.0 * 60.0 * 60.0 * 1000.0;
+    let start_7d = start_24h - 6.0 * 24.0 * 60.0 * 60.0 * 1000.0;
+
+    let entries: Vec<LanDeviceEntry> =
+        snapshot.entries.values().map(|entry| entry.as_ref().clone()).collect();
+    let mut entry_ips: HashMap<Uuid, Vec<String>> = HashMap::new();
+    let mut all_ips: HashSet<String> = HashSet::new();
+    for entry in &entries {
+        let mut ips = Vec::new();
+        if let Some(ip) = entry.ipv4 {
+            let value = canonical_ip(IpAddr::V4(ip));
+            all_ips.insert(value.clone());
+            ips.push(value);
+        }
+        for ip in entry.ipv6_addrs.keys() {
+            let value = canonical_ip(IpAddr::V6(*ip));
+            all_ips.insert(value.clone());
+            ips.push(value);
+        }
+        entry_ips.insert(entry.entry_id, ips);
+    }
+
+    let mut response = LanDeviceTrafficResponse {
+        generated_at: now,
+        window_24h_start: start_24h,
+        window_7d_start: start_7d,
+        window_end: now,
+        available: true,
+        reason: None,
+        items: traffic_views(&entries, &entry_ips, None, None),
+    };
+
+    if all_ips.is_empty() {
+        return LandscapeApiResp::success(response);
+    }
+
+    let ips: Vec<String> = all_ips.into_iter().collect();
+    let stats_24h = match query_ip_stats_chunked(&state, start_24h, now, &ips).await {
+        Ok(stats) => stats,
+        Err(error) => {
+            response.available = false;
+            response.reason = Some(format!("连接历史查询失败：{error}"));
+            return LandscapeApiResp::success(response);
+        }
+    };
+    let stats_7d = match query_ip_stats_chunked(&state, start_7d, now, &ips).await {
+        Ok(stats) => stats,
+        Err(error) => {
+            response.available = false;
+            response.reason = Some(format!("连接历史查询失败：{error}"));
+            return LandscapeApiResp::success(response);
+        }
+    };
+
+    response.items = traffic_views(&entries, &entry_ips, Some(&stats_24h), Some(&stats_7d));
+    LandscapeApiResp::success(response)
+}
+
 #[utoipa::path(
     get,
     path = "/lan_devices",
@@ -268,5 +484,62 @@ mod tests {
         assert!(view.arp_presence.iter().all(|seen| !seen), "no ARP observation yet");
         assert_eq!(view.arp_last_seen, None);
         assert_eq!(view.dhcp_lease, None);
+    }
+
+    #[test]
+    fn traffic_merges_current_addresses_and_keeps_missing_as_none() {
+        let mut stats = HashMap::new();
+        stats.insert(
+            "10.0.0.9".to_string(),
+            LanDeviceTrafficStat {
+                ingress_bytes: 100,
+                egress_bytes: 10,
+                ingress_packets: 5,
+                egress_packets: 2,
+                connect_count: 3,
+            },
+        );
+        stats.insert(
+            "fd00::9".to_string(),
+            LanDeviceTrafficStat {
+                ingress_bytes: 200,
+                egress_bytes: 20,
+                ingress_packets: 7,
+                egress_packets: 4,
+                connect_count: 2,
+            },
+        );
+
+        let merged = merge_entry_traffic(&["10.0.0.9".to_string(), "fd00::9".to_string()], &stats)
+            .expect("both current addresses have history");
+        assert_eq!(merged.ingress_bytes, 300);
+        assert_eq!(merged.egress_bytes, 30);
+        assert_eq!(merged.ingress_packets, 12);
+        assert_eq!(merged.egress_packets, 6);
+        assert_eq!(merged.connect_count, 5);
+
+        assert!(
+            merge_entry_traffic(&["10.0.0.10".to_string()], &stats).is_none(),
+            "missing history must stay null, not become zero"
+        );
+        assert_eq!(canonical_ip("::ffff:10.0.0.9".parse().unwrap()), "10.0.0.9");
+    }
+
+    #[test]
+    fn device_routes_include_traffic_endpoint() {
+        let (_, api) = get_lan_device_paths().split_for_parts();
+        assert!(
+            api.paths.paths.contains_key("/lan_devices/traffic"),
+            "traffic route missing from OpenAPI: {:?}",
+            api.paths.paths.keys().collect::<Vec<_>>()
+        );
+
+        let full = crate::openapi::build_full_openapi_spec();
+        let paths: Vec<&String> =
+            full.paths.paths.keys().filter(|path| path.contains("lan_devices")).collect();
+        assert!(
+            paths.iter().any(|path| path.contains("/traffic")),
+            "traffic route missing from full OpenAPI: {paths:?}"
+        );
     }
 }

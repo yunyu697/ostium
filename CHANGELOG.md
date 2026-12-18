@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.4.1 — 2026-12-18
+
+### 设备治理 C1：设备流量历史（26.4.1）
+
+- 连接历史查询新增 `src_ips: Option<Vec<String>>` 精确过滤：SQLite 侧走 `src_ip IN (...)`，空集合视为不过滤；新增单测 `connect_common_filters_build_exact_source_ips`。
+- 新增 `GET /api/v1/services/lan_devices/traffic`：以当前设备快照的 IPv4 与全部 IPv6 地址为口径，分别聚合 24 小时与 7 天的上下行字节、包数与连接次数。地址按 200 个一批查询后合并，避免 IPv6 临时地址较多的设备被单次上限截断。没有历史行返回 `null`（前端显示 `—`），查询失败返回 `available=false` 与 `reason`，不伪造 0。
+- 流量口径与连接指标一致：`ingress` 为下载、`egress` 为上传；响应字段为 `entry_id`/`mac`/`ipv4`/`traffic_24h`/`traffic_7d`。
+- 设备页新增流量列（桌面 6 列、行高 56）：桌面显示两行 `↑ 上传 · ↓ 下载`，≤760 改为卡片行并用独立短标签 `traffic_label`（“流量”/“Traffic”），缺失显示 `—`；提示文案为“流量来自连接历史 · 按当前地址汇总”。流量首屏加载并每 5 分钟刷新，设备在线状态仍每 30 秒刷新，避免每次轮询都跑 24h/7d 聚合；手动刷新会同时刷新流量。
+- 修复 OpenAPI 生成被 `platform/portal.rs` 三处 `/portal/apps/{id}`、`/portal/ticket/{id}` 缺失路径参数阻塞的问题，补齐 `params(("id" = String, Path, ...))` 后 orval 正常生成 `getLanDeviceTraffic`。
+- 220 验收（`version=26.4.1`、`web_index_sha256` 热替换后 `bb397e37…`）：唯一设备 `bc:24:11:de:6f:30` / `192.168.5.35`，24h 返回 `null`，7d 为 ingress 630 B、egress 990 B、ingress 7 包、egress 11 包、连接 9 次，与 `/api/v1/metrics/connections/history/src_ip_stats?...&src_ip=192.168.5.35` 逐字段一致；24h 指标查询为空，对应接口保持 `null`。
+- 界面证据：1440（表 1110×92、行 56、流量单元格 207×36）、760（卡片行）、390（流量两行与标签）三档截图，`pageOverflow=false`、`overflowX=false`；390 首轮标签重复表头造成换行，已改为 `traffic_label` 后复拍。
+- 门禁：`ci_local.sh --only check,clippy,test-webserver,frontend,frontend-types,frontend-tests,docs` 全绿；前端 `vue-tsc + vite build`、vitest 20 文件 / 118 例、prettier 全过。
+
 ## 26.4.0 — 2026-12-18
 
 ### 告警中心 B3：真实事件收口（26.4.0）
