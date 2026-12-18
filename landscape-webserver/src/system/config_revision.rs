@@ -112,6 +112,9 @@ async fn list_config_revisions(
             revisions.push(baseline);
         }
         let current_id = revisions.iter().find(|r| r.sha256 == current).map(|r| r.id.clone());
+        for revision in revisions.iter_mut() {
+            revision.current = current_id.as_deref() == Some(revision.id.as_str());
+        }
         return LandscapeApiResp::success(ConfigRevisionList {
             revisions,
             current_id,
@@ -120,6 +123,10 @@ async fn list_config_revisions(
     }
 
     let current_id = revisions.iter().find(|r| r.sha256 == current).map(|r| r.id.clone());
+    let mut revisions = revisions;
+    for revision in revisions.iter_mut() {
+        revision.current = current_id.as_deref() == Some(revision.id.as_str());
+    }
     LandscapeApiResp::success(ConfigRevisionList {
         revisions,
         current_id,

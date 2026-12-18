@@ -384,7 +384,7 @@ defineExpose({ refresh });
 
 .cfh-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 860px;
   border-collapse: collapse;
 }
 
@@ -432,12 +432,17 @@ defineExpose({ refresh });
 
 .cfh-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+.cfh-actions :deep(.n-button) {
+  height: 32px;
 }
 
 .cfh-col-actions {
   width: 1%;
+  min-width: 252px;
   white-space: nowrap;
 }
 
@@ -532,7 +537,7 @@ defineExpose({ refresh });
   }
 
   .cfh-table {
-    min-width: 680px;
+    min-width: 860px;
   }
 }
 </style>
