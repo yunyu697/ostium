@@ -39,6 +39,7 @@ export const navigation: NavigationItem[] = [
     iconRole: "dashboard",
     children: [
       { name: "routes.dashboard", iconRole: "dashboard" },
+      { name: "routes.alerts", iconRole: "warning" },
       // 连接指标承接连接与流量明细；DNS 指标同属指标域，挂在同一组里才可达
       { name: "routes.connect-live", iconRole: "metrics" },
       { name: "routes.dns-metric", iconRole: "dns" },

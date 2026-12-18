@@ -154,11 +154,22 @@ pub struct AlertInput {
     pub dedupe_key: String,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize, ToSchema)]
+pub struct MaintenanceWindow {
+    pub enabled: bool,
+    pub start_at: Option<u64>,
+    pub end_at: Option<u64>,
+    #[serde(default)]
+    pub note: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 pub struct AlertSettings {
     pub enabled: bool,
     pub disk_threshold_percent: u8,
     pub cert_warn_days: u32,
+    #[serde(default)]
+    pub maintenance: MaintenanceWindow,
 }
 
 impl Default for AlertSettings {
@@ -167,8 +178,37 @@ impl Default for AlertSettings {
             enabled: true,
             disk_threshold_percent: 90,
             cert_warn_days: 30,
+            maintenance: MaintenanceWindow::default(),
         }
     }
+}
+
+fn maintenance_active(settings: &AlertSettings, now: u64) -> bool {
+    let window = &settings.maintenance;
+    window.enabled
+        && matches!((window.start_at, window.end_at), (Some(start), Some(end)) if now >= start && now < end)
+}
+
+fn validate_maintenance(window: &MaintenanceWindow) -> Result<(), LandscapeApiError> {
+    if !window.enabled {
+        return Ok(());
+    }
+    let (Some(start), Some(end)) = (window.start_at, window.end_at) else {
+        return Err(LandscapeApiError::Alert("维护窗口需要同时填写开始和结束时间".into()));
+    };
+    if end <= start {
+        return Err(LandscapeApiError::Alert("维护窗口的结束时间必须晚于开始时间".into()));
+    }
+    if end - start > 7 * 86400 {
+        return Err(LandscapeApiError::Alert("维护窗口不能超过 7 天".into()));
+    }
+    if window.note.chars().count() > 120 {
+        return Err(LandscapeApiError::Alert("维护窗口备注不能超过 120 字符".into()));
+    }
+    if window.note.chars().any(|c| c.is_control()) {
+        return Err(LandscapeApiError::Alert("维护窗口备注不能包含控制字符".into()));
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -254,6 +294,8 @@ pub struct AlertStatus {
     pub settings: AlertSettings,
     pub webhook_enabled: bool,
     pub webhook_url: String,
+    pub maintenance_active: bool,
+    pub maintenance_until: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -278,6 +320,11 @@ pub struct AlertQuery {
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct SilenceInput {
     pub seconds: u64,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AckAllResult {
+    pub acknowledged: usize,
 }
 
 fn load_store(home: &FsPath) -> Result<AlertStore, LandscapeApiError> {
@@ -434,36 +481,46 @@ async fn ingest(
     Ok(Some(event))
 }
 
+async fn mark_delivery(
+    home: &FsPath,
+    event_id: &str,
+    status: &str,
+    attempts: u32,
+    last_error: &str,
+) {
+    let _guard = LOCK.lock().await;
+    let Ok(mut store) = load_store(home) else { return };
+    let Some(target) = store.events.iter_mut().find(|e| e.id == event_id) else { return };
+    target.delivery = AlertDelivery {
+        status: status.into(),
+        attempts,
+        last_at: Some(now_secs()),
+        last_error: last_error.into(),
+    };
+    let _ = save_store(home, &store);
+}
+
 fn spawn_delivery(home: PathBuf, event: AlertEvent) {
     tokio::spawn(async move {
+        let Ok(settings) = load_settings(&home) else { return };
+        if !settings.enabled {
+            mark_delivery(&home, &event.id, "skipped", 0, "告警中心已停用").await;
+            return;
+        }
+        if maintenance_active(&settings, now_secs()) {
+            mark_delivery(&home, &event.id, "skipped", 0, "维护窗口内不推送").await;
+            return;
+        }
         let config = match load_webhook(&home) {
             Ok(config) => config,
             Err(_) => return,
         };
         if !config.enabled || config.secret.as_deref().unwrap_or("").is_empty() {
-            let _guard = LOCK.lock().await;
-            let Ok(mut store) = load_store(&home) else { return };
-            let Some(target) = store.events.iter_mut().find(|e| e.id == event.id) else { return };
-            target.delivery = AlertDelivery {
-                status: "skipped".into(),
-                attempts: 0,
-                last_at: Some(now_secs()),
-                last_error: "webhook 未启用或缺少签名密钥".into(),
-            };
-            let _ = save_store(&home, &store);
+            mark_delivery(&home, &event.id, "skipped", 0, "webhook 未启用或缺少签名密钥").await;
             return;
         }
         let (ok, attempts, error) = deliver_with_retry(&event, &config).await;
-        let _guard = LOCK.lock().await;
-        let Ok(mut store) = load_store(&home) else { return };
-        let Some(target) = store.events.iter_mut().find(|e| e.id == event.id) else { return };
-        target.delivery = AlertDelivery {
-            status: if ok { "sent".into() } else { "failed".into() },
-            attempts,
-            last_at: Some(now_secs()),
-            last_error: error,
-        };
-        let _ = save_store(&home, &store);
+        mark_delivery(&home, &event.id, if ok { "sent" } else { "failed" }, attempts, &error).await;
     });
 }
 
@@ -587,9 +644,10 @@ pub async fn list_alerts(
         .filter(|e| query.source.as_deref().is_none_or(|s| e.source.eq_ignore_ascii_case(s)))
         .filter(|e| query.unacked.is_none_or(|only| !only || !e.acknowledged))
         .collect();
+    let total = events.len();
     let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize;
     events.truncate(limit);
-    LandscapeApiResp::success(AlertList { events, total: unacked, unacked, critical_unacked })
+    LandscapeApiResp::success(AlertList { events, total, unacked, critical_unacked })
 }
 
 #[utoipa::path(
@@ -608,13 +666,17 @@ pub async fn get_alert_status(
     let unacked = store.events.iter().filter(|e| !e.acknowledged).count();
     let critical_unacked =
         store.events.iter().filter(|e| !e.acknowledged && e.severity == "critical").count();
+    let now = now_secs();
+    let maintenance_active = maintenance_active(&settings, now);
     LandscapeApiResp::success(AlertStatus {
         total: store.events.len(),
         unacked,
         critical_unacked,
+        maintenance_until: if maintenance_active { settings.maintenance.end_at } else { None },
         settings,
         webhook_enabled: webhook.enabled,
         webhook_url: webhook.url,
+        maintenance_active,
     })
 }
 
@@ -657,6 +719,27 @@ pub async fn ack_alert(
     let event = event.clone();
     save_store(&state.home_path, &store)?;
     LandscapeApiResp::success(event)
+}
+
+#[utoipa::path(
+    post,
+    path = "/alerts/ack-all",
+    tag = "System Config",
+    operation_id = "ack_all_alerts",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AckAllResult>)))
+)]
+pub async fn ack_all_alerts(State(state): State<LandscapeApp>) -> LandscapeApiResult<AckAllResult> {
+    let _guard = LOCK.lock().await;
+    let mut store = load_store(&state.home_path)?;
+    let mut acknowledged = 0usize;
+    for event in store.events.iter_mut().filter(|e| !e.acknowledged) {
+        event.acknowledged = true;
+        acknowledged += 1;
+    }
+    if acknowledged > 0 {
+        save_store(&state.home_path, &store)?;
+    }
+    LandscapeApiResp::success(AckAllResult { acknowledged })
 }
 
 #[utoipa::path(
@@ -710,7 +793,7 @@ pub async fn get_alert_settings(
 )]
 pub async fn save_alert_settings(
     State(state): State<LandscapeApp>,
-    Json(settings): Json<AlertSettings>,
+    Json(mut settings): Json<AlertSettings>,
 ) -> LandscapeApiResult<AlertSettings> {
     if !(50..=99).contains(&settings.disk_threshold_percent) {
         return Err(LandscapeApiError::Alert("磁盘阈值必须在 50–99% 之间".into()));
@@ -718,6 +801,8 @@ pub async fn save_alert_settings(
     if !(1..=3650).contains(&settings.cert_warn_days) {
         return Err(LandscapeApiError::Alert("证书预警天数必须在 1–3650 之间".into()));
     }
+    validate_maintenance(&settings.maintenance)?;
+    settings.maintenance.note = settings.maintenance.note.trim().to_string();
     save_settings(&state.home_path, &settings)?;
     LandscapeApiResp::success(settings)
 }
@@ -991,6 +1076,7 @@ pub fn get_alert_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(get_alert_status))
         .routes(routes!(ingest_alert_event))
         .routes(routes!(ack_alert))
+        .routes(routes!(ack_all_alerts))
         .routes(routes!(silence_alert))
         .routes(routes!(get_alert_settings))
         .routes(routes!(save_alert_settings))
@@ -1081,5 +1167,44 @@ mod tests {
         let mode =
             fs::metadata(dir.path().join(ALERT_DIR).join(STORE_FILE)).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn maintenance_window_only_blocks_inside_enabled_range() {
+        let mut settings = AlertSettings {
+            maintenance: MaintenanceWindow {
+                enabled: true,
+                start_at: Some(1000),
+                end_at: Some(2000),
+                note: "upgrade".into(),
+            },
+            ..AlertSettings::default()
+        };
+        assert!(!maintenance_active(&settings, 999));
+        assert!(maintenance_active(&settings, 1000));
+        assert!(maintenance_active(&settings, 1999));
+        assert!(!maintenance_active(&settings, 2000));
+        settings.maintenance.enabled = false;
+        assert!(!maintenance_active(&settings, 1500));
+    }
+
+    #[test]
+    fn maintenance_window_validation_rejects_missing_and_long_ranges() {
+        let mut window = MaintenanceWindow {
+            enabled: true,
+            start_at: Some(100),
+            end_at: None,
+            note: String::new(),
+        };
+        assert!(validate_maintenance(&window).is_err());
+        window.end_at = Some(100);
+        assert!(validate_maintenance(&window).is_err());
+        window.end_at = Some(100 + 7 * 86400 + 1);
+        assert!(validate_maintenance(&window).is_err());
+        window.end_at = Some(100 + 3600);
+        assert!(validate_maintenance(&window).is_ok());
+        window.enabled = false;
+        window.end_at = None;
+        assert!(validate_maintenance(&window).is_ok());
     }
 }

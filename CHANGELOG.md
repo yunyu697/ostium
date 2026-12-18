@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.3.2 — 2026-12-18
+
+### 告警中心 B2：告警页、通知渠道与维护窗口（26.3.2）
+
+- 后端 `alerts.rs` 新增 `MaintenanceWindow { enabled, start_at, end_at, note }` 并并入 `AlertSettings`（`serde(default)` 兼容旧 settings）；`maintenance_active` 只在启用且 `start <= now < end` 时生效；保存前校验启用时起止必填、`end > start`、窗口 ≤7 天、备注 ≤120 字符且无控制字符。
+- 投递链路改为先落站内事件、再读设置：告警总开关关闭或维护窗口内直接写 `delivery.status=skipped` 并记录原因，不再尝试 webhook；渠道未启用或缺签名密钥沿用 B1 的 `skipped` 口径。新增 `mark_delivery` 复用写回逻辑。
+- `AlertStatus` 增加 `maintenance_active` / `maintenance_until`；`AlertList.total` 改为过滤后事件总数；新增 `POST /api/v1/system/alerts/ack-all`，返回 `{ acknowledged }`。
+- 前端新增 `/alerts` 告警中心：三张汇总卡（全部/未读/严重未读）、维护窗口横幅、级别与「只看未读」筛选、「全部已读」二次确认、桌面表格式列表、行内标已读/静音/取消静音、投递状态与失败原因；三张设置卡覆盖 Webhook、扫描阈值、维护窗口。响应式：1440 表格、≤900 收为 4 列、≤760 卡片、≤420 汇总卡单列与筛选纵排。
+- 修复首轮截图暴露的窄屏表头残留：760 media 中 `.al-head { display:none }` 被后置 `.al-row { display:grid }` 覆盖，改为 `.al-table .al-head` 提权后表头在卡片模式正确隐藏。
+- 版本号 `26.3.1` → `26.3.2`（`Cargo.toml` / `Cargo.lock` 13 个 workspace 包 / `landscape-webui/package.json`）。
+- 测试：新增 2 条维护窗口单测（启用且区间内才生效；缺起止/倒序/超 7 天拒绝），告警单测共 8 条全过；`ci_local.sh --only check,clippy,test-webserver` 全绿；前端 `pnpm run build`、`vitest` 20 文件 / 118 例、`prettier --check` 全绿。
+- 220 验收（`version=26.3.2`、`git=780198928`、二进制 67,977,616 B、sha256 `0893ad9b482d699c…`、回滚点 `bak-deploy-780198928-20261218-204102`）：非法维护窗口三类均 400；窗口内事件 `delivery=skipped`、原因「维护窗口内不推送」；关闭窗口且 webhook 关闭时事件仍落库并标 `skipped`；`ack-all` 标记 2 条；静音 3600 秒与 0 秒取消生效；页面 1440/760/390 无横向溢出。测试事件归档 `alerts-b2-evidence-20261218-204200.tar.gz`，线上恢复空 store（`total=0`），维护窗口恢复关闭。
+- 限制：证书仍无真实过期样本；webhook 只做本地 mock，不伪造生产推送；「发送测试」按钮的本轮验收走 API 与页面渲染，未在浏览器内实点。
+
 ## 26.3.1 — 2026-12-18
 
 ### 告警中心 B1：事件流、去重与 webhook（26.3.1）

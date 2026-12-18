@@ -1,0 +1,47 @@
+{
+  "title": "告警中心",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "scroll": {
+    "width": 1440,
+    "height": 900
+  },
+  "overflowX": false,
+  "pageOverflow": false,
+  "rows": [
+    {
+      "width": 1112,
+      "height": 107,
+      "overflow": false
+    },
+    {
+      "width": 1112,
+      "height": 107,
+      "overflow": false
+    },
+    {
+      "width": 1112,
+      "height": 106,
+      "overflow": false
+    }
+  ],
+  "sums": [
+    {
+      "width": 376,
+      "height": 74
+    },
+    {
+      "width": 376,
+      "height": 74
+    },
+    {
+      "width": 376,
+      "height": 74
+    }
+  ],
+  "maintenanceBanner": "维护窗口生效中外部推送暂停至 2026/12/18 21:33:56窗口内事件仍会落库，只是不发外部通知。",
+  "eventVisible": true,
+  "navAlerts": true
+}

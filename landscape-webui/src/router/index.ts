@@ -11,6 +11,7 @@ import Adguard from "@/views/Adguard.vue";
 import Mosquitto from "@/views/Mosquitto.vue";
 import Guard from "@/views/Guard.vue";
 import Capture from "@/views/Capture.vue";
+import Alerts from "@/views/Alerts.vue";
 import Portal from "@/views/Portal.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
@@ -217,6 +218,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     name: "routes.geo-ip",
     component: GeoDatabase,
     props: { kind: "ip" },
+  },
+  {
+    path: "/alerts",
+    name: "routes.alerts",
+    component: Alerts,
   },
   {
     path: "/config",

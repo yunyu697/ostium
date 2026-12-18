@@ -63,6 +63,7 @@ import adguardUi from "./adguard";
 import mosquittoUi from "./mosquitto";
 import guardUi from "./guard";
 import safeModeUi from "./safe_mode";
+import alertsUi from "./alerts/index";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -118,6 +119,7 @@ export default {
   mosquitto: mosquittoUi,
   guard: guardUi,
   safe_mode: safeModeUi,
+  alerts: alertsUi,
   // "metric" 是跨切面关注的指标展示页。
   // 此处的 DNS 指标用于查询分析展示，而非 DNS 功能配置。
   metric: {

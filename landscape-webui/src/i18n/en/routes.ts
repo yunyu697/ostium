@@ -8,6 +8,7 @@ export default {
   group_platform: "Data & Platform",
   group_apps: "Apps",
   dashboard: "Dashboard",
+  alerts: "Alert Center",
   "network-status": "Network Status",
   dns: "DNS",
   "dns-redirect": "Redirects / Ad Blocking",

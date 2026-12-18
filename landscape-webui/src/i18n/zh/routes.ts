@@ -9,6 +9,7 @@ export default {
   group_platform: "数据与平台",
   group_apps: "应用",
   dashboard: "系统概览",
+  alerts: "告警中心",
   "network-status": "网络状态",
   dns: "DNS",
   "dns-redirect": "重定向 / 广告拦截",
