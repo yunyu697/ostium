@@ -11,7 +11,7 @@
 - 220 验收暴露并修复两处：`systemd-run` 未加 `--no-block` 会让 apply 请求卡在 oneshot 单元、重启时服务停不干净；`apply` 先建会话后校验版本会留下过期 `armed` 会话。现在 `--no-block` 排队即返回，版本校验前移到会话处理之前，看门狗结论补 `revision`。
 - 自动更新检查失败不再弹全局错误提示（手动检查仍在更新面板内显示原因），避免网络受限设备每次打开页面都弹 GitHub 请求失败。
 - 版本号 `26.2.1` → `26.2.2`（`Cargo.toml` / `Cargo.lock` / `landscape-webui/package.json`）。
-- 测试：`cargo check`、`test-webserver`（333s）、`vue-tsc` + `vite build` 全绿；新增 4 条安全模式单测（会话与权限、心跳上限、看门狗脚本契约、非法 id 拒绝）。220 实测（二进制 67,703,936 B、sha256 `868dbb867507ae6a…`、`git=0c9bd696c`）：应用 `debug=true` 快照后服务重启生效；无心跳 60 秒自动回滚、基线写回、`outcome.revision` 指向被回滚版本；确认保留后 `outcome=confirmed` 且 60 秒后不再回滚；立即回滚恢复应用前基线并重启。1440/760/390 横幅 56/56/95.375 高，工作区距横幅 0/0/0.625，`pageOverflow=false`。
+- 测试：`cargo check`、`test-webserver`（333s）、`vue-tsc` + `vite build` 全绿；新增 4 条安全模式单测（会话与权限、心跳上限、看门狗脚本契约、非法 id 拒绝）。220 实测（终版二进制 67,703,936 B、sha256 `a61feb8d70251910…`、`git=9730e48dc`）：应用 `debug=true` 快照后服务重启生效；无心跳 60 秒自动回滚、基线写回、`outcome.revision` 指向被回滚版本；确认保留后 `outcome=confirmed` 且 60 秒后不再回滚；立即回滚恢复应用前基线并重启。1440/760/390 横幅 56/56/95.375 高，工作区距横幅 0/0/0.625，`pageOverflow=false`。
 - 限制：安全模式只覆盖“应用配置版本”这条会重启的路径，普通页面即时生效字段不进入事务；看门狗依赖 Linux `systemd-run`/`setsid`，非 Linux 直接拒绝；整机断电重启不在本机制内。
 
 ## 26.2.1 — 2026-12-18
