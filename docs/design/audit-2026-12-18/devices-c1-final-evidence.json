@@ -1,0 +1,87 @@
+{
+  "captured_at": "2026-12-19T00:14:06.9092833+08:00",
+  "version": "26.4.1",
+  "git": "027413ef3",
+  "web_index_sha256": "bb397e37c57632ae92c7c7689459f3e3a468243dfa7472fbb8f7c7b55a22709c",
+  "started_at": 1797610382,
+  "devices": [
+    {
+      "entry_id": "8cb31e40-5ee3-46e5-8fa7-bb0180ed7a9c",
+      "device_id": null,
+      "mac": "bc:24:11:de:6f:30",
+      "display_name": null,
+      "hostname": null,
+      "ipv4": {
+        "ip": "192.168.5.35",
+        "source": "arp"
+      },
+      "ipv6_addrs": [],
+      "iface_name": "br-lan",
+      "online": true,
+      "last_active": 1797610387523.0,
+      "arp_presence": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true
+      ],
+      "arp_last_seen": 1797610387523.0,
+      "dhcp_lease": null
+    }
+  ],
+  "traffic": {
+    "generated_at": 1797610446746.0,
+    "window_24h_start": 1797524046746.0,
+    "window_7d_start": 1797005646746.0,
+    "window_end": 1797610446746.0,
+    "available": true,
+    "reason": null,
+    "items": [
+      {
+        "entry_id": "8cb31e40-5ee3-46e5-8fa7-bb0180ed7a9c",
+        "mac": "bc:24:11:de:6f:30",
+        "ipv4": "192.168.5.35",
+        "traffic_24h": null,
+        "traffic_7d": {
+          "ingress_bytes": 630,
+          "egress_bytes": 990,
+          "ingress_packets": 7,
+          "egress_packets": 11,
+          "connect_count": 9
+        }
+      }
+    ]
+  },
+  "src_ip_7d": [
+    {
+      "ip": "192.168.5.35",
+      "flow_id": 0,
+      "total_ingress_bytes": 630,
+      "total_egress_bytes": 990,
+      "total_ingress_pkts": 7,
+      "total_egress_pkts": 11,
+      "connect_count": 9
+    }
+  ],
+  "src_ip_24h_count": 0
+}

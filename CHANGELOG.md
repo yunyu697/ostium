@@ -1,6 +1,6 @@
 # Changelog
 
-## 26.4.1 — 2026-12-18
+## 26.4.1 — 2026-12-19
 
 ### 设备治理 C1：设备流量历史（26.4.1）
 
@@ -11,6 +11,7 @@
 - 修复 OpenAPI 生成被 `platform/portal.rs` 三处 `/portal/apps/{id}`、`/portal/ticket/{id}` 缺失路径参数阻塞的问题，补齐 `params(("id" = String, Path, ...))` 后 orval 正常生成 `getLanDeviceTraffic`。
 - 220 验收（`version=26.4.1`、`web_index_sha256` 热替换后 `bb397e37…`）：唯一设备 `bc:24:11:de:6f:30` / `192.168.5.35`，24h 返回 `null`，7d 为 ingress 630 B、egress 990 B、ingress 7 包、egress 11 包、连接 9 次，与 `/api/v1/metrics/connections/history/src_ip_stats?...&src_ip=192.168.5.35` 逐字段一致；24h 指标查询为空，对应接口保持 `null`。
 - 界面证据：1440（表 1110×92、行 56、流量单元格 207×36）、760（卡片行）、390（流量两行与标签）三档截图，`pageOverflow=false`、`overflowX=false`；390 首轮标签重复表头造成换行，已改为 `traffic_label` 后复拍。
+- 终版构建与部署（`git=027413ef3`）：二进制 68,071,472 B、sha256 `0b1c335cc77c647c8906b6cd0397659952510ee0a565c7b31bb817d4f2f42512`，回滚点 `/root/.ostium/bak-deploy-027413ef3-20261219-001258`；220 `/api/version` 返回 `26.4.1 / git=027413ef3 / web_index_sha256=bb397e37…`、`started_at=1797610382`，静态资产 7 个引用逐个 sha256 对齐、引用缺失 0 / 孤儿 0。终版复测：设备 1 台 `bc:24:11:de:6f:30` / `192.168.5.35`，24h `null`，7d `630/990 B`、`7/11` 包、`9` 次连接，源地址指标同窗口逐字段一致；24h 源地址查询 0 行，与接口 `null` 对应。证据 `docs/design/audit-2026-12-18/devices-c1-final-evidence.json`。
 - 门禁：`ci_local.sh --only check,clippy,test-webserver,frontend,frontend-types,frontend-tests,docs` 全绿；前端 `vue-tsc + vite build`、vitest 20 文件 / 118 例、prettier 全过。
 
 ## 26.4.0 — 2026-12-18
