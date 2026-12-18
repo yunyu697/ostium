@@ -143,6 +143,10 @@ pub enum LandscapeApiError {
     SafeMode(String),
     #[error("safe mode conflict: {0}")]
     SafeModeConflict(String),
+    #[error("alert failed: {0}")]
+    Alert(String),
+    #[error("alert not found: {0}")]
+    AlertNotFound(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -208,6 +212,8 @@ impl LandscapeApiError {
             Self::ConfigRevisionNotFound(_) => "config_revision.not_found",
             Self::SafeMode(_) => "safe_mode.failed",
             Self::SafeModeConflict(_) => "safe_mode.conflict",
+            Self::Alert(_) => "alert.failed",
+            Self::AlertNotFound(_) => "alert.not_found",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
         }
@@ -269,6 +275,8 @@ impl LandscapeApiError {
             Self::ConfigRevisionNotFound(_) => StatusCode::NOT_FOUND,
             Self::SafeMode(_) => StatusCode::BAD_REQUEST,
             Self::SafeModeConflict(_) => StatusCode::CONFLICT,
+            Self::Alert(_) => StatusCode::BAD_REQUEST,
+            Self::AlertNotFound(_) => StatusCode::NOT_FOUND,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
         }
@@ -327,6 +335,7 @@ impl LandscapeApiError {
                 serde_json::json!({})
             }
             Self::SafeMode(_) | Self::SafeModeConflict(_) => serde_json::json!({}),
+            Self::Alert(_) | Self::AlertNotFound(_) => serde_json::json!({}),
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
@@ -391,6 +400,7 @@ impl LandscapeApiError {
                 message.clone()
             }
             Self::SafeMode(message) | Self::SafeModeConflict(message) => message.clone(),
+            Self::Alert(message) | Self::AlertNotFound(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
         }
     }

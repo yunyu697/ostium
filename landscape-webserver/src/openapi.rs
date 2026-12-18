@@ -170,6 +170,7 @@ pub fn build_system_openapi_router() -> OpenApiRouter<LandscapeApp> {
         .merge(get_sys_config_paths())
         .merge(get_config_revision_paths())
         .merge(get_safe_mode_paths())
+        .merge(crate::system::alerts::get_alert_paths())
         .merge(crate::system::update::get_update_paths())
         .merge(get_sqm_paths())
         .merge(get_speedtest_paths())

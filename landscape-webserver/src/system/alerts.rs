@@ -1,0 +1,1064 @@
+//! 告警中心：站内事件流 + 通用 webhook 渠道。
+//!
+//! B1 只做「事件进得来、存得住、去得了重、推得出去」：
+//! - 事件落 `<LAND_HOME_PATH>/alerts/store.json`，原子替换，0600；
+//! - 同 `dedupe_key` 5 分钟内只保留一条，次数累加，保留最近 500 条；
+//! - webhook 用 HMAC-SHA256 对 `timestamp.body` 签名，带超时与有限重试；
+//! - 周期扫描磁盘、证书与 failover 事件（读 `failover_event` 表），
+//!   已有未确认同类事件时不重复制造新条目。
+//!
+//! 这里不做页面、已读筛选 UI 与维护窗口，那属于 B2。
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path as FsPath, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use axum::Json;
+use axum::extract::{Path as AxumPath, Query, State};
+use hmac::{Hmac, KeyInit, Mac};
+use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
+use landscape_common::concurrency::spawn_task;
+use landscape_common::service::controller::ConfigStoreController;
+use once_cell::sync::Lazy;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
+use serde::{Deserialize, Serialize};
+use sha2::Sha256;
+use tokio::sync::Mutex;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use crate::LandscapeApp;
+use crate::api::LandscapeApiResp;
+use crate::error::{LandscapeApiError, LandscapeApiResult};
+
+const ALERT_DIR: &str = "alerts";
+const STORE_FILE: &str = "store.json";
+const WEBHOOK_FILE: &str = "webhook.json";
+const SETTINGS_FILE: &str = "settings.json";
+const MAX_EVENTS: usize = 500;
+const DEDUPE_WINDOW_SECS: u64 = 300;
+const DEFAULT_LIMIT: u32 = 50;
+const MAX_LIMIT: u32 = 200;
+const DEFAULT_TIMEOUT_MS: u64 = 5000;
+const MAX_TIMEOUT_MS: u64 = 15000;
+const DEFAULT_RETRIES: u8 = 2;
+
+static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn now_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn alert_dir(home: &FsPath) -> PathBuf {
+    home.join(ALERT_DIR)
+}
+
+fn ensure_dir(home: &FsPath) -> Result<(), LandscapeApiError> {
+    let dir = alert_dir(home);
+    fs::create_dir_all(&dir)
+        .map_err(|e| LandscapeApiError::Alert(format!("创建告警目录失败：{e}")))?;
+    let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
+    Ok(())
+}
+
+fn write_json_atomic<T: Serialize>(
+    dir: &FsPath,
+    name: &str,
+    value: &T,
+) -> Result<(), LandscapeApiError> {
+    ensure_dir_for(dir)?;
+    let body = serde_json::to_vec_pretty(value).map_err(LandscapeApiError::JsonError)?;
+    let target = dir.join(name);
+    let mut temp = tempfile::NamedTempFile::new_in(dir)
+        .map_err(|e| LandscapeApiError::Alert(format!("创建临时文件失败：{e}")))?;
+    std::io::Write::write_all(&mut temp, &body)
+        .map_err(|e| LandscapeApiError::Alert(format!("写入告警文件失败：{e}")))?;
+    temp.as_file()
+        .sync_all()
+        .map_err(|e| LandscapeApiError::Alert(format!("同步告警文件失败：{e}")))?;
+    temp.persist(&target)
+        .map_err(|e| LandscapeApiError::Alert(format!("替换告警文件失败：{}", e.error)))?;
+    let _ = fs::set_permissions(&target, fs::Permissions::from_mode(0o600));
+    Ok(())
+}
+
+fn ensure_dir_for(dir: &FsPath) -> Result<(), LandscapeApiError> {
+    fs::create_dir_all(dir)
+        .map_err(|e| LandscapeApiError::Alert(format!("创建告警目录失败：{e}")))?;
+    let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+    Ok(())
+}
+
+fn read_json<T: for<'de> Deserialize<'de>>(path: &FsPath) -> Result<Option<T>, LandscapeApiError> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let body =
+        fs::read(path).map_err(|e| LandscapeApiError::Alert(format!("读取告警文件失败：{e}")))?;
+    let value = serde_json::from_slice(&body)
+        .map_err(|e| LandscapeApiError::Alert(format!("解析告警文件失败：{e}")))?;
+    Ok(Some(value))
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AlertDelivery {
+    pub status: String,
+    pub attempts: u32,
+    pub last_at: Option<u64>,
+    pub last_error: String,
+}
+
+impl AlertDelivery {
+    fn new(status: &str) -> Self {
+        Self {
+            status: status.into(),
+            attempts: 0,
+            last_at: None,
+            last_error: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AlertEvent {
+    pub id: String,
+    pub first_at: u64,
+    pub last_at: u64,
+    pub severity: String,
+    pub source: String,
+    pub kind: String,
+    pub title: String,
+    pub detail: String,
+    pub dedupe_key: String,
+    pub count: u32,
+    pub acknowledged: bool,
+    pub silenced_until: Option<u64>,
+    pub delivery: AlertDelivery,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct AlertInput {
+    pub severity: String,
+    pub source: String,
+    pub kind: String,
+    pub title: String,
+    #[serde(default)]
+    pub detail: String,
+    #[serde(default)]
+    pub dedupe_key: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AlertSettings {
+    pub enabled: bool,
+    pub disk_threshold_percent: u8,
+    pub cert_warn_days: u32,
+}
+
+impl Default for AlertSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            disk_threshold_percent: 90,
+            cert_warn_days: 30,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct AlertStore {
+    #[serde(default = "store_version")]
+    pub version: u8,
+    #[serde(default)]
+    pub failover_cursor: Option<i64>,
+    #[serde(default)]
+    pub events: Vec<AlertEvent>,
+}
+
+fn store_version() -> u8 {
+    1
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct WebhookConfig {
+    pub enabled: bool,
+    pub url: String,
+    #[serde(default)]
+    pub secret: Option<String>,
+    pub timeout_ms: u64,
+    pub max_retries: u8,
+}
+
+impl Default for WebhookConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            url: String::new(),
+            secret: None,
+            timeout_ms: DEFAULT_TIMEOUT_MS,
+            max_retries: DEFAULT_RETRIES,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WebhookView {
+    pub enabled: bool,
+    pub url: String,
+    pub has_secret: bool,
+    pub timeout_ms: u64,
+    pub max_retries: u8,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct WebhookInput {
+    pub enabled: bool,
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub secret: Option<String>,
+    pub timeout_ms: Option<u64>,
+    pub max_retries: Option<u8>,
+    #[serde(default)]
+    pub clear_secret: bool,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WebhookTestResult {
+    pub ok: bool,
+    pub attempts: u32,
+    pub error: String,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AlertStatus {
+    pub total: usize,
+    pub unacked: usize,
+    pub critical_unacked: usize,
+    pub settings: AlertSettings,
+    pub webhook_enabled: bool,
+    pub webhook_url: String,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AlertList {
+    pub events: Vec<AlertEvent>,
+    pub total: usize,
+    pub unacked: usize,
+    pub critical_unacked: usize,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct AlertQuery {
+    pub limit: Option<u32>,
+    #[serde(default)]
+    pub severity: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub unacked: Option<bool>,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct SilenceInput {
+    pub seconds: u64,
+}
+
+fn load_store(home: &FsPath) -> Result<AlertStore, LandscapeApiError> {
+    Ok(read_json(&alert_dir(home).join(STORE_FILE))?.unwrap_or_default())
+}
+
+fn save_store(home: &FsPath, store: &AlertStore) -> Result<(), LandscapeApiError> {
+    write_json_atomic(&alert_dir(home), STORE_FILE, store)
+}
+
+fn load_settings(home: &FsPath) -> Result<AlertSettings, LandscapeApiError> {
+    Ok(read_json(&alert_dir(home).join(SETTINGS_FILE))?.unwrap_or_default())
+}
+
+fn save_settings(home: &FsPath, settings: &AlertSettings) -> Result<(), LandscapeApiError> {
+    write_json_atomic(&alert_dir(home), SETTINGS_FILE, settings)
+}
+
+fn load_webhook(home: &FsPath) -> Result<WebhookConfig, LandscapeApiError> {
+    Ok(read_json(&alert_dir(home).join(WEBHOOK_FILE))?.unwrap_or_default())
+}
+
+fn save_webhook(home: &FsPath, config: &WebhookConfig) -> Result<(), LandscapeApiError> {
+    write_json_atomic(&alert_dir(home), WEBHOOK_FILE, config)
+}
+
+fn severity_rank(value: &str) -> Option<u8> {
+    match value {
+        "info" => Some(0),
+        "warning" => Some(1),
+        "critical" => Some(2),
+        _ => None,
+    }
+}
+
+fn validate_text(value: &str, field: &str, max: usize) -> Result<String, LandscapeApiError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Err(LandscapeApiError::Alert(format!("{field} 不能为空")));
+    }
+    if trimmed.chars().count() > max {
+        return Err(LandscapeApiError::Alert(format!("{field} 不能超过 {max} 字符")));
+    }
+    if trimmed.chars().any(|c| c.is_control()) {
+        return Err(LandscapeApiError::Alert(format!("{field} 不能包含控制字符")));
+    }
+    Ok(trimmed.to_string())
+}
+
+fn normalize_input(mut input: AlertInput) -> Result<AlertInput, LandscapeApiError> {
+    input.severity = input.severity.trim().to_ascii_lowercase();
+    if severity_rank(&input.severity).is_none() {
+        return Err(LandscapeApiError::Alert("severity 只能是 info / warning / critical".into()));
+    }
+    input.source = validate_text(&input.source, "source", 32)?.to_ascii_lowercase();
+    input.kind = validate_text(&input.kind, "kind", 64)?;
+    input.title = validate_text(&input.title, "title", 160)?;
+    input.detail = if input.detail.trim().is_empty() {
+        String::new()
+    } else {
+        validate_text(&input.detail, "detail", 2000)?
+    };
+    input.dedupe_key = if input.dedupe_key.trim().is_empty() {
+        format!("{}:{}", input.source, input.kind)
+    } else {
+        validate_text(&input.dedupe_key, "dedupe_key", 120)?
+    };
+    Ok(input)
+}
+
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum InsertMode {
+    Dedupe,
+    OnlyIfClosed,
+}
+
+fn insert_event(
+    store: &mut AlertStore,
+    input: AlertInput,
+    mode: InsertMode,
+) -> Option<(AlertEvent, bool)> {
+    let now = now_secs();
+
+    if mode == InsertMode::OnlyIfClosed
+        && store.events.iter().any(|e| {
+            e.dedupe_key == input.dedupe_key
+                && !e.acknowledged
+                && e.silenced_until.is_none_or(|until| until > now)
+        })
+    {
+        return None;
+    }
+
+    if mode == InsertMode::Dedupe
+        && let Some(event) = store.events.iter_mut().find(|e| {
+            e.dedupe_key == input.dedupe_key && now.saturating_sub(e.last_at) <= DEDUPE_WINDOW_SECS
+        })
+    {
+        event.count = event.count.saturating_add(1);
+        event.last_at = now;
+        if severity_rank(&input.severity).unwrap_or(0) > severity_rank(&event.severity).unwrap_or(0)
+        {
+            event.severity = input.severity;
+        }
+        event.title = input.title;
+        if !input.detail.is_empty() {
+            event.detail = input.detail;
+        }
+        event.acknowledged = false;
+        return Some((event.clone(), false));
+    }
+
+    let event = AlertEvent {
+        id: uuid::Uuid::new_v4().to_string(),
+        first_at: now,
+        last_at: now,
+        severity: input.severity,
+        source: input.source,
+        kind: input.kind,
+        title: input.title,
+        detail: input.detail,
+        dedupe_key: input.dedupe_key,
+        count: 1,
+        acknowledged: false,
+        silenced_until: None,
+        delivery: AlertDelivery::new("pending"),
+    };
+    store.events.insert(0, event.clone());
+    if store.events.len() > MAX_EVENTS {
+        store.events.truncate(MAX_EVENTS);
+    }
+    Some((event, true))
+}
+
+async fn ingest(
+    home: &FsPath,
+    input: AlertInput,
+    mode: InsertMode,
+) -> Result<Option<AlertEvent>, LandscapeApiError> {
+    let input = normalize_input(input)?;
+    let (event, counted) = {
+        let _guard = LOCK.lock().await;
+        ensure_dir(home)?;
+        let mut store = load_store(home)?;
+        let Some((event, is_new)) = insert_event(&mut store, input, mode) else {
+            return Ok(None);
+        };
+        save_store(home, &store)?;
+        (event, is_new)
+    };
+    if counted {
+        spawn_delivery(home.to_path_buf(), event.clone());
+    }
+    Ok(Some(event))
+}
+
+fn spawn_delivery(home: PathBuf, event: AlertEvent) {
+    tokio::spawn(async move {
+        let config = match load_webhook(&home) {
+            Ok(config) => config,
+            Err(_) => return,
+        };
+        if !config.enabled || config.secret.as_deref().unwrap_or("").is_empty() {
+            return;
+        }
+        let (ok, attempts, error) = deliver_with_retry(&event, &config).await;
+        let _guard = LOCK.lock().await;
+        let Ok(mut store) = load_store(&home) else { return };
+        let Some(target) = store.events.iter_mut().find(|e| e.id == event.id) else { return };
+        target.delivery = AlertDelivery {
+            status: if ok { "sent".into() } else { "failed".into() },
+            attempts,
+            last_at: Some(now_secs()),
+            last_error: error,
+        };
+        let _ = save_store(&home, &store);
+    });
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+fn webhook_signature(secret: &str, timestamp: u64, body: &str) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("hmac key");
+    mac.update(format!("{timestamp}.{body}").as_bytes());
+    hex(&mac.finalize().into_bytes())
+}
+
+async fn deliver_once(event: &AlertEvent, config: &WebhookConfig) -> Result<(), String> {
+    let secret = config.secret.as_deref().unwrap_or("");
+    if secret.is_empty() {
+        return Err("webhook 未配置签名密钥".into());
+    }
+    let payload = serde_json::json!({
+        "source": "ostium",
+        "event": event,
+        "sent_at": now_secs(),
+    });
+    let body = serde_json::to_string(&payload).map_err(|e| e.to_string())?;
+    let timestamp = now_secs();
+    let signature = webhook_signature(secret, timestamp, &body);
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_millis(config.timeout_ms.clamp(1000, MAX_TIMEOUT_MS)))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let response = client
+        .post(&config.url)
+        .header("Content-Type", "application/json")
+        .header("X-Ostium-Timestamp", timestamp.to_string())
+        .header("X-Ostium-Signature", format!("sha256={signature}"))
+        .header("X-Ostium-Event", &event.id)
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if response.status().is_success() {
+        Ok(())
+    } else {
+        Err(format!("webhook 返回 HTTP {}", response.status().as_u16()))
+    }
+}
+
+async fn deliver_with_retry(event: &AlertEvent, config: &WebhookConfig) -> (bool, u32, String) {
+    let mut attempts = 0u32;
+    let mut last = String::new();
+    let total = config.max_retries.saturating_add(1);
+    for attempt in 0..total {
+        attempts = u32::from(attempt) + 1;
+        match deliver_once(event, config).await {
+            Ok(()) => return (true, attempts, String::new()),
+            Err(error) => {
+                last = error;
+                if attempt + 1 < total {
+                    tokio::time::sleep(std::time::Duration::from_secs(1u64 << attempt)).await;
+                }
+            }
+        }
+    }
+    (false, attempts, last)
+}
+
+fn validate_webhook_url(raw: &str, required: bool) -> Result<String, LandscapeApiError> {
+    let url = raw.trim();
+    if url.is_empty() {
+        if required {
+            return Err(LandscapeApiError::Alert("启用 webhook 时地址不能为空".into()));
+        }
+        return Ok(String::new());
+    }
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|e| LandscapeApiError::Alert(format!("webhook 地址非法：{e}")))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(LandscapeApiError::Alert("webhook 只支持 http/https".into()));
+    }
+    if parsed.host_str().is_none() {
+        return Err(LandscapeApiError::Alert("webhook 地址缺少主机名".into()));
+    }
+    if parsed.username() != "" || parsed.password().is_some() {
+        return Err(LandscapeApiError::Alert("webhook 地址不能包含账号密码".into()));
+    }
+    if url.chars().count() > 500 {
+        return Err(LandscapeApiError::Alert("webhook 地址不能超过 500 字符".into()));
+    }
+    Ok(url.to_string())
+}
+
+#[utoipa::path(
+    get,
+    path = "/alerts",
+    tag = "System Config",
+    operation_id = "list_alerts",
+    params(
+        ("limit" = Option<u32>, Query, description = "最多返回条数，默认 50"),
+        ("severity" = Option<String>, Query, description = "按级别过滤"),
+        ("source" = Option<String>, Query, description = "按来源过滤"),
+        ("unacked" = Option<bool>, Query, description = "只看未确认")
+    ),
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AlertList>)))
+)]
+pub async fn list_alerts(
+    State(state): State<LandscapeApp>,
+    Query(query): Query<AlertQuery>,
+) -> LandscapeApiResult<AlertList> {
+    let store = load_store(&state.home_path)?;
+    let unacked = store.events.iter().filter(|e| !e.acknowledged).count();
+    let critical_unacked =
+        store.events.iter().filter(|e| !e.acknowledged && e.severity == "critical").count();
+    let mut events: Vec<AlertEvent> = store
+        .events
+        .into_iter()
+        .filter(|e| query.severity.as_deref().is_none_or(|s| e.severity == s))
+        .filter(|e| query.source.as_deref().is_none_or(|s| e.source.eq_ignore_ascii_case(s)))
+        .filter(|e| query.unacked.is_none_or(|only| !only || !e.acknowledged))
+        .collect();
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize;
+    events.truncate(limit);
+    LandscapeApiResp::success(AlertList { events, total: unacked, unacked, critical_unacked })
+}
+
+#[utoipa::path(
+    get,
+    path = "/alerts/status",
+    tag = "System Config",
+    operation_id = "get_alert_status",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AlertStatus>)))
+)]
+pub async fn get_alert_status(
+    State(state): State<LandscapeApp>,
+) -> LandscapeApiResult<AlertStatus> {
+    let store = load_store(&state.home_path)?;
+    let settings = load_settings(&state.home_path)?;
+    let webhook = load_webhook(&state.home_path)?;
+    let unacked = store.events.iter().filter(|e| !e.acknowledged).count();
+    let critical_unacked =
+        store.events.iter().filter(|e| !e.acknowledged && e.severity == "critical").count();
+    LandscapeApiResp::success(AlertStatus {
+        total: store.events.len(),
+        unacked,
+        critical_unacked,
+        settings,
+        webhook_enabled: webhook.enabled,
+        webhook_url: webhook.url,
+    })
+}
+
+#[utoipa::path(
+    post,
+    path = "/alerts/events",
+    tag = "System Config",
+    operation_id = "ingest_alert_event",
+    request_body = AlertInput,
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AlertEvent>)))
+)]
+pub async fn ingest_alert_event(
+    State(state): State<LandscapeApp>,
+    Json(input): Json<AlertInput>,
+) -> LandscapeApiResult<AlertEvent> {
+    let event = ingest(&state.home_path, input, InsertMode::Dedupe)
+        .await?
+        .ok_or_else(|| LandscapeApiError::Alert("事件未写入".into()))?;
+    LandscapeApiResp::success(event)
+}
+
+#[utoipa::path(
+    post,
+    path = "/alerts/{id}/ack",
+    tag = "System Config",
+    operation_id = "ack_alert",
+    params(("id" = String, Path, description = "事件 id")),
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AlertEvent>)))
+)]
+pub async fn ack_alert(
+    State(state): State<LandscapeApp>,
+    AxumPath(id): AxumPath<String>,
+) -> LandscapeApiResult<AlertEvent> {
+    let _guard = LOCK.lock().await;
+    let mut store = load_store(&state.home_path)?;
+    let Some(event) = store.events.iter_mut().find(|e| e.id == id) else {
+        return Err(LandscapeApiError::AlertNotFound(id));
+    };
+    event.acknowledged = true;
+    let event = event.clone();
+    save_store(&state.home_path, &store)?;
+    LandscapeApiResp::success(event)
+}
+
+#[utoipa::path(
+    post,
+    path = "/alerts/{id}/silence",
+    tag = "System Config",
+    operation_id = "silence_alert",
+    params(("id" = String, Path, description = "事件 id")),
+    request_body = SilenceInput,
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AlertEvent>)))
+)]
+pub async fn silence_alert(
+    State(state): State<LandscapeApp>,
+    AxumPath(id): AxumPath<String>,
+    Json(input): Json<SilenceInput>,
+) -> LandscapeApiResult<AlertEvent> {
+    if input.seconds > 7 * 86400 {
+        return Err(LandscapeApiError::Alert("静音不能超过 7 天".into()));
+    }
+    let _guard = LOCK.lock().await;
+    let mut store = load_store(&state.home_path)?;
+    let Some(event) = store.events.iter_mut().find(|e| e.id == id) else {
+        return Err(LandscapeApiError::AlertNotFound(id));
+    };
+    event.silenced_until = if input.seconds == 0 { None } else { Some(now_secs() + input.seconds) };
+    let event = event.clone();
+    save_store(&state.home_path, &store)?;
+    LandscapeApiResp::success(event)
+}
+
+#[utoipa::path(
+    get,
+    path = "/alerts/settings",
+    tag = "System Config",
+    operation_id = "get_alert_settings",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AlertSettings>)))
+)]
+pub async fn get_alert_settings(
+    State(state): State<LandscapeApp>,
+) -> LandscapeApiResult<AlertSettings> {
+    LandscapeApiResp::success(load_settings(&state.home_path)?)
+}
+
+#[utoipa::path(
+    put,
+    path = "/alerts/settings",
+    tag = "System Config",
+    operation_id = "save_alert_settings",
+    request_body = AlertSettings,
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AlertSettings>)))
+)]
+pub async fn save_alert_settings(
+    State(state): State<LandscapeApp>,
+    Json(settings): Json<AlertSettings>,
+) -> LandscapeApiResult<AlertSettings> {
+    if !(50..=99).contains(&settings.disk_threshold_percent) {
+        return Err(LandscapeApiError::Alert("磁盘阈值必须在 50–99% 之间".into()));
+    }
+    if !(1..=3650).contains(&settings.cert_warn_days) {
+        return Err(LandscapeApiError::Alert("证书预警天数必须在 1–3650 之间".into()));
+    }
+    save_settings(&state.home_path, &settings)?;
+    LandscapeApiResp::success(settings)
+}
+
+#[utoipa::path(
+    get,
+    path = "/alerts/webhook",
+    tag = "System Config",
+    operation_id = "get_alert_webhook",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<WebhookView>)))
+)]
+pub async fn get_alert_webhook(
+    State(state): State<LandscapeApp>,
+) -> LandscapeApiResult<WebhookView> {
+    let config = load_webhook(&state.home_path)?;
+    LandscapeApiResp::success(WebhookView {
+        enabled: config.enabled,
+        url: config.url,
+        has_secret: config.secret.as_deref().is_some_and(|s| !s.is_empty()),
+        timeout_ms: config.timeout_ms,
+        max_retries: config.max_retries,
+    })
+}
+
+#[utoipa::path(
+    put,
+    path = "/alerts/webhook",
+    tag = "System Config",
+    operation_id = "save_alert_webhook",
+    request_body = WebhookInput,
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<WebhookView>)))
+)]
+pub async fn save_alert_webhook(
+    State(state): State<LandscapeApp>,
+    Json(input): Json<WebhookInput>,
+) -> LandscapeApiResult<WebhookView> {
+    let url = validate_webhook_url(&input.url, input.enabled)?;
+    let timeout_ms = input.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS).clamp(1000, MAX_TIMEOUT_MS);
+    let max_retries = input.max_retries.unwrap_or(DEFAULT_RETRIES).min(3);
+    let _guard = LOCK.lock().await;
+    let existing = load_webhook(&state.home_path)?;
+    let secret = if input.clear_secret {
+        None
+    } else {
+        match input.secret.as_deref().map(str::trim) {
+            Some(value) if !value.is_empty() => {
+                if value.chars().count() > 200 {
+                    return Err(LandscapeApiError::Alert("签名密钥不能超过 200 字符".into()));
+                }
+                Some(value.to_string())
+            }
+            _ => existing.secret,
+        }
+    };
+    if input.enabled && secret.as_deref().unwrap_or("").is_empty() {
+        return Err(LandscapeApiError::Alert("启用 webhook 前请设置签名密钥".into()));
+    }
+    let config = WebhookConfig {
+        enabled: input.enabled,
+        url,
+        secret,
+        timeout_ms,
+        max_retries,
+    };
+    save_webhook(&state.home_path, &config)?;
+    LandscapeApiResp::success(WebhookView {
+        enabled: config.enabled,
+        url: config.url,
+        has_secret: config.secret.as_deref().is_some_and(|s| !s.is_empty()),
+        timeout_ms: config.timeout_ms,
+        max_retries: config.max_retries,
+    })
+}
+
+#[utoipa::path(
+    post,
+    path = "/alerts/webhook/test",
+    tag = "System Config",
+    operation_id = "test_alert_webhook",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<WebhookTestResult>)))
+)]
+pub async fn test_alert_webhook(
+    State(state): State<LandscapeApp>,
+) -> LandscapeApiResult<WebhookTestResult> {
+    let config = load_webhook(&state.home_path)?;
+    if !config.enabled || config.url.is_empty() {
+        return Err(LandscapeApiError::Alert("webhook 未启用或地址为空".into()));
+    }
+    let event = AlertEvent {
+        id: format!("test-{}", now_millis()),
+        first_at: now_secs(),
+        last_at: now_secs(),
+        severity: "info".into(),
+        source: "system".into(),
+        kind: "webhook_test".into(),
+        title: "Ostium webhook 测试".into(),
+        detail: "如果你收到这条消息，说明签名、超时和投递链路可用。".into(),
+        dedupe_key: "system:webhook_test".into(),
+        count: 1,
+        acknowledged: false,
+        silenced_until: None,
+        delivery: AlertDelivery::new("test"),
+    };
+    let (ok, attempts, error) = deliver_with_retry(&event, &config).await;
+    LandscapeApiResp::success(WebhookTestResult { ok, attempts, error })
+}
+
+fn read_disk_used_percent(path: &str) -> Option<u8> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::ffi::CString;
+        let c_path = CString::new(path).ok()?;
+        let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
+        let rc = unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) };
+        if rc != 0 || stat.f_blocks == 0 {
+            return None;
+        }
+        let used = stat.f_blocks.saturating_sub(stat.f_bfree);
+        Some(((used.saturating_mul(100)) / stat.f_blocks).min(100) as u8)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+async fn scan_disk(home: &FsPath, settings: &AlertSettings) {
+    let Some(percent) = read_disk_used_percent("/") else { return };
+    if percent < settings.disk_threshold_percent {
+        return;
+    }
+    let input = AlertInput {
+        severity: "critical".into(),
+        source: "disk".into(),
+        kind: "root_usage".into(),
+        title: format!("根分区使用率 {percent}%"),
+        detail: format!(
+            "根分区已用 {percent}%，超过阈值 {}%。请检查日志、容器镜像与备份目录。",
+            settings.disk_threshold_percent
+        ),
+        dedupe_key: "disk:root".into(),
+    };
+    let _ = ingest(home, input, InsertMode::OnlyIfClosed).await;
+}
+
+async fn scan_certs(app: &LandscapeApp, home: &FsPath, settings: &AlertSettings) {
+    let Ok(certs) = app.managed.cert_service.list().await else { return };
+    let now = now_secs() as f64;
+    for cert in certs {
+        let Some(expires_at) = cert.expires_at else { continue };
+        let remaining = ((expires_at - now) / 86400.0).floor() as i64;
+        if remaining > i64::from(settings.cert_warn_days) {
+            continue;
+        }
+        let severity = if remaining <= 7 { "critical" } else { "warning" };
+        let title = if remaining <= 0 {
+            format!("证书「{}」已过期", cert.name)
+        } else {
+            format!("证书「{}」{remaining} 天后过期", cert.name)
+        };
+        let input = AlertInput {
+            severity: severity.into(),
+            source: "cert".into(),
+            kind: format!("expiry:{}", cert.id),
+            title,
+            detail: format!(
+                "域名：{}；到期时间：{}",
+                cert.domains.join(", "),
+                expires_at.max(0.0) as i64
+            ),
+            dedupe_key: format!("cert:{}", cert.id),
+        };
+        let _ = ingest(home, input, InsertMode::OnlyIfClosed).await;
+    }
+}
+
+async fn scan_failover(home: &FsPath) {
+    let Some(db) = crate::apps::wiring::db() else { return };
+    use landscape_database::failover_event::entity::{Column, Entity};
+
+    let cursor = match load_store(home) {
+        Ok(store) => store.failover_cursor,
+        Err(_) => return,
+    };
+    let Some(cursor) = cursor else {
+        // 首次运行不回溯历史事件，只把游标推到当前末尾。
+        if let Ok(Some(last)) = Entity::find().order_by_desc(Column::OccurredAt).one(&db).await {
+            let _guard = LOCK.lock().await;
+            if let Ok(mut store) = load_store(home) {
+                store.failover_cursor = Some(last.occurred_at);
+                let _ = save_store(home, &store);
+            }
+        }
+        return;
+    };
+    let rows = match Entity::find()
+        .filter(Column::OccurredAt.gt(cursor))
+        .order_by_asc(Column::OccurredAt)
+        .limit(100)
+        .all(&db)
+        .await
+    {
+        Ok(rows) => rows,
+        Err(_) => return,
+    };
+    if rows.is_empty() {
+        return;
+    }
+    let mut max_cursor = cursor;
+    for row in &rows {
+        max_cursor = max_cursor.max(row.occurred_at);
+        let (severity, title) = match row.event_type.as_str() {
+            "both_down" => ("critical", "主备出口同时不可用".to_string()),
+            "auto_failover" => ("warning", "已自动切换到备用出口".to_string()),
+            "auto_failback" => ("info", "已自动切回主出口".to_string()),
+            _ => continue,
+        };
+        let input = AlertInput {
+            severity: severity.into(),
+            source: "failover".into(),
+            kind: row.event_type.clone(),
+            title,
+            detail: format!(
+                "{} → {}：{}",
+                row.from_egress.clone().unwrap_or_else(|| "无".into()),
+                row.to_egress.clone().unwrap_or_else(|| "无".into()),
+                row.reason
+            ),
+            dedupe_key: format!("failover:{}:{}", row.scope_id, row.event_type),
+        };
+        let _ = ingest(home, input, InsertMode::Dedupe).await;
+    }
+    let _guard = LOCK.lock().await;
+    if let Ok(mut store) = load_store(home) {
+        store.failover_cursor = Some(max_cursor);
+        let _ = save_store(home, &store);
+    }
+}
+
+async fn scan_once(home: &FsPath, app: &LandscapeApp, tick: u64) {
+    let settings = match load_settings(home) {
+        Ok(settings) => settings,
+        Err(_) => return,
+    };
+    if !settings.enabled {
+        return;
+    }
+    scan_disk(home, &settings).await;
+    if tick.is_multiple_of(10) {
+        scan_certs(app, home, &settings).await;
+    }
+    scan_failover(home).await;
+}
+
+/// 启动 60s 周期扫描。磁盘与 failover 每分钟，证书每 10 分钟。
+pub fn start(home: PathBuf, app: LandscapeApp) {
+    spawn_task("alerts.scanner", async move {
+        let mut tick = 0u64;
+        loop {
+            scan_once(&home, &app, tick).await;
+            tick = tick.wrapping_add(1);
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+    });
+}
+
+pub fn get_alert_paths() -> OpenApiRouter<LandscapeApp> {
+    OpenApiRouter::new()
+        .routes(routes!(list_alerts))
+        .routes(routes!(get_alert_status))
+        .routes(routes!(ingest_alert_event))
+        .routes(routes!(ack_alert))
+        .routes(routes!(silence_alert))
+        .routes(routes!(get_alert_settings))
+        .routes(routes!(save_alert_settings))
+        .routes(routes!(get_alert_webhook))
+        .routes(routes!(save_alert_webhook))
+        .routes(routes!(test_alert_webhook))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input(severity: &str, kind: &str) -> AlertInput {
+        AlertInput {
+            severity: severity.into(),
+            source: "test".into(),
+            kind: kind.into(),
+            title: format!("event {kind}"),
+            detail: String::new(),
+            dedupe_key: String::new(),
+        }
+    }
+
+    #[test]
+    fn merge_within_window_and_reopen() {
+        let mut store = AlertStore::default();
+        let (first, new) =
+            insert_event(&mut store, input("warning", "wan"), InsertMode::Dedupe).unwrap();
+        assert!(new);
+        let (second, new) =
+            insert_event(&mut store, input("critical", "wan"), InsertMode::Dedupe).unwrap();
+        assert!(!new);
+        assert_eq!(store.events.len(), 1);
+        assert_eq!(second.id, first.id);
+        assert_eq!(second.count, 2);
+        assert_eq!(second.severity, "critical");
+        assert!(!second.acknowledged);
+    }
+
+    #[test]
+    fn only_if_closed_skips_open_event() {
+        let mut store = AlertStore::default();
+        assert!(
+            insert_event(&mut store, input("warning", "root"), InsertMode::OnlyIfClosed).is_some()
+        );
+        assert!(
+            insert_event(&mut store, input("warning", "root"), InsertMode::OnlyIfClosed).is_none()
+        );
+        store.events[0].acknowledged = true;
+        assert!(
+            insert_event(&mut store, input("warning", "root"), InsertMode::OnlyIfClosed).is_some()
+        );
+    }
+
+    #[test]
+    fn invalid_severity_is_rejected() {
+        assert!(normalize_input(input("fatal", "wan")).is_err());
+        assert!(normalize_input(input("INFO", "wan")).is_ok());
+    }
+
+    #[test]
+    fn webhook_url_and_secret_validation() {
+        assert!(validate_webhook_url("ftp://example.com", true).is_err());
+        assert!(validate_webhook_url("http://127.0.0.1:9000/hook", true).is_ok());
+        assert!(validate_webhook_url("http://user:pass@example.com/hook", true).is_err());
+        assert!(validate_webhook_url("", false).is_ok());
+        assert!(validate_webhook_url("", true).is_err());
+    }
+
+    #[test]
+    fn signature_is_stable_and_bound_to_timestamp() {
+        let a = webhook_signature("secret", 100, "{\"a\":1}");
+        let b = webhook_signature("secret", 100, "{\"a\":1}");
+        let c = webhook_signature("secret", 101, "{\"a\":1}");
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+    }
+
+    #[test]
+    fn store_round_trip_uses_private_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = AlertStore::default();
+        insert_event(&mut store, input("info", "x"), InsertMode::Dedupe).unwrap();
+        save_store(dir.path(), &store).unwrap();
+        let loaded = load_store(dir.path()).unwrap();
+        assert_eq!(loaded.events.len(), 1);
+        let mode =
+            fs::metadata(dir.path().join(ALERT_DIR).join(STORE_FILE)).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+}

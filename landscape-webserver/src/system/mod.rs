@@ -1,3 +1,4 @@
+pub mod alerts;
 pub mod auth_config;
 pub mod capture;
 pub mod config;

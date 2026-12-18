@@ -732,6 +732,15 @@ async fn rollback_safe_mode(
     LandscapeApiResp::success(status_snapshot(home))
 }
 
+pub fn get_safe_mode_paths() -> OpenApiRouter<LandscapeApp> {
+    OpenApiRouter::new()
+        .routes(routes!(get_safe_mode, start_safe_mode))
+        .routes(routes!(heartbeat_safe_mode))
+        .routes(routes!(apply_safe_mode))
+        .routes(routes!(confirm_safe_mode))
+        .routes(routes!(rollback_safe_mode))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -802,13 +811,4 @@ mod tests {
         assert!(baseline_path(dir.path(), "../etc/passwd").is_err());
         assert!(baseline_path(dir.path(), "ok-1").is_ok());
     }
-}
-
-pub fn get_safe_mode_paths() -> OpenApiRouter<LandscapeApp> {
-    OpenApiRouter::new()
-        .routes(routes!(get_safe_mode, start_safe_mode))
-        .routes(routes!(heartbeat_safe_mode))
-        .routes(routes!(apply_safe_mode))
-        .routes(routes!(confirm_safe_mode))
-        .routes(routes!(rollback_safe_mode))
 }

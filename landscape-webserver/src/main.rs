@@ -194,6 +194,7 @@ async fn run_system(
     system::sqm::init();
     system::safe_mode::resume_on_start(&home_path);
     system::speedtest::init();
+    system::alerts::start(home_path.clone(), landscape_app_status.clone());
 
     // 初始化结束
     let tls_config = build_tls_server_config_with_shared_resolver(
