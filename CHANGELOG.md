@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.3.1 — 2026-12-18
+
+### 告警中心 B1：事件流、去重与 webhook（26.3.1）
+
+- 新增 `landscape-webserver/src/system/alerts.rs` 与 `/api/v1/system/alerts*`：事件列表/状态、事件入站、已读、静音、阈值设置、webhook 配置与连通测试。事件落 `LAND_HOME_PATH/alerts/store.json`，目录 `0700`、文件 `0600`；最多保留 500 条，同 `dedupe_key` 5 分钟内合并为一条，次数累加、级别取高、重开已读。
+- 事件入站校验 `severity` 仅 `info/warning/critical`，`source`/`kind`/`title`/`detail`/`dedupe_key` 有长度与控制字符限制；非法级别返回 400 `alert.failed`。静音上限 7 天；磁盘阈值 50–99%、证书预警 1–3650 天。
+- 通用 webhook 渠道：`PUT /alerts/webhook` 配置地址、签名密钥、超时（1–15 秒）与重试（0–3 次），GET 只回 `has_secret` 不回密钥；投递体 `{source,event,sent_at}`，头带 `X-Ostium-Timestamp` 与 `X-Ostium-Signature: sha256=<HMAC-SHA256(timestamp.body)>`。投递结果写回事件 `delivery.status/attempts/last_error`；未启用时标 `skipped`，不伪造已发送。
+- 60 秒周期扫描：根分区使用率按 `statvfs` 计算，超过阈值且没有未确认同类事件时生成 `disk:root`；证书每 10 分钟读 `cert_service.list()`，按 `expires_at` 生成 7 天/一般两档；failover 读 `failover_event` 表，首次运行只推游标不回溯，之后 `auto_failover`/`auto_failback`/`both_down` 映射 warning/info/critical。同类已有未确认事件时不重复制造新条目。
+- 版本号 `26.3.0` → `26.3.1`（`Cargo.toml` / `Cargo.lock` 13 个 workspace 包 / `landscape-webui/package.json`）。
+- 测试：新增 6 条告警单测（5 分钟合并与重开、未确认同类抑制、非法级别、URL/密钥校验、签名稳定、文件权限与 store 版本）；`cargo check`、`clippy`、`test-webserver` 全绿。
+- 首轮 220 验收后修两处：webhook 未启用时事件投递一直停在 `pending`，改为立即写 `skipped` 并记录原因；`AlertStore` 空文件默认 `version=0`，改为 `1`（`f7478ef4`）。
+- 220 验收（终版 `version=26.3.1`、`git=f7478ef48`、二进制 68,056,288 B、sha256 `4b078fbcdd1c6949…`）：同一 `dedupe_key` 连发 warning→critical 只剩 1 条、`count=2`、级别升级；非法 `fatal` 返回 400。webhook 关闭时新事件立即 `delivery.status=skipped`；接本地 mock 后测试投递 `ok=true/attempts=1`，捕获 404 B 请求体，Python 重算 HMAC 与头完全一致；真实事件 `sent/attempts=1`；故意 500 时 `failed/attempts=3/error=HTTP 500`，mock 计数 3。权限复核 `alerts` 目录 `700`、三个 json `600`，新建 `store.json` 为 `version=1`；测试事件归档到 `alerts-b1-evidence-20261218-162044`，线上恢复空 store。
+- 限制：证书到期未做真实过期证书验收（220 只有 4096 年到期的自签证书）；failover 扫描用数据库自检行触发，未切真实出口；磁盘阈值下限 50%，无法在 82% 占用的 220 上验证 88–99% 档；webhook 只验本地 mock，不伪造生产推送。
+
 ## 26.3.0 — 2026-12-18
 
 ### 变更保护大轮收口（26.3.0）
