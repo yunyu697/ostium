@@ -3,7 +3,9 @@
 > **唯一进度入口。** 阶段状态、做完的条目、剩余项、最近流水都只写这里；各设计文档只留契约与结论，不再追加实施过程。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-18（配置版本 A1：快照 / diff / 暂存恢复）
+最后更新：2026-12-18（配置版本 A1 已收口：220 快照 / diff / 暂存恢复 / 重启导入 / 坏快照拒绝）
+
+历史 2026-12-18（配置版本 A1 220 收口）：① 二进制 `67,518,848 B`、sha256 `ce5739c951aeba38…`，220 `/api/version` `git=9c5f4e54d`、`version=26.2.1`、`started_at=1797562132`；回滚点 `/root/.ostium/bak-deploy-9c5f4e54d-20261218-104848`。② 快照：baseline / `a1-220-accept` / `pre-restore 1797560880505-0000` 三份，目录 `700`、文件 `600`；创建 `bytes=5865`、sha256 `5bbd891a1febc5d3…`，下载文件 sha 与元数据一致；diff `added=0 removed=0`、281 行、`right_id=current`；路径穿越 id 返回 400。③ 暂存恢复：`POST /restore` 返回 `staged=true`、`restart_required=true`、`backup_id=1797560912626-0002`；`ostium_init.toml` sha 与快照一致，新旧初始化锁均移除；随后部署重启，`started_at` 1797556910→1797562132，`ostium_init.lock` 重建、`systemctl is-active ostium=active`，确认重启按暂存配置导入。④ 坏快照：手工造 `bad = [` + 元数据后恢复返回 400 `init_config.invalid`，`ostium_init.toml` sha 前后均为 `5bbd891a…` 未变；测试文件已列出并用 `rm` 不可逆删除，复查 `BAD_REMOVED`。⑤ 界面：`docs/design/audit-2026-12-18/config-history-{1440,760,390}.png`，1440 卡 1152×345、表 1110×157；760/390 表内横向滚动、页面 `overflow=false`；三档表头 36、行 40；查看弹窗读到 `version = "26.2.1"`、对比显示“新增 0 行，删除 0 行”、下载文件名 `ostium_init_v26.2.1_1797560912626-0002.toml`。⑥ 当前标记：列表 `current=true` 只落在与运行配置同 sha 的一份（`pre-restore`），其余 false。限制同 §1.2。
 
 历史 2026-12-18（配置版本 A1）：① 新增 `landscape-webserver/src/system/config_revision.rs` 与 `/api/v1/system/config/revisions`：列表、创建、内容、下载、行级 diff、暂存恢复；快照存 `LAND_HOME_PATH/config-revisions/`，目录 `0700`、文件 `0600`，最多 200 份；首次列表自动留 baseline。② 恢复先校验快照可导入，再自动创建 `pre-restore` 当前快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；返回 `restart_required=true`，不热改运行 DB。③ 系统设置「数据」组新增「配置版本」卡，含创建、查看、对比、下载、恢复二次确认；差异超过 4000 行退化为整段替换。④ 版本 `26.2.1`；`cargo check`、`test-webserver`、`vue-tsc`、`vite build` 通过；新增 6 条单测。⑤ 220 待验收：快照创建/差异/暂存恢复/重启后初始化/坏快照拒绝。⑥ 限制：A1 不做自动重启与安全模式心跳；应用私有数据不进本快照。
 
@@ -188,7 +190,7 @@
 | 前置 | ZeroTier 多网络（`networks: Vec<String>`） | 已完成 | 220 实测：加第二个网络后 `network_count=2`，再退回单网络后 `network_count=1`；`sync.joined`/`sync.left` 均返回目标网络 ID。第二网络只作计数证据，未取得授权配置 |
 | 前置 | Tailscale tailnet 切换 | 已完成 | 状态附 `switch --list`，`POST /tailscale/switch` 与详情页切换器已通；220 同账号 no-op 返回 `Already on account "1b83"`，错误 id 给 400 与登录提示。限制：账号只有一个 tailnet，跨 tailnet 实切未做 |
 | 前置 | 全应用更新面板 | 已完成 | 一套面板覆盖 mihomo / Tailscale / ZeroTier：无更新也开、指定版本可装、更新提醒开关、进入应用页自动检查并在按钮提醒；220 三应用 1440 实机验收 |
-| 前置 | 配置版本 / 暂存恢复（A1） | 待验收 | `/api/v1/system/config/revisions`：快照（`0700`/`0600`，最多 200）、列表、内容、下载、行级 diff、恢复先自动备份当前配置再写 `ostium_init.toml` 并移除初始化锁；设置页「数据」组新增「配置版本」卡。`cargo check` / `test-webserver` / `vue-tsc` / `vite build` 通过，220 待验收 |
+| 前置 | 配置版本 / 暂存恢复（A1） | 已完成 | `/api/v1/system/config/revisions`：快照（`0700`/`0600`，最多 200）、列表、内容、下载、行级 diff、恢复先自动备份当前配置再写 `ostium_init.toml` 并移除初始化锁；设置页「数据」组新增「配置版本」卡。220：`git=9c5f4e54d`、`version=26.2.1`、二进制 sha256 `ce5739c9…`；3 份快照下载 sha 与元数据一致（`5bbd891a…`）、diff `0/0` 281 行、`right_id=current`；恢复返回 `staged=true`/`backup=pre-restore`，init sha 同步、两把锁移除；部署重启后 `started_at` 1797556910→1797562132、`ostium_init.lock` 重建、服务 active；坏快照恢复 400 且 init sha 不变；1440/760/390 表头 36 / 行 40、无页面横向溢出，查看/对比/下载实机通过。限制：恢复不自动重启（A2 安全模式再做）；快照只含 `InitConfig`，应用私有数据仍走应用备份 |
 | 前置 | Ostium 自更新通道 | 已完成 | tag `v26.2.0` + GitHub stable Release（非 prerelease）；CI 全绿；220 清理测试源后从真实 Release check/install/rollback 实测，`started_at` 1797393181→1797393196、`web_index_sha256` `f8f88620…`；提醒开关与 `versions` 数组已验；已知 `git=unknown`（CI 未注入 `LANDSCAPE_GIT_SHA`） |
 | 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
 | Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 已完成 | `/api/v1/platform/services`：mosquitto 预设；220 实测 mosquitto 安装→启动→日志→停止→卸载，卸载保留 `/var/lib/mosquitto`，unit 回 inactive。netdata 因 Debian trixie 无 apt 包，已从服务预设移出，改走 Compose 模板 |

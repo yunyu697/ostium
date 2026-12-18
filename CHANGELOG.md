@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 2026-12-18
+## 26.2.1 — 2026-12-18
 
 ### 配置版本与恢复暂存（26.2.1）
 
@@ -10,7 +10,7 @@
 - 差异按行级 LCS 输出 `same/add/remove` 与新增/删除行数；超过 4000 行退化为整段替换并标 `truncated`，不引入新 diff 依赖。
 - 系统设置「数据」组新增「配置版本」卡：创建快照、列表（时间/说明/版本/大小/摘要/当前标记）、查看 TOML、与当前对比、下载、恢复二次确认；窄屏表格表内横向滚动。
 - 版本号 `26.2.0` → `26.2.1`（`Cargo.toml` / `Cargo.lock` / `landscape-webui/package.json`）。
-- 测试：`cargo check --workspace --features metric-persistent`、`test-webserver` 全绿；`vue-tsc` + `vite build` 通过；新增 6 条配置版本单测（路径穿越、diff、快照 round-trip、恢复暂存、损坏元数据、权限）。
+- 测试：`cargo check`、`test-webserver`、`vue-tsc` + `vite build` 全绿；新增 6 条配置版本单测。220 实测（`git=9c5f4e54d`、sha256 `ce5739c9…`）：快照创建/下载 sha 对齐、diff `0/0`、暂存恢复自动留 `pre-restore` 备份、重启后 `started_at` 1797556910→1797562132 且 `ostium_init.lock` 重建、坏快照恢复 400 且不写初始化文件；1440/760/390 表头 36 / 行 40、页面无横向溢出。
 - 限制：A1 只做快照与暂存恢复，不自动重启、不做安全模式心跳；应用私有数据（Docker 卷、AdGuard 数据）仍走应用备份，不进本快照。
 
 ## Unreleased — 2026-12-18
