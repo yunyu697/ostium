@@ -5,7 +5,7 @@
 ### 访客 / IoT 网络向导 F1：VLAN + DHCP + 防火墙隔离
 
 - 新增 `landscape-webserver/src/system/guest_network.rs` 与 `/api/v1/system/guest-networks`：`GET` 清单（`networks / firewall_available / lan_bridge`）、`POST` 创建（返回单个网络）、`DELETE /{id}` 删除（返回剩余数组）。VLAN 复用 `IfaceManagerService::create_vlan`，DHCP 复用 `DHCPv4ServerManagerService`，新模块只做校验、编排、回滚与隔离。
-- 创建事务固定「建 VLAN → 拉起接口 → 建 DHCP → 写清单 → 应用 nft」，任一步失败按相反顺序回滚；`create_vlan` 只建 link 不拉起，必须显式 `change_dev_status(iface, true)`，否则 DHCP 会出现 socket 已监听、ARP 全失败的假运行态。删除顺序「停并删 DHCP → 删 VLAN → 移除清单 → 重算 nft」，清单为空时同步删除 `guest_networks.nft`。
+- 创建事务固定「建 VLAN → 拉起接口 → 建 DHCP → 写清单 → 应用 nft」，任一步失败按相反顺序回滚；`create_vlan` 只建 link 不拉起，必须显式 `change_dev_status(iface, true)`，否则 DHCP 会出现 socket 已监听、ARP 全失败的假运行态。删除时先停并删 DHCP，再删 VLAN，最后移除清单并重算 nft；VLAN 已因父接口移除或人工删除而消失时，删除按幂等处理，不再卡住清单清理。清单为空时同步删除 `guest_networks.nft`。
 - nft 表 `inet ostium_guest`，forward hook priority `-10`、policy accept，阻断 `guestN ↔ br-lan` 与同一父接口下不同访客 VLAN 互访；启动时从 `LAND_HOME_PATH/guest_networks.json` 重建规则。子接口固定 `guest<VLAN ID>`，VLAN 1–4094、掩码 1–30、父接口不能直接填 `br-lan`；默认地址池由网关后一地址算到广播前一地址。
 - 前端新增 `systemGuestNetwork.ts`、`GuestNetwork.vue`、中英 `guest_network` i18n 与 `/network/guest-networks` 路由：状态条、卡片列表、空态、三步向导（命名与 VLAN → 地址与租期 → 确认）；确认页显示实际地址池（按后端同一规则预览）、立即阻断提示与事务回滚说明；删除二次确认并写明不可恢复。窄屏修正：390 向导底栏「取消左 / 下一步右」，空态标题在说明上方，单卡 1440 上限 620px、地址池整行不拆 IP。
 - 220 实测：`guest100@ens19 UP`、`192.168.60.1/24`、DHCP 监听 `0.0.0.0%guest100:67`、nft 两条双向 drop；删除后 `guest100`、nft 表、`guest_networks.nft` 与地址池全部清空。Playwright E2E「创建 → 有卡态 → 删除 → 空态」全部通过，`createOk=true`、`deleteOk=true`、`bodyHasEmpty=true`，1440/760/390 均 `pageOverflow=false`。

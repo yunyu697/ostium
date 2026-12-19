@@ -471,7 +471,11 @@ pub async fn delete_guest_network(
         .dhcp_v4_server_service
         .delete_and_stop_service(network.iface_name.clone())
         .await;
-    app.managed.iface_config_service.delete_vlan(network.iface_name.clone()).await?;
+    // 接口可能因为父接口被移除、主机重启或人工删除而已消失；删除必须幂等，
+    // 否则清理残留清单时会被一个不存在的 VLAN 卡住，配置永远删不掉。
+    if landscape::get_iface_by_name(&network.iface_name).await.is_some() {
+        app.managed.iface_config_service.delete_vlan(network.iface_name.clone()).await?;
+    }
     config.networks.retain(|n| n.id != id);
     write_config(&config).map_err(LandscapeApiError::Guest)?;
     apply_nft(&config).await.map_err(LandscapeApiError::Guest)?;
