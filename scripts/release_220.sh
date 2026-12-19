@@ -49,13 +49,29 @@ echo "[release] 仓库 ${ROOT}"
 echo "[release] 提交 ${HEAD_SHA}；构建副本 ${TREE}"
 log_step "start repo=${ROOT} head=${HEAD_SHA} tree=${TREE} skip_ci=${SKIP_CI} skip_build=${SKIP_BUILD}"
 
+# 构建副本没有 .git，每次构建前都必须把源码同步成当前工作区；门禁跑在仓库里，
+# 不会自动同步副本。D2 发布曾因此用 D1 的旧树构建，二进制却注入新 HEAD，`/api/version`
+# 报出 `26.5.1 / git=69f2a91db` 的错标。
+sync_tree() {
+    echo "[1/3] 同步源码到构建副本 ${TREE}"
+    mkdir -p "${TREE}"
+    ( cd "${ROOT}" && tar -cf - --exclude=target --exclude=.git --exclude=node_modules --exclude=landscape-webui/node_modules --exclude=landscape-webui/dist --exclude=.cache . ) \
+        | ( cd "${TREE}" && tar -xf - ) || { echo "[release] 同步失败" >&2; log_step "sync FAIL"; exit 1; }
+    local root_ver tree_ver
+    root_ver="$(grep -m1 '^version' "${ROOT}/Cargo.toml")"
+    tree_ver="$(grep -m1 '^version' "${TREE}/Cargo.toml")"
+    [[ "${root_ver}" == "${tree_ver}" ]] || {
+        echo "[release] 副本版本与仓库不一致：仓库 ${root_ver} / 副本 ${tree_ver}" >&2
+        log_step "sync_mismatch root=${root_ver} tree=${tree_ver}"
+        exit 1
+    }
+    log_step "sync tree ok ${root_ver}"
+}
+
 # ---------- 1/3 门禁章 ----------
 if [[ "${SKIP_CI}" -eq 1 ]]; then
     echo "[1/3] 跳过门禁（--skip-ci，部署日志会记 ci=skipped）"
-    # 副本没有 .git，跳门禁时仍要保证副本源码 == 当前工作区，否则构建的可能是旧代码。
-    echo "[1/3] 同步源码到副本（不跑门禁）"
-    ( cd "${ROOT}" && tar -cf - --exclude=target --exclude=.git --exclude=node_modules --exclude=landscape-webui/node_modules --exclude=landscape-webui/dist --exclude=.cache . ) \
-        | ( cd "${TREE}" && tar -xf - ) || { echo "[release] 同步失败" >&2; exit 1; }
+    sync_tree
 else
     echo "[1/3] 本地对等门禁（全量，全绿才盖章）"
     bash "${ROOT}/scripts/ci_local.sh" --strict >"${GATE_LOG}" 2>&1
@@ -67,6 +83,7 @@ else
     STAMP_SHA="$(sed -n 's/^sha=//p' "${STAMP}")"
     [[ "${STAMP_SHA}" == "${HEAD_SHA}"* ]] || { echo "[release] 章上提交 ${STAMP_SHA:0:9} 与 HEAD ${HEAD_SHA} 不一致" >&2; log_step "stamp_mismatch stamp=${STAMP_SHA:0:9}"; exit 1; }
     log_step "gate PASS sha=${STAMP_SHA:0:9}"
+    sync_tree
 fi
 
 # ---------- 2/3 release 构建 ----------
