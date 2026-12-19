@@ -185,6 +185,13 @@ pub fn init_xdp_lan_route(
         "tc_lan_ingress_route pin lan_default_drop_allow_v6"
     )?;
     crate::bpf_ctx!(
+        pin_and_reuse_map(
+            &mut intro_open_skel.maps.device_guard_blocked_mac,
+            &paths.device_guard_blocked_mac
+        ),
+        "tc_lan_ingress_route pin device_guard_blocked_mac"
+    )?;
+    crate::bpf_ctx!(
         pin_and_reuse_map(&mut intro_open_skel.maps.rt6_slot_map, &paths.rt6_slot_map,),
         "tc_lan_ingress_route pin rt6_slot_map"
     )?;

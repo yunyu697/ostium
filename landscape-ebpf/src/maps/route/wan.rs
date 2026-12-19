@@ -293,6 +293,53 @@ pub(crate) fn set_lan_default_drop_with_map(map: &libbpf_rs::MapHandle, on: bool
     }
 }
 
+/// Replace the eBPF device-guard block set wholesale.
+///
+/// The nft `forward` table is bypassed by the LAN ingress TC redirect, so the
+/// ingress program consults this pinned map before it picks a WAN. Empty set
+/// clears every block. The caller passes raw 6-byte MACs (wire order), which
+/// is exactly what `bpf_skb_load_bytes(skb, 6, ...)` reads from the source
+/// address.
+pub fn set_device_guard_blocked_macs(
+    paths: &crate::LandscapeMapPath,
+    macs: &[[u8; 6]],
+) -> Result<(), String> {
+    let pinned = libbpf_rs::MapHandle::from_pinned_path(&paths.device_guard_blocked_mac)
+        .map_err(|e| format!("open device_guard_blocked_mac: {e}"))?;
+    let mut maps = vec![pinned];
+    // The skeleton may keep the program on an anonymous map instance when
+    // libbpf declines to reuse the pinned one. Mirror the set into every live
+    // map with the same shape so the ingress path always sees the block set.
+    let mut id = 0u32;
+    loop {
+        let mut next = 0u32;
+        let ret = unsafe { libbpf_sys::bpf_map_get_next_id(id, &mut next) };
+        if ret != 0 {
+            break;
+        }
+        id = next;
+        if let Ok(map) = libbpf_rs::MapHandle::from_map_id(id)
+            && map.name().to_string_lossy().starts_with("device_guard_bl")
+            && map.key_size() == 6
+            && map.value_size() == 1
+        {
+            maps.push(map);
+        }
+    }
+    for map in &maps {
+        let stale: Vec<Vec<u8>> = map.keys().collect();
+        for key in stale {
+            let _ = map.delete(key.as_slice());
+        }
+        let value: u8 = 1;
+        for mac in macs {
+            map.update(mac.as_slice(), value.as_bytes(), MapFlags::ANY)
+                .map_err(|e| format!("fill device_guard_blocked_mac: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
 fn build_slot_indices(weights: &[u32]) -> Vec<usize> {
     let total_weight: u32 = weights.iter().sum();
     if total_weight == 0 {

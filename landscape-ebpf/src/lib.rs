@@ -73,6 +73,8 @@ pub struct LandscapeMapPath {
     pub lan_default_drop_allow_v4: PathBuf,
     /// Destinations exempt from that switch (the router's own LAN IPv6 addrs).
     pub lan_default_drop_allow_v6: PathBuf,
+    /// C2 device-governance block set, keyed by source MAC.
+    pub device_guard_blocked_mac: PathBuf,
     pub flow4_dns_map: PathBuf,
     pub flow4_ip_map: PathBuf,
 
@@ -139,6 +141,7 @@ impl LandscapeMapPath {
             lan_default_drop: root.join(route::LAN_DEFAULT_DROP_PIN),
             lan_default_drop_allow_v4: root.join(route::LAN_DEFAULT_DROP_ALLOW_V4_PIN),
             lan_default_drop_allow_v6: root.join(route::LAN_DEFAULT_DROP_ALLOW_V6_PIN),
+            device_guard_blocked_mac: root.join(route::DEVICE_GUARD_BLOCKED_MAC_PIN),
             flow4_dns_map: root.join(flow_dns::FLOW4_DNS_MAP_PIN),
             flow4_ip_map: root.join(flow_wanip::FLOW4_IP_MAP_PIN),
 

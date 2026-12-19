@@ -358,6 +358,7 @@ pub(crate) async fn build_app(
         home_path.clone(),
         lan_device_directory.clone(),
         metric_service.clone(),
+        ebpf_paths.clone(),
     );
     let app = LandscapeApp {
         home_path,

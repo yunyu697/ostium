@@ -20,6 +20,7 @@ use chrono::{Datelike, Local, TimeZone, Timelike};
 use landscape::metric::MetricService;
 use landscape_common::{metric::connect::ConnectHistoryQueryParams, net::MacAddr};
 use landscape_core::lan_device::LanDeviceDirectory;
+use landscape_ebpf::maps::LandscapeMapPath;
 
 use serde::{Deserialize, Serialize};
 use tokio::{io::AsyncWriteExt, sync::Mutex};
@@ -203,12 +204,14 @@ pub struct DeviceGuardService {
     inner: Arc<Mutex<GuardFile>>,
     directory: Arc<LanDeviceDirectory>,
     metric: MetricService,
+    ebpf_paths: Arc<LandscapeMapPath>,
 }
 impl DeviceGuardService {
     pub fn new(
         home_path: PathBuf,
         directory: Arc<LanDeviceDirectory>,
         metric: MetricService,
+        ebpf_paths: Arc<LandscapeMapPath>,
     ) -> Self {
         let path = home_path.join("device_guard").join(STATE_FILE);
         let file = load_state(&path);
@@ -217,6 +220,7 @@ impl DeviceGuardService {
             inner: Arc::new(Mutex::new(file)),
             directory,
             metric,
+            ebpf_paths,
         };
 
         // 启动时先处理停机期间到期的暂停，再重建数据面；表可能因重启丢失，
@@ -804,7 +808,23 @@ impl DeviceGuardService {
         // `delete` 单独执行：表不存在时 nft 会非零退出；和 add 放同一事务会
         // 整个中止，导致首次启用永远建不出表。
         let _ = run_nft_script(&format!("delete table inet {NFT_TABLE}")).await;
-        let result = run_nft_script(&script).await;
+        let nft_result = run_nft_script(&script).await;
+        // TC 层 redirect 在 netfilter 之前，nft 的 `forward` 链看不到这些包。
+        // eBPF 侧集合才是真正生效的阻断，nft 保留为兜底和可视化记录。
+        let blocked_macs: Vec<[u8; 6]> = targets
+            .iter()
+            .filter_map(|(mac, _v4, _v6)| mac.map(|mac| [mac.0, mac.1, mac.2, mac.3, mac.4, mac.5]))
+            .collect();
+        let ebpf_result = landscape_ebpf::maps::route::set_device_guard_blocked_macs(
+            &self.ebpf_paths,
+            &blocked_macs,
+        );
+        tracing::debug!(count = blocked_macs.len(), "device guard eBPF block set synced");
+        let result = match (nft_result, ebpf_result) {
+            (Ok(()), Ok(())) => Ok(()),
+            (Err(error), _) => Err(error),
+            (Ok(()), Err(error)) => Err(error),
+        };
 
         let mut inner = self.inner.lock().await;
         match result {

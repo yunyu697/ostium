@@ -14,6 +14,7 @@
 #include "route/route6_path.h"
 #include "route/route4_context.h"
 #include "route/route6_context.h"
+#include "route/device_guard.h"
 #include "route/neigh_learn.h"
 
 #include "chain/tc_cb.h"
@@ -153,6 +154,21 @@ int tc_route4_lan_ingress(struct __sk_buff *skb) {
         return TC_ACT_UNSPEC;
     }
 
+    // C2 device governance: a blocked client must not reach a WAN. Packets
+    // addressed inside the LAN (the router's own addresses and local routes)
+    // are exempt, mirroring the nft table's `forward`-only scope, so a paused
+    // device can still open the panel / DNS / SSH used to unblock it.
+    if (unlikely(device_guard_mac_blocked(skb))) {
+        struct route4_lan_key lan_key = {
+            .prefixlen = 32,
+            .addr = context.daddr,
+        };
+        if (bpf_map_lookup_elem(&rt4_lan_map, &lan_key) == NULL) {
+            ld_from_lan_log("DROP device guard v4: %pI4 -> %pI4", &context.saddr, &context.daddr);
+            return TC_ACT_SHOT;
+        }
+    }
+
     // Deliberate drop: the scope's `fallback_action=drop` is armed, so LAN
     // traffic must not fall back to the physical WAN. Checked before the LAN
     // cache so a remembered WAN slot cannot leak packets around the switch.
@@ -238,6 +254,18 @@ int tc_route6_lan_ingress(struct __sk_buff *skb) {
 
     if (unlikely(is_broadcast_ip6(context.daddr.in6_u.u6_addr8))) {
         return TC_ACT_UNSPEC;
+    }
+
+    // IPv6 half of the guard: same LAN exemption, keyed by the v6 LAN map.
+    if (unlikely(device_guard_mac_blocked(skb))) {
+        struct route6_lan_key lan_key = {
+            .prefixlen = 128,
+            .addr = context.daddr,
+        };
+        if (bpf_map_lookup_elem(&rt6_lan_map, &lan_key) == NULL) {
+            ld_from_lan_log("DROP device guard v6: %pI6 -> %pI6", &context.saddr, &context.daddr);
+            return TC_ACT_SHOT;
+        }
     }
 
     // IPv6 mirrors the IPv4 exemption: packets addressed to the router's own

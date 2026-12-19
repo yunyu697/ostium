@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.5.0 — 2026-12-19
+
+### 设备治理 C3：TC ingress 权威阻断与真实设备收口（26.5.0）
+
+- 新增 `landscape-ebpf/src/bpf/route/device_guard.h`：pinned `BPF_MAP_TYPE_HASH device_guard_blocked_mac`，key 为 6 字节源 MAC、value `u8`、1024 项、`BPF_F_NO_PREALLOC`；`device_guard_mac_blocked()` 用 `bpf_skb_load_bytes(skb, 6, ...)` 读取源 MAC 后查表。
+- `tc_lan_ingress_route.bpf.c` 在 v4/v6 广播判断之后、路由缓存/查表之前加入阻断检查：命中后按目的地址查 `rt4_lan_map` / `rt6_lan_map`，只有目的不在 LAN 时返回 `TC_ACT_SHOT`；访问路由器 LAN 地址（面板、DNS、SSH）继续放行，与 nft 只作用于 `forward` 的语义对齐。nft `inet ostium_device_guard` 保留为非 eBPF 重定向路径的兜底与可审计记录。
+- Rust 侧新增 `DEVICE_GUARD_BLOCKED_MAC_PIN` / `SPEC` / `init_device_guard_blocked_mac`、`LandscapeMapPath::device_guard_blocked_mac`、`set_device_guard_blocked_macs(paths, macs)`；生产与测试初始化都创建该 map，`DeviceGuardService` 注入 `ebpf_paths`，`apply_active` 在写 nft 的同时同步 eBPF MAC 集合，任一失败都算 apply 失败。
+- 修复“nft 已阻断、TC 仍放行”的假生效：220 上程序实际使用匿名 map（首轮 8018、二轮 8197），pinned `/sys/fs/bpf/landscape/default/device_guard_blocked_mac` 是另一份（7947/8132）；只有 nft 与 pinned map 有 MAC 时 `.35` 仍返回 200。去掉该 map 的 `LIBBPF_PIN_BY_NAME`，改由 `pin_and_reuse_map` 显式绑定，并在 `set_device_guard_blocked_macs` 中枚举所有同名 `device_guard_bl` 活动 map 实例整体镜像，保证程序实际使用的实例一定拿到阻断集合；下发先清空再写入，避免旧 MAC 残留。
+- 220 真实设备收口（`version=26.5.0`、`git=528d9055d`）：唯一 LAN 设备 `bc:24:11:de:6f:30` / `192.168.5.35`；创建临时 `c3-direct-35` Flow（`flow_id=255`、MAC 匹配、target `ens18` WAN）建立 LAN→WAN 直连后，基线 HTTP 301。暂停 30 分钟、隔离、时间表 15:21–16:21 外、配额 1 KiB（`used_bytes=292931`）四次探测均 `curl rc=28` 超时；三次恢复后均回到 301。`/guard/audit` 共 29 条，含 `pause` / `isolate` / `schedule` / `quota` / `quota_blocked` / `resume`，备注与动作一致。
+- 界面证据 `docs/design/audit-2026-12-19-c3/c3-{open,pause,isolate,schedule,quota}-{1440,760,390}.png` 共 15 张：1440/760/390 三档 `pageOverflow=false`、`pageOverflowPx=0`；标签分别为 `暂停至 02:51 PM`、`已隔离`、`定时暂停 · 15:21–16:21 外`、`今日配额用尽 313.41 KB / 1000 B`，审计卡片动作与备注正常。
+- 清理与回退：临时 Flow `61f0a634-4800-4e7f-bd5d-2e61e5e65f86` 已 `DELETE` 并复核列表为空；guard `controls=[]`；nft `blocked_mac` / `blocked4` / `blocked6` 三集合为空；`landscape/default` 的 eBPF map 0 元素；旧 `/sys/fs/bpf/device_guard_blocked_mac`（7775）根 pin 已 `unlink`。220 二进制 68,415,792 B、sha256 `a0b2d1521ee2c4f9cc55f0bf74946b64d9826c34cdf5d6c1413e06c9d26f5bf7`，回滚点 `/root/.ostium/bak-deploy-528d9055d-20261219-141919`，`web_index_sha256=cb9d3994…`，静态资产引用缺失 0 / 孤儿 0，部署日志尾 `RELEASE-OK`。
+- 限制：skeleton 未复用 pinned map 的根因未完全定位，当前靠“所有同名实例镜像”保证生效；阻断只按源 MAC，设备换 MAC 或使用 IPv6 隐私地址时不追；临时直连 Flow 已删除，`.35` 回到原“默认 Flow 指向不可达 mihomo-tun”状态；`traffic_24h` 仍为 `null`，不在本轮回修；完整六项门禁与文档门禁在本轮统一跑。
+
 ## 26.4.4 — 2026-12-19
 
 ### 设备治理 C2b2：每日字节配额（26.4.4）

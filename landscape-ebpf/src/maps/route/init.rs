@@ -42,6 +42,8 @@ pub(crate) const RT4_LAN_SCOPE_MAP_PIN: &str = "rt4_lan_scope_map";
 pub(crate) const RT6_LAN_SCOPE_MAP_PIN: &str = "rt6_lan_scope_map";
 /// 维护窗口内的 LAN 断网开关：key 0 存在即丢包（见 `lan_default_drop.h`）。
 pub(crate) const LAN_DEFAULT_DROP_PIN: &str = "lan_default_drop";
+/// 设备治理阻断 MAC 集合（见 `route/device_guard.h`）。
+pub(crate) const DEVICE_GUARD_BLOCKED_MAC_PIN: &str = "device_guard_blocked_mac";
 /// 断网期间仍放行的目的地址（路由器自己的 LAN IPv4 地址）。
 pub(crate) const LAN_DEFAULT_DROP_ALLOW_V4_PIN: &str = "lan_default_drop_allow_v4";
 /// 断网期间仍放行的目的地址（路由器自己的 LAN IPv6 地址）。
@@ -171,6 +173,20 @@ pub(crate) const LAN_DEFAULT_DROP_ALLOW_V6_SPEC: MapCreateSpec = MapCreateSpec {
     inner: None,
 };
 
+/// `device_guard_blocked_mac`: C2 device-governance block set,
+/// `BPF_MAP_TYPE_HASH`, key = source MAC (6 bytes), value `u8`. Mirrored
+/// wholesale from the guard state on every apply; an empty map means
+/// "nothing blocked", so the ingress path only pays one failed lookup.
+pub(crate) const DEVICE_GUARD_BLOCKED_MAC_SPEC: MapCreateSpec = MapCreateSpec {
+    map_type: MapType::Hash,
+    name: DEVICE_GUARD_BLOCKED_MAC_PIN,
+    key_size: 6,
+    value_size: 1,
+    max_entries: 1024,
+    map_flags: libbpf_sys::BPF_F_NO_PREALLOC,
+    inner: None,
+};
+
 /// `rt6_slot_map`: `BPF_MAP_TYPE_HASH`, key
 /// `route6_slot_key` (8), value `route6_target_info` (8), 4096
 /// entries, `BPF_F_NO_PREALLOC`.
@@ -281,6 +297,13 @@ pub fn init_lan_default_drop_allow_v6(path: &Path) -> LdEbpfResult<MapHandle> {
     recreate_pinned_map(&LAN_DEFAULT_DROP_ALLOW_V6_SPEC, path)
 }
 
+/// Recreate the pinned `device_guard_blocked_mac` set at `path`. Recreated on
+/// every boot like the other route maps; user space re-syncs it from the
+/// persisted guard state in `DeviceGuardService::apply_active`.
+pub fn init_device_guard_blocked_mac(path: &Path) -> LdEbpfResult<MapHandle> {
+    recreate_pinned_map(&DEVICE_GUARD_BLOCKED_MAC_SPEC, path)
+}
+
 /// Recreate the pinned `rt6_slot_map` at `path` (slots are re-synced
 /// on every boot).
 pub fn init_rt6_slot_map(path: &Path) -> LdEbpfResult<MapHandle> {
@@ -364,5 +387,9 @@ mod tests {
             &RT4_LAN_DEFAULT_MAP_SPEC,
         );
         crate::maps::assert_skel_map_matches(&open.maps.lan_default_drop, &LAN_DEFAULT_DROP_SPEC);
+        crate::maps::assert_skel_map_matches(
+            &open.maps.device_guard_blocked_mac,
+            &DEVICE_GUARD_BLOCKED_MAC_SPEC,
+        );
     }
 }

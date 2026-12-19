@@ -1,0 +1,19 @@
+{
+  "viewport": 390,
+  "pageOverflow": false,
+  "pageOverflowPx": 0,
+  "tags": [
+    "今日配额用尽 313.41 KB / 1000 B",
+    "ARP"
+  ],
+  "auditActions": [
+    "配额用尽暂停",
+    "设置每日配额",
+    "设置时间表",
+    "隔离",
+    "暂停",
+    "恢复",
+    "配额用尽暂停",
+    "设置每日配额"
+  ]
+}

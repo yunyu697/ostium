@@ -1,0 +1,19 @@
+{
+  "viewport": 760,
+  "pageOverflow": false,
+  "pageOverflowPx": 0,
+  "tags": [
+    "已隔离",
+    "ARP"
+  ],
+  "auditActions": [
+    "隔离",
+    "暂停",
+    "恢复",
+    "配额用尽暂停",
+    "设置每日配额",
+    "恢复",
+    "设置时间表",
+    "恢复"
+  ]
+}
