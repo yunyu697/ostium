@@ -62,6 +62,14 @@ function flowName(item: FlowConfig) {
   return frontEndStore.MASK_INFO(raw);
 }
 
+function openRuleChain() {
+  if (!flow.value) return;
+  router.push({
+    name: "routes.rule-chain",
+    query: { flow_id: String(flow.value.flow_id) },
+  });
+}
+
 function targetLabel(target: FlowConfig["flow_targets"][number]["target"]) {
   if (target.t === "netns") return target.container_name;
   const wiring = appWirings.value.find((w) => w.link_id === target.link_id);
@@ -364,6 +372,9 @@ function openEdit() {
       </div>
       <PageFresh @refresh="refresh" />
       <div class="pg-actions">
+        <n-button size="small" :disabled="!flow" @click="openRuleChain">
+          {{ t("flow.detail.rule_chain") }}
+        </n-button>
         <n-button
           v-if="!readOnly"
           type="primary"

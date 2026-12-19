@@ -9,8 +9,10 @@ import type {
 import { Add, Renew, Edit, Document } from "@vicons/carbon";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import EnrolledDeviceEditModal from "@/components/device/EnrolledDeviceEditModal.vue";
+import AppIcon from "@/components/icons/AppIcon.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import {
   get_device_guard,
@@ -29,6 +31,7 @@ import { useLanDeviceStore } from "@/stores/lan_device";
 import { formatSize } from "@/lib/util";
 
 const { t } = useI18n();
+const router = useRouter();
 const enrolledDeviceStore = useEnrolledDeviceStore();
 const lanDeviceStore = useLanDeviceStore();
 const frontEndStore = useFrontEndStore();
@@ -623,6 +626,13 @@ function openDetail(device: LanDeviceView) {
   show_edit_modal.value = true;
 }
 
+function openRuleChain(device: LanDeviceView) {
+  if (!device.mac) return;
+  const query: Record<string, string> = { src_mac: device.mac };
+  if (device.ipv4?.ip) query.src_ipv4 = device.ipv4.ip;
+  router.push({ name: "routes.rule-chain", query });
+}
+
 function openAdd() {
   edit_rule_id.value = null;
   initial_values.value = {};
@@ -947,6 +957,14 @@ async function saveManagementAccess() {
                       ? t("device_mgmt.action_detail")
                       : t("device_mgmt.action_name")
                   }}
+                </n-button>
+                <n-button text size="small" @click="openRuleChain(device)">
+                  <template #icon>
+                    <n-icon>
+                      <AppIcon role="flow" :size="14" />
+                    </n-icon>
+                  </template>
+                  {{ t("device_mgmt.action_rule_chain") }}
                 </n-button>
                 <n-dropdown
                   trigger="click"

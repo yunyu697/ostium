@@ -48,6 +48,7 @@ export default {
     default_no_target: "The default scope has no available egress",
     not_found: "Flow not found",
     edit_flow: "Edit Flow",
+    rule_chain: "Rule chain trace",
     stat_rules: "Rules",
     stat_rules_foot: "Entry + DNS + destination IP + fallback",
     stat_hits: "Effective hits",

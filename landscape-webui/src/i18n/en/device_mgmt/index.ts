@@ -36,6 +36,7 @@ export default {
   ago_hours: "{n}h",
   ago_days: "{n}d",
   action_detail: "Details",
+  action_rule_chain: "Rule chain",
   action_name: "Name",
   action_guard: "Control",
   guard_paused: "Paused until {time}",

@@ -50,6 +50,7 @@ export const navigation: NavigationItem[] = [
     iconRole: "exit",
     children: [
       { name: "routes.flow", iconRole: "split" },
+      { name: "routes.rule-chain", iconRole: "flow" },
       { name: "routes.egress-scopes", iconRole: "exit" },
       // 与原型 NAV 对齐的占位入口全部落地，灰色禁用态清零
       { name: "routes.wiring", iconRole: "plug" },

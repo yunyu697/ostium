@@ -18,6 +18,7 @@ export default {
   "nat-v4": "NAT 与映射",
   "nat-v6": "NAT 与映射（IPv6）",
   flow: "分流策略",
+  "rule-chain": "规则链解释",
   "flow-detail": "Flow 详情",
   docker: "Docker 管理",
   apps: "应用管理",

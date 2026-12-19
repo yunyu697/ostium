@@ -35,6 +35,7 @@ export default {
   ago_hours: "{n} 小时",
   ago_days: "{n} 天",
   action_detail: "详情",
+  action_rule_chain: "规则链",
   action_name: "命名",
   action_guard: "管控",
   guard_paused: "暂停至 {time}",

@@ -48,6 +48,7 @@ export default {
     default_no_target: "默认作用域当前无可用出口",
     not_found: "找不到该 Flow",
     edit_flow: "编辑 Flow",
+    rule_chain: "规则链解读",
     stat_rules: "规则总数",
     stat_rules_foot: "入口 + DNS + 目标 IP + 兜底",
     stat_hits: "累计生效命中",

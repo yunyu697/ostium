@@ -17,6 +17,7 @@ export default {
   "nat-v4": "NAT & Mapping",
   "nat-v6": "NAT & Mapping (IPv6)",
   flow: "Traffic Policies",
+  "rule-chain": "Rule Chain Trace",
   "flow-detail": "Flow detail",
   docker: "Docker Management",
   apps: "Apps Management",

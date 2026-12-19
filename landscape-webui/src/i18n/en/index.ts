@@ -25,6 +25,7 @@ import dockerErr from "./docker/error";
 import firewallUi from "./firewall/index";
 import firewallErr from "./firewall/error";
 import flowUi from "./flow/index";
+import ruleChainUi from "./rule_chain";
 import flowErr from "./flow/error";
 import gatewayUi from "./gateway/index";
 import gatewayErr from "./gateway/error";
@@ -89,6 +90,7 @@ export default {
   platform: platformUi,
   firewall: firewallUi,
   flow: flowUi,
+  rule_chain: ruleChainUi,
   gateway: gatewayUi,
   geo: geoUi,
   interface: interfaceUi,
