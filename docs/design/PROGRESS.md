@@ -311,7 +311,40 @@
 | 2026-12-09 | CI 根因定案 + 本地对等门禁：`gh workflow run … --repo yunyu697/landscape` 的 `422 Actions has been disabled for this repository` 把「平台排队/状态页异常」推翻为「fork 按用量规模被整仓禁用」，`actions/permissions.enabled=true` 只是策略端点（台账 DP-114）。新增 `scripts/ci_local.sh`：把 `check.yml` 六个 job 的可跑部分收成一条命令，补上此前只在 CI 跑的 feature-matrix clippy、SQLite-only 依赖校验、`config_cli_test.sh` e2e、pinned clang-format C 格式；仓库路径含空格（`/mnt/c/Users/Tyler Zhang/…`）时自动 tar 到 `~/landscape-build` 再跑，否则 libbpf-sys 的 make 崩在 `needed by '/mnt/c/Users/Tyler'`（台账 DT-568）。实测 deps 3s / check 97s / clippy 146s / clippy-matrix 355s / fmt 3s / apps **74** / webserver **93 +1 ignored** / e2e 134s / cformat 2s（150 文件，19.1.7）全绿，frontend 缺 pnpm 记 SKIP；`check.yml` 补 `workflow_dispatch` 手动入口，临时探针 workflow 已删 | `main@3ca3b607`；台账 DP-114 / DT-568 |
 
 
-## 3. 剩余项（按优先级）
+## 3. 待办与状态
+
+> 唯一排期入口。状态只用 `未开始 / 进行中 / 待验收 / 已完成 / 阻塞 / 不做`；每个大轮收口时改本行，并补版本、tag 与验收边界。
+
+### 3.1 大轮排期（26.5 之后）
+
+> 每轮验收口径见 [capability-roadmap-2026-12-18.md](capability-roadmap-2026-12-18.md)；本表只给状态与下一动作。
+
+| 大轮 | 版本 | 内容 | 状态 | 下一动作 |
+|---|---|---|---|---|
+| D 全链路规则解释 | `26.5.1`–`26.6.0` | 设备/IP/域名/端口/方向 → Flow → 出口 → 防火墙 → NAT → DNS/代理；一条链展示命中规则、最终结论与未命中原因 | 未开始 | 下一轮从 D1 `26.5.1` 解析器开工；先构造 6 条已知路径 |
+| E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | 未开始 | 等 D 收口后开工 |
+| F 访客 / IoT 网络向导 | `26.7.1`–`26.8.0` | 向导生成 VLAN + DHCP + 防火墙隔离；Wi-Fi 访客 AP；可命名、删除、回滚 | 未开始 | 等 E 收口；Wi-Fi 片按 220 是否有无线网卡标阻塞 |
+| G WAN 质量策略 | `26.8.1`–`26.9.0` | 延迟/丢包/抖动主动探测与历史；failover 阈值、回切迟滞、会话粘性 | 未开始 | 接入现有 failover 事件；断 WAN 实测 |
+| H UPS / 磁盘健康 | `26.9.1`–`26.10.0` | NUT 状态与事件、SMART 读取与阈值；概览与告警接入 | 未开始 | 220 无 UPS 时标未安装，不伪造在线 |
+| I UPnP IGD / NAT-PMP / 一键 DMZ | `26.10.1`–`26.11.0` | 服务端默认关闭、映射表、租约、日志、白名单；DMZ 与端口转发分开 | 未开始 | 默认不暴露公网；本地客户端申请/释放映射验收 |
+| J 可观测性导出 | `26.11.1`–`26.12.0` | SNMP v2/v3 只读、远程 syslog、NetFlow/sFlow 导出 | 未开始 | 默认关闭；开启后只导出，不影响数据面 |
+| K LLDP / 拓扑自动发现 | `26.12.1`–`26.13.0` | LLDP/SNMP 邻居采集、交换机/AP 端口映射；拓扑叠加与冲突解释 | 未开始 | 无邻居标空态，不覆盖手工接线 |
+| L mDNS 反射 | `26.13.1`–`26.14.0` | 跨 VLAN mDNS 反射、白名单、TTL/缓存、状态与日志 | 未开始 | 默认关闭；不抢 5353 |
+| M 专业项 | `26.14.1`–`26.14.2` | LACP / bonding（至少 2 口，失败回滚）；双机 HA（keepalived/CARP）方案与最小闭环 | 未开始 | 按硬件与场景排，不阻塞主线 |
+
+### 3.2 阻塞与挂账
+
+| # | 项 | 状态 | 说明 / 下一动作 |
+|---|---|---|---|
+| 1 | PPPoE 兼容策略与真实 AC 验收（`#182`） | 待启动 | Wave 0–3 已收口，前置满足。方案已定：native 默认、`pppd` 兼容兜底、Accel-PPP 只测试/对拍。需真实 AC 或临时测试 AC 做 PAP/CHAP-MD5、AC 名称过滤、PADT、断线重拨 |
+| 2 | Wave 3 IPTV：`udpxy` + `igmpproxy` | 阻塞 | 220 无 `igmpproxy`/`udpxy`、`mc_forwarding=0`、无真实 IPTV 组播组；拿到真实组播源后再安装与端到端验收 |
+| 3 | 设备 `traffic_24h` 恒为 `null` | 待修 | C1 已知缺口；24h 聚合不可用，需在 D1 链路解释前修，否则链路解释拿不到真实 24h 输入 |
+| 4 | eBPF pinned map 未被 skeleton 复用 | 挂账 | C3 靠“所有同名活动实例镜像”保证生效；根因未定位。后续新增 pinned map 不得直接复用该模式，需先查 skeleton/pin 生命周期 |
+| 5 | 默认 Flow 指向不可达 `mihomo-tun` | 待判定 | 220 既有环境问题，不是 C3 引入；需判定产品默认值是否应回退到 WAN，避免新设备默认无外网 |
+| 6 | 页面 20「应用管理」信息密度不足 | 进行中 | 原型对齐后仍被判“空”；待统一补能力摘要、资源占用与接线概览，不在单页继续堆 |
+| 7 | 设备阻断仅按源 MAC | 已知边界 | 换 MAC 或 IPv6 隐私地址不追；是否补 IP 兜底待 D 轮规则链一起评估 |
+
+### 3.3 历史剩余项（2026-12-10 归档，保留原文）
 
 | # | 项 | 性质 | 下一步动作 |
 |---|---|---|---|
@@ -322,9 +355,10 @@
 | 5 | GitHub Actions 被平台整仓禁用（fork 用量策略） | **已恢复（2026-12-09 15:03）** | 根因定案（2026-12-09 13:20）：`gh workflow run check.yml --ref main --repo yunyu697/landscape` 回 `HTTP 422: Actions has been disabled for this repository`；Actions 页原话「Workflows are not currently being run on this fork due to the scale of GitHub Actions usage. A repository maintainer can choose to re-enable these.」。`actions/permissions.enabled=true` 只是策略端点、不代表能跑；`PUT … -F enabled=true` 回 204 但 dispatch 仍 422；探针 workflow（push + dispatch 双触发）也没生成 run，已删。恢复只有一条路：仓库 Actions 页由维护者点启用。2026-12-09 15:03 用户已点启用，`gh workflow run check.yml --ref main --repo yunyu697/landscape` 立刻生成 run `48248731874`（`0f182ae9`），六个 job 全绿：rust-check 329s / rust-unit-tests 332s / config-cli-e2e 267s / frontend-format-check 31s / c-format-check 16s / rust-format-check 14s。ghost run `48194213484`（`c95a5d1e`）在启用后仍 `queued`/`jobs=0`、且 `cancel` 回 409，作废处理 |
 | 6 | PPPoE 兼容策略与真实 AC 验收 | **待办（所有 Wave 收口后启动，不阻塞当前路线）** | 当前结论：不换 native 实现，保留 native 默认 + pppd 显式兼容兜底；Accel-PPP 只作测试 AC，不引入产品运行时依赖。2026-12-18 复核：220 仍无真实 PPPoE AC，`apt-cache search accel-ppp` 无包、`pppd` / `pppoe-server` 未安装，因此真实 AC 验收仍不能开工，也不做假结论。待办动作：① 用真实 PPPoE AC（或临时安装 Accel-PPP 测试 AC）做 PAP/CHAP-MD5、AC 名称过滤、PADT、断线重拨互操作验收；② 评估 MS-CHAPv2 与运营商 DNS 两个缺口是否需要补；③ 补测后回写本节与 §2。事实边界：native 已有脚本化 AC 与 Rust E2E，但 220 当前无真实 PPPoE 链路，不能把现有结果当作现网结论 |
 
-## 4. 220 运行态（最近核对 2026-12-18 16:21）
+## 4. 220 运行态（最近核对 2026-12-19 15:20）
 
-- 现役 `26.3.1`（`f7478ef4`，68,056,288 B，`sha256=4b078fbcdd1c69497e9dcd9a50e579e81cb584472f486cee76f6e9935f670e46`，`/api/version git=f7478ef48 version=26.3.1 started_at=1797582047`）；前端 `web_index_sha256=9310594e9d6fbe65…`；回滚点 `/root/.ostium/bak-deploy-f7478ef48-20261218-161654`（旧版 sha `6e2ead6d5`）。告警 `alerts/` 已恢复空 store（`version=1`），B1 测试事件归档在 `alerts-b1-evidence-20261218-162044`，首轮旧数据在 `alerts-bak-20261218-161810`；配置版本快照 7 份，current 为 `1797573572517-0000`。
+- 现役 `26.5.0`（`git=528d9055d`，68,415,792 B，`sha256=a0b2d1521ee2c4f9cc55f0bf74946b64d9826c34cdf5d6c1413e06c9d26f5bf7`，`/api/version version=26.5.0 git=528d9055d started_at=1797661166`，前端 `web_index_sha256=cb9d3994…`）；回滚点 `/root/.ostium/bak-deploy-528d9055d-20261219-141919`（上一版 `a0b2d15`）。部署日志尾 `RELEASE-OK`，静态资产引用缺失 0 / 孤儿 0。设备管控 `controls=[]`；nft `ostium_device_guard` 三集合空；`landscape/default/device_guard_blocked_mac` 0 元素；旧根 pin 7775 已 `unlink`；Flow 列表为空。
+- 历史 2026-12-18 16:21：现役 `26.3.1`（`f7478ef4`，68,056,288 B，`sha256=4b078fbcdd1c69497e9dcd9a50e579e81cb584472f486cee76f6e9935f670e46`，`/api/version git=f7478ef48 version=26.3.1 started_at=1797582047`）；前端 `web_index_sha256=9310594e9d6fbe65…`；回滚点 `/root/.ostium/bak-deploy-f7478ef48-20261218-161654`（旧版 sha `6e2ead6d5`）。告警 `alerts/` 已恢复空 store（`version=1`），B1 测试事件归档在 `alerts-b1-evidence-20261218-162044`，首轮旧数据在 `alerts-bak-20261218-161810`；配置版本快照 7 份，current 为 `1797573572517-0000`。
 - 告警 B1 实测：同键连发合并为 1 条 `count=2`、级别升 critical；非法 `fatal` 400；渠道关闭新事件 `skipped`；mock 测试 `sent/attempts=1`、HMAC 重算一致、500 时 `failed/attempts=3`；磁盘 82%（阈值 50%）生成 critical；failover 自检行触发 warning；已读与 600 秒静音生效；`alerts` 700 / json 600。
 - 历史 2026-12-18 14:10 变更保护 A3：`26.3.0`（`c065a59c`，67,696,224 B，`sha256=25f185f0…`）；`a3-220-accept` 快照 diff 仅 `remove: debug = false`；安全应用 `session=1797573557861-0000`、`backup=1797573557875-0001`；重启后确认 `outcome=confirmed`，`ostium_init.toml` 首行 `26.3.0`、`debug=false`、sha 与快照一致、锁重建、服务 active；回滚点下载 sha `3f3ce5db…` 与元数据一致；普通重启后 `started_at` 1797573561→1797573599，快照与 current 未变，`GET /` 200。
 - 历史 2026-12-13 现役 `ac200fe1`（63,650,016 B，`sha256=e4189b2d23f2fc265f528ea46189184535ec07eb70f59c874495dc2a7ca2111d`，`/api/version git=ac200fe1 version=0.29.3 started_at=1797122703`）；静态页 `index.html 7ad9f125…`，引用缺失 0 / 孤儿 0，本轮为纯前端热替换，`started_at` 未变；回滚点 `bak-deploy-ac200fe1-20261213-084417`。
