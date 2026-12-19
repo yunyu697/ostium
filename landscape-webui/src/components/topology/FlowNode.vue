@@ -4,6 +4,7 @@ import { Handle, Position } from "@vue-flow/core";
 import PPPDCreateConfigModal from "@/components/pppd/CreatePPPDConfigModal.vue";
 import WifiModeChange from "@/components/wifi/WifiModeChange.vue";
 import InterfaceServices from "./InterfaceServices.vue";
+import LinkDiagBadge from "./LinkDiagBadge.vue";
 import { Edit, Link, Locked, TrashCan } from "@vicons/carbon";
 import { useThemeVars } from "naive-ui";
 import { changeColor } from "seemly";
@@ -16,6 +17,8 @@ import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 import { formatPackets, formatRate } from "@/lib/util";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
 import { useWanLinkStore } from "@/stores/wan_link";
+import { useLinkDiagStore } from "@/stores/linkDiag";
+import { link_is_down, link_verdict } from "@/lib/network/link_diag";
 import { useIfaceNodeStore, NODE_WIDTH } from "@/stores/iface_node";
 
 const props = withDefaults(
@@ -38,6 +41,11 @@ const ifaceNodeStore = useIfaceNodeStore();
 const show_pppd_create_modal = ref(false);
 const show_pppd_edit_modal = ref(false);
 const wanLinkStore = useWanLinkStore();
+const linkDiagStore = useLinkDiagStore();
+
+const link_diag = computed(() => linkDiagStore.get_by_name(props.node.name));
+const link_info = computed(() => link_verdict(link_diag.value));
+const physical_carrier_down = computed(() => link_is_down(link_diag.value));
 
 const link_health = computed(() => {
   const link = wanLinkStore.RESOLVE_NODE_LINK(props.node.name).value;
@@ -70,6 +78,9 @@ const is_app_wired = computed(() => app_wiring.value !== undefined);
 
 /** 原型节点状态徽标只用三色：已连接 mint / 未启用 amber / 断开 err（`.st` 172–179）。 */
 const status_tone = computed(() => {
+  if (physical_carrier_down.value) {
+    return "err";
+  }
   if (app_wiring.value !== undefined) {
     return app_wiring.value.state === "active"
       ? "ok"
@@ -90,6 +101,9 @@ const status_tone = computed(() => {
 });
 
 const status_text = computed(() => {
+  if (physical_carrier_down.value) {
+    return t("topology.link_diag.node_down");
+  }
   if (app_wiring.value !== undefined) {
     const key = `topology.panel.app_wiring_state_${app_wiring.value.state}`;
     return te(key) ? t(key) : t("topology.panel.app_wiring_unknown");
@@ -200,6 +214,7 @@ const node_style = computed(() => ({
           'is-wan': node.zone_type === IfaceZoneType.wan,
           'is-app-locked': is_app_wired,
         }"
+        :data-link-tone="link_info.tone"
       >
         <div class="topology-node__r1">
           <span class="topology-node__nm" :title="node.name">{{
@@ -224,6 +239,7 @@ const node_style = computed(() => ({
 
         <div class="topology-node__tags">
           <span class="topology-node__tg">{{ zone_text }}</span>
+          <LinkDiagBadge :link="link_diag" hide-down />
           <span v-for="tag in role_tags" :key="tag" class="topology-node__tg">{{
             tag
           }}</span>
@@ -500,6 +516,15 @@ const node_style = computed(() => ({
 .topology-node__tg[data-tone="warn"] {
   border-color: color-mix(in srgb, var(--hig-warn) 40%, transparent);
   color: var(--hig-warn);
+}
+
+/* 物理载波异常在节点边界也保留一处提示，标签之外不改动节点主色。 */
+.topology-node__card[data-link-tone="err"] {
+  border-color: color-mix(in srgb, var(--hig-err) 48%, var(--hig-border));
+}
+
+.topology-node__card[data-link-tone="warn"] {
+  border-color: color-mix(in srgb, var(--hig-warn) 42%, var(--hig-border));
 }
 
 .topology-node__rate {

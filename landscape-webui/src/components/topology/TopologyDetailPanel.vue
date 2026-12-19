@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Close, Locked } from "@vicons/carbon";
 import InterfaceServices from "./InterfaceServices.vue";
+import PhysicalLinkSection from "./PhysicalLinkSection.vue";
 import BridgeCreateModal from "@/components/iface/BridgeCreateModal.vue";
 import PPPDCreateConfigModal from "@/components/pppd/CreatePPPDConfigModal.vue";
 import IfaceChangeZone from "@/components/iface/IfaceChangeZone.vue";
@@ -1335,6 +1336,7 @@ async function handleDeleteBridge() {
               list
               @refresh="refreshGraph"
             />
+            <PhysicalLinkSection :iface-name="node.name" />
             <section v-if="node_link !== undefined" class="ifsec">
               <h4 class="ifsec-t">
                 {{ t("topology.panel.runtime_status") }}

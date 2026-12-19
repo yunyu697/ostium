@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import PageFresh from "@/components/layout/PageFresh.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import LinkDiagBadge from "@/components/topology/LinkDiagBadge.vue";
 import MobileInterfaceList from "@/components/topology/MobileInterfaceList.vue";
 import NetFlow from "@/components/topology/NetFlow.vue";
 import TopologyDetailPanel from "@/components/topology/TopologyDetailPanel.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
 import { useMobileLayout } from "@/composables/useMobileLayout";
 import { useIfaceNodeStore } from "@/stores/iface_node";
+import { useLinkDiagStore } from "@/stores/linkDiag";
+import { link_is_down, link_verdict } from "@/lib/network/link_diag";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 import type { IconRole } from "@/icons/lucide.gen";
@@ -27,6 +30,7 @@ const mobile = useMobileLayout();
 const mode = ref<"graph" | "list">("graph");
 const selectedIndex = ref<number | null>(null);
 const ifaceNodeStore = useIfaceNodeStore();
+const linkDiagStore = useLinkDiagStore();
 const flowRef = ref<{ fit_view: () => void } | null>(null);
 
 function fit_view() {
@@ -38,6 +42,15 @@ function toggle_down() {
 }
 
 const devs = computed(() => ifaceNodeStore.visible_net_devs);
+
+const link_anomalies = computed(() =>
+  devs.value.filter((dev) => {
+    const link = linkDiagStore.get_by_name(dev.name);
+    if (link?.physical !== true) return false;
+    const verdict = link_verdict(link);
+    return verdict.tone === "err" || verdict.tone === "warn";
+  }),
+);
 
 /** 页头四卡：数量全部由画布同一份节点派生，不另起一套口径。 */
 const stats = computed<TopoStat[]>(() => {
@@ -58,6 +71,17 @@ const stats = computed<TopoStat[]>(() => {
   }, 0);
   const ethernet = list.filter((d) => d.dev_type === "ethernet").length;
   const tun = list.filter((d) => d.dev_type !== "ethernet").length;
+  const connected_note = list
+    .filter((d) => d.dev_status.t === "up")
+    .map((d) => d.name)
+    .slice(0, 3)
+    .join(" · ");
+  const anomaly_note =
+    link_anomalies.value.length > 0
+      ? t("topology.link_diag.anomaly_note", {
+          count: link_anomalies.value.length,
+        })
+      : "";
   return [
     {
       key: "ifaces",
@@ -71,13 +95,9 @@ const stats = computed<TopoStat[]>(() => {
       key: "connected",
       label: t("topology.stat_connected"),
       value: connected,
-      note: list
-        .filter((d) => d.dev_status.t === "up")
-        .map((d) => d.name)
-        .slice(0, 3)
-        .join(" · "),
+      note: [connected_note, anomaly_note].filter(Boolean).join(" · "),
       icon: "devices",
-      tone: "prim",
+      tone: link_anomalies.value.length > 0 ? "warn" : "prim",
     },
     {
       key: "services",
@@ -126,6 +146,9 @@ function typeLabel(dev: (typeof devs.value)[number]): string {
 
 /** 应用 TUN 的启停由应用进程决定，详情卡头不能沿用内核网卡的 `unknown`。 */
 function linkStateLabel(dev: (typeof devs.value)[number]): string {
+  if (link_is_down(linkDiagStore.get_by_name(dev.name))) {
+    return t("topology.link_diag.node_down");
+  }
   const wiring = ifaceNodeStore.app_wiring_by_iface.get(dev.name);
   if (wiring !== undefined) {
     const key = `topology.panel.app_wiring_state_${wiring.state}`;
@@ -179,7 +202,17 @@ watch(
 
 onMounted(() => {
   ifaceNodeStore.UPDATE_INFO();
+  linkDiagStore.START();
 });
+
+onUnmounted(() => {
+  linkDiagStore.STOP();
+});
+
+function refresh_all() {
+  ifaceNodeStore.UPDATE_INFO();
+  linkDiagStore.UPDATE_INFO();
+}
 </script>
 
 <template>
@@ -189,7 +222,7 @@ onMounted(() => {
         <h2 class="pg-title">{{ t("routes.topology") }}</h2>
         <div class="pg-lede">{{ t("topology.page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh @refresh="refresh_all" />
       <span class="pg-sp" />
     </div>
 
@@ -305,6 +338,7 @@ onMounted(() => {
               <th>{{ t("topology.list_type") }}</th>
               <th>{{ t("topology.list_attach") }}</th>
               <th>{{ t("topology.list_link") }}</th>
+              <th>{{ t("topology.list_link_diag") }}</th>
               <th>{{ t("topology.list_services") }}</th>
               <th>{{ t("topology.list_ops") }}</th>
             </tr>
@@ -330,6 +364,13 @@ onMounted(() => {
                   <i class="dot" />
                   {{ linkStateLabel(d) }}
                 </span>
+              </td>
+              <td>
+                <LinkDiagBadge
+                  v-if="linkDiagStore.get_by_name(d.name)?.physical"
+                  :link="linkDiagStore.get_by_name(d.name)"
+                />
+                <span v-else class="dim">—</span>
               </td>
               <td class="dim">{{ serviceEntry(d) }}</td>
               <td class="ops">
@@ -686,9 +727,12 @@ onMounted(() => {
   width: 108px;
 }
 .pg-iftbl th:nth-child(6) {
-  width: 172px;
+  width: 124px;
 }
 .pg-iftbl th:nth-child(7) {
+  width: 172px;
+}
+.pg-iftbl th:nth-child(8) {
   width: 92px;
 }
 

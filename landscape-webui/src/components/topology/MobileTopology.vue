@@ -4,12 +4,16 @@ import { useI18n } from "vue-i18n";
 import { useThemeVars } from "naive-ui";
 import { ChevronRight } from "@vicons/carbon";
 import { get_visible_devices, useIfaceNodeStore } from "@/stores/iface_node";
+import { useLinkDiagStore } from "@/stores/linkDiag";
 import type { NetDev } from "@/lib/network/dev";
+import { link_is_down } from "@/lib/network/link_diag";
+import LinkDiagBadge from "./LinkDiagBadge.vue";
 import TopologyDetailDrawer from "./TopologyDetailDrawer.vue";
 
 const { t, te } = useI18n();
 const theme = useThemeVars();
 const store = useIfaceNodeStore();
+const linkDiagStore = useLinkDiagStore();
 const selectedIndex = ref<number>();
 
 const devices = computed(() => get_visible_devices(store.net_devs, false));
@@ -48,8 +52,19 @@ function devKindLabel(dev: NetDev) {
 }
 
 function stateLabel(dev: NetDev) {
+  if (link_is_down(linkDiagStore.get_by_name(dev.name))) {
+    return t("topology.link_diag.node_down");
+  }
   const key = `topology.link_state.${dev.dev_status.t}`;
   return te(key) ? t(key) : dev.dev_status.t;
+}
+
+function carrierDown(dev: NetDev) {
+  return link_is_down(linkDiagStore.get_by_name(dev.name));
+}
+
+function linkOf(dev: NetDev) {
+  return linkDiagStore.get_by_name(dev.name);
 }
 </script>
 
@@ -63,7 +78,10 @@ function stateLabel(dev: NetDev) {
       <button class="mt-card" @click="selectedIndex = dev.index">
         <div class="mt-head">
           <span class="mt-name">{{ dev.name }}</span>
-          <span class="mt-state" :class="{ down: dev.dev_status.t !== 'up' }">
+          <span
+            class="mt-state"
+            :class="{ down: dev.dev_status.t !== 'up' || carrierDown(dev) }"
+          >
             {{ stateLabel(dev) }}
           </span>
           <span class="mt-chev"><ChevronRight /></span>
@@ -71,6 +89,7 @@ function stateLabel(dev: NetDev) {
         <div class="mt-meta">
           <span class="mt-zone">{{ zoneLabel(dev) }}</span>
           <span>{{ devKindLabel(dev) }}</span>
+          <LinkDiagBadge :link="linkOf(dev)" size="md" hide-down />
           <span v-if="dev.controller_id !== undefined" class="mt-rel">
             ↔ {{ parentName(dev.controller_id) || "br-lan" }}
           </span>
