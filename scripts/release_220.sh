@@ -33,6 +33,7 @@ HEAD_SHA="$(git -C "${ROOT}" rev-parse --short=9 HEAD 2>/dev/null || echo unknow
 SKIP_CI=0
 SKIP_BUILD=0
 BIN=""
+WEB=""
 PASSTHRU=()
 
 while [[ $# -gt 0 ]]; do
@@ -93,6 +94,15 @@ elif [[ ${SKIP_BUILD} -eq 1 ]]; then
     echo "[2/3] --skip-build 但没给 --bin，拒绝继续" >&2; exit 2
 else
     [[ -d "${TREE}" ]] || { echo "[release] 构建副本不存在：${TREE}（先跑一次 scripts/ci_local.sh）" >&2; exit 1; }
+    echo "[2/3] 构建前端（副本内，输出 output/static）"
+    log_step "web start"
+    ( cd "${TREE}" \
+      && export SCRIPT_DIR="${TREE}" TARGET=x86_64 TARGET_ARCH=x86_64-unknown-linux-gnu \
+         BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
+      && bash scripts/build_webpage.sh ) || { echo "[release] 前端构建失败" >&2; log_step "web FAIL"; exit 1; }
+    WEB="${TREE}/output/static"
+    [[ -f "${WEB}/index.html" ]] || { echo "[release] 前端产物缺失：${WEB}/index.html" >&2; log_step "web_missing"; exit 1; }
+    log_step "web ok index=$(sha256sum "${WEB}/index.html" | awk '{print $1}')"
     echo "[2/3] cargo build --profile release（副本内，源码已同步到 ${HEAD_SHA}）"
     log_step "build start profile=release sha=${HEAD_SHA}"
     ( cd "${TREE}" \
@@ -115,6 +125,7 @@ echo "[3/3] 委托 scripts/deploy_220.sh（门禁章 → 上传 → 备份 → �
 # --skip-build 用的是别人给的二进制，它的来历未必是 HEAD，显式断言会把部署直接拦停
 # （2026-12-09 实测：--skip-build 部署 e1dff48fe 的产物，显式 --git=HEAD 必然回滚）。
 DEPLOY_ARGS=(--bin "${BIN}")
+[[ -n "${WEB}" ]] && DEPLOY_ARGS+=(--web "${WEB}")
 [[ ${SKIP_BUILD} -eq 0 ]] && DEPLOY_ARGS+=(--git "${HEAD_SHA}")
 # 门禁章是 release_220 这一层跳过的；deploy_220 自己还会再查一次章。
 # 不把 --skip-ci 透传下去，--skip-ci 构建出来的产物会被 deploy 的章检查直接拦停。
