@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.5.2 — 2026-12-19
+
+### 规则链解释 D2：规则链页面与双入口（26.5.2）
+
+- 新增 `/flow/rule-chain` 页面（路由名 `routes.rule-chain`，侧栏「分流与出口」组、分流策略之后，图标 `flow`）：页头「清空 / 开始解读」，上方「查询条件」卡，下方「解读结果」卡；结果区展示最终结论、出口/阻断点、未证明项、六段阶段时间线、hints 与只读说明。
+- 查询条件覆盖方向、已登记设备快捷填充、源 MAC/IPv4/IPv6、目的域名/IPv4/IPv6/端口/协议；入向多一个 WAN link。`build_rule_trace_request` 作为纯函数校验至少一个来源、至少一个目的，校验 MAC、IPv4、IPv6、端口 0–65535；空查询不猜默认路径。
+- 设备页 `DeviceManagement.vue` 的 `.dm-ops` 新增文本按钮「规则链」，跳转传 `src_mac` + `src_ipv4`；`LanDeviceView` 没有 IPv6 字段，因此不传源 IPv6。Flow 详情 `FlowDetail.vue` 的 `.pg-actions` 新增「规则链解读」，传 `flow_id`。
+- 从 Flow 详情进入时页面顶部显示「预期 Flow · Flow N」（`Flow 0` 为隐式默认 Flow）；结果返回后用本地逻辑只比对 Flow 阶段的 `rule_name`，给「命中 / 不一致 / 无法确认」三态；`flow_id=0` 按「Missing + 默认」语义处理，不把空查询误当默认 Flow。
+- 新增 `src/api/route/rule_trace.ts`（手写 D1 响应类型与 `trace_rule_chain()`，`POST /api/v1/services/routing/trace/rule_chain`）、`src/lib/flow/rule_chain.ts`（校验、请求构造、预期 Flow 比对）、`rule_chain.test.ts`（7 条单测：源/目的必填、MAC 归一、非法 IP/端口、入向 WAN link、预期 Flow 命中/不一致/默认 Flow）。
+- 页面用 `NForm` 左右标签、标签列 160px，>900 两列、≤900 单列、≤640 标签上置；全局 `.m3-detail-card { height: 100% }` 会让叠放卡片各撑一屏，`.rc-card` 覆盖为 `height: auto` 后 1440 查询卡 470、空结果卡约 302，空态正好一屏。
+- 修掉两个实机/预检缺陷：`query.flow_id` 空字符串被 `Number("") === 0` 误判成「预期 Flow 0」，改为先判原始字符串；设备页入口在 390 下被侧栏 inert 的「规则链解释」抢命中，自动化定位收进 `.dm-row .dm-ops` 并限定 exact 名称，预填 `bc:24:11:de:6f:30` / `192.168.5.35` 回读通过。
+- 220 实机终版 `26.5.2 / git=61096cac1`（68,566,544 B，`sha256=101a4ded…`，`web_index_sha256=a7fa21b1…`，回滚点 `bak-deploy-61096cac1-20261219-212103`）：出向 `192.168.5.35` + `d1-trace.example:53` 得「代理 / mihomo-tun（应用 TUN）」；入向 `198.51.100.10 → 10.0.0.220:22 tcp` 命中 `mgmt-wan-22`，最终「本机 / 内网 / 192.168.5.1」，NAT `matched`。三档 1440/760/390 截图含查询卡、结果顶部/底部与入向，`docScroll==innerWidth`，`.rc-*` 全部 `scrollWidth==clientWidth`。
+- 发布链路修复（同轮，均已随 `v26.5.2` 发布）：`release_220.sh` 门禁通过后未同步 `~/landscape-build`，首轮构建出 `26.5.1 / git=69f2a91db` 的错标，补 `sync_tree()` 与版本断言；发布脚本从来只传二进制、不上传前端，补 `build_webpage.sh` 与 `deploy_220.sh --web`；首次补前端又因缺 `DOCKER_ARCH`、未加载 `pnpm_cmd.sh` 失败，已修正。`AGENTS.md` 增加发布必须同时核对 `version`、`git`、`web_index_sha256` 的规则。
+- `v26.5.2` annotated tag 指向代码提交 `61096cac1` 并已推送；`PROGRESS.md` / `PROGRESS.html` §3.1、§4 同步。
+
 ## 26.5.1 — 2026-12-19
 
 ### 规则链解释 D1：只读解析 Flow→出口→防火墙→NAT→DNS/代理（26.5.1）
