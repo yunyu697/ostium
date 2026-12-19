@@ -98,7 +98,7 @@ else
     log_step "web start"
     ( cd "${TREE}" \
       && export SCRIPT_DIR="${TREE}" TARGET=x86_64 TARGET_ARCH=x86_64-unknown-linux-gnu \
-         BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
+         DOCKER_ARCH=amd64 BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
       && bash scripts/build_webpage.sh ) || { echo "[release] 前端构建失败" >&2; log_step "web FAIL"; exit 1; }
     WEB="${TREE}/output/static"
     [[ -f "${WEB}/index.html" ]] || { echo "[release] 前端产物缺失：${WEB}/index.html" >&2; log_step "web_missing"; exit 1; }
@@ -107,7 +107,7 @@ else
     log_step "build start profile=release sha=${HEAD_SHA}"
     ( cd "${TREE}" \
       && export SCRIPT_DIR="${TREE}" TARGET=x86_64 TARGET_ARCH=x86_64-unknown-linux-gnu \
-         BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
+         DOCKER_ARCH=amd64 BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
       && bash scripts/build_server.sh ) || { echo "[release] 构建失败" >&2; log_step "build FAIL"; exit 1; }
     BIN="${TREE}/output/ostium-webserver-x86_64"
     log_step "build ok bin=${BIN}"
