@@ -248,6 +248,15 @@
 - 直连模式只登记入口、不接管登录；上游只监听 `127.0.0.1` 的应用必须用代理模式。健康只看端口可连，不得把 TCP 通当成应用可用。
 - 页面表格与表单按 `docs/design/ui-control-baseline.md`：表头 36 / 单行 40、首末列贴正文、宽屏标签 160 右对齐、≤640 标签上移。
 
+### 设备管控（设备管理页）
+
+- 管控只阻断 `forward`，不改 `input`：被暂停、隔离或时间表窗口外的设备仍必须能打开 Ostium 管理页；不得用全局断网或改管理端口实现。
+- 三种模式固定为 `pause` / `isolate` / `schedule`。暂停必须带时长（30 分钟、1 小时、到明天本地零点），隔离无到期需手动恢复；恢复删除控制并清空对应 nft 集合。
+- 时间表语义是“允许上网窗口”，不是“暂停窗口”：只有落在 `days`（0=周一…6=周日）与 `[start_minute, end_minute)` 内才放行；`start > end` 表示跨午夜（如 20:00–06:00），`start == end`、空星期、星期越界、分钟越界一律 409。
+- 状态键优先 MAC，缺失才退化为 `entry:<uuid>`；`device_guard/state.json` 必须 `0700`/`0600` 原子替换，`blocked`/`schedule` 带默认值以兼容旧状态。
+- 时间表由 30 秒 tick 收敛，窗口边界最多延迟 30 秒；每次翻转写 `schedule_blocked` / `schedule_open`，保存与恢复写 `schedule` / `resume`。下发只取 `blocked=true` 的控制，禁止把放行设备继续留在集合里。
+- 设备标签固定：隔离 `error`、时间表放行 `success`（“定时放行 · HH:MM–HH:MM”）、时间表窗口外 `warning`（“定时暂停 · HH:MM–HH:MM 外”）、暂停 `warning`；同一语义只允许一种样式。
+
 ## 12. 变更记录
 
 | 时间 | 任务 | 变更 |
@@ -284,4 +293,4 @@
 | 2026-12-18 20:45 | 告警中心 B2 `26.3.2` | 告警页 `/alerts`、Webhook/阈值/维护窗口设置、已读/静音、`ack-all`；`MaintenanceWindow` 启用时起止必填、`end > start`、≤7 天、备注 ≤120；总开关关闭或窗口内投递直接 `skipped`，站内事件仍先落库；760 media 的 `.al-head` 隐藏被后置 `.al-row` 覆盖，改用 `.al-table .al-head` 提权；220 验证窗口内 `skipped`、渠道关闭仍落库、`ack-all` 2 条、静音，1440/760/390 无溢出；测试事件归档 `alerts-b2-evidence-20261218-204200.tar.gz`，线上 store 恢复空；tag `v26.3.2`。限制：证书无真实过期样本，webhook 只验本地 mock |
 | 2026-12-18 22:10 | 告警中心 B3 `26.4.0` | 无新功能代码，只做版本进位与真实事件验收：220 磁盘阈值 50% 真实读 82%、`POST /api/v1/cert/certs` 导入 2 天到期自签证书、`failover_cursor` 回拨到真实 `failover_event` 窗口（244 行，扫描上限 100 条），落库 8 条/`critical_unacked=6`；有事件态与空态 1440/760/390 无溢出；证据归档 `alerts-b3-evidence-20261218-215832`，测试证书删除、store 空、阈值恢复 90；构建期 E: NTFS 索引损坏致 `SIGBUS`，`chkdsk /spotfix /x` 重挂卷后重跑成功；tag `v26.4.0`。限制：failover 为真实历史回放，未在线切断出口 |
 | 2026-12-19 00:13 | 设备治理 C1 `26.4.1` | 连接历史新增 `src_ips` 精确过滤；新增 `GET /api/v1/services/lan_devices/traffic`，按设备当前 IPv4/IPv6 聚合 24h/7d 上下行、包数、连接次数，地址按 200 个一批查询后合并；无行返回 `null`、失败 `available=false`，不伪造 0。设备页桌面 6 列/行 56，≤760 卡片行与短标签，缺失 `—`；流量 5 分钟刷新、设备状态 30 秒刷新；修复 `portal.rs` 三处 OpenAPI 路径参数；220 终版 `git=027413ef3`、二进制 68,071,472 B、sha256 `0b1c335c…`，7d 数值与源地址指标逐字段一致，三档无横向溢出；tag `v26.4.1` |
-| 2026-12-19 02:30 | 设备治理 C2 `26.4.2` | 新增 `system/device_guard.rs` 与独立 nft 表 `inet ostium_device_guard`，`forward` 按 `ether saddr` 丢弃、IPv4/IPv6 兜底，不动 `input`；状态 `device_guard/state.json`（0700/0600/原子替换），暂停带 `until`、30 秒 tick 到期恢复，隔离无到期，审计环形 200 条；三条接口与 `device_guard.not_found/conflict/apply_failed`，恢复返回 `null`。设备页新增管控下拉、隔离二次确认、暂停标签与审计卡片。220 实测暂停/隔离/恢复、启动清理 `expired` 与 nft 归零，测试审计归档 `device-guard-evidence-20261219-022215` 与 `device-guard-expiry-evidence-final`，线上恢复空；三档无横向溢出；终版 `git=64e4cf804`、二进制 68,324,464 B、sha256 `af93f0fe…`、回滚点 `bak-deploy-64e4cf804-20261219-074525`；tag `v26.4.2`。限制：30 秒 tick 未单独造过期样本，未做暂停后真实流量阻断端到端；时间表/配额顺延 `26.4.3` |
+| 2026-12-19 09:50 | 设备治理 C2b1 `26.4.3` | 管控新增 `schedule` 允许窗口：`days` 0=周一…6=周日、起止分钟、支持跨午夜，空星期/起止相同/越界一律 409；控制新增 `blocked`/`schedule`（`serde(default)` 兼容旧状态），保存算 `blocked` 与下一边界 `until`，30 秒 tick 重算并写 `schedule_blocked`/`schedule_open`，只下发阻断项。设备页“管控”下拉加“按时间表”弹窗（7 个星期复选框、`HH:MM` 输入、跨午夜提示），标签区分“定时放行”success 与“定时暂停…外”warning；中英文 i18n 与 OpenAPI 类型同步。220 实测 08:00–22:00 放行、20:00–06:00 阻断、09:29–09:32 窗口 95 秒后转阻断并写审计、重设后恢复、清理后集合空；三档页面与弹窗无溢出。前端门禁补跑 `pnpm build`，修复 `a1e30a80` 的 SFC 样式残块；终版 `git=a1e30a809`、二进制 68,360,752 B、sha256 `2eac2dc0…`、回滚点 `bak-deploy-a1e30a809-20261219-093002`；tag `v26.4.3`。限制：窗口边界最多 30 秒延迟，未做窗口外新建连接端到端，配额顺延 `26.4.4` |

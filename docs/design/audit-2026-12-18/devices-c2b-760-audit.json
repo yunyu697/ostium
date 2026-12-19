@@ -1,0 +1,58 @@
+{
+  "viewport": 760,
+  "pageOverflow": false,
+  "row": {
+    "x": 37,
+    "y": 572,
+    "w": 686,
+    "h": 239
+  },
+  "tag": [
+    {
+      "text": "定时放行 · 08:00–22:00",
+      "cls": "n-tag",
+      "color": "rgb(74, 79, 87)"
+    },
+    {
+      "text": "ARP",
+      "cls": "n-tag",
+      "color": "rgb(74, 79, 87)"
+    }
+  ],
+  "auditRows": 10,
+  "auditActions": [
+    {
+      "text": "设置时间表",
+      "action": "schedule"
+    },
+    {
+      "text": "恢复",
+      "action": "resume"
+    },
+    {
+      "text": "设置时间表",
+      "action": "schedule"
+    },
+    {
+      "text": "设置时间表",
+      "action": "schedule"
+    },
+    {
+      "text": "恢复",
+      "action": "resume"
+    },
+    {
+      "text": "设置时间表",
+      "action": "schedule"
+    },
+    {
+      "text": "进入暂停窗口",
+      "action": "schedule_blocked"
+    },
+    {
+      "text": "设置时间表",
+      "action": "schedule"
+    }
+  ],
+  "text": "设备管理\n当前 LAN 上的设备、地址归属与在线时长。归属决定它走哪个作用域。\n新增绑定\n更新于 09:35:10\n刷新\n在线设备\n1\n共 1 台 · 0 台仅 IPv6\n已绑定作用域\n0\n全部走默认局域网\n未识别设备\n1\n等待命名\nDHCP 租约\n0\n暂无活跃租约\n设备清单\n流量来自连接历史 · 按当前地址汇总\n未知设备\n定时放行 · 08:00–22:00\nbr-lan · bc:24:11:de:6f:30\n192.168.5.35\nARP\n24h\n—\n7d\n↑ 990 B · ↓ 630 B\n默认局域网\n在线 · 4 分钟\n命名\n管控\n管理访问白名单\n未启用\n默认拒绝管理端口\n仅允许白名单来源访问面板 443 与 SSH 22；已建立的连接和本机回环不受影响。\n每行一个 CIDR，例如 192.168.1.0/24 或 2001:db8::/64\n保存白名单\n设备管控审计\n最近 20 条 · 到期恢复也会记录\n12/19, 09:34 AM\n未知设备\n设置时间表\nc2b screenshot open\n12/19, 09:33 AM\n未知设备\n恢复\nc2b screenshot cleanup\n12/19, 09:33 AM\n未知设备\n设置时间表\nc2b screenshot blocked\n12/19, 09:33 AM\n未知设备\n设置时间表\nc2b screenshot open\n12/19, 09:32 AM\n未知设备\n恢复\nc2b verify cleanup final\n12/19, 09:32 AM\n未知设备\n设置时间表\nc2b verify reopen\n12/19, 09:32 AM\n未知设备\n进入暂停窗口\n进入时间表暂停窗口\n12/19, 09:31 AM\n未知设备\n设置时间表\nc2b verify transition\n12/19, 09:31 AM\n未知设备\n设置时间表\nc2b verify cross-midnight\n12/19, 09:31 AM\n未知设备\n设置时间表\nc2b verify allow"
+}

@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.4.3 — 2026-12-19
+
+### 设备治理 C2b1：按周时间表放行（26.4.3）
+
+- 管控新增 `schedule` 模式：`DeviceGuardSchedule { days: 0=周一…6=周日, start_minute, end_minute }`，按本地时间定义“允许上网窗口”；窗口外自动阻断，进入/离开窗口都写审计。支持跨午夜（`start > end`，如 20:00–06:00），`start == end` 视为非法；至少选一天、星期 0–6、分钟 0–1439 全部校验，非法计划返回 409。
+- 控制对象新增 `blocked: Option<bool>` 与 `schedule: Option<DeviceGuardSchedule>`，字段带 `serde(default)`，旧 `state.json` 可直接读入。`apply_action` 增加 `schedule` 入参，保存时按当前窗口计算 `blocked`，并把下一次开始/结束边界写入 `until`。
+- 后台 30 秒 tick 对时间表控制不再清理，而是重算 `blocked` 与 `until`；状态翻转时写 `schedule_blocked` / `schedule_open` 审计。暂停仍按 `until` 到期清理；`apply_active` 只把 `blocked=true` 的控制下发 nft，时间表放行时自动从 `blocked_mac` / `blocked4` / `blocked6` 移除。
+- 新增 `validate_schedule`、`schedule_inside`（跨午夜按前一天归属）、`schedule_next_transition`（未来 9 天内最近边界）与 3 条单测（同日/跨午夜判定、非法计划、最近边界）。
+- API：`POST /api/v1/services/lan_devices/{entry_id}/guard` 的 body 增加可选 `schedule`；409 文案改为“暂停缺时长、时间表缺计划或计划非法”。审计动作新增 `schedule` / `schedule_blocked` / `schedule_open`。
+- 前端设备页“管控”下拉新增“按时间表”，弹窗含 7 个星期复选框、两个 `HH:MM` 输入、跨午夜提示与校验错误；保存走 `action:"schedule"`。设备名旁标签区分：隔离 `error`、时间表放行 `success`（“定时放行 · 08:00–22:00”）、时间表窗口外 `warning`（“定时暂停 · 08:00–22:00 外”）、暂停 `warning`。中英文 i18n 与 OpenAPI 类型同步。
+- 220 实测（`version=26.4.3`、`git=a1e30a809`）：① 08:00–22:00 全周，09:31 为放行、`until=22:00`、nft 集合无该 MAC；② 空 `days` 返回 409；③ 20:00–06:00 全周，09:31 为阻断、nft 集合含 MAC，下一次切换为当天 20:00；④ 09:29–09:32 窗口先放行，95 秒后 tick 转阻断并写 `schedule_blocked`；⑤ 重新给 09:22–09:42 后恢复放行、nft 移除；⑥ 恢复联网后控制为空、nft 集合为空。
+- 界面证据 `docs/design/audit-2026-12-18/devices-c2b-{1440,760,390}.png` 与 `devices-c2b-blocked-1440.png`、`devices-c2b-modal-{1440,390}.png`：放行/阻断标签、时间表弹窗均正常，三档 `pageOverflow=false`。
+- 门禁：后端 `check/clippy/test-webserver` 全绿；前端 `frontend/frontend-types/frontend-tests` 全绿，并新增 `pnpm build` 生产构建校验（修复提交 `a1e30a80` 补回被误删的 `.dm-isolate-confirm` 规则尾，改用 `--n-text-color-*`）。220 终版二进制 68,360,752 B、sha256 `2eac2dc010ad3cdbc8447892d257c9a34d6138494d09a7ab78726124b79c2316`，回滚点 `/root/.ostium/bak-deploy-a1e30a809-20261219-093002`，`web_index_sha256=7a463f91…`，静态资产引用缺失 0 / 孤儿 0。
+- 限制：时间表只在 30 秒 tick 收敛，窗口边界最多延迟 30 秒；未做“窗口外无法新建连接”的端到端流量验证，只验证 nft 集合与规则；配额（每日字节上限）不在本小轮，顺延为 `26.4.4`。
+
 ## 26.4.2 — 2026-12-19
 
 ### 设备治理 C2：暂停 / 隔离 / 审计（26.4.2）
