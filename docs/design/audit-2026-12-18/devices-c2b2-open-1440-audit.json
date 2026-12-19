@@ -1,0 +1,57 @@
+{
+  "viewport": 1440,
+  "pageOverflow": false,
+  "pageOverflowPx": 0,
+  "row": {
+    "x": 289,
+    "y": 373,
+    "w": 1110,
+    "h": 58
+  },
+  "tags": [
+    {
+      "text": "今日配额 0 B / 5.00 GB",
+      "cls": "n-tag",
+      "color": "rgb(74, 79, 87)"
+    },
+    {
+      "text": "ARP",
+      "cls": "n-tag",
+      "color": "rgb(74, 79, 87)"
+    }
+  ],
+  "auditActions": [
+    {
+      "text": "设置每日配额",
+      "action": "quota"
+    },
+    {
+      "text": "恢复",
+      "action": "resume"
+    },
+    {
+      "text": "设置每日配额",
+      "action": "quota"
+    },
+    {
+      "text": "设置每日配额",
+      "action": "quota"
+    },
+    {
+      "text": "恢复",
+      "action": "resume"
+    },
+    {
+      "text": "设置时间表",
+      "action": "schedule"
+    },
+    {
+      "text": "设置时间表",
+      "action": "schedule"
+    },
+    {
+      "text": "恢复",
+      "action": "resume"
+    }
+  ]
+}

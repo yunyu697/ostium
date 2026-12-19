@@ -251,11 +251,12 @@
 ### 设备管控（设备管理页）
 
 - 管控只阻断 `forward`，不改 `input`：被暂停、隔离或时间表窗口外的设备仍必须能打开 Ostium 管理页；不得用全局断网或改管理端口实现。
-- 三种模式固定为 `pause` / `isolate` / `schedule`。暂停必须带时长（30 分钟、1 小时、到明天本地零点），隔离无到期需手动恢复；恢复删除控制并清空对应 nft 集合。
+- 四种模式固定为 `pause` / `isolate` / `schedule` / `quota`，同一设备只能有一条控制，模式之间互斥。暂停必须带时长（30 分钟、1 小时、到明天本地零点），隔离无到期需手动恢复；恢复删除控制并清空对应 nft 集合。
 - 时间表语义是“允许上网窗口”，不是“暂停窗口”：只有落在 `days`（0=周一…6=周日）与 `[start_minute, end_minute)` 内才放行；`start > end` 表示跨午夜（如 20:00–06:00），`start == end`、空星期、星期越界、分钟越界一律 409。
+- 配额语义是“本地自然日字节上限”：`quota.limit_bytes` 必须大于 0；用量按设备当前 IPv4 与全部 IPv6 汇总当日连接历史的上下行字节（`ingress + egress`），`used >= limit` 立即阻断，`until` 固定为下一次本地零点，跨日自动放行。设备换地址后旧地址用量不追回；无可用地址或用量查询失败时不能按 0 放行：保存动作直接拒绝，30 秒 tick 只告警并保留上次状态。配额与时间表不能叠加，切换模式即替换控制。
 - 状态键优先 MAC，缺失才退化为 `entry:<uuid>`；`device_guard/state.json` 必须 `0700`/`0600` 原子替换，`blocked`/`schedule` 带默认值以兼容旧状态。
 - 时间表由 30 秒 tick 收敛，窗口边界最多延迟 30 秒；每次翻转写 `schedule_blocked` / `schedule_open`，保存与恢复写 `schedule` / `resume`。下发只取 `blocked=true` 的控制，禁止把放行设备继续留在集合里。
-- 设备标签固定：隔离 `error`、时间表放行 `success`（“定时放行 · HH:MM–HH:MM”）、时间表窗口外 `warning`（“定时暂停 · HH:MM–HH:MM 外”）、暂停 `warning`；同一语义只允许一种样式。
+- 设备标签固定：隔离 `error`、时间表放行 `success`（“定时放行 · HH:MM–HH:MM”）、时间表窗口外 `warning`（“定时暂停 · HH:MM–HH:MM 外”）、暂停 `warning`、配额未超限 `success`（“今日配额 已用 / 上限”）、配额用尽 `warning`（“今日配额用尽 已用 / 上限”）；同一语义只允许一种样式。
 
 ## 12. 变更记录
 
@@ -294,3 +295,4 @@
 | 2026-12-18 22:10 | 告警中心 B3 `26.4.0` | 无新功能代码，只做版本进位与真实事件验收：220 磁盘阈值 50% 真实读 82%、`POST /api/v1/cert/certs` 导入 2 天到期自签证书、`failover_cursor` 回拨到真实 `failover_event` 窗口（244 行，扫描上限 100 条），落库 8 条/`critical_unacked=6`；有事件态与空态 1440/760/390 无溢出；证据归档 `alerts-b3-evidence-20261218-215832`，测试证书删除、store 空、阈值恢复 90；构建期 E: NTFS 索引损坏致 `SIGBUS`，`chkdsk /spotfix /x` 重挂卷后重跑成功；tag `v26.4.0`。限制：failover 为真实历史回放，未在线切断出口 |
 | 2026-12-19 00:13 | 设备治理 C1 `26.4.1` | 连接历史新增 `src_ips` 精确过滤；新增 `GET /api/v1/services/lan_devices/traffic`，按设备当前 IPv4/IPv6 聚合 24h/7d 上下行、包数、连接次数，地址按 200 个一批查询后合并；无行返回 `null`、失败 `available=false`，不伪造 0。设备页桌面 6 列/行 56，≤760 卡片行与短标签，缺失 `—`；流量 5 分钟刷新、设备状态 30 秒刷新；修复 `portal.rs` 三处 OpenAPI 路径参数；220 终版 `git=027413ef3`、二进制 68,071,472 B、sha256 `0b1c335c…`，7d 数值与源地址指标逐字段一致，三档无横向溢出；tag `v26.4.1` |
 | 2026-12-19 09:50 | 设备治理 C2b1 `26.4.3` | 管控新增 `schedule` 允许窗口：`days` 0=周一…6=周日、起止分钟、支持跨午夜，空星期/起止相同/越界一律 409；控制新增 `blocked`/`schedule`（`serde(default)` 兼容旧状态），保存算 `blocked` 与下一边界 `until`，30 秒 tick 重算并写 `schedule_blocked`/`schedule_open`，只下发阻断项。设备页“管控”下拉加“按时间表”弹窗（7 个星期复选框、`HH:MM` 输入、跨午夜提示），标签区分“定时放行”success 与“定时暂停…外”warning；中英文 i18n 与 OpenAPI 类型同步。220 实测 08:00–22:00 放行、20:00–06:00 阻断、09:29–09:32 窗口 95 秒后转阻断并写审计、重设后恢复、清理后集合空；三档页面与弹窗无溢出。前端门禁补跑 `pnpm build`，修复 `a1e30a80` 的 SFC 样式残块；终版 `git=a1e30a809`、二进制 68,360,752 B、sha256 `2eac2dc0…`、回滚点 `bak-deploy-a1e30a809-20261219-093002`；tag `v26.4.3`。限制：窗口边界最多 30 秒延迟，未做窗口外新建连接端到端，配额顺延 `26.4.4` |
+| 2026-12-19 11:50 | 设备治理 C2b2 `26.4.4` | 管控新增 `quota` 与 `DeviceGuardQuota { limit_bytes > 0 }`：按本地自然日汇总设备当前 IPv4/IPv6 连接历史的 `ingress + egress`，`used >= limit` 阻断，`until` 为下一次本地零点并跨日恢复，换地址不追回旧用量；`DeviceGuardService` 注入 `MetricService`，200 IP/批查询，失败时保存拒绝、tick 保留上次状态不按 0 放行；控制新增 `quota`/`used_bytes`（`serde(default)`），审计 `quota`/`quota_blocked`/`quota_reset`，只下发 `blocked=true`。设备页“管控”加“按每日流量配额”弹窗（GB、两位小数、自然日与当前 IP 说明），标签未超限 success / 用尽 warning；中英文 i18n 与 OpenAPI 类型同步。220（`26.4.4 / git=d54dc2992`）：1 KiB 保存 200、`until=2026-12-20T00:00`、0/缺 quota 409、恢复后控制与 nft 集合空、审计正常；受当日无 LAN 转发流量影响 `used_bytes=0`、`blocked=false`，真实超限阻断与 tick 刷新未实机复现，由 11 条单测覆盖。排查发现 220 LAN→WAN 数据面既有缺口（forward policy drop、无 NAT、br-lan eBPF 丢包），临时规则已清理、eBPF 已恢复。三档页面与弹窗无溢出；二进制 68,402,672 B、sha256 `069e6214…`、回滚点 `bak-deploy-d54dc2992-20261219-110218`、`web=84fb5f3c…`，静态资产缺失 0 / 孤儿 0，`RELEASE-OK`；tag `v26.4.4`。限制：30 秒 tick 最多延迟 30 秒；跨日恢复未真实观察；配额与时间表互斥；完整六项门禁未同轮统一跑，发布 `--skip-ci` |

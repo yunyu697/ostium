@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.4.4 — 2026-12-19
+
+### 设备治理 C2b2：每日字节配额（26.4.4）
+
+- 管控新增 `quota` 模式与 `DeviceGuardQuota { limit_bytes }`，`limit_bytes` 必须大于 0；配额按本地自然日统计设备当前 IPv4 与全部 IPv6 在连接历史中的 `ingress + egress` 字节，`used >= limit_bytes` 即阻断，`until` 固定为下一次本地零点，跨日自动放行。设备换地址后旧地址用量不追回。
+- `DeviceGuardService` 注入 `MetricService`，按 200 个 IP 一批调用 `MetricService::history_src_ip_stats`；读取失败时保存动作返回 `device_guard.apply_failed`，30 秒 tick 只告警并保留上次状态，不把查询失败当成 0 放行。
+- 控制对象新增 `quota`、`used_bytes`（均 `serde(default)`，兼容旧 `state.json`）；审计新增 `quota` / `quota_blocked` / `quota_reset`。`apply_active` 只下发 `blocked=true` 的控制，配额放行时自动从 `blocked_mac` / `blocked4` / `blocked6` 移除。
+- API：`POST /api/v1/services/lan_devices/{entry_id}/guard` 的 body 增加可选 `quota`；无可用地址或查询失败返回 409，`limit_bytes=0` 返回 409。新增 `canonical_ip`、`local_midnight_ms`、`validate_quota` 与 3 条单测；`device_guard` 共 11 条单测通过。
+- 前端设备页“管控”下拉新增“按每日流量配额”：弹窗含 GB 输入（最多两位小数）、自然日与次日零点说明、按当前 IP 统计的边界提示；标签区分未超限 `success`（“今日配额 已用 / 上限”）与用尽 `warning`（“今日配额用尽 已用 / 上限”），审计动作 `quota` / `quota_blocked` 为 warning、`quota_reset` 为 success；中英文 i18n 与 OpenAPI 类型同步。
+- 220 配额验收（`version=26.4.4`、`git=d54dc2992`）：① 1 KiB 配额保存返回 200，`until` 为本地 `2026-12-20T00:00:00`；② `limit_bytes=0` 与缺失 `quota` 均返回 409；③ 恢复联网后控制为空、nft 集合为空；④ 审计落 `quota` 与 `resume`，动作与备注正确。受 220 当日无 LAN 转发流量影响，控制 `used_bytes=0`、`blocked=false`，未取得“真实用量超限后立即阻断、nft 含 MAC、tick 刷新用量、提高限额恢复、`quota_blocked` / `quota_reset` 落审计”的实机证据；这部分由 11 条单测覆盖。
+- 排查中发现 220 既有数据面缺口（不属于 C2b2）：`ip filter FORWARD` 为 `policy drop` 且无 LAN→WAN accept/NAT，`br-lan` 的 eBPF `tc_lan_ingress_route` 会丢弃 `.35` 的外网包；临时摘除 clsact 并补 forward/NAT 后 `.35` 可访问 `1.1.1.1`（5 次 HTTP 200、约 1 KB），但摘除 eBPF 后指标采集不工作，`/traffic` 24h 仍为 `null`，因此未能用真实流量推高配额。测试用临时 nft/iptables 规则已按 handle 删除并复核为 `none`，eBPF 已随重启恢复挂载。
+- 界面证据 `docs/design/audit-2026-12-18/devices-c2b2-open-{1440,760,390}.png` 与 `devices-c2b2-modal-{1440,390}.png`：配额标签与弹窗正常，三档 `pageOverflow=false`、`pageOverflowPx=0`；1440 行 1110×58，760/390 卡片行 686×239 / 316×239，390 弹窗 359×288、右边界 374 未溢出。
+- 门禁：`check`、`clippy`、`device_guard` 单测、`frontend`、`frontend-types`、`frontend-tests` 均通过；`vue-tsc && vite build` 成功，产物 `index-DYXLb9la.js` 4,144.85 kB、`index-frLiqNAi.css` 374.97 kB。220 终版二进制 68,402,672 B、sha256 `069e6214227f90f2c97c9bb6a2a6335d8b9e9d2c9641d8f5fbdcdff71f6c67b9`，回滚点 `/root/.ostium/bak-deploy-d54dc2992-20261219-110218`，`web_index_sha256=84fb5f3c…`，静态资产引用缺失 0 / 孤儿 0；部署日志尾 `RELEASE-OK`。发布脚本使用 `--skip-ci`，完整六项门禁未在同一轮统一跑过。
+- 限制：30 秒 tick 导致超限后最多延迟 30 秒阻断、`used_bytes` 最多滞后 30 秒；跨日恢复只验证 `until` 落在次日零点与提高限额立即恢复的代码路径，未做真实跨日观察；配额与时间表互斥，不能叠加；前端只限制 GB > 0 与两位小数，后端只校验 `limit_bytes > 0`。
+
 ## 26.4.3 — 2026-12-19
 
 ### 设备治理 C2b1：按周时间表放行（26.4.3）
