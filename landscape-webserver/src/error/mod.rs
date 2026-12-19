@@ -115,6 +115,12 @@ pub enum LandscapeApiError {
     WolConflict(String),
     #[error("wol not found: {0}")]
     WolNotFound(String),
+    #[error("guest network failed: {0}")]
+    Guest(String),
+    #[error("guest network conflict: {0}")]
+    GuestConflict(String),
+    #[error("guest network not found: {0}")]
+    GuestNotFound(String),
     #[error("speedtest failed: {0}")]
     Speedtest(String),
     #[error("speedtest conflict: {0}")]
@@ -204,6 +210,9 @@ impl LandscapeApiError {
             Self::Wol(_) => "wol.failed",
             Self::WolConflict(_) => "wol.conflict",
             Self::WolNotFound(_) => "wol.not_found",
+            Self::Guest(_) => "guest_network.failed",
+            Self::GuestConflict(_) => "guest_network.conflict",
+            Self::GuestNotFound(_) => "guest_network.not_found",
             Self::Speedtest(_) => "speedtest.failed",
             Self::SpeedtestConflict(_) => "speedtest.conflict",
             Self::WireGuard(_) => "wireguard.failed",
@@ -270,6 +279,9 @@ impl LandscapeApiError {
             Self::Wol(_) => StatusCode::BAD_REQUEST,
             Self::WolConflict(_) => StatusCode::CONFLICT,
             Self::WolNotFound(_) => StatusCode::NOT_FOUND,
+            Self::Guest(_) => StatusCode::BAD_REQUEST,
+            Self::GuestConflict(_) => StatusCode::CONFLICT,
+            Self::GuestNotFound(_) => StatusCode::NOT_FOUND,
             Self::Speedtest(_) => StatusCode::BAD_REQUEST,
             Self::SpeedtestConflict(_) => StatusCode::CONFLICT,
             Self::WireGuard(_) => StatusCode::BAD_REQUEST,
@@ -334,6 +346,9 @@ impl LandscapeApiError {
             }
             Self::Sqm(_) | Self::SqmConflict(_) => serde_json::json!({}),
             Self::Wol(_) | Self::WolConflict(_) | Self::WolNotFound(_) => serde_json::json!({}),
+            Self::Guest(_) | Self::GuestConflict(_) | Self::GuestNotFound(_) => {
+                serde_json::json!({})
+            }
             Self::Speedtest(_) | Self::SpeedtestConflict(_) => serde_json::json!({}),
             Self::WireGuard(_) | Self::WireGuardConflict(_) | Self::WireGuardNotFound(_) => {
                 serde_json::json!({})
@@ -400,6 +415,9 @@ impl LandscapeApiError {
             | Self::UpdateUnsupported(message) => message.clone(),
             Self::Sqm(message) | Self::SqmConflict(message) => message.clone(),
             Self::Wol(message) | Self::WolConflict(message) | Self::WolNotFound(message) => {
+                message.clone()
+            }
+            Self::Guest(message) | Self::GuestConflict(message) | Self::GuestNotFound(message) => {
                 message.clone()
             }
             Self::Speedtest(message) | Self::SpeedtestConflict(message) => message.clone(),

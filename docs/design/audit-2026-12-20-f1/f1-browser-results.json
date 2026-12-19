@@ -1,0 +1,57 @@
+{
+  "empty1440": {
+    "pageOverflow": false,
+    "pageOverflowPx": 0
+  },
+  "createOk": true,
+  "active1440": {
+    "pageOverflow": false,
+    "pageOverflowPx": 0
+  },
+  "active760": {
+    "pageOverflow": false,
+    "pageOverflowPx": 0
+  },
+  "active390": {
+    "pageOverflow": false,
+    "pageOverflowPx": 0
+  },
+  "wizard390": {
+    "pageOverflow": false,
+    "pageOverflowPx": 0
+  },
+  "deleteOk": true,
+  "emptyAfter1440": {
+    "pageOverflow": false,
+    "pageOverflowPx": 0
+  },
+  "bodyHasEmpty": true,
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load generic UI config {data: null, error_id: auth.missing_header, message: Missing Authorization header}",
+    "An SSL certificate error occurred when fetching the script.",
+    "An SSL certificate error occurred when fetching the script."
+  ],
+  "guestCalls": [
+    {
+      "url": "https://10.0.0.220/api/v1/system/guest-networks",
+      "status": 200,
+      "body": "{\"data\":{\"networks\":[],\"firewall_available\":true,\"lan_bridge\":\"br-lan\"}}"
+    },
+    {
+      "url": "https://10.0.0.220/api/v1/system/guest-networks",
+      "status": 200,
+      "body": "{\"data\":{\"id\":\"guest-1797718427\",\"name\":\"访客网络\",\"iface_name\":\"guest100\",\"parent\":\"ens19\",\"vlan_id\":100,\"server_ip\":\"192.168.60.1\",\"prefix_len\":24,\"range_start\":\"192.168.60.2\",\"range_end\":\"192.168.60.254\",\"lease_time\":7200,\"created_at\":1797718427}}"
+    },
+    {
+      "url": "https://10.0.0.220/api/v1/system/guest-networks",
+      "status": 200,
+      "body": "{\"data\":{\"networks\":[{\"id\":\"guest-1797718427\",\"name\":\"访客网络\",\"iface_name\":\"guest100\",\"parent\":\"ens19\",\"vlan_id\":100,\"server_ip\":\"192.168.60.1\",\"prefix_len\":24,\"range_start\":\"192.168.60.2\",\"range_end\":\"192.168.60.254\",\"lease_time\":7200,\"created_at\":1797718427}],\"firewall_available\":true,\"lan_bridge\":\"br-lan\"}}"
+    },
+    {
+      "url": "https://10.0.0.220/api/v1/system/guest-networks/guest-1797718427",
+      "status": 200,
+      "body": "{\"data\":[]}"
+    }
+  ]
+}

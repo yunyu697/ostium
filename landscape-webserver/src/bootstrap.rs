@@ -400,6 +400,13 @@ pub(crate) async fn build_app(
         },
     };
 
+    // 访客网络的 VLAN / DHCP 由各自服务启动；隔离表在 nft 里，重启后必须重建。
+    tokio::spawn(async move {
+        if let Err(error) = crate::system::guest_network::apply_persisted_isolation().await {
+            tracing::warn!("failed to reapply guest isolation: {error}");
+        }
+    });
+
     // update_jobs 是 kernel-job.json 的审计镜像；在这里注入同一个连接池，
     // 作业线程只做非阻塞入队，DB 写失败不会影响升级/回滚/上传本身。
     crate::apps::kernel::init_job_store(db_store_provider.db());

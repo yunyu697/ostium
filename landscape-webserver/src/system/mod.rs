@@ -7,6 +7,7 @@ pub mod device_guard;
 pub mod dns_config;
 pub mod frp;
 pub mod gateway_config;
+pub mod guest_network;
 pub mod info;
 pub mod lan_hostname_config;
 pub mod link_diag;

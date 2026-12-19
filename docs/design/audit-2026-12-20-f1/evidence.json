@@ -1,0 +1,67 @@
+{
+  "version": "26.7.1",
+  "feature": "guest-networks F1",
+  "api": {
+    "list": "GET /api/v1/system/guest-networks",
+    "create": "POST /api/v1/system/guest-networks",
+    "delete": "DELETE /api/v1/system/guest-networks/{id}"
+  },
+  "observed": {
+    "network": {
+      "name": "访客网络",
+      "iface_name": "guest100",
+      "parent": "ens19",
+      "vlan_id": 100,
+      "server_ip": "192.168.60.1",
+      "prefix_len": 24,
+      "range_start": "192.168.60.2",
+      "range_end": "192.168.60.254",
+      "lease_time": 7200
+    },
+    "runtime": [
+      "guest100@ens19 UP",
+      "inet 192.168.60.1/24",
+      "DHCP UDP 0.0.0.0%guest100:67",
+      "nft table inet ostium_guest with two drop rules"
+    ],
+    "delete": [
+      "guest100 absent",
+      "nft table ostium_guest absent",
+      "/root/.ostium/guest_networks.nft absent",
+      "guest_networks.json networks empty"
+    ]
+  },
+  "browser": {
+    "createOk": true,
+    "deleteOk": true,
+    "bodyHasEmpty": true,
+    "pageOverflow": {
+      "empty1440": false,
+      "active1440": false,
+      "active760": false,
+      "active390": false,
+      "wizard390": false,
+      "emptyAfter1440": false
+    },
+    "guestCalls": 4,
+    "guestCallStatus": [200, 200, 200, 200],
+    "pageerror": 0
+  },
+  "limits": [
+    "真实访客主机跨网段访问 LAN 未做：220 只有 Red Hat Virtio 网卡，不能造真实访客主机",
+    "隔离仅覆盖 IPv4 与单一 br-lan",
+    "F2 Wi-Fi 访客 AP 阻塞：220 无无线网卡，iw/hostapd 未安装"
+  ],
+  "screenshots": [
+    "f1-empty-1440.png",
+    "f1-wizard-1-1440.png",
+    "f1-wizard-2-1440.png",
+    "f1-wizard-3-1440.png",
+    "f1-active-1440.png",
+    "f1-active-760.png",
+    "f1-active-390.png",
+    "f1-wizard-390.png",
+    "f1-delete-dialog-1440.png",
+    "f1-empty-after-1440.png"
+  ]
+}

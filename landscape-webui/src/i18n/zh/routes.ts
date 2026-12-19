@@ -55,6 +55,7 @@ export default {
   "self-monitor-memory": "面板内存",
   "ipv6-pd": "IPv6",
   "lan-devices": "DHCP 与地址",
+  "guest-networks": "访客 / IoT 网络",
   "egress-scopes": "出口与双活",
   wiring: "应用接线",
   "failover-events": "切换记录",
