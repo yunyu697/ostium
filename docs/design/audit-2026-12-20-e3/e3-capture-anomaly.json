@@ -1,0 +1,65 @@
+[
+  {
+    "width": 1440,
+    "state": "anomaly",
+    "target": "ens19",
+    "topoPath": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e3\\e3-topology-1440-down.png",
+    "detailPath": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e3\\e3-detail-1440-down.png",
+    "topoGeometry": {
+      "pageWidth": 1440,
+      "viewportWidth": 1440,
+      "bodyWidth": 1440,
+      "pageHeight": 900
+    },
+    "detailGeometry": {
+      "pageWidth": 1440,
+      "viewportWidth": 1440,
+      "bodyWidth": 1440,
+      "pageHeight": 900
+    },
+    "detailText": "物理链路\n只读 sysfs / ethtool · 每 15 秒采样\n采集于 12/20, 03:49:46\n物理载波断开：网线可能已拔出，或对端未上电。\n载波\n已断开\n协商速率\n—\n双工\n—\n自动协商\n关\n驱动\nvirtio_net\n总线\n—\nMAC\nbc:24:11:66:26:96\nMTU\n1500\n错误与丢包\n接收错误\n0\n发送错误\n0\nCRC 错误\n—\n丢包\n0 / 0\n冲突\n0\n载波变化\n11\n最近载波变化\n轮询观察事件；短于采样间隔的抖动可能合并为一条。\n\n暂无。监控启动后每 15 秒采样一次。",
+    "hasNoEthtool": false
+  },
+  {
+    "width": 760,
+    "state": "anomaly",
+    "target": "ens19",
+    "topoPath": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e3\\e3-topology-760-down.png",
+    "detailPath": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e3\\e3-detail-760-down.png",
+    "topoGeometry": {
+      "pageWidth": 760,
+      "viewportWidth": 760,
+      "bodyWidth": 760,
+      "pageHeight": 1000
+    },
+    "detailGeometry": {
+      "pageWidth": 760,
+      "viewportWidth": 760,
+      "bodyWidth": 760,
+      "pageHeight": 1000
+    },
+    "detailText": "物理链路\n只读 sysfs / ethtool · 每 15 秒采样\n采集于 12/20, 03:49:52\n物理载波断开：网线可能已拔出，或对端未上电。\n载波\n已断开\n协商速率\n—\n双工\n—\n自动协商\n关\n驱动\nvirtio_net\n总线\n—\nMAC\nbc:24:11:66:26:96\nMTU\n1500\n错误与丢包\n接收错误\n0\n发送错误\n0\nCRC 错误\n—\n丢包\n0 / 0\n冲突\n0\n载波变化\n11\n最近载波变化\n轮询观察事件；短于采样间隔的抖动可能合并为一条。\n\n暂无。监控启动后每 15 秒采样一次。",
+    "hasNoEthtool": false
+  },
+  {
+    "width": 390,
+    "state": "anomaly",
+    "target": "ens19",
+    "topoPath": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e3\\e3-topology-390-down.png",
+    "detailPath": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e3\\e3-detail-390-down.png",
+    "topoGeometry": {
+      "pageWidth": 390,
+      "viewportWidth": 390,
+      "bodyWidth": 390,
+      "pageHeight": 844
+    },
+    "detailGeometry": {
+      "pageWidth": 390,
+      "viewportWidth": 390,
+      "bodyWidth": 390,
+      "pageHeight": 844
+    },
+    "detailText": "物理链路\n只读 sysfs / ethtool · 每 15 秒采样\n采集于 12/20, 03:49:58\n物理载波断开：网线可能已拔出，或对端未上电。\n载波\n已断开\n协商速率\n—\n双工\n—\n自动协商\n关\n驱动\nvirtio_net\n总线\n—\nMAC\nbc:24:11:66:26:96\nMTU\n1500\n错误与丢包\n接收错误\n0\n发送错误\n0\nCRC 错误\n—\n丢包\n0 / 0\n冲突\n0\n载波变化\n11\n最近载波变化\n轮询观察事件；短于采样间隔的抖动可能合并为一条。\n\n暂无。监控启动后每 15 秒采样一次。",
+    "hasNoEthtool": false
+  }
+]

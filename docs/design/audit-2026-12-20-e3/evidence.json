@@ -1,0 +1,338 @@
+{
+  "release": {
+    "version": "26.7.0",
+    "git": "c01e05b20",
+    "gate_sha": "c01e05b20b909b345f1d6099100b0e22c9bf4fc9",
+    "gate_time": "2026-12-19T19:12:23Z",
+    "gate_gates": 15,
+    "binary": "/home/tyler/landscape-build/output/ostium-webserver-x86_64",
+    "binary_bytes": 68773424,
+    "binary_sha256": "72a20f66904d76b50879c12333e5bed5811aeb43bd889f667f889381ef2c140f",
+    "web_index_sha256": "6da815ab8b5e5aab93b2ff3ae9c8527683cc352d92c647d45b3e8400a7ffc4b4",
+    "web_js": "assets/index-CEyl3Y56.js",
+    "web_js_bytes": 4180063,
+    "web_css": "assets/index-CICe56gt.css",
+    "api_version": {
+      "version": "26.7.0",
+      "git": "c01e05b20",
+      "web_index_sha256": "6da815ab8b5e5aab93b2ff3ae9c8527683cc352d92c647d45b3e8400a7ffc4b4",
+      "started_at": 1797709851
+    },
+    "static_missing": 0,
+    "static_orphans": 0,
+    "rollback": "/root/.ostium/bak-deploy-c01e05b20-20261220-034024"
+  },
+  "e3_1_real_plug": {
+    "status": "blocked",
+    "reason": "220 只有 Red Hat Virtio 网卡，无可拔插物理口；不能用 admin down 或 virtio 冒充真实插拔",
+    "lspci_ethernet": [
+      "06:12.0 Ethernet controller [0200]: Red Hat, Inc. Virtio network device [1af4:1000]",
+      "06:13.0 Ethernet controller [0200]: Red Hat, Inc. Virtio network device [1af4:1000]"
+    ],
+    "ethtool_ens18": [
+      "Speed: Unknown!",
+      "Duplex: Unknown! (255)",
+      "Auto-negotiation: off",
+      "Link detected: yes"
+    ],
+    "ethtool_crc": "ethtool -S 只有 virtio 计数，无 CRC",
+    "evidence_file": "lspci-virtio.txt"
+  },
+  "e3_2_regression": {
+    "normal": {
+      "target": "ens18",
+      "carrier": "up",
+      "speed": "null",
+      "duplex": "null",
+      "crc": "null",
+      "driver": "virtio_net",
+      "has_no_ethtool_message": false
+    },
+    "history": {
+      "target": "br-lan",
+      "events": 4,
+      "first_at": "12/20, 03:44:43",
+      "last_at": "12/20, 03:45:43",
+      "api_history": 5,
+      "note": "admin down/up 两次产生 4 条 br-lan 轮询观察事件；非物理插拔"
+    },
+    "anomaly": {
+      "target": "ens19",
+      "carrier": "down",
+      "kpi": "链路异常 1",
+      "node": "红边框",
+      "detail": "物理载波断开：网线可能已拔出，或对端未上电。",
+      "note": "admin down 造异常功能态；非物理插拔"
+    }
+  },
+  "screenshots": [
+    {
+      "state": "normal",
+      "width": 1440,
+      "kind": "topo",
+      "file": "e3-topology-1440.png",
+      "bytes": 119774,
+      "sha256": "243b23ab5b122bc3f37f3ddcd63b75381838395a8a896b36f9c57cd707700403",
+      "geometry": {
+        "pageWidth": 1440,
+        "viewportWidth": 1440,
+        "bodyWidth": 1440,
+        "pageHeight": 900
+      }
+    },
+    {
+      "state": "normal",
+      "width": 1440,
+      "kind": "detail",
+      "file": "e3-detail-1440.png",
+      "bytes": 102845,
+      "sha256": "1dee4138d4ac7d1d0e8aa58450379572ed4ed52efa1f9d6862d7c7ef14e58afc",
+      "geometry": {
+        "pageWidth": 1440,
+        "viewportWidth": 1440,
+        "bodyWidth": 1440,
+        "pageHeight": 900
+      }
+    },
+    {
+      "state": "normal",
+      "width": 760,
+      "kind": "topo",
+      "file": "e3-topology-760.png",
+      "bytes": 70123,
+      "sha256": "b3f5c35667df74dd89e660733e7a544c7a39cc67f6827bf43dda37d9c5f3019e",
+      "geometry": {
+        "pageWidth": 760,
+        "viewportWidth": 760,
+        "bodyWidth": 760,
+        "pageHeight": 1000
+      }
+    },
+    {
+      "state": "normal",
+      "width": 760,
+      "kind": "detail",
+      "file": "e3-detail-760.png",
+      "bytes": 72836,
+      "sha256": "3a790e5a6418f0199dd49d838d476ce0c7f93484f9a104f83c74adbdad83cc03",
+      "geometry": {
+        "pageWidth": 760,
+        "viewportWidth": 760,
+        "bodyWidth": 760,
+        "pageHeight": 1000
+      }
+    },
+    {
+      "state": "normal",
+      "width": 390,
+      "kind": "topo",
+      "file": "e3-topology-390.png",
+      "bytes": 52246,
+      "sha256": "4d10b76186f839900c7eecb305f5674cfe0fd9c0d031c5035cd8dca74d807272",
+      "geometry": {
+        "pageWidth": 390,
+        "viewportWidth": 390,
+        "bodyWidth": 390,
+        "pageHeight": 844
+      }
+    },
+    {
+      "state": "normal",
+      "width": 390,
+      "kind": "detail",
+      "file": "e3-detail-390.png",
+      "bytes": 48635,
+      "sha256": "c500af26c1c573f934d976bf21dc5bea0e21ed5502deae0a32c89ab9cef8ac54",
+      "geometry": {
+        "pageWidth": 390,
+        "viewportWidth": 390,
+        "bodyWidth": 390,
+        "pageHeight": 844
+      }
+    },
+    {
+      "state": "history",
+      "width": 1440,
+      "kind": "topo",
+      "file": "e3-topology-1440-history.png",
+      "bytes": 119774,
+      "sha256": "6b39916a4fd65b9933766f6346f0524852f43e80a9e2a543ac759245dbe358db",
+      "geometry": {
+        "pageWidth": 1440,
+        "viewportWidth": 1440,
+        "bodyWidth": 1440,
+        "pageHeight": 900
+      }
+    },
+    {
+      "state": "history",
+      "width": 1440,
+      "kind": "detail",
+      "file": "e3-detail-1440-history.png",
+      "bytes": 126160,
+      "sha256": "fb42a5eef6d5527930ea6ab1b557c2630399462249ec275289613b3155bf99df",
+      "geometry": {
+        "pageWidth": 1440,
+        "viewportWidth": 1440,
+        "bodyWidth": 1440,
+        "pageHeight": 900
+      }
+    },
+    {
+      "state": "history",
+      "width": 760,
+      "kind": "topo",
+      "file": "e3-topology-760-history.png",
+      "bytes": 70167,
+      "sha256": "c66e334ea8adb4386f49a77ed3278483df83c8759aa8c227520619121a319cb7",
+      "geometry": {
+        "pageWidth": 760,
+        "viewportWidth": 760,
+        "bodyWidth": 760,
+        "pageHeight": 1000
+      }
+    },
+    {
+      "state": "history",
+      "width": 760,
+      "kind": "detail",
+      "file": "e3-detail-760-history.png",
+      "bytes": 89289,
+      "sha256": "dfa3e9fdf54adbef57f8266307a53a69808d98d3942dce594f8fcd39be2c6907",
+      "geometry": {
+        "pageWidth": 760,
+        "viewportWidth": 760,
+        "bodyWidth": 760,
+        "pageHeight": 1000
+      }
+    },
+    {
+      "state": "history",
+      "width": 390,
+      "kind": "topo",
+      "file": "e3-topology-390-history.png",
+      "bytes": 52246,
+      "sha256": "4d10b76186f839900c7eecb305f5674cfe0fd9c0d031c5035cd8dca74d807272",
+      "geometry": {
+        "pageWidth": 390,
+        "viewportWidth": 390,
+        "bodyWidth": 390,
+        "pageHeight": 844
+      }
+    },
+    {
+      "state": "history",
+      "width": 390,
+      "kind": "detail",
+      "file": "e3-detail-390-history.png",
+      "bytes": 63020,
+      "sha256": "45fe029c4df7e0bdb97b6a8995ce9bbbd4275bffe0d9c90840d01ad599a54cce",
+      "geometry": {
+        "pageWidth": 390,
+        "viewportWidth": 390,
+        "bodyWidth": 390,
+        "pageHeight": 844
+      }
+    },
+    {
+      "state": "anomaly",
+      "width": 1440,
+      "kind": "topo",
+      "file": "e3-topology-1440-down.png",
+      "bytes": 121179,
+      "sha256": "515f68faa173927d28eeb14be580e8150757f8d3d0e5690717315363ae6f6f90",
+      "geometry": {
+        "pageWidth": 1440,
+        "viewportWidth": 1440,
+        "bodyWidth": 1440,
+        "pageHeight": 900
+      }
+    },
+    {
+      "state": "anomaly",
+      "width": 1440,
+      "kind": "detail",
+      "file": "e3-detail-1440-down.png",
+      "bytes": 108772,
+      "sha256": "a6520d67d8bdd83dadff91c66bc20812eb3966d94df2a792927d8001a8071ae4",
+      "geometry": {
+        "pageWidth": 1440,
+        "viewportWidth": 1440,
+        "bodyWidth": 1440,
+        "pageHeight": 900
+      }
+    },
+    {
+      "state": "anomaly",
+      "width": 760,
+      "kind": "topo",
+      "file": "e3-topology-760-down.png",
+      "bytes": 71570,
+      "sha256": "d502099e70995106ff3b23f1e3a533e677f910a132cb2618eac2032f07cdcb80",
+      "geometry": {
+        "pageWidth": 760,
+        "viewportWidth": 760,
+        "bodyWidth": 760,
+        "pageHeight": 1000
+      }
+    },
+    {
+      "state": "anomaly",
+      "width": 760,
+      "kind": "detail",
+      "file": "e3-detail-760-down.png",
+      "bytes": 73869,
+      "sha256": "f6d09ce2463628050d6e0fc8172324caed3565198bf56bb39c00f76b400b37ee",
+      "geometry": {
+        "pageWidth": 760,
+        "viewportWidth": 760,
+        "bodyWidth": 760,
+        "pageHeight": 1000
+      }
+    },
+    {
+      "state": "anomaly",
+      "width": 390,
+      "kind": "topo",
+      "file": "e3-topology-390-down.png",
+      "bytes": 50701,
+      "sha256": "ff7b09c80d4716a14fdc975964329fa60b1856b9c175c1f5f07601e095a141ba",
+      "geometry": {
+        "pageWidth": 390,
+        "viewportWidth": 390,
+        "bodyWidth": 390,
+        "pageHeight": 844
+      }
+    },
+    {
+      "state": "anomaly",
+      "width": 390,
+      "kind": "detail",
+      "file": "e3-detail-390-down.png",
+      "bytes": 46296,
+      "sha256": "e4ea634f8b22bea8991f8b9568ca7e6138e3c13ed899ccd41922456b241a4680",
+      "geometry": {
+        "pageWidth": 390,
+        "viewportWidth": 390,
+        "bodyWidth": 390,
+        "pageHeight": 844
+      }
+    }
+  ],
+  "console": {
+    "pageerrors": 0,
+    "total_error_events": 10,
+    "ssl_note": "自签 220 每档 1 条 SSL 证书提示",
+    "background": "另有更新检查接口 400（/api/v1/system/update/{versions,check}），与链路诊断无关；链路诊断请求 200"
+  },
+  "api_snapshots": [
+    "snapshot-26.7.0-down.json",
+    "snapshot-26.7.0-final.json"
+  ],
+  "final_state": {
+    "history": 0,
+    "ethtool": "6.14.2",
+    "available": true,
+    "ens19": "up"
+  }
+}

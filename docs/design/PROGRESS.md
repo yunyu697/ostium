@@ -4,9 +4,11 @@
 > 本页 `PROGRESS.html` 是同一 md 的零依赖渲染版；改 md 必须同轮 `python3 scripts/render_progress.py`，`scripts/ci_local.sh` 的 `docs` 门禁按 md 指纹拦不同步的渲染版。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-20（E2 `26.6.2` 收口；E3.0 已完成 220 安装 ethtool 6.14.2 并复检，E3.1 真实插拔因 220 仅 virtio 网卡阻塞）
+最后更新：2026-12-20（E3 `26.7.0` 大轮收口完成；E3.1 真实插拔保留阻塞：220 仅 virtio，E3.2/E3.3 已完成）
 
-当前待办：E3 `26.7.0` 大轮收口（E3.1 真实插拔阻塞：220 仅 virtio，需物理网卡或宿主机拔线）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。E3 子任务见 §3.1.2。
+当前待办：E3.1 真实网线插拔（阻塞：220 仅 virtio，需物理网卡或宿主机拔线）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。E3 子任务见 §3.1.2。
+
+历史 2026-12-20 03:55（物理链路诊断 E3 / `26.7.0` 大轮收口）：① E3.0：220 安装 `ethtool 6.14.2-1` 并重启复检，API `ethtool.available=true`；两块网卡均为 Red Hat Virtio（`lspci` 06:12.0/06:13.0），`ethtool` 仍报 `Speed: Unknown!`、`Duplex: Unknown! (255)`，`-S` 无 CRC，API 保持 `null`、UI `—` 是正确降级。② E3.1 真实网线插拔保留阻塞：220 无可拔插物理口，不能用 admin down 或 virtio 冒充；需物理网卡直通、宿主机拔上行线或换硬件。③ E3.2：版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`package.json` 到 `26.7.0`，提交 `c01e05b2`；全量 15 项门禁全绿（章 `sha=c01e05b20`、`2026-12-19T19:12:23Z`）；release 构建成功，二进制 68,773,424 B、`sha256=72a20f66904d76b50879c12333e5bed5811aeb43bd889f667f889381ef2c140f`；220 `/api/version` = `26.7.0 / git=c01e05b20 / web_index_sha256=6da815ab8b5e5aab93b2ff3ae9c8527683cc352d92c647d45b3e8400a7ffc4b4 / started_at=1797709851`，前端 `index-CEyl3Y56.js` 4,180,063 B，静态引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-c01e05b20-20261220-034024`。④ 三档回归 18 张：normal `ens18`（载波已连通、速率/双工/CRC `—`、驱动 `virtio_net`）、历史 `br-lan`（4 条 down/up 观察事件）、异常 `ens19`（KPI「链路异常 1」、红边框、详情「物理载波断开」）各 1440/760/390；异常与历史均由 admin down/up 造功能态，明确不是物理插拔。⑤ 三档页面/视口宽度一致、无页面横向滚动；`pageerror=0`；自签 220 每档 1 条 SSL 提示，另有后台更新检查接口 400（`/api/v1/system/update/{versions,check}`，与链路诊断无关，链路请求正常）。⑥ 清理：`ens19` 已恢复 up，测试 `history.json` 已清空事件并重启，220 最终 `history=0`、`ethtool=6.14.2`、`available=true`；证据 `docs/design/audit-2026-12-20-e3/{evidence.json,snapshot-26.7.0-down.json,snapshot-26.7.0-final.json,lspci-virtio.txt}` 与 18 张截图。⑦ `v26.7.0` annotated tag 指向 `c01e05b2`，`main` 与 tag 一并推送；E3.1 不因收口而标完成。
 
 历史 2026-12-20 02:00（物理链路诊断 E2 / `26.6.2`）：① 前端新增 `systemLinkDiagnostics.ts`、`lib/network/link_diag.ts`、`stores/linkDiag.ts`、`LinkDiagBadge.vue`、`PhysicalLinkSection.vue`，接入拓扑节点、桌面接口表、760/390 列表与详情面板；字段严格按 Rust `LinkDiagnosticsSnapshot` / `LinkInterface` / `LinkCarrierEvent` / `LinkMonitorStatus` 对齐，请求 `silent`，15 秒轮询、离开页面即停。② 判定口径：仅物理接口判链路状态；`carrier=false` 或 `carrier=null && operstate=down` 判断开（修掉 220 上 `ip link set down` 后 sysfs carrier 读成 null 的漏判）；`carrier=true && link_detected=false` 判异常；链路错误只累计收发错误、CRC 与冲突，`rx_dropped/tx_dropped` 只展示不判红；`speed_mbps=null` 显示 `—`，不补 0。节点 err 红边框、warn 琥珀边框，断链时状态徽标改为「链路断开」；桌面表新增「物理链路」列，非物理显示 `—`。③ 详情 `PhysicalLinkSection` 展示载波、协商速率、双工、自动协商、驱动、总线、MAC、MTU，以及错误/丢包/CRC/冲突/载波变化；无 ethtool 明示「速率、双工与 CRC 不可读」；最近 5 条轮询观察事件；虚拟/桥接接口改为「链路诊断」并说明载波随成员变化。④ 220 实测：`available=true`、10 接口；`ens18` carrier=true、speed/duplex=null、carrier_changes=2；`ens19`/`br-lan` carrier_changes=6；`ethtool.available=false`。把备用 `ens19` 临时 admin down：sysfs carrier=null、operstate=down，`br-lan` 同步 down，历史新增 down/up，UI 出现红边框、红色「链路断开」与「物理载波断开」提示；随后 `ens19 up` 恢复。⑤ 截图 18 张：normal（ens18）、brlan（4 条历史）与 down（ens19 异常）各 1440/760/390；三档页面/主内容宽度 1440/1440、1152/1152、760/760、728/728、390/390、358/358，无页面横向滚动；1440 的 29 个 overflowing 仍是既有 Vue Flow 节点壳与 service-pill，390 的 3 个是既有 `service-row`，均不属物理链路区块。自签 220 每档 1 条 SSL 证书控制台提示，应用请求成功、无 pageerror。⑥ 测试：链路单测 10 条、全量 Vitest 22 文件/135 例、`vue-tsc --noEmit`、`npm run build` 通过；`release_220.sh` 门禁 15 项全绿（章 `sha=8541389f0`、`2026-12-19T17:22:47Z`）。⑦ 发布：提交 `8541389f0`；220 `/api/version` = `26.6.2 / git=8541389f0 / web_index_sha256=69280b5a… / started_at=1797702477`；二进制 68,780,816 B、`sha256=bbd7cf99…`；回滚点 `bak-deploy-8541389f0-20261220-014002`；静态引用缺失 0 / 孤儿 0。⑧ 清理：测试历史 `history.json` 已不可逆删除并重启，220 最终 `history=0`，内核 `carrier_changes` 保留 6；证据 `docs/design/audit-2026-12-20-e2/{evidence.json,snapshot-26.6.2.json,snapshot-down-ens19.json,snapshot-final-empty-history.json}` 与 18 张截图。限制：220 无 ethtool，速率/双工/CRC 仍不可读；本轮仅 admin down/up，不是真实网线插拔，E3 补；证据截图保留清理前的历史。
 
@@ -334,7 +336,7 @@
 | 大轮 | 版本 | 内容 | 状态 | 下一动作 |
 |---|---|---|---|---|
 | D 全链路规则解释 | `26.5.1`–`26.6.0` | 设备/IP/域名/端口/方向 → Flow → 出口 → 防火墙 → NAT → DNS/代理；一条链展示命中规则、最终结论与未命中原因 | D1、D2、D3 已完成 | D1 `26.5.1` 解析器与 220 六条路径已收口；D2 `26.5.2` 规则链页与双入口已部署 220 并实测出/入向；D3 `26.6.0` 大轮收口：220 六条路径 `all_ok=true`、`wrong_count=0`、`read_only_all=true`、`cleanup_restored=true`，夹具已清零，`v26.6.0` 已推送；E1 `26.6.1` 已接续完成 |
-| E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | E1、E2 已完成；E3 待收口 | E1 `26.6.1`：只读 sysfs + ethtool 补强，220 无 ethtool 按降级返回原因；代码 `1f8dded7`、tag `v26.6.1`。E2 `26.6.2`：拓扑节点/桌面表/移动列表/详情全部接入，异常红边框与「链路断开」，载波历史与无 ethtool 降级文案；220 admin down 验证后清理历史；提交 `8541389f0`、部署 `git=8541389f0`、tag `v26.6.2`。真实网线插拔留 E3 |
+| E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | E1、E2、E3 已完成（E3.1 阻塞） | E1 `26.6.1`：只读 sysfs + ethtool 补强，220 无 ethtool 按降级返回原因；代码 `1f8dded7`、tag `v26.6.1`。E2 `26.6.2`：拓扑节点/桌面表/移动列表/详情全部接入，异常红边框与「链路断开」，载波历史与无 ethtool 降级文案；220 admin down 验证后清理历史；提交 `8541389f0`、部署 `git=8541389f0`、tag `v26.6.2`。E3 `26.7.0`：版本 `c01e05b2`、15 项门禁全绿、220 `git=c01e05b20 / web=6da815ab…`、18 张三档回归截图、tag `v26.7.0`；真实插拔仍阻塞 |
 | F 访客 / IoT 网络向导 | `26.7.1`–`26.8.0` | 向导生成 VLAN + DHCP + 防火墙隔离；Wi-Fi 访客 AP；可命名、删除、回滚 | 未开始 | 等 E 收口；Wi-Fi 片按 220 是否有无线网卡标阻塞 |
 | G WAN 质量策略 | `26.8.1`–`26.9.0` | 延迟/丢包/抖动主动探测与历史；failover 阈值、回切迟滞、会话粘性 | 未开始 | 接入现有 failover 事件；断 WAN 实测 |
 | H UPS / 磁盘健康 | `26.9.1`–`26.10.0` | NUT 状态与事件、SMART 读取与阈值；概览与告警接入 | 未开始 | 220 无 UPS 时标未安装，不伪造在线 |
@@ -364,8 +366,8 @@
 |---|---|---|---|
 | E3.0 | 220 安装 `ethtool` 并复检 | 已完成 | 安装 `ethtool 6.14.2-1`；重启 Ostium 后 API `ethtool.available=true`、版本 `6.14.2`；`ens18`/`ens19` 为 virtio，`Speed: Unknown!`、`Duplex: Unknown! (255)`、`-S` 无 CRC，API 仍返回 `speed_mbps=null / duplex=null / crc_errors=null`，UI 显示 `—`；1440 详情截图无「未安装 ethtool」，无横向溢出 |
 | E3.1 | 真实网线插拔一次 | 阻塞 | 220 只有两块 Red Hat Virtio 网卡（`lspci` 06:12.0/06:13.0），没有可拔插的物理口；需物理网卡直通、宿主机拔上行线或换硬件，不能用 admin down 或 virtio 冒充 |
-| E3.2 | 收口回归与版本进位 | 等待 E3.1 | 三档 normal/历史/异常截图复拍；全量 15 项门禁；`26.7.0` 版本进位、release 构建、部署 220 并核对 `version/git/web_index_sha256`、二进制 sha、回滚点与静态引用 |
-| E3.3 | 文档、tag 与台账 | 等待 E3.1 | 更新 `PROGRESS.md/HTML`、`CHANGELOG.md`、`AGENTS.md`；打 `v26.7.0` 并推送；台账写入真实插拔与硬件限制 |
+| E3.2 | 收口回归与版本进位 | 已完成（E3.1 阻塞例外） | `26.7.0` 版本进位提交 `c01e05b2`；15 项门禁全绿；release 二进制 68,773,424 B、`sha256=72a20f66…`；220 `26.7.0 / git=c01e05b20 / web=6da815ab…`，回滚点 `bak-deploy-c01e05b20-20261220-034024`，静态缺失 0/孤儿 0；18 张 normal/历史/异常截图各三档，异常与历史为 admin down 造功能态，非物理插拔 |
+| E3.3 | 文档、tag 与台账 | 已完成（E3.1 阻塞保留） | 更新 `PROGRESS.md/HTML`、`CHANGELOG.md`、`AGENTS.md`；打 `v26.7.0` 并推送；台账写入 virtio 限制、`release_220.sh --skip-build` 覆盖前端产物与后台更新检查 400 噪声；E3.1 仍标阻塞 |
 
 ### 3.2 阻塞与挂账
 
@@ -379,6 +381,7 @@
 | 6 | 页面 20「应用管理」信息密度不足 | 进行中 | 原型对齐后仍被判“空”；待统一补能力摘要、资源占用与接线概览，不在单页继续堆 |
 | 7 | 设备阻断仅按源 MAC | 已知边界 | 换 MAC 或 IPv6 隐私地址不追；是否补 IP 兜底待 D 轮规则链一起评估 |
 | 8 | Flow target 指向未在 WAN 注册表的 link | 待判定 | D1 验收实测：给临时 Flow 填 `6d3f0e2a…`（默认 Flow 的 mihomo link）后，ens18 的 22/80/443 全部不可达、ICMP 仍通；删除该 Flow 即恢复。需在保存校验或下发层拒绝悬空 target，避免用户把管理面打挂 |
+| 9 | E3.1 真实网线插拔 | 阻塞 | 220 只有 Red Hat Virtio 网卡（06:12.0/06:13.0），装 `ethtool 6.14.2` 也只报 `Unknown!`、无 CRC；需物理网卡直通、宿主机拔上行线或换硬件，不能用 admin down 或 virtio 冒充。E3 `26.7.0` 已按用户选择保留该阻塞并完成 E3.2/E3.3 |
 
 ### 3.3 历史剩余项（2026-12-10 归档，保留原文）
 

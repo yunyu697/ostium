@@ -1,0 +1,15 @@
+06:03.0 Unclassified device [00ff]: Red Hat, Inc. Virtio memory balloon [1af4:1002]
+06:08.0 Communication controller [0780]: Red Hat, Inc. Virtio console [1af4:1003]
+06:12.0 Ethernet controller [0200]: Red Hat, Inc. Virtio network device [1af4:1000]
+06:13.0 Ethernet controller [0200]: Red Hat, Inc. Virtio network device [1af4:1000]
+0a:01.0 SCSI storage controller [0100]: Red Hat, Inc. Virtio SCSI [1af4:1004]
+	Speed: Unknown!
+	Duplex: Unknown! (255)
+	Auto-negotiation: off
+	Link detected: yes
+     rx_drops: 0
+     rx_xdp_drops: 0
+     tx_xdp_tx_drops: 0
+     rx0_drops: 0
+     rx0_xdp_drops: 0
+     tx0_xdp_tx_drops: 0

@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.7.0 — 2026-12-20
+
+### 物理链路诊断 E3：26.7.0 大轮收口（E3.1 真实插拔保留阻塞）
+
+- 版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`landscape-webui/package.json` 到 `26.7.0`，提交 `c01e05b2`。全量门禁 15 项全绿，门禁章 `sha=c01e05b20`、`2026-12-19T19:12:23Z`；release 构建成功，二进制 68,773,424 B、`sha256=72a20f66…`。
+- 220 部署 `/api/version` = `26.7.0 / git=c01e05b20 / web_index_sha256=6da815ab8b5e5aab93b2ff3ae9c8527683cc352d92c647d45b3e8400a7ffc4b4 / started_at=1797709851`；前端 `index-CEyl3Y56.js` 4,180,063 B；静态引用缺失 0 / 孤儿 0；回滚点 `/root/.ostium/bak-deploy-c01e05b20-20261220-034024`。
+- E3.0 保留：220 安装 `ethtool 6.14.2-1` 后 API `ethtool.available=true`；但两块网卡均为 Red Hat Virtio（`lspci` 06:12.0/06:13.0），`ethtool` 仍报 `Speed: Unknown!`、`Duplex: Unknown! (255)`、`Auto-negotiation: off`，`-S` 无 CRC；API 保持 `speed_mbps=null / duplex=null / crc_errors=null`，UI 显示 `—` 是正确降级。
+- E3.1 真实网线插拔保留阻塞：220 无可拔插物理口，不能用 admin down 或 virtio 冒充；`PROGRESS` 仍标「阻塞」，需物理网卡直通、宿主机拔上行线或换硬件后再验。
+- E3.2 三档回归截图 18 张（normal `ens18`、历史 `br-lan` 4 条观察事件、异常 `ens19`），各覆盖 1440/760/390；三档页面宽度与视口一致，无页面横向滚动；异常为 admin down 造功能态，明确不是物理插拔；详情 1440 展示载波/速率/双工/CRC/错误/丢包/载波变化，760/390 在抽屉内可见同一区块。
+- 最终清理：`ens19` 已恢复 up，测试历史 `history.json` 已清空事件并重启，220 最终 `history=0`、`ethtool=6.14.2`、`available=true`；控制台 `pageerror=0`，链路请求正常，自签 220 每档 1 条 SSL 提示，另有后台更新检查 400（与链路无关，已记入证据）。
+- 证据：`docs/design/audit-2026-12-20-e3/{evidence.json,snapshot-26.7.0-down.json,snapshot-26.7.0-final.json,lspci-virtio.txt}` 与 18 张截图。`v26.7.0` annotated tag 指向 `c01e05b2`，`main` 与 tag 一并推送。
+
 ## 26.6.2 — 2026-12-20
 
 ### 物理链路诊断 E2：拓扑节点、接口列表与详情的链路状态（26.6.2）
