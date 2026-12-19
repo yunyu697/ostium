@@ -19,7 +19,7 @@ use crate::LandscapeApp;
 use crate::error::LandscapeApiError;
 use crate::system::device_guard::{
     DeviceGuardAction, DeviceGuardAuditResponse, DeviceGuardControl, DeviceGuardError,
-    DeviceGuardSchedule, DeviceGuardStateView, GuardPauseDuration,
+    DeviceGuardQuota, DeviceGuardSchedule, DeviceGuardStateView, GuardPauseDuration,
 };
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
@@ -41,6 +41,9 @@ pub struct DeviceGuardActionRequest {
     /// `schedule` 必填：周计划允许窗口；其它动作忽略。
     #[schema(nullable = false)]
     pub schedule: Option<DeviceGuardSchedule>,
+    /// `quota` 必填：每日字节配额；其它动作忽略。
+    #[schema(nullable = false)]
+    pub quota: Option<DeviceGuardQuota>,
     /// 操作备注，最多 80 字，会原样写进审计。
     #[schema(nullable = false)]
     pub note: Option<String>,
@@ -499,7 +502,14 @@ async fn update_device_guard(
 ) -> LandscapeApiResult<Option<DeviceGuardControl>> {
     let control = state
         .device_guard
-        .apply_action(entry_id, request.action, request.duration, request.schedule, request.note)
+        .apply_action(
+            entry_id,
+            request.action,
+            request.duration,
+            request.schedule,
+            request.quota,
+            request.note,
+        )
         .await?;
     LandscapeApiResp::success(control)
 }

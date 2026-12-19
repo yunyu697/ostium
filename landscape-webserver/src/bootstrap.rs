@@ -354,7 +354,11 @@ pub(crate) async fn build_app(
     );
 
     let auth_share = config_service.shared_auth();
-    let device_guard = DeviceGuardService::new(home_path.clone(), lan_device_directory.clone());
+    let device_guard = DeviceGuardService::new(
+        home_path.clone(),
+        lan_device_directory.clone(),
+        metric_service.clone(),
+    );
     let app = LandscapeApp {
         home_path,
         ebpf_paths: ebpf_paths.clone(),

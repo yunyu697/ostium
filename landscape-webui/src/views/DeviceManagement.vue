@@ -75,6 +75,10 @@ const schedule_days = ref<number[]>([0, 1, 2, 3, 4, 5, 6]);
 const schedule_start = ref("08:00");
 const schedule_end = ref("22:00");
 const schedule_error = ref("");
+const quota_target = ref<LanDeviceView | null>(null);
+const show_quota_modal = ref(false);
+const quota_gb = ref("1");
+const quota_error = ref("");
 
 async function loadGuard() {
   guard_error.value = "";
@@ -122,6 +126,17 @@ function guardLabel(device: LanDeviceView): string {
       { window },
     );
   }
+  if (control.mode === "quota" && control.quota) {
+    return t(
+      control.blocked
+        ? "device_mgmt.guard_quota_blocked"
+        : "device_mgmt.guard_quota_open",
+      {
+        used: formatSize(control.used_bytes ?? 0),
+        limit: formatSize(control.quota.limit_bytes),
+      },
+    );
+  }
   const until = control.until
     ? new Date(control.until).toLocaleTimeString([], {
         hour: "2-digit",
@@ -136,6 +151,7 @@ function guardTagType(device: LanDeviceView): "error" | "warning" | "success" {
   if (!control) return "warning";
   if (control.mode === "isolate") return "error";
   if (control.mode === "schedule" && !control.blocked) return "success";
+  if (control.mode === "quota" && !control.blocked) return "success";
   return "warning";
 }
 
@@ -146,6 +162,7 @@ function guardOptions(device: LanDeviceView) {
     { label: t("device_mgmt.guard_pause_1h"), key: "pause_hour_1" },
     { label: t("device_mgmt.guard_pause_tomorrow"), key: "pause_tomorrow" },
     { label: t("device_mgmt.guard_schedule"), key: "schedule" },
+    { label: t("device_mgmt.guard_quota"), key: "quota" },
   ];
   if (control) {
     options.push({ label: t("device_mgmt.guard_resume"), key: "resume" });
@@ -159,12 +176,15 @@ function guardOptions(device: LanDeviceView) {
 async function applyGuard(
   device: LanDeviceView,
   body: {
-    action: "pause" | "isolate" | "schedule" | "resume";
+    action: "pause" | "isolate" | "schedule" | "quota" | "resume";
     duration?: "minutes_30" | "hour_1" | "tomorrow";
     schedule?: {
       days: number[];
       start_minute: number;
       end_minute: number;
+    };
+    quota?: {
+      limit_bytes: number;
     };
   },
 ) {
@@ -181,7 +201,9 @@ async function applyGuard(
           ? t("device_mgmt.guard_isolated_notice")
           : body.action === "schedule"
             ? t("device_mgmt.guard_scheduled_notice")
-            : t("device_mgmt.guard_paused_notice");
+            : body.action === "quota"
+              ? t("device_mgmt.guard_quota_notice")
+              : t("device_mgmt.guard_paused_notice");
   } catch (e) {
     guard_error.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -202,6 +224,10 @@ function onGuardSelect(device: LanDeviceView, key: string | number) {
   }
   if (action === "schedule") {
     openSchedule(device);
+    return;
+  }
+  if (action === "quota") {
+    openQuota(device);
     return;
   }
   const duration = action.replace("pause_", "") as
@@ -265,6 +291,39 @@ async function confirmSchedule() {
       end_minute: end,
     },
   });
+}
+
+function openQuota(device: LanDeviceView) {
+  const control = guardFor(device);
+  quota_target.value = device;
+  quota_error.value = "";
+  if (control?.mode === "quota" && control.quota) {
+    const gb = control.quota.limit_bytes / 1024 ** 3;
+    quota_gb.value = String(Number(gb.toFixed(2)));
+  } else {
+    quota_gb.value = "1";
+  }
+  show_quota_modal.value = true;
+}
+
+async function confirmQuota() {
+  const device = quota_target.value;
+  if (!device) return;
+  const raw = quota_gb.value.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) {
+    quota_error.value = t("device_mgmt.guard_quota_invalid");
+    return;
+  }
+  const gb = Number(raw);
+  const limit_bytes = Math.round(gb * 1024 ** 3);
+  if (!Number.isFinite(limit_bytes) || limit_bytes <= 0) {
+    quota_error.value = t("device_mgmt.guard_quota_invalid");
+    return;
+  }
+  show_quota_modal.value = false;
+  quota_target.value = null;
+  quota_error.value = "";
+  await applyGuard(device, { action: "quota", quota: { limit_bytes } });
 }
 
 async function confirmIsolate() {
@@ -1103,6 +1162,41 @@ async function saveManagementAccess() {
       </n-flex>
     </n-modal>
 
+    <n-modal
+      v-model:show="show_quota_modal"
+      preset="card"
+      style="width: min(440px, 92vw)"
+      :title="t('device_mgmt.guard_quota_title')"
+    >
+      <n-flex vertical :size="16">
+        <p class="dm-schedule-body">
+          {{ t("device_mgmt.guard_quota_body") }}
+        </p>
+        <div class="dm-schedule-field">
+          <span class="dm-schedule-label">{{
+            t("device_mgmt.guard_quota_limit")
+          }}</span>
+          <n-input v-model:value="quota_gb" maxlength="7">
+            <template #suffix>GB</template>
+          </n-input>
+          <span class="dm-card-hint">{{
+            t("device_mgmt.guard_quota_hint")
+          }}</span>
+        </div>
+        <n-alert v-if="quota_error" type="error" :bordered="false">
+          {{ quota_error }}
+        </n-alert>
+        <n-flex justify="end" :size="8">
+          <n-button @click="show_quota_modal = false">
+            {{ t("device_mgmt.cancel") }}
+          </n-button>
+          <n-button type="primary" @click="confirmQuota">
+            {{ t("device_mgmt.guard_quota_confirm") }}
+          </n-button>
+        </n-flex>
+      </n-flex>
+    </n-modal>
+
     <EnrolledDeviceEditModal
       v-model:show="show_edit_modal"
       :rule_id="edit_rule_id"
@@ -1206,8 +1300,14 @@ async function saveManagementAccess() {
 }
 
 .dm-audit-action[data-action="pause"],
+.dm-audit-action[data-action="quota"],
+.dm-audit-action[data-action="quota_blocked"],
 .dm-audit-action[data-action="expired"] {
   color: var(--n-warning-color);
+}
+
+.dm-audit-action[data-action="quota_reset"] {
+  color: var(--n-success-color);
 }
 
 .dm-audit-empty {

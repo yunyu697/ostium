@@ -5,18 +5,22 @@
 //! - 数据面用独立的 `inet ostium_device_guard` 表，`forward` 钩子按 `ether saddr`
 //!   丢弃，并叠加设备当前 IPv4/IPv6 地址集合兜底（MAC 缺失或跨 VLAN 时仍能命中）。
 //! - 暂停有到期时间，后台 30 秒 tick 清理并自动恢复；隔离无到期时间，只能手动恢复。
+//! - 每日配额按本地自然日累计连接历史里的上下行字节，超出后阻断，跨日自动恢复。
 //! - 阻断只作用于 `forward`，设备仍能访问 Ostium 管理页，不会被彻底锁死。
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
+    net::IpAddr,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
 };
 
 use chrono::{Datelike, Local, TimeZone, Timelike};
-use landscape_common::net::MacAddr;
+use landscape::metric::MetricService;
+use landscape_common::{metric::connect::ConnectHistoryQueryParams, net::MacAddr};
 use landscape_core::lan_device::LanDeviceDirectory;
+
 use serde::{Deserialize, Serialize};
 use tokio::{io::AsyncWriteExt, sync::Mutex};
 use utoipa::ToSchema;
@@ -35,6 +39,7 @@ pub enum DeviceGuardMode {
     Pause,
     Isolate,
     Schedule,
+    Quota,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -43,6 +48,7 @@ pub enum DeviceGuardAction {
     Pause,
     Isolate,
     Schedule,
+    Quota,
     Resume,
 }
 
@@ -54,6 +60,12 @@ pub struct DeviceGuardSchedule {
     pub start_minute: u16,
     /// 结束分钟，不含；大于 `start_minute` 表示不跨午夜，小于表示跨午夜。
     pub end_minute: u16,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DeviceGuardQuota {
+    /// 每日允许的上下行总字节数；按本地自然日重置。
+    pub limit_bytes: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -82,10 +94,13 @@ pub enum DeviceGuardAuditAction {
     Pause,
     Isolate,
     Schedule,
+    Quota,
     Resume,
     Expired,
     ScheduleBlocked,
     ScheduleOpen,
+    QuotaBlocked,
+    QuotaReset,
     ApplyFailed,
 }
 
@@ -110,6 +125,12 @@ pub struct DeviceGuardControl {
     /// 时间表模式下的周计划。
     #[serde(default)]
     pub schedule: Option<DeviceGuardSchedule>,
+    /// 每日配额模式下的限额。
+    #[serde(default)]
+    pub quota: Option<DeviceGuardQuota>,
+    /// 配额模式最近一次统计的今日已用字节；其它模式为 null。
+    #[serde(default)]
+    pub used_bytes: Option<u64>,
     pub note: Option<String>,
     pub created_at: f64,
     pub updated_at: f64,
@@ -181,13 +202,22 @@ pub struct DeviceGuardService {
     path: PathBuf,
     inner: Arc<Mutex<GuardFile>>,
     directory: Arc<LanDeviceDirectory>,
+    metric: MetricService,
 }
-
 impl DeviceGuardService {
-    pub fn new(home_path: PathBuf, directory: Arc<LanDeviceDirectory>) -> Self {
+    pub fn new(
+        home_path: PathBuf,
+        directory: Arc<LanDeviceDirectory>,
+        metric: MetricService,
+    ) -> Self {
         let path = home_path.join("device_guard").join(STATE_FILE);
         let file = load_state(&path);
-        let service = Self { path, inner: Arc::new(Mutex::new(file)), directory };
+        let service = Self {
+            path,
+            inner: Arc::new(Mutex::new(file)),
+            directory,
+            metric,
+        };
 
         // 启动时先处理停机期间到期的暂停，再重建数据面；表可能因重启丢失，
         // 所以每次启动都无条件重建，不能假设上一代规则还在。
@@ -225,12 +255,134 @@ impl DeviceGuardService {
         DeviceGuardAuditResponse { total, entries: inner.audit[start..].to_vec() }
     }
 
+    /// 汇总配额设备今天（本地自然日）至现在的上下行字节。
+    ///
+    /// 只查当前 IP：设备换地址后，旧地址上的历史用量不会追回；这是本轮的已知边界。
+    /// 没有可用 IP 的设备不返回用量，调用方应保留上一次状态，不能按 0 放行。
+    async fn quota_usage(&self) -> Result<HashMap<String, u64>, String> {
+        let controls = {
+            let inner = self.inner.lock().await;
+            inner
+                .controls
+                .iter()
+                .filter(|control| control.mode == DeviceGuardMode::Quota)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        if controls.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let snapshot = self.directory.snapshot();
+        let mut device_ips: HashMap<String, Vec<String>> = HashMap::new();
+        let mut all_ips: HashSet<String> = HashSet::new();
+        for control in &controls {
+            let entry = snapshot
+                .entries
+                .values()
+                .find(|entry| entry.mac == control.mac && control.mac.is_some())
+                .or_else(|| snapshot.entries.get(&control.entry_id));
+            let mut ips = Vec::new();
+            if let Some(entry) = entry {
+                if let Some(ip) = entry.ipv4 {
+                    ips.push(canonical_ip(IpAddr::V4(ip)));
+                }
+                for ip in entry.ipv6_addrs.keys() {
+                    ips.push(canonical_ip(IpAddr::V6(*ip)));
+                }
+            } else {
+                if let Some(ip) = control.ipv4 {
+                    ips.push(canonical_ip(IpAddr::V4(ip)));
+                }
+                for ip in &control.ipv6 {
+                    ips.push(canonical_ip(IpAddr::V6(*ip)));
+                }
+            }
+            ips.sort();
+            ips.dedup();
+            for ip in &ips {
+                all_ips.insert(ip.clone());
+            }
+            if !ips.is_empty() {
+                device_ips.insert(control.key.clone(), ips);
+            }
+        }
+
+        if all_ips.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let now = now_ms();
+        let start = local_midnight_ms(now);
+        let ips = all_ips.into_iter().collect::<Vec<_>>();
+        let mut ip_bytes: HashMap<String, u64> = HashMap::new();
+        for chunk in ips.chunks(200) {
+            let params = ConnectHistoryQueryParams {
+                start_time: Some(start as u64),
+                end_time: Some(now as u64),
+                limit: Some(chunk.len()),
+                src_ips: Some(chunk.to_vec()),
+                ..Default::default()
+            };
+            let rows = self
+                .metric
+                .history_src_ip_stats(params)
+                .await
+                .map_err(|error| format!("配额用量查询失败：{error}"))?;
+            for row in rows {
+                let bytes = row.total_ingress_bytes.saturating_add(row.total_egress_bytes);
+                let entry = ip_bytes.entry(canonical_ip(row.ip)).or_insert(0);
+                *entry = entry.saturating_add(bytes);
+            }
+        }
+
+        let mut usage = HashMap::new();
+        for (key, ips) in device_ips {
+            let used = ips
+                .iter()
+                .filter_map(|ip| ip_bytes.get(ip))
+                .fold(0u64, |total, bytes| total.saturating_add(*bytes));
+            usage.insert(key, used);
+        }
+        Ok(usage)
+    }
+
+    async fn usage_for_ips(&self, ips: &[String]) -> Result<u64, String> {
+        if ips.is_empty() {
+            return Ok(0);
+        }
+        let now = now_ms();
+        let start = local_midnight_ms(now);
+        let mut total = 0u64;
+        for chunk in ips.chunks(200) {
+            let params = ConnectHistoryQueryParams {
+                start_time: Some(start as u64),
+                end_time: Some(now as u64),
+                limit: Some(chunk.len()),
+                src_ips: Some(chunk.to_vec()),
+                ..Default::default()
+            };
+            let rows = self
+                .metric
+                .history_src_ip_stats(params)
+                .await
+                .map_err(|error| format!("配额用量查询失败：{error}"))?;
+            for row in rows {
+                total = total
+                    .saturating_add(row.total_ingress_bytes)
+                    .saturating_add(row.total_egress_bytes);
+            }
+        }
+        Ok(total)
+    }
+
     pub async fn apply_action(
         &self,
         entry_id: Uuid,
         action: DeviceGuardAction,
         duration: Option<GuardPauseDuration>,
         schedule: Option<DeviceGuardSchedule>,
+        quota: Option<DeviceGuardQuota>,
         note: Option<String>,
     ) -> Result<Option<DeviceGuardControl>, DeviceGuardError> {
         let entry =
@@ -246,6 +398,19 @@ impl DeviceGuardService {
         let key = mac.map(|mac| mac.to_string()).unwrap_or_else(|| format!("entry:{entry_id}"));
         let ipv4 = entry.ipv4;
         let ipv6 = entry.ipv6_addrs.keys().copied().collect::<Vec<_>>();
+
+        let mut quota_ips = Vec::new();
+        if let Some(ip) = ipv4 {
+            quota_ips.push(canonical_ip(IpAddr::V4(ip)));
+        }
+        for ip in &ipv6 {
+            quota_ips.push(canonical_ip(IpAddr::V6(*ip)));
+        }
+        let quota_used = if action == DeviceGuardAction::Quota {
+            Some(self.usage_for_ips(&quota_ips).await.map_err(DeviceGuardError::Apply)?)
+        } else {
+            None
+        };
 
         if mac.is_none() && ipv4.is_none() && ipv6.is_empty() {
             return Err(DeviceGuardError::Conflict(
@@ -281,14 +446,23 @@ impl DeviceGuardService {
             self.apply_active().await?;
             return Ok(None);
         } else {
-            let (mode, until, blocked, schedule) = match action {
+            let (mode, until, blocked, schedule, quota, used_bytes) = match action {
                 DeviceGuardAction::Pause => {
                     let Some(duration) = duration else {
                         return Err(DeviceGuardError::Conflict("暂停必须带时长".into()));
                     };
-                    (DeviceGuardMode::Pause, Some(duration.deadline_ms(now)), true, None)
+                    (
+                        DeviceGuardMode::Pause,
+                        Some(duration.deadline_ms(now)),
+                        true,
+                        None,
+                        None,
+                        None,
+                    )
                 }
-                DeviceGuardAction::Isolate => (DeviceGuardMode::Isolate, None, true, None),
+                DeviceGuardAction::Isolate => {
+                    (DeviceGuardMode::Isolate, None, true, None, None, None)
+                }
                 DeviceGuardAction::Schedule => {
                     let Some(schedule) = schedule else {
                         return Err(DeviceGuardError::Conflict("时间表必须带周计划".into()));
@@ -296,7 +470,27 @@ impl DeviceGuardService {
                     validate_schedule(&schedule)?;
                     let inside = schedule_inside(&schedule, now);
                     let next = schedule_next_transition(&schedule, now);
-                    (DeviceGuardMode::Schedule, Some(next), !inside, Some(schedule))
+                    (DeviceGuardMode::Schedule, Some(next), !inside, Some(schedule), None, None)
+                }
+                DeviceGuardAction::Quota => {
+                    let Some(quota) = quota else {
+                        return Err(DeviceGuardError::Conflict("每日配额必须带限额".into()));
+                    };
+                    validate_quota(&quota)?;
+                    if quota_ips.is_empty() {
+                        return Err(DeviceGuardError::Conflict(
+                            "该设备没有可用于统计的 IP，无法启用每日配额".into(),
+                        ));
+                    }
+                    let used = quota_used.unwrap_or(0);
+                    (
+                        DeviceGuardMode::Quota,
+                        Some(tomorrow_midnight_ms(now)),
+                        used >= quota.limit_bytes,
+                        None,
+                        Some(quota),
+                        Some(used),
+                    )
                 }
                 DeviceGuardAction::Resume => unreachable!(),
             };
@@ -304,6 +498,7 @@ impl DeviceGuardService {
                 DeviceGuardMode::Pause => DeviceGuardAuditAction::Pause,
                 DeviceGuardMode::Isolate => DeviceGuardAuditAction::Isolate,
                 DeviceGuardMode::Schedule => DeviceGuardAuditAction::Schedule,
+                DeviceGuardMode::Quota => DeviceGuardAuditAction::Quota,
             };
             let created_at = position
                 .and_then(|index| inner.controls.get(index))
@@ -319,6 +514,8 @@ impl DeviceGuardService {
                 until,
                 blocked: Some(blocked),
                 schedule,
+                quota,
+                used_bytes,
                 note: note.map(clean_note).filter(|note| !note.is_empty()),
                 created_at,
                 updated_at: now,
@@ -343,6 +540,27 @@ impl DeviceGuardService {
                 },
             );
             inner.next_audit_id += 1;
+            if mode == DeviceGuardMode::Quota && blocked {
+                let used = used_bytes.unwrap_or(0);
+                let limit = control.quota.as_ref().map(|quota| quota.limit_bytes).unwrap_or(0);
+                let audit_id = inner.next_audit_id;
+                push_audit(
+                    &mut inner,
+                    DeviceGuardAuditEntry {
+                        id: audit_id,
+                        at: now,
+                        action: DeviceGuardAuditAction::QuotaBlocked,
+                        entry_id,
+                        mac,
+                        mode: Some(DeviceGuardMode::Quota),
+                        until,
+                        note: Some(format!(
+                            "设置时今日已用 {used} B，超出配额 {limit} B，立即阻断"
+                        )),
+                    },
+                );
+                inner.next_audit_id += 1;
+            }
             persist(&self.path, &inner).await?;
             control
         };
@@ -353,6 +571,13 @@ impl DeviceGuardService {
     }
 
     async fn expire_and_apply(&self, source: &str) {
+        let quota_usage = match self.quota_usage().await {
+            Ok(usage) => Some(usage),
+            Err(error) => {
+                tracing::warn!(%error, source, "device guard quota usage query failed");
+                None
+            }
+        };
         let mut expired = vec![];
         let mut changed = false;
         {
@@ -393,8 +618,15 @@ impl DeviceGuardService {
                 inner.next_audit_id += 1;
             }
 
-            // 时间表控制没有到期清理，只按窗口推进阻断状态，并在切换时写审计。
-            let mut transitions: Vec<(Uuid, Option<MacAddr>, bool, f64)> = Vec::new();
+            // 时间表与配额控制没有到期清理，只推进阻断状态，并在翻转时写审计。
+            let mut transitions: Vec<(
+                Uuid,
+                Option<MacAddr>,
+                DeviceGuardAuditAction,
+                DeviceGuardMode,
+                f64,
+                String,
+            )> = Vec::new();
             for control in &mut inner.controls {
                 match control.mode {
                     DeviceGuardMode::Pause | DeviceGuardMode::Isolate => {
@@ -411,7 +643,76 @@ impl DeviceGuardService {
                         let next = schedule_next_transition(&schedule, now);
                         let blocked = !inside;
                         if control.blocked != Some(blocked) {
-                            transitions.push((control.entry_id, control.mac, blocked, next));
+                            let (action, note) = if blocked {
+                                (
+                                    DeviceGuardAuditAction::ScheduleBlocked,
+                                    "进入时间表暂停窗口".to_string(),
+                                )
+                            } else {
+                                (
+                                    DeviceGuardAuditAction::ScheduleOpen,
+                                    "离开暂停窗口，恢复放行".to_string(),
+                                )
+                            };
+                            transitions.push((
+                                control.entry_id,
+                                control.mac,
+                                action,
+                                DeviceGuardMode::Schedule,
+                                next,
+                                note,
+                            ));
+                            control.blocked = Some(blocked);
+                            control.updated_at = now;
+                            changed = true;
+                        }
+                        if control.until != Some(next) {
+                            control.until = Some(next);
+                            changed = true;
+                        }
+                    }
+                    DeviceGuardMode::Quota => {
+                        let Some(quota) = control.quota.clone() else {
+                            continue;
+                        };
+                        let Some(used) =
+                            quota_usage.as_ref().and_then(|usage| usage.get(&control.key).copied())
+                        else {
+                            // 用量查询失败或设备暂时没有 IP：保留上一次状态，不能按 0 放行。
+                            continue;
+                        };
+                        let next = tomorrow_midnight_ms(now);
+                        let blocked = used >= quota.limit_bytes;
+                        if control.used_bytes != Some(used) {
+                            control.used_bytes = Some(used);
+                            changed = true;
+                        }
+                        if control.blocked != Some(blocked) {
+                            let (action, note) = if blocked {
+                                (
+                                    DeviceGuardAuditAction::QuotaBlocked,
+                                    format!(
+                                        "今日已用 {used} B，达到配额 {} B，暂停上网",
+                                        quota.limit_bytes
+                                    ),
+                                )
+                            } else {
+                                (
+                                    DeviceGuardAuditAction::QuotaReset,
+                                    format!(
+                                        "跨日重置，今日已用 {used} B，低于配额 {} B，恢复放行",
+                                        quota.limit_bytes
+                                    ),
+                                )
+                            };
+                            transitions.push((
+                                control.entry_id,
+                                control.mac,
+                                action,
+                                DeviceGuardMode::Quota,
+                                next,
+                                note,
+                            ));
                             control.blocked = Some(blocked);
                             control.updated_at = now;
                             changed = true;
@@ -423,12 +724,7 @@ impl DeviceGuardService {
                     }
                 }
             }
-            for (entry_id, mac, blocked, next) in transitions {
-                let (action, note) = if blocked {
-                    (DeviceGuardAuditAction::ScheduleBlocked, "进入时间表暂停窗口".to_string())
-                } else {
-                    (DeviceGuardAuditAction::ScheduleOpen, "离开暂停窗口，恢复放行".to_string())
-                };
+            for (entry_id, mac, action, mode, next, note) in transitions {
                 push_audit(
                     &mut inner,
                     DeviceGuardAuditEntry {
@@ -437,13 +733,13 @@ impl DeviceGuardService {
                         action,
                         entry_id,
                         mac,
-                        mode: Some(DeviceGuardMode::Schedule),
+                        mode: Some(mode),
                         until: Some(next),
                         note: Some(note),
                     },
                 );
                 inner.next_audit_id += 1;
-                tracing::info!(?mac, blocked, source, "device guard schedule switched");
+                tracing::info!(?mac, ?action, source, "device guard control switched");
             }
 
             if (!expired.is_empty() || changed)
@@ -477,6 +773,7 @@ impl DeviceGuardService {
                             .map(|schedule| !schedule_inside(schedule, now))
                             .unwrap_or(false)
                     }),
+                    DeviceGuardMode::Quota => control.blocked.unwrap_or(false),
                 })
                 .cloned()
                 .collect::<Vec<_>>()
@@ -563,6 +860,35 @@ fn tomorrow_midnight_ms(now_ms: f64) -> f64 {
         .earliest()
         .map(|date| date.timestamp_millis() as f64)
         .unwrap_or(now_ms + 24.0 * 3_600_000.0)
+}
+
+fn local_midnight_ms(now_ms: f64) -> f64 {
+    let now = Local
+        .timestamp_millis_opt(now_ms as i64)
+        .single()
+        .unwrap_or_else(|| Local.timestamp_millis_opt(0).unwrap());
+    let naive = now.date_naive().and_hms_opt(0, 0, 0).unwrap_or(now.naive_local());
+    Local
+        .from_local_datetime(&naive)
+        .earliest()
+        .map(|date| date.timestamp_millis() as f64)
+        .unwrap_or(now_ms - 24.0 * 3_600_000.0)
+}
+
+fn canonical_ip(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V6(v6) => {
+            v6.to_ipv4_mapped().map(|v4| v4.to_string()).unwrap_or_else(|| v6.to_string())
+        }
+        IpAddr::V4(v4) => v4.to_string(),
+    }
+}
+
+fn validate_quota(quota: &DeviceGuardQuota) -> Result<(), DeviceGuardError> {
+    if quota.limit_bytes == 0 {
+        return Err(DeviceGuardError::Conflict("每日配额必须大于 0".into()));
+    }
+    Ok(())
 }
 
 fn validate_schedule(schedule: &DeviceGuardSchedule) -> Result<(), DeviceGuardError> {
@@ -842,6 +1168,33 @@ mod tests {
         let next = schedule_next_transition(&schedule, now);
         let at = Local.timestamp_millis_opt(next as i64).single().unwrap();
         assert_eq!((at.hour(), at.minute()), (20, 0));
+    }
+
+    #[test]
+    fn quota_rejects_zero_limit() {
+        assert!(validate_quota(&DeviceGuardQuota { limit_bytes: 0 }).is_err());
+        assert!(validate_quota(&DeviceGuardQuota { limit_bytes: 1 }).is_ok());
+    }
+
+    #[test]
+    fn canonical_ip_unwraps_ipv4_mapped_addresses() {
+        assert_eq!(canonical_ip(IpAddr::V4(Ipv4Addr::new(192, 168, 5, 35))), "192.168.5.35");
+        assert_eq!(
+            canonical_ip(IpAddr::V6("::ffff:192.168.5.35".parse().unwrap())),
+            "192.168.5.35"
+        );
+        assert_eq!(canonical_ip(IpAddr::V6(Ipv6Addr::LOCALHOST)), "::1");
+    }
+
+    #[test]
+    fn local_midnight_lands_on_today_start() {
+        let now =
+            Local.with_ymd_and_hms(2026, 12, 19, 10, 30, 0).single().unwrap().timestamp_millis()
+                as f64;
+        let midnight = local_midnight_ms(now);
+        let at = Local.timestamp_millis_opt(midnight as i64).single().unwrap();
+        assert_eq!(at.date_naive(), chrono::NaiveDate::from_ymd_opt(2026, 12, 19).unwrap());
+        assert_eq!((at.hour(), at.minute(), at.second()), (0, 0, 0));
     }
 
     #[test]

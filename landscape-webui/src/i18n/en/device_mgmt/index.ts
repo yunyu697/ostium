@@ -67,6 +67,18 @@ export default {
   guard_schedule_start: "Start",
   guard_schedule_end: "End",
   guard_scheduled_notice: "Schedule saved",
+  guard_quota_open: "Daily quota {used} / {limit}",
+  guard_quota_blocked: "Daily quota used up {used} / {limit}",
+  guard_quota: "Daily traffic quota",
+  guard_quota_title: "Daily traffic quota",
+  guard_quota_body:
+    "Accumulates the device's upload and download traffic per local calendar day; reaching the limit pauses connectivity, and it restores automatically at the next local midnight.",
+  guard_quota_limit: "Daily limit",
+  guard_quota_hint:
+    "Usage is counted on the device's current IP; traffic on old addresses after an IP change is not carried over.",
+  guard_quota_confirm: "Save quota",
+  guard_quota_invalid: "Enter a GB value above 0, with at most two decimals",
+  guard_quota_notice: "Daily quota saved",
   guard_error: "Device control failed",
   guard_enforcement_error:
     "Rules saved, but applying them to the dataplane failed",
@@ -90,6 +102,9 @@ export default {
   audit_action_schedule: "Set schedule",
   audit_action_schedule_blocked: "Entered pause window",
   audit_action_schedule_open: "Left pause window",
+  audit_action_quota: "Set daily quota",
+  audit_action_quota_blocked: "Quota paused",
+  audit_action_quota_reset: "Reset at midnight",
   audit_action_resume: "Restore",
   audit_action_expired: "Expired",
   audit_action_apply_failed: "Apply failed",
