@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.5.1 — 2026-12-19
+
+### 规则链解释 D1：只读解析 Flow→出口→防火墙→NAT→DNS/代理（26.5.1）
+
+- 新增 `landscape-common/src/flow/rule_trace.rs`：`RuleTraceRequest` 支持 `src_ipv4` / `src_ipv6` / `src_mac` / `dst_ipv4` / `dst_ipv6` / `dst_domain` / `dst_port` / `protocol` / `direction`；响应固定 `stages`、`final_verdict`、`hints`，阶段枚举 `Flow` / `Egress` / `Firewall` / `Nat` / `Dns` / `Proxy`，状态 `matched` / `passed` / `skipped` / `blocked` / `missing` / `unknown`。
+- 新增 `POST /api/v1/services/routing/trace/rule_chain`（tag `Route`）：`lan_to_wan` 依次跑六段；`wan_to_lan` 只跑入向防火墙与静态 NAT，其余显式 `skipped`。解析器只读 `flow_rule_service`、`default_lan_flow_targets`、`wan_link_service`、`firewall_blacklist_service`、`static_nat4_mapping_service`、`dns_rule_service`、`dns_upstream_service`、`enrolled_device_service` 与 pinned `flow_match_map` / `flow_match_verdict`，不写任何配置或数据面。
+- Flow 命中语义：运行时 `effective_flow_id` 优先，配置推导兜底；IP 优先 MAC、IP 最长前缀、同前缀取小 `flow_id`；`flow_id=0` 取默认 Flow 的 `default_lan` scope，无 scope 返回 `unknown` 而不是 `allow`；运行时与配置不一致写 `hints`。出口识别 `Interface` / `Netns`，`mihomo-tun` / `singbox-tun` 判为代理。
+- 防火墙与 NAT：黑名单按目的 CIDR 命中即 `block`、`blocked_by=firewall.blacklist`，后续 NAT/DNS/Proxy 标 `skipped`；入向静态 NAT 按 WAN link、目的 IP、端口、协议、`source_cidr` 匹配，`source_cidr` 不满足时 NAT 仍 `matched`、最终 `block`、`blocked_by=static_nat.source_cidr`，目标支持 Address/Local/Device。
+- DNS：域名规则按 `flow_id`（自定义 Flow 空规则回退默认 Flow）、`index`、手工 `DomainMatcher`（plain/regex/domain/full）匹配；`keep_going`/`direct`/`drop`/`redirect` 分别映射到出口、阻断或目标 Flow，IP 查询用运行时 verdict 的 `dns_rule_match` / `ip_rule_match` 解释。
+- 修复两处解释输出：Flow 阶段补 `rule_name`（此前只有 summary 有名字，字段为 `null`）；DNS redirect 的 `summary` 与 `egress` 改为优先 redirect 目标，消除“结论 proxy、egress 写原 Flow ens18”的自相矛盾。
+- 220 六条已知路径全部与手工核对一致：① MAC-only→Flow1/ens18/`allow`；② IP `/24` 压 MAC→Flow2/ens18/`allow`；③ 目的 `203.0.113.9`→`firewall.blacklist`/`block`，NAT 与 DNS `skipped`；④ 入向 `18080→80` 到 `192.168.5.35`，源 `198.51.100.10`→`local`；⑤ 入向 `18081→81` 带 `source_cidr 198.51.100.0/24`，源 `203.0.113.50`→`block`/`static_nat.source_cidr`；⑥ `d1-trace.example` Full DNS 规则 redirect 到默认 Flow 的 `mihomo-tun`→`proxy`。
+- 安全教训：验收中曾建 target 指向 `6d3f0e2a…`（默认 Flow 的 mihomo link，不在 WAN 注册表）的临时 Flow，下发后 ens18 的 22/80/443 全部不可达、ICMP 仍通；`tcpdump` 见 SYN 无 SYN-ACK，`ss` 与 nft INPUT 均正常。删除两条临时 Flow 后立即恢复，管理面改走 Tailscale `100.64.18.19`。代理路径此后只用 DNS redirect 到默认 Flow 验证；已记台账 `DP-156`，产品侧校验悬空 `link_id` 列入 §3.2 挂账。
+- 单测 7 条通过：MAC 优先默认、IP 最长前缀压 MAC、黑名单先于 NAT/DNS、入向 NAT 设备目标、`source_cidr` 拒绝、域名 redirect 代理、默认 Flow 无 scope 返回 `unknown`。
+- 夹具清理：临时 Flow/黑名单/NAT/DNS 规则按 `d1-` 名称前缀扫除；220 仅保留原有 DHCP 68、`ui-8443`、`mgmt-wan-22` 三条静态 NAT 与默认 DNS 规则，Flow 列表为空。
+- 构建部署：从本版代码提交执行 `scripts/release_220.sh --skip-ci`，以该提交作为 `/api/version` 的 `git`；最终二进制大小、sha256、回滚点与六路径 `evidence.json` 在验收提交中回填。
+
 ## 26.5.0 — 2026-12-19
 
 ### 设备治理 C3：TC ingress 权威阻断与真实设备收口（26.5.0）

@@ -4,9 +4,11 @@
 > 本页 `PROGRESS.html` 是同一 md 的零依赖渲染版；改 md 必须同轮 `python3 scripts/render_progress.py`，`scripts/ci_local.sh` 的 `docs` 门禁按 md 指纹拦不同步的渲染版。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-19（设备治理 C3 已收口：26.5.0 把阻断落到 LAN ingress TC，nft 保留兜底；220 真实设备跑通暂停/隔离/恢复/时间表/配额，三档页面无溢出）
+最后更新：2026-12-19（规则链 D1 已收口：26.5.1 只读解析 Flow→出口→防火墙→NAT→DNS/代理，220 六条已知路径与手工核对一致）
 
-当前待办：D1 `26.5.1` 规则链路解析器（下一轮开工）｜E–M 大轮未开始｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。完整状态与挂账见 §3。
+当前待办：D2 `26.5.2` 规则链页面（下一轮开工）｜E–M 大轮未开始｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。完整状态与挂账见 §3。
+
+历史 2026-12-19 17:30（规则链解释 D1）：① 新增 `POST /api/v1/services/routing/trace/rule_chain`：`lan_to_wan` 固定按 Flow、Egress、Firewall、Nat、Dns、Proxy 六段输出，`wan_to_lan` 只解析入向 Firewall 与静态 NAT，其余标 `skipped`；Flow 以运行时 `flow_match_map` 优先、配置推导兜底，IP 优先 MAC、最长前缀、同前缀小 `flow_id`。② 黑名单按目的 CIDR 命中即阻断并跳过后续阶段；入向 NAT 的 `source_cidr` 拒绝保留 NAT `matched` 且最终 `block`、`blocked_by=static_nat.source_cidr`；DNS 域名规则按 `flow_id`/`index`/`DomainMatcher` 命中，redirect 解析到目标 Flow 的出口。③ 220 六条已知路径全部通过：MAC-only→Flow1/ens18、IP `/24` 压 MAC→Flow2/ens18、`203.0.113.0/24`→`firewall.blacklist`、18080→`.35`→`local`、18081 源不匹配→`static_nat.source_cidr`、`d1-trace.example` DNS redirect→默认 Flow 的 `mihomo-tun`→`proxy`。④ 验收修出两处解释输出缺陷：Flow 阶段补 `rule_name`；DNS redirect 的 `summary` 与 `egress` 改为优先 redirect 目标，不再出现“结论 proxy、egress 却写原 Flow 的 ens18”。⑤ 安全教训：验收时曾给临时 Flow 指向未在 WAN 注册表的 `6d3f0e2a…`（默认 Flow 的 mihomo link），下发后 ens18 的 22/80/443 全部不可达、ICMP 仍通；删除两条临时 Flow 后立即恢复，管理面改走 Tailscale `100.64.18.19`。此后代理路径只通过 DNS redirect 到默认 Flow 验证，不再建悬空 target 的 Flow。⑥ 夹具全部清理：临时 Flow/黑名单/NAT/DNS 规则按名称前缀扫除，`GET /api/v1/flow/rules` 为空，220 仅保留原有 DHCP 68、`ui-8443`、`mgmt-wan-22` 三条静态 NAT 与默认 DNS 规则。⑦ 单测 7 条通过；完整门禁、终版二进制与 tag 在本轮随后收口。
 
 历史 2026-12-19 14:35（设备治理 C3）：① 新增 `bpf/route/device_guard.h` 与 `device_guard_blocked_mac`，`tc_lan_ingress_route` 在广播判断后、路由查表前按源 MAC 阻断；命中后按目的地址查 `rt4_lan_map`/`rt6_lan_map`，非 LAN 目的 `TC_ACT_SHOT`，LAN 目的放行，面板/DNS/SSH 不受影响；IPv4/IPv6 双路径，nft 保留为非 eBPF 路径兜底。② 修复“阻断假生效”：程序实际用匿名 map（8018/8197），pinned `landscape/default` 是另一份（7947/8132），仅 nft 与 pinned 有 MAC 时 `.35` 仍 200；去掉 `LIBBPF_PIN_BY_NAME`、改 `pin_and_reuse_map` 显式绑定，并在下发时枚举所有同名 `device_guard_bl` 活动实例整体镜像。③ 220 真实设备 `bc:24:11:de:6f:30` / `192.168.5.35`：临时 `c3-direct-35` Flow（`flow_id=255`，target `ens18` WAN）后基线 301；暂停 30 分钟、隔离、时间表 15:21–16:21 外、配额 1 KiB（`used_bytes=292931`）四次均 `rc=28`；三次恢复均 301；审计 29 条含 `pause`/`isolate`/`schedule`/`quota`/`quota_blocked`/`resume`。④ 截图 `audit-2026-12-19-c3/c3-{open,pause,isolate,schedule,quota}-{1440,760,390}.png` 共 15 张，三档 `pageOverflow=false`、`overflowPx=0`，标签与审计正常。⑤ 清理：临时 Flow `61f0a634-4800-4e7f-bd5d-2e61e5e65f86` 已删、guard `controls=[]`、nft 三集合空、eBPF map 0 元素、旧根 pin 7775 已 unlink。⑥ 220 二进制 68,415,792 B、sha256 `a0b2d152…`、回滚点 `bak-deploy-528d9055d-20261219-141919`、`web=cb9d3994…`，静态资产缺失 0 / 孤儿 0，`RELEASE-OK`。限制：skeleton 未复用 pinned map 的根因未完全定位，靠镜像写入保证生效；阻断只按源 MAC；临时 Flow 已删，`.35` 回到默认 Flow 不可达状态；`traffic_24h` 仍 `null`；tag 待文档提交后打。
 
@@ -323,7 +325,7 @@
 
 | 大轮 | 版本 | 内容 | 状态 | 下一动作 |
 |---|---|---|---|---|
-| D 全链路规则解释 | `26.5.1`–`26.6.0` | 设备/IP/域名/端口/方向 → Flow → 出口 → 防火墙 → NAT → DNS/代理；一条链展示命中规则、最终结论与未命中原因 | 未开始 | 下一轮从 D1 `26.5.1` 解析器开工；先构造 6 条已知路径 |
+| D 全链路规则解释 | `26.5.1`–`26.6.0` | 设备/IP/域名/端口/方向 → Flow → 出口 → 防火墙 → NAT → DNS/代理；一条链展示命中规则、最终结论与未命中原因 | D1 已完成 / D2 未开始 | D1 `26.5.1` 解析器与 220 六条路径已收口；下一轮 D2 `26.5.2` 做页面，从设备页与 Flow 详情跳转 |
 | E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | 未开始 | 等 D 收口后开工 |
 | F 访客 / IoT 网络向导 | `26.7.1`–`26.8.0` | 向导生成 VLAN + DHCP + 防火墙隔离；Wi-Fi 访客 AP；可命名、删除、回滚 | 未开始 | 等 E 收口；Wi-Fi 片按 220 是否有无线网卡标阻塞 |
 | G WAN 质量策略 | `26.8.1`–`26.9.0` | 延迟/丢包/抖动主动探测与历史；failover 阈值、回切迟滞、会话粘性 | 未开始 | 接入现有 failover 事件；断 WAN 实测 |
@@ -340,11 +342,12 @@
 |---|---|---|---|
 | 1 | PPPoE 兼容策略与真实 AC 验收（`#182`） | 待启动 | Wave 0–3 已收口，前置满足。方案已定：native 默认、`pppd` 兼容兜底、Accel-PPP 只测试/对拍。需真实 AC 或临时测试 AC 做 PAP/CHAP-MD5、AC 名称过滤、PADT、断线重拨 |
 | 2 | Wave 3 IPTV：`udpxy` + `igmpproxy` | 阻塞 | 220 无 `igmpproxy`/`udpxy`、`mc_forwarding=0`、无真实 IPTV 组播组；拿到真实组播源后再安装与端到端验收 |
-| 3 | 设备 `traffic_24h` 恒为 `null` | 待修 | C1 已知缺口；24h 聚合不可用，需在 D1 链路解释前修，否则链路解释拿不到真实 24h 输入 |
+| 3 | 设备 `traffic_24h` 恒为 `null` | 待修 | C1 已知缺口；D1 规则链不依赖该值，但设备页 24h 流量仍缺真实输入，需单独修 |
 | 4 | eBPF pinned map 未被 skeleton 复用 | 挂账 | C3 靠“所有同名活动实例镜像”保证生效；根因未定位。后续新增 pinned map 不得直接复用该模式，需先查 skeleton/pin 生命周期 |
 | 5 | 默认 Flow 指向不可达 `mihomo-tun` | 待判定 | 220 既有环境问题，不是 C3 引入；需判定产品默认值是否应回退到 WAN，避免新设备默认无外网 |
 | 6 | 页面 20「应用管理」信息密度不足 | 进行中 | 原型对齐后仍被判“空”；待统一补能力摘要、资源占用与接线概览，不在单页继续堆 |
 | 7 | 设备阻断仅按源 MAC | 已知边界 | 换 MAC 或 IPv6 隐私地址不追；是否补 IP 兜底待 D 轮规则链一起评估 |
+| 8 | Flow target 指向未在 WAN 注册表的 link | 待判定 | D1 验收实测：给临时 Flow 填 `6d3f0e2a…`（默认 Flow 的 mihomo link）后，ens18 的 22/80/443 全部不可达、ICMP 仍通；删除该 Flow 即恢复。需在保存校验或下发层拒绝悬空 target，避免用户把管理面打挂 |
 
 ### 3.3 历史剩余项（2026-12-10 归档，保留原文）
 

@@ -101,6 +101,18 @@ impl FlowMark {
         FlowMark { action, allow_reuse_port, flow_id }
     }
 
+    pub const fn action(&self) -> FlowMarkAction {
+        self.action
+    }
+
+    pub const fn flow_id(&self) -> u8 {
+        self.flow_id
+    }
+
+    pub const fn allow_reuse_port(&self) -> bool {
+        self.allow_reuse_port
+    }
+
     /// Whether a DNS answer carrying this mark should be registered with the
     /// datapath. `KeepGoing` flows only register when reuse-port is allowed;
     /// the addressed action types (Direct/Drop/Redirect) always register.

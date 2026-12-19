@@ -8,5 +8,6 @@ pub mod wifi;
 
 pub mod lan;
 pub mod routing;
+pub mod rule_trace;
 pub mod wan;
 pub mod wan_link;

@@ -189,6 +189,7 @@ pub fn build_self_monitor_openapi_router() -> OpenApiRouter<LandscapeApp> {
 pub fn build_services_openapi_router() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .merge(get_route_paths())
+        .merge(crate::services::rule_trace::get_rule_trace_paths())
         .merge(get_route_wan_paths())
         .merge(get_route_lan_paths())
         .merge(get_wan_link_paths())

@@ -6,6 +6,7 @@ pub mod error;
 pub mod flow_socket_registrar;
 pub mod ip_mark;
 pub mod mark;
+pub mod rule_trace;
 pub mod runtime;
 pub mod service;
 pub mod trace;
