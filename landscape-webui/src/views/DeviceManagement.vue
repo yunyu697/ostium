@@ -1216,11 +1216,12 @@ async function saveManagementAccess() {
 }
 
 .dm-isolate-confirm {
+  font-size: 14px;
   line-height: 1.7;
 }
 .dm-schedule-body {
   margin: 0;
-  color: var(--text-color-2);
+  color: var(--n-text-color-2);
   line-height: 1.7;
 }
 .dm-schedule-field {
@@ -1230,13 +1231,10 @@ async function saveManagementAccess() {
 }
 .dm-schedule-label {
   font-size: 13px;
-  color: var(--text-color-3);
+  color: var(--n-text-color-3);
 }
 .dm-schedule-time {
   width: 96px;
-}
-  font-size: 14px;
-  line-height: 1.7;
 }
 
 .dm-head,
