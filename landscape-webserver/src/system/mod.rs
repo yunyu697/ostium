@@ -9,6 +9,7 @@ pub mod frp;
 pub mod gateway_config;
 pub mod info;
 pub mod lan_hostname_config;
+pub mod link_diag;
 pub mod management_access;
 pub mod metric_config;
 pub mod ports;

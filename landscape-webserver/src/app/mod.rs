@@ -1,5 +1,6 @@
 use crate::docker::host::DockerHostManager;
 use crate::system::device_guard::DeviceGuardService;
+use crate::system::link_diag::LinkDiagService;
 use landscape::config_service::gateway_rule_service::GatewayRuleConfigService;
 use std::{path::PathBuf, sync::Arc};
 
@@ -56,6 +57,8 @@ pub struct LandscapeApp {
     pub(crate) lan_device_directory: Arc<LanDeviceDirectory>,
     /// 设备级暂停/隔离（nft forward 表 + 到期自动恢复 + 审计）。
     pub(crate) device_guard: DeviceGuardService,
+    /// 物理链路诊断：sysfs + ethtool 只读采集与 carrier 变化历史。
+    pub(crate) link_diag: LinkDiagService,
     pub(crate) docker_service: LandscapeDockerService,
     /// 宿主 Docker 的安装态与生命周期（与容器事件监听分开）。
     pub(crate) docker_host: DockerHostManager,

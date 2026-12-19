@@ -360,12 +360,14 @@ pub(crate) async fn build_app(
         metric_service.clone(),
         ebpf_paths.clone(),
     );
+    let link_diag = crate::system::link_diag::LinkDiagService::new(home_path.clone());
     let app = LandscapeApp {
         home_path,
         ebpf_paths: ebpf_paths.clone(),
         route_service,
         lan_device_directory,
         device_guard,
+        link_diag,
         docker_service,
         docker_host: DockerHostManager::new(),
         ebpf_service,
