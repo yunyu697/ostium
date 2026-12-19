@@ -1,0 +1,340 @@
+[
+  {
+    "name": "e2-detail-1440-down",
+    "width": 1440,
+    "height": 900,
+    "file": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e2\\e2-detail-1440-down.png",
+    "overview_file": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e2\\e2-topology-1440-down.png",
+    "errors": [
+      "An SSL certificate error occurred when fetching the script."
+    ],
+    "geometry": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "page_scroll_width": 1440,
+      "page_client_width": 1440,
+      "main_scroll_width": 1152,
+      "main_client_width": 1152,
+      "badges": [
+        {
+          "text": "链路正常",
+          "width": 26,
+          "tone": "ok"
+        },
+        {
+          "text": "链路正常",
+          "width": 64,
+          "tone": "ok"
+        },
+        {
+          "text": "链路断开",
+          "width": 64,
+          "tone": "err"
+        }
+      ],
+      "overflowing": [
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "ens18已连接WAN链路正常以太网 ↑ 28.26 Kbps · 27 pps ↓ 307.25 Kbps · 29 "
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "ens18已连接WAN链路正常以太网 ↑ 28.26 Kbps · 27 pps ↓ 307.25 Kbps · 29 "
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "ens18已连接WAN链路正常以太网 ↑ 28.26 Kbps · 27 pps ↓ 307.25 Kbps · 29 "
+        },
+        {
+          "tag": "button",
+          "cls": "service-pill",
+          "over": 3,
+          "width": 8,
+          "text": "IP"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "br-lan未连接LAN网桥以太网DHCPv4LANv6LR"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "br-lan未连接LAN网桥以太网DHCPv4LANv6LR"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "br-lan未连接LAN网桥以太网DHCPv4LANv6LR"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "br-5e9bc0f33e57已连接未分区网桥以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "br-5e9bc0f33e57已连接未分区网桥以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "br-5e9bc0f33e57已连接未分区网桥以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "docker0未连接未分区网桥以太网LANv6"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "docker0未连接未分区网桥以太网LANv6"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "docker0未连接未分区网桥以太网LANv6"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "ens19链路断开未分区以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node is-selected",
+          "over": 5,
+          "width": 102,
+          "text": "ens19链路断开未分区以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "ens19链路断开未分区以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "mihomo-tun运行中未分区只读TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "mihomo-tun运行中未分区只读TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "mihomo-tun运行中未分区只读TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "tailscale0状态未知未分区TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "tailscale0状态未知未分区TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "tailscale0状态未知未分区TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "vethec718e1已连接未分区以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "vethec718e1已连接未分区以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "vethec718e1已连接未分区以太网"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-netflow",
+          "over": 5,
+          "width": 102,
+          "text": "ztad7qb777状态未知未分区TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node",
+          "over": 5,
+          "width": 102,
+          "text": "ztad7qb777状态未知未分区TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "topology-node__card-shell",
+          "over": 5,
+          "width": 102,
+          "text": "ztad7qb777状态未知未分区TUN"
+        },
+        {
+          "tag": "div",
+          "cls": "vue-flow__node vue-flow__node-router-core",
+          "over": 3,
+          "width": 49,
+          "text": "路由核心上联 1 · 下联 6"
+        }
+      ],
+      "section": {
+        "top": 355,
+        "width": 1110,
+        "height": 391
+      },
+      "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:45:59物理载波断开：网线可能已拔出，或对端未上电。载波已断开协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:66:26:96MTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化5未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+    }
+  },
+  {
+    "name": "e2-detail-760-down",
+    "width": 760,
+    "height": 900,
+    "file": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e2\\e2-detail-760-down.png",
+    "overview_file": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e2\\e2-topology-760-down.png",
+    "errors": [
+      "An SSL certificate error occurred when fetching the script."
+    ],
+    "geometry": {
+      "viewport": {
+        "width": 760,
+        "height": 900
+      },
+      "page_scroll_width": 760,
+      "page_client_width": 760,
+      "main_scroll_width": 728,
+      "main_client_width": 728,
+      "badges": [
+        {
+          "text": "链路正常",
+          "width": 73,
+          "tone": "ok"
+        }
+      ],
+      "overflowing": [],
+      "section": {
+        "top": 364,
+        "width": 736,
+        "height": 391
+      },
+      "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:46:04物理载波断开：网线可能已拔出，或对端未上电。载波已断开协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:66:26:96MTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化5未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+    }
+  },
+  {
+    "name": "e2-detail-390-down",
+    "width": 390,
+    "height": 844,
+    "file": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e2\\e2-detail-390-down.png",
+    "overview_file": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\38457613220875522\\landscape\\docs\\design\\audit-2026-12-20-e2\\e2-topology-390-down.png",
+    "errors": [
+      "An SSL certificate error occurred when fetching the script."
+    ],
+    "geometry": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "page_scroll_width": 390,
+      "page_client_width": 390,
+      "main_scroll_width": 358,
+      "main_client_width": 358,
+      "badges": [
+        {
+          "text": "链路正常",
+          "width": 73,
+          "tone": "ok"
+        }
+      ],
+      "overflowing": [
+        {
+          "tag": "button",
+          "cls": "service-row is-disabled",
+          "over": 6,
+          "width": 99,
+          "text": "MSSMSS 钳制已停用"
+        },
+        {
+          "tag": "button",
+          "cls": "service-row is-disabled",
+          "over": 8,
+          "width": 99,
+          "text": "WRWAN 路由运行中"
+        },
+        {
+          "tag": "div",
+          "cls": "service-row is-disabled",
+          "over": 21,
+          "width": 99,
+          "text": "DHCPv4DHCPv4仅 LAN 侧可用"
+        }
+      ],
+      "section": {
+        "top": 241,
+        "width": 366,
+        "height": 584
+      },
+      "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:46:09物理载波断开：网线可能已拔出，或对端未上电。载波已断开协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:66:26:96MTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化5未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+    }
+  }
+]

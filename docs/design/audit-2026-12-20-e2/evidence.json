@@ -1,0 +1,474 @@
+{
+  "task": "E2 26.6.2 physical link state in topology, interfaces and detail",
+  "collected_at": "2026-12-20T01:50:57+08:00",
+  "version": "26.6.2",
+  "git": "8541389f0",
+  "web_index_sha256": "69280b5a3f826995b815417cd2bd921458c53a57c9068ccafff59326bb1e1666",
+  "started_at": 1797702477,
+  "binary": {
+    "bytes": 68780816,
+    "sha256": "bbd7cf99648e679cb6c6fa2e265d4fe8cf98edeaae30bad9ea200c0592fc9510",
+    "rollback": "/root/.ostium/bak-deploy-8541389f0-20261220-014002"
+  },
+  "gate": {
+    "gates": 15,
+    "sha": "8541389f0",
+    "stamped_at": "2026-12-19T17:22:47Z",
+    "result": "PASS"
+  },
+  "api": {
+    "endpoint": "GET /api/v1/system/link-diagnostics",
+    "available": true,
+    "interfaces": 10,
+    "ethtool_available": false,
+    "ethtool_reason": "未找到 ethtool：CRC/详细错误计数不可读；sysfs speed 为 -1 或 duplex=unknown 的接口无法补齐协商速率/双工",
+    "interface_summary": [
+      {
+        "name": "ens18",
+        "kind": "physical",
+        "physical": true,
+        "carrier": true,
+        "operstate": "up",
+        "speed_mbps": null,
+        "duplex": null,
+        "carrier_changes": 2,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "collisions": 0,
+        "crc_errors": null
+      },
+      {
+        "name": "ens19",
+        "kind": "physical",
+        "physical": true,
+        "carrier": true,
+        "operstate": "up",
+        "speed_mbps": null,
+        "duplex": null,
+        "carrier_changes": 6,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "collisions": 0,
+        "crc_errors": null
+      },
+      {
+        "name": "br-lan",
+        "kind": "virtual",
+        "physical": false,
+        "carrier": true,
+        "operstate": "up",
+        "speed_mbps": null,
+        "duplex": null,
+        "carrier_changes": 6,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 297,
+        "collisions": 0,
+        "crc_errors": null
+      },
+      {
+        "name": "mihomo-tun",
+        "kind": "virtual",
+        "physical": false,
+        "carrier": true,
+        "operstate": "unknown",
+        "speed_mbps": 10000,
+        "duplex": "full",
+        "carrier_changes": 0,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "collisions": 0,
+        "crc_errors": null
+      },
+      {
+        "name": "lo",
+        "kind": "loopback",
+        "physical": false,
+        "carrier": true,
+        "operstate": "unknown",
+        "speed_mbps": null,
+        "duplex": null,
+        "carrier_changes": 0,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "collisions": 0,
+        "crc_errors": null
+      }
+    ],
+    "history_before_cleanup": 4,
+    "history_before_cleanup_events": [
+      {
+        "at": 1797699039,
+        "iface": "br-lan",
+        "transition": "down",
+        "carrier": false,
+        "carrier_changes": 3
+      },
+      {
+        "at": 1797699084,
+        "iface": "br-lan",
+        "transition": "up",
+        "carrier": true,
+        "carrier_changes": 4
+      },
+      {
+        "at": 1797702337,
+        "iface": "br-lan",
+        "transition": "down",
+        "carrier": false,
+        "carrier_changes": 5
+      },
+      {
+        "at": 1797702383,
+        "iface": "br-lan",
+        "transition": "up",
+        "carrier": true,
+        "carrier_changes": 6
+      }
+    ],
+    "history_after_cleanup": 0,
+    "post_cleanup_carrier_changes": {
+      "ens19": 6,
+      "br-lan": 6
+    }
+  },
+  "anomaly": {
+    "trigger": "ip link set ens19 down on 220; not a physical cable pull",
+    "observed_by_api": {
+      "ens19": {
+        "name": "ens19",
+        "kind": "physical",
+        "physical": true,
+        "carrier": null,
+        "operstate": "down",
+        "speed_mbps": null,
+        "duplex": null,
+        "carrier_changes": 5,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "collisions": 0,
+        "crc_errors": null
+      },
+      "br_lan": {
+        "name": "br-lan",
+        "kind": "virtual",
+        "physical": false,
+        "carrier": false,
+        "operstate": "down",
+        "speed_mbps": null,
+        "duplex": null,
+        "carrier_changes": 5,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 279,
+        "collisions": 0,
+        "crc_errors": null
+      }
+    },
+    "history_events": [
+      {
+        "at": 1797699039,
+        "iface": "br-lan",
+        "transition": "down",
+        "carrier": false,
+        "carrier_changes": 3
+      },
+      {
+        "at": 1797699084,
+        "iface": "br-lan",
+        "transition": "up",
+        "carrier": true,
+        "carrier_changes": 4
+      },
+      {
+        "at": 1797702337,
+        "iface": "br-lan",
+        "transition": "down",
+        "carrier": false,
+        "carrier_changes": 5
+      }
+    ],
+    "restored": "ip link set ens19 up; carrier up and history up event recorded before cleanup",
+    "note": "ens19 is a virtio NIC and a br-lan member, so admin down also drops br-lan carrier; this is functional evidence, not a cable pull."
+  },
+  "ui": {
+    "normal": [
+      {
+        "name": "e2-detail-1440",
+        "viewport": "1440x900",
+        "page": "1440/1440",
+        "main": "1152/1152",
+        "overflowing": 29,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok",
+          "链路正常:ok",
+          "链路正常:ok",
+          "链路正常:ok"
+        ],
+        "section": "1110x344",
+        "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:43:59载波已连通协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:8d:5b:0fMTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化2未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+      },
+      {
+        "name": "e2-detail-760",
+        "viewport": "760x900",
+        "page": "760/760",
+        "main": "728/728",
+        "overflowing": 0,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok",
+          "链路正常:ok"
+        ],
+        "section": "736x344",
+        "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:44:07载波已连通协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:8d:5b:0fMTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化2未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+      },
+      {
+        "name": "e2-detail-390",
+        "viewport": "390x844",
+        "page": "390/390",
+        "main": "358/358",
+        "overflowing": 3,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok",
+          "链路正常:ok"
+        ],
+        "section": "366x537",
+        "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:44:11载波已连通协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:8d:5b:0fMTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化2未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+      }
+    ],
+    "brlan_history": [
+      {
+        "name": "e2-detail-1440-brlan",
+        "viewport": "1440x900",
+        "page": "1440/1440",
+        "main": "1152/1152",
+        "overflowing": 29,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok",
+          "链路正常:ok",
+          "链路正常:ok",
+          "链路正常:ok"
+        ],
+        "section": "1110x207",
+        "section_text": "链路诊断桥接/虚拟接口 · 每 15 秒采样采集于 12/20 01:47:22虚拟接口，无物理载波；载波随成员变化。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。12/20 01:46:23恢复连通载波 已连通 · 协商速率 — · 载波变化 612/20 01:45:37断开载波 已断开 · 协商速率 — · 载波变化 512/20 00:51:24恢复连通载波 已连通 · 协商速率 — · 载波变化 412/20 00:50:39断开载波 已断开 · 协商速率 — · 载波变化 3"
+      },
+      {
+        "name": "e2-detail-760-brlan",
+        "viewport": "760x900",
+        "page": "760/760",
+        "main": "728/728",
+        "overflowing": 0,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok",
+          "链路正常:ok"
+        ],
+        "section": "736x207",
+        "section_text": "链路诊断桥接/虚拟接口 · 每 15 秒采样采集于 12/20 01:47:28虚拟接口，无物理载波；载波随成员变化。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。12/20 01:46:23恢复连通载波 已连通 · 协商速率 — · 载波变化 612/20 01:45:37断开载波 已断开 · 协商速率 — · 载波变化 512/20 00:51:24恢复连通载波 已连通 · 协商速率 — · 载波变化 412/20 00:50:39断开载波 已断开 · 协商速率 — · 载波变化 3"
+      },
+      {
+        "name": "e2-detail-390-brlan",
+        "viewport": "390x844",
+        "page": "390/390",
+        "main": "358/358",
+        "overflowing": 3,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok",
+          "链路正常:ok"
+        ],
+        "section": "366x303",
+        "section_text": "链路诊断桥接/虚拟接口 · 每 15 秒采样采集于 12/20 01:47:33虚拟接口，无物理载波；载波随成员变化。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。12/20 01:46:23恢复连通载波 已连通 · 协商速率 — · 载波变化 612/20 01:45:37断开载波 已断开 · 协商速率 — · 载波变化 512/20 00:51:24恢复连通载波 已连通 · 协商速率 — · 载波变化 412/20 00:50:39断开载波 已断开 · 协商速率 — · 载波变化 3"
+      }
+    ],
+    "down": [
+      {
+        "name": "e2-detail-1440-down",
+        "viewport": "1440x900",
+        "page": "1440/1440",
+        "main": "1152/1152",
+        "overflowing": 29,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok",
+          "链路正常:ok",
+          "链路断开:err"
+        ],
+        "section": "1110x391",
+        "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:45:59物理载波断开：网线可能已拔出，或对端未上电。载波已断开协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:66:26:96MTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化5未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+      },
+      {
+        "name": "e2-detail-760-down",
+        "viewport": "760x900",
+        "page": "760/760",
+        "main": "728/728",
+        "overflowing": 0,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok"
+        ],
+        "section": "736x391",
+        "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:46:04物理载波断开：网线可能已拔出，或对端未上电。载波已断开协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:66:26:96MTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化5未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+      },
+      {
+        "name": "e2-detail-390-down",
+        "viewport": "390x844",
+        "page": "390/390",
+        "main": "358/358",
+        "overflowing": 3,
+        "console_errors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "badges": [
+          "链路正常:ok"
+        ],
+        "section": "366x584",
+        "section_text": "物理链路只读 sysfs / ethtool · 每 15 秒采样采集于 12/20 01:46:09物理载波断开：网线可能已拔出，或对端未上电。载波已断开协商速率—双工—自动协商—驱动virtio_net总线—MACbc:24:11:66:26:96MTU1500错误与丢包接收错误0发送错误0CRC 错误—丢包0 / 0冲突0载波变化5未安装 ethtool；速率、双工与 CRC 不可读。最近载波变化轮询观察事件；短于采样间隔的抖动可能合并为一条。暂无。监控启动后每 15 秒采样一次。"
+      }
+    ]
+  },
+  "screenshots": [
+    {
+      "name": "e2-detail-1440-brlan.png",
+      "bytes": 123271,
+      "sha256": "bc8cee9c3b9581f5ca0e54be49bfabd77fbc52d0b1dd4c601edd4a6cf9657b17"
+    },
+    {
+      "name": "e2-detail-1440-down.png",
+      "bytes": 104406,
+      "sha256": "64f6480f7f45410cd59308bf59e8490ac339128f77925be25bc1de652493d2ea"
+    },
+    {
+      "name": "e2-detail-1440.png",
+      "bytes": 102246,
+      "sha256": "6cdf7651fcd002af2ee37c54be5814dbb2138d24bd216c0ec5c447ba16f617e2"
+    },
+    {
+      "name": "e2-detail-390-brlan.png",
+      "bytes": 61735,
+      "sha256": "4baf90777ee1229f91e60641dadefcede3eb3ba79adee77f889cbd89637313fe"
+    },
+    {
+      "name": "e2-detail-390-down.png",
+      "bytes": 48452,
+      "sha256": "4228d26e02fc33cc52af48d3813b5183f13c235fc205ff0ba307a511831d65d5"
+    },
+    {
+      "name": "e2-detail-390.png",
+      "bytes": 47899,
+      "sha256": "516db0424c6eddeb7ab2c335628bd7a047ab2336204906190ab9be9a62f911da"
+    },
+    {
+      "name": "e2-detail-760-brlan.png",
+      "bytes": 77392,
+      "sha256": "936fac71a1c94b65f39fcf13d771064b1e2503d5ca4b432942fb2ad22bc84062"
+    },
+    {
+      "name": "e2-detail-760-down.png",
+      "bytes": 67322,
+      "sha256": "ddf92fea239d4b9e79e083ccf50388417106ff5d83a0ffe52ba23b387876eb93"
+    },
+    {
+      "name": "e2-detail-760.png",
+      "bytes": 68209,
+      "sha256": "05be7f894ffb5f9d88ee14e54bf14a70a38c487c3170490811dd72d558d96f73"
+    },
+    {
+      "name": "e2-topology-1440-brlan.png",
+      "bytes": 112428,
+      "sha256": "ec0b9e562fc5c49a84e5e28643ae87c99945174a2d88dcbadce94f25746d747e"
+    },
+    {
+      "name": "e2-topology-1440-down.png",
+      "bytes": 113589,
+      "sha256": "749fb92a7eee47084413f8796b5a5aef1e3d25c92ac8c0403f9071ce5b77d238"
+    },
+    {
+      "name": "e2-topology-1440.png",
+      "bytes": 112398,
+      "sha256": "84170b3d953184376deadcda98ecdca632793f2f9883f986e3ff35636cae6f19"
+    },
+    {
+      "name": "e2-topology-390-brlan.png",
+      "bytes": 50272,
+      "sha256": "f31856e5da23e9e057378266af04969c9ad4108fb3feb030a94a378fe8327fa9"
+    },
+    {
+      "name": "e2-topology-390-down.png",
+      "bytes": 48891,
+      "sha256": "4da5559eeca60e0ec3caf4f72d5468f2889c74ed9c8acef2f71e1b4471fc1b7e"
+    },
+    {
+      "name": "e2-topology-390.png",
+      "bytes": 50272,
+      "sha256": "f31856e5da23e9e057378266af04969c9ad4108fb3feb030a94a378fe8327fa9"
+    },
+    {
+      "name": "e2-topology-760-brlan.png",
+      "bytes": 59613,
+      "sha256": "a8ca52c4fe92a264b4f570749803937601712532d9689fec3c3688367e1cc002"
+    },
+    {
+      "name": "e2-topology-760-down.png",
+      "bytes": 61046,
+      "sha256": "a5472d5caf7949b68061aaf914bbff99bf615a9658de9d8dc0404e60e7c07b69"
+    },
+    {
+      "name": "e2-topology-760.png",
+      "bytes": 59555,
+      "sha256": "cad59ea920c67ea8fd1db93f97d6d240640d086a88291dae8878a9baf3905044"
+    }
+  ],
+  "tests": {
+    "frontend_unit": "22 files / 135 tests passed",
+    "link_diag_unit": "10 passed",
+    "vue_tsc": "passed",
+    "frontend_build": "passed; index-Zxp1C7VD.js 4,180.06 kB",
+    "gate": "15 gates PASS"
+  },
+  "cleanup": {
+    "history_file": "/root/.ostium/link-diagnostics/history.json deleted before restart",
+    "ostium_restart": "restart after clearing; started_at 1797702477",
+    "final_history": 0,
+    "note": "carrier_changes counters remain cumulative (ens19/br-lan = 6) because they come from the kernel; only the observation history was cleared."
+  },
+  "limitations": [
+    "220 has no ethtool, so speed, duplex, auto-negotiation and CRC remain unreadable; UI shows em dash and explains the degraded path.",
+    "No physical cable pull was possible on 220. E2 used admin down/up on spare ens19; real cable pull is deferred to E3.",
+    "Anomaly screenshots were captured while ens19 was down; br-lan carrier also dropped because ens19 is its member.",
+    "On the self-signed 220 origin each capture logs one SSL certificate console error; application requests succeeded and the page threw no pageerror.",
+    "390 keeps three pre-existing service-row internal overflows (MSS 6px, WR 8px, DHCPv4 21px); physical-link block itself does not overflow.",
+    "Screenshots were taken before clearing history; production history is now 0 by design."
+  ]
+}

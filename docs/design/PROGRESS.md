@@ -4,9 +4,11 @@
 > 本页 `PROGRESS.html` 是同一 md 的零依赖渲染版；改 md 必须同轮 `python3 scripts/render_progress.py`，`scripts/ci_local.sh` 的 `docs` 门禁按 md 指纹拦不同步的渲染版。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-20（E1 物理链路诊断已部署 220：26.6.1 只读采集 sysfs、ethtool 降级原因、carrier 变化历史；已做端到端验收）
+最后更新：2026-12-20（E2 `26.6.2` 收口：拓扑节点/桌面表格/移动列表/详情物理链路、载波历史与异常高亮；15 项门禁、220 部署与 `v26.6.2` tag）
 
-当前待办：E2 `26.6.2` 接口详情/拓扑节点异常高亮与三档响应式｜E3 `26.7.0` 大轮收口（实插拔一次）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。完整状态与挂账见 §3。
+当前待办：E3 `26.7.0` 大轮收口（真实网线插拔一次）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。E2 已收口；E3 子任务见 §3.1.2。
+
+历史 2026-12-20 02:00（物理链路诊断 E2 / `26.6.2`）：① 前端新增 `systemLinkDiagnostics.ts`、`lib/network/link_diag.ts`、`stores/linkDiag.ts`、`LinkDiagBadge.vue`、`PhysicalLinkSection.vue`，接入拓扑节点、桌面接口表、760/390 列表与详情面板；字段严格按 Rust `LinkDiagnosticsSnapshot` / `LinkInterface` / `LinkCarrierEvent` / `LinkMonitorStatus` 对齐，请求 `silent`，15 秒轮询、离开页面即停。② 判定口径：仅物理接口判链路状态；`carrier=false` 或 `carrier=null && operstate=down` 判断开（修掉 220 上 `ip link set down` 后 sysfs carrier 读成 null 的漏判）；`carrier=true && link_detected=false` 判异常；链路错误只累计收发错误、CRC 与冲突，`rx_dropped/tx_dropped` 只展示不判红；`speed_mbps=null` 显示 `—`，不补 0。节点 err 红边框、warn 琥珀边框，断链时状态徽标改为「链路断开」；桌面表新增「物理链路」列，非物理显示 `—`。③ 详情 `PhysicalLinkSection` 展示载波、协商速率、双工、自动协商、驱动、总线、MAC、MTU，以及错误/丢包/CRC/冲突/载波变化；无 ethtool 明示「速率、双工与 CRC 不可读」；最近 5 条轮询观察事件；虚拟/桥接接口改为「链路诊断」并说明载波随成员变化。④ 220 实测：`available=true`、10 接口；`ens18` carrier=true、speed/duplex=null、carrier_changes=2；`ens19`/`br-lan` carrier_changes=6；`ethtool.available=false`。把备用 `ens19` 临时 admin down：sysfs carrier=null、operstate=down，`br-lan` 同步 down，历史新增 down/up，UI 出现红边框、红色「链路断开」与「物理载波断开」提示；随后 `ens19 up` 恢复。⑤ 截图 18 张：normal（ens18）、brlan（4 条历史）与 down（ens19 异常）各 1440/760/390；三档页面/主内容宽度 1440/1440、1152/1152、760/760、728/728、390/390、358/358，无页面横向滚动；1440 的 29 个 overflowing 仍是既有 Vue Flow 节点壳与 service-pill，390 的 3 个是既有 `service-row`，均不属物理链路区块。自签 220 每档 1 条 SSL 证书控制台提示，应用请求成功、无 pageerror。⑥ 测试：链路单测 10 条、全量 Vitest 22 文件/135 例、`vue-tsc --noEmit`、`npm run build` 通过；`release_220.sh` 门禁 15 项全绿（章 `sha=8541389f0`、`2026-12-19T17:22:47Z`）。⑦ 发布：提交 `8541389f0`；220 `/api/version` = `26.6.2 / git=8541389f0 / web_index_sha256=69280b5a… / started_at=1797702477`；二进制 68,780,816 B、`sha256=bbd7cf99…`；回滚点 `bak-deploy-8541389f0-20261220-014002`；静态引用缺失 0 / 孤儿 0。⑧ 清理：测试历史 `history.json` 已不可逆删除并重启，220 最终 `history=0`，内核 `carrier_changes` 保留 6；证据 `docs/design/audit-2026-12-20-e2/{evidence.json,snapshot-26.6.2.json,snapshot-down-ens19.json,snapshot-final-empty-history.json}` 与 18 张截图。限制：220 无 ethtool，速率/双工/CRC 仍不可读；本轮仅 admin down/up，不是真实网线插拔，E3 补；证据截图保留清理前的历史。
 
 历史 2026-12-20 00:15（物理链路诊断 E1 / `26.6.1`）：① 新增 `landscape-webserver/src/system/link_diag.rs` 与 `GET /api/v1/system/link-diagnostics`，只读采集 `/sys/class/net/*` 的接口名、物理/虚拟/loopback 分类、ifindex、type、MAC、operstate、carrier、MTU、driver、bus、speed、duplex、link、statistics（rx/tx bytes/packets/errors/dropped、collisions、carrier_changes）；字段缺失返回 `null`，不补 0。② `ethtool` 只补 sysfs 拿不到的协商速率/双工与 `-S` 的 CRC/详细错误；220 未安装 `ethtool` 时仍返回 sysfs 数据，`ethtool.available=false` 并在 `reason` 明写“CRC/详细错误不可读、speed=-1/duplex=unknown 的接口无法补齐”，每个受影响接口也有 notes。③ 后台每 15 秒轮询 carrier/operstate/carrier_changes，变化写 `LAND_HOME_PATH/link-diagnostics/history.json`（目录 `0700`、文件 `0600`、原子替换、最多 300 条）；轮询窗口内多次翻转只记一条观察事件，内核累计值仍保留。④ 220 实测：`available=true`、接口 10 个，`ens18`/`ens19` 均为 physical、carrier=true、carrier_changes=2、speed/duplex 为 `null`；`br-lan` speed/duplex 为 `null`；`lo` type=772、无物理链路；`mihomo-tun` 有 sysfs speed=10000/full。用临时 veth `diagveth0` 下/上翻转，历史记录 `down`→`up` 两条（carrier_changes 3→4），随后删除 veth、重启 Ostium 清空测试历史，当前 `history=0`、`diagveth=0`。⑤ 单测 5 条（sysfs 真值、缺失字段 null、ethtool settings/诊断项/CRC 解析、up/down/changed 判定）通过；`test-webserver` 214 passed / 1 ignored，`cargo check --locked`、`clippy -D warnings`、`fmt` 通过。⑥ 发布：代码 `1f8dded7` 已推送；全量 `release_220.sh` 门禁 15 项、release 构建、前端构建与部署成功（构建期修复 WSL 根盘 `emergency_ro`：`e2fsck -f -y -D`、清理 195G incremental、compact 后 E 盘空闲 3.37→156 GB）。220 `/api/version` = `26.6.1 / git=1f8dded79 / web_index_sha256=5caacf48…`；二进制 68,773,520 B、`sha256=3f1150c3…`；回滚点 `bak-deploy-1f8dded79-20261220-000612`；静态引用缺失 0 / 孤儿 0。⑦ 证据 `docs/design/audit-2026-12-19-e1/{snapshot-26.6.1.json,evidence.json}`；限制：220 无 ethtool，CRC 与真实协商速率本轮不可读，E3 实插拔前需再确认；历史只保留轮询观察事件，不是逐次内核事件。
 
@@ -332,7 +334,7 @@
 | 大轮 | 版本 | 内容 | 状态 | 下一动作 |
 |---|---|---|---|---|
 | D 全链路规则解释 | `26.5.1`–`26.6.0` | 设备/IP/域名/端口/方向 → Flow → 出口 → 防火墙 → NAT → DNS/代理；一条链展示命中规则、最终结论与未命中原因 | D1、D2、D3 已完成 | D1 `26.5.1` 解析器与 220 六条路径已收口；D2 `26.5.2` 规则链页与双入口已部署 220 并实测出/入向；D3 `26.6.0` 大轮收口：220 六条路径 `all_ok=true`、`wrong_count=0`、`read_only_all=true`、`cleanup_restored=true`，夹具已清零，`v26.6.0` 已推送；E1 `26.6.1` 已接续完成 |
-| E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | E1 已完成，E2 待开工 | E1 `26.6.1`：只读 sysfs + ethtool 补强，220 无 ethtool 按降级返回原因；`ens18`/`ens19` speed/duplex 为 null、carrier_changes=2，carrier 历史 `down/up` 实测，测试 veth 与历史已清理；代码 `1f8dded7`、220 部署 `git=1f8dded79`、tag `v26.6.1` |
+| E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | E1、E2 已完成；E3 待收口 | E1 `26.6.1`：只读 sysfs + ethtool 补强，220 无 ethtool 按降级返回原因；代码 `1f8dded7`、tag `v26.6.1`。E2 `26.6.2`：拓扑节点/桌面表/移动列表/详情全部接入，异常红边框与「链路断开」，载波历史与无 ethtool 降级文案；220 admin down 验证后清理历史；提交 `8541389f0`、部署 `git=8541389f0`、tag `v26.6.2`。真实网线插拔留 E3 |
 | F 访客 / IoT 网络向导 | `26.7.1`–`26.8.0` | 向导生成 VLAN + DHCP + 防火墙隔离；Wi-Fi 访客 AP；可命名、删除、回滚 | 未开始 | 等 E 收口；Wi-Fi 片按 220 是否有无线网卡标阻塞 |
 | G WAN 质量策略 | `26.8.1`–`26.9.0` | 延迟/丢包/抖动主动探测与历史；failover 阈值、回切迟滞、会话粘性 | 未开始 | 接入现有 failover 事件；断 WAN 实测 |
 | H UPS / 磁盘健康 | `26.9.1`–`26.10.0` | NUT 状态与事件、SMART 读取与阈值；概览与告警接入 | 未开始 | 220 无 UPS 时标未安装，不伪造在线 |
@@ -341,6 +343,28 @@
 | K LLDP / 拓扑自动发现 | `26.12.1`–`26.13.0` | LLDP/SNMP 邻居采集、交换机/AP 端口映射；拓扑叠加与冲突解释 | 未开始 | 无邻居标空态，不覆盖手工接线 |
 | L mDNS 反射 | `26.13.1`–`26.14.0` | 跨 VLAN mDNS 反射、白名单、TTL/缓存、状态与日志 | 未开始 | 默认关闭；不抢 5353 |
 | M 专业项 | `26.14.1`–`26.14.2` | LACP / bonding（至少 2 口，失败回滚）；双机 HA（keepalived/CARP）方案与最小闭环 | 未开始 | 按硬件与场景排，不阻塞主线 |
+
+#### 3.1.1 E2 `26.6.2` 子任务
+
+| # | 子任务 | 状态 | 验收 / 边界 |
+|---|---|---|---|
+| E2.1 | 链路诊断 API 客户端与类型 | 已完成 | 字段按 Rust `LinkDiagnosticsSnapshot` 对齐；请求 `silent`，轮询失败不弹 toast |
+| E2.2 | 判定、格式化与错误汇总 | 已完成 | carrier=false 或（carrier=null 且 operstate=down）判断开；载波/检测不一致判异常；速率 null 显示 `—`，不补 0；丢包只展示、不判链路错误；10 条单测通过 |
+| E2.3 | 15 秒轮询 store | 已完成 | `START/STOP/UPDATE_INFO`；离开拓扑页即停；并发请求去重 |
+| E2.4 | 拓扑节点状态与异常高亮 | 已完成 | 物理接口显示「链路正常/链路断开/链路错误 N/链路异常」；err 红边框、warn 琥珀边框；载波断开时状态徽标同步改为「链路断开」 |
+| E2.5 | 接口详情物理链路区块 | 已完成 | 载波、协商速率、双工、自动协商、驱动、总线、MAC、MTU；错误/丢包/CRC/冲突/载波变化；无 ethtool 明示不可读；最近 5 条载波事件；虚拟/桥接接口显示「载波随成员变化」及历史 |
+| E2.6 | 桌面表格与移动列表入口 | 已完成 | 1440 接口表新增「物理链路」列；760/390 列表行 meta 显示徽标 |
+| E2.7 | 1440/760/390 响应式 | 已完成 | 页面与主内容均无横向滚动（1440 1440/1440、760 760/760、390 390/390）；390 仅保留既有 `service-row` 内部溢出，不属本区块 |
+| E2.8 | 220 载波变化可见 | 已完成（非物理插拔） | `ens19` 临时 admin down/up，`br-lan` 记录 down/up；异常态红边框、红色「链路断开」与详情提示已在 1440/760/390 截图；恢复后测试历史已清理，真实网线插拔留 E3 |
+| E2.9 | 门禁、`26.6.2` 部署、文档与 tag | 已完成 | 15 项门禁全绿；220 `26.6.2 / git=8541389f0 / web=69280b5a…`；二进制 68,780,816 B、`sha256=bbd7cf99…`；回滚点 `bak-deploy-8541389f0-20261220-014002`；`v26.6.2` 已打并推送 |
+
+#### 3.1.2 E3 `26.7.0` 大轮收口子任务
+
+| # | 子任务 | 状态 | 验收 / 边界 |
+|---|---|---|---|
+| E3.1 | 真实网线插拔一次 | 待开始 | 在 220 的物理口上拔下/插回网线，确认 carrier 变化、历史事件、节点红边框/「链路断开」与详情提示真实出现；无物理插拔条件时不得用 admin down 冒充，需在进度里记明 |
+| E3.2 | 收口回归与版本进位 | 待开始 | 三档 normal/历史/异常截图复拍；全量 15 项门禁；`26.7.0` 版本进位、release 构建、部署 220 并核对 `version/git/web_index_sha256`、二进制 sha、回滚点与静态引用 |
+| E3.3 | 文档、tag 与台账 | 待开始 | 更新 `PROGRESS.md/HTML`、`CHANGELOG.md`、`AGENTS.md`；打 `v26.7.0` 并推送；台账写入真实插拔与无 ethtool 限制 |
 
 ### 3.2 阻塞与挂账
 

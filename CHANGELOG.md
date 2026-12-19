@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.6.2 — 2026-12-20
+
+### 物理链路诊断 E2：拓扑节点、接口列表与详情的链路状态（26.6.2）
+
+- 新增 `landscape-webui/src/api/systemLinkDiagnostics.ts`、`src/lib/network/link_diag.ts`、`src/stores/linkDiag.ts`、`src/components/topology/LinkDiagBadge.vue`、`src/components/topology/PhysicalLinkSection.vue`；修改 `FlowNode.vue`、`MobileTopology.vue`、`TopologyDetailPanel.vue`、`views/Topology.vue` 与中英文 topology i18n。类型严格按 Rust `LinkDiagnosticsSnapshot` / `LinkInterface` / `LinkCarrierEvent` / `LinkMonitorStatus` 对齐；15 秒轮询，离开拓扑页即 `STOP`，请求 `silent`，轮询失败不反复弹 toast。
+- 判定口径：仅物理接口显示链路状态；`carrier=false` 或 `carrier=null && operstate=down` 判断开，覆盖 220 上 `ip link set down` 后 sysfs carrier 读成 null 的情况；`carrier=true && link_detected=false` 判异常；链路错误只累计收/发错误、CRC 与冲突，`rx_dropped/tx_dropped` 只展示不判红；`speed_mbps=null` 显示 `—`，不补 0。
+- 拓扑节点：物理接口显示「链路正常 / 链路断开 / 链路错误 N / 链路异常」；err 红边框、warn 琥珀边框；断链时节点状态徽标同步改为「链路断开」，避免「已连接」与「链路断开」同屏矛盾。页头「已连接」卡异常时追加「链路异常 N」并把图标 tone 改为 warn。
+- 接口入口：1440 桌面接口表新增「物理链路」列（第 6 列，宽 124px），非物理接口显示 `—`；760/390 移动列表在 meta 行显示 `LinkDiagBadge`，断链时行状态改为「链路断开」。
+- 接口详情：`PhysicalLinkSection` 展示载波、协商速率、双工、自动协商、驱动、总线、MAC、MTU，以及收/发错误、CRC、丢包、冲突、载波变化；无 ethtool 时只显示「未安装 ethtool；速率、双工与 CRC 不可读。」；最近 5 条轮询观察事件并注明合并语义；虚拟/桥接接口标题改「链路诊断」，说明「虚拟接口，无物理载波；载波随成员变化。」并同样展示历史。
+- 220 实机：`available=true`、10 接口；`ens18` carrier=true、speed/duplex=null、carrier_changes=2；`ens19`/`br-lan` carrier_changes=6；`ethtool.available=false`。备用 `ens19` 临时 admin down 后 sysfs carrier=null、operstate=down，`br-lan` 同步 down，UI 出现红边框、红色「链路断开」与「物理载波断开」提示；恢复 `ens19 up` 后历史写入 down/up。测试历史随后不可逆删除并重启，220 最终 `history=0`，内核 `carrier_changes` 保留 6。
+- 截图 18 张：normal（ens18）、brlan（4 条历史）与 down（ens19 异常）各 1440/760/390；三档页面/主内容 1440/1440、1152/1152、760/760、728/728、390/390、358/358，无页面横向滚动；1440 的 29 个 overflowing 仍是既有 Vue Flow 节点壳与 service-pill，390 的 3 个是既有 `service-row`。自签 220 每档 1 条 SSL 证书控制台提示，应用请求成功、无 pageerror。
+- 测试：链路单测 10 条、全量 Vitest 22 文件/135 例、`vue-tsc --noEmit`、`npm run build` 通过；`release_220.sh` 门禁 15 项全绿（章 `sha=8541389f0`、`2026-12-19T17:22:47Z`），前端 `index-Zxp1C7VD.js` 4,180.06 kB / `index-CICe56gt.css` 385.80 kB。
+- 发布：提交 `8541389f0`；220 `/api/version` = `26.6.2 / git=8541389f0 / web_index_sha256=69280b5a3f826995b815417cd2bd921458c53a57c9068ccafff59326bb1e1666 / started_at=1797702477`；二进制 68,780,816 B、`sha256=bbd7cf99648e679cb6c6fa2e265d4fe8cf98edeaae30bad9ea200c0592fc9510`；回滚点 `/root/.ostium/bak-deploy-8541389f0-20261220-014002`；静态引用缺失 0 / 孤儿 0。
+- 证据 `docs/design/audit-2026-12-20-e2/{evidence.json,snapshot-26.6.2.json,snapshot-down-ens19.json,snapshot-final-empty-history.json}` 与 18 张截图。限制：220 无 ethtool，速率/双工/CRC 仍不可读；本轮仅 admin down/up，不是真实网线插拔，E3 补；证据截图保留清理前的历史。
+
 ## 26.6.1 — 2026-12-20
 
 ### 物理链路诊断 E1：只读采集 sysfs + ethtool 补强（26.6.1）
