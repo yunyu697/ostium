@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.6.1 — 2026-12-20
+
+### 物理链路诊断 E1：只读采集 sysfs + ethtool 补强（26.6.1）
+
+- 新增 `landscape-webserver/src/system/link_diag.rs`：只读 `/sys/class/net/*`，返回接口名、物理/虚拟/loopback 分类、ifindex、type、MAC、operstate、carrier、MTU、driver、bus、speed、duplex、link、sysfs statistics（rx/tx bytes/packets/errors/dropped、collisions、carrier_changes）。缺失字段返回 `null` 而不是 0；无 sysfs 时返回 `available=false` + `read_error`。
+- `ethtool` 只补 sysfs 拿不到的协商速率/双工与 `ethtool -S` 的 CRC/详细错误；仅保留诊断相关键。220 当前未安装 `ethtool`，接口仍返回 sysfs 数据，`ethtool.available=false` 且 `reason` 明写“CRC/详细错误不可读、speed=-1/duplex=unknown 的接口无法补齐”，受影响接口同时写 notes。
+- carrier 变化历史由后台每 15 秒轮询 carrier/operstate/carrier_changes，变化写 `LAND_HOME_PATH/link-diagnostics/history.json`；目录 `0700`、文件 `0600`、原子替换、最多 300 条。轮询窗口内多次翻转只记一条观察事件，内核 `carrier_changes` 仍保留累计值。
+- 新增 `GET /api/v1/system/link-diagnostics`，响应 `CommonApiResp<LinkDiagnosticsSnapshot>`；注册 `system/mod.rs`、`app/mod.rs`、`bootstrap.rs`、`openapi.rs`。
+- 单测 5 条：sysfs 真值读取、缺失字段保持 `null`、ethtool settings 解析、ethtool 诊断项与 CRC 解析、carrier up/down/changed 判定；`cargo test -p landscape-webserver link_diag` 通过，`test-webserver` 214 passed / 1 ignored；`cargo check --locked`、`clippy -D warnings`、`fmt` 通过。
+- 220 实机：`available=true`、接口 10 个；`ens18`/`ens19` 为 physical、carrier=true、carrier_changes=2、speed/duplex=null；`br-lan` speed/duplex=null；`lo` type=772、无物理链路；`mihomo-tun` sysfs speed=10000/full。用临时 veth `diagveth0` 下/上翻转，历史记录 `down`→`up` 两条（carrier_changes 3→4）；随后删除 veth、重启 Ostium 清空测试历史，当前 `history=0`、`diagveth=0`。
+- 发布：代码 `1f8dded7` 已推送；全量 `release_220.sh` 门禁 15 项、release 构建、前端构建与部署成功。构建期修复 WSL 根盘 `emergency_ro`：Docker WSL 对 VHD `e2fsck -f -y -D`，清理 195G incremental 构建缓存，移动 `E:\WSL\archives` 3.37 GB 到 `C:\WSL\archives`，`wsl --manage ostium-build --compact` 后 E 盘空闲 3.37→156 GB 并恢复启动。
+- 220 终版 `/api/version` = `26.6.1 / git=1f8dded79 / web_index_sha256=5caacf48… / started_at=1797696713`；二进制 68,773,520 B、`sha256=3f1150c3d2df1dccbce7c19900222ec744bbd8bfb034990d031f6741d25d4967`；回滚点 `bak-deploy-1f8dded79-20261220-000612`；静态引用缺失 0 / 孤儿 0。
+- 证据 `docs/design/audit-2026-12-19-e1/{snapshot-26.6.1.json,evidence.json}`：`available=true`、`ethtool_available=false`、`ens18/ens19 speed=null/duplex=null/carrier_changes=2`、history 两条 `down/up`。限制：220 无 `ethtool`，CRC 与真实协商速率本轮不可读，E3 实插拔前需再确认；历史为轮询观察事件，不是逐次内核事件。
+- `v26.6.1` annotated tag 指向 `1f8dded7` 并已推送；`PROGRESS.md` / `PROGRESS.html` §3.1、§4 同步。
+
 ## 26.6.0 — 2026-12-19
 
 ### 规则链解释 D3：26.6.0 大轮收口

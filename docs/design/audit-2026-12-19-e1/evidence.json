@@ -1,0 +1,84 @@
+{
+  "endpoint": "GET /api/v1/system/link-diagnostics",
+  "available": true,
+  "ethtool_available": false,
+  "ethtool_reason": "未找到 ethtool：CRC/详细错误计数不可读；sysfs speed 为 -1 或 duplex=unknown 的接口无法补齐协商速率/双工",
+  "interface_count": 10,
+  "ens18": {
+    "kind": "physical",
+    "physical": true,
+    "speed_mbps": null,
+    "duplex": null,
+    "carrier": true,
+    "carrier_changes": 2,
+    "rx_bytes": 2961572938,
+    "tx_bytes": 339298057,
+    "rx_errors": 0,
+    "tx_errors": 0,
+    "rx_dropped": 0,
+    "tx_dropped": 0
+  },
+  "ens19": {
+    "kind": "physical",
+    "physical": true,
+    "speed_mbps": null,
+    "duplex": null,
+    "carrier": true,
+    "carrier_changes": 2
+  },
+  "br_lan": {
+    "kind": "virtual",
+    "speed_mbps": null,
+    "duplex": null,
+    "carrier": true
+  },
+  "lo": {
+    "kind": "loopback",
+    "iface_type": 772,
+    "speed_mbps": null,
+    "duplex": null
+  },
+  "mihomo_tun": {
+    "kind": "virtual",
+    "speed_mbps": 10000,
+    "duplex": "full",
+    "speed_source": "sysfs"
+  },
+  "history_events": [
+    {
+      "at": 1797696543,
+      "iface": "diagveth0",
+      "transition": "down",
+      "carrier": false,
+      "carrier_changes": 3,
+      "speed_mbps": 10000,
+      "duplex": "full",
+      "rx_errors": 0,
+      "tx_errors": 0,
+      "rx_dropped": 0,
+      "tx_dropped": 0
+    },
+    {
+      "at": 1797696573,
+      "iface": "diagveth0",
+      "transition": "up",
+      "carrier": true,
+      "carrier_changes": 4,
+      "speed_mbps": 10000,
+      "duplex": "full",
+      "rx_errors": 0,
+      "tx_errors": 0,
+      "rx_dropped": 0,
+      "tx_dropped": 1
+    }
+  ],
+  "history_monitor": {
+    "last_poll_at": 1797696633,
+    "last_error": null
+  },
+  "cleanup": {
+    "diagveth_removed": true,
+    "history_test_events_removed": true,
+    "note": "temp veth and test history cleared; Ostium restarted at started_at=1797696713; history=0, diagveth=0"
+  }
+}
