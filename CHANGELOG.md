@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.6.0 — 2026-12-19
+
+### 规则链解释 D3：26.6.0 大轮收口
+
+- 版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`landscape-webui/package.json` 到 `26.6.0`，提交 `ab54f551b`；本轮不改规则链功能，只做收口与发布。本地全量门禁 15 项全绿，门禁章 `sha=ab54f551b`、`2026-12-19T13:57:57Z`。
+- 前端产物 `dist/assets/index-CerQeHkv.js` 4,164.25 kB、`dist/assets/index-CuTh0Ide.css` 380.30 kB；二进制 68,577,808 B、`sha256=3d5b439ecace1493685d342688f5a923a6e5380f54a418a80890d768661a334a`。发布只走 `release_220.sh`：同步构建副本、构建前端、`DOCKER_ARCH=amd64`，远端二进制 sha 一致。
+- 220 部署后 `/api/version` = `26.6.0 / git=ab54f551b / web_index_sha256=c5b671e29ce49f3df0e22d1746942004bf64c5da747ee50c4fc28dc67e623977 / started_at=1797689633`；静态资产 7 个引用逐个 sha256 对齐，prune 2 个 scalar 孤儿（8800K → 4868K），引用缺失 0 / 孤儿 0；回滚点 `/root/.ostium/bak-deploy-ab54f551b-20261219-221349`。
+- 220 只读对拍 6 条路径，全部各连续 trace 两次：MAC → Flow 1/`ens18`、IP `/24` 压 MAC → Flow 2/`ens18`、`203.0.113.0/24` → `firewall.blacklist`、入向 18080 → `192.168.5.35` → `local`、入向 18081 源不匹配 → `static_nat.source_cidr`、`d1-trace.example` DNS redirect → `mihomo-tun` → `proxy`。`evidence.json`：`all_ok=true`、`wrong_count=0`、`nondeterministic=[]`、`read_only_all=true`、`cleanup_restored=true`、`cleanup_swept=[]`；12 次 trace 两两规范化一致。
+- 只读口径：6 条 trace 前后对 Flow rules、黑名单、静态 NAT、DNS rules 四个配置端点做快照，要求 `before == after`。验收脚本同时把 WAN link 出口读取字段修正为 `attach_iface_name`，`ens18` 成为显式期望出口，不再因字段缺失跳过断言。
+- 夹具清理后 220 回到基线：Flow 0、黑名单 0、静态 NAT 3 条原有、DNS 1 条默认，`d3-` 前缀残留 0。
+- 限制：解释器仍只判定黑名单阻断，nft 默认 forward 策略、GeoKey、IPv6 静态 NAT、DNS 解析后的后续路径写 `unknown_reasons`；页面查询不自动刷新；220 无已登记设备。
+- `v26.6.0` annotated tag 指向 `ab54f551b` 并已推送；证据在 `docs/design/audit-2026-12-19-d3/{d3_accept.py,evidence.json}`；`PROGRESS.md` / `PROGRESS.html` §3.1、§4 同步。
+
 ## 26.5.2 — 2026-12-19
 
 ### 规则链解释 D2：规则链页面与双入口（26.5.2）

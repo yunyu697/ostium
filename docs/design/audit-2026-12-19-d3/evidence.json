@@ -1,0 +1,669 @@
+{
+  "version": {
+    "version": "26.6.0",
+    "git": "ab54f551b",
+    "web_index_sha256": "c5b671e29ce49f3df0e22d1746942004bf64c5da747ee50c4fc28dc67e623977",
+    "started_at": 1797689633
+  },
+  "base": "https://100.64.18.19",
+  "links": {
+    "wan": {
+      "id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "name": "",
+      "attach_iface_name": "ens18",
+      "kind": {
+        "t": "ethernet"
+      }
+    },
+    "mihomo": {
+      "id": null,
+      "name": null,
+      "attach_iface_name": null
+    }
+  },
+  "device": {
+    "mac": "bc:24:11:de:6f:30",
+    "ipv4": "192.168.5.35",
+    "id": null
+  },
+  "fixtures": {
+    "flows": [
+      {
+        "id": "3bed7f26-db34-4a32-a1cc-c2f2bc4e3403",
+        "flow_id": 1,
+        "name": "d3-mac-direct"
+      },
+      {
+        "id": "6c2a2ea5-4d27-406d-920d-d479cbb03799",
+        "flow_id": 2,
+        "name": "d3-ip-direct"
+      }
+    ],
+    "blacklists": [
+      "ed14fdf7-934f-4076-a8de-907aa196c476"
+    ],
+    "nats": [
+      "6c8e6c6f-521d-44fd-95c6-ac03ab06f676",
+      "af36b514-5854-44b2-a170-368a7b5c2a77"
+    ],
+    "dns": [
+      "03edf958-cac0-497d-a7be-c1776b2a5627"
+    ]
+  },
+  "results": [
+    {
+      "name": "1-MAC-Flow-to-WAN",
+      "ok": true,
+      "query": {
+        "src_mac": "bc:24:11:de:6f:30",
+        "dst_ipv4": "1.1.1.1",
+        "protocol": "tcp",
+        "dst_port": 443
+      },
+      "final": {
+        "verdict": "allow",
+        "summary": "放行：Flow 1 -> ens18",
+        "egress": "ens18",
+        "blocked_by": null,
+        "unknown_reasons": [
+          "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+        ]
+      },
+      "stages": [
+        {
+          "stage": "flow",
+          "status": "matched",
+          "summary": "命中 Flow 1（d3-mac-direct）",
+          "rule_id": null,
+          "rule_name": "d3-mac-direct",
+          "details": [
+            {
+              "label": "匹配项",
+              "value": "MAC bc:24:11:de:6f:30"
+            },
+            {
+              "label": "规则序号",
+              "value": "1"
+            },
+            {
+              "label": "运行时命中方式",
+              "value": "MAC"
+            },
+            {
+              "label": "候选入口规则",
+              "value": "Flow 1 · MAC bc:24:11:de:6f:30"
+            }
+          ]
+        },
+        {
+          "stage": "egress",
+          "status": "matched",
+          "summary": "出口：ens18",
+          "rule_id": null,
+          "rule_name": null,
+          "details": [
+            {
+              "label": "出口类型",
+              "value": "直连链路/netns"
+            },
+            {
+              "label": "权重",
+              "value": "1"
+            }
+          ]
+        },
+        {
+          "stage": "firewall",
+          "status": "passed",
+          "summary": "未命中防火墙黑名单；LAN→WAN 出向未配置其他阻断规则",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "nat",
+          "status": "matched",
+          "summary": "出口 ens18 启用 NAT（SNAT/MASQUERADE）",
+          "rule_id": null,
+          "rule_name": null,
+          "details": [
+            {
+              "label": "WAN link",
+              "value": "ens18"
+            }
+          ]
+        },
+        {
+          "stage": "dns",
+          "status": "missing",
+          "summary": "目的 IP 1.1.1.1 无 DNS/IP 规则命中，按 Flow 出口",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "proxy",
+          "status": "passed",
+          "summary": "未命中代理规则，按出口直连",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        }
+      ],
+      "hints": [],
+      "unknown_reasons": [
+        "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+      ],
+      "read_only": true,
+      "deterministic": true
+    },
+    {
+      "name": "2-IP-prefix-beats-MAC",
+      "ok": true,
+      "query": {
+        "src_mac": "bc:24:11:de:6f:30",
+        "src_ipv4": "192.168.5.35",
+        "dst_ipv4": "1.1.1.1",
+        "protocol": "tcp",
+        "dst_port": 443
+      },
+      "final": {
+        "verdict": "allow",
+        "summary": "放行：Flow 2 -> ens18",
+        "egress": "ens18",
+        "blocked_by": null,
+        "unknown_reasons": [
+          "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+        ]
+      },
+      "stages": [
+        {
+          "stage": "flow",
+          "status": "matched",
+          "summary": "命中 Flow 2（d3-ip-direct）",
+          "rule_id": null,
+          "rule_name": "d3-ip-direct",
+          "details": [
+            {
+              "label": "匹配项",
+              "value": "IP 192.168.5.35/24"
+            },
+            {
+              "label": "规则序号",
+              "value": "1"
+            },
+            {
+              "label": "运行时命中方式",
+              "value": "IPv4"
+            },
+            {
+              "label": "候选入口规则",
+              "value": "Flow 1 · MAC bc:24:11:de:6f:30；Flow 2 · IP 192.168.5.35/24"
+            }
+          ]
+        },
+        {
+          "stage": "egress",
+          "status": "matched",
+          "summary": "出口：ens18",
+          "rule_id": null,
+          "rule_name": null,
+          "details": [
+            {
+              "label": "出口类型",
+              "value": "直连链路/netns"
+            },
+            {
+              "label": "权重",
+              "value": "1"
+            }
+          ]
+        },
+        {
+          "stage": "firewall",
+          "status": "passed",
+          "summary": "未命中防火墙黑名单；LAN→WAN 出向未配置其他阻断规则",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "nat",
+          "status": "matched",
+          "summary": "出口 ens18 启用 NAT（SNAT/MASQUERADE）",
+          "rule_id": null,
+          "rule_name": null,
+          "details": [
+            {
+              "label": "WAN link",
+              "value": "ens18"
+            }
+          ]
+        },
+        {
+          "stage": "dns",
+          "status": "missing",
+          "summary": "目的 IP 1.1.1.1 无 DNS/IP 规则命中，按 Flow 出口",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "proxy",
+          "status": "passed",
+          "summary": "未命中代理规则，按出口直连",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        }
+      ],
+      "hints": [],
+      "unknown_reasons": [
+        "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+      ],
+      "read_only": true,
+      "deterministic": true
+    },
+    {
+      "name": "3-blacklist-blocks",
+      "ok": true,
+      "query": {
+        "src_mac": "bc:24:11:de:6f:30",
+        "src_ipv4": "192.168.5.35",
+        "dst_ipv4": "203.0.113.9",
+        "protocol": "tcp",
+        "dst_port": 443
+      },
+      "final": {
+        "verdict": "block",
+        "summary": "阻断：firewall.blacklist",
+        "egress": "ens18",
+        "blocked_by": "firewall.blacklist",
+        "unknown_reasons": [
+          "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+        ]
+      },
+      "stages": [
+        {
+          "stage": "flow",
+          "status": "matched",
+          "summary": "命中 Flow 2（d3-ip-direct）",
+          "rule_id": null,
+          "rule_name": "d3-ip-direct",
+          "details": [
+            {
+              "label": "匹配项",
+              "value": "IP 192.168.5.35/24"
+            },
+            {
+              "label": "规则序号",
+              "value": "1"
+            },
+            {
+              "label": "运行时命中方式",
+              "value": "IPv4"
+            },
+            {
+              "label": "候选入口规则",
+              "value": "Flow 1 · MAC bc:24:11:de:6f:30；Flow 2 · IP 192.168.5.35/24"
+            }
+          ]
+        },
+        {
+          "stage": "egress",
+          "status": "matched",
+          "summary": "出口：ens18",
+          "rule_id": null,
+          "rule_name": null,
+          "details": [
+            {
+              "label": "出口类型",
+              "value": "直连链路/netns"
+            },
+            {
+              "label": "权重",
+              "value": "1"
+            }
+          ]
+        },
+        {
+          "stage": "firewall",
+          "status": "blocked",
+          "summary": "目的 IP 203.0.113.9 命中防火墙黑名单「d3-blacklist」",
+          "rule_id": "ed14fdf7-934f-4076-a8de-907aa196c476",
+          "rule_name": "d3-blacklist",
+          "details": [
+            {
+              "label": "规则 ID",
+              "value": "ed14fdf7-934f-4076-a8de-907aa196c476"
+            },
+            {
+              "label": "过期",
+              "value": "永久"
+            }
+          ]
+        },
+        {
+          "stage": "nat",
+          "status": "skipped",
+          "summary": "已被防火墙阻断，不再进入 NAT",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "dns",
+          "status": "skipped",
+          "summary": "已被防火墙阻断，不再进入 DNS/代理",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "proxy",
+          "status": "skipped",
+          "summary": "已被防火墙阻断",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        }
+      ],
+      "hints": [],
+      "unknown_reasons": [
+        "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+      ],
+      "read_only": true,
+      "deterministic": true
+    },
+    {
+      "name": "4-inbound-NAT-hit",
+      "ok": true,
+      "query": {
+        "direction": "wan_to_lan",
+        "src_ipv4": "198.51.100.10",
+        "dst_ipv4": "10.0.0.220",
+        "dst_port": 18080,
+        "protocol": "tcp",
+        "wan_link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a"
+      },
+      "final": {
+        "verdict": "local",
+        "summary": "本机投递：静态 NAT 转发到 192.168.5.35",
+        "egress": "192.168.5.35",
+        "blocked_by": null,
+        "unknown_reasons": []
+      },
+      "stages": [
+        {
+          "stage": "flow",
+          "status": "skipped",
+          "summary": "入向连接不经过 Flow 入口匹配",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "egress",
+          "status": "skipped",
+          "summary": "入向出口由静态 NAT/端口转发决定",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "firewall",
+          "status": "passed",
+          "summary": "来源未被端口转发的来源限制拒绝",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "nat",
+          "status": "matched",
+          "summary": "命中静态 NAT「d3-nat-open」：WAN 18080 -> LAN 80 -> 192.168.5.35",
+          "rule_id": "6c8e6c6f-521d-44fd-95c6-ac03ab06f676",
+          "rule_name": "d3-nat-open",
+          "details": [
+            {
+              "label": "WAN link",
+              "value": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a"
+            },
+            {
+              "label": "协议",
+              "value": "tcp"
+            }
+          ]
+        },
+        {
+          "stage": "dns",
+          "status": "skipped",
+          "summary": "入向连接不经过 DNS 规则",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "proxy",
+          "status": "skipped",
+          "summary": "入向连接不经过代理出口",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        }
+      ],
+      "hints": [],
+      "unknown_reasons": [],
+      "read_only": true,
+      "deterministic": true
+    },
+    {
+      "name": "5-inbound-NAT-source-reject",
+      "ok": true,
+      "query": {
+        "direction": "wan_to_lan",
+        "src_ipv4": "203.0.113.50",
+        "dst_ipv4": "10.0.0.220",
+        "dst_port": 18081,
+        "protocol": "tcp",
+        "wan_link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a"
+      },
+      "final": {
+        "verdict": "block",
+        "summary": "阻断：来源不满足端口转发的来源限制",
+        "egress": "192.168.5.35",
+        "blocked_by": "static_nat.source_cidr",
+        "unknown_reasons": []
+      },
+      "stages": [
+        {
+          "stage": "flow",
+          "status": "skipped",
+          "summary": "入向连接不经过 Flow 入口匹配",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "egress",
+          "status": "skipped",
+          "summary": "入向出口由静态 NAT/端口转发决定",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "firewall",
+          "status": "blocked",
+          "summary": "来源 203.0.113.50 不在该转发规则允许的 source_cidr 内",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "nat",
+          "status": "matched",
+          "summary": "命中静态 NAT「d3-nat-restricted」：WAN 18081 -> LAN 81 -> 192.168.5.35",
+          "rule_id": "af36b514-5854-44b2-a170-368a7b5c2a77",
+          "rule_name": "d3-nat-restricted",
+          "details": [
+            {
+              "label": "WAN link",
+              "value": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a"
+            },
+            {
+              "label": "协议",
+              "value": "tcp"
+            }
+          ]
+        },
+        {
+          "stage": "dns",
+          "status": "skipped",
+          "summary": "入向连接不经过 DNS 规则",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "proxy",
+          "status": "skipped",
+          "summary": "入向连接不经过代理出口",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        }
+      ],
+      "hints": [],
+      "unknown_reasons": [],
+      "read_only": true,
+      "deterministic": true
+    },
+    {
+      "name": "6-domain-DNS-redirect",
+      "ok": true,
+      "query": {
+        "src_mac": "bc:24:11:de:6f:30",
+        "src_ipv4": "192.168.5.35",
+        "dst_ipv4": "1.1.1.1",
+        "dst_domain": "d1-trace.example",
+        "protocol": "tcp",
+        "dst_port": 443
+      },
+      "final": {
+        "verdict": "proxy",
+        "summary": "代理：mihomo-tun（应用 TUN）",
+        "egress": "mihomo-tun（应用 TUN）",
+        "blocked_by": null,
+        "unknown_reasons": [
+          "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+        ]
+      },
+      "stages": [
+        {
+          "stage": "flow",
+          "status": "matched",
+          "summary": "命中 Flow 2（d3-ip-direct）",
+          "rule_id": null,
+          "rule_name": "d3-ip-direct",
+          "details": [
+            {
+              "label": "匹配项",
+              "value": "IP 192.168.5.35/24"
+            },
+            {
+              "label": "规则序号",
+              "value": "1"
+            },
+            {
+              "label": "运行时命中方式",
+              "value": "IPv4"
+            },
+            {
+              "label": "候选入口规则",
+              "value": "Flow 1 · MAC bc:24:11:de:6f:30；Flow 2 · IP 192.168.5.35/24"
+            }
+          ]
+        },
+        {
+          "stage": "egress",
+          "status": "matched",
+          "summary": "出口：ens18",
+          "rule_id": null,
+          "rule_name": null,
+          "details": [
+            {
+              "label": "出口类型",
+              "value": "直连链路/netns"
+            },
+            {
+              "label": "权重",
+              "value": "1"
+            }
+          ]
+        },
+        {
+          "stage": "firewall",
+          "status": "passed",
+          "summary": "未命中防火墙黑名单；LAN→WAN 出向未配置其他阻断规则",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        },
+        {
+          "stage": "nat",
+          "status": "matched",
+          "summary": "出口 ens18 启用 NAT（SNAT/MASQUERADE）",
+          "rule_id": null,
+          "rule_name": null,
+          "details": [
+            {
+              "label": "WAN link",
+              "value": "ens18"
+            }
+          ]
+        },
+        {
+          "stage": "dns",
+          "status": "matched",
+          "summary": "域名 d1-trace.example 命中 DNS 规则 #0「d3-domain-proxy」 -> 上游 AliDNS DoH",
+          "rule_id": "03edf958-cac0-497d-a7be-c1776b2a5627",
+          "rule_name": "d3-domain-proxy",
+          "details": [
+            {
+              "label": "匹配类型",
+              "value": "手工域名规则"
+            },
+            {
+              "label": "mark",
+              "value": "redirect（转发到指定 Flow）"
+            }
+          ]
+        },
+        {
+          "stage": "proxy",
+          "status": "matched",
+          "summary": "mark=redirect -> Flow 0（代理出口：mihomo-tun（应用 TUN））",
+          "rule_id": null,
+          "rule_name": null,
+          "details": []
+        }
+      ],
+      "hints": [],
+      "unknown_reasons": [
+        "nft 默认 forward 策略不来自配置：本解释器只判定黑名单阻断"
+      ],
+      "read_only": true,
+      "deterministic": true
+    }
+  ],
+  "wrong_count": 0,
+  "wrong": [],
+  "trace_calls": 12,
+  "read_only_all": true,
+  "read_only_fail": [],
+  "nondeterministic": [],
+  "all_ok": true,
+  "cleanup_restored": true,
+  "cleanup_swept": []
+}
