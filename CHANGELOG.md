@@ -14,7 +14,8 @@
 - 安全教训：验收中曾建 target 指向 `6d3f0e2a…`（默认 Flow 的 mihomo link，不在 WAN 注册表）的临时 Flow，下发后 ens18 的 22/80/443 全部不可达、ICMP 仍通；`tcpdump` 见 SYN 无 SYN-ACK，`ss` 与 nft INPUT 均正常。删除两条临时 Flow 后立即恢复，管理面改走 Tailscale `100.64.18.19`。代理路径此后只用 DNS redirect 到默认 Flow 验证；已记台账 `DP-156`，产品侧校验悬空 `link_id` 列入 §3.2 挂账。
 - 单测 7 条通过：MAC 优先默认、IP 最长前缀压 MAC、黑名单先于 NAT/DNS、入向 NAT 设备目标、`source_cidr` 拒绝、域名 redirect 代理、默认 Flow 无 scope 返回 `unknown`。
 - 夹具清理：临时 Flow/黑名单/NAT/DNS 规则按 `d1-` 名称前缀扫除；220 仅保留原有 DHCP 68、`ui-8443`、`mgmt-wan-22` 三条静态 NAT 与默认 DNS 规则，Flow 列表为空。
-- 构建部署：从本版代码提交执行 `scripts/release_220.sh --skip-ci`，以该提交作为 `/api/version` 的 `git`；最终二进制大小、sha256、回滚点与六路径 `evidence.json` 在验收提交中回填。
+- 构建部署：提交 `2beceab28` 构建，二进制 68,577,808 B，sha256 `f1c027b3cd7ac9506d0c52f72bddf3bc2ccc0a0c1b8e65216f8c87d980f6ead2`，回滚点 `bak-deploy-2beceab28-20261219-182342`；220 `/api/version` 为 `26.5.1 / git=2beceab28`，静态缺失 0 / 孤儿 0。
+- 验收证据：`docs/design/audit-2026-12-19-d1/evidence.json` 的 `all_ok=true`，六条路径均与手工核对一致；临时 Flow、黑名单、NAT、DNS 已清理，220 仅保留原有 3 条静态 NAT 与默认 DNS 规则。
 
 ## 26.5.0 — 2026-12-19
 
