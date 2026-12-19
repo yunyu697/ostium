@@ -99,6 +99,7 @@ else
     ( cd "${TREE}" \
       && export SCRIPT_DIR="${TREE}" TARGET=x86_64 TARGET_ARCH=x86_64-unknown-linux-gnu \
          DOCKER_ARCH=amd64 BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
+      && source scripts/pnpm_cmd.sh && export -f pnpm_cmd \
       && bash scripts/build_webpage.sh ) || { echo "[release] 前端构建失败" >&2; log_step "web FAIL"; exit 1; }
     WEB="${TREE}/output/static"
     [[ -f "${WEB}/index.html" ]] || { echo "[release] 前端产物缺失：${WEB}/index.html" >&2; log_step "web_missing"; exit 1; }
