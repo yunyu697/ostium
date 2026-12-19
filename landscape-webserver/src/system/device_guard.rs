@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use chrono::{Local, TimeZone};
+use chrono::{Datelike, Local, TimeZone, Timelike};
 use landscape_common::net::MacAddr;
 use landscape_core::lan_device::LanDeviceDirectory;
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,7 @@ const STARTUP_EXPIRE_LOG: &str = "startup";
 pub enum DeviceGuardMode {
     Pause,
     Isolate,
+    Schedule,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -41,7 +42,18 @@ pub enum DeviceGuardMode {
 pub enum DeviceGuardAction {
     Pause,
     Isolate,
+    Schedule,
     Resume,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DeviceGuardSchedule {
+    /// 0=周一 … 6=周日。
+    pub days: Vec<u8>,
+    /// 本地时间当天第几分钟，0–1439。
+    pub start_minute: u16,
+    /// 结束分钟，不含；大于 `start_minute` 表示不跨午夜，小于表示跨午夜。
+    pub end_minute: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -69,8 +81,11 @@ impl GuardPauseDuration {
 pub enum DeviceGuardAuditAction {
     Pause,
     Isolate,
+    Schedule,
     Resume,
     Expired,
+    ScheduleBlocked,
+    ScheduleOpen,
     ApplyFailed,
 }
 
@@ -87,8 +102,14 @@ pub struct DeviceGuardControl {
     #[schema(value_type = Vec<String>)]
     pub ipv6: Vec<std::net::Ipv6Addr>,
     pub mode: DeviceGuardMode,
-    /// 暂停到期时间（epoch 毫秒）；隔离为 null。
+    /// 暂停到期时间；隔离为 null；时间表为下一次切换时间。
     pub until: Option<f64>,
+    /// 当前是否处于阻断状态。时间表会随窗口切换；暂停/隔离恒为 true。
+    #[serde(default)]
+    pub blocked: Option<bool>,
+    /// 时间表模式下的周计划。
+    #[serde(default)]
+    pub schedule: Option<DeviceGuardSchedule>,
     pub note: Option<String>,
     pub created_at: f64,
     pub updated_at: f64,
@@ -209,6 +230,7 @@ impl DeviceGuardService {
         entry_id: Uuid,
         action: DeviceGuardAction,
         duration: Option<GuardPauseDuration>,
+        schedule: Option<DeviceGuardSchedule>,
         note: Option<String>,
     ) -> Result<Option<DeviceGuardControl>, DeviceGuardError> {
         let entry =
@@ -259,19 +281,29 @@ impl DeviceGuardService {
             self.apply_active().await?;
             return Ok(None);
         } else {
-            let (mode, until) = match action {
+            let (mode, until, blocked, schedule) = match action {
                 DeviceGuardAction::Pause => {
                     let Some(duration) = duration else {
                         return Err(DeviceGuardError::Conflict("暂停必须带时长".into()));
                     };
-                    (DeviceGuardMode::Pause, Some(duration.deadline_ms(now)))
+                    (DeviceGuardMode::Pause, Some(duration.deadline_ms(now)), true, None)
                 }
-                DeviceGuardAction::Isolate => (DeviceGuardMode::Isolate, None),
+                DeviceGuardAction::Isolate => (DeviceGuardMode::Isolate, None, true, None),
+                DeviceGuardAction::Schedule => {
+                    let Some(schedule) = schedule else {
+                        return Err(DeviceGuardError::Conflict("时间表必须带周计划".into()));
+                    };
+                    validate_schedule(&schedule)?;
+                    let inside = schedule_inside(&schedule, now);
+                    let next = schedule_next_transition(&schedule, now);
+                    (DeviceGuardMode::Schedule, Some(next), !inside, Some(schedule))
+                }
                 DeviceGuardAction::Resume => unreachable!(),
             };
             let audit_action = match mode {
                 DeviceGuardMode::Pause => DeviceGuardAuditAction::Pause,
                 DeviceGuardMode::Isolate => DeviceGuardAuditAction::Isolate,
+                DeviceGuardMode::Schedule => DeviceGuardAuditAction::Schedule,
             };
             let created_at = position
                 .and_then(|index| inner.controls.get(index))
@@ -285,6 +317,8 @@ impl DeviceGuardService {
                 ipv6,
                 mode,
                 until,
+                blocked: Some(blocked),
+                schedule,
                 note: note.map(clean_note).filter(|note| !note.is_empty()),
                 created_at,
                 updated_at: now,
@@ -320,6 +354,7 @@ impl DeviceGuardService {
 
     async fn expire_and_apply(&self, source: &str) {
         let mut expired = vec![];
+        let mut changed = false;
         {
             let mut inner = self.inner.lock().await;
             let now = now_ms();
@@ -357,7 +392,61 @@ impl DeviceGuardService {
                 );
                 inner.next_audit_id += 1;
             }
-            if !expired.is_empty()
+
+            // 时间表控制没有到期清理，只按窗口推进阻断状态，并在切换时写审计。
+            let mut transitions: Vec<(Uuid, Option<MacAddr>, bool, f64)> = Vec::new();
+            for control in &mut inner.controls {
+                match control.mode {
+                    DeviceGuardMode::Pause | DeviceGuardMode::Isolate => {
+                        if control.blocked.is_none() {
+                            control.blocked = Some(true);
+                            changed = true;
+                        }
+                    }
+                    DeviceGuardMode::Schedule => {
+                        let Some(schedule) = control.schedule.clone() else {
+                            continue;
+                        };
+                        let inside = schedule_inside(&schedule, now);
+                        let next = schedule_next_transition(&schedule, now);
+                        let blocked = !inside;
+                        if control.blocked != Some(blocked) {
+                            transitions.push((control.entry_id, control.mac, blocked, next));
+                            control.blocked = Some(blocked);
+                            control.updated_at = now;
+                            changed = true;
+                        }
+                        if control.until != Some(next) {
+                            control.until = Some(next);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            for (entry_id, mac, blocked, next) in transitions {
+                let (action, note) = if blocked {
+                    (DeviceGuardAuditAction::ScheduleBlocked, "进入时间表暂停窗口".to_string())
+                } else {
+                    (DeviceGuardAuditAction::ScheduleOpen, "离开暂停窗口，恢复放行".to_string())
+                };
+                push_audit(
+                    &mut inner,
+                    DeviceGuardAuditEntry {
+                        id: 0,
+                        at: now,
+                        action,
+                        entry_id,
+                        mac,
+                        mode: Some(DeviceGuardMode::Schedule),
+                        until: Some(next),
+                        note: Some(note),
+                    },
+                );
+                inner.next_audit_id += 1;
+                tracing::info!(?mac, blocked, source, "device guard schedule switched");
+            }
+
+            if (!expired.is_empty() || changed)
                 && let Err(error) = persist(&self.path, &inner).await
             {
                 tracing::warn!(%error, "persist device guard expiry failed");
@@ -376,9 +465,18 @@ impl DeviceGuardService {
             inner
                 .controls
                 .iter()
-                .filter(|control| {
-                    !(control.mode == DeviceGuardMode::Pause
-                        && control.until.is_some_and(|deadline| deadline <= now))
+                .filter(|control| match control.mode {
+                    DeviceGuardMode::Pause => {
+                        !control.until.is_some_and(|deadline| deadline <= now)
+                    }
+                    DeviceGuardMode::Isolate => true,
+                    DeviceGuardMode::Schedule => control.blocked.unwrap_or_else(|| {
+                        control
+                            .schedule
+                            .as_ref()
+                            .map(|schedule| !schedule_inside(schedule, now))
+                            .unwrap_or(false)
+                    }),
                 })
                 .cloned()
                 .collect::<Vec<_>>()
@@ -465,6 +563,88 @@ fn tomorrow_midnight_ms(now_ms: f64) -> f64 {
         .earliest()
         .map(|date| date.timestamp_millis() as f64)
         .unwrap_or(now_ms + 24.0 * 3_600_000.0)
+}
+
+fn validate_schedule(schedule: &DeviceGuardSchedule) -> Result<(), DeviceGuardError> {
+    if schedule.days.is_empty() {
+        return Err(DeviceGuardError::Conflict("时间表至少要选一天".into()));
+    }
+    if schedule.days.iter().any(|day| *day > 6) {
+        return Err(DeviceGuardError::Conflict("时间表的星期取值必须是 0–6".into()));
+    }
+    if schedule.start_minute >= 1440 || schedule.end_minute >= 1440 {
+        return Err(DeviceGuardError::Conflict("时间表的时必须是 00:00–23:59".into()));
+    }
+    if schedule.start_minute == schedule.end_minute {
+        return Err(DeviceGuardError::Conflict("时间表的开始与结束不能相同".into()));
+    }
+    Ok(())
+}
+
+fn local_minute_ms(date: chrono::NaiveDate, minute: u16) -> Option<f64> {
+    let hour = minute / 60;
+    let minute = minute % 60;
+    let naive = date.and_hms_opt(hour as u32, minute as u32, 0)?;
+    Local.from_local_datetime(&naive).earliest().map(|value| value.timestamp_millis() as f64)
+}
+
+/// 时间表定义的是“允许窗口”：落在窗口内不阻断，否则阻断。
+fn schedule_inside(schedule: &DeviceGuardSchedule, now_ms: f64) -> bool {
+    let now = match Local.timestamp_millis_opt(now_ms as i64).single() {
+        Some(now) => now,
+        None => return false,
+    };
+    let minute = (now.hour() * 60 + now.minute()) as u16;
+    let day = now.weekday().num_days_from_monday() as u8;
+    let start = schedule.start_minute;
+    let end = schedule.end_minute;
+    if start < end {
+        schedule.days.contains(&day) && minute >= start && minute < end
+    } else if minute >= start {
+        schedule.days.contains(&day)
+    } else if minute < end {
+        let previous = if day == 0 { 6 } else { day - 1 };
+        schedule.days.contains(&previous)
+    } else {
+        false
+    }
+}
+
+fn schedule_next_transition(schedule: &DeviceGuardSchedule, now_ms: f64) -> f64 {
+    let now = match Local.timestamp_millis_opt(now_ms as i64).single() {
+        Some(now) => now,
+        None => return now_ms + 7.0 * 86_400_000.0,
+    };
+    let mut best: Option<f64> = None;
+    for offset in 0..=8 {
+        let Some(date) = now.date_naive().checked_add_signed(chrono::Duration::days(offset)) else {
+            continue;
+        };
+        let day = date.weekday().num_days_from_monday() as u8;
+        if !schedule.days.contains(&day) {
+            continue;
+        }
+        let Some(start_at) = local_minute_ms(date, schedule.start_minute) else {
+            continue;
+        };
+        let end_date = if schedule.end_minute <= schedule.start_minute {
+            date.checked_add_signed(chrono::Duration::days(1))
+        } else {
+            Some(date)
+        };
+        let Some(end_date) = end_date else {
+            continue;
+        };
+        let Some(end_at) = local_minute_ms(end_date, schedule.end_minute) else {
+            continue;
+        };
+        for at in [start_at, end_at] {
+            if at > now_ms + 1_000.0 && best.is_none_or(|current| at < current) {
+                best = Some(at);
+            }
+        }
+    }
+    best.unwrap_or(now_ms + 7.0 * 86_400_000.0)
 }
 
 fn push_audit(inner: &mut GuardFile, mut entry: DeviceGuardAuditEntry) {
@@ -611,6 +791,57 @@ mod tests {
         let at = Local.timestamp_millis_opt(deadline as i64).single().unwrap();
         assert_eq!(at.date_naive(), chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap());
         assert_eq!((at.hour(), at.minute(), at.second()), (0, 0, 0));
+    }
+
+    #[test]
+    fn schedule_window_handles_same_day_and_cross_midnight() {
+        let day_window = DeviceGuardSchedule {
+            days: vec![5],
+            start_minute: 8 * 60,
+            end_minute: 22 * 60,
+        };
+        let at = |y, m, d, h, min| {
+            Local.with_ymd_and_hms(y, m, d, h, min, 0).single().unwrap().timestamp_millis() as f64
+        };
+        // 2026-12-19 是周六。
+        assert!(schedule_inside(&day_window, at(2026, 12, 19, 9, 0)));
+        assert!(!schedule_inside(&day_window, at(2026, 12, 19, 23, 0)));
+        assert!(!schedule_inside(&day_window, at(2026, 12, 20, 9, 0)));
+
+        let night_window = DeviceGuardSchedule {
+            days: vec![5],
+            start_minute: 20 * 60,
+            end_minute: 6 * 60,
+        };
+        assert!(schedule_inside(&night_window, at(2026, 12, 19, 21, 0)));
+        assert!(schedule_inside(&night_window, at(2026, 12, 20, 3, 0)));
+        assert!(!schedule_inside(&night_window, at(2026, 12, 20, 12, 0)));
+        assert!(!schedule_inside(&night_window, at(2026, 12, 19, 12, 0)));
+    }
+
+    #[test]
+    fn schedule_rejects_empty_or_equal_windows() {
+        let empty = DeviceGuardSchedule { days: vec![], start_minute: 60, end_minute: 120 };
+        assert!(validate_schedule(&empty).is_err());
+        let equal = DeviceGuardSchedule { days: vec![1], start_minute: 60, end_minute: 60 };
+        assert!(validate_schedule(&equal).is_err());
+        let bad_day = DeviceGuardSchedule { days: vec![9], start_minute: 60, end_minute: 120 };
+        assert!(validate_schedule(&bad_day).is_err());
+    }
+
+    #[test]
+    fn next_transition_is_the_nearest_boundary() {
+        let schedule = DeviceGuardSchedule {
+            days: vec![5],
+            start_minute: 20 * 60,
+            end_minute: 22 * 60,
+        };
+        let now =
+            Local.with_ymd_and_hms(2026, 12, 19, 12, 30, 0).single().unwrap().timestamp_millis()
+                as f64;
+        let next = schedule_next_transition(&schedule, now);
+        let at = Local.timestamp_millis_opt(next as i64).single().unwrap();
+        assert_eq!((at.hour(), at.minute()), (20, 0));
     }
 
     #[test]

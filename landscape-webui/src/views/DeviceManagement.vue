@@ -69,6 +69,12 @@ const guard_notice = ref("");
 const guard_pending = ref("");
 const isolate_target = ref<LanDeviceView | null>(null);
 const show_isolate_modal = ref(false);
+const schedule_target = ref<LanDeviceView | null>(null);
+const show_schedule_modal = ref(false);
+const schedule_days = ref<number[]>([0, 1, 2, 3, 4, 5, 6]);
+const schedule_start = ref("08:00");
+const schedule_end = ref("22:00");
+const schedule_error = ref("");
 
 async function loadGuard() {
   guard_error.value = "";
@@ -99,10 +105,23 @@ function guardFor(device: LanDeviceView): DeviceGuardControl | null {
   );
 }
 
+function formatMinute(value: number): string {
+  return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+}
+
 function guardLabel(device: LanDeviceView): string {
   const control = guardFor(device);
   if (!control) return "";
   if (control.mode === "isolate") return t("device_mgmt.guard_isolated");
+  if (control.mode === "schedule" && control.schedule) {
+    const window = `${formatMinute(control.schedule.start_minute)}–${formatMinute(control.schedule.end_minute)}`;
+    return t(
+      control.blocked
+        ? "device_mgmt.guard_schedule_blocked"
+        : "device_mgmt.guard_schedule_open",
+      { window },
+    );
+  }
   const until = control.until
     ? new Date(control.until).toLocaleTimeString([], {
         hour: "2-digit",
@@ -112,12 +131,21 @@ function guardLabel(device: LanDeviceView): string {
   return t("device_mgmt.guard_paused", { time: until });
 }
 
+function guardTagType(device: LanDeviceView): "error" | "warning" | "success" {
+  const control = guardFor(device);
+  if (!control) return "warning";
+  if (control.mode === "isolate") return "error";
+  if (control.mode === "schedule" && !control.blocked) return "success";
+  return "warning";
+}
+
 function guardOptions(device: LanDeviceView) {
   const control = guardFor(device);
   const options = [
     { label: t("device_mgmt.guard_pause_30"), key: "pause_minutes_30" },
     { label: t("device_mgmt.guard_pause_1h"), key: "pause_hour_1" },
     { label: t("device_mgmt.guard_pause_tomorrow"), key: "pause_tomorrow" },
+    { label: t("device_mgmt.guard_schedule"), key: "schedule" },
   ];
   if (control) {
     options.push({ label: t("device_mgmt.guard_resume"), key: "resume" });
@@ -131,8 +159,13 @@ function guardOptions(device: LanDeviceView) {
 async function applyGuard(
   device: LanDeviceView,
   body: {
-    action: "pause" | "isolate" | "resume";
+    action: "pause" | "isolate" | "schedule" | "resume";
     duration?: "minutes_30" | "hour_1" | "tomorrow";
+    schedule?: {
+      days: number[];
+      start_minute: number;
+      end_minute: number;
+    };
   },
 ) {
   guard_pending.value = guardKey(device);
@@ -146,7 +179,9 @@ async function applyGuard(
         ? t("device_mgmt.guard_resumed_notice")
         : body.action === "isolate"
           ? t("device_mgmt.guard_isolated_notice")
-          : t("device_mgmt.guard_paused_notice");
+          : body.action === "schedule"
+            ? t("device_mgmt.guard_scheduled_notice")
+            : t("device_mgmt.guard_paused_notice");
   } catch (e) {
     guard_error.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -165,6 +200,10 @@ function onGuardSelect(device: LanDeviceView, key: string | number) {
     applyGuard(device, { action: "resume" });
     return;
   }
+  if (action === "schedule") {
+    openSchedule(device);
+    return;
+  }
   const duration = action.replace("pause_", "") as
     "minutes_30" | "hour_1" | "tomorrow";
   if (
@@ -174,6 +213,58 @@ function onGuardSelect(device: LanDeviceView, key: string | number) {
   ) {
     applyGuard(device, { action: "pause", duration });
   }
+}
+
+function openSchedule(device: LanDeviceView) {
+  const control = guardFor(device);
+  schedule_target.value = device;
+  schedule_error.value = "";
+  if (control?.mode === "schedule" && control.schedule) {
+    schedule_days.value = [...control.schedule.days].sort((a, b) => a - b);
+    schedule_start.value = formatMinute(control.schedule.start_minute);
+    schedule_end.value = formatMinute(control.schedule.end_minute);
+  } else {
+    schedule_days.value = [0, 1, 2, 3, 4, 5, 6];
+    schedule_start.value = "08:00";
+    schedule_end.value = "22:00";
+  }
+  show_schedule_modal.value = true;
+}
+
+function parseMinute(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+async function confirmSchedule() {
+  const device = schedule_target.value;
+  if (!device) return;
+  const start = parseMinute(schedule_start.value);
+  const end = parseMinute(schedule_end.value);
+  if (
+    schedule_days.value.length === 0 ||
+    start === null ||
+    end === null ||
+    start === end
+  ) {
+    schedule_error.value = t("device_mgmt.guard_schedule_invalid");
+    return;
+  }
+  show_schedule_modal.value = false;
+  schedule_target.value = null;
+  schedule_error.value = "";
+  await applyGuard(device, {
+    action: "schedule",
+    schedule: {
+      days: [...schedule_days.value].sort((a, b) => a - b),
+      start_minute: start,
+      end_minute: end,
+    },
+  });
 }
 
 async function confirmIsolate() {
@@ -713,9 +804,7 @@ async function saveManagementAccess() {
                   <n-tag
                     v-if="guardFor(device)"
                     size="tiny"
-                    :type="
-                      guardFor(device)?.mode === 'isolate' ? 'error' : 'warning'
-                    "
+                    :type="guardTagType(device)"
                     :bordered="false"
                   >
                     {{ guardLabel(device) }}
@@ -952,6 +1041,68 @@ async function saveManagementAccess() {
       </div>
     </n-modal>
 
+    <n-modal
+      v-model:show="show_schedule_modal"
+      preset="card"
+      style="width: min(440px, 92vw)"
+      :title="t('device_mgmt.guard_schedule_title')"
+    >
+      <n-flex vertical :size="16">
+        <p class="dm-schedule-body">
+          {{ t("device_mgmt.guard_schedule_body") }}
+        </p>
+        <div class="dm-schedule-field">
+          <span class="dm-schedule-label">{{
+            t("device_mgmt.guard_schedule_days")
+          }}</span>
+          <n-checkbox-group v-model:value="schedule_days">
+            <n-flex :size="8" :wrap="true">
+              <n-checkbox
+                v-for="day in 7"
+                :key="day"
+                :value="day - 1"
+                :label="t(`device_mgmt.guard_day_${day - 1}`)"
+              />
+            </n-flex>
+          </n-checkbox-group>
+        </div>
+        <div class="dm-schedule-field">
+          <span class="dm-schedule-label">{{
+            t("device_mgmt.guard_schedule_window")
+          }}</span>
+          <n-flex :size="8" align="center">
+            <n-input
+              v-model:value="schedule_start"
+              class="dm-schedule-time"
+              maxlength="5"
+              :placeholder="t('device_mgmt.guard_schedule_start')"
+            />
+            <span>–</span>
+            <n-input
+              v-model:value="schedule_end"
+              class="dm-schedule-time"
+              maxlength="5"
+              :placeholder="t('device_mgmt.guard_schedule_end')"
+            />
+          </n-flex>
+          <span class="dm-card-hint">{{
+            t("device_mgmt.guard_schedule_hint")
+          }}</span>
+        </div>
+        <n-alert v-if="schedule_error" type="error" :bordered="false">
+          {{ schedule_error }}
+        </n-alert>
+        <n-flex justify="end" :size="8">
+          <n-button @click="show_schedule_modal = false">
+            {{ t("device_mgmt.cancel") }}
+          </n-button>
+          <n-button type="primary" @click="confirmSchedule">
+            {{ t("device_mgmt.guard_schedule_confirm") }}
+          </n-button>
+        </n-flex>
+      </n-flex>
+    </n-modal>
+
     <EnrolledDeviceEditModal
       v-model:show="show_edit_modal"
       :rule_id="edit_rule_id"
@@ -1065,6 +1216,25 @@ async function saveManagementAccess() {
 }
 
 .dm-isolate-confirm {
+  line-height: 1.7;
+}
+.dm-schedule-body {
+  margin: 0;
+  color: var(--text-color-2);
+  line-height: 1.7;
+}
+.dm-schedule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dm-schedule-label {
+  font-size: 13px;
+  color: var(--text-color-3);
+}
+.dm-schedule-time {
+  width: 96px;
+}
   font-size: 14px;
   line-height: 1.7;
 }

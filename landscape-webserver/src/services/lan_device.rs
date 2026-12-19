@@ -19,7 +19,7 @@ use crate::LandscapeApp;
 use crate::error::LandscapeApiError;
 use crate::system::device_guard::{
     DeviceGuardAction, DeviceGuardAuditResponse, DeviceGuardControl, DeviceGuardError,
-    DeviceGuardStateView, GuardPauseDuration,
+    DeviceGuardSchedule, DeviceGuardStateView, GuardPauseDuration,
 };
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
@@ -38,6 +38,9 @@ pub struct DeviceGuardActionRequest {
     /// `pause` 必填；`isolate` / `resume` 忽略。
     #[schema(nullable = false)]
     pub duration: Option<GuardPauseDuration>,
+    /// `schedule` 必填：周计划允许窗口；其它动作忽略。
+    #[schema(nullable = false)]
+    pub schedule: Option<DeviceGuardSchedule>,
     /// 操作备注，最多 80 字，会原样写进审计。
     #[schema(nullable = false)]
     pub note: Option<String>,
@@ -485,7 +488,7 @@ async fn get_device_guard_audit(
     responses(
         (status = 200, description = "Success；恢复联网返回 null", body = CommonApiResp<Option<DeviceGuardControl>>),
         (status = 404, description = "设备或策略不存在"),
-        (status = 409, description = "暂停缺时长"),
+        (status = 409, description = "暂停缺时长、时间表缺计划或计划非法"),
         (status = 500, description = "规则保存后 nft 下发失败")
     )
 )]
@@ -496,7 +499,7 @@ async fn update_device_guard(
 ) -> LandscapeApiResult<Option<DeviceGuardControl>> {
     let control = state
         .device_guard
-        .apply_action(entry_id, request.action, request.duration, request.note)
+        .apply_action(entry_id, request.action, request.duration, request.schedule, request.note)
         .await?;
     LandscapeApiResp::success(control)
 }
