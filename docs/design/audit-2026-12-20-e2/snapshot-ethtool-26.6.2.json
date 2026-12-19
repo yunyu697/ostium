@@ -1,0 +1,450 @@
+{
+  "captured_at": "2026-12-20T02:50:24.7869530+08:00",
+  "target": "10.0.0.220",
+  "package": "ethtool 6.14.2-1",
+  "nics": [
+    "06:12.0 Red Hat, Inc. Virtio network device",
+    "06:13.0 Red Hat, Inc. Virtio network device"
+  ],
+  "api": {
+    "data": {
+      "available": true,
+      "collected_at": 1797706224,
+      "ethtool": {
+        "available": true,
+        "version": "ethtool version 6.14.2",
+        "reason": null
+      },
+      "interfaces": [
+        {
+          "name": "br-5e9bc0f33e57",
+          "kind": "virtual",
+          "physical": false,
+          "ifindex": 12,
+          "iface_type": 1,
+          "mac": "02:42:71:9a:f7:da",
+          "operstate": "up",
+          "carrier": true,
+          "mtu": 1500,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": 10000,
+          "duplex": null,
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": "ethtool",
+          "duplex_source": null,
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 42189,
+            "tx_bytes": 2514139,
+            "rx_packets": 51,
+            "tx_packets": 59430,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 1,
+            "collisions": 0,
+            "carrier_changes": 2
+          },
+          "ethtool_stats": [],
+          "notes": [
+            "ethtool -S br-5e9bc0f33e57 失败：no stats available"
+          ]
+        },
+        {
+          "name": "br-lan",
+          "kind": "virtual",
+          "physical": false,
+          "ifindex": 6,
+          "iface_type": 1,
+          "mac": "b2:88:d3:1a:a9:05",
+          "operstate": "up",
+          "carrier": true,
+          "mtu": 1500,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": null,
+          "duplex": null,
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": null,
+          "duplex_source": null,
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 4596891,
+            "tx_bytes": 3970371,
+            "rx_packets": 3331,
+            "tx_packets": 84420,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 297,
+            "collisions": 0,
+            "carrier_changes": 6
+          },
+          "ethtool_stats": [],
+          "notes": [
+            "ethtool -S br-lan 失败：no stats available"
+          ]
+        },
+        {
+          "name": "docker0",
+          "kind": "virtual",
+          "physical": false,
+          "ifindex": 8,
+          "iface_type": 1,
+          "mac": "02:42:c6:5d:60:33",
+          "operstate": "down",
+          "carrier": false,
+          "mtu": 1500,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": null,
+          "duplex": null,
+          "auto_negotiation": false,
+          "link_detected": false,
+          "speed_source": null,
+          "duplex_source": null,
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 0,
+            "tx_bytes": 0,
+            "rx_packets": 0,
+            "tx_packets": 0,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 59485,
+            "collisions": 0,
+            "carrier_changes": 1
+          },
+          "ethtool_stats": [],
+          "notes": [
+            "ethtool -S docker0 失败：no stats available"
+          ]
+        },
+        {
+          "name": "ens18",
+          "kind": "physical",
+          "physical": true,
+          "ifindex": 2,
+          "iface_type": 1,
+          "mac": "bc:24:11:8d:5b:0f",
+          "operstate": "up",
+          "carrier": true,
+          "mtu": 1500,
+          "driver": "virtio_net",
+          "bus_address": null,
+          "speed_mbps": null,
+          "duplex": null,
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": null,
+          "duplex_source": null,
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 3053508467,
+            "tx_bytes": 369389122,
+            "rx_packets": 1554936,
+            "tx_packets": 1168868,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 0,
+            "collisions": 0,
+            "carrier_changes": 2
+          },
+          "ethtool_stats": [
+            {
+              "name": "rx_drops",
+              "value": 0
+            },
+            {
+              "name": "rx_xdp_drops",
+              "value": 0
+            },
+            {
+              "name": "tx_xdp_tx_drops",
+              "value": 0
+            }
+          ],
+          "notes": [
+            "ethtool -S ens18 未找到 CRC 计数"
+          ]
+        },
+        {
+          "name": "ens19",
+          "kind": "physical",
+          "physical": true,
+          "ifindex": 3,
+          "iface_type": 1,
+          "mac": "bc:24:11:66:26:96",
+          "operstate": "up",
+          "carrier": true,
+          "mtu": 1500,
+          "driver": "virtio_net",
+          "bus_address": null,
+          "speed_mbps": null,
+          "duplex": null,
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": null,
+          "duplex_source": null,
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 4643525,
+            "tx_bytes": 3993329,
+            "rx_packets": 3331,
+            "tx_packets": 84691,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 0,
+            "collisions": 0,
+            "carrier_changes": 6
+          },
+          "ethtool_stats": [
+            {
+              "name": "rx_drops",
+              "value": 0
+            },
+            {
+              "name": "rx_xdp_drops",
+              "value": 0
+            },
+            {
+              "name": "tx_xdp_tx_drops",
+              "value": 0
+            }
+          ],
+          "notes": [
+            "ethtool -S ens19 未找到 CRC 计数"
+          ]
+        },
+        {
+          "name": "lo",
+          "kind": "loopback",
+          "physical": false,
+          "ifindex": 1,
+          "iface_type": 772,
+          "mac": "00:00:00:00:00:00",
+          "operstate": "unknown",
+          "carrier": true,
+          "mtu": 65536,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": null,
+          "duplex": null,
+          "auto_negotiation": null,
+          "link_detected": true,
+          "speed_source": null,
+          "duplex_source": null,
+          "link_detected_source": "sysfs",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 274907700,
+            "tx_bytes": 274907700,
+            "rx_packets": 1458098,
+            "tx_packets": 1458098,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 0,
+            "collisions": 0,
+            "carrier_changes": 0
+          },
+          "ethtool_stats": [],
+          "notes": []
+        },
+        {
+          "name": "mihomo-tun",
+          "kind": "virtual",
+          "physical": false,
+          "ifindex": 7,
+          "iface_type": 65534,
+          "mac": null,
+          "operstate": "unknown",
+          "carrier": true,
+          "mtu": 9000,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": 10000,
+          "duplex": "full",
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": "ethtool",
+          "duplex_source": "ethtool",
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 1962006,
+            "tx_bytes": 20847866,
+            "rx_packets": 4062,
+            "tx_packets": 259018,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 0,
+            "collisions": 0,
+            "carrier_changes": 0
+          },
+          "ethtool_stats": [],
+          "notes": [
+            "ethtool -S mihomo-tun 失败：no stats available"
+          ]
+        },
+        {
+          "name": "tailscale0",
+          "kind": "virtual",
+          "physical": false,
+          "ifindex": 15,
+          "iface_type": 65534,
+          "mac": null,
+          "operstate": "unknown",
+          "carrier": true,
+          "mtu": 1280,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": null,
+          "duplex": "full",
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": null,
+          "duplex_source": "ethtool",
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 400924,
+            "tx_bytes": 374350,
+            "rx_packets": 1499,
+            "tx_packets": 1440,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 0,
+            "collisions": 0,
+            "carrier_changes": 0
+          },
+          "ethtool_stats": [],
+          "notes": [
+            "ethtool -S tailscale0 失败：no stats available"
+          ]
+        },
+        {
+          "name": "vethec718e1",
+          "kind": "virtual",
+          "physical": false,
+          "ifindex": 14,
+          "iface_type": 1,
+          "mac": "b6:8f:e2:f4:74:02",
+          "operstate": "up",
+          "carrier": true,
+          "mtu": 1500,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": 10000,
+          "duplex": "full",
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": "ethtool",
+          "duplex_source": "ethtool",
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 42903,
+            "tx_bytes": 2535075,
+            "rx_packets": 51,
+            "tx_packets": 59676,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 0,
+            "collisions": 0,
+            "carrier_changes": 2
+          },
+          "ethtool_stats": [
+            {
+              "name": "rx_queue_0_drops",
+              "value": 0
+            },
+            {
+              "name": "rx_queue_0_xdp_drops",
+              "value": 0
+            },
+            {
+              "name": "rx_queue_0_xdp_tx_errors",
+              "value": 0
+            },
+            {
+              "name": "tx_queue_0_xdp_xmit_errors",
+              "value": 0
+            }
+          ],
+          "notes": [
+            "ethtool -S vethec718e1 未找到 CRC 计数"
+          ]
+        },
+        {
+          "name": "ztad7qb777",
+          "kind": "virtual",
+          "physical": false,
+          "ifindex": 4,
+          "iface_type": 1,
+          "mac": "02:62:3a:18:8a:e2",
+          "operstate": "unknown",
+          "carrier": true,
+          "mtu": 2800,
+          "driver": null,
+          "bus_address": null,
+          "speed_mbps": 10000,
+          "duplex": "full",
+          "auto_negotiation": false,
+          "link_detected": true,
+          "speed_source": "ethtool",
+          "duplex_source": "ethtool",
+          "link_detected_source": "ethtool",
+          "crc_errors": null,
+          "crc_source": null,
+          "stats": {
+            "rx_bytes": 0,
+            "tx_bytes": 22202,
+            "rx_packets": 0,
+            "tx_packets": 259,
+            "rx_errors": 0,
+            "tx_errors": 0,
+            "rx_dropped": 0,
+            "tx_dropped": 0,
+            "collisions": 0,
+            "carrier_changes": 0
+          },
+          "ethtool_stats": [],
+          "notes": [
+            "ethtool -S ztad7qb777 失败：no stats available"
+          ]
+        }
+      ],
+      "history": [],
+      "monitor": {
+        "last_poll_at": 1797706224,
+        "last_error": null
+      },
+      "history_path": "/root/.ostium/link-diagnostics/history.json",
+      "read_error": null
+    }
+  }
+}

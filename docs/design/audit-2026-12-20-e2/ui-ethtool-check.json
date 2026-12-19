@@ -1,0 +1,21 @@
+{
+  "captured_at": "2026-12-20T02:49:53+08:00",
+  "target": "10.0.0.220",
+  "route": "/topology",
+  "interface": "ens18",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "page_width": 1440,
+    "body_width": 1440
+  },
+  "section_text": "物理链路 / 只读 sysfs / ethtool · 每 15 秒采样 / 载波 已连通 / 协商速率 — / 双工 — / 自动协商 关 / 驱动 virtio_net / MAC bc:24:11:8d:5b:0f / MTU 1500 / CRC 错误 — / 载波变化 2",
+  "checks": {
+    "has_no_ethtool_message": false,
+    "speed_is_null_rendered_as_dash": true,
+    "duplex_is_null_rendered_as_dash": true,
+    "crc_is_null_rendered_as_dash": true,
+    "horizontal_scroll": false
+  },
+  "screenshot": "e2-detail-1440-ethtool.png"
+}

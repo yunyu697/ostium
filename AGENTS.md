@@ -285,6 +285,7 @@
 - 判断开只认 `carrier=false` 或 `carrier=null && operstate=down`；`carrier=null && operstate=up` 是“载波未知”，不能当断开。`carrier=true && link_detected=false` 判载波/检测不一致，用 warn 而不是 err。
 - 错误计数只累计 `rx_errors`、`tx_errors`、`collisions`、`crc_errors`；`rx_dropped`/`tx_dropped` 只展示，不参与红标，否则桥接接口会因正常丢包被误报。`speed_mbps=null`、`duplex=null`、`crc_errors=null` 一律显示 `—`，禁止补 0 或猜值。
 - 无 `ethtool` 时详情必须明写“速率、双工与 CRC 不可读”，不能只留空表；后端 `notes` 里的英文开发信息不进 UI。
+- 220 的 `ens18`/`ens19` 是 Red Hat Virtio 网卡；装了 `ethtool` 也只报 `Speed: Unknown!`、`Duplex: Unknown! (255)`，`-S` 没有 CRC。API 返回 `null`、UI 显示 `—` 是正确降级，禁止补 0 或按 1000 Mbps 猜；真实插拔验收必须在有物理网卡的硬件上做，不能用 virtio 或 admin down 冒充。
 - 节点 err 用红边框、warn 用琥珀边框；断链时节点状态徽标同步改为「链路断开」，节点与移动列表的 `LinkDiagBadge` 传 `hide-down` 避免同一行重复“链路断开”，桌面「物理链路」列仍保留红 badge。
 - 载波历史是每 15 秒轮询的观察事件，不是内核逐次事件；窗口内多次翻转合并为一条，UI 必须写明。测试历史（veth/admin down）发布前要不可逆清理并重启，内核 `carrier_changes` 会保留累计值，不能声称已归零。
 - 物理链路验收必须同时有 normal、带历史、异常三种态，各覆盖 1440/760/390；异常态要能看见红边框、红色「链路断开」与详情提示，不能只凭单测。

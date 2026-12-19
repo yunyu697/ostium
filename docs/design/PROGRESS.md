@@ -4,9 +4,9 @@
 > 本页 `PROGRESS.html` 是同一 md 的零依赖渲染版；改 md 必须同轮 `python3 scripts/render_progress.py`，`scripts/ci_local.sh` 的 `docs` 门禁按 md 指纹拦不同步的渲染版。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-20（E2 `26.6.2` 收口：拓扑节点/桌面表格/移动列表/详情物理链路、载波历史与异常高亮；15 项门禁、220 部署与 `v26.6.2` tag）
+最后更新：2026-12-20（E2 `26.6.2` 收口；E3.0 已完成 220 安装 ethtool 6.14.2 并复检，E3.1 真实插拔因 220 仅 virtio 网卡阻塞）
 
-当前待办：E3 `26.7.0` 大轮收口（真实网线插拔一次）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。E2 已收口；E3 子任务见 §3.1.2。
+当前待办：E3 `26.7.0` 大轮收口（E3.1 真实插拔阻塞：220 仅 virtio，需物理网卡或宿主机拔线）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。E3 子任务见 §3.1.2。
 
 历史 2026-12-20 02:00（物理链路诊断 E2 / `26.6.2`）：① 前端新增 `systemLinkDiagnostics.ts`、`lib/network/link_diag.ts`、`stores/linkDiag.ts`、`LinkDiagBadge.vue`、`PhysicalLinkSection.vue`，接入拓扑节点、桌面接口表、760/390 列表与详情面板；字段严格按 Rust `LinkDiagnosticsSnapshot` / `LinkInterface` / `LinkCarrierEvent` / `LinkMonitorStatus` 对齐，请求 `silent`，15 秒轮询、离开页面即停。② 判定口径：仅物理接口判链路状态；`carrier=false` 或 `carrier=null && operstate=down` 判断开（修掉 220 上 `ip link set down` 后 sysfs carrier 读成 null 的漏判）；`carrier=true && link_detected=false` 判异常；链路错误只累计收发错误、CRC 与冲突，`rx_dropped/tx_dropped` 只展示不判红；`speed_mbps=null` 显示 `—`，不补 0。节点 err 红边框、warn 琥珀边框，断链时状态徽标改为「链路断开」；桌面表新增「物理链路」列，非物理显示 `—`。③ 详情 `PhysicalLinkSection` 展示载波、协商速率、双工、自动协商、驱动、总线、MAC、MTU，以及错误/丢包/CRC/冲突/载波变化；无 ethtool 明示「速率、双工与 CRC 不可读」；最近 5 条轮询观察事件；虚拟/桥接接口改为「链路诊断」并说明载波随成员变化。④ 220 实测：`available=true`、10 接口；`ens18` carrier=true、speed/duplex=null、carrier_changes=2；`ens19`/`br-lan` carrier_changes=6；`ethtool.available=false`。把备用 `ens19` 临时 admin down：sysfs carrier=null、operstate=down，`br-lan` 同步 down，历史新增 down/up，UI 出现红边框、红色「链路断开」与「物理载波断开」提示；随后 `ens19 up` 恢复。⑤ 截图 18 张：normal（ens18）、brlan（4 条历史）与 down（ens19 异常）各 1440/760/390；三档页面/主内容宽度 1440/1440、1152/1152、760/760、728/728、390/390、358/358，无页面横向滚动；1440 的 29 个 overflowing 仍是既有 Vue Flow 节点壳与 service-pill，390 的 3 个是既有 `service-row`，均不属物理链路区块。自签 220 每档 1 条 SSL 证书控制台提示，应用请求成功、无 pageerror。⑥ 测试：链路单测 10 条、全量 Vitest 22 文件/135 例、`vue-tsc --noEmit`、`npm run build` 通过；`release_220.sh` 门禁 15 项全绿（章 `sha=8541389f0`、`2026-12-19T17:22:47Z`）。⑦ 发布：提交 `8541389f0`；220 `/api/version` = `26.6.2 / git=8541389f0 / web_index_sha256=69280b5a… / started_at=1797702477`；二进制 68,780,816 B、`sha256=bbd7cf99…`；回滚点 `bak-deploy-8541389f0-20261220-014002`；静态引用缺失 0 / 孤儿 0。⑧ 清理：测试历史 `history.json` 已不可逆删除并重启，220 最终 `history=0`，内核 `carrier_changes` 保留 6；证据 `docs/design/audit-2026-12-20-e2/{evidence.json,snapshot-26.6.2.json,snapshot-down-ens19.json,snapshot-final-empty-history.json}` 与 18 张截图。限制：220 无 ethtool，速率/双工/CRC 仍不可读；本轮仅 admin down/up，不是真实网线插拔，E3 补；证据截图保留清理前的历史。
 
@@ -362,9 +362,10 @@
 
 | # | 子任务 | 状态 | 验收 / 边界 |
 |---|---|---|---|
-| E3.1 | 真实网线插拔一次 | 待开始 | 在 220 的物理口上拔下/插回网线，确认 carrier 变化、历史事件、节点红边框/「链路断开」与详情提示真实出现；无物理插拔条件时不得用 admin down 冒充，需在进度里记明 |
-| E3.2 | 收口回归与版本进位 | 待开始 | 三档 normal/历史/异常截图复拍；全量 15 项门禁；`26.7.0` 版本进位、release 构建、部署 220 并核对 `version/git/web_index_sha256`、二进制 sha、回滚点与静态引用 |
-| E3.3 | 文档、tag 与台账 | 待开始 | 更新 `PROGRESS.md/HTML`、`CHANGELOG.md`、`AGENTS.md`；打 `v26.7.0` 并推送；台账写入真实插拔与无 ethtool 限制 |
+| E3.0 | 220 安装 `ethtool` 并复检 | 已完成 | 安装 `ethtool 6.14.2-1`；重启 Ostium 后 API `ethtool.available=true`、版本 `6.14.2`；`ens18`/`ens19` 为 virtio，`Speed: Unknown!`、`Duplex: Unknown! (255)`、`-S` 无 CRC，API 仍返回 `speed_mbps=null / duplex=null / crc_errors=null`，UI 显示 `—`；1440 详情截图无「未安装 ethtool」，无横向溢出 |
+| E3.1 | 真实网线插拔一次 | 阻塞 | 220 只有两块 Red Hat Virtio 网卡（`lspci` 06:12.0/06:13.0），没有可拔插的物理口；需物理网卡直通、宿主机拔上行线或换硬件，不能用 admin down 或 virtio 冒充 |
+| E3.2 | 收口回归与版本进位 | 等待 E3.1 | 三档 normal/历史/异常截图复拍；全量 15 项门禁；`26.7.0` 版本进位、release 构建、部署 220 并核对 `version/git/web_index_sha256`、二进制 sha、回滚点与静态引用 |
+| E3.3 | 文档、tag 与台账 | 等待 E3.1 | 更新 `PROGRESS.md/HTML`、`CHANGELOG.md`、`AGENTS.md`；打 `v26.7.0` 并推送；台账写入真实插拔与硬件限制 |
 
 ### 3.2 阻塞与挂账
 
