@@ -1,9 +1,65 @@
 {
+  "updated_at": "2026-12-20T19:55:00+08:00",
   "captured_at": "2026-12-20T16:27:00+08:00",
   "version": {
     "version": "26.8.2",
     "git": "bc911ab5b",
     "web_index_sha256": "26bd393ec15b9847feedaebd5302c18382f7251555717ac3116d5c9e467eea3b"
+  },
+  "final_version": {
+    "version": "26.8.3",
+    "git": "503a9c69a",
+    "web_index_sha256": "769121c8efb8678cbbf931cd0534f3b6992230873786a012eecadbbdd7b92629",
+    "binary_bytes": 69475600,
+    "binary_sha256": "fb89c9f849804163f82cc58eddd045c6eedecb08e2b76cd33d8aca02afdc8100",
+    "releases": ["503439ea", "503a9c69"]
+  },
+  "implementation": {
+    "maintainer": "landscape-core",
+    "entrypoints": [
+      "landscape-core/src/route/wan.rs::refresh_default_router",
+      "landscape-core/src/route/wan.rs::spawn_kernel_default_sync_loop (30s)",
+      "landscape-core/src/route/wan.rs::reconcile_lan_default_forward",
+      "landscape-core/src/route/lan.rs::get_ipv4_lan_iface_names"
+    ],
+    "rule": "iptables -w 2 -I FORWARD 1 -i <active_app_tun> -o <ipv4_lan_iface> -j ACCEPT",
+    "scope": "仅 TUN -> LAN 回程；退出默认 TUN 时删除；启动重建",
+    "docker_filter": "docker0/docker_gwbridge/veth*/br-<12 hex> 只生成 enable=false，用于清理旧规则",
+    "idempotent_check": "iptables -w 2 -C 命中即返回，仅在规则不存在时插入"
+  },
+  "final_acceptance_26_8_3": {
+    "product_forward_rules": ["-A FORWARD -i mihomo-tun -o br-lan -j ACCEPT"],
+    "docker_direction_product_rules": [],
+    "device": {
+      "ipv4": "192.168.5.198",
+      "mac": "02:24:00:00:00:24",
+      "entry_id": "a20b8f9b-b992-4010-abbe-9e3a8eb6d44c",
+      "source": "dhcp_lease",
+      "default_route": "via 192.168.5.1"
+    },
+    "ping_gateway": {"attempts": 4, "received": 4, "loss": "0%"},
+    "tcp_default_tun": {"target": "1.1.1.1:443", "attempts": 10, "ok": 10},
+    "api_traffic_24h": {
+      "ingress_bytes": 13786,
+      "egress_bytes": 8004,
+      "ingress_packets": 81,
+      "egress_packets": 104,
+      "connect_count": 20
+    },
+    "api_traffic_7d": {
+      "ingress_bytes": 13786,
+      "egress_bytes": 8004,
+      "ingress_packets": 81,
+      "egress_packets": 104,
+      "connect_count": 20
+    },
+    "after_restart": {
+      "service": "active",
+      "started_at": 1797767300,
+      "rule_rebuilt": true,
+      "lan_devices": [],
+      "br_lan": "DOWN/NO-CARRIER"
+    }
   },
   "window_test": {
     "test": "ip_history_splits_24h_and_7d_windows_for_same_device",
@@ -93,6 +149,11 @@
     "veth_removed": true,
     "br_lan_state": "down",
     "temp_iptables_rule_removed": true,
-    "temp_files_on_220_removed": true
+    "temp_files_on_220_removed": true,
+    "temp_files_on_220": [
+      "/root/tmp-24h-accept.sh",
+      "/root/tmp-final-check.sh",
+      "/root/tmp-final-check2.sh"
+    ]
   }
 }

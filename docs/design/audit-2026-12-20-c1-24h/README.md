@@ -23,8 +23,33 @@
 2. 规则只放行 **TUN → LAN** 回程，不放宽 LAN → TUN 或 WAN 的既有策略。
 3. 若不做防火墙改动，则设备页在默认 TUN 出口下应给出“该出口不产生连接摘要”的明确说明，不能只显示 `—`。
 
+## 26.8.3 实施与验收
+
+用户确认后，按上述建议 1/2 由产品维护规则，不做一次性手工修补。
+
+- 维护点：`landscape-core/src/route/wan.rs` 的 `refresh_default_router()`（启动、默认路由或 LAN 默认出口变化时）与 `spawn_kernel_default_sync_loop()`（每 30 秒复核），统一调用 `reconcile_lan_default_forward()`；由 `landscape-core/src/route/lan.rs::get_ipv4_lan_iface_names()` 提供有 IPv4 的 LAN 接口集合。
+- 规则集合：只对已知 app TUN（`mihomo-tun`、`landscape-tun`、`singbox-tun`、`landscape-tun2`）生成 `-i <tun> -o <lan> -j ACCEPT`；仅当 `active_egress` 等于该 TUN 时 `enable=true`。退出默认 TUN 时同一路径删除。
+- Docker 接口（`docker0`、`docker_gwbridge`、`veth*`、`br-` + 12 位十六进制）只生成 `enable=false`，用于清掉旧版本可能已插入的规则，不会新增放行；对应单测 `docker_interfaces_are_never_enabled_but_are_cleaned`。
+- `iptables` 调用统一带 `-w 2`；`-C` 命中即返回，仅在“规则不存在”时插入；缺链或 xtables 锁等错误只记 debug，下一轮重试，避免重复插入。
+- 版本：`26.8.3`，首版 `503439ea`，收窄 Docker 网桥后 `503a9c69`；官方 `scripts/release_220.sh` 产物 69,475,600 B、`sha256=fb89c9f849804163f82cc58eddd045c6eedecb08e2b76cd33d8aca02afdc8100`。
+
+220 最终复核（`26.8.3 / git=503a9c69a`）：
+
+| 项 | 结果 |
+| --- | --- |
+| `iptables -S FORWARD` 中的产品规则 | 仅 `-A FORWARD -i mihomo-tun -o br-lan -j ACCEPT` |
+| Docker 方向产品规则 | 0 条（Docker 自身规则仍在，未改动） |
+| 真实 LAN 设备 | netns + veth 取 `192.168.5.198/24`，默认路由 `via 192.168.5.1` |
+| 网关连通 | ping 4/4，0% 丢包 |
+| 默认 TUN 出口 TCP `1.1.1.1:443` | 10/10 成功 |
+| `traffic_24h` | 13786/8004 B、81/104 包、20 次连接（非 `null`） |
+| `traffic_7d` | 同上，窗口切分一致 |
+| 重启后 | 服务 `active`，规则在启动路径重建；临时设备已清空，`/lan_devices` 为 `{"data":[]}`；`br-lan` 回到 `DOWN/NO-CARRIER` |
+
+结论：C1 的 `traffic_24h` 缺口在 26.8.3 已随默认 TUN 回程放行一并闭环；聚合与窗口逻辑未改。
+
 ## 复现与清理
 
 - 临时 Flow 键：`bpftool map update pinned /sys/fs/bpf/landscape/rt4_slot_map key hex 00 15 00 00 00 00 00 00 value hex 05 00 00 00 00 00 00 00`；测试后已删除该键。
 - 临时设备：`192.168.5.198`，MAC `02:24:00:00:00:24`，netns/veth 已删除，`br-lan` 恢复 DOWN，`iptables` 临时 ACCEPT 已删除。
-- 临时脚本只保留在仓库 `target/`，未提交；220 上 `/tmp` 副本已删除。
+- 临时脚本只保留在仓库 `target/`，未提交；220 上 `/tmp` 副本已删除。26.8.3 验收用的 `/root/tmp-24h-accept.sh`、`/root/tmp-final-check.sh`、`/root/tmp-final-check2.sh` 已于验收后删除，`ls /root/tmp-*.sh` 为空。
