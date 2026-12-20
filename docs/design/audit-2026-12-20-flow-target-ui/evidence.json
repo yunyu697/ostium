@@ -1,0 +1,85 @@
+{
+  "version": "26.8.5",
+  "git": "a9a7a7860",
+  "date": "2026-12-20",
+  "scope": "Flow 出口 target 前端一致性",
+  "behavior": {
+    "option_source": "GET /api/v1/services/wan-links 的持久化链路",
+    "app_tun_is_option": false,
+    "reject_error_id": "flow_rule.unknown_link_target",
+    "reject_status": 400,
+    "localized_text_zh": "所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路"
+  },
+  "deployment": {
+    "host": "10.0.0.220",
+    "bin_bytes": 69487632,
+    "bin_sha256": "37a4529a2e0724241daea09978b85e1669e37cb9c3a51f8de068b8acb1e0d8db",
+    "web_index_sha256": "306e1e4689abdd5ab9b4c3722a885d9057507b90ade81d0bb20e464ce923158b",
+    "backup": "/root/.ostium/bak-deploy-a9a7a7860-20261220-224213",
+    "gate": "ci=pass sha=a9a7a7860 gates=15 time=2026-12-20T14:23:25Z",
+    "static_check": "missing:0 orphan:0"
+  },
+  "ui_acceptance": [
+    {
+      "viewport": "1440",
+      "toast_text": "所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路",
+      "toast_is_zh": true,
+      "modal_still_open": true,
+      "rules_before": 0,
+      "rules_after": 0,
+      "rule_created": false,
+      "options": ["ens18"],
+      "options_have_tun": false,
+      "page_overflow_px": 0,
+      "bad_response_400": ["https://10.0.0.220/api/v1/flow/rules"]
+    },
+    {
+      "viewport": "760",
+      "toast_text": "所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路",
+      "toast_is_zh": true,
+      "modal_still_open": true,
+      "rules_before": 0,
+      "rules_after": 0,
+      "rule_created": false,
+      "options": ["ens18"],
+      "options_have_tun": false,
+      "page_overflow_px": 0,
+      "bad_response_400": ["https://10.0.0.220/api/v1/flow/rules"]
+    },
+    {
+      "viewport": "390",
+      "toast_text": "所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路",
+      "toast_is_zh": true,
+      "modal_still_open": true,
+      "rules_before": 0,
+      "rules_after": 0,
+      "rule_created": false,
+      "options": ["ens18"],
+      "options_have_tun": false,
+      "page_overflow_px": 0,
+      "bad_response_400": [
+        "https://10.0.0.220/api/v1/system/update/check",
+        "https://10.0.0.220/api/v1/system/update/versions?channel=stable",
+        "https://10.0.0.220/api/v1/flow/rules",
+        "https://10.0.0.220/api/v1/system/update/check",
+        "https://10.0.0.220/api/v1/system/update/versions?channel=stable"
+      ],
+      "note": "update 400 为 GitHub 速率限制，与本次改动无关"
+    }
+  ],
+  "artifacts": [
+    "flow-target-1440-invalid.png",
+    "flow-target-1440-options.png",
+    "flow-target-760-invalid.png",
+    "flow-target-760-options.png",
+    "flow-target-390-invalid.png",
+    "flow-target-390-options.png",
+    "ui-results.json",
+    "verify.mjs"
+  ],
+  "boundaries": {
+    "backend_validation": "仍由 26.8.4 的 ensure_targets_are_configured_wan_links 执行，未放宽",
+    "existing_dangling_flows": "不自动清理，需手工改指向或删除",
+    "app_tun_label": "APP_TUN_LINK_LABEL 与 link_label 保留，仅用于默认 Flow 展示与列表识别"
+  }
+}

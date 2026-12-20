@@ -1,0 +1,85 @@
+[
+  {
+    "viewport": "1440",
+    "toast_text": "所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路",
+    "toast_is_zh": true,
+    "modal_still_open": true,
+    "rules_before": 0,
+    "rules_after": 0,
+    "rule_created": false,
+    "options": [
+      "ens18"
+    ],
+    "options_have_tun": false,
+    "options_have_wan": true,
+    "page_overflow_px": 0,
+    "console_errors": [
+      "Failed to load resource: the server responded with a status of 400 ()"
+    ],
+    "bad_response_400": [
+      "https://10.0.0.220/api/v1/flow/rules"
+    ],
+    "shots": [
+      "flow-target-1440-invalid.png",
+      "flow-target-1440-options.png"
+    ]
+  },
+  {
+    "viewport": "760",
+    "toast_text": "所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路",
+    "toast_is_zh": true,
+    "modal_still_open": true,
+    "rules_before": 0,
+    "rules_after": 0,
+    "rule_created": false,
+    "options": [
+      "ens18"
+    ],
+    "options_have_tun": false,
+    "options_have_wan": true,
+    "page_overflow_px": 0,
+    "console_errors": [
+      "Failed to load resource: the server responded with a status of 400 ()"
+    ],
+    "bad_response_400": [
+      "https://10.0.0.220/api/v1/flow/rules"
+    ],
+    "shots": [
+      "flow-target-760-invalid.png",
+      "flow-target-760-options.png"
+    ]
+  },
+  {
+    "viewport": "390",
+    "toast_text": "所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路",
+    "toast_is_zh": true,
+    "modal_still_open": true,
+    "rules_before": 0,
+    "rules_after": 0,
+    "rule_created": false,
+    "options": [
+      "ens18"
+    ],
+    "options_have_tun": false,
+    "options_have_wan": true,
+    "page_overflow_px": 0,
+    "console_errors": [
+      "Failed to load resource: the server responded with a status of 400 ()",
+      "Failed to load resource: the server responded with a status of 400 ()",
+      "Failed to load resource: the server responded with a status of 400 ()",
+      "Failed to load resource: the server responded with a status of 400 ()",
+      "Failed to load resource: the server responded with a status of 400 ()"
+    ],
+    "bad_response_400": [
+      "https://10.0.0.220/api/v1/system/update/check",
+      "https://10.0.0.220/api/v1/system/update/versions?channel=stable",
+      "https://10.0.0.220/api/v1/flow/rules",
+      "https://10.0.0.220/api/v1/system/update/check",
+      "https://10.0.0.220/api/v1/system/update/versions?channel=stable"
+    ],
+    "shots": [
+      "flow-target-390-invalid.png",
+      "flow-target-390-options.png"
+    ]
+  }
+]

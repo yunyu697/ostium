@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.8.5 — 2026-12-20
+
+### Flow 出口 UI 与错误提示收口
+
+- `/flow` 新建 Flow 的「WAN 网卡」下拉不再追加 `mihomo TUN`，只列 `GET /api/v1/services/wan-links` 的持久化链路；`APP_TUN_LINK_LABEL` 与 `link_label` 保留，用于默认 Flow 展示与列表识别。
+- `flow_rule.unknown_link_target` 补中英文 i18n；中文为「所选出口链路未配置为 WAN 链路，请重新选择已配置的 WAN 链路」，不再把后端英文原文和 36 位 link id 直接暴露给用户。
+- 新增 `flow_error.test.ts`；三档 1440/760/390 实机验收：注入假 TUN 后保存 400、中文提示、弹窗不关、规则数 0→0；重载后下拉仅 `ens18`，页面横向溢出 0。
+- 15 项门禁全绿（章 `sha=a9a7a7860, gates=15`）；官方 `release_220.sh` 产物 69,487,632 B、`sha256=37a4529a2e0724241daea09978b85e1669e37cb9c3a51f8de068b8acb1e0d8db`，部署 `26.8.5 / git=a9a7a7860`，回滚点 `/root/.ostium/bak-deploy-a9a7a7860-20261220-224213`。证据 `docs/design/audit-2026-12-20-flow-target-ui/`。
+
 ## 26.8.4 — 2026-12-20
 
 ### Flow 悬空 target 保存校验

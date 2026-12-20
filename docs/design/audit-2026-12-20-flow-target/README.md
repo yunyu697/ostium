@@ -9,7 +9,7 @@
 - `FlowTarget::Interface` 的 `link_id` 必须出现在 `wan_links` 表当前配置里；`mihomo-tun`、`singbox-tun` 等 app TUN link 不属于 WAN link，拒绝。
 - `FlowTarget::Netns` 不参与 link 校验，保持容器出口能力。
 - 校验在保存入口做，不改存量配置；已存在的悬空 target 仍按原下发行为处理（解析不到槽即丢流量），需要用户自行删除或改指向。
-- 错误信息带上具体 link id，前端可直接展示。
+- 错误体带上具体 link id，供日志与排查；用户侧提示见 `26.8.5` 的中文文案，不展示 UUID。
 
 ## 代码
 
