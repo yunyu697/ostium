@@ -69,7 +69,23 @@ sync_tree() {
     log_step "sync tree ok ${root_ver}"
 }
 
+# 构建盘预检：2026-12-20 两次把宿主盘写满，门禁全部以 `Read-only file system` 假失败收场。
+# 这里在跑门禁前先看剩余空间，不够就明确报错退出，不让 15 项门禁跑成一片红。
+check_build_disk() {
+    local avail_gb
+    avail_gb="$(df -Pk / | awk 'NR==2 {print int($4/1024/1024)}')"
+    echo "[release] 构建盘可用 ${avail_gb} GB"
+    if [[ "${avail_gb}" -lt 20 ]]; then
+        echo "[release] 构建盘剩余不足 20 GB，构建必然中途写满并让门禁假失败。" >&2
+        echo "[release] 先在 Windows 侧跑：pwsh -File scripts\\wsl_disk_guard.ps1 -Maintain" >&2
+        log_step "disk_preflight_fail avail_gb=${avail_gb}"
+        exit 3
+    fi
+    log_step "disk_preflight ok avail_gb=${avail_gb}"
+}
+
 # ---------- 1/3 门禁章 ----------
+check_build_disk
 if [[ "${SKIP_CI}" -eq 1 ]]; then
     echo "[1/3] 跳过门禁（--skip-ci，部署日志会记 ci=skipped）"
     sync_tree
