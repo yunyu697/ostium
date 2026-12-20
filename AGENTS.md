@@ -186,6 +186,8 @@
 - 发布产物只认 CI 从 tag 生成的签名清单；手工部署只作 bootstrap，不作为更新通道替代。
 - 手工 220 发布只走 `scripts/release_220.sh`；门禁通过后也必须把源码重新同步到构建副本 `~/landscape-build` 再编译，不能只依赖门禁脚本，因为门禁在仓库内跑，不会同步副本。`/api/version` 的 `version` 与 `git` 必须同时与目标提交一致，例如出现 `26.5.1 / git=69f2a91db` 就说明构建的是旧树，`git` 标签不可信，必须停下重修。
 - 发布脚本必须同时构建并上传前端：先 `build_webpage.sh` 生成 `output/static`，`deploy_220.sh` 必须带 `--web`。只换二进制会让 `web_index_sha256` 停在旧值，页面看起来“部署成功”但仍是上一轮界面；部署后要核对 `web_index_sha256` 已变化。
+- 构建盘必须自限体积：`ostium-build` 的 `ext4.vhdx` 只能是**动态盘**，不允许固定大小（固定盘按虚拟容量满额占用宿主机，2026-12-20 曾以 251 GB 写爆 E 盘，并让 `--compact`/`--set-sparse` 以 `ERROR_VIRTUAL_DISK_LIMITATION` 直接拒绝）。`release_220.sh` 跑门禁前检查根分区剩余，低于 20 GB 直接退出并指向 `scripts/wsl_disk_guard.ps1 -Maintain`；每轮发布后按需 `fstrim` + `wsl --manage ostium-build --compact`，vhdx 超过 40 GB 即视为异常。
+- 构建副本只留一份：`~/landscape-build` 是发布构建树，`~/ostium` 不得再做第二份 `target`（历史上两份 target 合计 240 GB）。需要试验就先 `rm -rf` 旧 target，不要靠扩盘解决。
 
 ### ZeroTier
 

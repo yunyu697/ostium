@@ -19,8 +19,13 @@
 #   其余参数原样透传给 scripts/deploy_220.sh（--host / --password / --web / --check-only …）
 set -uo pipefail
 
-# 非交互 wsl/bash 不读 .bashrc，cargo/pnpm 都得自己补进 PATH（门禁脚本里也这么做）。
+# 非交互 wsl/bash 不读 .bashrc / .profile，cargo/pnpm 都得自己补进 PATH（门禁脚本里也这么做）。
 export PATH="${HOME}/.cargo/bin:${HOME}/opt/node/bin:${PATH}"
+# eBPF 需要 clang 19+；CLANG 原先只写在 ~/.profile，非登录 shell 读不到，会让
+# landscape-ebpf/build.rs 退回 clang 18 直接 panic。这里兜底，别再靠 shell 配置。
+if [[ -z "${CLANG:-}" && -x /usr/bin/clang-19 ]]; then
+    export CLANG=/usr/bin/clang-19
+fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TREE="${CI_LOCAL_TREE:-$HOME/landscape-build}"
