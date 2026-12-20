@@ -451,7 +451,39 @@ fn round2(value: f32) -> f32 {
     (value * 100.0).round() / 100.0
 }
 
+/// 首次启动时默认路由可能还没由网络服务装好，`STORE` 若在那一刻初始化就会永久空目标。
+/// 只要没有配置文件、目标仍为空，就重新探测默认路由并落盘；用户主动保存空配置后不再补。
+async fn ensure_default_targets() {
+    let needs_seed = {
+        let store = STORE.lock().await;
+        store.config.targets.is_empty() && !config_path().exists()
+    };
+    if !needs_seed {
+        return;
+    }
+    let defaults = WanQualityConfig::default();
+    if defaults.targets.is_empty() {
+        return;
+    }
+    {
+        let mut store = STORE.lock().await;
+        if !store.config.targets.is_empty() || config_path().exists() {
+            return;
+        }
+        store.config = defaults.clone();
+        for target in &defaults.targets {
+            store.runtimes.entry(target.id.clone()).or_default();
+        }
+    }
+    if let Err(error) = persist_json(&config_path(), &defaults).await {
+        tracing::warn!(%error, "wan quality seed defaults persist failed");
+    } else {
+        tracing::info!(targets = defaults.targets.len(), "wan quality seeded default targets");
+    }
+}
+
 async fn probe_cycle() -> Result<(), String> {
+    ensure_default_targets().await;
     let _serial = PROBE_LOCK.lock().await;
     let targets = {
         let store = STORE.lock().await;
@@ -546,6 +578,7 @@ fn which_ping() -> bool {
     responses((status = 200, description = "Success", body = inline(CommonApiResp<WanQualitySnapshot>)))
 )]
 pub async fn get_wan_quality() -> LandscapeApiResult<WanQualitySnapshot> {
+    ensure_default_targets().await;
     let store = STORE.lock().await;
     LandscapeApiResp::success(snapshot_from(&store))
 }
@@ -624,6 +657,7 @@ pub fn get_wan_quality_paths() -> OpenApiRouter<LandscapeApp> {
 /// 后台自动探测；配置关闭时只休眠，不产生样本。
 pub async fn run_wan_quality_loop() {
     loop {
+        ensure_default_targets().await;
         let (enabled, interval) = {
             let store = STORE.lock().await;
             (store.config.enabled, store.config.interval_secs.clamp(5, 300))
