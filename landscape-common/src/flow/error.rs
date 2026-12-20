@@ -30,6 +30,10 @@ pub enum FlowRuleError {
     #[api_error(id = "flow_rule.device_not_found", status = 404)]
     DeviceNotFound(ConfigId),
 
+    #[error("Flow target link '{0}' is not a configured WAN link")]
+    #[api_error(id = "flow_rule.unknown_link_target", status = 400)]
+    UnknownLinkTarget(uuid::Uuid),
+
     #[error(transparent)]
     #[api_error(transparent)]
     Internal(#[from] DbError),

@@ -1,13 +1,16 @@
+use std::collections::HashSet;
+
 use axum::extract::{Path, State};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::service::controller::ConfigStoreFlowController;
 use landscape_common::{
-    config::ConfigId, config::FlowId, service::controller::ConfigStoreController,
+    config::ConfigId, config::FlowId, flow::FlowTarget, service::controller::ConfigStoreController,
 };
 use serde::Serialize;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
+use uuid::Uuid;
 
 use landscape_common::flow::FlowRuleError;
 use landscape_common::flow::{FlowEntryMatchMode, FlowEntryRule};
@@ -24,6 +27,25 @@ pub fn get_flow_rule_config_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(get_flow_rule, del_flow_rule))
         .routes(routes!(get_flow_rule_by_flow_id))
         .routes(routes!(get_flow_rule_hits))
+}
+
+/// `FlowTarget::Interface` is a reference into `wan_links`. A link id that is
+/// not a configured WAN link would resolve to no route slots, dropping every
+/// packet of the flow; in practice pointing a flow at an app TUN also takes the
+/// management plane down with it. Reject such saves instead of persisting a
+/// target that cannot work.
+fn ensure_targets_are_configured_wan_links(
+    flow: &landscape_common::flow::config::FlowConfig,
+    known_link_ids: &HashSet<Uuid>,
+) -> Result<(), FlowRuleError> {
+    for target in &flow.flow_targets {
+        if let FlowTarget::Interface { link_id, .. } = &target.target
+            && !known_link_ids.contains(link_id)
+        {
+            return Err(FlowRuleError::UnknownLinkTarget(*link_id));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -206,6 +228,9 @@ async fn add_flow_rule(
     JsonBody(flow_rule): JsonBody<ApiFlowConfig>,
 ) -> LandscapeApiResult<ApiFlowConfig> {
     let flow: landscape_common::flow::config::FlowConfig = flow_rule.into();
+    let wan_links = state.managed.wan_link_service.list().await.map_err(FlowRuleError::from)?;
+    let known_link_ids: HashSet<Uuid> = wan_links.iter().map(|link| link.id).collect();
+    ensure_targets_are_configured_wan_links(&flow, &known_link_ids)?;
     // `flow_id = 0` is never a valid stored id (the default flow owns it).
     // Treat it as an explicit request for the shared allocator instead of
     // making callers guess the next free slot.
@@ -233,4 +258,47 @@ async fn del_flow_rule(
 ) -> LandscapeApiResult<()> {
     state.managed.flow_rule_service.delete_flow_cascade(id).await?;
     LandscapeApiResp::success(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use landscape_common::flow::{config::FlowConfig, config::WeightedFlowTarget};
+
+    fn flow_with(target: FlowTarget) -> FlowConfig {
+        FlowConfig {
+            id: Uuid::nil(),
+            enable: true,
+            flow_id: 1,
+            flow_match_rules: vec![],
+            flow_targets: vec![WeightedFlowTarget::new(target, 1)],
+            name: "test".to_string(),
+            remark: "test".to_string(),
+            update_at: 0.0,
+        }
+    }
+
+    #[test]
+    fn configured_wan_link_target_is_accepted() {
+        let link_id = Uuid::new_v4();
+        let flow = flow_with(FlowTarget::Interface { link_id, name: "wan0".to_string() });
+        let known = HashSet::from([link_id]);
+        assert!(ensure_targets_are_configured_wan_links(&flow, &known).is_ok());
+    }
+
+    #[test]
+    fn unknown_link_target_is_rejected() {
+        let link_id = Uuid::new_v4();
+        let flow = flow_with(FlowTarget::Interface { link_id, name: "mihomo-tun".to_string() });
+        let known = HashSet::from([Uuid::new_v4()]);
+        let error = ensure_targets_are_configured_wan_links(&flow, &known).unwrap_err();
+        assert!(matches!(error, FlowRuleError::UnknownLinkTarget(id) if id == link_id));
+    }
+
+    #[test]
+    fn netns_targets_are_not_subject_to_link_validation() {
+        let flow = flow_with(FlowTarget::Netns { container_name: "svc".to_string() });
+        let known = HashSet::new();
+        assert!(ensure_targets_are_configured_wan_links(&flow, &known).is_ok());
+    }
 }
