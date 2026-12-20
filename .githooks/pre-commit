@@ -44,3 +44,12 @@ if [[ "${RS_CHANGED}" -eq 1 ]]; then
     cargo fmt --all -- --check
     echo "✓ Rust 格式通过"
 fi
+
+# 静态契约体检（UFA 第十八把，判据在 ui-feature-audit 技能里，仓库只放配置）：
+# 元素 id / 类名 / 接口路径 / 临时件配对 / 吞错 / 语法。P0 与 P1 会让提交失败。
+if command -v python >/dev/null 2>&1; then
+    python tools/audit.py || { echo "✗ 静态契约体检未过（见上：where 与 → 说明）" >&2; exit 1; }
+    echo "✓ 静态契约通过"
+else
+    echo "! PATH 里没有 python，静态契约体检未执行" >&2
+fi

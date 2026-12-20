@@ -1,0 +1,13 @@
+{
+  "name": "Ostium",
+  "py": ["scripts"],
+  "ui": {
+    "js": ["landscape-webui/src/**/*.ts", "landscape-webui/src/**/*.vue"],
+    "html": ["landscape-webui/src/**/*.vue", "landscape-webui/index.html"],
+    "css": ["landscape-webui/src/**/*.vue", "landscape-webui/src/**/*.css"],
+    "server": ["landscape-webserver/src/**/*.rs"],
+    "api_prefix": "/api"
+  },
+  "exclude": ["tools/audit.py"],
+  "secret_patterns": []
+}

@@ -56,7 +56,7 @@ class Remote:
     def reconnect(self):
         try:
             self.client.close()
-        except Exception:
+        except Exception:  # noqa: SWALLOW 旧连接关不掉不影响重连，下一行立刻新建
             pass
         self.client = self._connect()
 
