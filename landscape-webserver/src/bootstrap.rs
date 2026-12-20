@@ -419,6 +419,8 @@ pub(crate) async fn build_app(
     // 面板自己重启时 mihomo 是独立单元、不会跟着重启：网卡还在，但路由槽是进程内
     // 状态，丢了就会出现「规则指着 TUN、流量却没反应」。mihomo 自己重启还会重建
     // 网卡、ifindex 跟着变，eBPF 只认数字。这活儿必须一直守着，不能只在启动时做一次。
+    // WAN 质量探测：按配置周期跑；关闭时只休眠，不产生样本。
+    tokio::spawn(crate::system::wan_quality::run_wan_quality_loop());
     tokio::spawn(crate::apps::tun_link::watch_loop(app.route_service.clone()));
     // sing-box 的 TUN 只在它的配置开启时出现；同样按网卡存在性持续登记。
     tokio::spawn(crate::apps::tun_link::watch_singbox_loop(app.route_service.clone()));

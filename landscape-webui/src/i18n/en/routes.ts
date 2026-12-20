@@ -55,6 +55,7 @@ export default {
   "ipv6-pd": "IPv6",
   "lan-devices": "DHCP & Addresses",
   "guest-networks": "Guest / IoT Network",
+  "wan-quality": "WAN Quality",
   "egress-scopes": "Egress & Failover",
   wiring: "App Wiring",
   "failover-events": "Switch Log",

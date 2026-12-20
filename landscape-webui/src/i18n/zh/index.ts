@@ -37,6 +37,7 @@ import lanIpv6Ui from "./lan_ipv6/index";
 import lanIpv6Err from "./lan_ipv6/error";
 import lanDeviceUi from "./lan_device/index";
 import guestNetworkUi from "./guest_network/index";
+import wanQualityUi from "./wan_quality/index";
 import dnsMetrics from "./metrics/dns";
 import connectMetrics from "./metrics/connect";
 import selfMonitorUi from "./self_monitor/index";
@@ -99,6 +100,7 @@ export default {
   lan_ipv6: lanIpv6Ui,
   lan_device: lanDeviceUi,
   guest_network: guestNetworkUi,
+  wan_quality: wanQualityUi,
   nat: natUi,
   network: networkUi,
   netset: netsetUi,

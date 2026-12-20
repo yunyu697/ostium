@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.8.1 — 2026-12-20
+
+### WAN 质量主动探测 G1：延迟 / 丢包 / 抖动与按目标历史
+
+- 新增 `landscape-webserver/src/system/wan_quality.rs`、`GET /api/v1/system/wan-quality`、`PUT /api/v1/system/wan-quality`、`POST /api/v1/system/wan-quality/probe`：`GET` 返回总开关、间隔、最近更新时间、目标视图与 `probe_available`；`PUT` 保存后异步触发一次探测；`POST` 同步探测一轮再返回快照。
+- 探测只执行系统 `ping`（`env LC_ALL=C ping -c 4 -i 0.2 -W 1 [-I iface] host`），解析每包 `time=`、`packets transmitted/received`、`packet loss` 与 `rtt min/avg/max/mdev`；抖动按相邻 RTT 平均绝对差计算。`ping` 不存在、不可执行或输出不可解析时只记 `last_error`，不生成样本、不补 0。
+- 100% 丢包记真实样本 `loss_pct=100`、RTT 与抖动全 `null`；部分丢包按真实收发计数。默认目标由 `/proc/net/route` metric 最小的 IPv4 默认路由生成「默认网关」与「公网 1.1.1.1」，同绑该 WAN 接口；无默认路由不造目标。
+- 配置落 `LAND_HOME_PATH/wan_quality.json`，历史落 `wan_quality_history.json`（目录 `0700`、文件 `0600`、原子替换）；每目标最多 720 样本，API 返回最近 120；同一 `id` 改地址或接口时清空旧样本。目标上限 8、间隔 5–300 秒，`id`/`host`/接口名做字符与存在性校验；后台启动即探一次，关闭时只休眠。
+- 新增 `systemWanQuality.ts`、`WanQuality.vue`、中英 `wan_quality` i18n 与 `/network/wan-quality` 路由（侧栏「网络」组，访客网络之后）：页头刷新 / 立即探测、状态条、探测配置卡、目标结果卡（延迟/丢包/抖动、40 样本条、最近错误）、按目标切换的历史表；状态只用正常 / 有丢包 / 不可达 / 已停用 / 待探测，缺失值显示 `—`。
+- 版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`landscape-webui/package.json` 到 `26.8.1`。验收口径见 `AGENTS.md` §11「WAN 质量主动探测」；实际 220 探测结果、截图与二进制哈希在收口提交中补齐。
+
 ## 26.7.1 — 2026-12-20
 
 ### 访客 / IoT 网络向导 F1：VLAN + DHCP + 防火墙隔离

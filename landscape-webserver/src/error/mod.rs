@@ -121,6 +121,10 @@ pub enum LandscapeApiError {
     GuestConflict(String),
     #[error("guest network not found: {0}")]
     GuestNotFound(String),
+    #[error("wan quality invalid: {0}")]
+    WanQuality(String),
+    #[error("wan quality apply failed: {0}")]
+    WanQualityApply(String),
     #[error("speedtest failed: {0}")]
     Speedtest(String),
     #[error("speedtest conflict: {0}")]
@@ -213,6 +217,8 @@ impl LandscapeApiError {
             Self::Guest(_) => "guest_network.failed",
             Self::GuestConflict(_) => "guest_network.conflict",
             Self::GuestNotFound(_) => "guest_network.not_found",
+            Self::WanQuality(_) => "wan_quality.invalid",
+            Self::WanQualityApply(_) => "wan_quality.apply_failed",
             Self::Speedtest(_) => "speedtest.failed",
             Self::SpeedtestConflict(_) => "speedtest.conflict",
             Self::WireGuard(_) => "wireguard.failed",
@@ -282,6 +288,8 @@ impl LandscapeApiError {
             Self::Guest(_) => StatusCode::BAD_REQUEST,
             Self::GuestConflict(_) => StatusCode::CONFLICT,
             Self::GuestNotFound(_) => StatusCode::NOT_FOUND,
+            Self::WanQuality(_) => StatusCode::BAD_REQUEST,
+            Self::WanQualityApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Speedtest(_) => StatusCode::BAD_REQUEST,
             Self::SpeedtestConflict(_) => StatusCode::CONFLICT,
             Self::WireGuard(_) => StatusCode::BAD_REQUEST,
@@ -346,7 +354,11 @@ impl LandscapeApiError {
             }
             Self::Sqm(_) | Self::SqmConflict(_) => serde_json::json!({}),
             Self::Wol(_) | Self::WolConflict(_) | Self::WolNotFound(_) => serde_json::json!({}),
-            Self::Guest(_) | Self::GuestConflict(_) | Self::GuestNotFound(_) => {
+            Self::Guest(_)
+            | Self::GuestConflict(_)
+            | Self::GuestNotFound(_)
+            | Self::WanQuality(_)
+            | Self::WanQualityApply(_) => {
                 serde_json::json!({})
             }
             Self::Speedtest(_) | Self::SpeedtestConflict(_) => serde_json::json!({}),
@@ -420,6 +432,7 @@ impl LandscapeApiError {
             Self::Guest(message) | Self::GuestConflict(message) | Self::GuestNotFound(message) => {
                 message.clone()
             }
+            Self::WanQuality(message) | Self::WanQualityApply(message) => message.clone(),
             Self::Speedtest(message) | Self::SpeedtestConflict(message) => message.clone(),
             Self::WireGuard(message)
             | Self::WireGuardConflict(message)
