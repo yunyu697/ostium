@@ -376,11 +376,11 @@
 | # | 子任务 | 状态 | 验收 / 边界 |
 |---|---|---|---|
 | F1.1 | 后端模块与 API | 已完成 | `guest_network.rs` + `/api/v1/system/guest-networks`；VLAN/DHCP 复用现有服务；配置 `guest_networks.json`；错误码 `failed/conflict/not_found` 对应 400/409/404 |
-| F1.2 | 事务与回滚 | 已完成 | 创建五步逆序回滚；`create_vlan` 后显式拉起；删除清 DHCP、VLAN、清单与空 nft 文件 |
+| F1.2 | 事务与回滚 | 已完成 | 创建五步逆序回滚；`create_vlan` 后显式拉起；删除清 DHCP、VLAN、清单与空 nft 文件；VLAN link 已消失时删除仍清 iface 配置条目 |
 | F1.3 | nft 双向隔离与启动重建 | 已完成 | `ostium_guest` forward priority `-10`、policy accept；阻断 guest↔`br-lan` 与同父接口访客 VLAN 互访；启动按清单重建 |
 | F1.4 | 前端页面与三步向导 | 已完成 | `/network/guest-networks`；状态条、卡片、空态；三步向导；确认页实际地址池、阻断与回滚说明；删除二次确认 |
-| F1.5 | 三档响应式与 220 E2E | 已完成（真实访客流量未验） | 1440/760/390 `pageOverflow=false`；创建→有卡→删除→空态全部通过；真实访客主机跨网段流量因 220 仅 virtio 标阻塞 |
-| F1.6 | 门禁、部署与 tag | 进行中 | 15 项门禁、release 构建、220 部署与 `v26.7.1` tag |
+| F1.5 | 三档响应式与 220 E2E | 已完成（真实访客主机流量未验） | 1440/760/390 `pageOverflow=false`；创建→有卡→删除→空态通过；另用 veth + 两个 netns 模拟访客与 LAN 主机：DHCP 拿到租约，访客↔LAN 双向 100% 丢包，删表后仍丢包（主机 FORWARD 默认 drop，未证明是本模块规则单独生效） |
+| F1.6 | 门禁、部署与 tag | 已完成 | 15 项门禁全绿（sha `b6ab95c57`）；release 二进制 68,926,064 B、`sha256=4d87e2ca…`；220 `git=b6ab95c57`；`v26.7.1` tag 已推送 |
 
 ### 3.2 阻塞与挂账
 
@@ -411,7 +411,7 @@
 
 ## 4. 220 运行态（最近核对 2026-12-20 00:25）
 
-- 现役 `26.6.1`（`git=1f8dded79`，68,773,520 B，`sha256=3f1150c3d2df1dccbce7c19900222ec744bbd8bfb034990d031f6741d25d4967`，`/api/version version=26.6.1 git=1f8dded79`，前端 `web_index_sha256=5caacf48c6bd57815dfd3566777045482af2e20ee1e3f7f8f8d406268c6d409f`，`started_at=1797696713`）；回滚点 `/root/.ostium/bak-deploy-1f8dded79-20261220-000612`。部署返回码 0，静态资产引用缺失 0 / 孤儿 0；`GET /api/v1/system/link-diagnostics` 200，`available=true`，接口 10 个，`ethtool.available=false` 且 `reason` 写明降级；`ens18`/`ens19` 为 physical、carrier=true、carrier_changes=2、speed/duplex=null；测试 veth 已删、测试历史已清，当前 `history=0`、`diagveth=0`。
+- 现役 `26.7.1`（`git=b6ab95c57`，68,926,064 B，`sha256=4d87e2cac7ea54a9532baa754c9f2a19e6a45e35baab4aae761e5a2e1db3f090`，`/api/version version=26.7.1 git=b6ab95c57`，前端 `web_index_sha256=8e521c0e233377c52d8435de165a41318aa126443d48ebd6d48571d9a385d122`，`started_at=1797727366`，`index-CGtELReT.js` / `index-Dj7eyYL-.css`）；回滚点 `/root/.ostium/bak-deploy-b6ab95c57-20261220-084242`。部署返回码 0，静态引用缺失 0 / 孤儿 0。
 - 历史 2026-12-19 22:28：`26.6.0`（`git=ab54f551b`，68,577,808 B，`sha256=3d5b439ecace1493685d342688f5a923a6e5380f54a418a80890d768661a334a`，`web_index_sha256=c5b671e2…`，`started_at=1797689633`）；回滚点 `/root/.ostium/bak-deploy-ab54f551b-20261219-221349`；D3 夹具清理后 Flow 0、黑名单 0、原有静态 NAT 3 条、默认 DNS 1 条。
 - 历史 2026-12-19 21:25：`26.5.2`（`61096cac1`，68,566,544 B，`sha256=101a4deda915e6e1e9aecd8b60c4936020030cb790d90ae27469eba020c79a35`，`web_index_sha256=a7fa21b1…`，回滚点 `/root/.ostium/bak-deploy-61096cac1-20261219-212103`）。部署日志尾 `RELEASE-OK`，静态资产引用缺失 0 / 孤儿 0。
 - 历史 2026-12-19 18:23：`26.5.1`（`2beceab2`，68,577,808 B，`sha256=f1c027b3cd7ac9506d0c52f72bddf3bc2ccc0a0c1b8e65216f8c87d980f6ead2`，`web_index_sha256=cb9d3994…`，回滚点 `bak-deploy-2beceab28-20261219-182342`）。

@@ -11,6 +11,7 @@
 - 220 实测：`guest100@ens19 UP`、`192.168.60.1/24`、DHCP 监听 `0.0.0.0%guest100:67`、nft 两条双向 drop；删除后 `guest100`、nft 表、`guest_networks.nft` 与地址池全部清空。Playwright E2E「创建 → 有卡态 → 删除 → 空态」全部通过，`createOk=true`、`deleteOk=true`、`bodyHasEmpty=true`，1440/760/390 均 `pageOverflow=false`。
 - 限制：真实访客主机跨网段访问 LAN 的端到端流量未验，220 只有 Red Hat Virtio 网卡，不能造真实访客主机；隔离只覆盖 IPv4 与单一 `br-lan`；F2 Wi-Fi 访客 AP 因 220 无无线网卡、`iw`/`hostapd` 未装继续阻塞。
 - 证据：`docs/design/audit-2026-12-20-f1/{f1-empty-1440,f1-wizard-1-1440,f1-wizard-2-1440,f1-wizard-3-1440,f1-active-1440,f1-active-760,f1-active-390,f1-wizard-390,f1-delete-dialog-1440,f1-empty-after-1440}.png` 与 `f1-browser-results.json`。版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`landscape-webui/package.json` 到 `26.7.1`。
+- 收口：全量门禁 15 项全绿（`sha=b6ab95c57`）；release 二进制 68,926,064 B、`sha256=4d87e2cac7ea54a9532baa754c9f2a19e6a45e35baab4aae761e5a2e1db3f090`；220 `/api/version` = `26.7.1 / git=b6ab95c57 / web_index_sha256=8e521c0e233377c52d8435de165a41318aa126443d48ebd6d48571d9a385d122 / started_at=1797727366`，前端 `index-CGtELReT.js` / `index-Dj7eyYL-.css`，静态引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-b6ab95c57-20261220-084242`；`v26.7.1` annotated tag 指向收口提交。
 
 ## 26.7.0 — 2026-12-20
 
