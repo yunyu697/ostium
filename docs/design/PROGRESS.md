@@ -4,9 +4,11 @@
 > 本页 `PROGRESS.html` 是同一 md 的零依赖渲染版；改 md 必须同轮 `python3 scripts/render_progress.py`，`scripts/ci_local.sh` 的 `docs` 门禁按 md 指纹拦不同步的渲染版。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-20（F1 `26.7.1` 访客网络向导已交付；F2 Wi-Fi AP 阻塞；E3 真实插拔仍阻塞）
+最后更新：2026-12-20（G1 `26.8.1` WAN 质量主动探测已交付；F2 Wi-Fi AP 阻塞；E3 真实插拔仍阻塞）
 
-当前待办：F2 Wi-Fi 访客 AP（阻塞：无无线网卡）｜E3.1 真实网线插拔（阻塞）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。F 子任务见 §3.1.3。F1 真实访客跨网段已用 netns 正反差分补齐（非物理访客主机）。
+当前待办：G2 WAN failover 阈值/回切迟滞/会话粘性｜F2 Wi-Fi 访客 AP（阻塞：无无线网卡）｜E3.1 真实网线插拔（阻塞）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。G 子任务见 §3.1.4，F 子任务见 §3.1.3。F1 真实访客跨网段已用 netns 正反差分补齐（非物理访客主机）。
+
+历史 2026-12-20 12:25（WAN 质量主动探测 G1 / `26.8.1`）：① 新增 `system/wan_quality.rs` 与 `GET/PUT /api/v1/system/wan-quality`、`POST /api/v1/system/wan-quality/probe`；探测只执行系统 `ping -c 4 -i 0.2 -W 1 [-I iface]`，解析每包 `time=`、收发计数、`packet loss` 与 `rtt min/avg/max/mdev`，抖动按相邻 RTT 平均绝对差。100% 丢包是真实样本：`loss_pct=100`、RTT/抖动全 `null`；`ping` 不可执行或输出不可解析只记 `last_error`，不补 0。默认目标由 `/proc/net/route` metric 最小的 IPv4 默认路由生成「默认网关」与「公网 1.1.1.1」，同绑该 WAN 接口；无默认路由不造目标。配置 `wan_quality.json`、历史 `wan_quality_history.json`，目录 `0700`、文件 `0600`、原子替换，每目标 720 样本、API 返回 120。② 首次部署暴露“启动时默认路由未就绪”：`STORE` 的 `Lazy` 在路由装好前初始化，`default_targets()` 得到空集后不再重试；新增 `ensure_default_targets()`，配置文件不存在且目标为空时在 GET、探测轮、后台循环入口重新探测并补种，用户主动保存空配置后不再补。③ 前端 `/network/wan-quality`：页头刷新/立即探测、状态条、探测配置卡、目标结果卡、按目标历史；390 首轮发现目标行无可见标签、历史表 `620px` 在 `316px` 容器内横滚，改为每个字段常显「名称/地址/接口/启用/操作」、`align-items:end`，≤640 隐藏表格换两行移动列表，窄屏总开关固定 `40px` 不随 flex 拉伸。④ 220 实测：默认网关 `10.0.0.1/ens18` 0% 丢包、avg 0.47 ms、jitter 0.13；公网 `1.1.1.1/ens18` 0% 丢包、avg 198.75 ms、jitter 24.0；临时 `dead-probe` `192.168.5.250/br-lan` 得 `sent=4 / received=0 / loss=100% / RTT 全 null`，未伪造 0；非法接口 `no_such_iface0` 返回 400 `wan_quality.invalid`。页面实点删除验收目标并保存后回到 2 目标、两卡「正常」。⑤ 三档截图 9 张成功态 + 2 张空态：1440/760/390 页面 1152/728/358，无页面横向溢出；按钮与目标输入 32px，历史表头 36 / 行 40；390 移动历史 13 条、每行「发送/接收/丢包/抖动 + 平均/最小/最大」，`overflowBoxes=[]`；空态卡 358/1152、126 高，无横向溢出。⑥ 收口：提交 `63d38d68e`；15 项门禁全绿（章 `sha=63d38d68e`、`2026-12-20T04:07:36Z`）；官方 `release_220.sh` 构建部署，二进制 69,138,992 B、`sha256=f71597442dfce3a41a2a2ce67c9031054b487383f4559310995bdbf5d4021746`；220 `/api/version` = `26.8.1 / git=63d38d68e / web_index_sha256=79271682edd0b8d2d7d5a6b4c77d86ccc3243ada292fc1f2524737f858fbf557 / started_at=1797740543`，前端 `index-C4c3rbdQ.js` 4,221,579 B / `index-CUPzR8kB.css` 395,328 B，静态引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-63d38d68e-20261220-122219`。限制：失败样本为「目标不可达」，未真实切断外网；G2 才做 failover 阈值、回退迟滞与会话粘性；历史/API/页面展示为 720/120/20 口径，未按用户偏好再调。
 
 历史 2026-12-20 08:58（F1 隔离正反差分）：220 用 veth + `f1guest`/`f1lan` 两个 netns 复核（LAN 主机 `192.168.5.50`）。保留 `ostium_guest` 时访客↔LAN 双向 100% 丢包；在 `iptables FORWARD` 加 `guest100 ↔ br-lan` 显式 ACCEPT 后仍 100% 丢包（nft priority `-10` 先于 filter）；删除 nft 表后双向 0% 丢包；`nft -f /root/.ostium/guest_networks.nft` 恢复后再次双向 100% 丢包。结论：阻断由 F1 规则生效，不是基线 `FORWARD policy drop`。测试后显式 ACCEPT、netns、veth 与访客网络全部清理，220 清单 `{"networks":[]}`、`ostium_guest` 与 `guest_networks.nft` 不存在。
 
@@ -244,6 +246,7 @@
 | C | 设备治理 C2b1：按周时间表放行 | 已完成 | `26.4.3`：`schedule` 模式按周计划定义允许窗口（`days` 0=周一…6=周日、起止分钟），窗口外阻断，支持跨午夜，非法计划 409；控制新增 `blocked`/`schedule` 并兼容旧状态；30 秒 tick 重算并写 `schedule_blocked`/`schedule_open`，只下发阻断项。220：`26.4.3 / git=a1e30a809`、二进制 68,360,752 B、sha256 `2eac2dc0…`、回滚点 `bak-deploy-a1e30a809-20261219-093002`；08:00–22:00 放行、20:00–06:00 阻断、09:29–09:32 窗口 95 秒后转阻断并写审计、重设后恢复放行、清理后集合空；三档页面与弹窗无溢出；前端门禁补跑 `pnpm build`。限制：窗口边界最多延迟 30 秒；未做窗口外新建连接端到端验证；配额顺延 `26.4.4` |
 | C | 设备治理 C2b2：每日字节配额 | 已完成 | `26.4.4`：`quota` 模式按本地自然日汇总设备当前 IPv4/IPv6 的上下行字节，`used >= limit` 阻断，`until` 为下一次本地零点并跨日恢复；控制新增 `quota`/`used_bytes`，审计 `quota`/`quota_blocked`/`quota_reset`；查询失败保存拒绝、tick 保留上次状态，不按 0 放行；前端配额下拉、GB 弹窗、未超限/用尽标签与中英文 i18n。220：`26.4.4 / git=d54dc2992`、二进制 68,402,672 B、sha256 `069e6214…`、回滚点 `bak-deploy-d54dc2992-20261219-110218`；1 KiB 保存 200、`until=2026-12-20T00:00`、0/缺 quota 409、恢复后控制与集合空、审计正常；三档页面与弹窗无溢出。限制：220 当日无 LAN 转发流量，`used_bytes=0`、`blocked=false`，真实超限阻断与 tick 刷新未实机复现，由 11 条单测覆盖；另发现 220 LAN→WAN 数据面既有缺口，测试临时规则已清理，eBPF 已恢复 |
 | C | 设备治理 C3：TC ingress 权威阻断与真实设备收口 | 已完成 | `26.5.0`：新增 `device_guard_blocked_mac` 与 v4/v6 ingress 检查，命中后按目的地址查 `rt4/rt6_lan_map`，非 LAN 目的 `TC_ACT_SHOT`、LAN 目的放行；nft 保留兜底。修复“pinned map 与程序匿名 map 分离”的假生效：去掉 `LIBBPF_PIN_BY_NAME`，改 `pin_and_reuse_map` 显式绑定，并镜像写入所有同名 `device_guard_bl` 活动实例。220 真实设备 `bc:24:11:de:6f:30` / `192.168.5.35`：临时直连 Flow 后基线 301，暂停/隔离/时间表窗口外/配额 1 KiB（`used_bytes=292931`）均 `rc=28`，三次恢复均 301，审计 29 条；15 张三档截图 `pageOverflow=false`、`overflowPx=0`。清理：临时 Flow 已删、guard `controls=[]`、nft 三集合空、eBPF map 0 元素、旧根 pin 7775 已 unlink。220 二进制 68,415,792 B、sha256 `a0b2d152…`、回滚点 `bak-deploy-528d9055d-20261219-141919`、`web=cb9d3994…`，静态资产缺失 0 / 孤儿 0。限制：匿名 map 复用根因未完全定位，靠镜像写入保证生效；仅按源 MAC 阻断；临时 Flow 已删，`.35` 回到默认 Flow 不可达状态；`traffic_24h` 仍 `null` |
+| G | WAN 质量 G1：延迟 / 丢包 / 抖动与按目标历史 | 已完成 | `26.8.1`：`wan_quality.rs` + 三条接口；系统 `ping` 解析，100% 丢包记 `loss=100`、RTT 全 `null`；默认网关/公网目标由默认路由生成；配置/历史 `0700`/`0600`、720 样本、API 120。前端 `/network/wan-quality`，390 字段常显标签与移动历史列表，三档无页面溢出。220：`git=63d38d68e`、二进制 69,138,992 B、sha256 `f7159744…`、回滚点 `bak-deploy-63d38d68e-20261220-122219`；网关 0%/0.47 ms、公网 0%/198.75 ms、`dead-probe` 100%/全 `null`、非法接口 400；页面删除并保存恢复 2 目标。限制：失败样本是目标不可达，未真实断外网；G2 才做 failover 阈值、回退迟滞与会话粘性 |
 | 前置 | Ostium 自更新通道 | 已完成 | tag `v26.2.0` + GitHub stable Release（非 prerelease）；CI 全绿；220 清理测试源后从真实 Release check/install/rollback 实测，`started_at` 1797393181→1797393196、`web_index_sha256` `f8f88620…`；提醒开关与 `versions` 数组已验；已知 `git=unknown`（CI 未注入 `LANDSCAPE_GIT_SHA`） |
 | 前置 | 进度表与 Wave tag 规则 | 已完成 | 本表 + tag 规则；每轮收尾更新 |
 | Wave 0 | 通用服务应用外壳（安装源/校验和/systemd/配置/端口/健康/日志/备份/卸载） | 已完成 | `/api/v1/platform/services`：mosquitto 预设；220 实测 mosquitto 安装→启动→日志→停止→卸载，卸载保留 `/var/lib/mosquitto`，unit 回 inactive。netdata 因 Debian trixie 无 apt 包，已从服务预设移出，改走 Compose 模板 |
@@ -342,7 +345,7 @@
 | D 全链路规则解释 | `26.5.1`–`26.6.0` | 设备/IP/域名/端口/方向 → Flow → 出口 → 防火墙 → NAT → DNS/代理；一条链展示命中规则、最终结论与未命中原因 | D1、D2、D3 已完成 | D1 `26.5.1` 解析器与 220 六条路径已收口；D2 `26.5.2` 规则链页与双入口已部署 220 并实测出/入向；D3 `26.6.0` 大轮收口：220 六条路径 `all_ok=true`、`wrong_count=0`、`read_only_all=true`、`cleanup_restored=true`，夹具已清零，`v26.6.0` 已推送；E1 `26.6.1` 已接续完成 |
 | E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | E1、E2、E3 已完成（E3.1 阻塞） | E1 `26.6.1`：只读 sysfs + ethtool 补强，220 无 ethtool 按降级返回原因；代码 `1f8dded7`、tag `v26.6.1`。E2 `26.6.2`：拓扑节点/桌面表/移动列表/详情全部接入，异常红边框与「链路断开」，载波历史与无 ethtool 降级文案；220 admin down 验证后清理历史；提交 `8541389f0`、部署 `git=8541389f0`、tag `v26.6.2`。E3 `26.7.0`：版本 `c01e05b2`、15 项门禁全绿、220 `git=c01e05b20 / web=6da815ab…`、18 张三档回归截图、tag `v26.7.0`；真实插拔仍阻塞 |
 | F 访客 / IoT 网络向导 | `26.7.1`–`26.8.0` | 向导生成 VLAN + DHCP + 防火墙隔离；Wi-Fi 访客 AP；可命名、删除、回滚 | F1 已完成（含 netns 正反差分）；F2 阻塞；F3 未开始 | F1 `26.7.1`：后端编排/回滚/nft 隔离与前端三步向导已交付，220 创建/删除/E2E 通过；veth + 两 netns 正反差分证明 nft 规则是阻断点。F2 `26.7.2` 因 220 无无线网卡、`iw`/`hostapd` 未装阻塞，不得用 raw hostapd 文本冒充。F3 `26.8.0` 待 F2 解锁后做大轮收口 |
-| G WAN 质量策略 | `26.8.1`–`26.9.0` | 延迟/丢包/抖动主动探测与历史；failover 阈值、回切迟滞、会话粘性 | 未开始 | 接入现有 failover 事件；断 WAN 实测 |
+| G WAN 质量策略 | `26.8.1`–`26.9.0` | 延迟/丢包/抖动主动探测与历史；failover 阈值、回切迟滞、会话粘性 | G1 已完成；G2/G3 未开始 | G1 `26.8.1` 已交付：默认网关/公网真实成功样本，`dead-probe` 100% 丢包真实失败样本，220 三档与空态验收；`v26.8.1` 已打。G2 接现有 failover 事件做阈值、迟滞与会话粘性，再断 WAN 实测 |
 | H UPS / 磁盘健康 | `26.9.1`–`26.10.0` | NUT 状态与事件、SMART 读取与阈值；概览与告警接入 | 未开始 | 220 无 UPS 时标未安装，不伪造在线 |
 | I UPnP IGD / NAT-PMP / 一键 DMZ | `26.10.1`–`26.11.0` | 服务端默认关闭、映射表、租约、日志、白名单；DMZ 与端口转发分开 | 未开始 | 默认不暴露公网；本地客户端申请/释放映射验收 |
 | J 可观测性导出 | `26.11.1`–`26.12.0` | SNMP v2/v3 只读、远程 syslog、NetFlow/sFlow 导出 | 未开始 | 默认关闭；开启后只导出，不影响数据面 |
@@ -384,6 +387,16 @@
 | F1.5 | 三档响应式与 220 E2E | 已完成（netns 差分；非物理访客主机） | 1440/760/390 `pageOverflow=false`；创建→有卡→删除→空态通过；veth + 两个 netns 模拟访客与 LAN 主机：DHCP 拿到租约，保留 nft 时双向 100% 丢包；加显式 iptables ACCEPT 后仍被 priority `-10` 丢弃；删表后双向 0% 丢包；恢复规则后再次双向 100% 丢包，证明阻断来自 F1 规则 |
 | F1.6 | 门禁、部署与 tag | 已完成 | 15 项门禁全绿（sha `b6ab95c57`）；release 二进制 68,926,064 B、`sha256=4d87e2ca…`；220 `git=b6ab95c57`；`v26.7.1` tag 已推送 |
 
+#### 3.1.4 G1 `26.8.1` WAN 质量探测子任务
+
+| # | 子任务 | 状态 | 验收 / 边界 |
+|---|---|---|---|
+| G1.1 | 后端探测模块与 API | 已完成 | `wan_quality.rs`；`GET/PUT /api/v1/system/wan-quality`、`POST /probe`；系统 `ping` 解析、相邻 RTT 抖动、失败记 `last_error` 不补 0；配置/历史 `0700`/`0600` 原子替换 |
+| G1.2 | 默认目标与启动补种 | 已完成 | 默认路由 metric 最小生成网关与公网目标；首次部署暴露 `Lazy` 先于路由初始化，新增 `ensure_default_targets()` 在 GET/探测轮/后台循环补种，用户保存空配置后不再补 |
+| G1.3 | 前端页面与三档响应式 | 已完成 | `/network/wan-quality`；字段常显标签；≤640 历史改两行移动列表；窄屏总开关固定 40px；1440/760/390 页面 1152/728/358 无溢出，按钮/输入 32px，表头 36 / 行 40 |
+| G1.4 | 220 真实成功/失败样本 | 已完成（目标不可达，非断外网） | 网关 `10.0.0.1` 0%/0.47 ms、公网 `1.1.1.1` 0%/198.75 ms；`dead-probe` `192.168.5.250` 100% 丢包、RTT 全 `null`；非法接口 400；页面删除并保存后恢复 2 目标 |
+| G1.5 | 门禁、部署、文档与 tag | 已完成 | 提交 `63d38d68e`；15 项门禁全绿；二进制 69,138,992 B、`sha256=f7159744…`；220 `git=63d38d68e / web=79271682…`，回滚点 `bak-deploy-63d38d68e-20261220-122219`；`v26.8.1` annotated tag 指向收口提交 |
+
 ### 3.2 阻塞与挂账
 
 | # | 项 | 状态 | 说明 / 下一动作 |
@@ -397,8 +410,10 @@
 | 7 | 设备阻断仅按源 MAC | 已知边界 | 换 MAC 或 IPv6 隐私地址不追；是否补 IP 兜底待 D 轮规则链一起评估 |
 | 8 | Flow target 指向未在 WAN 注册表的 link | 待判定 | D1 验收实测：给临时 Flow 填 `6d3f0e2a…`（默认 Flow 的 mihomo link）后，ens18 的 22/80/443 全部不可达、ICMP 仍通；删除该 Flow 即恢复。需在保存校验或下发层拒绝悬空 target，避免用户把管理面打挂 |
 | 9 | E3.1 真实网线插拔 | 阻塞 | 220 只有 Red Hat Virtio 网卡（06:12.0/06:13.0），装 `ethtool 6.14.2` 也只报 `Unknown!`、无 CRC；需物理网卡直通、宿主机拔上行线或换硬件，不能用 admin down 或 virtio 冒充。E3 `26.7.0` 已按用户选择保留该阻塞并完成 E3.2/E3.3 |
-| 10 | F1 真实访客主机跨网段流量 | 阻塞 | 220 无第二台可接 VLAN 100 的物理主机，只有 virtio；已证明 VLAN UP、DHCP 监听、nft 双向 drop 存在且删除后清空，但未从真实访客主机发包访问 LAN，不得声称端到端隔离已验证 |
+| 10 | F1 真实访客主机跨网段流量 | 已完成（netns 差分；非物理主机） | 220 用 veth + 两个 netns 模拟访客与 LAN 主机，DHCP 取租、保留 nft 时双向 100% 丢包、删表后 0%、恢复后再次 100%，证明阻断来自 F1 规则；仍无第二台物理访客主机，不得声称物理端到端已验 |
 | 11 | F2 `26.7.2` Wi-Fi 访客 AP | 阻塞 | 220 无无线网卡，`iw`/`hostapd` 未安装；需无线网卡或换硬件后再验收，不得用 raw `hostapd` 文本冒充向导 |
+| 12 | G1 真实断外网 / 备用 WAN 场景 | 待 G2 | 已验“目标不可达导致 100% 丢包”，但没有切断 220 上游外网或切换备用 WAN；G2 接 failover 事件后再做阈值、回退迟滞与会话粘性 |
+| 13 | G1 页面无定稿设计 HTML | `pending-baseline` | 沿用现有网络页控件与 DPP 契约，未按新稿重做；`ui-control-baseline.md` 已登记，拿到定稿稿后再做控件级对稿 |
 
 ### 3.3 历史剩余项（2026-12-10 归档，保留原文）
 

@@ -9,7 +9,10 @@
 - 100% 丢包记真实样本 `loss_pct=100`、RTT 与抖动全 `null`；部分丢包按真实收发计数。默认目标由 `/proc/net/route` metric 最小的 IPv4 默认路由生成「默认网关」与「公网 1.1.1.1」，同绑该 WAN 接口；无默认路由不造目标。
 - 配置落 `LAND_HOME_PATH/wan_quality.json`，历史落 `wan_quality_history.json`（目录 `0700`、文件 `0600`、原子替换）；每目标最多 720 样本，API 返回最近 120；同一 `id` 改地址或接口时清空旧样本。目标上限 8、间隔 5–300 秒，`id`/`host`/接口名做字符与存在性校验；后台启动即探一次，关闭时只休眠。
 - 新增 `systemWanQuality.ts`、`WanQuality.vue`、中英 `wan_quality` i18n 与 `/network/wan-quality` 路由（侧栏「网络」组，访客网络之后）：页头刷新 / 立即探测、状态条、探测配置卡、目标结果卡（延迟/丢包/抖动、40 样本条、最近错误）、按目标切换的历史表；状态只用正常 / 有丢包 / 不可达 / 已停用 / 待探测，缺失值显示 `—`。
-- 版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`landscape-webui/package.json` 到 `26.8.1`。验收口径见 `AGENTS.md` §11「WAN 质量主动探测」；实际 220 探测结果、截图与二进制哈希在收口提交中补齐。
+- 220 实测：默认网关 `10.0.0.1/ens18` 0% 丢包、avg 0.47 ms、jitter 0.13；公网 `1.1.1.1/ens18` 0% 丢包、avg 198.75 ms、jitter 24.0；临时 `dead-probe` `192.168.5.250/br-lan` 得到 `sent=4 / received=0 / loss=100% / RTT 全 null`，未伪造成 0；非法接口 `no_such_iface0` 返回 400 `wan_quality.invalid`。页面实点删除验收目标并保存后回到 2 目标、两卡「正常」。首次部署暴露启动时默认路由未就绪导致默认目标为空，新增 `ensure_default_targets()` 在 GET、探测轮与后台循环入口补种，用户保存空配置后不再补。
+- 三档与空态证据：`docs/design/audit-2026-12-20-g1/{g1-clean-*,g1-mixed-*,g1-empty-*,g1-ui-delete-after-1440}.png` 与 `*-metrics.json`。1440/760/390 页面 1152/728/358，无页面横向溢出；按钮与目标输入 32px，历史表头 36 / 行 40；390 移动历史 13 条、每行「发送/接收/丢包/抖动 + 平均/最小/最大」；空态卡 358/1152、126 高，均无横向溢出。修复前 390 目标行无可见字段标签、历史表 `620px` 在 `316px` 容器内横滚，已改为标签常显 + 移动列表 + 窄屏总开关固定 40px。
+- 版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`landscape-webui/package.json` 到 `26.8.1`。验收口径见 `AGENTS.md` §11「WAN 质量主动探测」。
+- 收口：提交 `63d38d68e`；15 项门禁全绿（章 `sha=63d38d68e`、`2026-12-20T04:07:36Z`）；官方 `release_220.sh` 构建部署，二进制 69,138,992 B、`sha256=f71597442dfce3a41a2a2ce67c9031054b487383f4559310995bdbf5d4021746`；220 `/api/version` = `26.8.1 / git=63d38d68e / web_index_sha256=79271682edd0b8d2d7d5a6b4c77d86ccc3243ada292fc1f2524737f858fbf557 / started_at=1797740543`，前端 `index-C4c3rbdQ.js` 4,221,579 B / `index-CUPzR8kB.css` 395,328 B，静态引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-63d38d68e-20261220-122219`；`v26.8.1` annotated tag 指向收口提交。限制：失败样本为「目标不可达」，未真实切断外网；failover 阈值、回退迟滞与会话粘性留 G2。
 
 ## 26.7.1 — 2026-12-20
 
