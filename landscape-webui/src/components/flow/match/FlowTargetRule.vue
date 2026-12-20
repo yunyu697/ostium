@@ -1,17 +1,11 @@
 <script setup lang="ts">
 import { get_docker_container_summarys } from "@/api/docker";
 import { get_all_wan_links } from "@/api/services/wan_link";
-import { get_tun_link } from "@/api/apps";
-import type { AppTunLink } from "@/api/apps";
 import type {
   ApiFlowTarget as FlowTarget,
   ApiWeightedFlowTarget as WeightedFlowTarget,
 } from "@landscape-router/types/api/schemas";
-import {
-  APP_TUN_LINK_LABEL,
-  set_app_tun_link_id,
-  wan_link_options,
-} from "@/lib/wan/wan_link";
+import { wan_link_options } from "@/lib/wan/wan_link";
 import type { WanLink } from "@/lib/wan/wan_link";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -24,33 +18,13 @@ const target_rules = defineModel<WeightedFlowTarget[]>("target_rules", {
 
 const wan_links = ref<WanLink[]>([]);
 const docker_containers = ref<any[]>([]);
-// 应用自带的出口网卡（mihomo TUN）：网卡在、开关开着才出现。
-const tun_link = ref<AppTunLink | null>(null);
 
 onMounted(async () => {
   wan_links.value = await get_all_wan_links();
   docker_containers.value = await get_docker_container_summarys();
-  try {
-    const link = await get_tun_link("mihomo");
-    if (link.available && link.id) {
-      tun_link.value = link;
-      set_app_tun_link_id(link.id);
-    }
-  } catch {
-    // 应用没装或没开 TUN 时这个接口也可能拿不到，不显示就是了。
-  }
 });
 
-const wan_link_opts = computed(() => {
-  const options = wan_link_options(wan_links.value);
-  if (tun_link.value) {
-    options.push({
-      label: `${APP_TUN_LINK_LABEL} (${tun_link.value.iface})`,
-      value: tun_link.value.id,
-    });
-  }
-  return options;
-});
+const wan_link_opts = computed(() => wan_link_options(wan_links.value));
 
 const docker_options = computed(() =>
   docker_containers.value.map((e) => {
