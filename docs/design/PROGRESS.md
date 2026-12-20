@@ -6,7 +6,9 @@
 
 最后更新：2026-12-20（F1 `26.7.1` 访客网络向导已交付；F2 Wi-Fi AP 阻塞；E3 真实插拔仍阻塞）
 
-当前待办：F1 真实访客主机流量验收（阻塞：220 仅 virtio）｜F2 Wi-Fi 访客 AP（阻塞：无无线网卡）｜E3.1 真实网线插拔（阻塞）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。F 子任务见 §3.1.3。
+当前待办：F2 Wi-Fi 访客 AP（阻塞：无无线网卡）｜E3.1 真实网线插拔（阻塞）｜PPPoE `#182` 待启动｜Wave 3 IPTV 阻塞｜`traffic_24h` 待修。F 子任务见 §3.1.3。F1 真实访客跨网段已用 netns 正反差分补齐（非物理访客主机）。
+
+历史 2026-12-20 08:58（F1 隔离正反差分）：220 用 veth + `f1guest`/`f1lan` 两个 netns 复核（LAN 主机 `192.168.5.50`）。保留 `ostium_guest` 时访客↔LAN 双向 100% 丢包；在 `iptables FORWARD` 加 `guest100 ↔ br-lan` 显式 ACCEPT 后仍 100% 丢包（nft priority `-10` 先于 filter）；删除 nft 表后双向 0% 丢包；`nft -f /root/.ostium/guest_networks.nft` 恢复后再次双向 100% 丢包。结论：阻断由 F1 规则生效，不是基线 `FORWARD policy drop`。测试后显式 ACCEPT、netns、veth 与访客网络全部清理，220 清单 `{"networks":[]}`、`ostium_guest` 与 `guest_networks.nft` 不存在。
 
 历史 2026-12-20 06:40（访客 / IoT 网络 F1 / `26.7.1`）：① 新增 `system/guest_network.rs` 与 `/api/v1/system/guest-networks`：VLAN 复用 `create_vlan`、DHCP 复用 `DHCPv4ServerManagerService`，新模块只做校验、编排、回滚与 nft 隔离；配置 `guest_networks.json`，子接口固定 `guest<VLAN ID>`。② 创建事务「建 VLAN → 拉起接口 → 建 DHCP → 写清单 → 应用 nft」，失败逆序回滚；`create_vlan` 只建 link 不拉起，必须显式 `change_dev_status`，否则 DHCP 假运行态。删除「停删 DHCP → 删 VLAN → 移除清单 → 重算 nft」，清单为空同步删除 `guest_networks.nft`。③ nft 表 `ostium_guest` forward priority `-10`、policy accept，阻断 `guestN ↔ br-lan` 与同父接口不同访客 VLAN 互访，启动从清单重建。④ 前端 `/network/guest-networks`：状态条、卡片、空态、三步向导；确认页按后端同一规则预览实际地址池，删除二次确认；空态标题在说明上方，390 向导底栏「取消左 / 下一步右」，单卡 1440 上限 620px。⑤ 220 实测：`guest100@ens19 UP`、`192.168.60.1/24`、DHCP `0.0.0.0%guest100:67`、nft 两条 drop；删除后 VLAN、表、规则文件与地址池清空。⑥ Playwright E2E 创建→有卡→删除→空态，`createOk=true`、`deleteOk=true`、`bodyHasEmpty=true`，1440/760/390 均 `pageOverflow=false`；截图与结果 `docs/design/audit-2026-12-20-f1/`。限制：真实访客主机跨网段流量未验（220 仅 virtio）；隔离只覆盖 IPv4 与单一 `br-lan`；F2 Wi-Fi AP 阻塞。
 
@@ -339,7 +341,7 @@
 |---|---|---|---|---|
 | D 全链路规则解释 | `26.5.1`–`26.6.0` | 设备/IP/域名/端口/方向 → Flow → 出口 → 防火墙 → NAT → DNS/代理；一条链展示命中规则、最终结论与未命中原因 | D1、D2、D3 已完成 | D1 `26.5.1` 解析器与 220 六条路径已收口；D2 `26.5.2` 规则链页与双入口已部署 220 并实测出/入向；D3 `26.6.0` 大轮收口：220 六条路径 `all_ok=true`、`wrong_count=0`、`read_only_all=true`、`cleanup_restored=true`，夹具已清零，`v26.6.0` 已推送；E1 `26.6.1` 已接续完成 |
 | E 物理链路诊断 | `26.6.1`–`26.7.0` | 协商速率、双工、CRC/错误/丢包、carrier 变化历史；接口详情与拓扑节点异常高亮 | E1、E2、E3 已完成（E3.1 阻塞） | E1 `26.6.1`：只读 sysfs + ethtool 补强，220 无 ethtool 按降级返回原因；代码 `1f8dded7`、tag `v26.6.1`。E2 `26.6.2`：拓扑节点/桌面表/移动列表/详情全部接入，异常红边框与「链路断开」，载波历史与无 ethtool 降级文案；220 admin down 验证后清理历史；提交 `8541389f0`、部署 `git=8541389f0`、tag `v26.6.2`。E3 `26.7.0`：版本 `c01e05b2`、15 项门禁全绿、220 `git=c01e05b20 / web=6da815ab…`、18 张三档回归截图、tag `v26.7.0`；真实插拔仍阻塞 |
-| F 访客 / IoT 网络向导 | `26.7.1`–`26.8.0` | 向导生成 VLAN + DHCP + 防火墙隔离；Wi-Fi 访客 AP；可命名、删除、回滚 | F1 已完成（真实访客流量未验）；F2 阻塞；F3 未开始 | F1 `26.7.1`：后端编排/回滚/nft 隔离与前端三步向导已交付，220 创建/删除/E2E 通过；真实访客主机跨网段流量因 220 仅 virtio 标阻塞。F2 `26.7.2` 因 220 无无线网卡、`iw`/`hostapd` 未装阻塞，不得用 raw hostapd 文本冒充。F3 `26.8.0` 待 F2 解锁后做大轮收口 |
+| F 访客 / IoT 网络向导 | `26.7.1`–`26.8.0` | 向导生成 VLAN + DHCP + 防火墙隔离；Wi-Fi 访客 AP；可命名、删除、回滚 | F1 已完成（含 netns 正反差分）；F2 阻塞；F3 未开始 | F1 `26.7.1`：后端编排/回滚/nft 隔离与前端三步向导已交付，220 创建/删除/E2E 通过；veth + 两 netns 正反差分证明 nft 规则是阻断点。F2 `26.7.2` 因 220 无无线网卡、`iw`/`hostapd` 未装阻塞，不得用 raw hostapd 文本冒充。F3 `26.8.0` 待 F2 解锁后做大轮收口 |
 | G WAN 质量策略 | `26.8.1`–`26.9.0` | 延迟/丢包/抖动主动探测与历史；failover 阈值、回切迟滞、会话粘性 | 未开始 | 接入现有 failover 事件；断 WAN 实测 |
 | H UPS / 磁盘健康 | `26.9.1`–`26.10.0` | NUT 状态与事件、SMART 读取与阈值；概览与告警接入 | 未开始 | 220 无 UPS 时标未安装，不伪造在线 |
 | I UPnP IGD / NAT-PMP / 一键 DMZ | `26.10.1`–`26.11.0` | 服务端默认关闭、映射表、租约、日志、白名单；DMZ 与端口转发分开 | 未开始 | 默认不暴露公网；本地客户端申请/释放映射验收 |
@@ -379,7 +381,7 @@
 | F1.2 | 事务与回滚 | 已完成 | 创建五步逆序回滚；`create_vlan` 后显式拉起；删除清 DHCP、VLAN、清单与空 nft 文件；VLAN link 已消失时删除仍清 iface 配置条目 |
 | F1.3 | nft 双向隔离与启动重建 | 已完成 | `ostium_guest` forward priority `-10`、policy accept；阻断 guest↔`br-lan` 与同父接口访客 VLAN 互访；启动按清单重建 |
 | F1.4 | 前端页面与三步向导 | 已完成 | `/network/guest-networks`；状态条、卡片、空态；三步向导；确认页实际地址池、阻断与回滚说明；删除二次确认 |
-| F1.5 | 三档响应式与 220 E2E | 已完成（真实访客主机流量未验） | 1440/760/390 `pageOverflow=false`；创建→有卡→删除→空态通过；另用 veth + 两个 netns 模拟访客与 LAN 主机：DHCP 拿到租约，访客↔LAN 双向 100% 丢包，删表后仍丢包（主机 FORWARD 默认 drop，未证明是本模块规则单独生效） |
+| F1.5 | 三档响应式与 220 E2E | 已完成（netns 差分；非物理访客主机） | 1440/760/390 `pageOverflow=false`；创建→有卡→删除→空态通过；veth + 两个 netns 模拟访客与 LAN 主机：DHCP 拿到租约，保留 nft 时双向 100% 丢包；加显式 iptables ACCEPT 后仍被 priority `-10` 丢弃；删表后双向 0% 丢包；恢复规则后再次双向 100% 丢包，证明阻断来自 F1 规则 |
 | F1.6 | 门禁、部署与 tag | 已完成 | 15 项门禁全绿（sha `b6ab95c57`）；release 二进制 68,926,064 B、`sha256=4d87e2ca…`；220 `git=b6ab95c57`；`v26.7.1` tag 已推送 |
 
 ### 3.2 阻塞与挂账

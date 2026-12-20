@@ -47,8 +47,18 @@
     "guestCallStatus": [200, 200, 200, 200],
     "pageerror": 0
   },
+  "differential": {
+    "path": "veth f1p0/f1p1 -> f1guest netns VLAN 100; f2p0/f2p1 -> f1lan netns 192.168.5.50 on br-lan",
+    "dhcp_lease": "192.168.60.218/7200 from 192.168.60.1",
+    "with_nft": "guest<->LAN 2/2 sent, 0 received both directions",
+    "with_nft_plus_iptables_accept": "guest<->LAN still 100% loss; nft priority -10 wins before filter",
+    "without_nft_table": "guest->LAN 2/2 received, LAN->guest 2/2 received",
+    "restored_nft_file": "guest<->LAN 100% loss again",
+    "conclusion": "blocking is caused by F1 ostium_guest rules, not by baseline FORWARD policy drop",
+    "cleanup": "iptables ACCEPT rules 0, netns/veth removed, guest100 0, nft table 0, nft file 0, manifest empty"
+  },
   "limits": [
-    "真实访客主机跨网段访问 LAN 未做：220 只有 Red Hat Virtio 网卡，不能造真实访客主机",
+    "差分使用 veth + 两个 netns 模拟真实 L2 访客与 LAN 主机，仍非物理访客主机",
     "隔离仅覆盖 IPv4 与单一 br-lan",
     "F2 Wi-Fi 访客 AP 阻塞：220 无无线网卡，iw/hostapd 未安装"
   ],
