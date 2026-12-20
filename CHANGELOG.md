@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.8.4 — 2026-12-20
+
+### Flow 悬空 target 保存校验
+
+- `POST /api/v1/flow/rules` 在写库前读取 `wan_link_service.list()`，逐条校验 `FlowTarget::Interface` 的 `link_id` 必须是 `wan_links` 中已配置的链路；未知 link 返回 400 / `flow_rule.unknown_link_target`，`FlowTarget::Netns` 不参与校验。
+- 修掉 D1 挂账：给 Flow 填默认 Flow 的 `mihomo-tun` link 后，匹配流量解析不到 WAN 槽、连管理面一起打挂；现在保存阶段即拒绝。存量悬空 Flow 不会被自动改写，仍需用户自行改指向或删除。
+- 单测 3 条（合法 WAN link、未知 link、Netns）；15 项门禁全绿（章 `sha=c98a4dde7, gates=15`）。官方 `release_220.sh` 产物 69,486,992 B、`sha256=060751c940c5530842552e4172b9b1a789cb175aad7c4ae2c3d16460242de339`，部署 `26.8.4 / git=c98a4dde7`，回滚点 `/root/.ostium/bak-deploy-c98a4dde7-20261220-212442`。
+- 220 验收：`6d3f0e2a-…`（mihomo-tun）400；`26f5f2f0-…`（ens18）200，分配 `flow_id=1`；删除后规则计数 0，默认 Flow target 未变，服务 `active`、`/ui/` 200。证据 `docs/design/audit-2026-12-20-flow-target/`。
+
+## 26.8.3 — 2026-12-20
+
+### 默认 TUN 出口的 LAN 回程放行
+
+- `landscape-core/src/route/wan.rs` 在 `refresh_default_router()` 与 30 秒复核循环中幂等维护 `iptables -i <active app TUN> -o <IPv4 LAN> -j ACCEPT`，退出默认 TUN 时删除；`get_ipv4_lan_iface_names()` 提供 LAN 接口集合。
+- Docker 接口（`docker0`/`docker_gwbridge`/`veth*`/`br-`+12 hex）只生成 `enable=false`，清旧规则但不新增放行；4 条单测覆盖 active TUN、未知 TUN、无 LAN、Docker 过滤。
+- 修掉 C1 `traffic_24h` 恒空：220 默认 LAN 出口为 `mihomo-tun` 时，TUN→LAN 回程被 Docker 遗留 `FORWARD policy DROP` 丢弃；放行后真实 LAN 设备 TCP 10/10，`traffic_24h=13786/8004 B、81/104 包、20 次连接`，重启后规则重建。
+- 官方 `release_220.sh` 产物 69,475,600 B、`sha256=fb89c9f849804163f82cc58eddd045c6eedecb08e2b76cd33d8aca02afdc8100`，部署 `26.8.3 / git=503a9c69a`，回滚点 `/root/.ostium/bak-deploy-503a9c69a-20261220-194441`。证据 `docs/design/audit-2026-12-20-c1-24h/`。
+
 ## 26.8.2 — 2026-12-20
 
 ### WAN 故障转移 G2：阈值、回切迟滞、会话粘性

@@ -1,0 +1,46 @@
+{
+  "captured_at": "2026-12-20T21:30:00+08:00",
+  "version": {
+    "version": "26.8.4",
+    "git": "c98a4dde7",
+    "web_index_sha256": "9770884549a4922a74fe8f7969a9c088c1414e25ca3235955adb5f45397fcb90",
+    "started_at": 1797773087
+  },
+  "behavior": {
+    "endpoint": "POST /api/v1/flow/rules",
+    "rule": "FlowTarget::Interface 的 link_id 必须是 wan_links 中已配置的链路",
+    "reject_error_id": "flow_rule.unknown_link_target",
+    "reject_status": 400,
+    "netns_targets": "不参与 link 校验"
+  },
+  "cases": [
+    {
+      "name": "reject unknown link",
+      "target_link_id": "6d3f0e2a-9b41-4c07-8a55-1f2d6c0b7e91",
+      "note": "默认 Flow 的 mihomo-tun link，不在 wan_links",
+      "status": 400,
+      "error_id": "flow_rule.unknown_link_target",
+      "message": "Flow target link '6d3f0e2a-9b41-4c07-8a55-1f2d6c0b7e91' is not a configured WAN link"
+    },
+    {
+      "name": "accept configured WAN link",
+      "target_link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "note": "220 ens18 WAN link",
+      "status": 200,
+      "created_id": "368c6187-ac20-46f8-8b15-1497acee721e",
+      "flow_id": 1
+    }
+  ],
+  "cleanup": {
+    "created_flow_deleted": true,
+    "rules_after_delete": 0,
+    "default_flow_target_unchanged": true,
+    "temp_script_removed": true
+  },
+  "post_check": {
+    "service": "active",
+    "ui_http": 200,
+    "product_forward_rules": ["-A FORWARD -i mihomo-tun -o br-lan -j ACCEPT"],
+    "lan_devices": []
+  }
+}
