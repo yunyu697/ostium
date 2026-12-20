@@ -40,6 +40,7 @@ export default {
   ping_off: "No executable ping on this host; probing will fail",
   target_on: "Enabled",
   target_off: "Disabled",
+  target_actions: "Enabled / actions",
   latency: "Latency",
   loss: "Loss",
   jitter: "Jitter",

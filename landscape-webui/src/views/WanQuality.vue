@@ -420,25 +420,37 @@ function bars(target: WanQualityTargetView) {
           v-for="(item, index) in draft.targets"
           :key="index"
         >
-          <n-input
-            v-model:value="item.label"
-            :placeholder="t('wan_quality.target_name')"
-            maxlength="32"
-          />
-          <n-input
-            v-model:value="item.host"
-            :placeholder="t('wan_quality.target_host')"
-            maxlength="253"
-          />
-          <n-input
-            v-model:value="item.iface"
-            :placeholder="t('wan_quality.target_iface_ph')"
-          />
-          <div class="wq-target-tools">
-            <n-switch v-model:value="item.enabled" />
-            <n-button quaternary type="error" @click="remove_target(index)">
-              {{ t("wan_quality.remove") }}
-            </n-button>
+          <div class="wq-field">
+            <span>{{ t("wan_quality.target_name") }}</span>
+            <n-input
+              v-model:value="item.label"
+              :placeholder="t('wan_quality.target_name')"
+              maxlength="32"
+            />
+          </div>
+          <div class="wq-field">
+            <span>{{ t("wan_quality.target_host") }}</span>
+            <n-input
+              v-model:value="item.host"
+              :placeholder="t('wan_quality.target_host')"
+              maxlength="253"
+            />
+          </div>
+          <div class="wq-field">
+            <span>{{ t("wan_quality.target_iface") }}</span>
+            <n-input
+              v-model:value="item.iface"
+              :placeholder="t('wan_quality.target_iface_ph')"
+            />
+          </div>
+          <div class="wq-field">
+            <span>{{ t("wan_quality.target_actions") }}</span>
+            <div class="wq-target-tools">
+              <n-switch v-model:value="item.enabled" />
+              <n-button quaternary type="error" @click="remove_target(index)">
+                {{ t("wan_quality.remove") }}
+              </n-button>
+            </div>
           </div>
         </div>
       </div>
@@ -565,6 +577,48 @@ function bars(target: WanQualityTargetView) {
           </tbody>
         </table>
       </div>
+      <div v-if="historyRows.length" class="wq-history-list">
+        <div v-for="row in historyRows" :key="row.ts" class="wq-hist-item">
+          <div class="wq-hist-time">{{ format_time(row.ts) }}</div>
+          <div class="wq-hist-grid">
+            <div class="wq-hist-cell">
+              <span>{{ t("wan_quality.sent") }}</span><strong>{{
+                row.sent
+              }}</strong>
+            </div>
+            <div class="wq-hist-cell">
+              <span>{{ t("wan_quality.received") }}</span><strong>{{
+                row.received
+              }}</strong>
+            </div>
+            <div class="wq-hist-cell">
+              <span>{{ t("wan_quality.loss") }}</span><strong>{{
+                format_loss(row.loss_pct)
+              }}</strong>
+            </div>
+            <div class="wq-hist-cell">
+              <span>{{ t("wan_quality.jitter") }}</span><strong>{{
+                format_ms(row.jitter_ms)
+              }}</strong>
+            </div>
+            <div class="wq-hist-cell">
+              <span>{{ t("wan_quality.avg") }}</span><strong>{{
+                format_ms(row.rtt_avg_ms)
+              }}</strong>
+            </div>
+            <div class="wq-hist-cell">
+              <span>{{ t("wan_quality.min") }}</span><strong>{{
+                format_ms(row.rtt_min_ms)
+              }}</strong>
+            </div>
+            <div class="wq-hist-cell">
+              <span>{{ t("wan_quality.max") }}</span><strong>{{
+                format_ms(row.rtt_max_ms)
+              }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
       <div v-else class="wq-hint">{{ t("wan_quality.history_empty") }}</div>
     </n-card>
   </div>
@@ -679,14 +733,28 @@ function bars(target: WanQualityTargetView) {
 .wq-target-edit {
   display: grid;
   grid-template-columns: 1.1fr 1.3fr 0.9fr auto;
-  align-items: center;
+  align-items: end;
   gap: 12px;
+}
+
+.wq-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wq-field > span {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
 }
 
 .wq-target-tools {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 32px;
 }
 
 .wq-inline-empty {
@@ -831,6 +899,53 @@ function bars(target: WanQualityTargetView) {
   overflow-x: auto;
 }
 
+.wq-history-list {
+  display: none;
+}
+
+.wq-hist-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.08));
+}
+
+.wq-hist-item:first-child {
+  border-top: 0;
+}
+
+.wq-hist-time {
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wq-hist-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wq-hist-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wq-hist-cell span {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
+}
+
+.wq-hist-cell strong {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .wq-table {
   width: 100%;
   min-width: 620px;
@@ -884,6 +999,14 @@ function bars(target: WanQualityTargetView) {
 }
 
 @media (max-width: 640px) {
+  .wq-table-wrap {
+    display: none;
+  }
+
+  .wq-history-list {
+    display: block;
+  }
+
   .wq-summary {
     flex-direction: column;
     align-items: stretch;
@@ -910,6 +1033,13 @@ function bars(target: WanQualityTargetView) {
     align-items: stretch;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .wq-switch-row > .n-switch {
+    align-self: flex-start;
+    flex: 0 0 auto;
+    width: 40px;
+    min-width: 40px;
   }
 
   .wq-interval {

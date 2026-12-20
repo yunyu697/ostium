@@ -37,6 +37,7 @@ export default {
   ping_off: "本机没有可执行的 ping，探测会报错",
   target_on: "启用",
   target_off: "停用",
+  target_actions: "启用 / 操作",
   latency: "延迟",
   loss: "丢包",
   jitter: "抖动",
