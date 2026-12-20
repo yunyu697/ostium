@@ -199,6 +199,31 @@ impl IpRouteService {
         result
     }
 
+    /// Collect the IPv4 LAN interfaces that own a real LAN prefix.
+    ///
+    /// This mirrors [`Self::get_ipv4_lan_cidrs`]'s `WanReachable` filter so
+    /// default-TUN forwarding rules never target the management WAN link.
+    pub async fn get_ipv4_lan_iface_names(&self) -> Vec<String> {
+        let routes = self.ipv4_lan_ifaces.read().await;
+        let mut names = Vec::new();
+
+        for route in routes.values().flatten() {
+            if route.mode == LanRouteMode::WanReachable {
+                continue;
+            }
+            let IpAddr::V4(ip) = route.iface_ip else { continue };
+            if ip.is_unspecified() || route.prefix > 32 {
+                continue;
+            }
+            if !names.iter().any(|name| name == &route.iface_name) {
+                names.push(route.iface_name.clone());
+            }
+        }
+
+        names.sort();
+        names
+    }
+
     /// Collect the IPv6 prefixes this router has registered on the LAN side.
     ///
     /// v6 scope membership needs the same "is this prefix something this router

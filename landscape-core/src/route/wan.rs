@@ -8,6 +8,9 @@ use landscape_common::{
     sys_service::route_service::{
         LanRouteMode, RouteOwner, RouteTargetInfo, WanRouteTarget, dataplane::RouteTableDataplane,
     },
+    wan_link::{
+        MIHOMO_TUN_IFACE, MIHOMO_TUN_IFACE_LEGACY, SINGBOX_TUN_IFACE, SINGBOX_TUN_IFACE_LEGACY,
+    },
 };
 use tokio::sync::broadcast;
 use uuid::Uuid;
@@ -85,6 +88,98 @@ fn sync_default_ipv6_wan_route(
 /// without joining the kernel default-route set.
 pub(crate) fn lan_only_default_route(routes: &WanRoutesByOwner) -> Option<WanRouteTarget> {
     routes.values().find(|entry| entry.info.lan_only_default).cloned()
+}
+
+const LAN_DEFAULT_TUN_IFACES: [&str; 4] =
+    [MIHOMO_TUN_IFACE, MIHOMO_TUN_IFACE_LEGACY, SINGBOX_TUN_IFACE, SINGBOX_TUN_IFACE_LEGACY];
+
+/// Enumerate the `iptables` forward rules that must exist for the current
+/// default LAN egress. The TUN→LAN direction is the return half of a
+/// `lan_default_redirect`; Docker's legacy `FORWARD policy DROP` otherwise
+/// drops every SYN-ACK after the packet has already entered the TUN.
+fn forward_accept_rules(
+    active: Option<&str>,
+    lan_ifaces: &[String],
+) -> Vec<(String, String, bool)> {
+    let mut tuns: Vec<&str> = LAN_DEFAULT_TUN_IFACES.to_vec();
+    if let Some(name) = active
+        && !tuns.contains(&name)
+    {
+        tuns.push(name);
+    }
+
+    tuns.into_iter()
+        .flat_map(|tun| {
+            lan_ifaces.iter().map(move |lan| (tun.to_string(), lan.clone(), active == Some(tun)))
+        })
+        .collect()
+}
+
+async fn sync_forward_accept_rule(tun: &str, lan: &str, enable: bool) {
+    let args = ["-i", tun, "-o", lan, "-j", "ACCEPT"];
+
+    if enable {
+        let present = tokio::process::Command::new("iptables")
+            .args(["-w", "2", "-C", "FORWARD"])
+            .args(args)
+            .output()
+            .await;
+        match present {
+            Ok(out) if out.status.success() => return,
+            Ok(out) => {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                // Exit 1 is "no matching rule"; anything else (missing
+                // chain, xtables lock contention) means we cannot safely
+                // insert a second copy — retry on the next tick instead.
+                if !stderr.contains("does a matching rule exist") && !stderr.contains("Bad rule") {
+                    tracing::debug!(
+                        tun,
+                        lan,
+                        stderr = %stderr.trim(),
+                        "cannot check TUN→LAN forward rule"
+                    );
+                    return;
+                }
+            }
+            Err(e) => {
+                if e.kind() != std::io::ErrorKind::NotFound {
+                    tracing::warn!(tun, lan, error = %e, "cannot check TUN→LAN forward rule");
+                }
+                return;
+            }
+        }
+
+        let out = tokio::process::Command::new("iptables")
+            .args(["-w", "2", "-I", "FORWARD", "1"])
+            .args(args)
+            .output()
+            .await;
+        match out {
+            Ok(out) if out.status.success() => {}
+            Ok(out) => tracing::warn!(
+                tun,
+                lan,
+                stderr = %String::from_utf8_lossy(&out.stderr).trim(),
+                "failed to insert TUN→LAN forward rule"
+            ),
+            Err(e) => tracing::warn!(tun, lan, error = %e, "failed to run iptables"),
+        }
+        return;
+    }
+
+    let out = tokio::process::Command::new("iptables")
+        .args(["-w", "2", "-D", "FORWARD"])
+        .args(args)
+        .output()
+        .await;
+    match out {
+        Ok(out) if out.status.success() => {}
+        // Exit 1 is the normal "rule not present" answer; don't turn every
+        // refresh into a warning on hosts that never had the rule.
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => tracing::warn!(tun, lan, error = %e, "failed to remove TUN→LAN forward rule"),
+    }
 }
 
 /// Pick the kernel default target, optionally constrained by a G2 WAN
@@ -394,10 +489,32 @@ impl IpRouteService {
         }
         sync_default_ipv4_wan_route(&*self.dataplane, ipv4_default);
         sync_default_ipv6_wan_route(&*self.dataplane, ipv6_default);
+        self.reconcile_lan_default_forward().await;
 
         // The kernel IPv4 default route is owned by the single-writer
         // reconcile loop: ring its doorbell instead of writing here.
         self.kernel_default_notify.notify_one();
+    }
+
+    /// Keep the return half of a `lan_default_redirect` open.
+    ///
+    /// The LAN→TUN half is eBPF; the TUN→LAN half goes through the kernel
+    /// forward hook, where Docker's legacy `FORWARD policy DROP` would
+    /// otherwise drop every SYN-ACK. The rule is idempotent and only covers
+    /// the active app TUN toward real LAN interfaces.
+    async fn reconcile_lan_default_forward(&self) {
+        let active = {
+            let routes = self.ipv4_wan_ifaces.read().await;
+            lan_only_default_route(&routes).map(|route| route.info.iface_name)
+        };
+        let lan_ifaces = self.get_ipv4_lan_iface_names().await;
+        if lan_ifaces.is_empty() {
+            return;
+        }
+
+        for (tun, lan, enable) in forward_accept_rules(active.as_deref(), &lan_ifaces) {
+            sync_forward_accept_rule(&tun, &lan, enable).await;
+        }
     }
 
     /// Install or clear a G2 WAN failover selection. `None` restores the
@@ -461,6 +578,7 @@ impl IpRouteService {
                         _ = ticker.tick() => {}
                     }
                     service.reconcile_kernel_default_ipv4().await;
+                    service.reconcile_lan_default_forward().await;
                 }
             },
         );
@@ -514,5 +632,37 @@ impl IpRouteService {
             let lock = self.ipv6_wan_ifaces.read().await;
             tracing::info!("ipv6 wan ifaces: {:?}", lock)
         }
+    }
+}
+
+#[cfg(test)]
+mod forward_accept_tests {
+    use super::*;
+
+    #[test]
+    fn only_active_tun_gets_forward_accept() {
+        let rules = forward_accept_rules(Some(MIHOMO_TUN_IFACE), &["br-lan".to_string()]);
+        assert_eq!(rules.len(), 4);
+        let enabled: Vec<_> = rules.iter().filter(|(_, _, enable)| *enable).collect();
+        assert_eq!(enabled.len(), 1);
+        assert_eq!(enabled[0].0, MIHOMO_TUN_IFACE);
+        assert_eq!(enabled[0].1, "br-lan");
+    }
+
+    #[test]
+    fn unknown_active_tun_is_included_and_known_tuns_stay_off() {
+        let rules = forward_accept_rules(Some("custom-tun"), &["br0".to_string()]);
+        assert_eq!(rules.len(), 5);
+        let enabled: Vec<_> = rules.iter().filter(|(_, _, enable)| *enable).collect();
+        assert_eq!(enabled.len(), 1);
+        assert_eq!(enabled[0].0, "custom-tun");
+        assert_eq!(enabled[0].1, "br0");
+    }
+
+    #[test]
+    fn no_lan_default_disables_every_rule() {
+        let rules = forward_accept_rules(None, &["br-lan".to_string()]);
+        assert_eq!(rules.len(), 4);
+        assert!(rules.iter().all(|(_, _, enable)| !*enable));
     }
 }
