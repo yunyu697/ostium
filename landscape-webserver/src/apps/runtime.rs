@@ -1072,6 +1072,79 @@ pub(crate) fn tcp_ok_blocking(host: &str, port: u16) -> bool {
     TcpStream::connect_timeout(&addr, Duration::from_millis(600)).is_ok()
 }
 
+/// 从 `systemctl show` 的 `Key=Value` 行里取资源计数。
+///
+/// 单位保持内核/ systemd 的原值：CPU 是纳秒、内存是字节。界面自己决定
+/// 怎么缩写，后端不替它四舍五入——否则同一份数据在两处会算出不同结果。
+/// systemd 对未设置的属性会输出 `[not set]`，清空后按 `None` 处理。
+fn parse_resource_props(raw: &str) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let mut memory = None;
+    let mut cpu = None;
+    let mut entered = None;
+    for line in raw.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let Ok(n) = value.trim().parse::<u64>() else {
+            continue;
+        };
+        match key.trim() {
+            // 无限制的 cgroup 会给出 u64::MAX，这个数不是实际占用。
+            "MemoryCurrent" if n < (1u64 << 60) => memory = Some(n),
+            "CPUUsageNSec" => cpu = Some(n),
+            "ActiveEnterTimestampMonotonic" if n > 0 => entered = Some(n),
+            _ => {}
+        }
+    }
+    (cpu, memory, entered)
+}
+
+/// 应用运行态资源。只有 active 才去问 systemd；停用的服务没有可读的
+/// cgroup 计数，不去多跑一次命令。
+async fn resource_snapshot(id: AppId, active: bool) -> serde_json::Value {
+    if !active {
+        return json!({
+            "cpu_nsec": null,
+            "memory_bytes": null,
+            "uptime_secs": null,
+        });
+    }
+    let s = spec(id);
+    let out = run(
+        "systemctl",
+        &[
+            "show",
+            s.service,
+            "-p",
+            "MemoryCurrent",
+            "-p",
+            "CPUUsageNSec",
+            "-p",
+            "ActiveEnterTimestampMonotonic",
+        ],
+    )
+    .await
+    .map(|(_, out, _)| out)
+    .unwrap_or_default();
+    let (cpu, memory, entered) = parse_resource_props(&out);
+    // systemd 给的是开机以来的单调微秒；用 /proc/uptime 换算成“已运行多久”。
+    let uptime_secs = entered.and_then(|usec| {
+        let proc_uptime: f64 = std::fs::read_to_string("/proc/uptime")
+            .ok()?
+            .split_whitespace()
+            .next()?
+            .parse()
+            .ok()?;
+        let secs = proc_uptime - (usec as f64 / 1_000_000.0);
+        (secs >= 0.0).then_some(secs as u64)
+    });
+    json!({
+        "cpu_nsec": cpu,
+        "memory_bytes": memory,
+        "uptime_secs": uptime_secs,
+    })
+}
+
 pub async fn status(id: AppId) -> serde_json::Value {
     let s = spec(id);
     let bin = bin_path(id);
@@ -1105,6 +1178,7 @@ pub async fn status(id: AppId) -> serde_json::Value {
         "enabled": enabled,
         "listening": listening,
         "listen": s.listen.map(|(h, p)| format!("{h}:{p}")),
+        "resource": resource_snapshot(id, active).await,
     });
     // Tailscale 没有监听端口，界面真正要看的是「登录到哪、有哪些节点、出口是谁」。
     if id == AppId::Tailscale {
@@ -1634,7 +1708,17 @@ pub async fn tailscale_switch(id: &str) -> Result<serde_json::Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::readable_update_source;
+    use super::{parse_resource_props, readable_update_source};
+
+    #[test]
+    fn resource_props_ignore_unset_and_unlimited() {
+        let raw =
+            "MemoryCurrent=[not set]\nCPUUsageNSec=123456789\nActiveEnterTimestampMonotonic=0\n";
+        assert_eq!(parse_resource_props(raw), (Some(123456789), None, None));
+
+        let raw = "MemoryCurrent=18446744073709551615\nCPUUsageNSec=42\nActiveEnterTimestampMonotonic=99\n";
+        assert_eq!(parse_resource_props(raw), (Some(42), None, Some(99)));
+    }
 
     #[test]
     fn update_sources_are_user_readable() {

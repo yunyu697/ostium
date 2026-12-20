@@ -7,6 +7,15 @@ const appsAxios = applyInterceptors(
 
 export type AppKind = "mihomo" | "sing-box" | "tailscale" | "zerotier";
 
+export interface AppResource {
+  /** 应用 cgroup 累计 CPU 时间，单位纳秒；未运行时为 null。 */
+  cpu_nsec?: number | null;
+  /** 应用 cgroup 当前内存，单位字节；未运行时为 null。 */
+  memory_bytes?: number | null;
+  /** 本次运行已持续秒数；未运行时为 null。 */
+  uptime_secs?: number | null;
+}
+
 export interface AppSummary {
   kind: AppKind;
   name: string;
@@ -19,6 +28,7 @@ export interface AppSummary {
   installed?: boolean;
   listening?: boolean;
   version?: string | null;
+  resource?: AppResource;
   minimal: AppField[];
   probes: { key: string; label: string }[];
 }

@@ -12,6 +12,8 @@ import {
   type AppSummary,
   type AppKind,
 } from "@/api/apps";
+import { capabilitiesOf } from "@/apps/capabilities";
+import { formatBytes, formatCpu, formatUptime } from "@/lib/apps/format";
 import { orderApps } from "@/lib/apps/order";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
@@ -103,6 +105,70 @@ function phaseOf(app: AppSummary): Phase {
 const phaseLabel = (p: Phase) => t(`apps.state_${p}`);
 const phaseClass = (p: Phase) => `is-${p}`;
 
+/** 摘要按 kind 走本地化；缺 key 时退回后端文案，不显示 key 本身。 */
+function summaryText(app: AppSummary): string {
+  const key = `apps.summary_${app.kind.replace(/-/g, "_")}`;
+  const text = t(key);
+  return text === key ? app.summary : text;
+}
+
+/** 能力标签：按能力表分叉，不按 kind 写 if。 */
+function capLabels(app: AppSummary): string[] {
+  const c = capabilitiesOf(app.kind);
+  const out: string[] = [];
+  if (c.proxy) out.push(t("apps.cap_proxy"));
+  if (c.tun) out.push(t("apps.cap_tun"));
+  if (c.clashSubscription) out.push(t("apps.cap_subscription"));
+  if (c.insight) out.push(t("apps.cap_insight"));
+  if (c.mesh) out.push(t("apps.cap_mesh"));
+  return out;
+}
+
+/** 资源只读运行态；没运行就明确说「未运行」，不拿 0 冒充。 */
+function resourceText(app: AppSummary): string {
+  const r = app.resource;
+  if (!app.running || !r) return t("apps.resource_idle");
+  return t("apps.resource_line", {
+    mem: formatBytes(r.memory_bytes),
+    cpu: formatCpu(r.cpu_nsec),
+    up: formatUptime(r.uptime_secs),
+  });
+}
+
+/** 接线概览：停用会一起置灰的引用，正好就是这张卡要交代的接线。 */
+function wiringText(app: AppSummary): string {
+  const i = impacts.value[app.kind];
+  if (!i) return impactLoading.value ? t("apps.wiring_loading") : "—";
+  if (i.total === 0) return t("apps.wiring_none");
+  return t("apps.wiring_line", {
+    flow: i.flows.length,
+    dst: i.dst_ips.length,
+    nat: i.static_nat4.length,
+  });
+}
+
+const impacts = ref<Record<string, AppImpact | null>>({});
+const impactLoading = ref(false);
+
+async function loadImpacts() {
+  impactLoading.value = true;
+  try {
+    const pairs = await Promise.all(
+      ordered.value.map(async (app) => {
+        try {
+          return [app.kind, await get_app_impact(app.kind as AppKind)] as const;
+        } catch {
+          // 影响面读不到不影响卡片本身；接线栏显示「—」，不猜 0
+          return [app.kind, null] as const;
+        }
+      }),
+    );
+    impacts.value = Object.fromEntries(pairs);
+  } finally {
+    impactLoading.value = false;
+  }
+}
+
 async function reload() {
   loading.value = true;
   try {
@@ -113,6 +179,7 @@ async function reload() {
   } finally {
     loading.value = false;
   }
+  await loadImpacts();
 }
 
 function configure(kind: string) {
@@ -228,7 +295,7 @@ onMounted(reload);
       <PageFresh @refresh="reload" />
     </div>
 
-    <n-grid x-gap="16" y-gap="16" cols="1 1100:2">
+    <n-grid x-gap="16" y-gap="16" cols="1 720:2">
       <n-grid-item v-for="app in ordered" :key="app.kind" style="display: flex">
         <div class="app-card">
           <div class="app-head">
@@ -249,6 +316,25 @@ onMounted(reload);
                 app.version ? shortVersion(app.version) : t("apps.default_off")
               }}
             </b>
+          </div>
+
+          <p class="app-description">{{ summaryText(app) }}</p>
+
+          <div v-if="capLabels(app).length" class="app-tags">
+            <span v-for="cap in capLabels(app)" :key="cap" class="app-chip">
+              {{ cap }}
+            </span>
+          </div>
+
+          <div class="app-facts">
+            <div class="app-fact">
+              <span class="app-fact-key">{{ t("apps.resource") }}</span>
+              <span class="app-fact-val">{{ resourceText(app) }}</span>
+            </div>
+            <div class="app-fact">
+              <span class="app-fact-key">{{ t("apps.wiring") }}</span>
+              <span class="app-fact-val">{{ wiringText(app) }}</span>
+            </div>
           </div>
 
           <div class="app-foot">
@@ -562,6 +648,32 @@ onMounted(reload);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* 资源与接线是事实行：键固定宽，值可换行，窄屏不把整行挤出卡片 */
+.app-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--m3-outline-divider);
+}
+.app-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.app-fact-key {
+  flex: none;
+  width: 28px;
+  color: var(--m3-on-surface-variant);
+}
+.app-fact-val {
+  min-width: 0;
+  color: var(--m3-on-surface);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .app-tags {
   display: flex;

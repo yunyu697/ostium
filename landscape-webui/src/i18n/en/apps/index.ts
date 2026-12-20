@@ -29,6 +29,26 @@ export default {
   state_stopped: "Disabled",
   state_absent: "Not installed",
   state_residual: "Not installed · Configured",
+  cap_proxy: "Proxy",
+  cap_tun: "TUN",
+  cap_subscription: "Subscription",
+  cap_insight: "Runtime insight",
+  cap_mesh: "Mesh",
+  summary_mihomo:
+    "Takes over traffic that needs a proxy. Ostium brings the traffic in; you only choose an exit.",
+  summary_sing_box:
+    "Takes over traffic that needs a proxy. Ostium brings the traffic in; you only choose an exit.",
+  summary_tailscale:
+    "Joins your devices into a private network without a public IP or port forwarding.",
+  summary_zerotier:
+    "Joins devices into a virtual Layer 2 network that behaves like one switch across the Internet.",
+  resource: "Resources",
+  resource_idle: "Not running",
+  resource_line: "Memory {mem} · CPU {cpu} · Up {up}",
+  wiring: "Wiring",
+  wiring_none: "No references",
+  wiring_line: "Flows {flow} · Dest IPs {dst} · Static NAT {nat}",
+  wiring_loading: "Loading",
   act_enable: "Enable",
   act_disable: "Disable",
   act_reenable: "Re-enable",

@@ -29,6 +29,26 @@ export default {
   state_stopped: "已停用",
   state_absent: "未安装",
   state_residual: "未安装 · 已配置",
+  cap_proxy: "代理",
+  cap_tun: "TUN",
+  cap_subscription: "订阅导入",
+  cap_insight: "运行观测",
+  cap_mesh: "组网",
+  summary_mihomo:
+    "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+  summary_sing_box:
+    "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+  summary_tailscale:
+    "把设备连成一张私有网，不需要公网 IP，也不需要配端口映射。",
+  summary_zerotier:
+    "把设备连成一张虚拟二层网络，跨公网也能像在同一根交换机上。",
+  resource: "资源",
+  resource_idle: "未运行",
+  resource_line: "内存 {mem} · CPU {cpu} · 运行 {up}",
+  wiring: "接线",
+  wiring_none: "无引用",
+  wiring_line: "分流 {flow} · 目的 IP {dst} · 静态 NAT {nat}",
+  wiring_loading: "读取中",
   act_enable: "启用",
   act_disable: "停用",
   act_reenable: "重新启用",

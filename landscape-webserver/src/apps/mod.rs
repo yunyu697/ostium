@@ -276,6 +276,7 @@ async fn list_apps() -> ApiResult {
             "running": st["active"],
             "listening": st["listening"],
             "version": st["version"],
+            "resource": st["resource"],
             "minimal": s.minimal,
             "probes": s.probes,
         }));
