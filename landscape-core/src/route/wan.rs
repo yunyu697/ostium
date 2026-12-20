@@ -93,6 +93,19 @@ pub(crate) fn lan_only_default_route(routes: &WanRoutesByOwner) -> Option<WanRou
 const LAN_DEFAULT_TUN_IFACES: [&str; 4] =
     [MIHOMO_TUN_IFACE, MIHOMO_TUN_IFACE_LEGACY, SINGBOX_TUN_IFACE, SINGBOX_TUN_IFACE_LEGACY];
 
+/// Docker-owned interfaces are not LAN clients: `docker0`, the
+/// `docker_gwbridge`, ephemeral `veth*`, and per-network `br-<12 hex>`.
+/// Keep them out of the forward-accept set, and actively delete any rule
+/// an older build may have inserted for them.
+fn is_docker_iface(name: &str) -> bool {
+    name == "docker0"
+        || name == "docker_gwbridge"
+        || name.starts_with("veth")
+        || (name.len() == 15
+            && name.starts_with("br-")
+            && name[3..].bytes().all(|byte| byte.is_ascii_hexdigit()))
+}
+
 /// Enumerate the `iptables` forward rules that must exist for the current
 /// default LAN egress. The TUN→LAN direction is the return half of a
 /// `lan_default_redirect`; Docker's legacy `FORWARD policy DROP` otherwise
@@ -110,7 +123,9 @@ fn forward_accept_rules(
 
     tuns.into_iter()
         .flat_map(|tun| {
-            lan_ifaces.iter().map(move |lan| (tun.to_string(), lan.clone(), active == Some(tun)))
+            lan_ifaces.iter().map(move |lan| {
+                (tun.to_string(), lan.clone(), active == Some(tun) && !is_docker_iface(lan))
+            })
         })
         .collect()
 }
@@ -664,5 +679,19 @@ mod forward_accept_tests {
         let rules = forward_accept_rules(None, &["br-lan".to_string()]);
         assert_eq!(rules.len(), 4);
         assert!(rules.iter().all(|(_, _, enable)| !*enable));
+    }
+
+    #[test]
+    fn docker_interfaces_are_never_enabled_but_are_cleaned() {
+        let ifaces =
+            vec!["br-lan".to_string(), "docker0".to_string(), "br-5e9bc0f33e57".to_string()];
+        let rules = forward_accept_rules(Some(MIHOMO_TUN_IFACE), &ifaces);
+        assert_eq!(rules.len(), 12);
+        let enabled: Vec<_> = rules.iter().filter(|(_, _, enable)| *enable).collect();
+        assert_eq!(enabled.len(), 1);
+        assert_eq!(enabled[0].1, "br-lan");
+        assert!(
+            rules.iter().filter(|(_, lan, _)| is_docker_iface(lan.as_str())).all(|(_, _, e)| !*e)
+        );
     }
 }
