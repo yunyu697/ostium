@@ -1,0 +1,692 @@
+{
+  "base": "https://10.0.0.220",
+  "captured_at": "2026-12-20T23:18:50.192Z",
+  "version": {
+    "version": "26.8.7",
+    "git": "unknown",
+    "web_index_sha256": "5b0ae5684fa8d0e7befafffe4ae15e1fbe14a962b5fdb4937897e4cae828ac0b",
+    "started_at": 1797798877
+  },
+  "connections": {
+    "mihomo": {
+      "status": 200,
+      "body": {
+        "egress": {
+          "carrier": true,
+          "iface": "mihomo-tun",
+          "iface_present": true,
+          "link_id": "6d3f0e2a-9b41-4c07-8a55-1f2d6c0b7e91",
+          "operstate": "unknown",
+          "state": "active",
+          "supported": true
+        },
+        "entry": {
+          "items": [
+            {
+              "addr": "127.0.0.1:1053",
+              "port": 1053,
+              "proto": "tcp",
+              "scope": "loopback"
+            },
+            {
+              "addr": "127.0.0.1:1053",
+              "port": 1053,
+              "proto": "udp",
+              "scope": "loopback"
+            },
+            {
+              "addr": "127.0.0.1:7891",
+              "port": 7891,
+              "proto": "tcp",
+              "scope": "loopback"
+            },
+            {
+              "addr": "127.0.0.1:7891",
+              "port": 7891,
+              "proto": "udp",
+              "scope": "loopback"
+            },
+            {
+              "addr": "127.0.0.1:9095",
+              "port": 9095,
+              "proto": "tcp",
+              "scope": "loopback"
+            }
+          ],
+          "probe": "ss"
+        },
+        "kind": "mihomo"
+      }
+    },
+    "sing-box": {
+      "status": 200,
+      "body": {
+        "egress": {
+          "carrier": null,
+          "iface": "singbox-tun",
+          "iface_present": false,
+          "link_id": "8a4b2c1d-6e3f-4a50-9b62-3c4d5e6f7081",
+          "operstate": null,
+          "state": "degraded",
+          "supported": true
+        },
+        "entry": {
+          "items": [
+            {
+              "addr": "127.0.0.1:1054",
+              "port": 1054,
+              "proto": "tcp",
+              "scope": "loopback"
+            },
+            {
+              "addr": "127.0.0.1:1054",
+              "port": 1054,
+              "proto": "udp",
+              "scope": "loopback"
+            },
+            {
+              "addr": "127.0.0.1:7892",
+              "port": 7892,
+              "proto": "tcp",
+              "scope": "loopback"
+            },
+            {
+              "addr": "127.0.0.1:9096",
+              "port": 9096,
+              "proto": "tcp",
+              "scope": "loopback"
+            }
+          ],
+          "probe": "ss"
+        },
+        "kind": "sing-box"
+      }
+    },
+    "tailscale": {
+      "status": 200,
+      "body": {
+        "egress": {
+          "supported": false
+        },
+        "entry": {
+          "items": [
+            {
+              "addr": "0.0.0.0:41641",
+              "port": 41641,
+              "proto": "udp",
+              "scope": "all"
+            },
+            {
+              "addr": "[::]:41641",
+              "port": 41641,
+              "proto": "udp",
+              "scope": "all"
+            },
+            {
+              "addr": "100.64.18.19%tailscale0:58847",
+              "port": 58847,
+              "proto": "tcp",
+              "scope": "ip"
+            },
+            {
+              "addr": "[fd7a:115c:a1e0::2b28:1214]%tailscale0:60132",
+              "port": 60132,
+              "proto": "tcp",
+              "scope": "ip"
+            }
+          ],
+          "probe": "ss"
+        },
+        "kind": "tailscale"
+      }
+    },
+    "zerotier": {
+      "status": 200,
+      "body": {
+        "egress": {
+          "supported": false
+        },
+        "entry": {
+          "items": [
+            {
+              "addr": "0.0.0.0:9994",
+              "port": 9994,
+              "proto": "tcp",
+              "scope": "all"
+            },
+            {
+              "addr": "*:9994",
+              "port": 9994,
+              "proto": "tcp",
+              "scope": "all"
+            },
+            {
+              "addr": "10.0.0.220%ens18:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "100.64.18.19%tailscale0:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "192.168.5.1%br-lan:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "172.19.0.1%br-5e9bc0f33e57:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "198.18.0.1%mihomo-tun:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "172.17.0.1%docker0:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "[fd7a:115c:a1e0::2b28:1214]%tailscale0:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "[2408:8256:1475:5ee4::220]%ens18:9994",
+              "port": 9994,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "10.0.0.220%ens18:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "100.64.18.19%tailscale0:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "192.168.5.1%br-lan:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "172.19.0.1%br-5e9bc0f33e57:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "198.18.0.1%mihomo-tun:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "172.17.0.1%docker0:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "[fd7a:115c:a1e0::2b28:1214]%tailscale0:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "[2408:8256:1475:5ee4::220]%ens18:22076",
+              "port": 22076,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "10.0.0.220%ens18:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "100.64.18.19%tailscale0:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "192.168.5.1%br-lan:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "172.19.0.1%br-5e9bc0f33e57:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "198.18.0.1%mihomo-tun:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "172.17.0.1%docker0:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "[fd7a:115c:a1e0::2b28:1214]%tailscale0:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            },
+            {
+              "addr": "[2408:8256:1475:5ee4::220]%ens18:54133",
+              "port": 54133,
+              "proto": "udp",
+              "scope": "ip"
+            }
+          ],
+          "probe": "ss"
+        },
+        "kind": "zerotier"
+      }
+    }
+  },
+  "audit": {
+    "status": 200,
+    "body": {
+      "data": {
+        "flows": 0,
+        "unchecked_targets": 0,
+        "dangling": []
+      }
+    }
+  },
+  "sizes": [
+    {
+      "viewport": "1440",
+      "apps": {
+        "cards": [
+          {
+            "name": "mihomo",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 99.1 MiB · CPU 106 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "1053 tcp+udp、7891 tcp+udp、9095 tcp · 仅本机",
+                "warn": false
+              },
+              {
+                "label": "出口",
+                "value": "mihomo-tun · 接线在用",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 323
+          },
+          {
+            "name": "sing-box",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 77.3 MiB · CPU 15 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "1054 tcp+udp、7892 tcp、9096 tcp · 仅本机",
+                "warn": false
+              },
+              {
+                "label": "出口",
+                "value": "singbox-tun · 网卡不在",
+                "warn": true
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 323
+          },
+          {
+            "name": "Tailscale",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 63.1 MiB · CPU 33 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "41641 udp、58847 tcp、60132 tcp · 全部网卡",
+                "warn": true
+              },
+              {
+                "label": "出口",
+                "value": "不参与出口",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 323
+          },
+          {
+            "name": "ZeroTier",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 15.0 MiB · CPU 94 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "9994 tcp+udp、22076 udp、54133 udp · 全部网卡",
+                "warn": true
+              },
+              {
+                "label": "出口",
+                "value": "不参与出口",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 323
+          }
+        ],
+        "page_overflow_px": 0
+      },
+      "flow": {
+        "banner": null,
+        "page_overflow_px": 0
+      },
+      "page_errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "760",
+      "apps": {
+        "cards": [
+          {
+            "name": "mihomo",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 99.1 MiB · CPU 106 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "1053 tcp+udp、7891 tcp+udp、9095 tcp · 仅本机",
+                "warn": false
+              },
+              {
+                "label": "出口",
+                "value": "mihomo-tun · 接线在用",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          },
+          {
+            "name": "sing-box",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 77.3 MiB · CPU 15 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "1054 tcp+udp、7892 tcp、9096 tcp · 仅本机",
+                "warn": false
+              },
+              {
+                "label": "出口",
+                "value": "singbox-tun · 网卡不在",
+                "warn": true
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          },
+          {
+            "name": "Tailscale",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 63.1 MiB · CPU 33 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "41641 udp、58847 tcp、60132 tcp · 全部网卡",
+                "warn": true
+              },
+              {
+                "label": "出口",
+                "value": "不参与出口",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          },
+          {
+            "name": "ZeroTier",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 15.0 MiB · CPU 94 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "9994 tcp+udp、22076 udp、54133 udp · 全部网卡",
+                "warn": true
+              },
+              {
+                "label": "出口",
+                "value": "不参与出口",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          }
+        ],
+        "page_overflow_px": 0
+      },
+      "flow": {
+        "banner": null,
+        "page_overflow_px": 0
+      },
+      "page_errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "390",
+      "apps": {
+        "cards": [
+          {
+            "name": "mihomo",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 99.1 MiB · CPU 106 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "1053 tcp+udp、7891 tcp+udp、9095 tcp · 仅本机",
+                "warn": false
+              },
+              {
+                "label": "出口",
+                "value": "mihomo-tun · 接线在用",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          },
+          {
+            "name": "sing-box",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 77.3 MiB · CPU 15 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "1054 tcp+udp、7892 tcp、9096 tcp · 仅本机",
+                "warn": false
+              },
+              {
+                "label": "出口",
+                "value": "singbox-tun · 网卡不在",
+                "warn": true
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          },
+          {
+            "name": "Tailscale",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 63.1 MiB · CPU 33 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "41641 udp、58847 tcp、60132 tcp · 全部网卡",
+                "warn": true
+              },
+              {
+                "label": "出口",
+                "value": "不参与出口",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          },
+          {
+            "name": "ZeroTier",
+            "facts": [
+              {
+                "label": "资源",
+                "value": "内存 15.0 MiB · CPU 94 s · 运行 16 小时 10 分",
+                "warn": false
+              },
+              {
+                "label": "入口",
+                "value": "9994 tcp+udp、22076 udp、54133 udp · 全部网卡",
+                "warn": true
+              },
+              {
+                "label": "出口",
+                "value": "不参与出口",
+                "warn": false
+              },
+              {
+                "label": "引用",
+                "value": "无引用",
+                "warn": false
+              }
+            ],
+            "scroll_overflow": 0,
+            "height": 343
+          }
+        ],
+        "page_overflow_px": 0
+      },
+      "flow": {
+        "banner": null,
+        "page_overflow_px": 0
+      },
+      "page_errors": [],
+      "bad_responses": []
+    }
+  ]
+}

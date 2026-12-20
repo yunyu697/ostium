@@ -17,7 +17,7 @@ import {
 import { capabilitiesOf } from "@/apps/capabilities";
 import {
   egressState,
-  entryItems,
+  entryPorts,
   entryState,
   formatBytes,
   formatCpu,
@@ -175,7 +175,10 @@ function entryText(app: AppSummary): string {
   if (state === "unknown") return t("apps.entry_unknown");
   if (state === "idle") return t("apps.entry_idle");
   if (state === "silent") return t("apps.entry_silent");
-  const parts = entryItems(conn.entry.items).map((i) => i.addr);
+  // 按端口归并：同一端口 tcp+udp 只写一次，多网卡绑定合成一条，避免刷出一整行地址。
+  const { ports, hidden } = entryPorts(conn.entry.items, 3);
+  const parts = ports.map((p) => `${p.port} ${p.protos.join("+")}`);
+  if (hidden > 0) parts.push(t("apps.entry_more", { n: hidden }));
   const tail =
     state === "exposed" ? t("apps.scope_all") : t("apps.scope_loopback");
   return `${parts.join("、")} · ${tail}`;
@@ -202,11 +205,18 @@ function egressText(app: AppSummary): string {
   return `${iface} · ${t(EGRESS_LABEL[state])}`;
 }
 
-function wiringTone(app: AppSummary): "warn" | "normal" {
+/** 入口与出口各自判定告警，不做「一处坏两行黄」的连带染色。 */
+function entryWarn(app: AppSummary): boolean {
   const conn = connOf(app);
-  if (!conn) return "normal";
+  if (!conn) return false;
   const entry = entryState(conn.entry.items, conn.entry.probe, app.running);
-  return wiringWarns(entry, egressState(conn.egress)) ? "warn" : "normal";
+  return wiringWarns(entry, "none");
+}
+
+function egressWarn(app: AppSummary): boolean {
+  const conn = connOf(app);
+  if (!conn) return false;
+  return wiringWarns("unknown", egressState(conn.egress));
 }
 
 const impacts = ref<Record<string, AppImpact | null>>({});
@@ -412,16 +422,13 @@ onMounted(reload);
               <span class="app-fact-key">{{ t("apps.resource") }}</span>
               <span class="app-fact-val">{{ resourceText(app) }}</span>
             </div>
-            <div
-              class="app-fact"
-              :class="{ 'app-fact--warn': wiringTone(app) === 'warn' }"
-            >
+            <div class="app-fact" :class="{ 'app-fact--warn': entryWarn(app) }">
               <span class="app-fact-key">{{ t("apps.entry") }}</span>
               <span class="app-fact-val">{{ entryText(app) }}</span>
             </div>
             <div
               class="app-fact"
-              :class="{ 'app-fact--warn': wiringTone(app) === 'warn' }"
+              :class="{ 'app-fact--warn': egressWarn(app) }"
             >
               <span class="app-fact-key">{{ t("apps.egress") }}</span>
               <span class="app-fact-val">{{ egressText(app) }}</span>

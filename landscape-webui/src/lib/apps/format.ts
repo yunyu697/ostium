@@ -62,7 +62,7 @@ export function entryState(
   return running ? "silent" : "idle";
 }
 
-/** 入口摘要：`127.0.0.1:9090/tcp`、`*:7890/tcp`，按端口去重保序。 */
+/** 入口摘要：`127.0.0.1:9090/tcp`、`*:7890/tcp`，按「地址/协议」去重保序。 */
 export function entryItems(items: EntryBind[] | null | undefined): EntryBind[] {
   if (!items?.length) return [];
   const seen = new Set<string>();
@@ -74,6 +74,34 @@ export function entryItems(items: EntryBind[] | null | undefined): EntryBind[] {
     out.push(i);
   }
   return out;
+}
+
+export interface EntryPort {
+  port: number;
+  protos: string[];
+}
+
+/**
+ * 按端口归并入口绑定：同一端口的 tcp/udp 是多协议而非重复行，
+ * 多个网卡地址也只是同一个监听口的多面绑定，界面上合成一条。
+ */
+export function entryPorts(
+  items: EntryBind[] | null | undefined,
+  limit = 3,
+): { ports: EntryPort[]; hidden: number } {
+  const byPort = new Map<number, Set<string>>();
+  for (const i of items ?? []) {
+    const set = byPort.get(i.port) ?? new Set<string>();
+    set.add(i.proto);
+    byPort.set(i.port, set);
+  }
+  const all = [...byPort.entries()]
+    .map(([port, protos]) => ({ port, protos: [...protos].sort() }))
+    .sort((a, b) => a.port - b.port);
+  return {
+    ports: all.slice(0, Math.max(1, limit)),
+    hidden: Math.max(0, all.length - limit),
+  };
 }
 
 /** 出口侧结论：接线行在不在、网卡在不在、载波通不通。 */

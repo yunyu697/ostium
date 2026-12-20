@@ -55,6 +55,7 @@ export default {
   entry_unknown: "读不到监听",
   entry_idle: "未运行",
   entry_silent: "运行中未监听",
+  entry_more: "等 {n} 个端口",
   scope_loopback: "仅本机",
   scope_all: "全部网卡",
   egress_none: "不参与出口",

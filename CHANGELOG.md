@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.8.7 — 2026-12-21
+
+### 应用接线拆入口 / 出口，Flow 加悬空出口只读审计
+
+- 新增 `GET /api/v1/apps/{kind}/connection`：入口取 `ss -H -lntup` 的真实监听（进程名按 15 字节 `comm` 截断匹配 mihomo / sing-box / tailscaled / zerotier-one，支持 `a / b` 多属主，绑定面分 loopback / all / ip），出口取 `app_wiring.transparent_egress` 指向的网卡并读 `/sys/class/net/<iface>` 的存在性、`operstate`、`carrier`；网卡不存在是 `missing`，不猜成「未接线」，读不到接线库是 `wiring_store_unavailable` 而不是空。
+- 应用卡接线行拆成「入口 / 出口」两行：入口按端口归并（同口 tcp+udp 只写一次，多网卡同口合成一条，超 3 个端口写「等 N 个端口」），出口写明网卡与状态；只有「全部网卡监听 / 网卡不在 / 载波断」标黄，入口与出口各自判定，不互相连带。
+- 新增 `GET /api/v1/flow/rules/audit`：只读审计存量 Flow 的出口目标，`unknown_link`（`link_id` 不在 `wan_links`）与 `iface_absent`（link 在但网卡不存在）在 Flow 页以黄条列出；Netns 目标只计入 `unchecked_targets`，不假装核对过。不自动清理、不写库。
+- 提交前钩子的解释器探测跨平台化：`python3 → python → py -3` 依次真跑 `-c 'import sys'`，全无时明写「本次未执行」，不再把商店占位 exe 当可用解释器。
+- 220 三档验收（1440/760/390）：`page_overflow_px=0`、无 console error、无 4xx/5xx；mihomo 入口 `1053 tcp+udp、7891 tcp+udp、9095 tcp · 仅本机`、出口 `mihomo-tun · 接线在用`；sing-box 出口 `singbox-tun · 网卡不在` 标黄（真缺陷）；Tailscale / ZeroTier 因「全部网卡」标黄；审计 `dangling=[]`，黄条未被数据触发。证据 `docs/design/audit-2026-12-21-wiring-entry-egress/`。
+- 15 项门禁全绿（章 `sha=7a695ac78, gates=15`）；部署 `26.8.7`，二进制 `sha256=15d902d58614de56…`、`web_index_sha256=3899fa7d3f06849f…`，回滚点 `/root/.ostium/bak-deploy-7a695ac78-20261221-043432`。本次 `/api/version` 的 `git=unknown`：在构建副本里直接跑 cargo，未注入 `LANDSCAPE_GIT_SHA`，仅以 sha256 锚定身份。
+
 ## 26.8.6 — 2026-12-21
 
 ### 应用管理页补能力摘要、资源占用与接线概览

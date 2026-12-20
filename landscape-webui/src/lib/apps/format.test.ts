@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   egressState,
   entryItems,
+  entryPorts,
   entryState,
   formatBytes,
   formatCpu,
@@ -66,6 +67,51 @@ describe("接线概览入口侧", () => {
     const dup = [loopback, { ...loopback }];
     expect(entryItems(dup)).toHaveLength(1);
     expect(entryItems(null)).toEqual([]);
+  });
+
+  it("按端口归并 tcp/udp，多网卡同端口只算一条", () => {
+    const items = [
+      {
+        port: 1053,
+        proto: "tcp",
+        addr: "127.0.0.1:1053",
+        scope: "loopback" as const,
+      },
+      {
+        port: 1053,
+        proto: "udp",
+        addr: "127.0.0.1:1053",
+        scope: "loopback" as const,
+      },
+      { port: 9994, proto: "udp", addr: "0.0.0.0:9994", scope: "all" as const },
+      {
+        port: 9994,
+        proto: "udp",
+        addr: "10.0.0.220:9994",
+        scope: "ip" as const,
+      },
+      {
+        port: 9095,
+        proto: "tcp",
+        addr: "127.0.0.1:9095",
+        scope: "loopback" as const,
+      },
+      {
+        port: 7891,
+        proto: "tcp",
+        addr: "127.0.0.1:7891",
+        scope: "loopback" as const,
+      },
+    ];
+    const { ports, hidden } = entryPorts(items, 3);
+    expect(ports).toEqual([
+      { port: 1053, protos: ["tcp", "udp"] },
+      { port: 7891, protos: ["tcp"] },
+      { port: 9095, protos: ["tcp"] },
+    ]);
+    expect(hidden).toBe(1);
+    expect(entryPorts(items, 10).hidden).toBe(0);
+    expect(entryPorts(null)).toEqual({ ports: [], hidden: 0 });
   });
 });
 

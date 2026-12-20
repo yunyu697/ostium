@@ -55,6 +55,7 @@ export default {
   entry_unknown: "Listeners unreadable",
   entry_idle: "Not running",
   entry_silent: "Running, not listening",
+  entry_more: "+{n} more ports",
   scope_loopback: "loopback only",
   scope_all: "all interfaces",
   egress_none: "Not an egress",
