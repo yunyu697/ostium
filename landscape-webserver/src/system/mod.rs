@@ -21,6 +21,7 @@ pub mod time_config;
 pub mod ui_config;
 pub mod update;
 pub mod version;
+pub mod wan_failover;
 pub mod wan_quality;
 pub mod web_config;
 pub mod wireguard;

@@ -56,6 +56,7 @@ export default {
   "lan-devices": "DHCP & Addresses",
   "guest-networks": "Guest / IoT Network",
   "wan-quality": "WAN Quality",
+  "wan-failover": "WAN Failover",
   "egress-scopes": "Egress & Failover",
   wiring: "App Wiring",
   "failover-events": "Switch Log",

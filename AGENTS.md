@@ -312,6 +312,19 @@
 - 状态语义只允许四种：正常（丢包 0）、有丢包（0 < loss < 100）、不可达（loss=100 或本轮只有 `last_error`）、已停用（总开关或目标关闭）；没有样本且无错误显示「待探测」，不得把缺失值写成 0。
 - 无外网、目标不可达或接口不存在时必须能看见失败原因；验收至少覆盖一次真实成功样本与一次真实 100% 丢包/错误样本。
 
+### WAN 故障转移（G2 起）
+
+- 故障转移只切 `Flow 0` 的默认出口：内核 IPv4 默认路由与 eBPF 默认槽共用同一选择器；显式 Flow 指定的出口不受影响。IPv6 默认出口本轮不纳入，验收不得声称已覆盖 v6。
+- 选择器只接受 `RouteOwner::Link(<WAN link id>)`；选中的 owner 当前没有默认路由时回退到全部默认链路，绝不为了执行策略让主机失去默认路由。
+- 探测复用 G1 的 `ping_host`，按各 WAN link 的 `section_iface_name()` 绑定；默认出口只指向当前链路，探测非当前链路前必须按该链路的默认网关临时加 `probe_host/32` host 路由并于探测后删除，且探测串行执行（同一 host 路由不能并行覆盖）。`ping` 不可用、目标不可解析、网关缺失或路由安装失败只记 `last_error` 与失败态，不补 0、不伪造健康。
+- 切主判据是连续失败轮数；回切要同时满足连续健康轮数、`failback_hold_secs` 迟滞和会话粘性。单轮丢包/延迟只进原因文案，不达阈值不切。
+- 会话粘性读 `/proc/net/nf_conntrack`：统计目的不在 LAN 网段、且非 `TIME_WAIT/CLOSE/LAST_ACK` 的每条连接；一行即一条连接，不能按行首前缀去重。源不限于 LAN，路由器自身经 WAN 发起的连接同样会让回切等待。文件不可读返回“未知”并阻止自动回切，不当 0。`sticky_idle_secs=0` 才关闭等待；大于 0 时连接数要持续为 0 满该秒数才回切。
+- 自动回切等待期间状态是 `waiting_idle`，不 reset 任何连接；手动「强制回切」必须二次确认并明示会重置备线活动连接。
+- 配置落 `LAND_HOME_PATH/wan_failover.json`，状态 `wan_failover_state.json`，事件 `wan_failover_events.json`（最多 200，接口返回最近 50）；目录 `0700`、文件 `0600`、原子替换。事件类型沿用 `failover`/`failback`/`failback_wait_idle`/`degraded`/`both_down`/`policy_error`/`manual_switch`。
+- 状态只允许 `disabled`、`normal`、`degraded`、`failover`、`waiting_primary`、`waiting_idle`、`both_down`、`error`；UI 文案只给状态、原因与出口，不写实施过程。
+- 页面固定 `/network/wan-failover`（`routes.wan-failover`，侧栏「网络」组、WAN 质量之后）：页头刷新/立即检测、状态条（当前出口/状态/活动连接/上次切换）、策略卡（总开关、主备链路、间隔、失败/恢复轮数、回切迟滞、粘性、最大丢包/延迟、探测地址、保存）、链路卡、事件表/移动列表；1440/760/390 三档。
+- 220 只有一条真实 WAN（`ens18 → 10.0.0.1`），没有第二上行；真实断 WAN 切备线与 G3 人工断网验收在本机阻塞。受控模拟备线只能证明状态机与选择器路径，不能写成真实切换验收，不能用 dummy/veth 冒充物理断网。
+
 ## 12. 变更记录
 
 | 时间 | 任务 | 变更 |

@@ -421,6 +421,9 @@ pub(crate) async fn build_app(
     // 网卡、ifindex 跟着变，eBPF 只认数字。这活儿必须一直守着，不能只在启动时做一次。
     // WAN 质量探测：按配置周期跑；关闭时只休眠，不产生样本。
     tokio::spawn(crate::system::wan_quality::run_wan_quality_loop());
+    // G2 故障转移：需要读 WAN 链路表、route service 与 conntrack；独立循环。
+    let wan_failover_app = app.clone();
+    tokio::spawn(crate::system::wan_failover::run_wan_failover_loop(wan_failover_app));
     tokio::spawn(crate::apps::tun_link::watch_loop(app.route_service.clone()));
     // sing-box 的 TUN 只在它的配置开启时出现；同样按网卡存在性持续登记。
     tokio::spawn(crate::apps::tun_link::watch_singbox_loop(app.route_service.clone()));

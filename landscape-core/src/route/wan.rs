@@ -87,21 +87,65 @@ pub(crate) fn lan_only_default_route(routes: &WanRoutesByOwner) -> Option<WanRou
     routes.values().find(|entry| entry.info.lan_only_default).cloned()
 }
 
+/// Pick the kernel default target, optionally constrained by a G2 WAN
+/// failover selection. A selection whose owners currently have no default
+/// route falls back to the unselected set: enforcing a policy must never
+/// leave the host with no default route at all.
+pub(crate) fn default_route_for(
+    routes: &WanRoutesByOwner,
+    selection: Option<&[RouteOwner]>,
+) -> Option<WanRouteTarget> {
+    if let Some(owners) = selection {
+        for owner in owners {
+            if let Some(entry) = routes.get(owner)
+                && entry.info.default_route
+            {
+                return Some(entry.clone());
+            }
+        }
+    }
+    routes.values().find(|entry| entry.info.default_route).cloned()
+}
+
+fn selected_candidates<'a>(
+    routes: &'a WanRoutesByOwner,
+    selection: Option<&[RouteOwner]>,
+) -> Vec<(&'a RouteOwner, &'a WanRouteTarget)> {
+    let all: Vec<(&RouteOwner, &WanRouteTarget)> =
+        routes.iter().filter(|(_, entry)| entry.info.default_route).collect();
+    let Some(owners) = selection else {
+        return all;
+    };
+    let selected: Vec<(&RouteOwner, &WanRouteTarget)> = all
+        .iter()
+        .filter(|(owner, _)| owners.iter().any(|selected| selected == *owner))
+        .copied()
+        .collect();
+    if selected.is_empty() { all } else { selected }
+}
+
 /// Collect the kernel IPv4 default-route nexthops from the WAN route
 /// state: default targets with a usable IPv4 gateway (or a dev-only
 /// point-to-point nexthop), deduplicated and sorted so consecutive
 /// refreshes compare equal. Unspecified gateways and zero weights are
 /// skipped/clamped, and fields that never reach the `ip` arguments are
 /// normalized.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn kernel_default_nexthops(routes: &WanRoutesByOwner) -> Vec<RouteTargetInfo> {
-    let mut candidates: Vec<RouteTargetInfo> = routes
-        .values()
-        .filter(|entry| entry.info.default_route)
-        .filter(|entry| {
+    kernel_default_nexthops_filtered(routes, None)
+}
+
+pub(crate) fn kernel_default_nexthops_filtered(
+    routes: &WanRoutesByOwner,
+    selection: Option<&[RouteOwner]>,
+) -> Vec<RouteTargetInfo> {
+    let mut candidates: Vec<RouteTargetInfo> = selected_candidates(routes, selection)
+        .into_iter()
+        .filter(|(_, entry)| {
             entry.info.dev_only_nexthop
                 || matches!(entry.info.gateway_ip, IpAddr::V4(gateway) if gateway != Ipv4Addr::UNSPECIFIED)
         })
-        .map(|entry| {
+        .map(|(_, entry)| {
             let mut nexthop = entry.info.clone();
             nexthop.weight = nexthop.weight.max(1);
             nexthop.ifindex = 0;
@@ -323,11 +367,19 @@ impl IpRouteService {
     }
 
     pub async fn refresh_default_router(&self) {
-        let (lan_only_default, ipv4_default) = {
+        let selection = self.wan_default_selection.read().await.clone();
+        let (lan_only_default, ipv4_default, ipv6_default) = {
             let routes = self.ipv4_wan_ifaces.read().await;
             let lan_only = lan_only_default_route(&routes);
-            let kernel = routes.values().find(|entry| entry.info.default_route).cloned();
-            (lan_only, kernel)
+            let kernel = default_route_for(&routes, selection.as_deref());
+            let ipv6 = self
+                .ipv6_wan_ifaces
+                .read()
+                .await
+                .values()
+                .find(|entry| entry.info.default_route)
+                .cloned();
+            (lan_only, kernel, ipv6)
         };
 
         // Flow 0 in the normal slot map stays on the physical WAN. The
@@ -341,14 +393,6 @@ impl IpRouteService {
             self.dataplane.del_lan_default_slots_v4();
         }
         sync_default_ipv4_wan_route(&*self.dataplane, ipv4_default);
-
-        let ipv6_default = self
-            .ipv6_wan_ifaces
-            .read()
-            .await
-            .values()
-            .find(|entry| entry.info.default_route)
-            .cloned();
         sync_default_ipv6_wan_route(&*self.dataplane, ipv6_default);
 
         // The kernel IPv4 default route is owned by the single-writer
@@ -356,12 +400,34 @@ impl IpRouteService {
         self.kernel_default_notify.notify_one();
     }
 
+    /// Install or clear a G2 WAN failover selection. `None` restores the
+    /// legacy behaviour where every `default_route` link participates.
+    pub async fn set_wan_default_selection(&self, selection: Option<Vec<RouteOwner>>) {
+        let changed = {
+            let mut guard = self.wan_default_selection.write().await;
+            let changed = guard.as_ref() != selection.as_ref();
+            *guard = selection;
+            changed
+        };
+        if changed {
+            self.refresh_default_router().await;
+        }
+    }
+
+    pub async fn get_wan_default_selection(&self) -> Option<Vec<RouteOwner>> {
+        self.wan_default_selection.read().await.clone()
+    }
+
     /// Reconcile the kernel IPv4 default route with the current WAN route
     /// state. Snapshots the state right before writing, so a stale view
     /// can never be committed; a failed sync leaves the cache `None` so
     /// the next pass retries.
     pub(crate) async fn reconcile_kernel_default_ipv4(&self) {
-        let defaults = kernel_default_nexthops(&*self.ipv4_wan_ifaces.read().await);
+        let defaults = {
+            let routes = self.ipv4_wan_ifaces.read().await;
+            let selection = self.wan_default_selection.read().await;
+            kernel_default_nexthops_filtered(&routes, selection.as_deref())
+        };
         let mut cache = self.kernel_default_ipv4_cache.write().await;
         if *cache == Some(defaults.clone()) {
             return;

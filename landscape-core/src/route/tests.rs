@@ -952,6 +952,39 @@ fn kernel_default_clamps_zero_weight_and_normalizes() {
 }
 
 #[test]
+fn failover_selection_limits_kernel_defaults_to_the_active_link() {
+    let mut routes = WanRoutesByOwner::new();
+    routes.insert(link_owner("wan0"), ipv4_wan_route("wan0", Ipv4Addr::new(198, 51, 100, 1)));
+    routes.insert(link_owner("wan1"), ipv4_wan_route("wan1", Ipv4Addr::new(198, 51, 100, 2)));
+
+    let only_wan1 = [link_owner("wan1")];
+    let nexthops = super::wan::kernel_default_nexthops_filtered(&routes, Some(&only_wan1));
+    assert_eq!(nexthops.len(), 1);
+    assert_eq!(nexthops[0].iface_name, "wan1");
+
+    let nothing = [link_owner("missing")];
+    let fallback = super::wan::kernel_default_nexthops_filtered(&routes, Some(&nothing));
+    assert_eq!(fallback.len(), 2, "missing selection must keep every default");
+}
+
+#[test]
+fn failover_default_route_uses_selected_owner_then_falls_back() {
+    let mut routes = WanRoutesByOwner::new();
+    routes.insert(link_owner("wan0"), ipv4_wan_route("wan0", Ipv4Addr::new(198, 51, 100, 1)));
+    routes.insert(link_owner("wan1"), ipv4_wan_route("wan1", Ipv4Addr::new(198, 51, 100, 2)));
+
+    let only_wan1 = [link_owner("wan1")];
+    let chosen = super::wan::default_route_for(&routes, Some(&only_wan1)).expect("selected");
+    assert_eq!(chosen.info.iface_name, "wan1");
+
+    let nothing = [link_owner("missing")];
+    assert!(
+        super::wan::default_route_for(&routes, Some(&nothing)).is_some(),
+        "missing selection must fall back instead of dropping flow 0"
+    );
+}
+
+#[test]
 fn kernel_default_route_syncs_on_change_only() {
     run_async_test(async {
         let dataplane = std::sync::Arc::new(RecordingRouteDataplane::default());

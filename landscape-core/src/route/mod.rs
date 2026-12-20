@@ -57,6 +57,13 @@ pub struct IpRouteService {
     // route; `None` means "kernel state unknown / last sync failed" and
     // forces the next reconcile to run.
     pub(crate) kernel_default_ipv4_cache: ShareRwLock<Option<Vec<RouteTargetInfo>>>,
+    // Optional WAN failover selection: when set, only these owners may own
+    // the kernel default route and eBPF flow-0 slot. `None` preserves the
+    // legacy "every default_route link participates" behaviour. If none of
+    // the selected owners currently has a route, the selector falls back to
+    // the unselected set so a vanished route can never leave the host with
+    // no default at all.
+    pub(crate) wan_default_selection: ShareRwLock<Option<Vec<RouteOwner>>>,
     // Wakes the kernel-default-route reconcile loop right after a WAN
     // route change; `notify_one`'s single stored permit coalesces bursts
     // and survives across select iterations.
@@ -83,6 +90,7 @@ impl IpRouteService {
             ipv4_lan_ifaces: Arc::new(RwLock::new(HashMap::new())),
             ipv6_lan_ifaces: Arc::new(RwLock::new(HashMap::new())),
             kernel_default_ipv4_cache: Arc::new(RwLock::new(None)),
+            wan_default_selection: Arc::new(RwLock::new(None)),
             kernel_default_notify: Arc::new(Notify::new()),
             reachable_local_ipv4_addrs: Arc::new(ArcSwap::from_pointee(Vec::new())),
             reachable_local_ipv4_addrs_by_ifindex: Arc::new(ArcSwap::from_pointee(HashMap::new())),

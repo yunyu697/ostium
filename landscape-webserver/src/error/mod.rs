@@ -125,6 +125,10 @@ pub enum LandscapeApiError {
     WanQuality(String),
     #[error("wan quality apply failed: {0}")]
     WanQualityApply(String),
+    #[error("wan failover invalid: {0}")]
+    WanFailover(String),
+    #[error("wan failover apply failed: {0}")]
+    WanFailoverApply(String),
     #[error("speedtest failed: {0}")]
     Speedtest(String),
     #[error("speedtest conflict: {0}")]
@@ -219,6 +223,8 @@ impl LandscapeApiError {
             Self::GuestNotFound(_) => "guest_network.not_found",
             Self::WanQuality(_) => "wan_quality.invalid",
             Self::WanQualityApply(_) => "wan_quality.apply_failed",
+            Self::WanFailover(_) => "wan_failover.invalid",
+            Self::WanFailoverApply(_) => "wan_failover.apply_failed",
             Self::Speedtest(_) => "speedtest.failed",
             Self::SpeedtestConflict(_) => "speedtest.conflict",
             Self::WireGuard(_) => "wireguard.failed",
@@ -290,6 +296,8 @@ impl LandscapeApiError {
             Self::GuestNotFound(_) => StatusCode::NOT_FOUND,
             Self::WanQuality(_) => StatusCode::BAD_REQUEST,
             Self::WanQualityApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::WanFailover(_) => StatusCode::BAD_REQUEST,
+            Self::WanFailoverApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Speedtest(_) => StatusCode::BAD_REQUEST,
             Self::SpeedtestConflict(_) => StatusCode::CONFLICT,
             Self::WireGuard(_) => StatusCode::BAD_REQUEST,
@@ -358,7 +366,9 @@ impl LandscapeApiError {
             | Self::GuestConflict(_)
             | Self::GuestNotFound(_)
             | Self::WanQuality(_)
-            | Self::WanQualityApply(_) => {
+            | Self::WanQualityApply(_)
+            | Self::WanFailover(_)
+            | Self::WanFailoverApply(_) => {
                 serde_json::json!({})
             }
             Self::Speedtest(_) | Self::SpeedtestConflict(_) => serde_json::json!({}),
@@ -433,6 +443,7 @@ impl LandscapeApiError {
                 message.clone()
             }
             Self::WanQuality(message) | Self::WanQualityApply(message) => message.clone(),
+            Self::WanFailover(message) | Self::WanFailoverApply(message) => message.clone(),
             Self::Speedtest(message) | Self::SpeedtestConflict(message) => message.clone(),
             Self::WireGuard(message)
             | Self::WireGuardConflict(message)

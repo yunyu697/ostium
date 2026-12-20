@@ -141,14 +141,14 @@ struct HistoryFile {
 }
 
 #[derive(Debug, PartialEq)]
-struct PingStats {
-    sent: u32,
-    received: u32,
-    loss_pct: f32,
-    rtt_avg_ms: Option<f32>,
-    rtt_min_ms: Option<f32>,
-    rtt_max_ms: Option<f32>,
-    jitter_ms: Option<f32>,
+pub(crate) struct PingStats {
+    pub(crate) sent: u32,
+    pub(crate) received: u32,
+    pub(crate) loss_pct: f32,
+    pub(crate) rtt_avg_ms: Option<f32>,
+    pub(crate) rtt_min_ms: Option<f32>,
+    pub(crate) rtt_max_ms: Option<f32>,
+    pub(crate) jitter_ms: Option<f32>,
 }
 
 impl Default for WanQualityConfig {
@@ -330,15 +330,28 @@ fn validate_config(input: WanQualityConfigInput) -> Result<WanQualityConfig, Str
 }
 
 async fn ping_once(target: &WanQualityTarget) -> Result<Option<PingStats>, String> {
+    ping_host(&target.iface, &target.host, 4).await
+}
+
+/// Shared by G1 quality samples and G2 failover probes: four 0.2 s-spaced
+/// echoes through the given interface, parsed by [`parse_ping`]. An empty
+/// output or unparseable output is an error, never a synthetic 0 ms sample.
+pub(crate) async fn ping_host(
+    iface: &str,
+    host: &str,
+    count: u32,
+) -> Result<Option<PingStats>, String> {
     if !cfg!(target_os = "linux") {
         return Err("主动探测只在 Linux 主机上可用".into());
     }
-    let mut args: Vec<&str> = vec!["LC_ALL=C", "ping", "-c", "4", "-i", "0.2", "-W", "1"];
-    if !target.iface.is_empty() {
+    let count = count.to_string();
+    let mut args: Vec<&str> =
+        vec!["LC_ALL=C", "ping", "-c", count.as_str(), "-i", "0.2", "-W", "1"];
+    if !iface.is_empty() {
         args.push("-I");
-        args.push(&target.iface);
+        args.push(iface);
     }
-    args.push(&target.host);
+    args.push(host);
     let (code, out, err) = run_timeout("env", &args, 10).await?;
     if out.trim().is_empty() {
         let detail = if err.trim().is_empty() {

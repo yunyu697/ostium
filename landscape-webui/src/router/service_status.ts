@@ -6,6 +6,7 @@ import RoutingForward from "@/views/status/RoutingForward.vue";
 import EgressScopes from "@/views/status/EgressScopes.vue";
 import GuestNetwork from "@/views/GuestNetwork.vue";
 import WanQuality from "@/views/WanQuality.vue";
+import WanFailover from "@/views/WanFailover.vue";
 
 const service_status_route: Array<RouteRecordRaw> = [
   {
@@ -32,6 +33,11 @@ const service_status_route: Array<RouteRecordRaw> = [
     path: "/network/wan-quality",
     name: "routes.wan-quality",
     component: WanQuality,
+  },
+  {
+    path: "/network/wan-failover",
+    name: "routes.wan-failover",
+    component: WanFailover,
   },
   {
     path: "/network/egress",
