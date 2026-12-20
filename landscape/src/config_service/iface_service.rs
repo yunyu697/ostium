@@ -181,7 +181,11 @@ impl IfaceManagerService {
     pub async fn delete_vlan(&self, name: String) -> Result<(), ServiceConfigError> {
         // VLAN 子接口同样是普通 link，内核删除路径与网桥一致；区别只在
         // 持久化侧没有成员需要解绑。
-        if !crate::delete_bridge(name.clone()).await {
+        // link 可能已经不存在（父接口被移除、重启前被人工删除）；此时仍要
+        // 删掉配置，否则残留的 iface 条目会让同名 VLAN 再也建不回来。
+        if crate::get_iface_by_name(&name).await.is_some()
+            && !crate::delete_bridge(name.clone()).await
+        {
             return Err(ServiceConfigError::InvalidConfig {
                 reason: format!("failed to delete VLAN '{name}'"),
             });
