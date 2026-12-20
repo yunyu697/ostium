@@ -47,9 +47,29 @@ fi
 
 # 静态契约体检（UFA 第十八把，判据在 ui-feature-audit 技能里，仓库只放配置）：
 # 元素 id / 类名 / 接口路径 / 临时件配对 / 吞错 / 语法。P0 与 P1 会让提交失败。
-if command -v python >/dev/null 2>&1; then
-    python tools/audit.py || { echo "✗ 静态契约体检未过（见上：where 与 → 说明）" >&2; exit 1; }
-    echo "✓ 静态契约通过"
+#
+# 解释器探测必须真跑一次 `-c 'import sys'`：Windows 上 python3 常常只是
+# Microsoft Store 的占位 *.exe，`command -v` 能命中但一执行就弹商店并失败；
+# 只看 command -v 会把「体检没跑」当成「体检通过」。
+find_python() {
+    local cand
+    for cand in python3 python; do
+        if command -v "${cand}" >/dev/null 2>&1 && "${cand}" -c 'import sys' >/dev/null 2>&1; then
+            printf '%s' "${cand}"
+            return 0
+        fi
+    done
+    if command -v py >/dev/null 2>&1 && py -3 -c 'import sys' >/dev/null 2>&1; then
+        printf '%s' 'py -3'
+        return 0
+    fi
+    return 1
+}
+
+if PYTHON="$(find_python)"; then
+    # shellcheck disable=SC2086  # 允许 "py -3" 这种带空格的命令
+    ${PYTHON} tools/audit.py || { echo "✗ 静态契约体检未过（见上：where 与 → 说明）" >&2; exit 1; }
+    echo "✓ 静态契约通过（${PYTHON}）"
 else
-    echo "! PATH 里没有 python，静态契约体检未执行" >&2
+    echo "! 未找到可执行的 python3 / python / py -3，静态契约体检本次未执行" >&2
 fi

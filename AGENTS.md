@@ -123,6 +123,7 @@
 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验收未过不得打 tag。
 7. 端口占用只认 `GET /api/v1/system/ports`（后端读 `ss -lntup`）；安装、启用、冲突提示都复用这一份，不在页面里另拼 `netstat/ss` 或写死端口归属。`comm` 最多 15 字节，`ostium-webserver` 会显示成 `ostium-webserve`，匹配要接受截断形态。
 8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端常量伪造“已安装 / 运行中 / 已备份”。卸载服务只 `apt remove` 并保留数据目录；Compose 删除与备份恢复都是不可逆操作，必须二次确认。
+9. 提交前钩子只在本机生效：新克隆或新机器必须先 `git config core.hooksPath .githooks`，否则 `tools/audit.py` 根本不会跑。钩子探测解释器按 `python3 → python → py -3` 依次**真跑**一次 `-c 'import sys'`（Windows 的 `python3` 常是商店占位 exe，`command -v` 命中但执行失败）；一个都不可用时只告警、不拦提交，那等于本轮没有体检——没看到红字不等于检查过。
 
 ### 判定口径
 
@@ -381,3 +382,4 @@
 | 2026-12-20 22:50 | Flow 出口 UI 收口 `26.8.5` | `/flow` 出口下拉不再追加 `mihomo TUN`，只列持久化 WAN link；`flow_rule.unknown_link_target` 补中英文 i18n，用户侧不再见英文原文与 UUID；三档注入假 TUN 验收：400 中文提示、弹窗不关、规则 0→0，重载后仅 `ens18`、页面无横向溢出；15 项门禁全绿，220 `26.8.5 / git=a9a7a7860`，回滚点 `bak-deploy-a9a7a7860-20261220-224213` |
 | 2026-12-21 02:15 | 应用管理页信息补齐 26.8.6 | 应用卡补摘要、能力标签、真实资源占用与接线概览；后端 \pps/runtime.rs\ 新增 \esource\（\systemctl show\ 读 MemoryCurrent/CPUUsageNSec/ActiveEnterTimestampMonotonic，缺值与无上限按未知、不补 0），\list_apps\ 必须透传该字段（首轮漏传，前端恒 null）；前端 \lib/apps/format.ts\ + 3 条单测，栅格断点 1100→720，760 起两列。220 三档 4 卡全渲染，\page_overflow_px=0\、卡片无内部溢出，资源为真实读数；四条应用 impact 均 0，接线显示「无引用」。15 项门禁全绿，产物 69,493,008 B / \sha256=d9526d95…\，220 \26.8.6 / git=1a68ad7de\，回滚点 \ak-deploy-1a68ad7de-20261221-020843\ |
 | 2026-12-21 01:40 | WSL 构建盘重建 | \ostium-build\ 的 \xt4.vhdx\ 实为**固定盘**，按 1 TB 虚拟容量预占 251 GB，把 E 盘从 15 GB 剩余打到 0.03 GB，WSL 根分区转只读，门禁全部以 \Read-only file system\ 假失败（\--compact\/\--set-sparse\ 因固定盘被 \ERROR_VIRTUAL_DISK_LIMITATION\ 拒绝）。处置：清理 \E:\ostium-ci\ 与两份 \	arget\（\~/landscape-build/target\ 153 GB、\~/ostium/target\ 87 GB）→ \wsl --export\ 8.6 GB → \--unregister\ → \--import\ 动态盘，vhdx 251 GB → 9.6 GB，E 空闲回到 251 GB；新增 \scripts/wsl_disk_guard.ps1\（阈值 40 GB / 剩余 20 GB，\-Maintain\ 走 fstrim + compact），\elease_220.sh\ 增加构建盘预检与 \CLANG\ 兜底（非登录 shell 读不到 \~/.profile\，eBPF build.rs 会退回 clang 18 直接 panic） |
+| 2026-12-21 11:40 | 提交前钩子跨平台 | `pre-commit` 的解释器探测由固定 `command -v python` 改为 `python3 → python → py -3` 依次真跑 `-c 'import sys'`：Windows 上 `python3` 常是商店占位 exe，`command -v` 命中但执行失败，旧写法会把「体检没跑」当「体检通过」。两条分支实测：找到解释器输出「✓ 静态契约通过（python）」，PATH 里无解释器输出「体检本次未执行」。§10 补规则 9：新克隆必须 `git config core.hooksPath .githooks`，告警不等于检查过 |
