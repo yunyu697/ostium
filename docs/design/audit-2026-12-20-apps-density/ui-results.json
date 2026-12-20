@@ -1,0 +1,242 @@
+{
+  "base": "https://10.0.0.220",
+  "captured_at": "2026-12-20T18:11:52.676Z",
+  "api_apps": [
+    {
+      "kind": "mihomo",
+      "running": true,
+      "resource": {
+        "cpu_nsec": 73701593000,
+        "memory_bytes": 103714816,
+        "uptime_secs": 39805
+      }
+    },
+    {
+      "kind": "sing-box",
+      "running": true,
+      "resource": {
+        "cpu_nsec": 10752496000,
+        "memory_bytes": 80957440,
+        "uptime_secs": 39806
+      }
+    },
+    {
+      "kind": "tailscale",
+      "running": true,
+      "resource": {
+        "cpu_nsec": 25563247000,
+        "memory_bytes": 66142208,
+        "uptime_secs": 39806
+      }
+    },
+    {
+      "kind": "zerotier",
+      "running": true,
+      "resource": {
+        "cpu_nsec": 63731280000,
+        "memory_bytes": 15736832,
+        "uptime_secs": 39806
+      }
+    }
+  ],
+  "sizes": [
+    {
+      "viewport": "1440",
+      "card_count": 4,
+      "cards": [
+        {
+          "name": "mihomo",
+          "summary": "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+          "chips": [
+            "代理",
+            "TUN",
+            "订阅导入",
+            "运行观测"
+          ],
+          "facts": [
+            "内存 98.9 MiB · CPU 74 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 275
+        },
+        {
+          "name": "sing-box",
+          "summary": "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+          "chips": [
+            "代理",
+            "TUN",
+            "运行观测"
+          ],
+          "facts": [
+            "内存 77.2 MiB · CPU 11 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 275
+        },
+        {
+          "name": "Tailscale",
+          "summary": "把设备连成一张私有网，不需要公网 IP，也不需要配端口映射。",
+          "chips": [
+            "组网"
+          ],
+          "facts": [
+            "内存 63.1 MiB · CPU 26 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 275
+        },
+        {
+          "name": "ZeroTier",
+          "summary": "把设备连成一张虚拟二层网络，跨公网也能像在同一根交换机上。",
+          "chips": [
+            "组网"
+          ],
+          "facts": [
+            "内存 15.0 MiB · CPU 64 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 275
+        }
+      ],
+      "page_overflow_px": 0,
+      "page_errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "760",
+      "card_count": 4,
+      "cards": [
+        {
+          "name": "mihomo",
+          "summary": "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+          "chips": [
+            "代理",
+            "TUN",
+            "订阅导入",
+            "运行观测"
+          ],
+          "facts": [
+            "内存 98.9 MiB · CPU 74 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        },
+        {
+          "name": "sing-box",
+          "summary": "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+          "chips": [
+            "代理",
+            "TUN",
+            "运行观测"
+          ],
+          "facts": [
+            "内存 77.2 MiB · CPU 11 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        },
+        {
+          "name": "Tailscale",
+          "summary": "把设备连成一张私有网，不需要公网 IP，也不需要配端口映射。",
+          "chips": [
+            "组网"
+          ],
+          "facts": [
+            "内存 63.1 MiB · CPU 26 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        },
+        {
+          "name": "ZeroTier",
+          "summary": "把设备连成一张虚拟二层网络，跨公网也能像在同一根交换机上。",
+          "chips": [
+            "组网"
+          ],
+          "facts": [
+            "内存 15.0 MiB · CPU 64 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        }
+      ],
+      "page_overflow_px": 0,
+      "page_errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "390",
+      "card_count": 4,
+      "cards": [
+        {
+          "name": "mihomo",
+          "summary": "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+          "chips": [
+            "代理",
+            "TUN",
+            "订阅导入",
+            "运行观测"
+          ],
+          "facts": [
+            "内存 98.9 MiB · CPU 74 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        },
+        {
+          "name": "sing-box",
+          "summary": "接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。",
+          "chips": [
+            "代理",
+            "TUN",
+            "运行观测"
+          ],
+          "facts": [
+            "内存 77.2 MiB · CPU 11 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        },
+        {
+          "name": "Tailscale",
+          "summary": "把设备连成一张私有网，不需要公网 IP，也不需要配端口映射。",
+          "chips": [
+            "组网"
+          ],
+          "facts": [
+            "内存 63.1 MiB · CPU 26 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        },
+        {
+          "name": "ZeroTier",
+          "summary": "把设备连成一张虚拟二层网络，跨公网也能像在同一根交换机上。",
+          "chips": [
+            "组网"
+          ],
+          "facts": [
+            "内存 15.0 MiB · CPU 64 s · 运行 11 小时 3 分",
+            "无引用"
+          ],
+          "scroll_overflow": 0,
+          "height": 295
+        }
+      ],
+      "page_overflow_px": 0,
+      "page_errors": [],
+      "bad_responses": []
+    }
+  ]
+}

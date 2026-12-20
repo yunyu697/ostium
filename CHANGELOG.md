@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.8.6 — 2026-12-21
+
+### 应用管理页补能力摘要、资源占用与接线概览
+
+- `GET /api/v1/apps` 每条应用新增 `resource`：运行中时执行 `systemctl show <unit> -p MemoryCurrent -p CPUUsageNSec -p ActiveEnterTimestampMonotonic`，用 `/proc/uptime` 减激活时刻得到运行时长；`[not set]` 与 `MemoryCurrent` 的无上限值按未知处理，缺就读不到，不补 0。`list_apps` 手拼 JSON 时必须透传该字段（首轮漏传，前端一直拿到 `null`）。
+- 应用卡新增四段信息：摘要（kind 级 i18n，缺 key 回退后端原文）、能力标签（代理 / TUN / 订阅导入 / 运行观测 / 组网）、运行事实（内存 · CPU · 运行时长，未运行显示「未运行」）、接线概览（分流 / 目的 IP / 静态 NAT 引用数，取 `GET /api/v1/apps/{kind}/impact`，失败显示 `—` 而不是 0）。
+- 新增 `lib/apps/format.ts`（1024 进制字节、ns→秒/时、秒→分/时/天）与 3 条单测；卡片栅格断点从 `1100:2` 改为 `720:2`，760 宽也保持两列。
+- 三档实机验收：1440/760/390 页面横向溢出 0、卡片内部滚动溢出 0，四张卡摘要 / 标签 / 资源 / 接线全部渲染，资源行显示真实内存与 CPU 占用。
+- 15 项门禁全绿（章 `sha=1a68ad7de, gates=15`）；官方 `release_220.sh` 产物 69,493,008 B、`sha256=d9526d95c4dc970d669236970e08559ad2fd61a0e0f4d7d5bd4e8d070ee60256`，部署 `26.8.6 / git=1a68ad7de`，回滚点 `/root/.ostium/bak-deploy-1a68ad7de-20261221-020843`。证据 `docs/design/audit-2026-12-20-apps-density/`。
+- 构建侧同时收口：`ostium-build` 的 vhdx 原是固定盘（按 1 TB 虚拟容量预占 251 GB，写满宿主 E 盘并让门禁以 `Read-only file system` 假失败），已导出重建成动态盘（9.6 GB 起）；`release_220.sh` 增加构建盘剩余空间预检与 `CLANG=/usr/bin/clang-19` 兜底，新增 `scripts/wsl_disk_guard.ps1` 体检 / 回收。
+
 ## 26.8.5 — 2026-12-20
 
 ### Flow 出口 UI 与错误提示收口
