@@ -65,6 +65,7 @@ export default {
   egress_down: "carrier down",
   egress_detached: "wiring inactive",
   egress_degraded: "wiring degraded",
+  egress_disabled: "app TUN off",
   act_enable: "Enable",
   act_disable: "Disable",
   act_reenable: "Re-enable",

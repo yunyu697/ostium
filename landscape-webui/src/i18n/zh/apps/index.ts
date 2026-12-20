@@ -65,6 +65,7 @@ export default {
   egress_down: "载波断开",
   egress_detached: "接线未激活",
   egress_degraded: "接线降级",
+  egress_disabled: "应用未开启 TUN",
   act_enable: "启用",
   act_disable: "停用",
   act_reenable: "重新启用",

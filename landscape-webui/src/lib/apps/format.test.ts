@@ -116,6 +116,12 @@ describe("接线概览入口侧", () => {
 });
 
 describe("接线概览出口侧", () => {
+  it("TUN 关闭不是缺陷，不进告警", () => {
+    expect(wiringWarns("listening", "disabled")).toBe(false);
+    expect(wiringWarns("exposed", "disabled")).toBe(true);
+    expect(wiringWarns("listening", "missing")).toBe(true);
+  });
+
   it("没有接线行就不是出口应用", () => {
     expect(egressState({ supported: false })).toBe("none");
     expect(egressState(null)).toBe("none");
@@ -127,6 +133,23 @@ describe("接线概览出口侧", () => {
   it("网卡不在、载波断、状态非 active 各自可辨", () => {
     expect(
       egressState({ supported: true, iface_present: false, state: "active" }),
+    ).toBe("missing");
+    // 应用自己关着 TUN：网卡不存在是设计，不报「网卡不在」。
+    expect(
+      egressState({
+        supported: true,
+        iface_present: false,
+        state: "disabled",
+        tun_enabled: false,
+      }),
+    ).toBe("disabled");
+    expect(
+      egressState({
+        supported: true,
+        iface_present: false,
+        state: "active",
+        tun_enabled: true,
+      }),
     ).toBe("missing");
     expect(
       egressState({

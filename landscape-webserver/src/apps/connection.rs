@@ -81,7 +81,17 @@ fn read_sys(iface: &str, leaf: &str) -> Option<String> {
         .map(|s| s.trim().to_string())
 }
 
-fn egress_json(row: Option<&Value>) -> Value {
+/// 读应用 profile 里的 TUN 开关；读不到或该应用没有这个字段时返回 `None`。
+///
+/// 有这个字段才能区分「网卡没被创建」的两种原因：应用自己没开 TUN（设计如此），
+/// 还是开了 TUN 但内核没建起来（真缺陷）。前者不该按故障报警。
+fn tun_flag(id: AppId) -> Option<bool> {
+    let text = std::fs::read_to_string(super::app_dir(id.key()).join("profile.json")).ok()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    v.get("tun_enabled").and_then(Value::as_bool)
+}
+
+fn egress_json(row: Option<&Value>, tun: Option<bool>) -> Value {
     let Some(row) = row else {
         return json!({ "supported": false });
     };
@@ -94,11 +104,18 @@ fn egress_json(row: Option<&Value>) -> Value {
             "0" => Some(false),
             _ => None,
         });
+    // 网卡不在且应用明确关着 TUN：是「没打算建」，不是「建失败」。
+    let state = if !present && tun == Some(false) {
+        Value::String("disabled".into())
+    } else {
+        row["state"].clone()
+    };
     json!({
         "supported": true,
         "iface": iface,
         "link_id": row["link_id"].clone(),
-        "state": row["state"].clone(),
+        "state": state,
+        "tun_enabled": tun,
         "iface_present": present,
         "operstate": operstate,
         "carrier": carrier,
@@ -116,7 +133,7 @@ async fn egress_of(id: AppId) -> Value {
         .ok()
         .flatten()
         .and_then(|m| serde_json::to_value(m).ok());
-    egress_json(row.as_ref())
+    egress_json(row.as_ref(), tun_flag(id))
 }
 
 /// 只读快照：入口监听 + 出口接线。读不到就说读不到，不补空值。
@@ -191,7 +208,7 @@ mod tests {
 
     #[test]
     fn egress_without_wiring_row_is_not_supported() {
-        let v = egress_json(None);
+        let v = egress_json(None, None);
         assert_eq!(v["supported"], false);
         assert!(v.get("iface").is_none());
     }
@@ -203,15 +220,36 @@ mod tests {
             "link_id": "00000000-0000-0000-0000-000000000000",
             "state": "active",
         });
-        let v = egress_json(Some(&row));
+        let v = egress_json(Some(&row), None);
         assert_eq!(v["supported"], true);
         assert_eq!(v["iface_present"], false);
         assert!(v["operstate"].is_null());
         assert!(v["carrier"].is_null());
+        assert_eq!(v["state"], "active");
+        assert!(v["tun_enabled"].is_null());
 
         let lo = json!({ "iface_name": "lo", "link_id": "x", "state": "active" });
-        let v = egress_json(Some(&lo));
+        let v = egress_json(Some(&lo), None);
         assert_eq!(v["iface_present"], true);
         assert_eq!(v["operstate"], "unknown");
+    }
+
+    /// 网卡不在 + 应用自己关着 TUN：是「没打算建」，不能再报成网卡丢了。
+    #[test]
+    fn missing_iface_with_tun_disabled_is_disabled_not_broken() {
+        let row = json!({ "iface_name": "singbox-tun", "link_id": "x", "state": "active" });
+        let v = egress_json(Some(&row), Some(false));
+        assert_eq!(v["iface_present"], false);
+        assert_eq!(v["state"], "disabled");
+        assert_eq!(v["tun_enabled"], false);
+
+        // TUN 开着但网卡不存在：保持原状态，交给前端判「网卡不在」。
+        let v = egress_json(Some(&row), Some(true));
+        assert_eq!(v["state"], "active");
+        assert_eq!(v["tun_enabled"], true);
+
+        // 读不到 profile（老版本/无该字段）时不做推断。
+        let v = egress_json(Some(&row), None);
+        assert_eq!(v["state"], "active");
     }
 }

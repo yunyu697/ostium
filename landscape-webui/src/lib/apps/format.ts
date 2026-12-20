@@ -106,7 +106,14 @@ export function entryPorts(
 
 /** 出口侧结论：接线行在不在、网卡在不在、载波通不通。 */
 export type EgressState =
-  "none" | "unknown" | "ok" | "missing" | "down" | "detached" | "degraded";
+  | "none"
+  | "unknown"
+  | "ok"
+  | "missing"
+  | "down"
+  | "detached"
+  | "degraded"
+  | "disabled";
 
 export function egressState(
   e:
@@ -116,6 +123,7 @@ export function egressState(
         state?: string | null;
         iface_present?: boolean | null;
         carrier?: boolean | null;
+        tun_enabled?: boolean | null;
       }
     | null
     | undefined,
@@ -123,6 +131,8 @@ export function egressState(
   if (!e || e.supported !== true) {
     return e?.error ? "unknown" : "none";
   }
+  // 应用自己关着 TUN，网卡本来就不该存在：不报「网卡不在」。
+  if (e.tun_enabled === false) return "disabled";
   if (e.iface_present === false) return "missing";
   if (e.carrier === false) return "down";
   if (e.state && e.state !== "active") {

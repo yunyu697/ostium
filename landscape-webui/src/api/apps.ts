@@ -409,6 +409,8 @@ export interface AppConnection {
     iface?: string;
     link_id?: string | null;
     state?: string | null;
+    /** 应用 profile 里的 TUN 开关；`false` 表示该 TUN 本来就不会被创建。 */
+    tun_enabled?: boolean | null;
     iface_present?: boolean | null;
     operstate?: string | null;
     carrier?: boolean | null;

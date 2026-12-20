@@ -193,6 +193,7 @@ const EGRESS_LABEL: Record<EgressState, string> = {
   down: "apps.egress_down",
   detached: "apps.egress_detached",
   degraded: "apps.egress_degraded",
+  disabled: "apps.egress_disabled",
 };
 
 function egressText(app: AppSummary): string {
