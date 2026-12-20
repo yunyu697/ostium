@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatCpu, formatUptime } from "./format";
+import {
+  egressState,
+  entryItems,
+  entryState,
+  formatBytes,
+  formatCpu,
+  formatUptime,
+  wiringWarns,
+} from "./format";
 
 describe("应用资源格式", () => {
   it("内存按 1024 进制缩写", () => {
@@ -22,5 +30,97 @@ describe("应用资源格式", () => {
     expect(formatUptime(125)).toBe("2 分钟");
     expect(formatUptime(3 * 3600 + 12 * 60)).toBe("3 小时 12 分");
     expect(formatUptime(2 * 86400)).toBe("2 天");
+  });
+});
+
+describe("接线概览入口侧", () => {
+  const loopback = {
+    port: 9090,
+    proto: "tcp",
+    addr: "127.0.0.1:9090",
+    scope: "loopback" as const,
+  };
+
+  it("读不到 ss 就说读不到，不写没监听", () => {
+    expect(entryState([], "unavailable", true)).toBe("unknown");
+    expect(entryState(null, null, true)).toBe("unknown");
+  });
+
+  it("未运行且无监听不算异常", () => {
+    expect(entryState([], "ss", false)).toBe("idle");
+    expect(entryState([], "ss", true)).toBe("silent");
+  });
+
+  it("只要有一条绑在全部网卡就算对外暴露", () => {
+    expect(entryState([loopback], "ss", true)).toBe("listening");
+    expect(
+      entryState(
+        [loopback, { port: 7890, proto: "tcp", addr: "*:7890", scope: "all" }],
+        "ss",
+        true,
+      ),
+    ).toBe("exposed");
+  });
+
+  it("同地址同协议只留一条", () => {
+    const dup = [loopback, { ...loopback }];
+    expect(entryItems(dup)).toHaveLength(1);
+    expect(entryItems(null)).toEqual([]);
+  });
+});
+
+describe("接线概览出口侧", () => {
+  it("没有接线行就不是出口应用", () => {
+    expect(egressState({ supported: false })).toBe("none");
+    expect(egressState(null)).toBe("none");
+    expect(
+      egressState({ supported: false, error: "wiring_store_unavailable" }),
+    ).toBe("unknown");
+  });
+
+  it("网卡不在、载波断、状态非 active 各自可辨", () => {
+    expect(
+      egressState({ supported: true, iface_present: false, state: "active" }),
+    ).toBe("missing");
+    expect(
+      egressState({
+        supported: true,
+        iface_present: true,
+        carrier: false,
+        state: "active",
+      }),
+    ).toBe("down");
+    expect(
+      egressState({
+        supported: true,
+        iface_present: true,
+        carrier: true,
+        state: "detached",
+      }),
+    ).toBe("detached");
+    expect(
+      egressState({
+        supported: true,
+        iface_present: true,
+        carrier: true,
+        state: "degraded",
+      }),
+    ).toBe("degraded");
+    expect(
+      egressState({
+        supported: true,
+        iface_present: true,
+        carrier: true,
+        state: "active",
+      }),
+    ).toBe("ok");
+  });
+
+  it("只有真缺陷才标黄：对外暴露、网卡缺、载波断", () => {
+    expect(wiringWarns("exposed", "ok")).toBe(true);
+    expect(wiringWarns("listening", "missing")).toBe(true);
+    expect(wiringWarns("listening", "down")).toBe(true);
+    expect(wiringWarns("listening", "detached")).toBe(false);
+    expect(wiringWarns("unknown", "none")).toBe(false);
   });
 });

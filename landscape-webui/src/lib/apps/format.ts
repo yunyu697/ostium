@@ -32,3 +32,83 @@ export function formatUptime(secs?: number | null): string {
   const d = Math.floor(h / 24);
   return h % 24 ? `${d} 天 ${h % 24} 小时` : `${d} 天`;
 }
+
+/** 一条真实监听。`scope` 决定它算「仅本机」还是「对全网」。 */
+export interface EntryBind {
+  port: number;
+  proto: string;
+  addr: string;
+  scope: "loopback" | "all" | "ip";
+}
+
+/**
+ * 入口侧结论：只按后端给的监听事实判定，不按配置里的「应该有」补。
+ *
+ * `unknown` 专指 `ss` 读不到——这时说「没监听」就是假话，界面必须写「读不到」。
+ */
+export type EntryState =
+  "listening" | "exposed" | "silent" | "unknown" | "idle";
+
+export function entryState(
+  items: EntryBind[] | null | undefined,
+  probe: string | null | undefined,
+  running: boolean,
+): EntryState {
+  if (probe !== "ss") return "unknown";
+  if (items && items.length > 0) {
+    return items.some((i) => i.scope === "all") ? "exposed" : "listening";
+  }
+  // 没在跑就没监听是正常的，不报异常。
+  return running ? "silent" : "idle";
+}
+
+/** 入口摘要：`127.0.0.1:9090/tcp`、`*:7890/tcp`，按端口去重保序。 */
+export function entryItems(items: EntryBind[] | null | undefined): EntryBind[] {
+  if (!items?.length) return [];
+  const seen = new Set<string>();
+  const out: EntryBind[] = [];
+  for (const i of items) {
+    const key = `${i.addr}/${i.proto}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(i);
+  }
+  return out;
+}
+
+/** 出口侧结论：接线行在不在、网卡在不在、载波通不通。 */
+export type EgressState =
+  "none" | "unknown" | "ok" | "missing" | "down" | "detached" | "degraded";
+
+export function egressState(
+  e:
+    | {
+        supported?: boolean;
+        error?: string | null;
+        state?: string | null;
+        iface_present?: boolean | null;
+        carrier?: boolean | null;
+      }
+    | null
+    | undefined,
+): EgressState {
+  if (!e || e.supported !== true) {
+    return e?.error ? "unknown" : "none";
+  }
+  if (e.iface_present === false) return "missing";
+  if (e.carrier === false) return "down";
+  if (e.state && e.state !== "active") {
+    return e.state === "degraded" ? "degraded" : "detached";
+  }
+  return "ok";
+}
+
+/** 只有真正的接线缺陷才标黄：网卡不在、载波断、对外暴露。 */
+export function wiringWarns(entry: EntryState, egress: EgressState): boolean {
+  return (
+    entry === "exposed" ||
+    egress === "missing" ||
+    egress === "down" ||
+    egress === "degraded"
+  );
+}

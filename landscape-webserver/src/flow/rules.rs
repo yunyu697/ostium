@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use axum::extract::{Path, State};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
@@ -27,6 +27,7 @@ pub fn get_flow_rule_config_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(get_flow_rule, del_flow_rule))
         .routes(routes!(get_flow_rule_by_flow_id))
         .routes(routes!(get_flow_rule_hits))
+        .routes(routes!(audit_flow_rules))
 }
 
 /// `FlowTarget::Interface` is a reference into `wan_links`. A link id that is
@@ -46,6 +47,91 @@ fn ensure_targets_are_configured_wan_links(
         }
     }
     Ok(())
+}
+
+/// A target that cannot land today: either the `wan_links` row it points at is
+/// gone, or the row exists but its egress device is not on this host (a TUN
+/// that nothing created). Read-only — the audit never rewrites a flow; a
+/// dangling flow that silently swallows traffic is a thing to show, not to fix
+/// behind the operator's back.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FlowTargetIssue {
+    pub flow_id: FlowId,
+    pub name: String,
+    /// `interface` — `netns` targets are counted, not judged (no registry yet).
+    pub kind: String,
+    pub label: String,
+    pub link_id: Option<Uuid>,
+    /// `unknown_link` | `iface_absent`
+    pub reason: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FlowAuditResp {
+    pub flows: usize,
+    /// Targets this audit cannot judge yet. `Netns` has no registry to check
+    /// against, so saying "ok" would be a claim we cannot back.
+    pub unchecked_targets: usize,
+    pub dangling: Vec<FlowTargetIssue>,
+}
+
+/// Split out of the handler so the judgement can be tested without a host.
+/// `links` maps link id → egress device name; `iface_present` answers whether
+/// that device exists right now.
+fn audit_flow_targets(
+    flow: &landscape_common::flow::config::FlowConfig,
+    links: &HashMap<Uuid, String>,
+    iface_present: &dyn Fn(&str) -> bool,
+    out: &mut Vec<FlowTargetIssue>,
+) -> usize {
+    let mut unchecked = 0;
+    for target in &flow.flow_targets {
+        match &target.target {
+            FlowTarget::Interface { link_id, name } => {
+                let reason = match links.get(link_id) {
+                    None => Some(("unknown_link", name.clone())),
+                    Some(iface) if !iface_present(iface) => Some(("iface_absent", iface.clone())),
+                    Some(_) => None,
+                };
+                if let Some((reason, label)) = reason {
+                    out.push(FlowTargetIssue {
+                        flow_id: flow.flow_id,
+                        name: flow.name.clone(),
+                        kind: "interface".to_string(),
+                        label,
+                        link_id: Some(*link_id),
+                        reason: reason.to_string(),
+                    });
+                }
+            }
+            FlowTarget::Netns { .. } => unchecked += 1,
+        }
+    }
+    unchecked
+}
+
+#[utoipa::path(
+    get,
+    path = "/rules/audit",
+    tag = "Flow Rules",
+    operation_id = "audit_flow_rules",
+    responses((status = 200, description = "Success", body = CommonApiResp<FlowAuditResp>))
+)]
+async fn audit_flow_rules(State(state): State<LandscapeApp>) -> LandscapeApiResult<FlowAuditResp> {
+    let flows = state.managed.flow_rule_service.list().await?;
+    let links = state.managed.wan_link_service.list().await.map_err(FlowRuleError::from)?;
+    let by_id: HashMap<Uuid, String> =
+        links.iter().map(|link| (link.id, link.section_iface_name().to_string())).collect();
+    let iface_present = |iface: &str| -> bool {
+        !iface.is_empty() && std::path::Path::new("/sys/class/net").join(iface).exists()
+    };
+
+    let mut dangling = Vec::new();
+    let mut unchecked_targets = 0;
+    for flow in &flows {
+        unchecked_targets += audit_flow_targets(flow, &by_id, &iface_present, &mut dangling);
+    }
+    LandscapeApiResp::success(FlowAuditResp { flows: flows.len(), unchecked_targets, dangling })
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -300,5 +386,55 @@ mod tests {
         let flow = flow_with(FlowTarget::Netns { container_name: "svc".to_string() });
         let known = HashSet::new();
         assert!(ensure_targets_are_configured_wan_links(&flow, &known).is_ok());
+    }
+
+    fn audit_one(
+        flow: &FlowConfig,
+        links: &HashMap<Uuid, String>,
+        present: bool,
+    ) -> (Vec<FlowTargetIssue>, usize) {
+        let mut out = Vec::new();
+        let unchecked = audit_flow_targets(flow, links, &|_: &str| present, &mut out);
+        (out, unchecked)
+    }
+
+    #[test]
+    fn audit_flags_link_that_no_longer_exists() {
+        let link_id = Uuid::new_v4();
+        let flow = flow_with(FlowTarget::Interface { link_id, name: "mihomo-tun".to_string() });
+        let (issues, unchecked) = audit_one(&flow, &HashMap::new(), true);
+        assert_eq!(unchecked, 0);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].reason, "unknown_link");
+        assert_eq!(issues[0].label, "mihomo-tun");
+        assert_eq!(issues[0].link_id, Some(link_id));
+    }
+
+    #[test]
+    fn audit_flags_configured_link_whose_device_is_absent() {
+        let link_id = Uuid::new_v4();
+        let flow = flow_with(FlowTarget::Interface { link_id, name: "mihomo-tun".to_string() });
+        let links = HashMap::from([(link_id, "mihomo-tun".to_string())]);
+        let (issues, _) = audit_one(&flow, &links, false);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].reason, "iface_absent");
+    }
+
+    #[test]
+    fn audit_stays_quiet_when_the_device_is_there() {
+        let link_id = Uuid::new_v4();
+        let flow = flow_with(FlowTarget::Interface { link_id, name: "ppp0".to_string() });
+        let links = HashMap::from([(link_id, "ppp0".to_string())]);
+        let (issues, unchecked) = audit_one(&flow, &links, true);
+        assert!(issues.is_empty());
+        assert_eq!(unchecked, 0);
+    }
+
+    #[test]
+    fn audit_counts_netns_targets_as_unchecked() {
+        let flow = flow_with(FlowTarget::Netns { container_name: "svc".to_string() });
+        let (issues, unchecked) = audit_one(&flow, &HashMap::new(), true);
+        assert!(issues.is_empty());
+        assert_eq!(unchecked, 1);
     }
 }

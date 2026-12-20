@@ -36,6 +36,13 @@ export default {
     detail_title: "Flow 详情",
     app_note:
       "带「应用托管」标记的 Flow 由应用接线创建，本页只读；修改或删除请前往对应应用页完成。",
+    audit_tag: "出口审计",
+    audit_lede: "{count} 个出口指不到地方",
+    audit_unknown_link: "链路已不存在",
+    audit_iface_absent: "网卡不在主机上",
+    audit_item: "#{flow} {name} · {label} · {reason}",
+    audit_unchecked: "另有 {count} 个 Netns 出口暂无法核对",
+    audit_tip: "只提示，不改配置",
   },
   detail: {
     back: "返回 Flow 列表",

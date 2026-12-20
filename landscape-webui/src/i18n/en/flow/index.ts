@@ -36,6 +36,13 @@ export default {
     detail_title: "Flow detail",
     app_note:
       "Flows marked App-managed are created by app wiring and are read-only here. Edit or delete them on the corresponding app page.",
+    audit_tag: "Egress audit",
+    audit_lede: "{count} egress target(s) point nowhere",
+    audit_unknown_link: "link no longer exists",
+    audit_iface_absent: "interface not on this host",
+    audit_item: "#{flow} {name} · {label} · {reason}",
+    audit_unchecked: "{count} Netns target(s) cannot be checked yet",
+    audit_tip: "Report only, nothing changed",
   },
   detail: {
     back: "Back to Flow list",

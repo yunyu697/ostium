@@ -7,6 +7,7 @@
 //!
 //! 所有接口都不碰系统网络，只做「保存选择 → 编译 → 回传结果与覆写清单」。
 
+pub mod connection;
 pub mod impact;
 pub mod insight;
 pub mod kernel;
@@ -64,6 +65,7 @@ pub fn get_apps_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(app_stop))
         .routes(routes!(app_disable))
         .routes(routes!(app_impact))
+        .routes(routes!(app_connection))
         .routes(routes!(app_logs))
         .routes(routes!(app_probes))
         .routes(routes!(app_enable))
@@ -1089,6 +1091,19 @@ async fn app_disable(State(state): State<LandscapeApp>, Path(kind): Path<String>
 async fn app_impact(State(state): State<LandscapeApp>, Path(kind): Path<String>) -> ApiResult {
     let id = resolve(&kind)?;
     Ok(Json(impact::preview(&state, id).await))
+}
+
+/// 接线概览的两侧事实：入口（真实监听）与出口（接线网卡）。只读。
+#[utoipa::path(
+    get,
+    path = "/{kind}/connection",
+    tag = "Apps",
+    operation_id = "get_app_connection",
+    params(("kind" = String, Path, description = "应用标识")),
+    responses((status = 200, description = "Success"))
+)]
+async fn app_connection(Path(kind): Path<String>) -> ApiResult {
+    connection::handler(kind).await
 }
 
 /// 最近日志，默认 100 行。

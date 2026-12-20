@@ -388,6 +388,40 @@ export async function get_app_impact(kind: AppKind): Promise<AppImpact> {
   return appsAxios.get(`/${kind}/impact`);
 }
 
+/** 入口侧一条真实监听；`scope` 由后端按绑定地址判定，前端不再二次猜。 */
+export interface AppEntryBind {
+  port: number;
+  proto: string;
+  addr: string;
+  scope: "loopback" | "all" | "ip";
+}
+
+export interface AppConnection {
+  kind: AppKind;
+  entry: {
+    items: AppEntryBind[];
+    /** `ss` 读不到时是 `unavailable`，此时不能说「没监听」。 */
+    probe: "ss" | "unavailable";
+    error?: string;
+  };
+  egress: {
+    supported: boolean;
+    iface?: string;
+    link_id?: string | null;
+    state?: string | null;
+    iface_present?: boolean | null;
+    operstate?: string | null;
+    carrier?: boolean | null;
+    error?: string;
+  };
+}
+
+export async function get_app_connection(
+  kind: AppKind,
+): Promise<AppConnection> {
+  return appsAxios.get(`/${kind}/connection`);
+}
+
 export async function get_logs(kind: AppKind, lines = 100): Promise<string> {
   const data: any = await appsAxios.get(`/${kind}/logs`, { params: { lines } });
   return data.lines;

@@ -5,15 +5,26 @@ import { useMessage } from "naive-ui";
 import { useRouter } from "vue-router";
 import {
   disable_app,
+  get_app_connection,
   get_app_impact,
   reenable_app,
   uninstall_app,
+  type AppConnection,
   type AppImpact,
   type AppSummary,
   type AppKind,
 } from "@/api/apps";
 import { capabilitiesOf } from "@/apps/capabilities";
-import { formatBytes, formatCpu, formatUptime } from "@/lib/apps/format";
+import {
+  egressState,
+  entryItems,
+  entryState,
+  formatBytes,
+  formatCpu,
+  formatUptime,
+  wiringWarns,
+  type EgressState,
+} from "@/lib/apps/format";
 import { orderApps } from "@/lib/apps/order";
 import { useAppsCatalog } from "@/stores/apps_catalog";
 import AppDrawer from "@/components/apps/AppDrawer.vue";
@@ -135,8 +146,13 @@ function resourceText(app: AppSummary): string {
   });
 }
 
-/** 接线概览：停用会一起置灰的引用，正好就是这张卡要交代的接线。 */
-function wiringText(app: AppSummary): string {
+/**
+ * 接线概览拆两侧：入口是「谁在听」，出口是「从哪出」。
+ *
+ * 引用条数只回答「谁指着我」，回答不了「我有没有真的在听、出得去」，
+ * 所以它单独一栏，不再顶替接线。
+ */
+function referenceText(app: AppSummary): string {
   const i = impacts.value[app.kind];
   if (!i) return impactLoading.value ? t("apps.wiring_loading") : "—";
   if (i.total === 0) return t("apps.wiring_none");
@@ -147,7 +163,54 @@ function wiringText(app: AppSummary): string {
   });
 }
 
+function connOf(app: AppSummary): AppConnection | undefined {
+  return connections.value[app.kind] ?? undefined;
+}
+
+/** 入口：真实监听地址 + 绑定面；读不到 `ss` 就说读不到。 */
+function entryText(app: AppSummary): string {
+  const conn = connOf(app);
+  if (!conn) return impactLoading.value ? t("apps.wiring_loading") : "—";
+  const state = entryState(conn.entry.items, conn.entry.probe, app.running);
+  if (state === "unknown") return t("apps.entry_unknown");
+  if (state === "idle") return t("apps.entry_idle");
+  if (state === "silent") return t("apps.entry_silent");
+  const parts = entryItems(conn.entry.items).map((i) => i.addr);
+  const tail =
+    state === "exposed" ? t("apps.scope_all") : t("apps.scope_loopback");
+  return `${parts.join("、")} · ${tail}`;
+}
+
+/** 出口：接线行指向的网卡与它的真实状态；非出口应用明确写「不参与出口」。 */
+const EGRESS_LABEL: Record<EgressState, string> = {
+  none: "apps.egress_none",
+  unknown: "apps.egress_unknown",
+  ok: "apps.egress_ok",
+  missing: "apps.egress_missing",
+  down: "apps.egress_down",
+  detached: "apps.egress_detached",
+  degraded: "apps.egress_degraded",
+};
+
+function egressText(app: AppSummary): string {
+  const conn = connOf(app);
+  if (!conn) return impactLoading.value ? t("apps.wiring_loading") : "—";
+  const state = egressState(conn.egress);
+  if (state === "none") return t("apps.egress_none");
+  if (state === "unknown") return t("apps.egress_unknown");
+  const iface = conn.egress.iface || "—";
+  return `${iface} · ${t(EGRESS_LABEL[state])}`;
+}
+
+function wiringTone(app: AppSummary): "warn" | "normal" {
+  const conn = connOf(app);
+  if (!conn) return "normal";
+  const entry = entryState(conn.entry.items, conn.entry.probe, app.running);
+  return wiringWarns(entry, egressState(conn.egress)) ? "warn" : "normal";
+}
+
 const impacts = ref<Record<string, AppImpact | null>>({});
+const connections = ref<Record<string, AppConnection | null>>({});
 const impactLoading = ref(false);
 
 async function loadImpacts() {
@@ -158,7 +221,7 @@ async function loadImpacts() {
         try {
           return [app.kind, await get_app_impact(app.kind as AppKind)] as const;
         } catch {
-          // 影响面读不到不影响卡片本身；接线栏显示「—」，不猜 0
+          // 影响面读不到不影响卡片本身；引用栏显示「—」，不猜 0
           return [app.kind, null] as const;
         }
       }),
@@ -167,6 +230,23 @@ async function loadImpacts() {
   } finally {
     impactLoading.value = false;
   }
+}
+
+async function loadConnections() {
+  const pairs = await Promise.all(
+    ordered.value.map(async (app) => {
+      try {
+        return [
+          app.kind,
+          await get_app_connection(app.kind as AppKind),
+        ] as const;
+      } catch {
+        // 读不到的卡片写「读不到」，不假装「没监听、没出口」
+        return [app.kind, null] as const;
+      }
+    }),
+  );
+  connections.value = Object.fromEntries(pairs);
 }
 
 async function reload() {
@@ -180,6 +260,7 @@ async function reload() {
     loading.value = false;
   }
   await loadImpacts();
+  await loadConnections();
 }
 
 function configure(kind: string) {
@@ -331,9 +412,23 @@ onMounted(reload);
               <span class="app-fact-key">{{ t("apps.resource") }}</span>
               <span class="app-fact-val">{{ resourceText(app) }}</span>
             </div>
+            <div
+              class="app-fact"
+              :class="{ 'app-fact--warn': wiringTone(app) === 'warn' }"
+            >
+              <span class="app-fact-key">{{ t("apps.entry") }}</span>
+              <span class="app-fact-val">{{ entryText(app) }}</span>
+            </div>
+            <div
+              class="app-fact"
+              :class="{ 'app-fact--warn': wiringTone(app) === 'warn' }"
+            >
+              <span class="app-fact-key">{{ t("apps.egress") }}</span>
+              <span class="app-fact-val">{{ egressText(app) }}</span>
+            </div>
             <div class="app-fact">
-              <span class="app-fact-key">{{ t("apps.wiring") }}</span>
-              <span class="app-fact-val">{{ wiringText(app) }}</span>
+              <span class="app-fact-key">{{ t("apps.references") }}</span>
+              <span class="app-fact-val">{{ referenceText(app) }}</span>
             </div>
           </div>
 
@@ -674,6 +769,11 @@ onMounted(reload);
   color: var(--m3-on-surface);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+/* 只有真缺陷才染告警色：对全网监听、出口网卡不在、载波断 */
+.app-fact--warn .app-fact-key,
+.app-fact--warn .app-fact-val {
+  color: var(--hig-warning);
 }
 .app-tags {
   display: flex;

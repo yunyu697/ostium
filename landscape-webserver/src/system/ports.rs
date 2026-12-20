@@ -75,6 +75,15 @@ async fn read_ss() -> Result<String, LandscapeApiError> {
     }
 }
 
+/// 全量监听快照：给应用「接线概览」按进程筛用。
+///
+/// 与 `/system/ports` 共用同一个 `ss -H -lntup` 读数口径，不另起一套解析，
+/// 免得端口表说「在听」、接线概览说「没听」。
+pub(crate) async fn listen_binds() -> Result<Vec<(u16, PortBind)>, LandscapeApiError> {
+    let raw = read_ss().await?;
+    Ok(raw.lines().filter_map(parse_ss_line).collect())
+}
+
 fn parse_ports(raw: Option<&str>) -> Vec<u16> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -93,7 +102,7 @@ fn parse_ports(raw: Option<&str>) -> Vec<u16> {
 }
 
 /// 把 `ss` 的一行拆成端口 + 协议 + 地址 + 进程；解析不了的行走 `None`。
-fn parse_ss_line(line: &str) -> Option<(u16, PortBind)> {
+pub(crate) fn parse_ss_line(line: &str) -> Option<(u16, PortBind)> {
     let cols: Vec<&str> = line.split_whitespace().collect();
     if cols.len() < 6 {
         return None;

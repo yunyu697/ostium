@@ -28,6 +28,7 @@ import type { WanLink } from "@/lib/wan/wan_link";
 import { get_app_wirings, type AppWiring } from "@/api/wiring";
 import { list_apps } from "@/api/apps";
 import { flow_app_owners } from "@/lib/flow/owner";
+import { get_flow_audit, type FlowAudit } from "@/api/flow/audit";
 import { useFrontEndStore } from "@/stores/front_end_config";
 
 const { t } = useI18n({ useScope: "global" });
@@ -41,6 +42,24 @@ const wanLinks = ref<WanLink[]>([]);
 const appWirings = ref<AppWiring[]>([]);
 const appNames = ref<Record<string, string>>({});
 const loading = ref(false);
+/** 出口审计：只读，读不到就当没有结论，不渲染黄条。 */
+const audit = ref<FlowAudit | null>(null);
+const dangling = computed(() => audit.value?.dangling ?? []);
+const uncheckedTargets = computed(() => audit.value?.unchecked_targets ?? 0);
+
+const REASON_KEY: Record<string, string> = {
+  unknown_link: "flow.page.audit_unknown_link",
+  iface_absent: "flow.page.audit_iface_absent",
+};
+
+function auditItem(issue: FlowAudit["dangling"][number]) {
+  return t("flow.page.audit_item", {
+    flow: issue.flow_id,
+    name: frontEndStore.MASK_INFO(issue.name || t("common.unnamed")),
+    label: frontEndStore.MASK_INFO(issue.label),
+    reason: t(REASON_KEY[issue.reason] ?? "flow.page.audit_iface_absent"),
+  });
+}
 
 const showEdit = ref(false);
 const editId = ref<string | undefined>(undefined);
@@ -103,15 +122,17 @@ function targetText(target: FlowConfig["flow_targets"][number]) {
 async function refresh() {
   loading.value = true;
   try {
-    const [nextFlows, links, wirings, apps] = await Promise.all([
+    const [nextFlows, links, wirings, apps, nextAudit] = await Promise.all([
       getFlowRules(),
       get_all_wan_links().catch(() => [] as WanLink[]),
       get_app_wirings().catch(() => [] as AppWiring[]),
       list_apps().catch(() => []),
+      get_flow_audit().catch(() => null),
     ]);
     flows.value = nextFlows ?? [];
     wanLinks.value = links;
     appWirings.value = wirings;
+    audit.value = nextAudit;
     appNames.value = Object.fromEntries(
       (apps ?? []).map((app) => [app.kind, app.name]),
     );
@@ -395,6 +416,26 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
       </div>
     </div>
 
+    <div v-if="dangling.length" class="flow-audit" role="status">
+      <span class="flow-audit__tag">{{ t("flow.page.audit_tag") }}</span>
+      <span class="flow-audit__body">
+        <span class="flow-audit__lede">
+          {{ t("flow.page.audit_lede", { count: dangling.length }) }}
+        </span>
+        <span
+          v-for="(issue, i) in dangling"
+          :key="`${issue.flow_id}-${i}`"
+          class="flow-audit__item"
+        >
+          {{ auditItem(issue) }}
+        </span>
+        <span v-if="uncheckedTargets > 0" class="flow-audit__more">
+          {{ t("flow.page.audit_unchecked", { count: uncheckedTargets }) }}
+        </span>
+        <span class="flow-audit__tip">{{ t("flow.page.audit_tip") }}</span>
+      </span>
+    </div>
+
     <div class="flow-body">
       <aside class="flow-aside">
         <DefaultFlowConfigCard />
@@ -451,6 +492,41 @@ const columns = computed<DataTableColumns<FlowConfig>>(() => [
 }
 .flow-head__text {
   min-width: 0;
+}
+/* 出口审计条：只讲事实与出口，不承接任何写操作 */
+.flow-audit {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--hig-warning) 32%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hig-warning) 10%, var(--m3-card-bg));
+  font-size: 12px;
+  line-height: 18px;
+}
+.flow-audit__tag {
+  flex: none;
+  font-weight: 600;
+  color: var(--hig-warning);
+}
+.flow-audit__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  color: var(--hig-text2);
+}
+.flow-audit__lede {
+  font-weight: 600;
+  color: var(--hig-text1);
+}
+.flow-audit__item {
+  overflow-wrap: anywhere;
+}
+.flow-audit__more,
+.flow-audit__tip {
+  color: var(--hig-text3);
 }
 .flow-body {
   display: grid;
