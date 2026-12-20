@@ -1833,4 +1833,81 @@ mod tests {
 
         pool.close().await;
     }
+
+    fn metric_from(
+        create_time: u64,
+        report_time: u64,
+        src: Ipv4Addr,
+        ingress_bytes: u64,
+        egress_bytes: u64,
+    ) -> ConnectMetric {
+        ConnectMetric::from_domain(
+            create_time,
+            7,
+            report_time,
+            IpAddr::V4(src),
+            IpAddr::V4(Ipv4Addr::new(10, 0, 1, 1)),
+            10_000,
+            20_000,
+            11,
+            12,
+            9,
+            ingress_bytes,
+            ingress_bytes / 10,
+            egress_bytes,
+            egress_bytes / 10,
+            ConnectStatusType::Active,
+        )
+    }
+
+    #[tokio::test]
+    async fn ip_history_splits_24h_and_7d_windows_for_same_device() {
+        // C1 的 `traffic_24h = null` 只在“该地址最近 24h 没有历史行”时成立；
+        // 这条测试把同一设备的新旧两行放进同一个库，确保 24h 只算新行、
+        // 7d 覆盖两行，避免把窗口差异误判成聚合或过滤失效。
+        let (_dir, pool) = test_pool().await;
+        let now = now_ms();
+        let day = 24 * 60 * 60 * 1000u64;
+        let device = Ipv4Addr::new(192, 168, 5, 35);
+        let other = Ipv4Addr::new(192, 168, 5, 36);
+
+        let fresh = metric_from(now - 60 * 60 * 1000, now - 60 * 60 * 1000, device, 1_000, 2_000);
+        let stale = metric_from(now - 3 * day, now - 3 * day, device, 3_000, 4_000);
+        let other_fresh =
+            metric_from(now - 2 * 60 * 60 * 1000, now - 2 * 60 * 60 * 1000, other, 5_000, 6_000);
+        apply_connect_batch(&pool, &batch_with(vec![fresh, stale, other_fresh], vec![]))
+            .await
+            .unwrap();
+
+        let query = |start: u64, ips: Vec<String>, limit: usize| ConnectHistoryQueryParams {
+            start_time: Some(start),
+            end_time: Some(now),
+            limit: Some(limit),
+            src_ips: Some(ips),
+            ..Default::default()
+        };
+
+        let one = query(now - day, vec![device.to_string()], 1);
+        let rows = query_connection_ip_history(&pool, one, true).await.unwrap();
+        assert_eq!(rows.len(), 1, "only the in-window row for the device");
+        assert_eq!(rows[0].ip, IpAddr::V4(device));
+        assert_eq!(rows[0].total_ingress_bytes, 1_000);
+        assert_eq!(rows[0].total_egress_bytes, 2_000);
+        assert_eq!(rows[0].connect_count, 1);
+
+        let seven = query(now - 7 * day, vec![device.to_string()], 1);
+        let rows = query_connection_ip_history(&pool, seven, true).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].total_ingress_bytes, 4_000);
+        assert_eq!(rows[0].total_egress_bytes, 6_000);
+        assert_eq!(rows[0].connect_count, 2, "7d must merge both rows");
+
+        let both = query(now - day, vec![device.to_string(), other.to_string()], 2);
+        let rows = query_connection_ip_history(&pool, both, true).await.unwrap();
+        assert_eq!(rows.len(), 2, "one grouped row per requested source IP");
+        let total: u64 = rows.iter().map(|row| row.total_ingress_bytes).sum();
+        assert_eq!(total, 6_000, "24h includes the fresh row for both addresses");
+
+        pool.close().await;
+    }
 }

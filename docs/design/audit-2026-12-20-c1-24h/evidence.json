@@ -1,0 +1,98 @@
+{
+  "captured_at": "2026-12-20T16:27:00+08:00",
+  "version": {
+    "version": "26.8.2",
+    "git": "bc911ab5b",
+    "web_index_sha256": "26bd393ec15b9847feedaebd5302c18382f7251555717ac3116d5c9e467eea3b"
+  },
+  "window_test": {
+    "test": "ip_history_splits_24h_and_7d_windows_for_same_device",
+    "result": "1 passed; 0 failed",
+    "source": "landscape-metric/src/sink/persistent/sqlite/connect.rs"
+  },
+  "device": {
+    "ipv4": "192.168.5.198",
+    "mac": "02:24:00:00:00:24",
+    "source": "dhcp_lease",
+    "entry_id": "be6a63c9-e9fb-4c50-8781-fd0f344ecd49"
+  },
+  "default_flow_proxy_path": {
+    "target": "mihomo-tun",
+    "tcp_attempts": 20,
+    "tcp_ok": 0,
+    "conn_summaries_rows": 0,
+    "api_traffic_24h": null,
+    "tcpdump": {
+      "mihomo_tun": "SYN and SYN-ACK both visible",
+      "br_lan": "outbound SYN only; no SYN-ACK"
+    },
+    "iptables_forward": {
+      "policy": "DROP",
+      "inserted_rule": "-I FORWARD 1 -i mihomo-tun -o br-lan -j ACCEPT",
+      "tcp_ok_after_rule": 5,
+      "tcp_attempts_after_rule": 5,
+      "rule_removed_after_test": true
+    }
+  },
+  "direct_wan_flow": {
+    "temporary_slot_key": "00 15 00 00 00 00 00 00 00 00",
+    "temporary_slot_value": "05 00 00 00 00 00 00 00",
+    "tcp_attempts": 20,
+    "tcp_ok": 19,
+    "conn_summaries_rows": [
+      {
+        "create_time": "1797754539037284237",
+        "last_report_time": "1797754549037",
+        "ingress_bytes": 752,
+        "egress_bytes": 432,
+        "ingress_packets": 5,
+        "egress_packets": 6,
+        "status": 2
+      },
+      {
+        "create_time": "1797754560518",
+        "last_report_time": "1797754560518",
+        "ingress_bytes": 686,
+        "egress_bytes": 390,
+        "ingress_packets": 4,
+        "egress_packets": 5,
+        "status": 1
+      },
+      {
+        "create_time": "1797754560445",
+        "last_report_time": "1797754560445",
+        "ingress_bytes": 686,
+        "egress_bytes": 390,
+        "ingress_packets": 4,
+        "egress_packets": 5,
+        "status": 1
+      }
+    ],
+    "api_traffic_24h": {
+      "ingress_bytes": 2124,
+      "egress_bytes": 1212,
+      "ingress_packets": 13,
+      "egress_packets": 16,
+      "connect_count": 3
+    }
+  },
+  "traffic_after_forward_accept": {
+    "ingress_bytes": 13786,
+    "egress_bytes": 8004,
+    "ingress_packets": 81,
+    "egress_packets": 104,
+    "connect_count": 20
+  },
+  "root_cause": {
+    "summary": "220 默认 LAN 出口是 mihomo-tun；Linux iptables FORWARD 为 Docker 遗留的 policy DROP，TUN 回程到 br-lan 被丢弃，LAN 客户端无法建立连接，conn_summaries 不产生行，traffic_24h 因此为 null。",
+    "not_cause": "C1 聚合 SQL、24h/7d 窗口切分、设备 IP 过滤"
+  },
+  "cleanup": {
+    "temporary_flow_deleted": true,
+    "netns_removed": true,
+    "veth_removed": true,
+    "br_lan_state": "down",
+    "temp_iptables_rule_removed": true,
+    "temp_files_on_220_removed": true
+  }
+}
