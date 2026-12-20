@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.8.2 — 2026-12-20
+
+### WAN 故障转移 G2：阈值、回切迟滞、会话粘性
+
+- 新增 `landscape-webserver/src/system/wan_failover.rs` 与 `GET/PUT /api/v1/system/wan-failover`、`POST /api/v1/system/wan-failover/probe`、`POST /api/v1/system/wan-failover/failback`：按 WAN link 建立主/备出口，失败阈值、恢复阈值、回切保持、会话粘性窗口、最大丢包、最大 RTT、探测周期与探测地址全部可配；状态机 `disabled/normal/degraded/failover/waiting_primary/waiting_idle/both_down/error`，每次判定写事件（最多 200 条，接口返回最近 50）。
+- `landscape-core` 的 `IpRouteService` 增加 `wan_default_selection`，由策略显式选择默认出口，不再只靠链路 `default_router`；`route/wan.rs` 增 `default_route_for`、`selected_candidates`、`set/get_wan_default_selection`、`reconcile_kernel_default_ipv4` 与同步循环，切换后重算内核默认路由。
+- 探测串行执行，非当前出口不能直接用 `ping -I`，改为从 `get_ipv4_wan_route(&RouteOwner::Link(id))` 取网关，探测前加 `probe_host/32 via gateway dev iface`，探测后删除；`ping_host` 复用 `wan_quality` 的解析；100% 丢包是真实失败样本，不补 0。`max_rtt_ms=0` 表示关闭延迟判失败。
+- 会话粘性逐行读 `/proc/net/nf_conntrack`：只排除 `TIME_WAIT/CLOSE_WAIT/CLOSE/LAST_ACK`，目的地址在 LAN 网段不计，源地址不限 LAN；会话计数不再按行首前缀去重，避免把多条连接压成 1 条。回切前要求主链路连续恢复、且粘性窗口内无活动会话，否则进 `waiting_idle`。
+- 前端新增 `systemWanFailover.ts`、`WanFailover.vue`、中英 `wan_failover` i18n 与 `/network/wan-failover` 路由：状态条、策略卡、链路卡、事件表；事件表 1440 用表格、≤900 换移动列表，`wf-table min-width:720px`。G2 无定稿设计稿，按现有控件自检并在 `ui-control-baseline.md` 登记 `pending-baseline`，不宣称与设计稿对齐。
+- 220 单链路验收（`g2-single-accept.py`）：缺主链路、主备重复、非法探测地址均 400；主链路单策略 PUT 200、`state=normal`、active=`ens18`、默认路由保持 `via 10.0.0.1 dev ens18`；用 `iptables OUTPUT -o ens18 -p icmp --icmp-type echo-request -d 1.1.1.1 -j DROP` 注入失败，约 10 秒进 `degraded`（原因“主链路连续失败 1 轮，无健康备线”），撤规则约 6 秒回 `normal`；事件新增 `degraded / no_standby`。证据 `docs/design/audit-2026-12-20-g2/g2-single/`。
+- 受控备线实验与限制：220 只有 `ens18` 一条真实 WAN。在 220 内试 `macvlan` 地址网关 ARP 不通；`ipvlan L2` 网关可通但与父网卡共用 MAC，注册为 WAN link 后主备探测都 100% 丢包、`.220` 断，随即清理并恢复。改 PVE 给 `ens19` 接同 L2 属明确禁写，已全部还原。因此本轮没有真实 `failover` 切换、没有 `waiting_primary/waiting_idle`、没有 `failback` 迟滞，也没有会话不重置的实机证据；这些标阻塞，不能写成 G2 已验收。
+- 三档 1440/760/390 页面截图 12 张与几何数据 `docs/design/audit-2026-12-20-g2/{g2-*-{top,policy,links,events}.png,g2-metrics.json}`：页面 1152/728/358，滚动容器与页面同宽、无横向溢出；策略卡 1152×510 / 728×1100 / 358×1118，状态条 80/142/142，输入 32、开关 40；事件表 1440 宽 1110、表头 36 / 行 40，760/390 用移动列表；三档 `consoleErrors=0`。已知内部溢出仅 `n-switch` 橡皮筋 40/50、`n-base-loading` 13/15 与 `wf-cell-detail` 省略号 491/580。
+- 发布后补前端：部署二进制已换新，但 220 静态包仍是 G1，`/network/wan-failover` 404、`web=79271682…`；用 `web_hotswap.sh` 换入 G2 dist 后为 `index-p3vYzJoA.js` / `index-x6_OVoBi.css`，引用缺失 0 / 孤儿 0，`started_at` 不变，`web_index_sha256=26bd393e…`。
+- 阈值口径：单链路验收用 `failure=1 / recovery=1 / max_loss=40`，公网 `1.1.1.1` 偶发 50% 丢包时每 1–2 分钟重复写 `degraded / no_standby`；这是“单轮失败即降级 + 无备线”的真实结果。截图后恢复默认 `failure=3 / recovery=3 / max_loss=20` 并关闭总开关；无备线时开启只会产生降级事件、不会切换。
+- 版本进位 `Cargo.toml`、`Cargo.lock` 13 个内部 crate、`landscape-webui/package.json` 到 `26.8.2`。收口：提交 `bc911ab5`；15 项门禁全绿（章 `sha=bc911ab5b, gates=15, time=2026-12-20T05:51:32Z`）；官方 `release_220.sh` 产物 69,417,776 B、`sha256=5ca482e7a521e5e969af5cb481413aa150705014fef16ce7638709d3872fd430`；部署脚本重启后探测超时并以退出码 1 结束，但服务实际已换新，`/api/version` = `26.8.2 / git=bc911ab5b / web_index_sha256=79271682edd0b8d2d7d5a6b4c77d86ccc3243ada292fc1f2524737f858fbf557`，回滚点 `/root/.ostium/bak-deploy-bc911ab5b-20261220-140745`；如实记为“脚本失败、服务已换新”，不写成成功部署。
+
 ## 26.8.1 — 2026-12-20
 
 ### WAN 质量主动探测 G1：延迟 / 丢包 / 抖动与按目标历史

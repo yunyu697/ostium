@@ -1,0 +1,26 @@
+{
+  "missing_primary": {
+    "status": 400,
+    "body": {
+      "data": null,
+      "error_id": "wan_failover.invalid",
+      "message": "启用自动切换前必须选择主链路"
+    }
+  },
+  "duplicate_standby": {
+    "status": 400,
+    "body": {
+      "data": null,
+      "error_id": "wan_failover.invalid",
+      "message": "主链路与备用链路不能重复"
+    }
+  },
+  "invalid_host": {
+    "status": 400,
+    "body": {
+      "data": null,
+      "error_id": "wan_failover.invalid",
+      "message": "探测地址只允许字母、数字、点、冒号、短横线与下划线，且不超过 253 字符"
+    }
+  }
+}

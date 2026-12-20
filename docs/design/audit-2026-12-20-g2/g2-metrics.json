@@ -1,0 +1,284 @@
+{
+  "390": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "page": {
+      "width": 358,
+      "height": 788
+    },
+    "scroller": {
+      "clientWidth": 358,
+      "scrollWidth": 358,
+      "clientHeight": 788,
+      "scrollHeight": 3142
+    },
+    "body": {
+      "clientWidth": 390,
+      "scrollWidth": 390
+    },
+    "tableWrap": {
+      "display": "none",
+      "clientWidth": 0,
+      "scrollWidth": 0
+    },
+    "eventList": "block",
+    "switch": {
+      "width": 40
+    },
+    "inputs": [
+      32,
+      32,
+      32
+    ],
+    "summary": {
+      "width": 358,
+      "height": 142
+    },
+    "policyCard": {
+      "width": 358,
+      "height": 1118
+    },
+    "linkCard": {
+      "width": 358,
+      "height": 224
+    },
+    "overflowBoxes": [
+      {
+        "tag": "div",
+        "cls": "n-switch n-switch--active n-switch--round n-switch--rubber-band",
+        "clientWidth": 40,
+        "scrollWidth": 50
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading n-base-suffix",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading__placeholder",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-clear",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading n-base-suffix",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading__placeholder",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-clear",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      }
+    ],
+    "consoleErrors": 0,
+    "consoleSamples": []
+  },
+  "760": {
+    "viewport": {
+      "width": 760,
+      "height": 900
+    },
+    "page": {
+      "width": 728,
+      "height": 844
+    },
+    "scroller": {
+      "clientWidth": 728,
+      "scrollWidth": 728,
+      "clientHeight": 844,
+      "scrollHeight": 3087
+    },
+    "body": {
+      "clientWidth": 760,
+      "scrollWidth": 760
+    },
+    "tableWrap": {
+      "display": "none",
+      "clientWidth": 0,
+      "scrollWidth": 0
+    },
+    "eventList": "block",
+    "switch": {
+      "width": 40
+    },
+    "inputs": [
+      32,
+      32,
+      32
+    ],
+    "summary": {
+      "width": 728,
+      "height": 142
+    },
+    "policyCard": {
+      "width": 728,
+      "height": 1100
+    },
+    "linkCard": {
+      "width": 620,
+      "height": 224
+    },
+    "overflowBoxes": [
+      {
+        "tag": "div",
+        "cls": "n-switch n-switch--active n-switch--round n-switch--rubber-band",
+        "clientWidth": 40,
+        "scrollWidth": 50
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading n-base-suffix",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading__placeholder",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-clear",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading n-base-suffix",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading__placeholder",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-clear",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      }
+    ],
+    "consoleErrors": 0,
+    "consoleSamples": []
+  },
+  "1440": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "page": {
+      "width": 1152,
+      "height": 844
+    },
+    "scroller": {
+      "clientWidth": 1152,
+      "scrollWidth": 1152,
+      "clientHeight": 844,
+      "scrollHeight": 1637
+    },
+    "body": {
+      "clientWidth": 1440,
+      "scrollWidth": 1440
+    },
+    "tableWrap": {
+      "display": "block",
+      "clientWidth": 1110,
+      "scrollWidth": 1110
+    },
+    "eventList": "none",
+    "switch": {
+      "width": 40
+    },
+    "inputs": [
+      32,
+      32,
+      32
+    ],
+    "summary": {
+      "width": 1152,
+      "height": 80
+    },
+    "policyCard": {
+      "width": 1152,
+      "height": 510
+    },
+    "linkCard": {
+      "width": 620,
+      "height": 176
+    },
+    "overflowBoxes": [
+      {
+        "tag": "div",
+        "cls": "n-base-loading n-base-suffix",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading__placeholder",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-clear",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading n-base-suffix",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-loading__placeholder",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "div",
+        "cls": "n-base-clear",
+        "clientWidth": 13,
+        "scrollWidth": 15
+      },
+      {
+        "tag": "td",
+        "cls": "wf-cell-detail",
+        "clientWidth": 491,
+        "scrollWidth": 580
+      },
+      {
+        "tag": "td",
+        "cls": "wf-cell-detail",
+        "clientWidth": 491,
+        "scrollWidth": 580
+      }
+    ],
+    "consoleErrors": 0,
+    "consoleSamples": []
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "active_link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+  "active_sessions": 77,
+  "check_interval_secs": 5,
+  "enabled": true,
+  "events": [
+    {
+      "detail": "主链路连续失败 1 轮，无健康备线",
+      "event_type": "degraded",
+      "from_link": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "reason": "no_standby",
+      "result": "skipped",
+      "to_link": null,
+      "ts": 1797751221
+    },
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "a3cc739c-6e56-4591-bfec-cee0e57f077f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797751014
+    },
+    {
+      "detail": "active 26f5f2f0-5347-45fd-a8c2-13fbe05b660a -> a3cc739c-6e56-4591-bfec-cee0e57f077f",
+      "event_type": "failover",
+      "from_link": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "reason": "primary_unhealthy",
+      "result": "success",
+      "to_link": "a3cc739c-6e56-4591-bfec-cee0e57f077f",
+      "ts": 1797751006
+    },
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797749463
+    },
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797749433
+    },
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797749403
+    },
+    {
+      "detail": "active 26f5f2f0-5347-45fd-a8c2-13fbe05b660a -> 5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "event_type": "failover",
+      "from_link": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "reason": "primary_unhealthy",
+      "result": "success",
+      "to_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "ts": 1797749188
+    }
+  ],
+  "failback_hold_secs": 30,
+  "failure_rounds": 1,
+  "last_switch_reason": null,
+  "last_switch_ts": null,
+  "links": [
+    {
+      "consecutive_failures": 1,
+      "consecutive_successes": 0,
+      "healthy": false,
+      "iface": "ens18",
+      "jitter_ms": null,
+      "last_error": "丢包 100.0% 超过阈值 40.0%",
+      "last_probe_ts": 1797751219,
+      "link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "loss_pct": 100.0,
+      "name": "ens18",
+      "role": "primary",
+      "rtt_avg_ms": null
+    }
+  ],
+  "max_loss_pct": 40.0,
+  "max_rtt_ms": 0.0,
+  "primary_link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+  "probe_available": true,
+  "probe_host": "1.1.1.1",
+  "recovery_rounds": 1,
+  "standby_link_ids": [],
+  "state": "degraded",
+  "state_label": "主链路异常，无可用备线",
+  "state_reason": "主链路连续失败 1 轮，无健康备线",
+  "state_since": 1797751221,
+  "sticky_idle_secs": 60,
+  "sticky_state": "busy"
+}

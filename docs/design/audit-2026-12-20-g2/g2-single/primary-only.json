@@ -1,0 +1,95 @@
+{
+  "active_link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+  "active_sessions": 25,
+  "check_interval_secs": 5,
+  "enabled": true,
+  "events": [
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "a3cc739c-6e56-4591-bfec-cee0e57f077f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797751014
+    },
+    {
+      "detail": "active 26f5f2f0-5347-45fd-a8c2-13fbe05b660a -> a3cc739c-6e56-4591-bfec-cee0e57f077f",
+      "event_type": "failover",
+      "from_link": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "reason": "primary_unhealthy",
+      "result": "success",
+      "to_link": "a3cc739c-6e56-4591-bfec-cee0e57f077f",
+      "ts": 1797751006
+    },
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797749463
+    },
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797749433
+    },
+    {
+      "detail": "主备链路均不可用",
+      "event_type": "both_down",
+      "from_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "reason": "primary_and_standby_unhealthy",
+      "result": "failed",
+      "to_link": null,
+      "ts": 1797749403
+    },
+    {
+      "detail": "active 26f5f2f0-5347-45fd-a8c2-13fbe05b660a -> 5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "event_type": "failover",
+      "from_link": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "reason": "primary_unhealthy",
+      "result": "success",
+      "to_link": "5639ff14-07a8-4df9-b7fe-1db8a1937c8f",
+      "ts": 1797749188
+    }
+  ],
+  "failback_hold_secs": 30,
+  "failure_rounds": 1,
+  "last_switch_reason": null,
+  "last_switch_ts": null,
+  "links": [
+    {
+      "consecutive_failures": 0,
+      "consecutive_successes": 1,
+      "healthy": true,
+      "iface": "ens18",
+      "jitter_ms": 3.5,
+      "last_error": null,
+      "last_probe_ts": 1797751211,
+      "link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      "loss_pct": 0.0,
+      "name": "ens18",
+      "role": "primary",
+      "rtt_avg_ms": 239.33
+    }
+  ],
+  "max_loss_pct": 40.0,
+  "max_rtt_ms": 0.0,
+  "primary_link_id": "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+  "probe_available": true,
+  "probe_host": "1.1.1.1",
+  "recovery_rounds": 1,
+  "standby_link_ids": [],
+  "state": "normal",
+  "state_label": "主链路正常",
+  "state_reason": "主链路探测正常",
+  "state_since": 1797751211,
+  "sticky_idle_secs": 60,
+  "sticky_state": "busy"
+}
