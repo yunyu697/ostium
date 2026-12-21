@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.8.8 — 2026-12-21
+
+### 接线出口区分「TUN 关闭」与「网卡丢失」
+
+- `GET /api/v1/apps/{kind}/connection` 的出口新增 `tun_enabled`：读 `apps/<kind>/profile.json` 的 TUN 开关，读不到给 `null`，不猜。应用明确关着 TUN 且网卡不存在时，出口态置 `disabled`（不是 `missing`），文案为「应用未开启 TUN」且不标黄——TUN 没开时网卡本来就不该存在。
+- 前端 `EgressState` 增 `disabled`，`egressState()` 先判 `tun_enabled === false`；`wiringWarns()` 不把 `disabled` 计入告警（应用关 TUN 是设计，Flow 层风险由悬空出口审计覆盖）。补 2 条单测。
+- 220 实测：sing-box 出口由「`singbox-tun · 网卡不在`（标黄）」改为「`singbox-tun · 应用未开启 TUN`（不标黄）」，标黄事实行 3 → 2（Tailscale / ZeroTier 入口「全部网卡」仍标黄）；三档 `page_overflow_px=0`、无 console error、无 4xx/5xx。
+- 构建注入 `LANDSCAPE_GIT_SHA`，`/api/version` 由 `git=unknown` 修正为 `git=99d171be3`。
+- 15 项门禁全绿；部署 `26.8.8`，二进制 69,567,184 B、`sha256=7b069d267538b580…`、`web_index_sha256=0954952716337120…`，静态引用缺失 0 / 孤儿 0（prune 2 个 scalar 历史残留），回滚点 `/root/.ostium/bak-deploy-99d171be3-20261221-080856`。
+
 ## 26.8.7 — 2026-12-21
 
 ### 应用接线拆入口 / 出口，Flow 加悬空出口只读审计

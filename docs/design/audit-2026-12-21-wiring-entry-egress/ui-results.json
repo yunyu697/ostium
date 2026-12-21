@@ -1,11 +1,11 @@
 {
   "base": "https://10.0.0.220",
-  "captured_at": "2026-12-20T23:18:50.192Z",
+  "captured_at": "2026-12-21T00:09:34.390Z",
   "version": {
-    "version": "26.8.7",
-    "git": "unknown",
-    "web_index_sha256": "5b0ae5684fa8d0e7befafffe4ae15e1fbe14a962b5fdb4937897e4cae828ac0b",
-    "started_at": 1797798877
+    "version": "26.8.8",
+    "git": "99d171be3",
+    "web_index_sha256": "095495271633712028c401aed5e5af71902587b4489f3a678b9c04a7464904aa",
+    "started_at": 1797811739
   },
   "connections": {
     "mihomo": {
@@ -18,7 +18,8 @@
           "link_id": "6d3f0e2a-9b41-4c07-8a55-1f2d6c0b7e91",
           "operstate": "unknown",
           "state": "active",
-          "supported": true
+          "supported": true,
+          "tun_enabled": true
         },
         "entry": {
           "items": [
@@ -67,8 +68,9 @@
           "iface_present": false,
           "link_id": "8a4b2c1d-6e3f-4a50-9b62-3c4d5e6f7081",
           "operstate": null,
-          "state": "degraded",
-          "supported": true
+          "state": "disabled",
+          "supported": true,
+          "tun_enabled": false
         },
         "entry": {
           "items": [
@@ -331,7 +333,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 99.1 MiB · CPU 106 s · 运行 16 小时 10 分",
+                "value": "内存 99.1 MiB · CPU 111 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -358,7 +360,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 77.3 MiB · CPU 15 s · 运行 16 小时 10 分",
+                "value": "内存 77.3 MiB · CPU 16 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -368,8 +370,8 @@
               },
               {
                 "label": "出口",
-                "value": "singbox-tun · 网卡不在",
-                "warn": true
+                "value": "singbox-tun · 应用未开启 TUN",
+                "warn": false
               },
               {
                 "label": "引用",
@@ -385,7 +387,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 63.1 MiB · CPU 33 s · 运行 16 小时 10 分",
+                "value": "内存 63.1 MiB · CPU 35 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -412,7 +414,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 15.0 MiB · CPU 94 s · 运行 16 小时 10 分",
+                "value": "内存 15.0 MiB · CPU 99 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -453,7 +455,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 99.1 MiB · CPU 106 s · 运行 16 小时 10 分",
+                "value": "内存 99.1 MiB · CPU 111 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -480,7 +482,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 77.3 MiB · CPU 15 s · 运行 16 小时 10 分",
+                "value": "内存 77.3 MiB · CPU 16 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -490,8 +492,8 @@
               },
               {
                 "label": "出口",
-                "value": "singbox-tun · 网卡不在",
-                "warn": true
+                "value": "singbox-tun · 应用未开启 TUN",
+                "warn": false
               },
               {
                 "label": "引用",
@@ -507,7 +509,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 63.1 MiB · CPU 33 s · 运行 16 小时 10 分",
+                "value": "内存 63.1 MiB · CPU 35 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -534,7 +536,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 15.0 MiB · CPU 94 s · 运行 16 小时 10 分",
+                "value": "内存 15.0 MiB · CPU 99 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -575,7 +577,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 99.1 MiB · CPU 106 s · 运行 16 小时 10 分",
+                "value": "内存 99.1 MiB · CPU 111 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -602,7 +604,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 77.3 MiB · CPU 15 s · 运行 16 小时 10 分",
+                "value": "内存 77.3 MiB · CPU 16 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -612,8 +614,8 @@
               },
               {
                 "label": "出口",
-                "value": "singbox-tun · 网卡不在",
-                "warn": true
+                "value": "singbox-tun · 应用未开启 TUN",
+                "warn": false
               },
               {
                 "label": "引用",
@@ -629,7 +631,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 63.1 MiB · CPU 33 s · 运行 16 小时 10 分",
+                "value": "内存 63.1 MiB · CPU 35 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
@@ -656,7 +658,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 15.0 MiB · CPU 94 s · 运行 16 小时 10 分",
+                "value": "内存 15.0 MiB · CPU 99 s · 运行 17 小时 1 分",
                 "warn": false
               },
               {
