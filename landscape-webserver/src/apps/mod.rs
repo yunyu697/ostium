@@ -136,16 +136,20 @@ fn set_enabled(kind: &str, enabled: bool) -> bool {
     }
 }
 
-/// 读 profile 里的 TUN 开关。只有 mihomo 有这个字段，其它应用一律 false。
+/// 读应用 profile 里的 TUN 开关。读不到（没有该应用、没有字段、解析失败）返回 `None`，
+/// 不替它猜「没开」——「读不到」和「明确关着」是两回事，只有后者才算设计。
+///
+/// 这是全仓唯一读 TUN 开关的实现：mihomo、sing-box 的 profile 都有这个字段，
+/// 谁再各处读一遍必然走样（26.8.7 就是因为只认 mihomo，把 sing-box 的关闭态当成网卡丢失）。
+pub(crate) fn tun_flag(id: AppId) -> Option<bool> {
+    let text = std::fs::read_to_string(profile_file(id.key())).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v.get("tun_enabled").and_then(serde_json::Value::as_bool)
+}
+
+/// 需要布尔答案的调用点：读不到按「没开」处理，不给 TUN 注册链路。
 fn tun_enabled(id: AppId) -> bool {
-    if id != AppId::Mihomo {
-        return false;
-    }
-    std::fs::read_to_string(profile_file(id.key()))
-        .ok()
-        .and_then(|text| serde_json::from_str::<MihomoProfile>(&text).ok())
-        .map(|p| p.tun_enabled)
-        .unwrap_or(false)
+    tun_flag(id).unwrap_or(false)
 }
 
 /// 原件目录：每份导入配置的原样留档，只读，用来回看与重新覆写。

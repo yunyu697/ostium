@@ -81,16 +81,6 @@ fn read_sys(iface: &str, leaf: &str) -> Option<String> {
         .map(|s| s.trim().to_string())
 }
 
-/// 读应用 profile 里的 TUN 开关；读不到或该应用没有这个字段时返回 `None`。
-///
-/// 有这个字段才能区分「网卡没被创建」的两种原因：应用自己没开 TUN（设计如此），
-/// 还是开了 TUN 但内核没建起来（真缺陷）。前者不该按故障报警。
-fn tun_flag(id: AppId) -> Option<bool> {
-    let text = std::fs::read_to_string(super::app_dir(id.key()).join("profile.json")).ok()?;
-    let v: Value = serde_json::from_str(&text).ok()?;
-    v.get("tun_enabled").and_then(Value::as_bool)
-}
-
 fn egress_json(row: Option<&Value>, tun: Option<bool>) -> Value {
     let Some(row) = row else {
         return json!({ "supported": false });
@@ -133,7 +123,7 @@ async fn egress_of(id: AppId) -> Value {
         .ok()
         .flatten()
         .and_then(|m| serde_json::to_value(m).ok());
-    egress_json(row.as_ref(), tun_flag(id))
+    egress_json(row.as_ref(), super::tun_flag(id))
 }
 
 /// 只读快照：入口监听 + 出口接线。读不到就说读不到，不补空值。

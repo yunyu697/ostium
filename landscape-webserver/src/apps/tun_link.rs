@@ -16,6 +16,7 @@ use std::net::Ipv4Addr;
 use uuid::Uuid;
 
 use landscape::sys_service::route::IpRouteService;
+use landscape_apps::AppId;
 use landscape_common::sys_service::route_service::{RouteTargetInfo, WanRouteTarget};
 
 use crate::app::LandscapeApp;
@@ -161,13 +162,8 @@ async fn register_tun_in(
 }
 
 fn tun_enabled_on_disk() -> bool {
-    let profile =
-        landscape_common::args::LAND_HOME_PATH.join("apps").join("mihomo").join("profile.json");
-    let Ok(text) = std::fs::read_to_string(&profile) else { return false };
-    serde_json::from_str::<serde_json::Value>(&text)
-        .ok()
-        .and_then(|v| v.get("tun_enabled").and_then(|x| x.as_bool()))
-        .unwrap_or(false)
+    // 单一实现：与接线出口同一个读法（`apps::tun_flag`），这里只回答布尔。
+    super::tun_flag(AppId::Mihomo).unwrap_or(false)
 }
 
 /// 守护「网卡」与「路由槽」的一致性。
