@@ -67,13 +67,17 @@ if ! command -v wsl >/dev/null 2>&1; then
     exit 1
 fi
 
-WSLROOT="$(wsl wslpath -a "${ROOT}" 2>/dev/null)"
+# 发行版必须显式指定：默认发行版可能是 docker-desktop 这类没有 bash 的镜像，
+# 一旦 `wsl --set-default` 变了，钩子会以「/bin/sh: bash: not found」失败（2026-12-21 实踩）。
+WSL_DISTRO="${WSL_DISTRO:-ostium-build}"
+
+WSLROOT="$(wsl -d "${WSL_DISTRO}" wslpath -a "${ROOT}" 2>/dev/null)"
 if [[ -z "${WSLROOT}" ]]; then
-    echo "pre-push: ✗ wslpath 转换仓库路径失败" >&2
+    echo "pre-push: ✗ wslpath 转换仓库路径失败（发行版 ${WSL_DISTRO}）" >&2
     exit 1
 fi
 
-if wsl bash -lc "cd '${WSLROOT}' && bash scripts/ci_local.sh ${RANGE_ARG}"; then
+if wsl -d "${WSL_DISTRO}" bash -lc "cd '${WSLROOT}' && bash scripts/ci_local.sh ${RANGE_ARG}"; then
     echo "pre-push: ✓ 通过"
     exit 0
 fi
