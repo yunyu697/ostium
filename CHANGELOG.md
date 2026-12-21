@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.8.11 — 2026-12-21
+
+### 接口信封解包进「scripts」门禁：靠人记住改成判据拦住
+
+- 26.8.6（`list_apps.resource`）与 26.8.10（Flow 审计 `dangling`）是同一类缺陷：接口层直接 `return xxxAxios.get(...)`，调用方拿到的是后端 `{ code, message, data }` 信封本身，业务字段恒 `undefined`，界面分支静默永不渲染；单测喂已解包对象、页面又不报错，两层掩护把缺陷留住。这类问题不该靠人记。
+- 新增 `scripts/check_envelope.py`：扫 `landscape-webui/src/api/**`（跳过 `*.test.ts` / `*.spec.ts` / `*.d.ts`），先识别 axios 实例（`axios.create(...)` / `applyInterceptors(...)` 赋值，外加字面 `axios`），再把 `return <实例>.<method>(...)` 与 `=> <实例>.<method>(...)` 判红。判据允许 `unwrap_body(...)`、`resp.data`、`body?.data ?? body` 等显式解包，退出码 0/1 并逐条打印 `文件:行`。
+- 确属裸体响应的文件用文件头声明 `// envelope: bare` 豁免，声明里必须写后端证据；检查器只认文件头 12 行内的声明，避免「多加一行注释就绕过检查」。脚本自带 `--self-test`（7 项：直返判红、箭头直返判红、`unwrap_body` 放行、`resp.data` 放行、注释不算、bare 标记识别、bare 标记只在文件头生效），判据自己失效时会先红。
+- 按声明如实归类：`api/apps.ts`（32 处直返）与 `api/prefs.ts`（3 处）对应后端 `apps/{mod,connection,runtime}.rs` 与 `prefs.rs`，实测全部 `Json(...)` 直返裸体，加声明并写明证据；`api/network.ts` 的 VLAN 增删与 boot 开关走 `LandscapeApiResp::success`，改为 `unwrap_body(await ...)`（三处调用点均 `await` 后丢弃返回值，行为不变）。
+- 新增 `landscape-webui/src/lib/http/body.ts`：`unwrap_body<T>()` 成为唯一解包器，信封取 `data`、裸体恒等；`lib/flow/audit.ts` 的 `unwrap_audit` 改为委托它，26.8.10 的 3 条单测语义不变（全仓 151 条前端单测通过）。
+- 并入既有 `scripts` 门禁（`scripts_check()` 追加 `envelope_check`），门禁项数仍是 15 项；`shellcheck` 或 `python3` 缺失时显式 SKIP，不静默当绿。
+- 负向反证：往 `api/` 塞一份 `return ax.get("/probe")` 的文件，门禁判红、退出码 1，删掉后复绿（65 个接口文件、2 个 bare 声明）。
+- 本轮门禁 `scripts` / `frontend` / `frontend-types` / `frontend-tests` 全绿。
+
 ## 26.8.10 — 2026-12-21
 
 ### Flow 悬空黄条：解包接口信封，从死代码变成真能显示

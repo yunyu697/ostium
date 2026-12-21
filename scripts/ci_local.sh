@@ -240,7 +240,19 @@ frontend_tests() { fe_install && pnpm --filter landscape-webui run test; }
 # ---------- shell-scripts ----------
 # scripts/*.sh 此前没有任何静态检查：`set -u` 下拼错变量名（web_hotswap.sh 的
 # `${orph}`）只能靠人肉撞见。bash -n 查语法、shellcheck -S warning 查真实缺陷。
-scripts_check() { bash scripts/check_scripts.sh; }
+scripts_check() {
+    bash scripts/check_scripts.sh || return 1
+    envelope_check
+}
+
+# ---------- frontend envelope ----------
+# 接口层直返 axios 响应 = 漏解后端的 `{ data }` 信封，界面分支静默永不渲染；
+# 单测喂已解包对象、页面又不报错，缺陷能活很久（26.8.6 resource、26.8.10 dangling）。
+# 检查器自带 --self-test：注入已知违规必须判红，避免判据自己失效还报绿。
+envelope_check() {
+    python3 scripts/check_envelope.py --self-test &&
+        python3 scripts/check_envelope.py
+}
 
 # ---------- docs-progress ----------
 # PROGRESS.md 改了但没重渲染 PROGRESS.html，是「人不在本机 / 没有 Markdown 查看器时
@@ -291,11 +303,12 @@ else
     done
 fi
 
-# 脚本静态检查：shellcheck 不在就显式 SKIP（--strict 下算失败），不静默当绿。
-if command -v shellcheck >/dev/null 2>&1; then
+# 脚本静态检查 + 接口信封检查：shellcheck 或 python3 不在就显式 SKIP
+# （--strict 下算失败），不静默当绿。
+if command -v shellcheck >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
     run_gate scripts scripts_check
 else
-    skip_gate scripts "没有 shellcheck（apt install shellcheck / brew install shellcheck）"
+    skip_gate scripts "缺 shellcheck 或 python3（脚本静态检查 + 接口信封检查都要用）"
 fi
 
 # 进度页渲染同步：python3 缺失就显式 SKIP（--strict 下算失败），不静默当绿。

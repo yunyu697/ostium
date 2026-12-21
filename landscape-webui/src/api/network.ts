@@ -12,6 +12,7 @@ import {
   changeWifiMode as change_wifi_mode,
 } from "@landscape-router/types/api/interfaces/interfaces";
 import { applyInterceptors } from "@/api";
+import { unwrap_body } from "@/lib/http/body";
 
 const networkAxios = applyInterceptors(
   axios.create({ baseURL: "/api/v1/interfaces", timeout: 30000 }),
@@ -42,18 +43,22 @@ export async function create_vlan(payload: {
   zone_type: IfaceZoneType;
   enable_in_boot: boolean;
 }) {
-  return networkAxios.post("/vlan", payload);
+  return unwrap_body(await networkAxios.post("/vlan", payload));
 }
 
 export async function delete_vlan(name: string) {
-  return networkAxios.delete(`/vlan/${encodeURIComponent(name)}`);
+  return unwrap_body(
+    await networkAxios.delete(`/vlan/${encodeURIComponent(name)}`),
+  );
 }
 
 export async function change_iface_boot_status(
   iface_name: string,
   enable_in_boot: boolean,
 ) {
-  return networkAxios.post(
-    `/${encodeURIComponent(iface_name)}/boot/${enable_in_boot}`,
+  return unwrap_body(
+    await networkAxios.post(
+      `/${encodeURIComponent(iface_name)}/boot/${enable_in_boot}`,
+    ),
   );
 }

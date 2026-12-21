@@ -1,3 +1,5 @@
+// envelope: bare —— 对应 `landscape-webserver/src/prefs.rs`，全部 `Json(...)` 直返裸体
+// （`{cards}` / `{login_bg}`）。后端若改回 `LandscapeApiResp::success`，删掉本行并解包。
 import axios from "axios";
 import { applyInterceptors } from "@/api";
 import type { LoginBgConfig } from "@/lib/loginBgPrefs";

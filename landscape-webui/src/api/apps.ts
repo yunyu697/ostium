@@ -1,3 +1,6 @@
+// envelope: bare —— 本文件全部接口对应 `landscape-webserver/src/apps/`（`mod.rs` / `connection.rs` /
+// `runtime.rs`），路由一律 `Json(...)` 直返裸体，不含 `{ data }` 信封。新增接口若改用
+// `LandscapeApiResp::success`，须删掉本行并让调用点走 `unwrap_body(...)`。
 import axios from "axios";
 import { applyInterceptors } from "@/api";
 

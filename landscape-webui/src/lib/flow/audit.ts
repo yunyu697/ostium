@@ -1,3 +1,5 @@
+import { unwrap_body } from "@/lib/http/body";
+
 /** 一条指不到地方的出口；只读审计，不改配置。 */
 export interface FlowTargetIssue {
   flow_id: number;
@@ -19,11 +21,13 @@ export interface FlowAudit {
 }
 
 /**
- * 后端统一回 `{ data: ... }` 信封，基座拦截器只剥到响应体一层。
+ * 后端回 `{ data: ... }` 信封，基座拦截器只剥到响应体一层。
  * 少了这层解包，`audit.value.dangling` 永远是 undefined，黄条在真机上永不出现
  * ——单测喂的若是解包后的对象，就测不出来（26.8.10 的由来）。
  */
 export function unwrap_audit(body: unknown): FlowAudit {
-  const wrapped = (body as { data?: FlowAudit } | null)?.data;
-  return wrapped ?? ((body ?? {}) as FlowAudit);
+  const inner = unwrap_body<FlowAudit | null | undefined>(
+    body as FlowAudit | { data: FlowAudit | null } | null | undefined,
+  );
+  return inner ?? ({} as FlowAudit);
 }
