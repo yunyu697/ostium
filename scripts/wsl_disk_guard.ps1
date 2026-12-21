@@ -16,7 +16,8 @@
 param(
     [string]$Distro = 'ostium-build',
     [string]$VhdPath = 'E:\WSL\ostium-build\ext4.vhdx',
-    [double]$MaxVhdGB = 40,
+    [double]$MaxVhdGB = 45,
+    [double]$MaxIncrementalGB = 2,
     [double]$MinFreeGB = 20,
     [switch]$Maintain
 )
@@ -49,16 +50,31 @@ if (Test-FixedVhd -Length (Get-Item -LiteralPath $VhdPath).Length) {
     exit 2
 }
 
-$needMaintain = ($info.VhdGB -gt $MaxVhdGB) -or ($info.FreeGB -lt $MinFreeGB)
+# 两个判据各管一件事：
+#   - vhdx 阈值管「已经撑大了」：40G 以下是地板（target 28G + 系统 ~10G），45G 说明又长东西了；
+#   - 增量缓存阈值管「正在长」：`target/debug/incremental` 超过 2 GB 就清，不必等 vhdx 变大（它曾长到 67 GB）。
+$incNow = 0
+$incRaw = wsl -d $Distro -- bash -lc 'd=~/landscape-build/target/debug/incremental; [ -d "$d" ] && du -sm "$d" | cut -f1 || echo 0' 2>$null | Select-Object -Last 1
+if ($incRaw) { $incNow = [double]$incRaw }
+$incGB = [math]::Round($incNow / 1024, 2)
+Write-Output ("[guard] 增量缓存 target/debug/incremental = {0} GB" -f $incGB)
+
+$needMaintain = ($info.VhdGB -gt $MaxVhdGB) -or ($info.FreeGB -lt $MinFreeGB) -or ($incGB -gt $MaxIncrementalGB)
 if (-not $needMaintain) {
     Write-Output '[guard] 体积在阈值内，跳过回收。'
     exit 0
 }
 
 if (-not $Maintain) {
-    Write-Output ("[guard] 超出阈值（vhdx>{0} GB 或剩余<{1} GB），加 -Maintain 回收。" -f $MaxVhdGB, $MinFreeGB)
+    Write-Output ("[guard] 超出阈值（vhdx>{0} GB / 增量缓存>{1} GB / 剩余<{2} GB），加 -Maintain 回收。" -f $MaxVhdGB, $MaxIncrementalGB, $MinFreeGB)
     exit 1
 }
+
+# 先删增量缓存再 compact：`target/debug/incremental` 是体积真凶（2026-12-21 单目录 67 GB），
+# 只 compact 不删它，下次跑门禁立刻重新长回来。
+Write-Output '[guard] 清理增量编译缓存 target/debug/incremental …'
+$incMB = (wsl -d $Distro -- bash -lc 'd=~/landscape-build/target/debug/incremental; if [ -d "$d" ]; then du -sm "$d" | cut -f1; rm -rf "$d"; else echo 0; fi' 2>$null | Select-Object -Last 1)
+Write-Output ("[guard] 增量缓存已清：{0} MB" -f "$incMB")
 
 Write-Output '[guard] fstrim：把已删除的块还给 vhdx …'
 wsl -d $Distro -u root -- bash -lc 'fstrim -av || true' 2>&1 | Out-String | Write-Output
