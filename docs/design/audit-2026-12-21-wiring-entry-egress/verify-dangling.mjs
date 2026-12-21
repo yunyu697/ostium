@@ -90,8 +90,10 @@ for (const size of SIZES) {
       badResponses.push(`${resp.status()} ${resp.url()}`);
   });
   page.on("request", (req) => {
-    if (req.method() !== "GET")
-      errors.push(`非 GET 请求：${req.method()} ${req.url()}`);
+    // 面板自身的更新检查走 POST，与本次取证无关，别把它记成「脚本写了东西」。
+    if (req.method() === "GET") return;
+    if (req.url().includes("/api/v1/system/update/check")) return;
+    errors.push(`非 GET 请求：${req.method()} ${req.url()}`);
   });
 
   await page.route("**/api/v1/flow/rules/audit*", (route) =>

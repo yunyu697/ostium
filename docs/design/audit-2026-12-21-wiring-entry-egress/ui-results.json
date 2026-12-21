@@ -1,11 +1,11 @@
 {
   "base": "https://10.0.0.220",
-  "captured_at": "2026-12-21T00:09:34.390Z",
+  "captured_at": "2026-12-21T03:15:33.816Z",
   "version": {
-    "version": "26.8.8",
-    "git": "99d171be3",
-    "web_index_sha256": "095495271633712028c401aed5e5af71902587b4489f3a678b9c04a7464904aa",
-    "started_at": 1797811739
+    "version": "26.8.10",
+    "git": "6bfd5765",
+    "web_index_sha256": "16b55f2518777350918c89413bb0697f7881445118e4477e3ecf9ab7ea359e6e",
+    "started_at": 1797822778
   },
   "connections": {
     "mihomo": {
@@ -333,7 +333,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 99.1 MiB · CPU 111 s · 运行 17 小时 1 分",
+                "value": "内存 99.1 MiB · CPU 132 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -360,7 +360,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 77.3 MiB · CPU 16 s · 运行 17 小时 1 分",
+                "value": "内存 77.3 MiB · CPU 19 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -387,7 +387,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 63.1 MiB · CPU 35 s · 运行 17 小时 1 分",
+                "value": "内存 63.3 MiB · CPU 40 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -414,7 +414,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 15.0 MiB · CPU 99 s · 运行 17 小时 1 分",
+                "value": "内存 15.1 MiB · CPU 118 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -455,7 +455,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 99.1 MiB · CPU 111 s · 运行 17 小时 1 分",
+                "value": "内存 99.1 MiB · CPU 132 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -482,7 +482,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 77.3 MiB · CPU 16 s · 运行 17 小时 1 分",
+                "value": "内存 77.3 MiB · CPU 19 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -509,7 +509,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 63.1 MiB · CPU 35 s · 运行 17 小时 1 分",
+                "value": "内存 63.3 MiB · CPU 40 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -536,7 +536,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 15.0 MiB · CPU 99 s · 运行 17 小时 1 分",
+                "value": "内存 15.1 MiB · CPU 118 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -577,7 +577,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 99.1 MiB · CPU 111 s · 运行 17 小时 1 分",
+                "value": "内存 99.1 MiB · CPU 132 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -604,7 +604,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 77.3 MiB · CPU 16 s · 运行 17 小时 1 分",
+                "value": "内存 77.3 MiB · CPU 19 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -631,7 +631,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 63.1 MiB · CPU 35 s · 运行 17 小时 1 分",
+                "value": "内存 63.3 MiB · CPU 40 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {
@@ -658,7 +658,7 @@
             "facts": [
               {
                 "label": "资源",
-                "value": "内存 15.0 MiB · CPU 99 s · 运行 17 小时 1 分",
+                "value": "内存 15.1 MiB · CPU 118 s · 运行 20 小时 7 分",
                 "warn": false
               },
               {

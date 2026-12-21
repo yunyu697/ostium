@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.8.10 — 2026-12-21
+
+### Flow 悬空黄条：解包接口信封，从死代码变成真能显示
+
+- 220 的 `/api/v1/flow/rules/audit` 回 `{ "data": { flows, unchecked_targets, dangling } }`，而 `get_flow_audit()` 直接返回响应体、`Flow.vue` 读的是 `audit.value.dangling`，于是恒为 `undefined`——26.8.7 交付的悬空黄条在真机上从未渲染过。后端单测喂的是解包后的对象、真机 `dangling` 又恰好为空，两层都遮住了它。
+- 抽出 `lib/flow/audit.ts`：类型与 `unwrap_audit(body)` 独立成不依赖 axios/router 的模块，兼容 `{ data }` 信封与裸体；`api/flow/audit.ts` 只保留请求与解包。补 3 条单测（信封、裸体、空响应）。
+- 新增 `docs/design/audit-2026-12-21-wiring-entry-egress/verify-dangling.mjs`：浏览器层拦截审计接口喂两条夹具（`iface_absent`、`unknown_link`，另 1 条 Netns），全程只发 GET，不改 220 的 Flow / WAN link。三档黄条高度 40 / 62 / 146、横向溢出 0、无 console error 与 4xx/5xx；杠掉拦截后重载，黄条消失。
+- 15 项门禁全绿；部署 `26.8.10`，二进制 69,563,952 B、`sha256=7902fd8b387c66a6…`、`git=6bfd5765`、`web_index_sha256=16b55f2518777350…`（prune 2 个 scalar 历史残留，引用缺失 0 / 孤儿 0），回滚点 `/root/.ostium/bak-deploy-6bfd5765-20261221-111254`。
+
 ## 26.8.9 — 2026-12-21
 
 ### TUN 开关只留一个读法

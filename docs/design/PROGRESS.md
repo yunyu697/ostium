@@ -4,9 +4,11 @@
 > 本页 `PROGRESS.html` 是同一 md 的零依赖渲染版；改 md 必须同轮 `python3 scripts/render_progress.py`，`scripts/ci_local.sh` 的 `docs` 门禁按 md 指纹拦不同步的渲染版。
 > 契约与验收标准仍在 [README.md](README.md) 的“当前状态”表与各专题文档。
 
-最后更新：2026-12-21（`26.8.9` 已构建、部署：TUN 开关收敛成单一读法 `apps::tun_flag`，去掉「只认 mihomo」与重复读 profile）
+最后更新：2026-12-21（`26.8.10` 已构建、部署：Flow 悬空黄条补上 `{ data }` 信封解包，不再是从不渲染的死代码，并用夹具把黄条在三档真跑出来）
 
 当前待办：G3 大轮收口（阻塞：G2 failover 无第二上行，PVE 禁写）｜PPPoE `#182`（阻塞：220 无真实 AC，`pppd`/`pppoe-server`/`accel-ppp` 均无）｜H1 UPS/SMART（阻塞：无 UPS、无 `smartctl`，`sda` 是 QEMU 虚拟盘）｜F2 Wi-Fi 访客 AP（阻塞：无无线网卡）｜E3.1 真实网线插拔（阻塞）｜Wave 3 IPTV 阻塞。G 子任务见 §3.1.4，F 子任务见 §3.1.3。
+
+历史 2026-12-21 14:10（Flow 悬空黄条解包信封 / `26.8.10`）：① 补做 `26.8.7` 悬空审计的实机验证时发现黄条是死代码：220 的 `/api/v1/flow/rules/audit` 回 `{ "data": { flows, unchecked_targets, dangling } }`，`get_flow_audit()` 直接返回响应体、`Flow.vue` 读 `audit.value.dangling`，恒为 `undefined`，`v-if="dangling.length"` 永不成立。后端 4 条单测喂的是解包后的对象、真机 `dangling` 又恰好为空，两层同时遮住。② 修法：新建 `landscape-webui/src/lib/flow/audit.ts`（类型 + `unwrap_audit`，不依赖 axios/router），`api/flow/audit.ts` 只留请求与解包，兼容 `{ data }` 与裸体；补 3 条单测钉住信封形状。③ 新增 `docs/design/audit-2026-12-21-wiring-entry-egress/verify-dangling.mjs`：浏览器层拦截审计接口喂两条夹具（`#7 wan-ghost0 · iface_absent`、`#8 ens99 · unknown_link`，另 1 条 Netns），全程只发 GET，不改 220 的 Flow / WAN link。三档黄条 40 / 62 / 146 高、横向溢出 0、无 console error 与 4xx/5xx；杠掉拦截后重载黄条消失（`banner_gone_after_unroute=true`）。④ 15 项门禁全绿；提交 `6bfd5765`；release 构建 18m42s，二进制 69,563,952 B、`sha256=7902fd8b387c66a6…`；部署 `26.8.10 / git=6bfd5765 / web_index_sha256=16b55f2518777350…`，prune 2 个 scalar 历史残留（8912K→4980K），引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-6bfd5765-20261221-111254`。⑤ 同轮复核：`verify.mjs` 三档标黄事实行仍为 2、`banner=null`（真机无悬空）、`page_overflow_px=0`。⑥ 教训：接口解包是「代码在、功能不在」的高发点，验收必须让界面拿到**真实形状**的响应；单测喂已解包对象等于自己替被测代码做了那一层。全程未对 PVE 做任何写操作。
 
 历史 2026-12-21 13:55（TUN 开关单一读法 / `26.8.9`）：① 收掉上一轮留下的口径分叉：`apps/mod.rs::tun_enabled()` 只对 mihomo 解 profile、`apps/tun_link.rs::tun_enabled_on_disk()` 又自己读一遍 mihomo profile、`apps/connection.rs` 刚加的 `tun_flag()` 是第三份。合并为 `apps::tun_flag(id) -> Option<bool>`（读 `apps/<kind>/profile.json` 的 `tun_enabled`，读不到返回 `None`），其余三处全部改为调它；`tun_enabled(id)` 退化成 `tun_flag(id).unwrap_or(false)`，三处调用点原本都只对 mihomo 生效，行为不变。② 15 项门禁全绿；提交 `f2fe2b4a`；release 构建 16m43s，二进制 69,571,760 B、`sha256=60e9935f2d2eb9ee…`；部署 `26.8.9 / git=f2fe2b4a6`，`web_index_sha256=0954952716…` 未变（无前端改动），静态引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-f2fe2b4a6-20261221-084435`。③ 220 复核四条 `/connection` 与 `26.8.8` 逐字段一致（mihomo `tun_enabled=true`、sing-box `state=disabled`）。全程未对 PVE 做任何写操作。
 

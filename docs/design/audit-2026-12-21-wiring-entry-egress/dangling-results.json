@@ -1,0 +1,91 @@
+{
+  "base": "https://10.0.0.220",
+  "captured_at": "2026-12-21T03:15:06.388Z",
+  "version": {
+    "version": "26.8.10",
+    "git": "6bfd5765",
+    "web_index_sha256": "16b55f2518777350918c89413bb0697f7881445118e4477e3ecf9ab7ea359e6e",
+    "started_at": 1797822778
+  },
+  "fixture": {
+    "flows": 2,
+    "unchecked_targets": 1,
+    "dangling": [
+      {
+        "flow_id": 7,
+        "name": "audit-demo-absent",
+        "kind": "interface",
+        "label": "wan-ghost0",
+        "link_id": "00000000-0000-4000-8000-000000000007",
+        "reason": "iface_absent"
+      },
+      {
+        "flow_id": 8,
+        "name": "audit-demo-unknown",
+        "kind": "interface",
+        "label": "ens99",
+        "link_id": "00000000-0000-4000-8000-000000000008",
+        "reason": "unknown_link"
+      }
+    ]
+  },
+  "baseline": {
+    "status": 200,
+    "envelope_style": "wrapped",
+    "flows": 0,
+    "dangling": 0
+  },
+  "sizes": [
+    {
+      "viewport": "1440",
+      "banner": {
+        "text": "出口审计2 个出口指不到地方#7 audit-demo-absent · wan-ghost0 · 网卡不在主机上#8 audit-demo-unknown · ens99 · 链路已不存在另有 1 个 Netns 出口暂无法核对只提示，不改配置",
+        "items": [
+          "#7 audit-demo-absent · wan-ghost0 · 网卡不在主机上",
+          "#8 audit-demo-unknown · ens99 · 链路已不存在"
+        ],
+        "height": 40,
+        "background": "color(srgb 0.963137 0.937647 0.9)",
+        "radius": "8px"
+      },
+      "page_overflow_px": 0,
+      "banner_gone_after_unroute": true,
+      "page_errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "760",
+      "banner": {
+        "text": "出口审计2 个出口指不到地方#7 audit-demo-absent · wan-ghost0 · 网卡不在主机上#8 audit-demo-unknown · ens99 · 链路已不存在另有 1 个 Netns 出口暂无法核对只提示，不改配置",
+        "items": [
+          "#7 audit-demo-absent · wan-ghost0 · 网卡不在主机上",
+          "#8 audit-demo-unknown · ens99 · 链路已不存在"
+        ],
+        "height": 62,
+        "background": "color(srgb 0.963137 0.937647 0.9)",
+        "radius": "8px"
+      },
+      "page_overflow_px": 0,
+      "banner_gone_after_unroute": true,
+      "page_errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "390",
+      "banner": {
+        "text": "出口审计2 个出口指不到地方#7 audit-demo-absent · wan-ghost0 · 网卡不在主机上#8 audit-demo-unknown · ens99 · 链路已不存在另有 1 个 Netns 出口暂无法核对只提示，不改配置",
+        "items": [
+          "#7 audit-demo-absent · wan-ghost0 · 网卡不在主机上",
+          "#8 audit-demo-unknown · ens99 · 链路已不存在"
+        ],
+        "height": 146,
+        "background": "color(srgb 0.963137 0.937647 0.9)",
+        "radius": "8px"
+      },
+      "page_overflow_px": 0,
+      "banner_gone_after_unroute": true,
+      "page_errors": [],
+      "bad_responses": []
+    }
+  ]
+}
