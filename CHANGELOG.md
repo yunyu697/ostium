@@ -11,7 +11,9 @@
 - 新增 `landscape-webui/src/lib/http/body.ts`：`unwrap_body<T>()` 成为唯一解包器，信封取 `data`、裸体恒等；`lib/flow/audit.ts` 的 `unwrap_audit` 改为委托它，26.8.10 的 3 条单测语义不变（全仓 151 条前端单测通过）。
 - 并入既有 `scripts` 门禁（`scripts_check()` 追加 `envelope_check`），门禁项数仍是 15 项；`shellcheck` 或 `python3` 缺失时显式 SKIP，不静默当绿。
 - 负向反证：往 `api/` 塞一份 `return ax.get("/probe")` 的文件，门禁判红、退出码 1，删掉后复绿（65 个接口文件、2 个 bare 声明）。
-- 本轮门禁 `scripts` / `frontend` / `frontend-types` / `frontend-tests` 全绿。
+- 本轮门禁 `scripts` / `frontend` / `frontend-types` / `frontend-tests` 全绿；全量 15 项逐组通过（e2e `TOTAL: PASS=108 FAIL=0`，前端单测 151→155 条）。
+- 部署 `26.8.11 / git=986625e01`：二进制 69,563,408 B、`sha256=70e4c0d5f2a3fcaa…`，`web_index_sha256=b36d88292776460d…`（前端产物与签名修正前逐字节一致），`[prune]` 8912K → 4980K、引用缺失 0 / 孤儿 0，回滚点 `bak-deploy-986625e01-20261221-131721`，备份保留 2 份。
+- 提交 `986625e01`、tag `v26.8.11` 已推送，远端 `main` 与 `/api/version` 的 `git` 字段一致。
 
 ## 26.8.10 — 2026-12-21
 
