@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape::config_service::gateway_rule_service::GatewayRuleConfigService;
 use landscape::sys_service::{config_service::LandscapeConfigService, gateway::GatewayService};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
@@ -10,7 +10,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_gateway_paths() -> OpenApiRouter<LandscapeApp> {
@@ -75,7 +75,7 @@ async fn create_gateway_rule(
 )]
 async fn get_gateway_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<HttpUpstreamRuleConfig> {
     let result = state.managed.gateway_rules.find_rule(id).await?;
     if let Some(config) = result {
@@ -94,7 +94,7 @@ async fn get_gateway_rule(
 )]
 async fn delete_gateway_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.gateway_rules.delete_rule(id).await?;
 

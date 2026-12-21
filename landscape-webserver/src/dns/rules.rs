@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::{ConfigId, FlowId};
 use landscape_common::dns::rule::DNSRuleConfig;
@@ -9,7 +9,7 @@ use utoipa_axum::routes;
 use landscape_common::dns::rule::DnsRuleError;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_dns_rule_config_paths() -> OpenApiRouter<LandscapeApp> {
@@ -54,7 +54,7 @@ async fn get_dns_rules(
 )]
 async fn get_flow_dns_rules(
     State(state): State<LandscapeApp>,
-    Path(id): Path<FlowId>,
+    ApiPath(id): ApiPath<FlowId>,
 ) -> LandscapeApiResult<Vec<DNSRuleConfig>> {
     let mut result = state.managed.dns_rule_service.list_flow_configs(id).await?;
     result.sort_by_key(|a| a.index);
@@ -73,7 +73,7 @@ async fn get_flow_dns_rules(
 )]
 async fn get_dns_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<DNSRuleConfig> {
     LandscapeApiResp::success(state.managed.dns_rule_service.find_required(id).await?)
 }
@@ -124,7 +124,7 @@ async fn add_dns_rules(
 )]
 async fn del_dns_rules(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.dns_rule_service.delete_required(id).await?;
     LandscapeApiResp::success(())

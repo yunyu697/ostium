@@ -1,4 +1,4 @@
-use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Path, State};
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
@@ -12,7 +12,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::{JsonBody, UploadFileForm};
+use crate::api::{ApiPath, ApiQuery, JsonBody, UploadFileForm};
 use crate::{
     UPLOAD_GEO_FILE_SIZE_LIMIT, api::LandscapeApiResp, error::LandscapeApiError,
     error::LandscapeApiResult,
@@ -61,7 +61,7 @@ async fn get_geo_ip_tasks(
 )]
 async fn cancel_geo_ip_task(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<bool> {
     LandscapeApiResp::success(state.managed.geo_ip_service.cancel_geo_task(id))
 }
@@ -75,7 +75,7 @@ async fn cancel_geo_ip_task(
 )]
 async fn lookup_geo_ip_address(
     State(state): State<LandscapeApp>,
-    Query(query): Query<QueryGeoIpAddress>,
+    ApiQuery(query): ApiQuery<QueryGeoIpAddress>,
 ) -> LandscapeApiResult<Vec<GeoIpLookupResult>> {
     LandscapeApiResp::success(state.managed.geo_ip_service.lookup_ip(&query.ip).await?)
 }
@@ -95,7 +95,7 @@ async fn lookup_geo_ip_address(
 )]
 async fn get_geo_ip_cache_detail(
     State(state): State<LandscapeApp>,
-    Query(key): Query<GeoFileCacheKey>,
+    ApiQuery(key): ApiQuery<GeoFileCacheKey>,
 ) -> LandscapeApiResult<GeoIpConfig> {
     let result = state.managed.geo_ip_service.get_cache_value_by_key(&key).await;
     if let Some(result) = result {
@@ -119,7 +119,7 @@ async fn get_geo_ip_cache_detail(
 )]
 async fn search_geo_ip_cache(
     State(state): State<LandscapeApp>,
-    Query(query): Query<QueryGeoKey>,
+    ApiQuery(query): ApiQuery<QueryGeoKey>,
 ) -> LandscapeApiResult<Vec<GeoFileCacheKey>> {
     LandscapeApiResp::success(state.managed.geo_ip_service.search_keys(&query).await?)
 }
@@ -177,7 +177,7 @@ async fn refresh_geo_ip_config_by_name(
 )]
 async fn get_geo_ips(
     State(state): State<LandscapeApp>,
-    Query(q): Query<QueryGeoIpConfig>,
+    ApiQuery(q): ApiQuery<QueryGeoIpConfig>,
 ) -> LandscapeApiResult<Vec<GeoIpSourceConfig>> {
     let result = state.managed.geo_ip_service.query_geo_by_name(q.name).await;
     LandscapeApiResp::success(result)
@@ -195,7 +195,7 @@ async fn get_geo_ips(
 )]
 async fn get_geo_ip_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<GeoIpSourceConfig> {
     let result = state.managed.geo_ip_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -247,7 +247,7 @@ async fn add_many_geo_ips(
 )]
 async fn del_geo_ip(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.geo_ip_service.delete(id).await?;
     LandscapeApiResp::success(())
@@ -265,7 +265,7 @@ async fn del_geo_ip(
 )]
 async fn download_geo_ip_dat(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> Result<Response, LandscapeApiError> {
     let bytes = state.managed.geo_ip_service.get_raw_dat(id).await?;
     let mut headers = HeaderMap::new();
@@ -289,7 +289,7 @@ async fn download_geo_ip_dat(
 )]
 async fn download_geo_ip_snapshot(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> Result<Response, LandscapeApiError> {
     match state.managed.geo_ip_service.get_snapshot_or_start_download(id).await? {
         RawDatState::Ready(bytes) => {

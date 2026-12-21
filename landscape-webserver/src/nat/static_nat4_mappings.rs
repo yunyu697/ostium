@@ -1,4 +1,4 @@
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::ConfigId;
 use landscape_common::config_service::static_nat::config::PortConflictCheckResponse;
@@ -12,7 +12,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, ApiQuery, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_static_nat_mapping_v4_paths() -> OpenApiRouter<LandscapeApp> {
@@ -59,7 +59,7 @@ async fn get_static_nat_mappings_v4(
 )]
 async fn get_static_nat_mapping_v4(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<StaticNatMappingV4ConfigView> {
     let result = state.managed.static_nat4_mapping_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -98,7 +98,7 @@ async fn add_static_nat_mapping_v4(
 )]
 async fn update_static_nat_mapping_v4(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
     JsonBody(body): JsonBody<UpdateStaticNatMappingV4Config>,
 ) -> LandscapeApiResult<StaticNatMappingV4ConfigView> {
     if state.managed.static_nat4_mapping_service.find_by_id(id).await?.is_none() {
@@ -139,7 +139,7 @@ async fn add_many_static_nat_mappings_v4(
 )]
 async fn del_static_nat_mapping_v4(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.static_nat4_mapping_service.delete(id).await?;
     LandscapeApiResp::success(())
@@ -163,7 +163,7 @@ struct CheckConflictQuery {
 )]
 async fn check_static_nat_v4_conflict(
     State(state): State<LandscapeApp>,
-    Query(params): Query<CheckConflictQuery>,
+    ApiQuery(params): ApiQuery<CheckConflictQuery>,
 ) -> LandscapeApiResult<PortConflictCheckResponse> {
     let protocols: Vec<u8> =
         params.protocols.split(',').filter_map(|s| s.trim().parse().ok()).collect();

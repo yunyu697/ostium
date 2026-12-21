@@ -1,4 +1,4 @@
-use axum::extract::{Query, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::metric::connect::{
     ConnectGlobalStats, ConnectHistoryQueryParams, ConnectHistoryResponse, ConnectMetricPoint,
@@ -13,7 +13,7 @@ use landscape_common::service::ServiceStatus;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::{JsonBody, LandscapeApiResp};
+use crate::api::{ApiQuery, JsonBody, LandscapeApiResp};
 use crate::error::LandscapeApiResult;
 
 use crate::LandscapeApp;
@@ -103,7 +103,7 @@ async fn get_connect_metric_info(
 )]
 async fn get_connect_history(
     State(state): State<LandscapeApp>,
-    Query(params): Query<ConnectHistoryQueryParams>,
+    ApiQuery(params): ApiQuery<ConnectHistoryQueryParams>,
 ) -> LandscapeApiResult<ConnectHistoryResponse> {
     let data = state.system.metric_service.history_summaries_complex(params).await?;
     LandscapeApiResp::success(data)
@@ -119,7 +119,7 @@ async fn get_connect_history(
 )]
 async fn get_connect_global_stats(
     State(state): State<LandscapeApp>,
-    Query(params): Query<GetConnectGlobalStatsParams>,
+    ApiQuery(params): ApiQuery<GetConnectGlobalStatsParams>,
 ) -> LandscapeApiResult<ConnectGlobalStats> {
     let data =
         state.system.metric_service.get_global_stats(params.force_refresh.unwrap_or(false)).await?;
@@ -164,7 +164,7 @@ async fn get_dst_ip_stats(
 )]
 async fn get_history_src_ip_stats(
     State(state): State<LandscapeApp>,
-    Query(params): Query<ConnectHistoryQueryParams>,
+    ApiQuery(params): ApiQuery<ConnectHistoryQueryParams>,
 ) -> LandscapeApiResult<Vec<IpHistoryStat>> {
     let data = state.system.metric_service.history_src_ip_stats(params).await?;
     LandscapeApiResp::success(data)
@@ -180,7 +180,7 @@ async fn get_history_src_ip_stats(
 )]
 async fn get_history_dst_ip_stats(
     State(state): State<LandscapeApp>,
-    Query(params): Query<ConnectHistoryQueryParams>,
+    ApiQuery(params): ApiQuery<ConnectHistoryQueryParams>,
 ) -> LandscapeApiResult<Vec<IpHistoryStat>> {
     let data = state.system.metric_service.history_dst_ip_stats(params).await?;
     LandscapeApiResp::success(data)
@@ -196,7 +196,7 @@ async fn get_history_dst_ip_stats(
 )]
 async fn get_dns_history(
     State(state): State<LandscapeApp>,
-    Query(params): Query<DnsHistoryQueryParams>,
+    ApiQuery(params): ApiQuery<DnsHistoryQueryParams>,
 ) -> LandscapeApiResult<DnsHistoryResponse> {
     let data = state.system.metric_service.query_dns_history(params).await;
     LandscapeApiResp::success(data)
@@ -212,7 +212,7 @@ async fn get_dns_history(
 )]
 async fn get_dns_summary(
     State(state): State<LandscapeApp>,
-    Query(params): Query<DnsSummaryQueryParams>,
+    ApiQuery(params): ApiQuery<DnsSummaryQueryParams>,
 ) -> LandscapeApiResult<DnsSummaryResponse> {
     let data = state.system.metric_service.get_dns_summary(params).await;
     LandscapeApiResp::success(data)
@@ -228,7 +228,7 @@ async fn get_dns_summary(
 )]
 async fn get_dns_lightweight_summary(
     State(state): State<LandscapeApp>,
-    Query(params): Query<DnsSummaryQueryParams>,
+    ApiQuery(params): ApiQuery<DnsSummaryQueryParams>,
 ) -> LandscapeApiResult<DnsLightweightSummaryResponse> {
     let data = state.system.metric_service.get_dns_lightweight_summary(params).await;
     LandscapeApiResp::success(data)
@@ -241,7 +241,7 @@ async fn get_dns_lightweight_summary(
 )]
 async fn get_dns_live_dashboard(
     State(state): State<LandscapeApp>,
-    Query(params): Query<DnsLiveQuery>,
+    ApiQuery(params): ApiQuery<DnsLiveQuery>,
 ) -> LandscapeApiResult<DnsLiveDashboard> {
     LandscapeApiResp::success(state.system.metric_service.get_dns_live_dashboard(params.flow_id))
 }

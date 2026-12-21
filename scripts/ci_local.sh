@@ -247,6 +247,16 @@ frontend_tests() { fe_install && pnpm --filter landscape-webui run test; }
 scripts_check() {
     bash scripts/check_scripts.sh || return 1
     envelope_check
+    extractor_check
+}
+
+# ---------- backend extractors ----------
+# axum 的 `Path<T>` / `Query<T>` 解析失败走框架默认响应：纯文本 + 内部措辞，既不带
+# `error_id`，也把 `Cannot parse value at index 1` 这种原文透给客户端。统一用
+# `ApiPath` / `ApiQuery`（26.8.12 / 26.8.13），并用判据挡住新增。
+extractor_check() {
+    python3 scripts/check_extractors.py --self-test &&
+        python3 scripts/check_extractors.py
 }
 
 # ---------- frontend envelope ----------

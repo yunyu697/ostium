@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::{ConfigId, FlowId};
 use landscape_common::flow::ip_mark::WanIpRuleConfig;
@@ -9,7 +9,7 @@ use utoipa_axum::routes;
 use landscape_common::flow::ip_mark::DstIpRuleError;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_dst_ip_rule_config_paths() -> OpenApiRouter<LandscapeApp> {
@@ -54,7 +54,7 @@ async fn get_dst_ip_rules(
 )]
 async fn get_flow_dst_ip_rules(
     State(state): State<LandscapeApp>,
-    Path(id): Path<FlowId>,
+    ApiPath(id): ApiPath<FlowId>,
 ) -> LandscapeApiResult<Vec<WanIpRuleConfig>> {
     let mut result = state.managed.dst_ip_rule_service.list_flow_configs(id).await?;
     result.sort_by_key(|a| a.index);
@@ -73,7 +73,7 @@ async fn get_flow_dst_ip_rules(
 )]
 async fn get_dst_ip_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<WanIpRuleConfig> {
     let result = state.managed.dst_ip_rule_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -93,7 +93,7 @@ async fn get_dst_ip_rule(
 )]
 async fn modify_dst_ip_rules(
     State(state): State<LandscapeApp>,
-    Path(_id): Path<ConfigId>,
+    ApiPath(_id): ApiPath<ConfigId>,
     JsonBody(rule): JsonBody<WanIpRuleConfig>,
 ) -> LandscapeApiResult<WanIpRuleConfig> {
     ensure_flow_id_unchanged(&state, &rule).await?;
@@ -147,7 +147,7 @@ async fn add_many_dst_ip_rules(
 )]
 async fn del_dst_ip_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.dst_ip_rule_service.delete(id).await?;
     LandscapeApiResp::success(())

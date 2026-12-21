@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.8.13 — 2026-12-21
+
+### 查询参数也走领域契约：`ApiQuery` 收口 52 处，并用静态判据挡住新增
+
+- `26.8.12` 只修了 `Path`；同一缺陷类在查询参数上面积更大：带类型的 `Query<T>` 一旦反序列化失败（`?limit=abc`），axum 走默认 rejection，回纯文本 `Failed to deserialize query string: invalid digit found in string`，既泄框架措辞，也没有 `error_id`，客户端只能按字符串猜。全仓 `Query<…>` 共 52 处、分布在 23 个 handler 文件。
+- 新增 `LandscapeApiError::QueryRejection` → `request.invalid_query` / 400，公开文案固定「请求查询参数格式不正确，请检查取值」，框架原文只进 `tracing::debug!`。
+- 新增 `ApiQuery<T>` 提取器（`landscape-webserver/src/api.rs`，`FromRequestParts` 包装 `axum::extract::Query`），与 `ApiPath<T>` 同构；52 处 `Query<…>` 全量换成 `ApiQuery<…>`，同一批文件里新出现的带类型 `Path<…>` 一并收敛，并清掉迁移后不再使用的 axum `Query` / `Path` 导入。
+- 单测 2 条：`bad_query_param_returns_domain_envelope`（`?limit=abc` 走 JSON 信封、`error_id=request.invalid_query`、正文不含 `deserialize`）、`good_query_param_still_reaches_handler`（`?limit=20` 仍 200，反证前一条测的是解析失败而不是路由失败）。
+- 新增 `scripts/check_extractors.py` 静态判据：`Query<…>` 一律判红，带类型 `Path<…>` 判红，`Path<String>` 放行（字符串段不存在解析失败），`api.rs` 自身豁免；自带 `--self-test` 9 条断言（4 条违规判红 + 4 条合规放行 + 1 条真实文件读回），判据自己失效时先红。并入既有 `scripts` 门禁（`scripts_check` 追加 `extractor_check`），门禁项数仍是 15。
+- 负向反证：往 `system/ports.rs` 注入裸 `Query<PortQuery>`，门禁判红并打印「共 1 处 文件:行」；还原后复绿。
+- 15 项门禁全绿（`deps` / `check` / `clippy` / `clippy-matrix` / `fmt` / `test-core` / `test-apps` / `test-webserver` / `e2e` / `cformat` / `frontend` / `frontend-types` / `frontend-tests` / `scripts` / `docs`）。
+- 构建侧：先在构建机上自行试用 `wsl --manage <distro> --set-sparse true` 省空间，导致 ext4 目录块校验失败、根分区反复 `emergency_ro`；回退稀疏后用 `e2fsck`（含备份超级块 `-b 32768`）修复目录块、inode 位图与块位图三轮才恢复可写，全程未动 Windows 侧仓库与 220。结论写进运维口径：**本机 vhdx 不再开稀疏**。
+- 220 真机复验：`GET /api/v1/system/alerts?limit=abc` → `400 {"error_id":"request.invalid_query","message":"请求查询参数格式不正确，请检查取值","args":{}}`，正文不含 `deserialize`；`?limit=5` 仍 200 返回真实告警列表。
+
 ## 26.8.12 — 2026-12-21
 
 ### 命令类接口不再把「没做」报成成功：未知对象回 404，路径参数错误回领域码

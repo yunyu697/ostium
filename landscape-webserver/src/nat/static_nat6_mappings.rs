@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::ConfigId;
 use landscape_common::config_service::static_nat::config6::{
@@ -11,7 +11,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_static_nat_mapping_v6_paths() -> OpenApiRouter<LandscapeApp> {
@@ -57,7 +57,7 @@ async fn get_static_nat_mappings_v6(
 )]
 async fn get_static_nat_mapping_v6(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<StaticNatMappingV6ConfigView> {
     let result = state.managed.static_nat6_mapping_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -96,7 +96,7 @@ async fn add_static_nat_mapping_v6(
 )]
 async fn update_static_nat_mapping_v6(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
     JsonBody(body): JsonBody<UpdateStaticNatMappingV6Config>,
 ) -> LandscapeApiResult<StaticNatMappingV6ConfigView> {
     if state.managed.static_nat6_mapping_service.find_by_id(id).await?.is_none() {
@@ -137,7 +137,7 @@ async fn add_many_static_nat_mappings_v6(
 )]
 async fn del_static_nat_mapping_v6(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.static_nat6_mapping_service.delete(id).await?;
     LandscapeApiResp::success(())

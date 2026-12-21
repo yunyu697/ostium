@@ -6,7 +6,7 @@
 //! - `GET /memory/history`:分钟级持久化历史(1m 聚合,默认保留 30 天,
 //!   仅 persistent 构建),服务跨重启的趋势/泄漏排查。
 
-use axum::extract::{Query, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::memtrack::{self, MemorySeriesResponse, MemorySnapshot};
 use landscape_common::self_monitor::memory::{MemHistoryQueryParams, MemHistoryResponse};
@@ -14,6 +14,7 @@ use utoipa::IntoParams;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use crate::api::ApiQuery;
 use crate::{LandscapeApp, api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_memory_paths() -> OpenApiRouter<LandscapeApp> {
@@ -57,7 +58,7 @@ async fn get_memory_modules() -> LandscapeApiResult<MemorySnapshot> {
 )]
 async fn get_memory_modules_history(
     State(state): State<LandscapeApp>,
-    Query(params): Query<MemoryRecentParams>,
+    ApiQuery(params): ApiQuery<MemoryRecentParams>,
 ) -> LandscapeApiResult<MemorySeriesResponse> {
     LandscapeApiResp::success(state.system.metric_service.recent_memory_series(
         params.limit.unwrap_or(DEFAULT_HISTORY_LIMIT),
@@ -75,7 +76,7 @@ async fn get_memory_modules_history(
 )]
 async fn get_memory_persisted_history(
     State(state): State<LandscapeApp>,
-    Query(params): Query<MemHistoryQueryParams>,
+    ApiQuery(params): ApiQuery<MemHistoryQueryParams>,
 ) -> LandscapeApiResult<MemHistoryResponse> {
     LandscapeApiResp::success(state.system.metric_service.query_memory_history(&params).await)
 }

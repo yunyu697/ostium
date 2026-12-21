@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use axum::body::{Body, to_bytes};
-use axum::extract::{ConnectInfo, Path, Query, Request};
+use axum::extract::{ConnectInfo, Path, Request};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{any, get};
@@ -27,6 +27,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
+use crate::api::{ApiPath, ApiQuery};
 
 const PORTAL_CONFIG_VERSION: u32 = 1;
 const PORTAL_TICKET_TTL: Duration = Duration::from_secs(60);
@@ -535,13 +536,13 @@ pub fn get_portal_page_router() -> Router {
 async fn proxy_portal_slash(
     Path(id): Path<String>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    Query(query): Query<PortalQuery>,
+    ApiQuery(query): ApiQuery<PortalQuery>,
     req: Request<Body>,
 ) -> Response {
     proxy_portal(
-        Path::<(String, String)>((id, String::new())),
+        ApiPath::<(String, String)>((id, String::new())),
         ConnectInfo(peer),
-        Query(query),
+        ApiQuery(query),
         req,
     )
     .await
@@ -648,9 +649,9 @@ fn is_hop_by_hop(name: &HeaderName) -> bool {
 }
 
 async fn proxy_portal(
-    Path((id, rest)): Path<(String, String)>,
+    ApiPath((id, rest)): ApiPath<(String, String)>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    Query(query): Query<PortalQuery>,
+    ApiQuery(query): ApiQuery<PortalQuery>,
     req: Request<Body>,
 ) -> Response {
     let id = match normalize_id(&id) {

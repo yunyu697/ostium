@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::service::controller::ConfigStoreFlowController;
 use landscape_common::{
@@ -16,7 +16,7 @@ use landscape_common::flow::FlowRuleError;
 use landscape_common::flow::{FlowEntryMatchMode, FlowEntryRule};
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 use landscape_common::flow::api::ApiFlowConfig;
@@ -183,7 +183,7 @@ async fn get_flow_rules(
 )]
 async fn get_flow_rule_by_flow_id(
     State(state): State<LandscapeApp>,
-    Path(id): Path<FlowId>,
+    ApiPath(id): ApiPath<FlowId>,
 ) -> LandscapeApiResult<ApiFlowConfig> {
     if id == 0 {
         return LandscapeApiResp::success(default_flow_config().await);
@@ -220,7 +220,7 @@ async fn default_flow_config() -> ApiFlowConfig {
 )]
 async fn get_flow_rule_hits(
     State(state): State<LandscapeApp>,
-    Path(id): Path<FlowId>,
+    ApiPath(id): ApiPath<FlowId>,
 ) -> LandscapeApiResult<FlowHitsResp> {
     if id == 0 {
         let counters = landscape_ebpf::maps::flow::hits::read_flow_hit_counters(&state.ebpf_paths);
@@ -292,7 +292,7 @@ fn entry_label(rule: &FlowEntryRule) -> (String, String) {
 )]
 async fn get_flow_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<ApiFlowConfig> {
     let result = state.managed.flow_rule_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -340,7 +340,7 @@ async fn add_flow_rule(
 )]
 async fn del_flow_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.flow_rule_service.delete_flow_cascade(id).await?;
     LandscapeApiResp::success(())

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::ConfigId;
 use landscape_common::service::ServiceConfigError;
@@ -13,7 +13,7 @@ use landscape_common::wan_link::{
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{LandscapeApp, api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_wan_link_paths() -> OpenApiRouter<LandscapeApp> {
@@ -65,7 +65,7 @@ async fn get_all_wan_link_status(
 )]
 async fn get_wan_link_runtime_status(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<WanLinkSectionsSnapshot> {
     if let Some(snapshot) = state.managed.wan_link_service.get_section_runtime_status(id) {
         LandscapeApiResp::success(snapshot)
@@ -87,7 +87,7 @@ async fn get_wan_link_runtime_status(
 )]
 async fn get_wan_link(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<WanLinkConfig> {
     if let Some(link) = state.managed.wan_link_service.find_by_id(id).await? {
         LandscapeApiResp::success(link)
@@ -128,7 +128,7 @@ async fn create_wan_link(
 )]
 async fn update_wan_link(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
     JsonBody(body): JsonBody<UpdateWanLinkConfig>,
 ) -> LandscapeApiResult<WanLinkConfig> {
     let old = state.managed.wan_link_service.find_by_id(id).await?;
@@ -152,7 +152,7 @@ async fn update_wan_link(
 )]
 async fn delete_wan_link(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<Option<ServiceStatus>> {
     if let Some(config) = state.managed.wan_link_service.find_by_id(id).await?
         && matches!(config.kind, WanLinkKind::Pppd { .. })

@@ -5,10 +5,11 @@
 
 use std::time::Duration;
 
-use axum::extract::{Path, Query};
+use axum::extract::Path;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpStream;
 
+use crate::api::ApiQuery;
 use crate::apps::runtime::run_timeout;
 
 type ApiResult = Result<axum::Json<serde_json::Value>, (axum::http::StatusCode, String)>;
@@ -236,7 +237,7 @@ pub struct LogQuery {
     params(("id" = String, Path), ("tail" = Option<u32>, Query)),
     responses((status = 200, description = "Success", body = inline(serde_json::Value)))
 )]
-pub async fn service_logs(Path(id): Path<String>, Query(q): Query<LogQuery>) -> ApiResult {
+pub async fn service_logs(Path(id): Path<String>, ApiQuery(q): ApiQuery<LogQuery>) -> ApiResult {
     let p = preset(&id).ok_or_else(|| err(format!("未知服务应用：{id}")))?;
     let tail = q.tail.unwrap_or(120).clamp(1, 500).to_string();
     let (_, out, err) =

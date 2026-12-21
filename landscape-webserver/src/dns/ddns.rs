@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::ConfigId;
 use landscape_common::ddns::{DdnsJobRuntime, DdnsTaskProgress};
@@ -6,7 +6,7 @@ use landscape_common::service::controller::ConfigStoreController;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{LandscapeApp, api::LandscapeApiResp, error::LandscapeApiResult};
 
 use landscape_common::ddns::api::ApiDdnsJob;
@@ -59,7 +59,7 @@ async fn list_ddns_job_status(
 )]
 async fn get_ddns_job(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<Option<ApiDdnsJob>> {
     LandscapeApiResp::success(app.managed.ddns_service.find_by_id(id).await?.map(Into::into))
 }
@@ -108,7 +108,7 @@ async fn list_ddns_tasks(
 )]
 async fn trigger_ddns_job_sync(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<DdnsJobRuntime> {
     LandscapeApiResp::success(app.managed.ddns_service.sync_job_now(id).await?)
 }
@@ -125,7 +125,7 @@ async fn trigger_ddns_job_sync(
 )]
 async fn cancel_ddns_job_sync(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<DdnsJobRuntime> {
     LandscapeApiResp::success(app.managed.ddns_service.cancel_job_sync(id).await?)
 }
@@ -143,7 +143,7 @@ async fn cancel_ddns_job_sync(
 )]
 async fn update_ddns_job(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
     JsonBody(mut payload): JsonBody<ApiDdnsJob>,
 ) -> LandscapeApiResult<ApiDdnsJob> {
     payload.id = id;
@@ -164,7 +164,7 @@ async fn update_ddns_job(
 )]
 async fn delete_ddns_job(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     app.managed.ddns_service.checked_delete(id).await?;
     LandscapeApiResp::success(())

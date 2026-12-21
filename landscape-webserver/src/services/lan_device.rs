@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::metric::connect::{ConnectHistoryQueryParams, IpHistoryStat};
 use landscape_common::net::MacAddr;
@@ -16,6 +16,7 @@ use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::LandscapeApp;
+use crate::api::{ApiPath, ApiQuery};
 use crate::error::LandscapeApiError;
 use crate::system::device_guard::{
     DeviceGuardAction, DeviceGuardAuditResponse, DeviceGuardControl, DeviceGuardError,
@@ -475,7 +476,7 @@ async fn get_device_guard(
 )]
 async fn get_device_guard_audit(
     State(state): State<LandscapeApp>,
-    Query(query): Query<DeviceGuardAuditQuery>,
+    ApiQuery(query): ApiQuery<DeviceGuardAuditQuery>,
 ) -> LandscapeApiResult<DeviceGuardAuditResponse> {
     let limit = query.limit.unwrap_or(50);
     LandscapeApiResp::success(state.device_guard.audit(limit).await)
@@ -497,7 +498,7 @@ async fn get_device_guard_audit(
 )]
 async fn update_device_guard(
     State(state): State<LandscapeApp>,
-    Path(entry_id): Path<Uuid>,
+    ApiPath(entry_id): ApiPath<Uuid>,
     axum::Json(request): axum::Json<DeviceGuardActionRequest>,
 ) -> LandscapeApiResult<Option<DeviceGuardControl>> {
     let control = state

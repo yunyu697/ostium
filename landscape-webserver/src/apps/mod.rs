@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::extract::{DefaultBodyLimit, Path, Query};
+use axum::extract::{DefaultBodyLimit, Path};
 use axum::http::StatusCode;
 use landscape_apps::model::MihomoProfile;
 use landscape_apps::spec as app_spec;
@@ -30,6 +30,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
+use crate::api::{ApiPath, ApiQuery};
 
 type ApiResult = Result<Json<serde_json::Value>, (StatusCode, String)>;
 
@@ -659,7 +660,7 @@ async fn create_import(Path(kind): Path<String>, Json(body): Json<serde_json::Va
     params(("kind" = String, Path, description = "应用标识"), ("cfg_id" = String, Path, description = "配置标识")),
     responses((status = 200, description = "Success"))
 )]
-async fn import_origin(Path((kind, cfg_id)): Path<(String, String)>) -> ApiResult {
+async fn import_origin(ApiPath((kind, cfg_id)): ApiPath<(String, String)>) -> ApiResult {
     let id = resolve(&kind)?;
     let path = origin_file(id.key(), &cfg_id);
     let content = std::fs::read_to_string(&path).unwrap_or_default();
@@ -969,7 +970,7 @@ struct InstallQuery {
     params(("kind" = String, Path, description = "应用标识")),
     responses((status = 200, description = "Success"))
 )]
-async fn app_install(Path(kind): Path<String>, Query(q): Query<InstallQuery>) -> ApiResult {
+async fn app_install(Path(kind): Path<String>, ApiQuery(q): ApiQuery<InstallQuery>) -> ApiResult {
     let id = resolve(&kind)?;
     ensure_lifecycle_allowed(id)?;
     let v = runtime::ensure_binary(id, q.force.unwrap_or(false)).await.map_err(io_err)?;
@@ -1121,7 +1122,7 @@ async fn app_connection(Path(kind): Path<String>) -> ApiResult {
 )]
 async fn app_logs(
     Path(kind): Path<String>,
-    axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>,
+    ApiQuery(q): ApiQuery<std::collections::HashMap<String, String>>,
 ) -> ApiResult {
     let id = resolve(&kind)?;
     let lines = q.get("lines").and_then(|v| v.parse::<usize>().ok()).unwrap_or(100).min(2000);
@@ -1359,7 +1360,7 @@ struct KernelQuery {
     params(("kind" = String, Path, description = "应用标识")),
     responses((status = 200, description = "Success"))
 )]
-async fn app_kernel(Path(kind): Path<String>, Query(q): Query<KernelQuery>) -> ApiResult {
+async fn app_kernel(Path(kind): Path<String>, ApiQuery(q): ApiQuery<KernelQuery>) -> ApiResult {
     let id = resolve(&kind)?;
     Ok(Json(kernel::info(id, q.refresh.unwrap_or(false)).await))
 }
@@ -1373,7 +1374,7 @@ async fn app_kernel(Path(kind): Path<String>, Query(q): Query<KernelQuery>) -> A
     params(("kind" = String, Path, description = "应用标识")),
     responses((status = 200, description = "Success"))
 )]
-async fn app_update(Path(kind): Path<String>, Query(q): Query<UpdateQuery>) -> ApiResult {
+async fn app_update(Path(kind): Path<String>, ApiQuery(q): ApiQuery<UpdateQuery>) -> ApiResult {
     let id = resolve(&kind)?;
     // 自动检查只读缓存；手动点「检查更新」默认强制回源。
     Ok(Json(runtime::check_update(id, q.refresh.unwrap_or(true)).await))
@@ -1396,7 +1397,7 @@ struct UpdateQuery {
 )]
 async fn app_update_apply(
     Path(kind): Path<String>,
-    Query(q): Query<UpdateApplyQuery>,
+    ApiQuery(q): ApiQuery<UpdateApplyQuery>,
 ) -> ApiResult {
     let id = resolve(&kind)?;
     ensure_lifecycle_allowed(id)?;
@@ -1535,7 +1536,7 @@ struct KernelUploadQuery {
 async fn app_kernel_upload(
     State(state): State<LandscapeApp>,
     Path(kind): Path<String>,
-    Query(q): Query<KernelUploadQuery>,
+    ApiQuery(q): ApiQuery<KernelUploadQuery>,
     body: Bytes,
 ) -> ApiResult {
     let id = resolve(&kind)?;

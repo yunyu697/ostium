@@ -7,7 +7,7 @@ use landscape_common::config_service::enrolled_device::{
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{LandscapeApp, api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_enrolled_device_config_paths() -> OpenApiRouter<LandscapeApp> {
@@ -90,7 +90,7 @@ async fn list_enrolled_devices(
 )]
 async fn get_enrolled_device(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<Option<EnrolledDevice>> {
     let result = app.managed.enrolled_device_service.get(id).await;
     LandscapeApiResp::success(result)
@@ -125,7 +125,7 @@ async fn push_enrolled_device(
 )]
 async fn update_enrolled_device(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
     JsonBody(mut payload): JsonBody<EnrolledDevice>,
 ) -> LandscapeApiResult<()> {
     payload.id = id;
@@ -149,7 +149,7 @@ async fn update_enrolled_device(
 )]
 async fn delete_enrolled_device(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     app.managed
         .enrolled_device_service

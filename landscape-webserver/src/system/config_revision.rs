@@ -22,7 +22,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 use crate::system::config::{import_init_config_content, parse_and_validate_init_config};
 
@@ -221,7 +221,7 @@ async fn diff_config_revision(
     State(state): State<LandscapeApp>,
     State(config): State<LandscapeConfigService>,
     Path(id): Path<String>,
-    axum::extract::Query(query): axum::extract::Query<DiffQuery>,
+    ApiQuery(query): ApiQuery<DiffQuery>,
 ) -> LandscapeApiResult<ConfigRevisionDiff> {
     let (left_meta, left) = read_revision(&state.home_path, &id)?;
     let current_hash = current_revision_hash(&config).await?;

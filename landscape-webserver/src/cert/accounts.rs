@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::cert::CertError;
 use landscape_common::cert::account::CertAccountConfig;
@@ -8,7 +8,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_cert_account_paths() -> OpenApiRouter<LandscapeApp> {
@@ -63,7 +63,7 @@ async fn create_cert_account(
 )]
 async fn get_cert_account(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertAccountConfig> {
     let result = state.managed.cert_account_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -85,7 +85,7 @@ async fn get_cert_account(
 )]
 async fn delete_cert_account(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.cert_service.ensure_account_mutation_allowed(id).await?;
     state.managed.cert_account_service.delete(id).await?;
@@ -106,7 +106,7 @@ async fn delete_cert_account(
 )]
 async fn register_cert_account(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertAccountConfig> {
     let result = state.managed.cert_account_service.register_account(id).await?;
     state.managed.cert_service.sync_account_status_hint(id, &result.status).await;
@@ -126,7 +126,7 @@ async fn register_cert_account(
 )]
 async fn verify_cert_account(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertAccountConfig> {
     let result = state.managed.cert_account_service.verify_account(id).await?;
     state.managed.cert_service.sync_account_status_hint(id, &result.status).await;
@@ -146,7 +146,7 @@ async fn verify_cert_account(
 )]
 async fn deactivate_cert_account(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertAccountConfig> {
     state.managed.cert_service.ensure_account_mutation_allowed(id).await?;
     let result = state.managed.cert_account_service.deactivate_account(id).await?;

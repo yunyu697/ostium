@@ -12,7 +12,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use landscape::get_iface_by_name;
 use landscape_apps::AppId;
@@ -56,6 +56,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
+use crate::api::ApiQuery;
 use crate::apps::runtime;
 
 type ApiError = (StatusCode, Json<Value>);
@@ -2977,7 +2978,7 @@ struct EventListQuery {
 )]
 async fn list_app_wirings(
     State(_state): State<LandscapeApp>,
-    Query(q): Query<WiringListQuery>,
+    ApiQuery(q): ApiQuery<WiringListQuery>,
 ) -> ApiResult<Json<Value>> {
     let db = db_state()?;
     let mut query = WiringEntity::find();
@@ -3073,7 +3074,7 @@ async fn get_app_wiring(
 )]
 async fn list_scopes(
     State(_state): State<LandscapeApp>,
-    Query(q): Query<ScopeListQuery>,
+    ApiQuery(q): ApiQuery<ScopeListQuery>,
 ) -> ApiResult<Json<Value>> {
     let db = db_state()?;
     let mut query = ScopeEntity::find();
@@ -3295,7 +3296,7 @@ async fn prune_failover_events(db: &DatabaseConnection, retain: u64) -> Result<u
 )]
 async fn list_failover_events(
     State(_state): State<LandscapeApp>,
-    Query(q): Query<EventListQuery>,
+    ApiQuery(q): ApiQuery<EventListQuery>,
 ) -> ApiResult<Json<Value>> {
     let db = db_state()?;
     let mut query = EventEntity::find();

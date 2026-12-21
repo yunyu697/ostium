@@ -15,7 +15,7 @@ use std::path::{Path as FsPath, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Json;
-use axum::extract::{Path as AxumPath, Query, State};
+use axum::extract::{Path as AxumPath, State};
 use hmac::{Hmac, KeyInit, Mac};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::concurrency::spawn_task;
@@ -30,7 +30,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
 const ALERT_DIR: &str = "alerts";
@@ -631,7 +631,7 @@ fn validate_webhook_url(raw: &str, required: bool) -> Result<String, LandscapeAp
 )]
 pub async fn list_alerts(
     State(state): State<LandscapeApp>,
-    Query(query): Query<AlertQuery>,
+    ApiQuery(query): ApiQuery<AlertQuery>,
 ) -> LandscapeApiResult<AlertList> {
     let store = load_store(&state.home_path)?;
     let unacked = store.events.iter().filter(|e| !e.acknowledged).count();

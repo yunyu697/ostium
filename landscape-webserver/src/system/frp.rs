@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Json;
-use axum::extract::Query;
+
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::args::LAND_HOME_PATH;
 use once_cell::sync::Lazy;
@@ -29,7 +29,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::apps::runtime::run_timeout;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
@@ -827,7 +827,7 @@ pub async fn stop_frp() -> LandscapeApiResult<FrpStatus> {
     params(("tail" = Option<u32>, Query)),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<serde_json::Value>)))
 )]
-pub async fn frp_logs(Query(q): Query<FrpLogQuery>) -> LandscapeApiResult<serde_json::Value> {
+pub async fn frp_logs(ApiQuery(q): ApiQuery<FrpLogQuery>) -> LandscapeApiResult<serde_json::Value> {
     let tail = q.tail.unwrap_or(120).clamp(1, 500).to_string();
     let (_, out, err) =
         run_timeout("journalctl", &["-u", UNIT_NAME, "-n", &tail, "--no-pager", "-o", "cat"], 30)

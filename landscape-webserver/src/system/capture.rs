@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Json;
-use axum::extract::{Path as AxumPath, Query};
+use axum::extract::Path as AxumPath;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
@@ -27,7 +27,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::apps::runtime::run_timeout;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
@@ -292,7 +292,9 @@ async fn list_items(limit: usize) -> Result<Vec<CaptureItem>, String> {
     params(("limit" = Option<usize>, Query, description = "最多返回条数，默认 50")),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<CaptureSnapshot>)))
 )]
-pub async fn get_capture(Query(q): Query<CaptureTailQuery>) -> LandscapeApiResult<CaptureSnapshot> {
+pub async fn get_capture(
+    ApiQuery(q): ApiQuery<CaptureTailQuery>,
+) -> LandscapeApiResult<CaptureSnapshot> {
     let _guard = LOCK.lock().await;
     let captures = list_items(q.limit).await.map_err(LandscapeApiError::Capture)?;
     LandscapeApiResp::success(CaptureSnapshot {

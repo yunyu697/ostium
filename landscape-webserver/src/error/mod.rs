@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::extract::rejection::{JsonRejection, PathRejection};
+use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use landscape_common::api_response::LandscapeApiResp as CommonLandscapeApiResp;
@@ -179,6 +179,9 @@ pub enum LandscapeApiError {
     /// 路径参数解析失败。框架原文只进日志，不透给客户端。
     #[error("Invalid path parameters")]
     PathRejection(PathRejection),
+    /// 查询参数解析失败。与路径参数同理：只给领域码与可读话术，不透框架原文。
+    #[error("Invalid query parameters")]
+    QueryRejection(QueryRejection),
 }
 
 impl LandscapeApiError {
@@ -254,6 +257,7 @@ impl LandscapeApiError {
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
             Self::PathRejection(_) => "request.invalid_path",
+            Self::QueryRejection(_) => "request.invalid_query",
         }
     }
 
@@ -329,6 +333,7 @@ impl LandscapeApiError {
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
             Self::PathRejection(_) => StatusCode::BAD_REQUEST,
+            Self::QueryRejection(_) => StatusCode::BAD_REQUEST,
         }
     }
 
@@ -403,6 +408,7 @@ impl LandscapeApiError {
                 serde_json::json!({})
             }
             Self::PathRejection(_) => serde_json::json!({}),
+            Self::QueryRejection(_) => serde_json::json!({}),
         }
     }
 
@@ -479,6 +485,11 @@ impl LandscapeApiError {
             Self::PathRejection(rejection) => {
                 tracing::debug!("path parameter rejected: {rejection}");
                 "请求路径参数格式不正确，请检查取值".to_string()
+            }
+            // 查询参数同理：`?limit=abc` 这类不该把 `Failed to deserialize query string` 抛给界面。
+            Self::QueryRejection(rejection) => {
+                tracing::debug!("query parameter rejected: {rejection}");
+                "请求查询参数格式不正确，请检查取值".to_string()
             }
         }
     }

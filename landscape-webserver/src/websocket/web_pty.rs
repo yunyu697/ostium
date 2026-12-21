@@ -1,7 +1,7 @@
 use axum::{
     Router,
     extract::{
-        Query, WebSocketUpgrade,
+        WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
     response::IntoResponse,
@@ -16,13 +16,14 @@ use landscape_common::{
 use tokio::sync::{broadcast, mpsc};
 
 use crate::LandscapeApp;
+use crate::api::ApiQuery;
 
 pub async fn get_web_pty_socks_paths() -> Router<LandscapeApp> {
     Router::new().route("/sessions", get(create_pty))
 }
 
 async fn create_pty(
-    Query(param): Query<serde_json::Value>,
+    ApiQuery(param): ApiQuery<serde_json::Value>,
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
     fn parse_u16(v: &serde_json::Value) -> u16 {

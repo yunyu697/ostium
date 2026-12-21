@@ -6,13 +6,12 @@
 
 use std::{collections::HashSet, process::Stdio};
 
-use axum::extract::Query;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 use utoipa::ToSchema;
 
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
 /// 默认检查的端口：Ostium 自己、DNS、常见服务与两个组网应用。
@@ -59,7 +58,9 @@ pub struct PortCheckResp {
     params(("ports" = Option<String>, Query, description = "逗号分隔端口，缺省 53,80,443,1883,8123,3000,8086,9993,41641")),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<PortCheckResp>)))
 )]
-pub async fn get_port_owners(Query(q): Query<PortQuery>) -> LandscapeApiResult<PortCheckResp> {
+pub async fn get_port_owners(
+    ApiQuery(q): ApiQuery<PortQuery>,
+) -> LandscapeApiResult<PortCheckResp> {
     let ports = parse_ports(q.ports.as_deref());
     let raw = read_ss().await?;
     LandscapeApiResp::success(check_ports(&ports, &raw))

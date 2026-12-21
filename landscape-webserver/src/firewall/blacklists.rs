@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::ConfigId;
 use landscape_common::service::controller::ConfigStoreController;
@@ -11,7 +11,7 @@ use utoipa_axum::routes;
 use landscape_common::wan_service::firewall::FirewallError;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -54,7 +54,7 @@ async fn get_firewall_blacklists(
 )]
 async fn get_firewall_blacklist(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<FirewallBlacklistConfig> {
     let result = state.managed.firewall_blacklist_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -91,7 +91,7 @@ async fn add_firewall_blacklist(
 )]
 async fn del_firewall_blacklist(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.firewall_blacklist_service.delete(id).await?;
     LandscapeApiResp::success(())

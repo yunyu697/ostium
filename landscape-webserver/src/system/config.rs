@@ -1,4 +1,4 @@
-use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
+use axum::extract::{DefaultBodyLimit, Multipart, State};
 use landscape::boot::prepare_init_config_import;
 use landscape::sys_service::config_service::LandscapeConfigService;
 use landscape_common::INIT_FILE_NAME;
@@ -15,7 +15,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::{LandscapeApiResp, UploadFileForm};
+use crate::api::{ApiQuery, LandscapeApiResp, UploadFileForm};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
 const UPLOAD_INIT_CONFIG_SIZE_LIMIT: usize = 16 * 1024 * 1024;
@@ -140,7 +140,7 @@ async fn export_init_config(
 )]
 async fn import_init_config(
     State(state): State<LandscapeApp>,
-    Query(query): Query<ImportInitConfigQuery>,
+    ApiQuery(query): ApiQuery<ImportInitConfigQuery>,
     multipart: Multipart,
 ) -> LandscapeApiResult<ImportInitConfigResponse> {
     // Upload only validates the init file. When upload_only is disabled, this endpoint only

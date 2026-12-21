@@ -1,4 +1,4 @@
-use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Path, State};
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
@@ -12,7 +12,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::{JsonBody, UploadFileForm};
+use crate::api::{ApiPath, ApiQuery, JsonBody, UploadFileForm};
 use crate::{
     UPLOAD_GEO_FILE_SIZE_LIMIT, api::LandscapeApiResp, error::LandscapeApiError,
     error::LandscapeApiResult,
@@ -62,7 +62,7 @@ async fn get_geo_site_tasks(
 )]
 async fn cancel_geo_site_task(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<bool> {
     LandscapeApiResp::success(state.managed.geo_site_service.cancel_geo_task(id))
 }
@@ -79,7 +79,7 @@ async fn cancel_geo_site_task(
 )]
 async fn lookup_geo_site_domain(
     State(state): State<LandscapeApp>,
-    Query(query): Query<QueryGeoSiteDomain>,
+    ApiQuery(query): ApiQuery<QueryGeoSiteDomain>,
 ) -> LandscapeApiResult<Vec<GeoSiteLookupResult>> {
     LandscapeApiResp::success(state.managed.geo_site_service.lookup_domain(&query.domain).await?)
 }
@@ -99,7 +99,7 @@ async fn lookup_geo_site_domain(
 )]
 async fn get_geo_site_cache_detail(
     State(state): State<LandscapeApp>,
-    Query(key): Query<GeoFileCacheKey>,
+    ApiQuery(key): ApiQuery<GeoFileCacheKey>,
 ) -> LandscapeApiResult<GeoDomainConfig> {
     let result = state.managed.geo_site_service.get_cache_value_by_key(&key).await;
     if let Some(result) = result {
@@ -121,7 +121,7 @@ async fn get_geo_site_cache_detail(
 )]
 async fn get_geo_site_attributes(
     State(state): State<LandscapeApp>,
-    Query(key): Query<GeoFileCacheKey>,
+    ApiQuery(key): ApiQuery<GeoFileCacheKey>,
 ) -> LandscapeApiResult<Vec<String>> {
     LandscapeApiResp::success(state.managed.geo_site_service.list_attributes(&key).await?)
 }
@@ -140,7 +140,7 @@ async fn get_geo_site_attributes(
 )]
 async fn search_geo_site_cache(
     State(state): State<LandscapeApp>,
-    Query(query): Query<QueryGeoKey>,
+    ApiQuery(query): ApiQuery<QueryGeoKey>,
 ) -> LandscapeApiResult<Vec<GeoFileCacheKey>> {
     LandscapeApiResp::success(state.managed.geo_site_service.search_keys(&query).await?)
 }
@@ -180,7 +180,7 @@ async fn refresh_geo_site_cache(State(state): State<LandscapeApp>) -> LandscapeA
 )]
 async fn get_geo_sites(
     State(state): State<LandscapeApp>,
-    Query(q): Query<QueryGeoDomainConfig>,
+    ApiQuery(q): ApiQuery<QueryGeoDomainConfig>,
 ) -> LandscapeApiResult<Vec<GeoSiteSourceConfig>> {
     let result = state.managed.geo_site_service.query_geo_by_name(q.name).await;
     LandscapeApiResp::success(result)
@@ -198,7 +198,7 @@ async fn get_geo_sites(
 )]
 async fn get_geo_rule(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<GeoSiteSourceConfig> {
     let result = state.managed.geo_site_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -250,7 +250,7 @@ async fn add_many_geo_sites(
 )]
 async fn del_geo_site(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.geo_site_service.delete(id).await?;
     LandscapeApiResp::success(())
@@ -268,7 +268,7 @@ async fn del_geo_site(
 )]
 async fn download_geo_site_dat(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> Result<Response, LandscapeApiError> {
     let bytes = state.managed.geo_site_service.get_raw_dat(id).await?;
     let mut headers = HeaderMap::new();
@@ -292,7 +292,7 @@ async fn download_geo_site_dat(
 )]
 async fn download_geo_site_snapshot(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> Result<Response, LandscapeApiError> {
     match state.managed.geo_site_service.get_snapshot_or_start_download(id).await? {
         RawDatState::Ready(bytes) => {

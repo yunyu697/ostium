@@ -12,7 +12,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use axum::{Json, extract::Query};
+use axum::Json;
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use landscape_common::{VERSION, args::LAND_HOME_PATH};
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
 const REPO: &str = "yunyu697/ostium";
@@ -1036,7 +1036,7 @@ pub struct VersionsQuery {
     responses((status = 200, description = "Success", body = inline(serde_json::Value)))
     )]
 pub async fn list_update_versions(
-    Query(q): Query<VersionsQuery>,
+    ApiQuery(q): ApiQuery<VersionsQuery>,
 ) -> LandscapeApiResult<Vec<UpdateSummary>> {
     let channel = q.channel.unwrap_or_else(|| read_state().channel);
     if channel != "stable" && channel != "beta" {
@@ -1181,7 +1181,7 @@ pub async fn rollback_update() -> LandscapeApiResult<JobState> {
     params(("id" = String, Query, description = "任务编号")),
     responses((status = 200, description = "Success", body = inline(serde_json::Value)))
     )]
-pub async fn get_update_job(Query(q): Query<JobReq>) -> LandscapeApiResult<JobState> {
+pub async fn get_update_job(ApiQuery(q): ApiQuery<JobReq>) -> LandscapeApiResult<JobState> {
     let job = read_job(&q.id).map_err(LandscapeApiError::Update)?;
     LandscapeApiResp::success(job)
 }

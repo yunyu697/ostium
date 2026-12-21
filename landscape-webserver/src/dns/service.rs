@@ -1,4 +1,4 @@
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::FlowId;
 use landscape_common::dns::check::{CheckChainDnsResult, CheckDnsReq};
@@ -9,6 +9,7 @@ use utoipa_axum::routes;
 
 use crate::LandscapeApp;
 
+use crate::api::{ApiPath, ApiQuery};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_dns_service_paths() -> OpenApiRouter<LandscapeApp> {
@@ -64,7 +65,7 @@ async fn get_dns_flow_statuses(
 )]
 async fn get_dns_flow_status(
     State(state): State<LandscapeApp>,
-    Path(flow_id): Path<FlowId>,
+    ApiPath(flow_id): ApiPath<FlowId>,
 ) -> LandscapeApiResult<FlowDnsStatus> {
     let status = state
         .system
@@ -115,7 +116,7 @@ async fn stop_dns_service(State(state): State<LandscapeApp>) -> LandscapeApiResu
 )]
 async fn check_domain(
     State(state): State<LandscapeApp>,
-    Query(req): Query<CheckDnsReq>,
+    ApiQuery(req): ApiQuery<CheckDnsReq>,
 ) -> LandscapeApiResult<CheckChainDnsResult> {
     LandscapeApiResp::success(state.system.dns_service.check_domain(req).await)
 }
@@ -136,7 +137,7 @@ async fn check_domain(
 )]
 async fn invalidate_domain_cache(
     State(state): State<LandscapeApp>,
-    Query(req): Query<CheckDnsReq>,
+    ApiQuery(req): ApiQuery<CheckDnsReq>,
 ) -> LandscapeApiResult<CheckChainDnsResult> {
     LandscapeApiResp::success(state.system.dns_service.invalidate_domain_cache(req).await?)
 }
@@ -157,7 +158,7 @@ async fn invalidate_domain_cache(
 )]
 async fn refresh_domain_cache(
     State(state): State<LandscapeApp>,
-    Query(req): Query<CheckDnsReq>,
+    ApiQuery(req): ApiQuery<CheckDnsReq>,
 ) -> LandscapeApiResult<CheckChainDnsResult> {
     LandscapeApiResp::success(state.system.dns_service.refresh_domain_cache(req).await?)
 }

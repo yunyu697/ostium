@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::ConfigId;
 use landscape_common::dns::provider_profile::{
@@ -8,7 +8,7 @@ use landscape_common::service::controller::ConfigStoreController;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{LandscapeApp, api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_dns_provider_profile_paths() -> OpenApiRouter<LandscapeApp> {
@@ -39,7 +39,7 @@ async fn list_provider_profiles(
 )]
 async fn get_provider_profile(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<Option<DnsProviderProfile>> {
     LandscapeApiResp::success(app.managed.dns_provider_profile_service.find_by_id(id).await?)
 }
@@ -86,7 +86,7 @@ async fn validate_provider_profile(
 )]
 async fn update_provider_profile(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
     JsonBody(mut payload): JsonBody<DnsProviderProfile>,
 ) -> LandscapeApiResult<DnsProviderProfile> {
     payload.id = id;
@@ -104,7 +104,7 @@ async fn update_provider_profile(
 )]
 async fn delete_provider_profile(
     State(app): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     app.managed.dns_provider_profile_service.delete_profile(id).await?;
     LandscapeApiResp::success(())

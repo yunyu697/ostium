@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::cert::CertError;
 use landscape_common::cert::order::{CertConfig, CertParsedInfo};
@@ -9,7 +9,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_cert_paths() -> OpenApiRouter<LandscapeApp> {
@@ -95,7 +95,7 @@ async fn create_cert(
 )]
 async fn get_cert(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertConfig> {
     let result = state.managed.cert_service.find_by_id(id).await?;
     if let Some(mut config) = result {
@@ -119,7 +119,7 @@ async fn get_cert(
 )]
 async fn get_cert_info(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertParsedInfo> {
     let result = state.managed.cert_service.get_cert_info(id).await?;
     LandscapeApiResp::success(result)
@@ -137,7 +137,7 @@ async fn get_cert_info(
 )]
 async fn delete_cert(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.cert_service.delete_with_notify(id).await?;
     LandscapeApiResp::success(())
@@ -156,7 +156,7 @@ async fn delete_cert(
 )]
 async fn issue_cert(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertConfig> {
     let result = state.managed.cert_service.issue_cert(id).await?;
     LandscapeApiResp::success(result)
@@ -175,7 +175,7 @@ async fn issue_cert(
 )]
 async fn cancel_cert(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertConfig> {
     let result = state.managed.cert_service.cancel_cert(id).await?;
     LandscapeApiResp::success(result)
@@ -194,7 +194,7 @@ async fn cancel_cert(
 )]
 async fn revoke_cert(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertConfig> {
     let result = state.managed.cert_service.revoke_cert(id).await?;
     LandscapeApiResp::success(result)
@@ -213,7 +213,7 @@ async fn revoke_cert(
 )]
 async fn renew_cert(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<CertConfig> {
     let result = state.managed.cert_service.renew_cert(id).await?;
     LandscapeApiResp::success(result)

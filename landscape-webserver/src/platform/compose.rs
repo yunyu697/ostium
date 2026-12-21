@@ -6,10 +6,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use axum::extract::{Path as AxumPath, Query};
+use axum::extract::Path as AxumPath;
 use serde::{Deserialize, Serialize};
 
-use crate::api::JsonBody;
+use crate::api::{ApiQuery, JsonBody};
 use crate::apps::runtime::run_timeout;
 
 use landscape_common::args::LAND_HOME_PATH;
@@ -403,7 +403,7 @@ pub struct WorkloadLogQuery {
 )]
 pub async fn workload_logs(
     AxumPath(name): AxumPath<String>,
-    Query(q): Query<WorkloadLogQuery>,
+    ApiQuery(q): ApiQuery<WorkloadLogQuery>,
 ) -> ApiResult {
     if !valid_name(&name) {
         return Err((axum::http::StatusCode::BAD_REQUEST, "项目名非法".to_string()));

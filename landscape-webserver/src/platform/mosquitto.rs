@@ -10,10 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use axum::{
-    Json,
-    extract::{Path as AxumPath, Query},
-};
+use axum::{Json, extract::Path as AxumPath};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
@@ -25,7 +22,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::apps::runtime::run_timeout;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
@@ -727,7 +724,7 @@ pub struct LogQuery {
     params(("tail" = Option<u32>, Query)),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<Value>)))
 )]
-pub async fn mosquitto_logs(Query(q): Query<LogQuery>) -> LandscapeApiResult<Value> {
+pub async fn mosquitto_logs(ApiQuery(q): ApiQuery<LogQuery>) -> LandscapeApiResult<Value> {
     let tail = q.tail.unwrap_or(120).clamp(1, 500);
     LandscapeApiResp::success(json!({
         "unit": UNIT,

@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::ConfigId;
 use landscape_common::dns::config::DnsUpstreamConfig;
@@ -9,7 +9,7 @@ use utoipa_axum::routes;
 use landscape_common::dns::upstream::DnsUpstreamError;
 
 use crate::LandscapeApp;
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::{api::LandscapeApiResp, error::LandscapeApiResult};
 
 pub fn get_dns_upstream_config_paths() -> OpenApiRouter<LandscapeApp> {
@@ -44,7 +44,7 @@ async fn get_dns_upstreams(
 )]
 async fn get_dns_upstream(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<DnsUpstreamConfig> {
     let result = state.managed.dns_upstream_service.find_by_id(id).await?;
     if let Some(config) = result {
@@ -96,7 +96,7 @@ async fn add_dns_upstream(
 )]
 async fn del_dns_upstream(
     State(state): State<LandscapeApp>,
-    Path(id): Path<ConfigId>,
+    ApiPath(id): ApiPath<ConfigId>,
 ) -> LandscapeApiResult<()> {
     state.managed.dns_upstream_service.delete(id).await?;
     LandscapeApiResp::success(())

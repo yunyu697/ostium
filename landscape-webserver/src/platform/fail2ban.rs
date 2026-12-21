@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use axum::{Json, extract::Query};
+use axum::Json;
 use chrono::Local;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::args::LAND_HOME_PATH;
@@ -27,7 +27,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::apps::runtime::run_timeout;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
@@ -810,7 +810,7 @@ pub struct LogQuery {
     params(("tail" = Option<u32>, Query)),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<Value>)))
 )]
-pub async fn fail2ban_logs(Query(q): Query<LogQuery>) -> LandscapeApiResult<Value> {
+pub async fn fail2ban_logs(ApiQuery(q): ApiQuery<LogQuery>) -> LandscapeApiResult<Value> {
     let tail = q.tail.unwrap_or(120).clamp(1, 500);
     LandscapeApiResp::success(json!({
         "unit": UNIT,
