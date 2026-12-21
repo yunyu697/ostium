@@ -38,6 +38,10 @@ ORIG_ROOT="${CI_LOCAL_ORIG_ROOT:-${ROOT}}"
 ORIG_SHA="${CI_LOCAL_ORIG_SHA:-$(git -C "${ROOT}" rev-parse HEAD 2>/dev/null || echo unknown)}"
 export CI_LOCAL_ORIG_ROOT="${ORIG_ROOT}" CI_LOCAL_ORIG_SHA="${ORIG_SHA}"
 
+# 门禁只跑一遍就算数，增量缓存纯属浪费：`target/debug/incremental` 曾涨到 67G，
+# 把 WSL 磁盘顶到 102G（见 AGENTS §11）。增量关掉后 debug 产物只留在 deps 里。
+export CARGO_INCREMENTAL=0
+
 ONLY=""
 STRICT=0
 NOSYNC=0
