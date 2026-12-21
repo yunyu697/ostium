@@ -9,7 +9,8 @@
 - 判据边界写清：只有「命令」（改状态、置开关、加成员）在对象不存在时回 4xx；**删除/清理保持幂等 200**（`delete_vlan` 对不存在对象返回 Ok 不变，重试友好）。
 - 新增 `ApiPath<T>` 提取器（`landscape-webserver/src/api.rs`）：`Path` 解析失败转成 `LandscapeApiError::PathRejection`，错误码 `request.invalid_path` / 400，公开文案固定为「请求路径参数格式不正确，请检查取值」，框架原文只进 `tracing::debug!`。用在三个带类型路径段的接口（`/status/{bool}`、`/boot/{bool}`、`/wifi_mode/{WifiMode}`）。
 - 单测 3 条：`missing_iface_on_write_is_404_not_silent_success`（id/状态/args/文案）、`bad_path_param_returns_domain_envelope`（`/boot/True` 走 JSON 信封且不含 `Cannot parse`）、`good_path_param_still_reaches_handler`（`/boot/true` 仍 200，反证上一条测的是解析失败而非路由失败）。
-- 220 真机复验：`NoSuchIface0/boot/false` → `404 {"error_id":"iface.not_found",...}`，`br-lan/boot/True` → `400 {"error_id":"request.invalid_path",...}`，`br-lan/boot/true` 与 VLAN 增删仍 200 `{"data":null}`，接口集合与默认路由无变化。
+- 220 真机复验：`NoSuchIface0/boot/false` → `404 {"error_id":"iface.not_found",...}`，`br-lan/boot/True` → `400 {"error_id":"request.invalid_path",...}`，`br-lan/boot/true` 与 VLAN 增删仍 200 `{"data":null}`，接口集合与默认路由无变化。复验脚本 `docs/design/audit-2026-12-21-vlan-boot-api/verify-failure-paths.sh`。
+- 构建与部署：`release_220.sh` 返回 0，二进制 69,573,616 B / `sha256=60595ec0c571d042…`、`web_index_sha256=481fe13ae6860776…`，`[prune]` 8912K→4980K、引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-0ba6c411d-20261221-201559`；15 项门禁全绿；tag `v26.8.12`。
 
 ## 26.8.11 — 2026-12-21
 

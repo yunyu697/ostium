@@ -44,3 +44,15 @@ POST /api/v1/interfaces/{iface}/boot/{status} -> 200  {"data":null}
 2. **bool 路径参数只认小写**：`POST /boot/True` 回 `400 Invalid URL: Cannot parse value at index 1 with value "True" to a bool` —— 框架原始报错直接透给客户端，没有领域错误码。目前前端只发小写，但契约上仍是漏的。
 
 建议在 26.8.12 一起修：`change_dev_boot_status` 返回 `Result`，未知接口回 `404 iface.not_found`；bool 解析失败包成 `400 iface.invalid_boot_status`，二者补单测。
+
+## 五、修复结果（26.8.12）
+
+两条都按上面的方向修了，错误码与当初的建议差一个：bool 解析失败最终没单独开 `iface.invalid_boot_status`，而是走通用的路径参数错误 `request.invalid_path`（`ApiPath<T>` 提取器统一处理 `/status/{bool}`、`/boot/{bool}`、`/wifi_mode/{WifiMode}` 三处，不为单个接口造枚举）。
+
+| 请求 | 26.8.11 | 26.8.12 |
+|---|---|---|
+| `POST /interfaces/NoSuchIface0/boot/false` | `200 {"data":null}` | `404 {"error_id":"iface.not_found","args":{"iface_name":"NoSuchIface0"}}` |
+| `POST /interfaces/br-lan/boot/True` | 纯文本 `Invalid URL: Cannot parse value …` | `400 {"error_id":"request.invalid_path","message":"请求路径参数格式不正确，请检查取值"}` |
+| `POST /interfaces/br-lan/boot/true` | `200 {"data":null}` | `200 {"data":null}`（不变） |
+| `DELETE /vlan/{不存在的名字}` | `200` | `200`（删除保持幂等，未改） |
+
