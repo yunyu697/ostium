@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.8.9 — 2026-12-21
+
+### TUN 开关只留一个读法
+
+- 新增 `apps::tun_flag(id) -> Option<bool>`：读 `apps/<kind>/profile.json` 的 `tun_enabled`，读不到返回 `None`（「读不到」与「明确关着」分开）。全仓读 TUN 开关只此一处：`tun_enabled(id)`（启动注册 mihomo TUN 链路、`get_app_tun_link` 可用性）、接线出口的 `disabled` 判定、`tun_link::tun_enabled_on_disk()`（TUN 网卡守卫）全部改为调用它。
+- 行为不变（三处调用点本来都只对 mihomo 生效），只是去掉「只认 mihomo」与「再读一遍 profile」两份实现，避免同一事实两处走样。220 实测 `/api/v1/apps/*/connection` 输出与 `26.8.8` 一致：mihomo `tun_enabled=true`、sing-box `disabled`。
+- 15 项门禁全绿；部署 `26.8.9`，二进制 69,571,760 B、`sha256=60e9935f2d2eb9ee…`，`git=f2fe2b4a6`，`web_index_sha256` 未变（本轮无前端改动），静态引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-f2fe2b4a6-20261221-084435`。
+
 ## 26.8.8 — 2026-12-21
 
 ### 接线出口区分「TUN 关闭」与「网卡丢失」
