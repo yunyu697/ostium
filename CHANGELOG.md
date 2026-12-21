@@ -14,6 +14,9 @@
 - 构建侧：先在构建机上自行试用 `wsl --manage <distro> --set-sparse true` 省空间，导致 ext4 目录块校验失败、根分区反复 `emergency_ro`；回退稀疏后用 `e2fsck`（含备份超级块 `-b 32768`）修复目录块、inode 位图与块位图三轮才恢复可写，全程未动 Windows 侧仓库与 220。结论写进运维口径：**本机 vhdx 不再开稀疏**。
 - 220 真机复验：`GET /api/v1/system/alerts?limit=abc` → `400 {"error_id":"request.invalid_query","message":"请求查询参数格式不正确，请检查取值","args":{}}`，正文不含 `deserialize`；`?limit=5` 仍 200 返回真实告警列表。
 
+- 构建与部署：`release_220.sh` 门禁 15 项 PASS（章 `sha=644678810, gates=15`）；release 构建 24m43s，二进制 69,583,184 B / `sha256=9ce2e5825e17a91e…`、`web_index_sha256=aa1c03f7782407ff…`，`[prune]` 8912K→4980K、引用缺失 0 / 孤儿 0，回滚点 `/root/.ostium/bak-deploy-644678810-20261221-230809`；220 `/api/version` = `26.8.13 / git=644678810`。
+- 220 真机复验（`verify_query_26813.py`）：`GET /api/v1/system/alerts?limit=abc` 与 `?unacked=notabool` 均 `400 {"error_id":"request.invalid_query","message":"请求查询参数格式不正确，请检查取值"}`、正文不含 `deserialize`；`?limit=5` 仍 200 返回真实统计；回归两条 `26.8.12` 契约：`POST /interfaces/NoSuchIface0/boot/false` → 404 `iface.not_found`、`POST /interfaces/br-lan/boot/True` → 400 `request.invalid_path`。
+
 ## 26.8.12 — 2026-12-21
 
 ### 命令类接口不再把「没做」报成成功：未知对象回 404，路径参数错误回领域码
