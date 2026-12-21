@@ -82,10 +82,19 @@ wsl --shutdown 2>&1 | Out-Null
 Start-Sleep -Seconds 5
 
 Write-Output '[guard] compact vhdx …'
+$pre = Get-VhdInfo
 wsl --manage $Distro --compact 2>&1 | Out-String | Write-Output
 
 $after = Get-VhdInfo
 Write-Output ("[guard] 回收后: vhdx={0} GB, {1}: free={2} GB" -f $after.VhdGB, $after.Drive, $after.FreeGB)
+
+# `wsl --manage --compact` 在部分 WSL 版本上是空操作（实测 44.05 GB 一个字节没变），
+# 别把「命令没报错」当成「回收成功」。
+if (($pre.VhdGB - $after.VhdGB) -lt 0.5 -and $after.VhdGB -ge $MaxVhdGB) {
+    Write-Output '[guard] compact 未生效（vhdx 体积几乎没变）。这版 WSL 的 --manage --compact 对动态盘是空操作，'
+    Write-Output ("[guard] 需要管理员执行：Optimize-VHD -Path '{0}' -Mode Full" -f $VhdPath)
+    exit 1
+}
 if ($after.FreeGB -lt $MinFreeGB) {
     Write-Output '[guard] 回收后剩余仍低于阈值，需要人工处理宿主机其它占用。'
     exit 1
