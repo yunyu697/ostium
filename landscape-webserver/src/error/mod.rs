@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::extract::rejection::JsonRejection;
+use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use landscape_common::api_response::LandscapeApiResp as CommonLandscapeApiResp;
@@ -7,6 +7,7 @@ use landscape_common::cert::CertError;
 use landscape_common::config::InitConfigError;
 use landscape_common::config_service::enrolled_device::EnrolledDeviceError;
 use landscape_common::config_service::geo::GeoError;
+use landscape_common::config_service::iface::IfaceError;
 use landscape_common::config_service::static_nat::error::StaticNatError;
 use landscape_common::ddns::DdnsError;
 use landscape_common::dns::error::DnsServiceError;
@@ -68,6 +69,8 @@ pub enum LandscapeApiError {
     DstIpRule(#[from] DstIpRuleError),
     #[error(transparent)]
     EnrolledDevice(#[from] EnrolledDeviceError),
+    #[error(transparent)]
+    Iface(#[from] IfaceError),
     #[error(transparent)]
     ServiceConfig(#[from] ServiceConfigError),
     #[error(transparent)]
@@ -173,6 +176,9 @@ pub enum LandscapeApiError {
     JsonError(#[from] serde_json::Error),
     #[error("Invalid request body: {0}")]
     JsonRejection(JsonRejection),
+    /// 路径参数解析失败。框架原文只进日志，不透给客户端。
+    #[error("Invalid path parameters")]
+    PathRejection(PathRejection),
 }
 
 impl LandscapeApiError {
@@ -194,6 +200,7 @@ impl LandscapeApiError {
             Self::NatService(e) => e.error_id(),
             Self::DstIpRule(e) => e.error_id(),
             Self::EnrolledDevice(e) => e.error_id(),
+            Self::Iface(e) => e.error_id(),
             Self::ServiceConfig(e) => e.error_id(),
             Self::Auth(e) => e.error_id(),
             Self::Docker(e) => e.error_id(),
@@ -246,6 +253,7 @@ impl LandscapeApiError {
             Self::DeviceGuardNotFound(_) => "device_guard.not_found",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
+            Self::PathRejection(_) => "request.invalid_path",
         }
     }
 
@@ -267,6 +275,7 @@ impl LandscapeApiError {
             Self::NatService(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
             Self::DstIpRule(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
             Self::EnrolledDevice(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
+            Self::Iface(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
             Self::ServiceConfig(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
             Self::Auth(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
             Self::Docker(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
@@ -319,6 +328,7 @@ impl LandscapeApiError {
             Self::DeviceGuardNotFound(_) => StatusCode::NOT_FOUND,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
+            Self::PathRejection(_) => StatusCode::BAD_REQUEST,
         }
     }
 
@@ -340,6 +350,7 @@ impl LandscapeApiError {
             Self::NatService(e) => e.error_args(),
             Self::DstIpRule(e) => e.error_args(),
             Self::EnrolledDevice(e) => e.error_args(),
+            Self::Iface(e) => e.error_args(),
             Self::ServiceConfig(e) => e.error_args(),
             Self::Auth(e) => e.error_args(),
             Self::Docker(e) => e.error_args(),
@@ -391,6 +402,7 @@ impl LandscapeApiError {
             Self::JsonError(_) | Self::JsonRejection(_) => {
                 serde_json::json!({})
             }
+            Self::PathRejection(_) => serde_json::json!({}),
         }
     }
 
@@ -415,6 +427,7 @@ impl LandscapeApiError {
             Self::NatService(e) => e.to_public_message(),
             Self::DstIpRule(e) => e.to_public_message(),
             Self::EnrolledDevice(e) => e.to_public_message(),
+            Self::Iface(e) => e.to_public_message(),
             Self::ServiceConfig(e) => e.to_public_message(),
             Self::Auth(e) => e.to_public_message(),
             Self::Docker(e) => e.to_public_message(),
@@ -462,6 +475,11 @@ impl LandscapeApiError {
             | Self::DeviceGuardApply(message)
             | Self::DeviceGuardNotFound(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
+            // 路径参数的取值错误属于调用方问题，给一句能照着改的话，别把框架内部措辞透出去。
+            Self::PathRejection(rejection) => {
+                tracing::debug!("path parameter rejected: {rejection}");
+                "请求路径参数格式不正确，请检查取值".to_string()
+            }
         }
     }
 }
@@ -600,6 +618,17 @@ mod tests {
         assert_eq!(e.http_status(), StatusCode::CONFLICT);
         assert_eq!(e.error_args(), serde_json::json!({ "iface_name": "mihomo-tun" }));
         assert_eq!(e.to_public_message(), "接口 mihomo-tun 由应用接线托管，不能直接改区域或上级");
+    }
+
+    #[test]
+    fn missing_iface_on_write_is_404_not_silent_success() {
+        let e = LandscapeApiError::from(IfaceError::NotFound {
+            iface_name: "NoSuchIface0".to_string(),
+        });
+        assert_eq!(e.error_id(), "iface.not_found");
+        assert_eq!(e.http_status(), StatusCode::NOT_FOUND);
+        assert_eq!(e.error_args(), serde_json::json!({ "iface_name": "NoSuchIface0" }));
+        assert_eq!(e.to_public_message(), "interface 'NoSuchIface0' not found");
     }
 
     #[test]

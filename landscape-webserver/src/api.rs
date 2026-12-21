@@ -1,6 +1,6 @@
 use axum::{
     Json,
-    extract::{FromRequest, Request},
+    extract::{FromRequest, FromRequestParts, Request},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -47,5 +47,89 @@ where
             Ok(Json(value)) => Ok(JsonBody(value)),
             Err(rejection) => Err(LandscapeApiError::JsonRejection(rejection)),
         }
+    }
+}
+
+/// `Path` 的包装：路径参数解析失败也走 `LandscapeApiError`，
+/// 这样 `/{a}/boot/{true|false}` 这类带类型的路径段不会把框架原文当响应体吐给客户端。
+pub struct ApiPath<T>(pub T);
+
+impl<S, T> FromRequestParts<S> for ApiPath<T>
+where
+    T: DeserializeOwned + Send,
+    S: Send + Sync,
+{
+    type Rejection = LandscapeApiError;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        match axum::extract::Path::<T>::from_request_parts(parts, state).await {
+            Ok(axum::extract::Path(value)) => Ok(ApiPath(value)),
+            Err(rejection) => Err(LandscapeApiError::PathRejection(rejection)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::routing::post;
+    use tower::ServiceExt;
+
+    /// 路径里写了框架认不出的取值时，响应必须是本项目的 JSON 信封，
+    /// 而不是 axum 的纯文本 400（原文形如 `Cannot parse value at index 1`）。
+    #[tokio::test]
+    async fn bad_path_param_returns_domain_envelope() {
+        let app = axum::Router::new().route(
+            "/x/{iface}/boot/{status}",
+            post(|ApiPath((_iface, _status)): ApiPath<(String, bool)>| async { "ok" }),
+        );
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/x/br-lan/boot/True")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["error_id"], "request.invalid_path");
+        let message = body["message"].as_str().unwrap();
+        assert!(!message.contains("Cannot parse"), "framework wording leaked: {message}");
+    }
+
+    /// 合法取值不能被这层包装拦住 —— 反证上一条测的是解析失败而不是路由失败。
+    #[tokio::test]
+    async fn good_path_param_still_reaches_handler() {
+        let app = axum::Router::new().route(
+            "/x/{iface}/boot/{status}",
+            post(|ApiPath((iface, status)): ApiPath<(String, bool)>| async move {
+                format!("{iface}:{status}")
+            }),
+        );
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/x/br-lan/boot/true")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+        assert_eq!(bytes.as_ref(), b"br-lan:true");
     }
 }

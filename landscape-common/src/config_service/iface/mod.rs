@@ -1,8 +1,10 @@
 pub mod config;
+pub mod error;
 
 use serde::Serialize;
 
 pub use config::*;
+pub use error::IfaceError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ZoneRequirement {

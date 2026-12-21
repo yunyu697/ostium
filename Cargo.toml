@@ -1,5 +1,5 @@
 [workspace.package]
-version = "26.8.11"
+version = "26.8.12"
 edition = "2024"
 license = "GPL-3.0-only"
 repository = "https://github.com/ThisSeanZhang/landscape"

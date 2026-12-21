@@ -4,7 +4,9 @@ pub use landscape_common::dev::iface::{IfaceInfo, IfaceTopology, IfacesInfo, Raw
 use landscape_common::service::ServiceConfigError;
 use landscape_common::service::controller::ConfigStoreController;
 use landscape_common::{
-    config_service::iface::{IfaceCpuSoftBalance, IfaceZoneType, NetworkIfaceConfig, WifiMode},
+    config_service::iface::{
+        IfaceCpuSoftBalance, IfaceError, IfaceZoneType, NetworkIfaceConfig, WifiMode,
+    },
     database::store::ConfigStore,
     dev::iface::{AddController, BridgeCreate, ChangeZone, VlanCreate},
 };
@@ -257,11 +259,35 @@ impl IfaceManagerService {
         }
     }
 
-    pub async fn change_dev_status(&self, iface_name: String, enable_in_boot: bool) {
-        crate::change_dev_status(&iface_name, enable_in_boot).await;
+    /// 接口是否既不在配置库、也不在内核里。写操作前必须先过这一关，
+    /// 否则「改一个不存在的接口」会被上层包成 200，失败被伪装成成功。
+    pub async fn ensure_iface_exists(&self, iface_name: &str) -> Result<(), IfaceError> {
+        if self.get_iface_config(iface_name.to_string()).await.is_some() {
+            return Ok(());
+        }
+        if get_iface_by_name(iface_name).await.is_some() {
+            return Ok(());
+        }
+        Err(IfaceError::NotFound { iface_name: iface_name.to_string() })
     }
 
-    pub async fn change_dev_boot_status(&self, iface_name: String, enable_in_boot: bool) {
+    pub async fn change_dev_status(
+        &self,
+        iface_name: String,
+        enable_in_boot: bool,
+    ) -> Result<(), IfaceError> {
+        self.ensure_iface_exists(&iface_name).await?;
+        crate::change_dev_status(&iface_name, enable_in_boot).await;
+        Ok(())
+    }
+
+    pub async fn change_dev_boot_status(
+        &self,
+        iface_name: String,
+        enable_in_boot: bool,
+    ) -> Result<(), IfaceError> {
+        self.ensure_iface_exists(&iface_name).await?;
+
         if enable_in_boot {
             let _ = crate::change_dev_status(&iface_name, true).await;
         }
@@ -272,11 +298,13 @@ impl IfaceManagerService {
             } else if let Some(iface_info) = get_iface_by_name(&iface_name).await {
                 from_phy_dev(&iface_info)
             } else {
-                return;
+                // ensure_iface_exists 已经挡过一次，这里只是兜底：期间接口被删掉也要报错，不能装作成功。
+                return Err(IfaceError::NotFound { iface_name });
             };
 
         link_config.enable_in_boot = enable_in_boot;
         self.set_iface_config(link_config).await;
+        Ok(())
     }
 
     pub async fn change_cpu_balance(

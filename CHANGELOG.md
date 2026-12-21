@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.8.12 — 2026-12-21
+
+### 命令类接口不再把「没做」报成成功：未知对象回 404，路径参数错误回领域码
+
+- 26.8.11 真机验证顺带暴露两条契约缺陷：`POST /api/v1/interfaces/{iface}/boot/{status}` 对不存在的接口回 `200 {"data":null}`（`change_dev_boot_status` 查不到配置也查不到设备时直接 `return;`）；`/boot/True` 回纯文本 `400 Invalid URL: Cannot parse value at index 1 with value "True" to a bool`，框架措辞直出给客户端。前者让界面提示成功但值不变，后者把解析器内部错误当产品文案。
+- 新增 `landscape_common::config_service::iface::IfaceError`（`iface.not_found` / 404），`IfaceManagerService::ensure_iface_exists` 统一判存在：配置库与内核都不认这个接口才报错。`change_dev_status`、`change_dev_boot_status` 改为返回 `Result`，路由层 `?` 透出；`change_dev_boot_status` 里原来那个 `return;` 换成兜底 `Err`（判存在之后接口被删也不装作成功）。
+- 判据边界写清：只有「命令」（改状态、置开关、加成员）在对象不存在时回 4xx；**删除/清理保持幂等 200**（`delete_vlan` 对不存在对象返回 Ok 不变，重试友好）。
+- 新增 `ApiPath<T>` 提取器（`landscape-webserver/src/api.rs`）：`Path` 解析失败转成 `LandscapeApiError::PathRejection`，错误码 `request.invalid_path` / 400，公开文案固定为「请求路径参数格式不正确，请检查取值」，框架原文只进 `tracing::debug!`。用在三个带类型路径段的接口（`/status/{bool}`、`/boot/{bool}`、`/wifi_mode/{WifiMode}`）。
+- 单测 3 条：`missing_iface_on_write_is_404_not_silent_success`（id/状态/args/文案）、`bad_path_param_returns_domain_envelope`（`/boot/True` 走 JSON 信封且不含 `Cannot parse`）、`good_path_param_still_reaches_handler`（`/boot/true` 仍 200，反证上一条测的是解析失败而非路由失败）。
+- 220 真机复验：`NoSuchIface0/boot/false` → `404 {"error_id":"iface.not_found",...}`，`br-lan/boot/True` → `400 {"error_id":"request.invalid_path",...}`，`br-lan/boot/true` 与 VLAN 增删仍 200 `{"data":null}`，接口集合与默认路由无变化。
+
 ## 26.8.11 — 2026-12-21
 
 ### 接口信封解包进「scripts」门禁：靠人记住改成判据拦住

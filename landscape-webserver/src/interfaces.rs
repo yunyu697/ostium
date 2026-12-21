@@ -16,7 +16,7 @@ use tracing::error;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::JsonBody;
+use crate::api::{ApiPath, JsonBody};
 use crate::apps::wiring::iface_is_app_wired;
 use crate::error::LandscapeApiError;
 use crate::{LandscapeApp, api::LandscapeApiResp, error::LandscapeApiResult};
@@ -294,10 +294,10 @@ async fn change_zone(
 )]
 async fn change_dev_status(
     State(state): State<LandscapeApp>,
-    Path((iface_name, enable_in_boot)): Path<(String, bool)>,
+    ApiPath((iface_name, enable_in_boot)): ApiPath<(String, bool)>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&iface_name).await?;
-    state.managed.iface_config_service.change_dev_status(iface_name, enable_in_boot).await;
+    state.managed.iface_config_service.change_dev_status(iface_name, enable_in_boot).await?;
     LandscapeApiResp::success(())
 }
 
@@ -314,10 +314,10 @@ async fn change_dev_status(
 )]
 async fn change_dev_boot_status(
     State(state): State<LandscapeApp>,
-    Path((iface_name, enable_in_boot)): Path<(String, bool)>,
+    ApiPath((iface_name, enable_in_boot)): ApiPath<(String, bool)>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&iface_name).await?;
-    state.managed.iface_config_service.change_dev_boot_status(iface_name, enable_in_boot).await;
+    state.managed.iface_config_service.change_dev_boot_status(iface_name, enable_in_boot).await?;
     LandscapeApiResp::success(())
 }
 
@@ -334,7 +334,7 @@ async fn change_dev_boot_status(
 )]
 async fn change_wifi_mode(
     State(state): State<LandscapeApp>,
-    Path((iface_name, mode)): Path<(String, WifiMode)>,
+    ApiPath((iface_name, mode)): ApiPath<(String, WifiMode)>,
 ) -> LandscapeApiResult<()> {
     state.managed.iface_config_service.change_wifi_mode(iface_name, mode).await;
     LandscapeApiResp::success(())
