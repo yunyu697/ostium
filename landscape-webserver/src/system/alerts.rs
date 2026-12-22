@@ -138,6 +138,10 @@ pub struct AlertEvent {
     pub dedupe_key: String,
     pub count: u32,
     pub acknowledged: bool,
+    /// 只有「状态已恢复，由系统自动确认」才置 true；用户手工 ack 不算恢复。
+    /// 电源类告警据此判断同类问题是否还开着：没恢复就只留一条，恢复了才允许再开新的。
+    #[serde(default)]
+    pub resolved: bool,
     pub silenced_until: Option<u64>,
     pub delivery: AlertDelivery,
 }
@@ -403,6 +407,8 @@ fn normalize_input(mut input: AlertInput) -> Result<AlertInput, LandscapeApiErro
 enum InsertMode {
     Dedupe,
     OnlyIfClosed,
+    /// 同一 `dedupe_key` 只要还有「没被系统确认恢复」的告警就不新开（用户 ack 不算恢复）。
+    OnlyWhileUnresolved,
 }
 
 fn insert_event(
@@ -411,6 +417,12 @@ fn insert_event(
     mode: InsertMode,
 ) -> Option<(AlertEvent, bool)> {
     let now = now_secs();
+
+    if mode == InsertMode::OnlyWhileUnresolved
+        && store.events.iter().any(|e| e.dedupe_key == input.dedupe_key && !e.resolved)
+    {
+        return None;
+    }
 
     if mode == InsertMode::OnlyIfClosed
         && store.events.iter().any(|e| {
@@ -453,6 +465,7 @@ fn insert_event(
         dedupe_key: input.dedupe_key,
         count: 1,
         acknowledged: false,
+        resolved: false,
         silenced_until: None,
         delivery: AlertDelivery::new("pending"),
     };
@@ -907,6 +920,7 @@ pub async fn test_alert_webhook(
         dedupe_key: "system:webhook_test".into(),
         count: 1,
         acknowledged: false,
+        resolved: false,
         silenced_until: None,
         delivery: AlertDelivery::new("test"),
     };
@@ -1095,19 +1109,25 @@ fn power_action(target: &str, kind: &str) -> PowerAction {
     }
 }
 
-/// 把同类未关闭告警标记为已自动确认；返回是否有改动。
+/// 把同类告警标记为「已恢复」；用户已 ack 的只置 `resolved`、不改文案。
+/// 标记 `resolved` 是让同名问题下次真发生时还能再开一条。
 /// 不比时间戳：告警的 `first_at` 取入库时的墙钟，事件 `ts` 是采集时刻，两者天然错开几秒，
 /// 拿它们比大小只会把该关的告警漏掉。
 fn close_matching(store: &mut AlertStore, prefixes: &[String], note: &str) -> bool {
     let mut changed = false;
     for alert in store.events.iter_mut() {
-        if alert.acknowledged {
-            continue;
-        }
         if !prefixes.iter().any(|p| p == &alert.dedupe_key) {
             continue;
         }
+        if alert.acknowledged {
+            if !alert.resolved {
+                alert.resolved = true;
+                changed = true;
+            }
+            continue;
+        }
         alert.acknowledged = true;
+        alert.resolved = true;
         let merged = format!("{}（自动确认：{note}）", alert.detail);
         alert.detail = merged.chars().take(2000).collect();
         changed = true;
@@ -1166,7 +1186,7 @@ async fn scan_power_events(
                     detail: event.detail.clone(),
                     dedupe_key,
                 };
-                let _ = ingest(home, input, InsertMode::Dedupe).await;
+                let _ = ingest(home, input, InsertMode::OnlyWhileUnresolved).await;
             }
             PowerAction::Close { prefixes } => {
                 let _guard = LOCK.lock().await;
@@ -1484,5 +1504,50 @@ mod tests {
         scan_power_events(home, vec![power_event(5, 500, "ups", "ups_restored", "recovered")])
             .await;
         assert_eq!(load_store(home).unwrap().events.len(), 4);
+    }
+
+    /// 重启会重新采集出同样的「读不到 UPS」事件；没恢复之前不能再开一条，也不能把已 ack 的重新点开。
+    #[tokio::test]
+    async fn unchanged_state_replay_does_not_reopen_acked_power_alert() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path();
+
+        scan_power_events(home, vec![power_event(1, 100, "ups", "ups_unavailable", "warning")])
+            .await;
+        let event = load_store(home).unwrap().events[0].clone();
+        assert!(!event.resolved);
+
+        // 用户 ack 之后，重启重放同一状态（seq 前进）不应再开新告警，也不应把 ack 撤掉。
+        {
+            let mut store = load_store(home).unwrap();
+            store.events[0].acknowledged = true;
+            save_store(home, &store).unwrap();
+        }
+        scan_power_events(
+            home,
+            vec![
+                power_event(1, 100, "ups", "ups_unavailable", "warning"),
+                power_event(2, 200, "ups", "ups_unavailable", "warning"),
+            ],
+        )
+        .await;
+        let store = load_store(home).unwrap();
+        assert_eq!(store.events.len(), 1);
+        assert!(store.events[0].acknowledged);
+        assert!(!store.events[0].resolved);
+        assert_eq!(store.power_cursor, Some(2));
+
+        // 真恢复之后同一问题再出现，才算新告警。
+        scan_power_events(home, vec![power_event(3, 300, "ups", "ups_restored", "ok")]).await;
+        let store = load_store(home).unwrap();
+        assert!(store.events[0].resolved);
+        assert!(store.events[0].acknowledged);
+
+        scan_power_events(home, vec![power_event(4, 400, "ups", "ups_unavailable", "warning")])
+            .await;
+        let store = load_store(home).unwrap();
+        assert_eq!(store.events.len(), 2);
+        let fresh = store.events.iter().find(|e| !e.resolved).unwrap();
+        assert!(!fresh.acknowledged);
     }
 }
