@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.9.1 — 2026-12-22
+
+### G3：默认路由被外部删除后自愈，面板不再假绿（220 断网验收）
+
+- 缺口性质：G2 的 failover 只看「探测结果」，而探测走 `probe_host/32 via 网关`，压根不依赖内核默认路由。默认路由被外部删掉（配置漂移、别的工具覆盖、手工维护）时，探测照样成功、面板照样 `normal/主链路正常`，整机却已经出不了网。G3 的验收口径「事件与策略一致」就是冲这个来的。
+- 首轮实测反例（验收后才修）：220 开启 failover（单链路 `ens18`）后 `ip route del default`，27 秒内状态自己回到 `normal/主链路探测正常`，同时 `wan-quality` 公网目标 100% 丢包、RTT 全空——两条探测在同一时刻给出相反结论，而策略什么都没做。
+- 根因 1（写侧重装被缓存挡住）：`landscape-core/src/route/wan.rs::reconcile_kernel_default_ipv4` 只在内存缓存 `kernel_default_ipv4_cache != 期望值` 时才写内核。外部删掉路由后缓存仍等于期望值，`if *cache == Some(defaults) { return }` 直接返回，30s 周期 reconcile 永远不重装。
+- 根因 2（读侧看不到）：探测链路的 `/32 via 网关` 是每轮临时加的路由，删除默认路由在其上完全无感，没有第二个信号源。
+- 修复（core）：命中缓存后回读内核实际默认路由再判定，不一致就重装；新增公开 `kernel_default_ipv4_consistent()` 供上层复用，内核读取收进新接口 `RouteTableDataplane::read_kernel_default_ipv4`（默认实现跑 `ip -4 route show default`，单测可注入假内核）。
+- 修复（failover）：每轮 `run_cycle` 在应用选择后核对默认出口；不一致先 `refresh_default_router()` 唤醒唯一写者，再轮询复核约 2s，不绕过单写者直接写内核。
+- 事件口径：按「观测到的事实」记，不按「最终好没好」记——否则同一轮内修好时什么都不留（首轮实机正是踩了这个空，cut 之后零事件）。现在看到缺失就记 `egress_route_repaired`（重装成功）/ `egress_route_lost`（重装失败，`result=failed` 并把 `state_reason` 覆写成「主链路探测正常，但内核默认路由缺失且重装失败」，不抢状态机以免 Error↔Normal 每周期抖动），从坏转好记 `egress_route_restored`。
+- 单测：`kernel_default_rewrites_after_external_removal`（模拟外部清空假内核，断言必须重装、重装后不再重复写）、`kernel_default_parse_tests`（单下一跳 / ECMP 多下一跳 / 只有 `dev` 的点对点 / 非默认路由行忽略）、`expected_pairs_follow_dev_only_nexthop`。
+- 门禁与发布链的一处真缺陷顺手修掉：`ci_local.sh` / `release_220.sh` 用裸 `tar` 同步源码到 WSL 副本，tar 保留源 mtime，cargo 只看 mtime，于是「内容变了但 mtime 更旧」→ 认定没变 → 门禁绿灯跑的是旧代码。本轮实测新加的单测根本没被编进测试二进制（总数 171 而非 175）。改为共享 `scripts/wsl_sync_lib.sh` + `rsync -rlpc --no-times --delete`：内容没变的文件完全不碰（增量构建保留），变了的文件写成当前时间（cargo 必然重建）。
+- 门禁：15 项全绿（`sha=c41c48319a4b3997a66247e00c0047356fa38711, time=2026-12-22T07:34:20Z`）。
+- 220 实机验收（删默认路由 → 观察 → 自动恢复）：清理后 `default via 10.0.0.1 dev ens18` 在位，开启策略后 `ip route del default`，**2 秒**内路由被重装回 `default via 10.0.0.1 dev ens18`，事件 1 条 `egress_route_repaired / default_route_rewritten / success`；整个过程 `state` 保持 `normal`（单链路场景修复后确实正常），`state_reason` 不再出现「探测正常但无默认路由」的悬空绿。验收后已把 failover 配置恢复为基线（`enabled=false`、`state=disabled`）。
+- 构建与部署：二进制 69,839,568 B、`sha256=b7fb0080e0862b7a4b119153cfeabb33a5ec9c4e1e9ec53cddacb09b2c58acb7`；`web_index_sha256=684e74c9c9f696e8cb7e92eda892018dbe142ad0f63299417eb0b45bea25b708`（前端产物随版本号变化，源码未改）；`[prune]` 8932K→5000K、引用缺失 0 / 孤儿 0；回滚点 `/root/.ostium/bak-deploy-c41c48319-20261222-155105`；220 `/api/version` = `26.9.1 / git=c41c48319 / started_at=1797925870`。
+- 边界（不冒充已交付）：220 只有 `ens18` 一条真实上行，真实「主备切换 / 回切 / 会话粘性」仍缺第二条链路（`ens19` 在隔离 `vmbr4`，接同 L2 要改 PVE，属禁区），G3 只证明「策略与实际出口一致」这一半。
+
 ## 26.9.0 — 2026-12-22
 
 ### F3：Wi-Fi 访客 AP 大轮收口（三档界面 + 全流程 + 四条真缺陷）
