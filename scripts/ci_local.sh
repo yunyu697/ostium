@@ -248,6 +248,16 @@ scripts_check() {
     bash scripts/check_scripts.sh || return 1
     envelope_check
     extractor_check
+    interceptor_check
+}
+
+# ---------- frontend api interceptors ----------
+# `axios.create(...)` 起私有实例不过 `applyInterceptors` ＝ 不带 Authorization、不接
+# 401 跳登录、不接 X-Refresh-Token：页面整页 401（auth.missing_header），而单测与类型
+# 检查全绿（26.8.14 的 wifi-guest-ap 接口层）。判据同样自带 --self-test。
+interceptor_check() {
+    python3 scripts/check_api_interceptors.py --self-test &&
+        python3 scripts/check_api_interceptors.py
 }
 
 # ---------- backend extractors ----------

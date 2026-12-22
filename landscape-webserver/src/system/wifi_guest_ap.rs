@@ -277,13 +277,27 @@ fn validate_passphrase(raw: &str) -> Result<String, String> {
     Ok(pass.to_string())
 }
 
-fn validate_input(input: &WifiGuestApInput) -> Result<WifiGuestAp, String> {
+/// 校验并规范化输入。
+///
+/// 口令留空表示「沿用已保存的口令」（重新配置时前端拿不到明文，只能留空），
+/// 因此必须带上已落盘的配置做兜底；没有旧配置且口令为空时按长度不合法拒绝。
+fn validate_input(
+    input: &WifiGuestApInput,
+    existing: Option<&WifiGuestAp>,
+) -> Result<WifiGuestAp, String> {
     let iface = input.iface.trim().to_string();
     if !valid_iface_name(&iface) {
         return Err("接口名不合法（1–15 个字符，仅字母、数字、_ -）".into());
     }
     let ssid = validate_ssid(&input.ssid)?;
-    let passphrase = validate_passphrase(&input.passphrase)?;
+    let passphrase = if input.passphrase.trim().is_empty() {
+        match existing {
+            Some(ap) => ap.passphrase.clone(),
+            None => validate_passphrase(&input.passphrase)?,
+        }
+    } else {
+        validate_passphrase(&input.passphrase)?
+    };
     let band = normalize_band(&input.band)?;
     let allowed = band_channels(&band);
     let channel = input.channel.unwrap_or_else(|| default_channel(&band));
@@ -789,7 +803,9 @@ pub async fn get_wifi_guest_ap(
 pub async fn preview_wifi_guest_ap(
     Json(input): Json<WifiGuestApInput>,
 ) -> LandscapeApiResult<WifiGuestApPreview> {
-    let ap = validate_input(&input).map_err(LandscapeApiError::Guest)?;
+    let existing = load_config().ap;
+    let inherited = input.passphrase.trim().is_empty() && existing.is_some();
+    let ap = validate_input(&input, existing.as_ref()).map_err(LandscapeApiError::Guest)?;
     let mut warnings = Vec::new();
     if phy_of(&ap.iface).is_none() {
         warnings.push(format!("{} 不是无线网卡（没有 phy80211），应用会失败", ap.iface));
@@ -817,8 +833,16 @@ pub async fn preview_wifi_guest_ap(
     if ap.isolation && !nft_available().await {
         warnings.push("主机没有 nft，开启隔离后应用会被拒绝".into());
     }
+    // 预演只给人看，真实口令不出服务端：沿用旧口令时把这一行打码。
+    let mut config_text = hostapd_config(&ap);
+    if inherited {
+        config_text = config_text.replace(
+            &format!("wpa_passphrase={}\n", ap.passphrase),
+            "wpa_passphrase=********\n# 口令沿用已保存的值\n",
+        );
+    }
     LandscapeApiResp::success(WifiGuestApPreview {
-        hostapd_config: hostapd_config(&ap),
+        hostapd_config: config_text,
         channel: ap.channel,
         server_ip: ap.server_ip.clone(),
         range_start: ap.range_start.clone(),
@@ -839,7 +863,8 @@ pub async fn apply_wifi_guest_ap(
     State(app): State<LandscapeApp>,
     Json(input): Json<WifiGuestApInput>,
 ) -> LandscapeApiResult<WifiGuestApStatus> {
-    let mut ap = validate_input(&input).map_err(LandscapeApiError::Guest)?;
+    let mut ap =
+        validate_input(&input, load_config().ap.as_ref()).map_err(LandscapeApiError::Guest)?;
     if !cfg!(target_os = "linux") {
         return Err(LandscapeApiError::Guest("Wi-Fi 访客 AP 只在 Linux 主机上可用".into()));
     }
@@ -994,16 +1019,16 @@ mod tests {
 
     #[test]
     fn default_channel_follows_band() {
-        let ap = validate_input(&input()).unwrap();
+        let ap = validate_input(&input(), None).unwrap();
         assert_eq!(ap.channel, 6);
         let mut five = input();
         five.band = "5g".into();
-        assert_eq!(validate_input(&five).unwrap().channel, 36);
+        assert_eq!(validate_input(&five, None).unwrap().channel, 36);
     }
 
     #[test]
     fn default_range_skips_gateway() {
-        let ap = validate_input(&input()).unwrap();
+        let ap = validate_input(&input(), None).unwrap();
         assert_eq!(ap.range_start, "192.168.70.2");
         assert_eq!(ap.range_end, "192.168.70.254");
     }
@@ -1012,11 +1037,11 @@ mod tests {
     fn rejects_channel_outside_band() {
         let mut bad = input();
         bad.channel = Some(36);
-        assert!(validate_input(&bad).is_err());
+        assert!(validate_input(&bad, None).is_err());
         let mut bad5 = input();
         bad5.band = "5g".into();
         bad5.channel = Some(6);
-        assert!(validate_input(&bad5).is_err());
+        assert!(validate_input(&bad5, None).is_err());
     }
 
     /// 220 实测：`hostapd -v` rc=1，只看退出码会把装好的 hostapd 判成"没装"。
@@ -1031,19 +1056,35 @@ mod tests {
     fn rejects_short_passphrase() {
         let mut bad = input();
         bad.passphrase = "short".into();
-        assert!(validate_input(&bad).is_err());
+        assert!(validate_input(&bad, None).is_err());
+    }
+
+    /// 重新配置时前端拿不到明文，口令留空必须沿用旧值；没有旧配置时留空仍要拒绝。
+    #[test]
+    fn empty_passphrase_inherits_saved_one() {
+        let saved = validate_input(&input(), None).unwrap();
+        let mut edit = input();
+        edit.ssid = "ostium-guest-2".into();
+        edit.passphrase = "   ".into();
+        let ap = validate_input(&edit, Some(&saved)).unwrap();
+        assert_eq!(ap.passphrase, "guestpass1");
+        assert_eq!(ap.ssid, "ostium-guest-2");
+
+        let mut fresh = input();
+        fresh.passphrase = "".into();
+        assert!(validate_input(&fresh, None).is_err());
     }
 
     #[test]
     fn rejects_ssid_with_newline() {
         let mut bad = input();
         bad.ssid = "guest\nnaughty".into();
-        assert!(validate_input(&bad).is_err());
+        assert!(validate_input(&bad, None).is_err());
     }
 
     #[test]
     fn hostapd_config_carries_isolation() {
-        let ap = validate_input(&input()).unwrap();
+        let ap = validate_input(&input(), None).unwrap();
         let text = hostapd_config(&ap);
         assert!(text.contains("interface=wlan0"));
         assert!(text.contains("ssid=ostium-guest"));
@@ -1054,20 +1095,20 @@ mod tests {
 
         let mut open = input();
         open.isolation = Some(false);
-        let text = hostapd_config(&validate_input(&open).unwrap());
+        let text = hostapd_config(&validate_input(&open, None).unwrap());
         assert!(text.contains("ap_isolate=0"));
     }
 
     #[test]
     fn nft_rules_block_both_directions_and_respect_isolation() {
-        let ap = validate_input(&input()).unwrap();
+        let ap = validate_input(&input(), None).unwrap();
         let rules = nft_rules(&ap);
         assert!(rules.contains("iifname \"wlan0\" oifname \"br-lan\" counter drop"));
         assert!(rules.contains("iifname \"br-lan\" oifname \"wlan0\" counter drop"));
 
         let mut open = input();
         open.isolation = Some(false);
-        let rules = nft_rules(&validate_input(&open).unwrap());
+        let rules = nft_rules(&validate_input(&open, None).unwrap());
         assert!(!rules.contains("drop"));
     }
 

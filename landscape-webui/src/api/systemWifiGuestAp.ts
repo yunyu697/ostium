@@ -1,9 +1,12 @@
 import axios from "axios";
+import { applyInterceptors } from "@/api";
 
-const api = axios.create({
-  baseURL: "/api/v1/system/wifi-guest-ap",
-  timeout: 30000,
-});
+const api = applyInterceptors(
+  axios.create({
+    baseURL: "/api/v1/system/wifi-guest-ap",
+    timeout: 30000,
+  }),
+);
 
 export interface WifiPhyInfo {
   phy: string;

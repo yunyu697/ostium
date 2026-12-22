@@ -473,7 +473,7 @@ function format_time(sec: number): string {
       v-model:show="wizardOpen"
       preset="card"
       :title="t('wifi_guest_ap.wizard_title')"
-      style="max-width: 640px"
+      :style="{ width: 'min(640px, calc(100vw - 32px))' }"
     >
       <n-steps :current="step" size="small" class="wgap-steps">
         <n-step
