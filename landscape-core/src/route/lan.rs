@@ -387,9 +387,11 @@ impl IpRouteService {
 }
 
 /// Address → prefix length as assigned by the kernel, read from
-/// `/proc/net/if_inet6` (one line: `addr plen scope flags ifindex iface`, addr
-/// in network byte order hex). A `/128` route key only tells the router's own
-/// host address; this is the only place that knows the block behind it.
+/// `/proc/net/if_inet6`. One line is
+/// `addr ifindex plen scope flags iface`, with addr in network-byte-order hex
+/// and the four numeric fields in hex. A `/128` route key only tells the
+/// router's own host address; this is the only place that knows the block
+/// behind it.
 fn kernel_ipv6_prefix_lengths() -> std::collections::HashMap<u128, u8> {
     match std::fs::read_to_string("/proc/net/if_inet6") {
         Ok(text) => parse_if_inet6(&text),
@@ -397,19 +399,30 @@ fn kernel_ipv6_prefix_lengths() -> std::collections::HashMap<u128, u8> {
     }
 }
 
+/// Parse `/proc/net/if_inet6`.
+///
+/// The field order matters: the **second** field is the interface index, the
+/// **third** is the prefix length. Reading the index as the length widens a
+/// `/128` host into `/ifindex` (e.g. `ens18` at ifindex 2 → a `/2` LAN route),
+/// so this order is locked by a test.
 fn parse_if_inet6(text: &str) -> std::collections::HashMap<u128, u8> {
     let mut map = std::collections::HashMap::new();
     for line in text.lines() {
         let mut parts = line.split_whitespace();
-        let (Some(addr), Some(plen)) = (parts.next(), parts.next()) else {
+        let (Some(addr), Some(_ifindex), Some(plen)) = (parts.next(), parts.next(), parts.next())
+        else {
             continue;
         };
         if addr.len() != 32 {
             continue;
         }
-        let (Ok(parsed), Ok(plen)) = (u128::from_str_radix(addr, 16), plen.parse::<u8>()) else {
+        let (Ok(parsed), Ok(plen)) = (u128::from_str_radix(addr, 16), u8::from_str_radix(plen, 16))
+        else {
             continue;
         };
+        if plen > 128 {
+            continue;
+        }
         map.insert(parsed, plen);
     }
     map
@@ -421,13 +434,26 @@ mod kernel_iface_prefix_tests {
 
     #[test]
     fn host_keys_can_be_widened_to_the_kernel_prefix() {
-        // 2408:8256:1475:5ee4::220/64 as the kernel prints it, plus a /128 host.
-        let text = "2408825614755ee4000000000000000220 40 00 00 02 656e733138\n\
-                   00000000000000000000000000000001 80 00 00 01 6c6f\n";
-        let map = parse_if_inet6(text);
-        let widened = map.get(&0x2408_8256_1475_5ee4_0000_0000_0000_0220u128).copied();
-        assert_eq!(widened, Some(64), "static WAN v6 host is widened to its /64");
+        // Real `/proc/net/if_inet6` shape: `addr ifindex plen scope flags iface`.
+        // 2408:8256:1475:5ee4::220/64 on ens18 (ifindex 02), plus lo's ::1/128.
+        // Addresses are formatted from u128 so a hand-typed hex typo cannot
+        // silently turn the fixture into a "skipped line" again.
+        let wan = 0x2408_8256_1475_5ee4_0000_0000_0000_0220u128;
+        let text = format!("{wan:032x} 02 40 00 00 656e733138\n{:032x} 01 80 10 80 6c6f\n", 1u128);
+        let map = parse_if_inet6(&text);
+        assert_eq!(map.get(&wan).copied(), Some(64), "static WAN v6 host is widened to its /64");
         assert_eq!(map.get(&1u128).copied(), Some(128));
         assert!(parse_if_inet6("garbage\n").is_empty());
+    }
+
+    #[test]
+    fn ifindex_is_not_mistaken_for_the_prefix_length() {
+        // ifindex 2 would widen a /128 into a /2 LAN route; the parser must not
+        // read the index as the length, and an out-of-range length is dropped.
+        let text = "20010db8000000000000000000000001 02 80 00 00 6c6f\n\
+                    20010db8000000000000000000000002 02 90 00 00 6c6f\n";
+        let map = parse_if_inet6(text);
+        assert_eq!(map.get(&0x2001_0db8_0000_0000_0000_0000_0000_0001u128).copied(), Some(128));
+        assert_eq!(map.get(&0x2001_0db8_0000_0000_0000_0000_0000_0002u128).copied(), None);
     }
 }
