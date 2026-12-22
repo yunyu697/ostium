@@ -57,6 +57,7 @@ static STORE: Lazy<Mutex<Store>> = Lazy::new(|| {
         sticky_state: "unknown".to_string(),
         sticky_idle_since: None,
         selection_applied: false,
+        egress_ok: true,
     })
 });
 static CYCLE_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
@@ -230,6 +231,9 @@ struct Store {
     sticky_state: String,
     sticky_idle_since: Option<u64>,
     selection_applied: bool,
+    /// 上一轮「内核默认路由是否与当前出口一致」。用来把自愈/丢失各记一条事件，
+    /// 而不是每轮刷屏。
+    egress_ok: bool,
 }
 
 fn config_path() -> PathBuf {
@@ -964,10 +968,61 @@ async fn run_cycle(app: &LandscapeApp) -> Result<(), String> {
             .set_wan_default_selection(Some(vec![RouteOwner::Link(applied.expect("active"))]))
             .await;
     }
+    check_egress_route(app, applied, now).await;
     let store = STORE.lock().await;
     persist_state(&store.state).await?;
     persist_json(&events_path(), &EventsFile { events: store.events.clone() }).await?;
     Ok(())
+}
+
+/// 探测只证明「这台机器到探测目标可达」——它走 `probe_host/32 via 网关`，
+/// 不依赖内核默认路由。默认路由被外部删掉（配置漂移、被别的东西覆盖）时
+/// 探测照样成功，面板仍是绿灯，而整机已经出不了网。这一轮补上核对：
+/// 不一致就先唤醒唯一写者重装，装不上就如实改口径并记事件。
+async fn check_egress_route(app: &LandscapeApp, active: Option<Uuid>, now: u64) {
+    let Some(active) = active else { return };
+    let mut healed = app.route_service.kernel_default_ipv4_consistent().await;
+    if !healed {
+        app.route_service.refresh_default_router().await;
+        // 写手是异步任务，给它一点时间落地，再复核一次。
+        for _ in 0..10 {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            if app.route_service.kernel_default_ipv4_consistent().await {
+                healed = true;
+                break;
+            }
+        }
+    }
+    let mut store = STORE.lock().await;
+    if healed {
+        if !store.egress_ok {
+            store.egress_ok = true;
+            push_event(
+                &mut store,
+                "egress_route_repaired",
+                "default_route_restored",
+                "success",
+                "内核默认路由与当前出口不一致，已重装".into(),
+                Some(active),
+                None,
+            );
+        }
+        return;
+    }
+    // 装不上：链路探测再好也没意义，口径必须说清楚，且同一次故障只记一条。
+    store.state.state_reason = "主链路探测正常，但内核默认路由缺失且重装失败".to_string();
+    if store.egress_ok {
+        store.egress_ok = false;
+        push_event(
+            &mut store,
+            "egress_route_lost",
+            "default_route_mismatch",
+            "failed",
+            format!("内核默认路由与当前出口 {active} 不一致，重装后仍不一致（{now}）"),
+            Some(active),
+            None,
+        );
+    }
 }
 
 async fn persist_state(state: &PersistedState) -> Result<(), String> {
@@ -1143,6 +1198,7 @@ mod tests {
             sticky_state: "unknown".into(),
             sticky_idle_since: None,
             selection_applied: false,
+            egress_ok: true,
         };
         store.links.insert(primary, LinkRuntime::default());
         let mut probe = LinkRuntime { healthy: Some(false), ..LinkRuntime::default() };

@@ -816,6 +816,9 @@ struct RecordingRouteDataplane {
     lan_ops: std::sync::Mutex<Vec<LanRouteOp>>,
     drop_arms: std::sync::Mutex<Vec<DropArm>>,
     fail_next: std::sync::atomic::AtomicBool,
+    /// 假内核里的 IPv4 默认路由：sync 写入，read 读回；测试可以外部清空它
+    /// 来模拟「内核默认路由被别人删了」。
+    kernel_default: std::sync::Mutex<Vec<(Option<Ipv4Addr>, String)>>,
 }
 
 impl RecordingRouteDataplane {
@@ -862,7 +865,16 @@ impl landscape_common::sys_service::route_service::dataplane::RouteTableDataplan
 
     async fn sync_kernel_default_ipv4(&self, nexthops: &[RouteTargetInfo]) -> bool {
         self.calls.lock().unwrap().push(nexthops.to_vec());
-        !self.fail_next.swap(false, std::sync::atomic::Ordering::SeqCst)
+        let failed = self.fail_next.swap(false, std::sync::atomic::Ordering::SeqCst);
+        if !failed && !nexthops.is_empty() {
+            *self.kernel_default.lock().unwrap() =
+                super::wan::expected_kernel_default_ipv4(nexthops);
+        }
+        !failed
+    }
+
+    async fn read_kernel_default_ipv4(&self) -> Option<Vec<(Option<Ipv4Addr>, String)>> {
+        Some(self.kernel_default.lock().unwrap().clone())
     }
 
     fn invalidate_lan_cache(&self) {}
@@ -1025,6 +1037,35 @@ fn kernel_default_route_syncs_on_change_only() {
         service.reconcile_kernel_default_ipv4().await;
         assert_eq!(dataplane.calls().len(), 4);
         assert!(dataplane.calls()[3].is_empty());
+    });
+}
+
+#[test]
+fn kernel_default_rewrites_after_external_removal() {
+    // G3 反例：默认路由被外部删掉后，缓存仍等于期望值，旧实现直接 return，
+    // 于是面板绿灯、整机无外网。修复后必须回读内核，发现不一致就重装。
+    run_async_test(async {
+        let dataplane = std::sync::Arc::new(RecordingRouteDataplane::default());
+        let service = IpRouteService::new(dataplane.clone());
+        let owner = link_owner("wan0");
+        service
+            .insert_ipv4_wan_route(&owner, ipv4_wan_route("wan0", Ipv4Addr::new(198, 51, 100, 1)))
+            .await;
+        service.reconcile_kernel_default_ipv4().await;
+        assert_eq!(dataplane.calls().len(), 1);
+        assert!(service.kernel_default_ipv4_consistent().await);
+
+        // 外部 `ip route del default`。
+        dataplane.kernel_default.lock().unwrap().clear();
+        assert!(!service.kernel_default_ipv4_consistent().await);
+
+        service.reconcile_kernel_default_ipv4().await;
+        assert_eq!(dataplane.calls().len(), 2, "内核缺默认路由时必须重装");
+        assert!(service.kernel_default_ipv4_consistent().await);
+
+        // 重装完成后不再重复写。
+        service.reconcile_kernel_default_ipv4().await;
+        assert_eq!(dataplane.calls().len(), 2);
     });
 }
 

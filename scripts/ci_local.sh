@@ -114,14 +114,12 @@ fi
 if [[ "${ROOT}" == *" "* && "${NOSYNC}" -eq 0 ]]; then
     TREE="${CI_LOCAL_TREE:-${HOME}/landscape-build}"
     echo "仓库路径含空格，先同步源码到 ${TREE} 再跑（target/ 与 .git 不同步）"
-    mkdir -p "${TREE}"
     # node_modules / dist / .cache 不参与门禁（前端格式检查本来就要 pnpm，缺则 SKIP），
     # 但它们有几十万个小文件，走 9p 同步会把一次门禁拖到十几分钟。
-    ( cd "${ROOT}" && tar -cf - \
-        --exclude=./target --exclude=./.git \
-        --exclude=./node_modules \
-        --exclude=./landscape-webui/node_modules --exclude=./landscape-webui/dist \
-        --exclude=./.cache . ) | ( cd "${TREE}" && tar -xf - )
+    # 同步实现统一在 wsl_sync_lib.sh：裸 tar 会保留源 mtime，cargo 可能据此跳过重建。
+    # shellcheck source=scripts/wsl_sync_lib.sh
+    source "${ROOT}/scripts/wsl_sync_lib.sh"
+    wsl_sync_tree "${ROOT}" "${TREE}" gate || { echo "同步源码失败" >&2; exit 1; }
     RELOC=(--no-sync)
     [[ -n "${ONLY}" ]] && RELOC+=(--only "${ONLY}")
     [[ "${STRICT}" -eq 1 ]] && RELOC+=(--strict)

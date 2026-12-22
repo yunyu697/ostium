@@ -281,6 +281,24 @@ pub(crate) fn kernel_default_nexthops_filtered(
     candidates
 }
 
+/// 期望的下一跳集合：与 `kernel_default_ipv4_args` 写出去的形状保持一致。
+pub(super) fn expected_kernel_default_ipv4(
+    defaults: &[RouteTargetInfo],
+) -> Vec<(Option<Ipv4Addr>, String)> {
+    defaults
+        .iter()
+        .map(|target| {
+            let gateway = match target.gateway_ip {
+                IpAddr::V4(ip) if !target.dev_only_nexthop && ip != Ipv4Addr::UNSPECIFIED => {
+                    Some(ip)
+                }
+                _ => None,
+            };
+            (gateway, target.iface_name.clone())
+        })
+        .collect()
+}
+
 impl IpRouteService {
     pub(crate) async fn clone_ipv4_wan_infos(&self) -> WanRoutesByOwner {
         clone_locked_state(&self.ipv4_wan_ifaces).await
@@ -554,14 +572,20 @@ impl IpRouteService {
     /// state. Snapshots the state right before writing, so a stale view
     /// can never be committed; a failed sync leaves the cache `None` so
     /// the next pass retries.
+    ///
+    /// 缓存只记「上次写进内核的内容」，不能代表内核现状：外部把默认路由
+    /// 删掉后缓存仍然相等，`if cache == defaults { return }` 会把整机留在
+    /// 无默认路由的状态里（探测走 probe_host/32，看不出来）。所以命中缓存
+    /// 之后还要回读内核核对一次。
     pub(crate) async fn reconcile_kernel_default_ipv4(&self) {
         let defaults = {
             let routes = self.ipv4_wan_ifaces.read().await;
             let selection = self.wan_default_selection.read().await;
             kernel_default_nexthops_filtered(&routes, selection.as_deref())
         };
+        let kernel_matches = self.kernel_default_ipv4_matches(&defaults).await;
         let mut cache = self.kernel_default_ipv4_cache.write().await;
-        if *cache == Some(defaults.clone()) {
+        if *cache == Some(defaults.clone()) && kernel_matches {
             return;
         }
         if self.dataplane.sync_kernel_default_ipv4(&defaults).await {
@@ -569,6 +593,39 @@ impl IpRouteService {
         } else {
             *cache = None;
         }
+    }
+
+    /// 当前选择的内核默认路由是否真的存在于内核里。
+    ///
+    /// 探测链路（`probe_host/32 via 网关`）不依赖默认路由，所以「默认路由被
+    /// 删掉」在探测上是无感的，只有直连内核才能发现。这里按「选择」算期望
+    /// 集合，再与 `ip -4 route show default` 的实际下一跳比对。
+    pub async fn kernel_default_ipv4_consistent(&self) -> bool {
+        let defaults = {
+            let routes = self.ipv4_wan_ifaces.read().await;
+            let selection = self.wan_default_selection.read().await;
+            kernel_default_nexthops_filtered(&routes, selection.as_deref())
+        };
+        // 没有 WAN 默认出口时内核默认路由不归本服务管，不算不一致。
+        if defaults.is_empty() {
+            return true;
+        }
+        self.kernel_default_ipv4_matches(&defaults).await
+    }
+
+    async fn kernel_default_ipv4_matches(&self, defaults: &[RouteTargetInfo]) -> bool {
+        if defaults.is_empty() {
+            return true;
+        }
+        let Some(actual) = self.dataplane.read_kernel_default_ipv4().await else {
+            return false;
+        };
+        let mut actual = actual;
+        actual.sort();
+        actual.dedup();
+        let mut expected = expected_kernel_default_ipv4(defaults);
+        expected.sort();
+        actual == expected
     }
 
     /// Spawn the kernel-default-route reconcile loop: it wakes up right
@@ -693,5 +750,31 @@ mod forward_accept_tests {
         assert!(
             rules.iter().filter(|(_, lan, _)| is_docker_iface(lan.as_str())).all(|(_, _, e)| !*e)
         );
+    }
+}
+
+#[cfg(test)]
+mod kernel_default_expected_tests {
+    use super::expected_kernel_default_ipv4;
+    use landscape_common::sys_service::route_service::RouteTargetInfo;
+    use std::net::Ipv4Addr;
+
+    #[test]
+    fn expected_pairs_follow_dev_only_nexthop() {
+        let gateway = RouteTargetInfo::new_gateway_v4(
+            2,
+            "ens18",
+            None,
+            "10.0.0.220".parse().unwrap(),
+            "10.0.0.1".parse().unwrap(),
+            true,
+        );
+        let mut dev_only = gateway.clone();
+        dev_only.iface_name = "pppoe-wan".to_string();
+        dev_only.gateway_ip = Ipv4Addr::UNSPECIFIED.into();
+        dev_only.dev_only_nexthop = true;
+        let pairs = expected_kernel_default_ipv4(&[gateway, dev_only]);
+        assert_eq!(pairs[0], (Some("10.0.0.1".parse().unwrap()), "ens18".to_string()));
+        assert_eq!(pairs[1], (None, "pppoe-wan".to_string()));
     }
 }

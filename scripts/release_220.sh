@@ -60,9 +60,12 @@ log_step "start repo=${ROOT} head=${HEAD_SHA} tree=${TREE} skip_ci=${SKIP_CI} sk
 # 报出 `26.5.1 / git=69f2a91db` 的错标。
 sync_tree() {
     echo "[1/3] 同步源码到构建副本 ${TREE}"
-    mkdir -p "${TREE}"
-    ( cd "${ROOT}" && tar -cf - --exclude=target --exclude=.git --exclude=node_modules --exclude=landscape-webui/node_modules --exclude=landscape-webui/dist --exclude=.cache . ) \
-        | ( cd "${TREE}" && tar -xf - ) || { echo "[release] 同步失败" >&2; log_step "sync FAIL"; exit 1; }
+    # 同步实现统一在 wsl_sync_lib.sh：裸 tar 保留源 mtime，cargo 可能据此跳过重建，
+    # 让发布出去的是旧代码。
+    # shellcheck source=scripts/wsl_sync_lib.sh
+    source "${ROOT}/scripts/wsl_sync_lib.sh"
+    wsl_sync_tree "${ROOT}" "${TREE}" release || { echo "[release] 同步失败" >&2; log_step "sync FAIL"; exit 1; }
+
     local root_ver tree_ver
     root_ver="$(grep -m1 '^version' "${ROOT}/Cargo.toml")"
     tree_ver="$(grep -m1 '^version' "${TREE}/Cargo.toml")"
