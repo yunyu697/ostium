@@ -979,34 +979,51 @@ async fn run_cycle(app: &LandscapeApp) -> Result<(), String> {
 /// 不依赖内核默认路由。默认路由被外部删掉（配置漂移、被别的东西覆盖）时
 /// 探测照样成功，面板仍是绿灯，而整机已经出不了网。这一轮补上核对：
 /// 不一致就先唤醒唯一写者重装，装不上就如实改口径并记事件。
+///
+/// 事件按「观测到的事实」记，不按「修好没修好」记：缺失在同一轮里被修好时，
+/// 只看 `egress_ok` 是永远为真的，于是什么都不会留下——实测就踩了这个空。
 async fn check_egress_route(app: &LandscapeApp, active: Option<Uuid>, now: u64) {
     let Some(active) = active else { return };
-    let mut healed = app.route_service.kernel_default_ipv4_consistent().await;
-    if !healed {
-        app.route_service.refresh_default_router().await;
-        // 写手是异步任务，给它一点时间落地，再复核一次。
-        for _ in 0..10 {
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-            if app.route_service.kernel_default_ipv4_consistent().await {
-                healed = true;
-                break;
-            }
-        }
-    }
-    let mut store = STORE.lock().await;
-    if healed {
+    if app.route_service.kernel_default_ipv4_consistent().await {
+        let mut store = STORE.lock().await;
         if !store.egress_ok {
             store.egress_ok = true;
             push_event(
                 &mut store,
-                "egress_route_repaired",
-                "default_route_restored",
+                "egress_route_restored",
+                "default_route_back",
                 "success",
-                "内核默认路由与当前出口不一致，已重装".into(),
+                "内核默认路由已与当前出口一致".into(),
                 Some(active),
                 None,
             );
         }
+        return;
+    }
+
+    // 观测到缺失：先让唯一写者重装，再复核。
+    app.route_service.refresh_default_router().await;
+    let mut healed = false;
+    for _ in 0..10 {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        if app.route_service.kernel_default_ipv4_consistent().await {
+            healed = true;
+            break;
+        }
+    }
+
+    let mut store = STORE.lock().await;
+    if healed {
+        store.egress_ok = true;
+        push_event(
+            &mut store,
+            "egress_route_repaired",
+            "default_route_rewritten",
+            "success",
+            format!("内核默认路由与当前出口 {active} 不一致，已按当前出口重装（{now}）"),
+            Some(active),
+            None,
+        );
         return;
     }
     // 装不上：链路探测再好也没意义，口径必须说清楚，且同一次故障只记一条。
