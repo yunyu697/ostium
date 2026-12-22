@@ -23,6 +23,7 @@ use crate::error::LandscapeApiError;
 
 pub mod audit;
 pub mod desc;
+pub mod service;
 pub mod soap;
 pub mod ssdp;
 
