@@ -77,9 +77,9 @@
 | --- | --- | --- | --- |
 | F1 | `26.7.1` | 向导生成 VLAN + DHCP + 防火墙隔离；可命名、可删除、可回滚 | 220 创建访客 VLAN，访客网段不能访问 LAN；删除后规则与地址池清干净 |
 | F2 | `26.8.14` | Wi-Fi 访客 AP 向导：SSID、密码、频段、信道、隔离、地址池；底层仍写 hostapd | 220 用 `mac80211_hwsim` 三 radio 验收：起 AP、客户端拿 DHCP、隔离正反差分、重启持久化、删除幂等；不把 raw hostapd 文本当唯一入口 |
-| F3 | `26.8.0` | 大轮收口 | 向导全流程 + 窄窗口；访客网络默认不开 UPnP |
+| F3 | `26.9.0` | 大轮收口：三档全流程（建 / 看 / 改 / 拆）+ 缺陷收口 | 220 在 `26.9.0` 上 1440 建→卡片→拆除→回空态、760/390 看卡片并走「重新配置」三步后取消；三档 `page_overflow=0`、`modal_overflow=0`、无 alert；UPnP 明确不在本大轮（未实现，属 Wave I），不以文档口径冒充代码 |
 
-状态（2026-12-22）：F1 已交付 `26.7.1`，VLAN/DHCP/nft 与创建回滚已在 220 实测；访客跨网段隔离用 veth + 两 netns 做正反差分（保留规则双向丢包、删表双向通、恢复再丢包），已证明阻断来自 F1 规则；仍非物理访客主机。F2 已交付 `26.8.14`：`/api/v1/system/wifi-guest-ap` 四端点 + 前端三步向导，220 用 `mac80211_hwsim radios=3` 验到起 AP / 发址 / 隔离差分 / 重启恢复 / 删除幂等；验收修掉接口未登记、未分区、乐观锁 `update_at` 三条真缺陷。限制：hwsim 是软件射频，不是物理无线网卡；`isolation=false` 时访客到 LAN 仍受宿主 docker `FORWARD DROP` 限制；访客出网仍走既有 Flow。F3 未开始。
+状态（2026-12-22）：F1 已交付 `26.7.1`，VLAN/DHCP/nft 与创建回滚已在 220 实测；访客跨网段隔离用 veth + 两 netns 做正反差分（保留规则双向丢包、删表双向通、恢复再丢包），已证明阻断来自 F1 规则；仍非物理访客主机。F2 已交付 `26.8.14`：`/api/v1/system/wifi-guest-ap` 四端点 + 前端三步向导，220 用 `mac80211_hwsim radios=3` 验到起 AP / 发址 / 隔离差分 / 重启恢复 / 删除幂等；验收修掉接口未登记、未分区、乐观锁 `update_at` 三条真缺陷。限制：hwsim 是软件射频，不是物理无线网卡；`isolation=false` 时访客到 LAN 仍受宿主 docker `FORWARD DROP` 限制；访客出网仍走既有 Flow。F3 已交付 `26.9.0`：三档全流程（1440 建 / 拆除 / 回空态，760、390 看卡片与「重新配置」三步）走通，验收修掉四条真缺陷——接口文件裸 `axios.create` 导致整页 401（新增 `check_api_interceptors.py` 进 `scripts` 门禁）、`n-modal preset="card"` 只写 `max-width` 被内联 `width` 吃掉（1440 撑到 1416）、编辑态空口令本应沿用旧口令却被后端 400 拒（`validate_input(input, existing)` + preview 打码）、hostapd 子进程 kill 后未 wait 成僵尸。UPnP 未实现，F3 只把「默认不开」写进 Wave I 的口径，不当已交付。
 
 ### 大轮 G：WAN 质量策略
 

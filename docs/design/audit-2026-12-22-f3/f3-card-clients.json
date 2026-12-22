@@ -1,0 +1,210 @@
+{
+  "captured_at": "2026-12-22T05:34:42.517Z",
+  "ap": {
+    "ap": {
+      "iface": "wlan0",
+      "ssid": "ostium-guest-e2e",
+      "band": "2g",
+      "channel": 6,
+      "isolation": true,
+      "server_ip": "192.168.70.1",
+      "prefix_len": 24,
+      "range_start": "192.168.70.2",
+      "range_end": "192.168.70.254",
+      "lease_time": 7200,
+      "created_at": 1797917660
+    },
+    "status": {
+      "state": "running",
+      "ssid": "ostium-guest-e2e",
+      "channel": 6,
+      "stations": 1,
+      "clients": [
+        {
+          "mac": "02:00:00:00:01:00",
+          "signal_dbm": -30,
+          "rx_bytes": 1396,
+          "tx_bytes": 524
+        }
+      ]
+    },
+    "ifaces": [
+      {
+        "name": "wlan0",
+        "phy": {
+          "phy": "phy32",
+          "supports_ap": true,
+          "channels_2g": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14
+          ],
+          "channels_5g": [
+            36,
+            40,
+            44,
+            48,
+            52,
+            56,
+            60,
+            64,
+            100,
+            104,
+            108,
+            112,
+            116,
+            120,
+            124,
+            128,
+            132,
+            136,
+            140,
+            149,
+            153,
+            157,
+            161,
+            165
+          ]
+        }
+      },
+      {
+        "name": "wlan1",
+        "phy": {
+          "phy": "phy33",
+          "supports_ap": true,
+          "channels_2g": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14
+          ],
+          "channels_5g": [
+            36,
+            40,
+            44,
+            48,
+            52,
+            56,
+            60,
+            64,
+            100,
+            104,
+            108,
+            112,
+            116,
+            120,
+            124,
+            128,
+            132,
+            136,
+            140,
+            149,
+            153,
+            157,
+            161,
+            165
+          ]
+        }
+      },
+      {
+        "name": "wlan2",
+        "phy": {
+          "phy": "phy34",
+          "supports_ap": true,
+          "channels_2g": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14
+          ],
+          "channels_5g": [
+            36,
+            40,
+            44,
+            48,
+            52,
+            56,
+            60,
+            64,
+            100,
+            104,
+            108,
+            112,
+            116,
+            120,
+            124,
+            128,
+            132,
+            136,
+            140,
+            149,
+            153,
+            157,
+            161,
+            165
+          ]
+        }
+      }
+    ],
+    "hostapd_available": true,
+    "firewall_available": true,
+    "lan_bridge": "br-lan"
+  },
+  "shots": [
+    {
+      "viewport": 1440,
+      "w": 720,
+      "h": 357,
+      "clients": "1",
+      "overflow": 0,
+      "file": "f3-card-clients-1440.png"
+    },
+    {
+      "viewport": 760,
+      "w": 720,
+      "h": 357,
+      "clients": "1",
+      "overflow": 0,
+      "file": "f3-card-clients-760.png"
+    },
+    {
+      "viewport": 390,
+      "w": 358,
+      "h": 433,
+      "clients": "1",
+      "overflow": 0,
+      "file": "f3-card-clients-390.png"
+    }
+  ]
+}

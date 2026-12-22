@@ -1,0 +1,293 @@
+{
+  "base": "https://10.0.0.220",
+  "version": {
+    "version": "26.9.0",
+    "git": "de949f025",
+    "web_index_sha256": "391a4b52046325745ee5300f18229156a0204f39263ed1fe0ea090f6ef9a62fc",
+    "started_at": 1797917210
+  },
+  "captured_at": "2026-12-22T05:33:31.910Z",
+  "phases": [
+    {
+      "viewport": "1440",
+      "before_ap": null,
+      "steps": [
+        {
+          "step": 1,
+          "modal": {
+            "x": 400,
+            "y": 211,
+            "w": 640,
+            "h": 479
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ],
+          "alert": null,
+          "code": null
+        },
+        {
+          "step": 2,
+          "modal": {
+            "x": 400,
+            "y": 195,
+            "w": 640,
+            "h": 510
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [],
+          "alert": null,
+          "code": null
+        },
+        {
+          "step": 3,
+          "modal": {
+            "x": 400,
+            "y": 12,
+            "w": 640,
+            "h": 876
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "SSID 与口令选网卡、起名字、设密码",
+            "频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [],
+          "alert": null,
+          "code": "interface=wlan0\ndriver=nl80211\nssid=ostium-guest-e2e\nhw_mode=g\nchannel=6\nieee80211n=1\nwpa=2\nwpa_passphrase=guest12345\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nauth_algs=1\nap_isolate=1\n"
+        }
+      ],
+      "page_overflow": 0,
+      "empty": {
+        "x": 268,
+        "y": 243,
+        "w": 1152,
+        "h": 182,
+        "sw": 1152,
+        "cw": 1152
+      },
+      "card": {
+        "x": 268,
+        "y": 243,
+        "w": 720,
+        "h": 330,
+        "text": "ostium-guest-e2ewlan0运行中频段2g信道6隔离访客已隔离（客户端之间、与 LAN 都断开）网关192.168.70.1/24地址池192.168.70.2 – 192.168.70.254在线客户端0当前没有客户端关联。创建于 2026/12/22 13:33拆除 AP",
+        "clients": 0,
+        "overflow": 0
+      },
+      "page_overflow_card": 0,
+      "after_snap": {
+        "iface": "wlan0",
+        "ssid": "ostium-guest-e2e",
+        "band": "2g",
+        "channel": 6,
+        "isolation": true,
+        "server_ip": "192.168.70.1",
+        "prefix_len": 24,
+        "range_start": "192.168.70.2",
+        "range_end": "192.168.70.254",
+        "lease_time": 7200,
+        "created_at": 1797917618
+      },
+      "errors": [],
+      "bad": []
+    },
+    {
+      "viewport": "760",
+      "steps": [
+        {
+          "step": 1,
+          "modal": {
+            "x": 60,
+            "y": 199,
+            "w": 640,
+            "h": 503
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ],
+          "alert": null,
+          "code": null
+        },
+        {
+          "step": 2,
+          "modal": {
+            "x": 60,
+            "y": 183,
+            "w": 640,
+            "h": 534
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [],
+          "alert": null,
+          "code": null
+        },
+        {
+          "step": 3,
+          "modal": {
+            "x": 60,
+            "y": 134,
+            "w": 640,
+            "h": 631
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "SSID 与口令选网卡、起名字、设密码",
+            "频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [],
+          "alert": null,
+          "code": null
+        }
+      ],
+      "page_overflow": 0,
+      "card": {
+        "x": 16,
+        "y": 308,
+        "w": 720,
+        "h": 330,
+        "text": "ostium-guest-e2ewlan0运行中频段2g信道6隔离访客已隔离（客户端之间、与 LAN 都断开）网关192.168.70.1/24地址池192.168.70.2 – 192.168.70.254在线客户端0当前没有客户端关联。创建于 2026/12/22 13:33拆除 AP",
+        "clients": 0,
+        "overflow": 0
+      },
+      "errors": [],
+      "bad": []
+    },
+    {
+      "viewport": "390",
+      "steps": [
+        {
+          "step": 1,
+          "modal": {
+            "x": 16,
+            "y": 153,
+            "w": 358,
+            "h": 538
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ],
+          "alert": null,
+          "code": null
+        },
+        {
+          "step": 2,
+          "modal": {
+            "x": 16,
+            "y": 128,
+            "w": 358,
+            "h": 588
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [],
+          "alert": null,
+          "code": null
+        },
+        {
+          "step": 3,
+          "modal": {
+            "x": 16,
+            "y": 12,
+            "w": 358,
+            "h": 820
+          },
+          "modal_overflow": 0,
+          "active_step": null,
+          "steps": [
+            "SSID 与口令选网卡、起名字、设密码",
+            "频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [],
+          "alert": null,
+          "code": null
+        }
+      ],
+      "page_overflow": 0,
+      "card": {
+        "x": 16,
+        "y": 385,
+        "w": 358,
+        "h": 433,
+        "text": "ostium-guest-e2ewlan0运行中频段2g信道6隔离访客已隔离（客户端之间、与 LAN 都断开）网关192.168.70.1/24地址池192.168.70.2 – 192.168.70.254在线客户端102:00:00:00:01:00-30 dBm · ↓770 B ↑524 B创建于 2026/12/22 13:33拆除 AP",
+        "clients": 1,
+        "overflow": 0
+      },
+      "errors": [],
+      "bad": []
+    },
+    {
+      "viewport": "1440-teardown",
+      "dialog": {
+        "x": 497,
+        "y": 383,
+        "w": 446,
+        "h": 134,
+        "sw": 446,
+        "cw": 446
+      },
+      "dialog_text": "拆除 Wi-Fi 访客 AP将停止 hostapd、撤销地址池与隔离规则，已连接的访客会断开。取消确定",
+      "empty_after": {
+        "x": 268,
+        "y": 243,
+        "w": 1152,
+        "h": 182,
+        "sw": 1152,
+        "cw": 1152
+      },
+      "page_overflow": 0,
+      "after_ap": null,
+      "errors": [],
+      "bad": []
+    }
+  ]
+}

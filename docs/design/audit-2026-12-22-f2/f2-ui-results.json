@@ -1,0 +1,524 @@
+{
+  "base": "https://10.0.0.220",
+  "captured_at": "2026-12-22T04:03:36.783Z",
+  "version": {
+    "version": "26.8.14",
+    "git": "141b42c71",
+    "web_index_sha256": "bf95bb800a85c764350fdd586b8a5ab6655cd3c3d413bccff029309204faf78b",
+    "started_at": 1797911075
+  },
+  "snapshot": {
+    "ap": null,
+    "ifaces": [
+      {
+        "name": "wlan0",
+        "channels": 0
+      },
+      {
+        "name": "wlan1",
+        "channels": 0
+      },
+      {
+        "name": "wlan2",
+        "channels": 0
+      }
+    ],
+    "hostapd_available": true,
+    "firewall_available": true,
+    "lan_bridge": "br-lan"
+  },
+  "sizes": [
+    {
+      "viewport": "1440",
+      "page_overflow_px": 0,
+      "head": {
+        "title": "Wi-Fi 访客 AP",
+        "head": {
+          "x": 268,
+          "y": 76,
+          "w": 1152,
+          "h": 56
+        },
+        "actions": {
+          "x": 1254,
+          "y": 76,
+          "w": 166,
+          "h": 32
+        },
+        "status": {
+          "x": 268,
+          "y": 152,
+          "w": 1152,
+          "h": 72
+        },
+        "stat": {
+          "x": 285,
+          "y": 165,
+          "w": 48,
+          "h": 46
+        },
+        "empty": {
+          "x": 268,
+          "y": 243,
+          "w": 1152,
+          "h": 182
+        },
+        "card": null,
+        "status_overflow": 0,
+        "main_width": 1152
+      },
+      "steps": [
+        {
+          "step": 1,
+          "modal_root": {
+            "x": 400,
+            "y": 211,
+            "w": 640,
+            "h": 479
+          },
+          "card": {
+            "x": 400,
+            "y": 211,
+            "w": 640,
+            "h": 479
+          },
+          "content": null,
+          "footer": {
+            "x": 401,
+            "y": 636,
+            "w": 638,
+            "h": 52
+          },
+          "nav": {
+            "x": 952,
+            "y": 636,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        },
+        {
+          "step": 2,
+          "modal_root": {
+            "x": 400,
+            "y": 189,
+            "w": 640,
+            "h": 522
+          },
+          "card": {
+            "x": 400,
+            "y": 189,
+            "w": 640,
+            "h": 522
+          },
+          "content": null,
+          "footer": {
+            "x": 401,
+            "y": 658,
+            "w": 638,
+            "h": 52
+          },
+          "nav": {
+            "x": 952,
+            "y": 658,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        },
+        {
+          "step": 3,
+          "modal_root": {
+            "x": 400,
+            "y": 189,
+            "w": 640,
+            "h": 522
+          },
+          "card": {
+            "x": 400,
+            "y": 189,
+            "w": 640,
+            "h": 522
+          },
+          "content": null,
+          "footer": {
+            "x": 401,
+            "y": 658,
+            "w": 638,
+            "h": 52
+          },
+          "nav": {
+            "x": 952,
+            "y": 658,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        }
+      ],
+      "errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "760",
+      "page_overflow_px": 0,
+      "head": {
+        "title": "Wi-Fi 访客 AP",
+        "head": {
+          "x": 16,
+          "y": 76,
+          "w": 728,
+          "h": 121
+        },
+        "actions": {
+          "x": 16,
+          "y": 165,
+          "w": 728,
+          "h": 32
+        },
+        "status": {
+          "x": 16,
+          "y": 217,
+          "w": 728,
+          "h": 72
+        },
+        "stat": {
+          "x": 33,
+          "y": 230,
+          "w": 48,
+          "h": 46
+        },
+        "empty": {
+          "x": 16,
+          "y": 308,
+          "w": 728,
+          "h": 182
+        },
+        "card": null,
+        "status_overflow": 0,
+        "main_width": 728
+      },
+      "steps": [
+        {
+          "step": 1,
+          "modal_root": {
+            "x": 60,
+            "y": 199,
+            "w": 640,
+            "h": 503
+          },
+          "card": {
+            "x": 60,
+            "y": 199,
+            "w": 640,
+            "h": 503
+          },
+          "content": null,
+          "footer": {
+            "x": 61,
+            "y": 648,
+            "w": 638,
+            "h": 52
+          },
+          "nav": {
+            "x": 612,
+            "y": 648,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        },
+        {
+          "step": 2,
+          "modal_root": {
+            "x": 60,
+            "y": 177,
+            "w": 640,
+            "h": 546
+          },
+          "card": {
+            "x": 60,
+            "y": 177,
+            "w": 640,
+            "h": 546
+          },
+          "content": null,
+          "footer": {
+            "x": 61,
+            "y": 670,
+            "w": 638,
+            "h": 52
+          },
+          "nav": {
+            "x": 612,
+            "y": 670,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        },
+        {
+          "step": 3,
+          "modal_root": {
+            "x": 60,
+            "y": 177,
+            "w": 640,
+            "h": 546
+          },
+          "card": {
+            "x": 60,
+            "y": 177,
+            "w": 640,
+            "h": 546
+          },
+          "content": null,
+          "footer": {
+            "x": 61,
+            "y": 670,
+            "w": 638,
+            "h": 52
+          },
+          "nav": {
+            "x": 612,
+            "y": 670,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        }
+      ],
+      "errors": [],
+      "bad_responses": []
+    },
+    {
+      "viewport": "390",
+      "page_overflow_px": 0,
+      "head": {
+        "title": "Wi-Fi 访客 AP",
+        "head": {
+          "x": 16,
+          "y": 72,
+          "w": 358,
+          "h": 142
+        },
+        "actions": {
+          "x": 16,
+          "y": 182,
+          "w": 358,
+          "h": 32
+        },
+        "status": {
+          "x": 16,
+          "y": 230,
+          "w": 358,
+          "h": 139
+        },
+        "stat": {
+          "x": 33,
+          "y": 243,
+          "w": 324,
+          "h": 22
+        },
+        "empty": {
+          "x": 16,
+          "y": 385,
+          "w": 358,
+          "h": 182
+        },
+        "card": null,
+        "status_overflow": 0,
+        "main_width": 358
+      },
+      "steps": [
+        {
+          "step": 1,
+          "modal_root": {
+            "x": 16,
+            "y": 153,
+            "w": 358,
+            "h": 538
+          },
+          "card": {
+            "x": 16,
+            "y": 153,
+            "w": 358,
+            "h": 538
+          },
+          "content": null,
+          "footer": {
+            "x": 17,
+            "y": 638,
+            "w": 356,
+            "h": 52
+          },
+          "nav": {
+            "x": 286,
+            "y": 638,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        },
+        {
+          "step": 2,
+          "modal_root": {
+            "x": 16,
+            "y": 131,
+            "w": 358,
+            "h": 581
+          },
+          "card": {
+            "x": 16,
+            "y": 131,
+            "w": 358,
+            "h": 581
+          },
+          "content": null,
+          "footer": {
+            "x": 17,
+            "y": 660,
+            "w": 356,
+            "h": 52
+          },
+          "nav": {
+            "x": 286,
+            "y": 660,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        },
+        {
+          "step": 3,
+          "modal_root": {
+            "x": 16,
+            "y": 131,
+            "w": 358,
+            "h": 581
+          },
+          "card": {
+            "x": 16,
+            "y": 131,
+            "w": 358,
+            "h": 581
+          },
+          "content": null,
+          "footer": {
+            "x": 17,
+            "y": 660,
+            "w": 356,
+            "h": 52
+          },
+          "nav": {
+            "x": 286,
+            "y": 660,
+            "w": 67,
+            "h": 32
+          },
+          "content_overflow": null,
+          "modal_overflow": 0,
+          "steps": [
+            "1SSID 与口令选网卡、起名字、设密码",
+            "2频段与隔离2.4G / 5G、信道、是否隔离",
+            "3地址池访客网段与租期"
+          ],
+          "radios": [
+            "wlan0",
+            "wlan1",
+            "wlan2"
+          ]
+        }
+      ],
+      "errors": [],
+      "bad_responses": []
+    }
+  ]
+}

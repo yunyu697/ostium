@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.9.0 — 2026-12-22
+
+### F3：Wi-Fi 访客 AP 大轮收口（三档界面 + 全流程 + 四条真缺陷）
+
+- 缺口性质：F1/F2 都有「界面看着能用、实际只成功一次」的痕迹，F3 不做新功能，只在 `26.9.0` 上把访客 AP 的**建 → 看 → 改 → 拆**在 1440 / 760 / 390 三档走通，并把过程中暴露的缺陷修掉。UPnP 未实现（属 Wave I），F3 不涉及。
+- 缺陷 1（整页 401）：`landscape-webui/src/api/systemWifiGuestAp.ts` 用裸 `axios.create({ baseURL: "/api/v1/system/wifi-guest-ap" })`，没 `applyInterceptors(...)`。后果不只是 401——该实例也不接 401 跳登录、不接 `x-refresh-token` 续期、不走统一错误提示。改为 `applyInterceptors(axios.create({...}))`，与 `systemGuestNetwork.ts` 同范式。
+- 新增 `scripts/check_api_interceptors.py` 把这类缺陷做成判据：`landscape-webui/src/api/**` 内 `axios.create(` 次数必须不大于 `applyInterceptors(` 次数，只扫 `.ts/.tsx`、跳过测试与 `.d.ts`，`--self-test` 4 条（裸 create 判红 / 已接线放行 / 两个实例只接一个判红 / 无实例放行），并入 `scripts_check()`（`envelope_check`、`extractor_check` 之后），门禁项数仍是 15。真仓跑出「66 个接口文件全部走 applyInterceptors」；仓内唯一裸 `axios.get` 是 `api/prefs.ts` 的登录页背景图，不需鉴权，刻意不在判据内。
+- 缺陷 2（弹层撑满）：1440 档 `.n-modal` 实测 `x=12,w=1416`，源码写的是 `max-width: 640px`。原因：naive-ui `preset="card"` 的 modal 自身带 `n-card` 类并内联 `width: calc(100vw - 24px)`，只给 `max-width` 会被内联 `width` 吃掉（`modal.querySelector('.n-card')` 取不到自己、`.n-card__content` 为 `null`）。按仓内 `Apps.vue` 既有范式改为 `:style="{ width: 'min(640px, calc(100vw - 32px))' }"`；改后三档弹层 640 / 640 / 358，`modal_overflow=0`。
+- 缺陷 3（重新配置存不了）：前端 `form.passphrase` 留空表示「沿用旧口令」（`pass_keep_ph`），`validate_step` 也放行空口令；但后端 `validate_input` 无条件 `validate_passphrase(&input.passphrase)`，空串必报错，`preview` 与 `apply` 都 400——等于「改个隔离或地址池就保存不了」。改为 `validate_input(input, existing: Option<&WifiGuestAp>)`：口令 trim 后为空且存在旧配置时继承旧口令，没有旧配置仍按 8–63 位拒绝；`preview_wifi_guest_ap` 以 `load_config().ap` 作 existing 并在继承时把 `wpa_passphrase=` 行替换为 `wpa_passphrase=********` + 注释，真实口令不出服务端。新增单测 `empty_passphrase_inherits_saved_one`（继承 + 无旧配置拒绝两分支），`wifi_guest_ap` 单测 13 条全过。
+- 缺陷 4（僵尸进程）：`landscape/src/wifi/mod.rs::create_wifi_service` 收尾只 `child.kill()` 不回收，每轮重新配置 / 拆除都留一条 `<defunct>` hostapd 挂在服务进程下（F3 三档连跑后 220 上攒到 4 条），长时间反复改配置会堆进程表。改为 kill 后 `child.wait()` 立即回收。
+- 门禁：15 项全绿（`deps`/`check`/`clippy`/`clippy-matrix`/`fmt`/`test-core`/`test-apps`/`test-webserver`/`e2e`/`cformat`/`frontend`/`frontend-types`/`frontend-tests`/`scripts`/`docs`），新增 `scripts/check_api_interceptors.py` 落在 `scripts` 项内。
+- 26.9.0 全流程三档验收（`docs/design/audit-2026-12-22-f3/`）：1440 空态 → 三步向导建 `ostium-guest-e2e`（2.4G ch6、隔离开、`192.168.70.0/24`）→ 卡片 720×330 → 拆除对话框 446×134 → 回空态；760/390 看卡片并走「重新配置」三步（口令留空验继承）后取消；三档 `page_overflow=0`、`modal_overflow=0`、`alert` 全空，弹层 640×{479,510,876} / 640×{503,534,631} / 358×{538,588,820}。有客户端现场：`wlan1` 以 STA 关联（`-30 dBm`），三档卡片在线客户端 1 行、高度 357 / 357 / 433。
+- 口令沿用端到端：已有 AP 时空口令 `POST …/preview` → 200 且文本为 `wpa_passphrase=********` + `# 口令沿用已保存的值`；空口令 `PUT` → 200 `state=running`，落盘口令长度不变、hostapd 仍在跑；无 AP 时空口令仍 400。
+- 环境边界：三档各 2 条 400 来自后台更新检查 `/api/v1/system/update/versions?channel=stable` 与 `/api/v1/system/update/check`（220 拉 GitHub API 被限流，页面顶部可见 `GitHub: API rate limit exceeded`），与访客 AP 无关，`26.7.0` 起已登记为环境噪声。
+- 构建与部署：`release_220.sh` 门禁 15 项 PASS（章 `sha=de949f025, gates=15, time=2026-12-22T05:10:44Z`）；二进制 69,813,744 B、`sha256=a948818d9c87ecc170ca161caa86cae696332ab493b270de2018f7801e07334d`；前端未改，`web_index_sha256=391a4b52046325745ee5300f18229156a0204f39263ed1fe0ea090f6ef9a62fc`；`[prune]` 8932K→5000K、引用缺失 0 / 孤儿 0；回滚点 `/root/.ostium/bak-deploy-de949f025-20261222-132646`；220 `/api/version` = `26.9.0 / git=de949f025 / started_at=1797917210`。
+
 ## 26.8.14 — 2026-12-22
 
 ### F2：Wi-Fi 访客 AP 向导（结构化字段 → hostapd + DHCP + nft 隔离）
