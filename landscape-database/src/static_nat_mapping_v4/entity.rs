@@ -1,5 +1,5 @@
 use landscape_common::config_service::static_nat::config4::{
-    StaticNatMappingV4Config, StaticNatV4Target,
+    NatRuleOwner, StaticNatMappingV4Config, StaticNatV4Target,
 };
 use sea_orm::{ActiveValue::Set, entity::prelude::*};
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,7 @@ pub struct Model {
     #[sea_orm(column_name = "l4_protocols")]
     pub l4_protocols: DBJson,
     pub source_cidr: Option<String>,
+    pub owner: String,
     pub update_at: DBTimestamp,
 }
 
@@ -56,6 +57,7 @@ impl From<Model> for StaticNatMappingV4Config {
                 .or_else(|| lan_ipv4.map(StaticNatV4Target::address)),
             l4_protocols: serde_json::from_value(model.l4_protocols).unwrap(),
             source_cidr: model.source_cidr,
+            owner: NatRuleOwner::from_stored(&model.owner),
             update_at: model.update_at,
         }
     }
@@ -82,6 +84,7 @@ impl crate::repository::UpdateActiveModel<ActiveModel> for StaticNatMappingV4Con
         active.lan_ipv4 = Set(lan_ipv4.map(|ip| ip.to_string()));
         active.l4_protocols = Set(serde_json::to_value(&self.l4_protocols).unwrap());
         active.source_cidr = Set(self.source_cidr);
+        active.owner = Set(self.owner.as_str().to_string());
         active.update_at = Set(self.update_at);
     }
 }

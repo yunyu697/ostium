@@ -5,7 +5,7 @@ use landscape_common::LANDSCAPE_DEFAULE_DHCP_V4_CLIENT_PORT;
 use landscape_common::concurrency::{spawn_task, task_label};
 use landscape_common::config_service::static_nat::config::StaticMapPair;
 use landscape_common::config_service::static_nat::config4::{
-    StaticNatMappingV4Config, StaticNatV4Target,
+    NatRuleOwner, StaticNatMappingV4Config, StaticNatV4Target,
 };
 use landscape_common::config_service::static_nat::error::StaticNatError;
 use landscape_common::database::error::DbError;
@@ -152,6 +152,7 @@ fn default_static_mapping_v4_rules() -> Vec<StaticNatMappingV4Config> {
         lan_target: Some(StaticNatV4Target::address(Ipv4Addr::UNSPECIFIED)),
         l4_protocols: vec![17],
         source_cidr: None,
+        owner: NatRuleOwner::Manual,
         id: Uuid::new_v4(),
         enable: true,
         remark: "Default DHCPv4 Client Port".to_string(),
@@ -170,6 +171,7 @@ fn default_static_mapping_v4_rules() -> Vec<StaticNatMappingV4Config> {
             lan_target: Some(StaticNatV4Target::address(Ipv4Addr::UNSPECIFIED)),
             l4_protocols: vec![6, 17],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             id: Uuid::new_v4(),
             enable: true,
             remark: "For Test".to_string(),
@@ -183,6 +185,7 @@ fn default_static_mapping_v4_rules() -> Vec<StaticNatMappingV4Config> {
             lan_target: Some(StaticNatV4Target::address(Ipv4Addr::UNSPECIFIED)),
             l4_protocols: vec![6],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             id: Uuid::new_v4(),
             enable: true,
             remark: String::new(),
@@ -196,6 +199,7 @@ fn default_static_mapping_v4_rules() -> Vec<StaticNatMappingV4Config> {
             lan_target: Some(StaticNatV4Target::address(Ipv4Addr::UNSPECIFIED)),
             l4_protocols: vec![6],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             id: Uuid::new_v4(),
             enable: true,
             remark: String::new(),

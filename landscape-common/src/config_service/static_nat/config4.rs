@@ -33,6 +33,45 @@ impl StaticNatV4Target {
     }
 }
 
+/// Which subsystem created a static NAT4 rule.
+///
+/// Inbound forwarding has exactly one dataplane path (the NAT4 static stage),
+/// so UPnP IGD and DMZ rules are materialised as static NAT rows instead of a
+/// second nft DNAT chain that the eBPF pipeline would never consult. The owner
+/// keeps those machine-generated rows distinguishable from manual ones.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum NatRuleOwner {
+    /// Created from the port-forwarding page (or the CLI config dump).
+    #[default]
+    Manual,
+    /// Created by the UPnP IGD / NAT-PMP service, bound to a lease.
+    Upnp,
+    /// The single catch-all DMZ rule.
+    Dmz,
+}
+
+impl NatRuleOwner {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NatRuleOwner::Manual => "manual",
+            NatRuleOwner::Upnp => "upnp",
+            NatRuleOwner::Dmz => "dmz",
+        }
+    }
+
+    /// Unknown values degrade to `Manual` so a future owner does not make the
+    /// whole rule unreadable.
+    pub fn from_stored(raw: &str) -> Self {
+        match raw {
+            "upnp" => NatRuleOwner::Upnp,
+            "dmz" => NatRuleOwner::Dmz,
+            _ => NatRuleOwner::Manual,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, LdCreate, LdUpdate, LdView)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct StaticNatMappingV4Config {
@@ -60,6 +99,10 @@ pub struct StaticNatMappingV4Config {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required = false, nullable = true))]
     pub source_cidr: Option<String>,
+    /// Server-only: set by the service that created the rule, never by the API.
+    #[serde(default)]
+    #[ld(internal)]
+    pub owner: NatRuleOwner,
     #[serde(default = "get_f64_timestamp")]
     #[cfg_attr(feature = "openapi", schema(required = false))]
     pub update_at: f64,
@@ -205,6 +248,7 @@ mod tests {
             lan_target: Some(StaticNatV4Target::Local),
             l4_protocols: vec![6],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             update_at: 0.0,
         }
     }
@@ -302,5 +346,37 @@ mod tests {
         config.mapping_pair_ports = vec![StaticMapPair { wan_port: 40000, lan_port: 22 }];
 
         assert!(config.validate_no_dynamic_port_overlap(&NatConfig::default()).is_ok());
+    }
+
+    #[test]
+    fn legacy_row_without_owner_is_read_as_manual() {
+        // Rows written before the `owner` column existed must not become
+        // invisible to the port-forwarding page.
+        let raw = r#"{
+            "name": null,
+            "enable": true,
+            "remark": "",
+            "mapping_pair_ports": [{"wan_port": 8080, "lan_port": 80}],
+            "l4_protocols": [6],
+            "update_at": 0.0
+        }"#;
+
+        let config: StaticNatMappingV4Config = serde_json::from_str(raw).unwrap();
+
+        assert_eq!(config.owner, NatRuleOwner::Manual);
+    }
+
+    #[test]
+    fn owner_serializes_as_a_stable_tag() {
+        let mut config = base_config();
+        config.owner = NatRuleOwner::Upnp;
+
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(json["owner"], serde_json::json!("upnp"));
+        assert_eq!(NatRuleOwner::from_stored("upnp"), NatRuleOwner::Upnp);
+        assert_eq!(NatRuleOwner::from_stored("dmz"), NatRuleOwner::Dmz);
+        // An owner written by a newer build degrades to manual instead of
+        // wiping the rule out of every list.
+        assert_eq!(NatRuleOwner::from_stored("future"), NatRuleOwner::Manual);
     }
 }

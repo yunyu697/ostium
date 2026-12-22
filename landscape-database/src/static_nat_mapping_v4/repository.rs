@@ -2,7 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use landscape_common::config_service::enrolled_device::EnrolledDevice;
 use landscape_common::config_service::static_nat::config4::{
-    RuntimeStaticNatMappingV4Config, StaticNatMappingV4Config, StaticNatV4Target, parse_ipv4_cidr,
+    NatRuleOwner, RuntimeStaticNatMappingV4Config, StaticNatMappingV4Config, StaticNatV4Target,
+    parse_ipv4_cidr,
 };
 use landscape_common::config_service::static_nat::error::StaticNatError;
 use landscape_common::database::error::DbError;
@@ -241,7 +242,7 @@ impl landscape_common::database::validator::StoreValidator<StaticNatMappingV4Con
 mod tests {
     use landscape_common::config_service::static_nat::config::StaticMapPair;
     use landscape_common::config_service::static_nat::config4::{
-        StaticNatMappingV4Config, StaticNatV4Target,
+        NatRuleOwner, StaticNatMappingV4Config, StaticNatV4Target,
     };
     use landscape_common::database::error::DbError;
     use landscape_common::database::store::ConfigStore;
@@ -295,6 +296,7 @@ mod tests {
             lan_target: Some(StaticNatV4Target::address(std::net::Ipv4Addr::new(192, 168, 1, 100))),
             l4_protocols: vec![proto],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             update_at: 0.0,
         }
     }
@@ -503,6 +505,7 @@ mod tests {
             lan_target: Some(StaticNatV4Target::Local),
             l4_protocols: vec![6],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             update_at: 0.0,
         }
     }
@@ -566,5 +569,33 @@ mod tests {
             .checked_upsert(mapping(Some(Uuid::new_v4()), Some("eth0")))
             .await;
         assert!(result.is_err(), "an unknown wan_link_id must be rejected");
+    }
+
+    #[tokio::test]
+    async fn owner_survives_a_database_round_trip() {
+        let provider = LandscapeDBServiceProvider::mem_test_db().await;
+        let repo = provider.static_nat_mapping_v4_store();
+
+        let mut upnp = port_mapping(Uuid::new_v4(), true, 18080, 6);
+        upnp.owner = NatRuleOwner::Upnp;
+        let upnp_id = upnp.id;
+        repo.checked_upsert(upnp).await.unwrap();
+
+        let manual = port_mapping(Uuid::new_v4(), true, 18081, 6);
+        let manual_id = manual.id;
+        repo.checked_upsert(manual).await.unwrap();
+
+        let all = repo.list().await.unwrap();
+        let reloaded_upnp = all.iter().find(|config| config.id == upnp_id).unwrap();
+        let reloaded_manual = all.iter().find(|config| config.id == manual_id).unwrap();
+        assert_eq!(reloaded_upnp.owner, NatRuleOwner::Upnp);
+        assert_eq!(reloaded_manual.owner, NatRuleOwner::Manual);
+
+        // A later edit through the same store keeps the owner it was saved with.
+        let mut edited = reloaded_upnp.clone();
+        edited.remark = "edited".to_string();
+        repo.checked_upsert(edited).await.unwrap();
+        let after = repo.find_by_id(upnp_id).await.unwrap().unwrap();
+        assert_eq!(after.owner, NatRuleOwner::Upnp, "owner must not decay to manual on re-save");
     }
 }

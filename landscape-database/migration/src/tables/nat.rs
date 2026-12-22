@@ -54,6 +54,7 @@ pub enum StaticNatMappingV4Configs {
     #[sea_orm(iden = "l4_protocols")]
     L4Protocols,
     SourceCidr,
+    Owner,
     UpdateAt,
 }
 

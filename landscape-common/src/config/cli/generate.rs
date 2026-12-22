@@ -7,7 +7,7 @@ use crate::{
         iface::{CreateDevType, IfaceZoneType, NetworkIfaceConfig, WifiMode},
         static_nat::{
             config::StaticMapPair,
-            config4::{StaticNatMappingV4Config, StaticNatV4Target},
+            config4::{NatRuleOwner, StaticNatMappingV4Config, StaticNatV4Target},
         },
     },
     database::validator::ValidatableConfig,
@@ -180,6 +180,7 @@ impl ConfigCliArgs {
                 lan_target: Some(StaticNatV4Target::Local),
                 l4_protocols: vec![TCP_L4_PROTOCOL],
                 source_cidr: None,
+                owner: NatRuleOwner::Manual,
                 update_at: now,
             };
             mapping

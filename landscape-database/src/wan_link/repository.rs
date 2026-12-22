@@ -291,7 +291,7 @@ mod tests {
     };
     use landscape_common::config_service::static_nat::config::StaticMapPair;
     use landscape_common::config_service::static_nat::config4::{
-        StaticNatMappingV4Config, StaticNatV4Target,
+        NatRuleOwner, StaticNatMappingV4Config, StaticNatV4Target,
     };
     use landscape_common::database::error::DbError;
     use landscape_common::database::store::ConfigStore;
@@ -381,6 +381,7 @@ mod tests {
                 ))),
                 l4_protocols: vec![proto],
                 source_cidr: None,
+                owner: NatRuleOwner::Manual,
                 update_at: 0.0,
             })
             .await

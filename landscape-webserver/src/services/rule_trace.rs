@@ -18,7 +18,7 @@ use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config_service::enrolled_device::EnrolledDevice;
 use landscape_common::config_service::static_nat::config4::{
-    StaticNatMappingV4Config, StaticNatV4Target, parse_ipv4_cidr,
+    NatRuleOwner, StaticNatMappingV4Config, StaticNatV4Target, parse_ipv4_cidr,
 };
 use landscape_common::dns::domain::normalize_domain_string;
 use landscape_common::dns::rule::{DNSRuleConfig, RuleSource};
@@ -1391,6 +1391,7 @@ mod tests {
             lan_target: Some(StaticNatV4Target::Device { device_id }),
             l4_protocols: vec![6],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             update_at: 0.0,
         }];
         let mut req = request(None, None, "10.0.0.220".parse().unwrap());
@@ -1425,6 +1426,7 @@ mod tests {
             lan_target: Some(StaticNatV4Target::Address { ipv4: "192.168.5.35".parse().unwrap() }),
             l4_protocols: vec![6],
             source_cidr: Some("198.51.100.0/24".to_string()),
+            owner: NatRuleOwner::Manual,
             update_at: 0.0,
         }];
         let mut req = request(

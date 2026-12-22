@@ -401,7 +401,7 @@ pub fn drop_snapshot(kind: &str) {
 mod tests {
     use super::*;
     use landscape_common::config_service::static_nat::config::StaticMapPair;
-    use landscape_common::config_service::static_nat::config4::StaticNatV4Target;
+    use landscape_common::config_service::static_nat::config4::{NatRuleOwner, StaticNatV4Target};
 
     fn nat_with(lan_port: u16, target: Option<StaticNatV4Target>) -> StaticNatMappingV4Config {
         StaticNatMappingV4Config {
@@ -415,6 +415,7 @@ mod tests {
             lan_target: target,
             l4_protocols: vec![6],
             source_cidr: None,
+            owner: NatRuleOwner::Manual,
             update_at: 0.0,
         }
     }
