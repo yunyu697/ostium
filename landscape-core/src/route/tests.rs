@@ -813,6 +813,9 @@ type DropArm = (bool, Vec<Ipv4Addr>, Vec<Ipv6Addr>);
 #[derive(Default)]
 struct RecordingRouteDataplane {
     calls: std::sync::Mutex<Vec<Vec<RouteTargetInfo>>>,
+    /// 写入 flow 0 的 eBPF 默认槽（v4/v6 分开记），用来断言「哪条链路拿到默认出口」。
+    wan_slots_v4: std::sync::Mutex<Vec<Vec<(String, u32)>>>,
+    wan_slots_v6: std::sync::Mutex<Vec<Vec<(String, u32)>>>,
     lan_ops: std::sync::Mutex<Vec<LanRouteOp>>,
     drop_arms: std::sync::Mutex<Vec<DropArm>>,
     fail_next: std::sync::atomic::AtomicBool,
@@ -824,6 +827,18 @@ struct RecordingRouteDataplane {
 impl RecordingRouteDataplane {
     fn calls(&self) -> Vec<Vec<RouteTargetInfo>> {
         self.calls.lock().unwrap().clone()
+    }
+
+    fn v4_slots(&self) -> Vec<Vec<(String, u32)>> {
+        self.wan_slots_v4.lock().unwrap().clone()
+    }
+
+    fn v6_slots(&self) -> Vec<Vec<(String, u32)>> {
+        self.wan_slots_v6.lock().unwrap().clone()
+    }
+
+    fn last_v6_slot(&self) -> Vec<(String, u32)> {
+        self.v6_slots().last().cloned().unwrap_or_default()
     }
 
     fn take_lan_ops(&self) -> Vec<LanRouteOp> {
@@ -851,13 +866,29 @@ impl landscape_common::sys_service::route_service::dataplane::RouteTableDataplan
         self.lan_ops.lock().unwrap().push(LanRouteOp::Del(info));
     }
 
-    fn replace_wan_slots_v4(&self, _flow_id: FlowId, _targets: &[(WanRouteTarget, u32)]) {}
+    fn replace_wan_slots_v4(&self, _flow_id: FlowId, targets: &[(WanRouteTarget, u32)]) {
+        let recorded = targets
+            .iter()
+            .map(|(target, weight)| (target.info.iface_name.clone(), *weight))
+            .collect();
+        self.wan_slots_v4.lock().unwrap().push(recorded);
+    }
 
-    fn replace_wan_slots_v6(&self, _flow_id: FlowId, _targets: &[(WanRouteTarget, u32)]) {}
+    fn replace_wan_slots_v6(&self, _flow_id: FlowId, targets: &[(WanRouteTarget, u32)]) {
+        let recorded = targets
+            .iter()
+            .map(|(target, weight)| (target.info.iface_name.clone(), *weight))
+            .collect();
+        self.wan_slots_v6.lock().unwrap().push(recorded);
+    }
 
-    fn del_wan_slots_v4(&self, _flow_id: FlowId) {}
+    fn del_wan_slots_v4(&self, _flow_id: FlowId) {
+        self.wan_slots_v4.lock().unwrap().push(Vec::new());
+    }
 
-    fn del_wan_slots_v6(&self, _flow_id: FlowId) {}
+    fn del_wan_slots_v6(&self, _flow_id: FlowId) {
+        self.wan_slots_v6.lock().unwrap().push(Vec::new());
+    }
 
     fn set_lan_default_drop(&self, on: bool, allow_v4: &[Ipv4Addr], allow_v6: &[Ipv6Addr]) {
         self.drop_arms.lock().unwrap().push((on, allow_v4.to_vec(), allow_v6.to_vec()));
@@ -994,6 +1025,70 @@ fn failover_default_route_uses_selected_owner_then_falls_back() {
         super::wan::default_route_for(&routes, Some(&nothing)).is_some(),
         "missing selection must fall back instead of dropping flow 0"
     );
+}
+
+#[test]
+fn default_route_fallback_is_owner_ordered_for_both_families() {
+    let expected = if named_uuid("wan0") < named_uuid("wan1") { "wan0" } else { "wan1" };
+
+    let mut v4 = WanRoutesByOwner::new();
+    v4.insert(link_owner("wan1"), ipv4_wan_route("wan1", Ipv4Addr::new(198, 51, 100, 2)));
+    v4.insert(link_owner("wan0"), ipv4_wan_route("wan0", Ipv4Addr::new(198, 51, 100, 1)));
+    let picked = super::wan::default_route_for(&v4, None).expect("v4 default");
+    assert_eq!(
+        picked.info.iface_name, expected,
+        "unselected v4 default must follow owner order, not hash order"
+    );
+
+    // Same link set, reversed insertion order: the pick must not move.
+    let mut v4_reversed = WanRoutesByOwner::new();
+    v4_reversed.insert(link_owner("wan0"), ipv4_wan_route("wan0", Ipv4Addr::new(198, 51, 100, 1)));
+    v4_reversed.insert(link_owner("wan1"), ipv4_wan_route("wan1", Ipv4Addr::new(198, 51, 100, 2)));
+    assert_eq!(
+        super::wan::default_route_for(&v4_reversed, None).unwrap().info.iface_name,
+        expected
+    );
+
+    // IPv6 must land on the same link as IPv4 for the same owner set.
+    let mut v6 = WanRoutesByOwner::new();
+    v6.insert(link_owner("wan1"), ipv6_wan_default_route("wan1"));
+    v6.insert(link_owner("wan0"), ipv6_wan_default_route("wan0"));
+    assert_eq!(
+        super::wan::default_route_for(&v6, None).unwrap().info.iface_name,
+        expected,
+        "v6 default must not depend on hash-map iteration order"
+    );
+}
+
+#[test]
+fn ipv6_default_follows_failover_selection() {
+    run_async_test(async {
+        let dataplane = std::sync::Arc::new(RecordingRouteDataplane::default());
+        let service = IpRouteService::new(dataplane.clone());
+        let wan0 = link_owner("wan0");
+        let wan1 = link_owner("wan1");
+
+        service
+            .insert_ipv4_wan_route(&wan0, ipv4_wan_route("wan0", Ipv4Addr::new(198, 51, 100, 1)))
+            .await;
+        service
+            .insert_ipv4_wan_route(&wan1, ipv4_wan_route("wan1", Ipv4Addr::new(198, 51, 100, 2)))
+            .await;
+        service.insert_ipv6_wan_route(&wan0, ipv6_wan_default_route("wan0")).await;
+        service.insert_ipv6_wan_route(&wan1, ipv6_wan_default_route("wan1")).await;
+
+        // The failover-selected link owns the v6 default, not "whatever came first".
+        service.set_wan_default_selection(Some(vec![wan1.clone()])).await;
+        assert_eq!(dataplane.last_v6_slot(), vec![("wan1".to_string(), 1)]);
+
+        // Dropping the selection restores one deterministic default, and v4/v6 agree.
+        service.set_wan_default_selection(None).await;
+        let v6 = dataplane.last_v6_slot();
+        let v4 = dataplane.v4_slots().last().cloned().unwrap_or_default();
+        assert_eq!(v6.len(), 1, "v6 default slot must hold exactly one target");
+        assert_eq!(v4.len(), 1, "v4 default slot must hold exactly one target");
+        assert_eq!(v6[0].0, v4[0].0, "unselected v4 and v6 must pick the same link");
+    });
 }
 
 #[test]

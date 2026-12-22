@@ -197,10 +197,24 @@ async fn sync_forward_accept_rule(tun: &str, lan: &str, enable: bool) {
     }
 }
 
-/// Pick the kernel default target, optionally constrained by a G2 WAN
-/// failover selection. A selection whose owners currently have no default
+/// Stable ordering key for a WAN route owner. `WanRoutesByOwner` is a hash
+/// map, so "the first default" must never come from its iteration order:
+/// v4 and v6 both need the same owner to win across restarts and rebuilds.
+fn owner_sort_key(owner: &RouteOwner) -> (u8, String) {
+    match owner {
+        RouteOwner::Link(id) => (0, id.to_string()),
+        RouteOwner::Netns(name) => (1, name.clone()),
+    }
+}
+
+/// Pick the default target of one IP family, optionally constrained by a G2
+/// WAN failover selection. A selection whose owners currently have no default
 /// route falls back to the unselected set: enforcing a policy must never
 /// leave the host with no default route at all.
+///
+/// The unselected fallback is ordered by [`owner_sort_key`], not by hash-map
+/// order, so "which WAN gets the default" is reproducible and identical for
+/// IPv4 and IPv6 on the same link set.
 pub(crate) fn default_route_for(
     routes: &WanRoutesByOwner,
     selection: Option<&[RouteOwner]>,
@@ -214,7 +228,14 @@ pub(crate) fn default_route_for(
             }
         }
     }
-    routes.values().find(|entry| entry.info.default_route).cloned()
+    let mut defaults: Vec<(&RouteOwner, &WanRouteTarget)> =
+        routes.iter().filter(|(_, entry)| entry.info.default_route).collect();
+    defaults.sort_by(|(left, left_route), (right, right_route)| {
+        owner_sort_key(left)
+            .cmp(&owner_sort_key(right))
+            .then(left_route.info.iface_name.cmp(&right_route.info.iface_name))
+    });
+    defaults.first().map(|(_, entry)| (*entry).clone())
 }
 
 fn selected_candidates<'a>(
@@ -496,18 +517,18 @@ impl IpRouteService {
 
     pub async fn refresh_default_router(&self) {
         let selection = self.wan_default_selection.read().await.clone();
-        let (lan_only_default, ipv4_default, ipv6_default) = {
+        // Take each family's snapshot in its own scope: no read lock is held
+        // while another one is acquired, and neither family's state can leak
+        // into the other's decision.
+        let (lan_only_default, ipv4_default) = {
             let routes = self.ipv4_wan_ifaces.read().await;
             let lan_only = lan_only_default_route(&routes);
             let kernel = default_route_for(&routes, selection.as_deref());
-            let ipv6 = self
-                .ipv6_wan_ifaces
-                .read()
-                .await
-                .values()
-                .find(|entry| entry.info.default_route)
-                .cloned();
-            (lan_only, kernel, ipv6)
+            (lan_only, kernel)
+        };
+        let ipv6_default = {
+            let routes = self.ipv6_wan_ifaces.read().await;
+            default_route_for(&routes, selection.as_deref())
         };
 
         // Flow 0 in the normal slot map stays on the physical WAN. The
