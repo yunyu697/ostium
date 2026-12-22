@@ -24,5 +24,6 @@ pub mod version;
 pub mod wan_failover;
 pub mod wan_quality;
 pub mod web_config;
+pub mod wifi_guest_ap;
 pub mod wireguard;
 pub mod wol;

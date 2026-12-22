@@ -56,6 +56,7 @@ import sysinfoUi from "./sysinfo/index";
 import terminalUi from "./terminal/index";
 import topologyUi from "./topology/index";
 import wifiUi from "./wifi/index";
+import wifiGuestApUi from "./wifi_guest_ap/index";
 import wiringUi from "./wiring/index";
 import wolUi from "./wol/index";
 import speedtestUi from "./speedtest/index";
@@ -116,6 +117,7 @@ export default {
   terminal: terminalUi,
   topology: topologyUi,
   wifi: wifiUi,
+  wifi_guest_ap: wifiGuestApUi,
   wiring: wiringUi,
   wol: wolUi,
   speedtest: speedtestUi,

@@ -66,6 +66,7 @@ export const navigation: NavigationItem[] = [
       { name: "routes.mac-binding", iconRole: "devices" },
       { name: "routes.lan-devices", iconRole: "ip" },
       { name: "routes.guest-networks", iconRole: "devices" },
+      { name: "routes.wifi-guest-ap", iconRole: "network" },
       { name: "routes.wan-quality", iconRole: "metrics" },
       { name: "routes.wan-failover", iconRole: "flow" },
       { name: "routes.wol", iconRole: "monitor" },

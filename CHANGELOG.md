@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.8.14 — 2026-12-22
+
+### F2：Wi-Fi 访客 AP 向导（结构化字段 → hostapd + DHCP + nft 隔离）
+
+- 缺口：`/api/v1/services/wifi` 只吃一段裸 hostapd 文本，前端 `WifiServiceEditModal.vue` 就是一个 textarea；roadmap F2 要求「不把 raw hostapd 文本当唯一入口」，用户不该自己拼 `interface=` / `hw_mode=` / `wpa_key_mgmt=`。
+- 新增 `landscape-webserver/src/system/wifi_guest_ap.rs`：`GET /api/v1/system/wifi-guest-ap`、`POST …/preview`、`PUT`、`DELETE`。输入是 SSID / 口令 / 频段 / 信道 / 隔离 / 地址池 / 租期，服务端生成 hostapd 配置（`interface`、`driver=nl80211`、`hw_mode`、`channel`、`ieee80211n`、`wpa=2`、`wpa_passphrase`、`wpa_key_mgmt`、`rsn_pairwise`、`ap_isolate`）；`preview` 只回生成文本与 warnings，不落盘。
+- 三层复用，不另起一套：hostapd 起停留给既有 WiFi 服务（`wifi_service.handle_service_config`）、地址池交给既有 DHCP 服务（`dhcp_v4_server_service`，含 `check_ip_range_conflict` 预检）、隔离用独立 nft 表 `ostium_wifi_guest`（不复用 F1 的 `ostium_guest`，避免任一侧重建时把对方规则删掉）。
+- 隔离口径：`isolation=true` 同时落 `ap_isolate=1`（客户端之间）与 nft 双向 `iifname <ap> oifname br-lan` / 反向 `counter drop`。`iifname` 匹配意味着只拦「转发」，主机自身（管理面）仍可达访客；不需要靠 ping 超时猜，`counter` 直接给出被拦包数。
+- 信道白名单只列非 DFS：2.4G 1–13，5G 36–116。DFS 信道要 CAC 静默期，选中会出现「保存成功但 AP 起不来」，干脆不给选；`channel` 留空按频段取默认（2.4G 6、5G 36）。
+- 事务与回滚顺序：hostapd → 地址/链路 → DHCP → 落盘 + nft，任一步失败按逆序拆；换网卡时先拆旧 AP 再起新 AP，新配置失败会把旧配置写回，避免「两边都没有」。`DELETE` 幂等地拆干净：停 hostapd、清地址、删 DHCP 服务、删 nft 表、清空落盘文件。
+- 启动恢复：`bootstrap.rs` 在既有访客隔离重建之后追加 `apply_persisted_isolation()`（重启后 nft 表必然丢失），口令落盘 `wifi_guest_ap.json` 权限 `0600`，快照里的口令只回 `****`。
+- 前端：新页 `/network/wifi-guest-ap`（侧栏「访客网络」之后）三步骤向导——SSID/口令 → 频段/信道/隔离 → 地址池 + hostapd 配置折叠预览；带当前 AP 卡（SSID/信道/隔离/网关/地址池/在线客户端信号与字节数）与拆除确认，沿用 F1 的 `pg-page` 骨架与既有 token，未引入新主色。
+- 单测 11 条：默认地址池跳网关、频段默认信道、`ap_isolate` 落文本、nft 双向规则与 isolation 关断、phy/iw/station 解析、非法口令 / SSID 换行 / 越界信道拒绝。
+- 边界（明示，不是遗留）：本轮到「起 AP + 发地址 + 与 LAN 隔离」为止，访客出网仍走既有 WAN/Flow 策略，向导不代建 NAT；需要访客直连外网时在 Flow 里给 `192.168.70.0/24` 建出口规则。
+
 ## 26.8.13 — 2026-12-21
 
 ### 查询参数也走领域契约：`ApiQuery` 收口 52 处，并用静态判据挡住新增

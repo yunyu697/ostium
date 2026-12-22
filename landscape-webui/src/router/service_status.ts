@@ -5,6 +5,7 @@ import IpAllocation from "@/views/status/IpAllocation.vue";
 import RoutingForward from "@/views/status/RoutingForward.vue";
 import EgressScopes from "@/views/status/EgressScopes.vue";
 import GuestNetwork from "@/views/GuestNetwork.vue";
+import WifiGuestAp from "@/views/WifiGuestAp.vue";
 import WanQuality from "@/views/WanQuality.vue";
 import WanFailover from "@/views/WanFailover.vue";
 
@@ -28,6 +29,11 @@ const service_status_route: Array<RouteRecordRaw> = [
     path: "/network/guest-networks",
     name: "routes.guest-networks",
     component: GuestNetwork,
+  },
+  {
+    path: "/network/wifi-guest-ap",
+    name: "routes.wifi-guest-ap",
+    component: WifiGuestAp,
   },
   {
     path: "/network/wan-quality",

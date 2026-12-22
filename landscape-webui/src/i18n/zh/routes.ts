@@ -56,6 +56,7 @@ export default {
   "ipv6-pd": "IPv6",
   "lan-devices": "DHCP 与地址",
   "guest-networks": "访客 / IoT 网络",
+  "wifi-guest-ap": "Wi-Fi 访客 AP",
   "wan-quality": "WAN 质量",
   "wan-failover": "WAN 故障转移",
   "egress-scopes": "出口与双活",

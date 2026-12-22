@@ -405,6 +405,9 @@ pub(crate) async fn build_app(
         if let Err(error) = crate::system::guest_network::apply_persisted_isolation().await {
             tracing::warn!("failed to reapply guest isolation: {error}");
         }
+        if let Err(error) = crate::system::wifi_guest_ap::apply_persisted_isolation().await {
+            tracing::warn!("failed to reapply wifi guest isolation: {error}");
+        }
     });
 
     // update_jobs 是 kernel-job.json 的审计镜像；在这里注入同一个连接池，

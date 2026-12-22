@@ -55,6 +55,7 @@ export default {
   "ipv6-pd": "IPv6",
   "lan-devices": "DHCP & Addresses",
   "guest-networks": "Guest / IoT Network",
+  "wifi-guest-ap": "Guest Wi-Fi AP",
   "wan-quality": "WAN Quality",
   "wan-failover": "WAN Failover",
   "egress-scopes": "Egress & Failover",
