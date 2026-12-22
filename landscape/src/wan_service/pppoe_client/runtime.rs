@@ -14,6 +14,10 @@ use landscape_ebpf::chain::wan_link::WanLinkDataplane;
 use super::PPPoEClientConfig;
 use crate::sys_service::route::IpRouteService;
 
+use super::carrier::{
+    BackoffWaitOutcome, compute_redial_backoff, mark_dial_attempt_carrier_baseline,
+    spawn_carrier_recovery_watcher, wait_redial_backoff,
+};
 use super::error::PppoeError;
 use super::lcp::{AUTH_PROTO_CHAP, CHAP_ALGORITHM_MD5};
 use super::system::SessionHandle;
@@ -64,16 +68,18 @@ pub async fn run(
     // Set when the previous attempt lost an *established* session (echo
     // failure / peer hangup / PADT / channel loss): the first redial skips
     // the backoff and dials immediately, because the BR is normally ready to
-    // re-establish right away. Dial/negotiation failures keep the linear
-    // backoff to avoid hammering a dead line.
+    // re-establish right away. Dial/negotiation failures keep the bounded
+    // exponential backoff to avoid hammering a dead line, while physical
+    // carrier recovery wakes the backoff immediately.
     let mut immediate_redial = false;
     let mut session_handle: Option<SessionHandle> = None;
     let stop_token = status_rx.stop_token();
+    let mut carrier_watcher =
+        spawn_carrier_recovery_watcher(config.index, config.iface_name.clone(), &stop_token);
 
     loop {
         if retry_count > 0 && !(immediate_redial && retry_count == 1) {
-            let backoff_base = config.redial_backoff_base_secs.unwrap_or(5 * 60);
-            let delay = Duration::from_secs((backoff_base * retry_count).min(30 * 60));
+            let delay = compute_redial_backoff(config.redial_backoff_base_secs, retry_count);
             swap_if_changed(
                 &v4_runtime,
                 V4Runtime::Pppoe(PppoeRuntime::RedialBackoff {
@@ -81,10 +87,24 @@ pub async fn run(
                     retry_in_secs: delay.as_secs(),
                 }),
             );
-            tokio::select! {
-                _ = sleep(delay) => {},
-                _ = stop_token.cancelled() => {
-                    shutdown_session(&mut session_handle, &route_service, &dataplane, session.as_ref()).await;
+            match wait_redial_backoff(delay, carrier_watcher.receiver_mut(), &stop_token).await {
+                BackoffWaitOutcome::Elapsed => {}
+                BackoffWaitOutcome::CarrierRecovered => {
+                    tracing::info!(
+                        iface_name = %config.iface_name,
+                        previous_retry_count = retry_count,
+                        "carrier recovered during backoff, redialing immediately"
+                    );
+                    retry_count = 0;
+                }
+                BackoffWaitOutcome::Stopped => {
+                    shutdown_session(
+                        &mut session_handle,
+                        &route_service,
+                        &dataplane,
+                        session.as_ref(),
+                    )
+                    .await;
                     status_rx.just_change_status(ServiceStatus::Stop);
                     break;
                 }
@@ -115,6 +135,10 @@ pub async fn run(
         }
 
         swap_if_changed(&v4_runtime, V4Runtime::Pppoe(PppoeRuntime::Dialing));
+        // Lock the carrier sequence baseline before starting the dial round so
+        // any LOWER_UP recovery observed during discovery/LCP is never discarded
+        // when transitioning into wait_redial_backoff.
+        mark_dial_attempt_carrier_baseline(carrier_watcher.receiver_mut());
         let lcp_result = match super::lcp::run(&config, &mut tx, &mut rx, &status_rx).await {
             Ok(r) => {
                 retry_count = 0;

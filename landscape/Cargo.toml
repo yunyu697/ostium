@@ -73,7 +73,7 @@ chrono = { workspace = true }
 idna = { workspace = true }
 
 tokio = { workspace = true, features = ["full", "net", "io-util"] }
-tokio-util = { workspace = true, features = ["io-util"] }
+tokio-util = { workspace = true, features = ["io-util", "rt"] }
 rand = { workspace = true }
 
 clap = { workspace = true }

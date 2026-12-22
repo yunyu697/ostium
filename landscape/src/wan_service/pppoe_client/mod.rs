@@ -5,6 +5,7 @@ use landscape_common::net_proto::pppoe::PPPoEFrame;
 use uuid::Uuid;
 
 pub(crate) mod auth;
+mod carrier;
 mod error;
 mod lcp;
 mod negotiation;
@@ -49,9 +50,10 @@ pub struct PPPoEClientConfig {
     /// link-loss detection.
     pub lcp_echo_interval: Option<u64>,
     /// Base backoff (seconds) between redial attempts after a failed session.
-    /// `None` uses the default 300 s; the delay grows linearly with the retry
-    /// count and is capped at 30 minutes. Tests use a smaller value to speed
-    /// up reconnect scenarios.
+    /// `None` uses the default 5 s ladder `5 -> 10 -> 20 -> 40 -> 80 -> 160 -> 300`
+    /// (bounded exponential, `300 s` cap); a physical carrier recovery wakes the
+    /// wait immediately. Tests use a smaller value to speed up reconnect
+    /// scenarios.
     pub redial_backoff_base_secs: Option<u64>,
 }
 
