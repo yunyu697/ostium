@@ -68,15 +68,14 @@ const upsReason = computed(() => {
 const diskReason = computed(() => {
   if (!props.snapshot) return t("power_health.load_failed");
   if (disk.value?.available) return "";
-  if (!props.snapshot.smartctl_present) return t("power_health.missing_smartctl");
+  if (!props.snapshot.smartctl_present)
+    return t("power_health.missing_smartctl");
   return disk.value?.reason || t("power_health.disk_hint");
 });
 
 const diskWarns = computed(() => disk.value?.warn_reasons ?? []);
 
-const alertTone = computed(() =>
-  props.powerAlerts > 0 ? "amber" : "mint",
-);
+const alertTone = computed(() => (props.powerAlerts > 0 ? "amber" : "mint"));
 
 function pct(value: number | null | undefined) {
   return value === null || value === undefined ? "--" : `${Math.round(value)}`;
@@ -90,7 +89,9 @@ function runtime(value: number | null | undefined) {
 
 function runtimeUnit(value: number | null | undefined) {
   if (value === null || value === undefined) return t("power_health.unit_min");
-  return value >= 3600 ? t("power_health.unit_hours") : t("power_health.unit_min");
+  return value >= 3600
+    ? t("power_health.unit_hours")
+    : t("power_health.unit_min");
 }
 
 function num(value: number | null | undefined, unit = "") {
@@ -176,9 +177,8 @@ const updatedAt = computed(() => {
           </div>
           <div v-else class="ov-cap">
             <span class="ov-dot is-mint"></span>
-            {{ ups?.name || "—" }}<template v-if="ups?.model">
-              · {{ ups.model }}</template
-            >
+            {{ ups?.name || "—"
+            }}<template v-if="ups?.model"> · {{ ups.model }}</template>
           </div>
         </div>
 
@@ -191,13 +191,15 @@ const updatedAt = computed(() => {
             <div class="ov-metric">
               <div class="k">{{ t("power_health.temperature") }}</div>
               <div class="v" :class="{ empty: disk?.temperature_c == null }">
-                {{ pct(disk?.temperature_c)
-                }}<span class="u">℃</span>
+                {{ pct(disk?.temperature_c) }}<span class="u">℃</span>
               </div>
             </div>
             <div class="ov-metric">
               <div class="k">{{ t("power_health.reallocated") }}</div>
-              <div class="v" :class="{ empty: disk?.reallocated_sectors == null }">
+              <div
+                class="v"
+                :class="{ empty: disk?.reallocated_sectors == null }"
+              >
                 {{ num(disk?.reallocated_sectors) }}
               </div>
             </div>
@@ -209,7 +211,10 @@ const updatedAt = computed(() => {
             </div>
             <div class="ov-metric">
               <div class="k">{{ t("power_health.uncorrectable") }}</div>
-              <div class="v" :class="{ empty: disk?.uncorrectable_sectors == null }">
+              <div
+                class="v"
+                :class="{ empty: disk?.uncorrectable_sectors == null }"
+              >
                 {{ num(disk?.uncorrectable_sectors) }}
               </div>
             </div>
@@ -220,17 +225,20 @@ const updatedAt = computed(() => {
           </div>
           <div v-else class="ov-cap">
             <span class="ov-dot is-mint"></span>
-            {{ disk?.device || "—" }}<template v-if="diskWarns.length">
+            {{ disk?.device || "—"
+            }}<template v-if="diskWarns.length">
               · {{ diskWarns.join("、") }}</template
-            ><template v-else>
-              · {{ t("power_health.no_warns") }}</template
-            >
+            ><template v-else> · {{ t("power_health.no_warns") }}</template>
           </div>
         </div>
       </div>
       <div class="ov-sub">
         <span>{{ t("power_health.updated") }}：{{ updatedAt }}</span>
-        <span>{{ t("power_health.events_card") }}：{{ snapshot?.events?.length ?? 0 }}</span>
+        <span
+          >{{ t("power_health.events_card") }}：{{
+            snapshot?.events?.length ?? 0
+          }}</span
+        >
       </div>
     </div>
   </section>
