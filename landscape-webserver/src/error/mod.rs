@@ -168,6 +168,8 @@ pub enum LandscapeApiError {
     Alert(String),
     #[error("alert not found: {0}")]
     AlertNotFound(String),
+    #[error("upnp failed: {0}")]
+    Upnp(String),
     #[error("device guard conflict: {0}")]
     DeviceGuardConflict(String),
     #[error("device guard apply failed: {0}")]
@@ -257,6 +259,7 @@ impl LandscapeApiError {
             Self::SafeModeConflict(_) => "safe_mode.conflict",
             Self::Alert(_) => "alert.failed",
             Self::AlertNotFound(_) => "alert.not_found",
+            Self::Upnp(_) => "upnp.failed",
             Self::DeviceGuardConflict(_) => "device_guard.conflict",
             Self::DeviceGuardApply(_) => "device_guard.apply_failed",
             Self::DeviceGuardNotFound(_) => "device_guard.not_found",
@@ -335,6 +338,7 @@ impl LandscapeApiError {
             Self::SafeModeConflict(_) => StatusCode::CONFLICT,
             Self::Alert(_) => StatusCode::BAD_REQUEST,
             Self::AlertNotFound(_) => StatusCode::NOT_FOUND,
+            Self::Upnp(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::DeviceGuardConflict(_) => StatusCode::CONFLICT,
             Self::DeviceGuardApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::DeviceGuardNotFound(_) => StatusCode::NOT_FOUND,
@@ -411,6 +415,7 @@ impl LandscapeApiError {
             }
             Self::SafeMode(_) | Self::SafeModeConflict(_) => serde_json::json!({}),
             Self::Alert(_) | Self::AlertNotFound(_) => serde_json::json!({}),
+            Self::Upnp(_) => serde_json::json!({}),
             Self::DeviceGuardConflict(_)
             | Self::DeviceGuardApply(_)
             | Self::DeviceGuardNotFound(_) => serde_json::json!({}),
@@ -487,7 +492,9 @@ impl LandscapeApiError {
                 message.clone()
             }
             Self::SafeMode(message) | Self::SafeModeConflict(message) => message.clone(),
-            Self::Alert(message) | Self::AlertNotFound(message) => message.clone(),
+            Self::Alert(message) | Self::AlertNotFound(message) | Self::Upnp(message) => {
+                message.clone()
+            }
             Self::DeviceGuardConflict(message)
             | Self::DeviceGuardApply(message)
             | Self::DeviceGuardNotFound(message) => message.clone(),

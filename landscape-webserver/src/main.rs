@@ -61,6 +61,7 @@ mod services;
 #[cfg(test)]
 mod startup_tests;
 mod system;
+mod upnp;
 mod websocket;
 
 pub use app::LandscapeApp;
