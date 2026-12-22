@@ -132,6 +132,10 @@ pub enum LandscapeApiError {
     WanFailover(String),
     #[error("wan failover apply failed: {0}")]
     WanFailoverApply(String),
+    #[error("power health invalid: {0}")]
+    PowerHealth(String),
+    #[error("power health apply failed: {0}")]
+    PowerHealthApply(String),
     #[error("speedtest failed: {0}")]
     Speedtest(String),
     #[error("speedtest conflict: {0}")]
@@ -235,6 +239,8 @@ impl LandscapeApiError {
             Self::WanQualityApply(_) => "wan_quality.apply_failed",
             Self::WanFailover(_) => "wan_failover.invalid",
             Self::WanFailoverApply(_) => "wan_failover.apply_failed",
+            Self::PowerHealth(_) => "power_health.invalid",
+            Self::PowerHealthApply(_) => "power_health.apply_failed",
             Self::Speedtest(_) => "speedtest.failed",
             Self::SpeedtestConflict(_) => "speedtest.conflict",
             Self::WireGuard(_) => "wireguard.failed",
@@ -311,6 +317,8 @@ impl LandscapeApiError {
             Self::WanQualityApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::WanFailover(_) => StatusCode::BAD_REQUEST,
             Self::WanFailoverApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::PowerHealth(_) => StatusCode::BAD_REQUEST,
+            Self::PowerHealthApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Speedtest(_) => StatusCode::BAD_REQUEST,
             Self::SpeedtestConflict(_) => StatusCode::CONFLICT,
             Self::WireGuard(_) => StatusCode::BAD_REQUEST,
@@ -384,7 +392,9 @@ impl LandscapeApiError {
             | Self::WanQuality(_)
             | Self::WanQualityApply(_)
             | Self::WanFailover(_)
-            | Self::WanFailoverApply(_) => {
+            | Self::WanFailoverApply(_)
+            | Self::PowerHealth(_)
+            | Self::PowerHealthApply(_) => {
                 serde_json::json!({})
             }
             Self::Speedtest(_) | Self::SpeedtestConflict(_) => serde_json::json!({}),
@@ -463,6 +473,7 @@ impl LandscapeApiError {
             }
             Self::WanQuality(message) | Self::WanQualityApply(message) => message.clone(),
             Self::WanFailover(message) | Self::WanFailoverApply(message) => message.clone(),
+            Self::PowerHealth(message) | Self::PowerHealthApply(message) => message.clone(),
             Self::Speedtest(message) | Self::SpeedtestConflict(message) => message.clone(),
             Self::WireGuard(message)
             | Self::WireGuardConflict(message)

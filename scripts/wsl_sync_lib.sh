@@ -24,6 +24,7 @@ wsl_sync_tree() {
     rsync -rlpc --no-times --delete \
         --exclude=/target --exclude=/.git \
         --exclude=/node_modules --exclude=/landscape-webui/node_modules \
+    --exclude=/landscape-types/node_modules \
         --exclude=/landscape-webui/dist --exclude=/.cache \
         "${root}/" "${tree}/" || {
         echo "[${label}] rsync 同步失败" >&2

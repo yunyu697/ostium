@@ -14,6 +14,7 @@ pub mod link_diag;
 pub mod management_access;
 pub mod metric_config;
 pub mod ports;
+pub mod power_health;
 pub mod safe_mode;
 pub mod speedtest;
 pub mod sqm;

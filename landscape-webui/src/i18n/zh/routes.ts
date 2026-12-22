@@ -58,6 +58,7 @@ export default {
   "guest-networks": "访客 / IoT 网络",
   "wifi-guest-ap": "Wi-Fi 访客 AP",
   "wan-quality": "WAN 质量",
+  "power-health": "电源与磁盘",
   "wan-failover": "WAN 故障转移",
   "egress-scopes": "出口与双活",
   wiring: "应用接线",

@@ -427,6 +427,8 @@ pub(crate) async fn build_app(
     // G2 故障转移：需要读 WAN 链路表、route service 与 conntrack；独立循环。
     let wan_failover_app = app.clone();
     tokio::spawn(crate::system::wan_failover::run_wan_failover_loop(wan_failover_app));
+    // H1 电源与磁盘健康：upsc / smartctl 缺失时如实报缺失，不伪造在线。
+    tokio::spawn(crate::system::power_health::run_power_health_loop());
     tokio::spawn(crate::apps::tun_link::watch_loop(app.route_service.clone()));
     // sing-box 的 TUN 只在它的配置开启时出现；同样按网卡存在性持续登记。
     tokio::spawn(crate::apps::tun_link::watch_singbox_loop(app.route_service.clone()));

@@ -57,6 +57,7 @@ export default {
   "guest-networks": "Guest / IoT Network",
   "wifi-guest-ap": "Guest Wi-Fi AP",
   "wan-quality": "WAN Quality",
+  "power-health": "Power & Disks",
   "wan-failover": "WAN Failover",
   "egress-scopes": "Egress & Failover",
   wiring: "App Wiring",

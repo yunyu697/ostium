@@ -182,6 +182,7 @@ pub fn build_system_openapi_router() -> OpenApiRouter<LandscapeApp> {
         .merge(crate::system::wifi_guest_ap::get_wifi_guest_ap_paths())
         .merge(crate::system::wan_quality::get_wan_quality_paths())
         .merge(crate::system::wan_failover::get_wan_failover_paths())
+        .merge(crate::system::power_health::get_power_health_paths())
         .merge(get_wol_paths())
         .merge(get_wireguard_paths())
 }
