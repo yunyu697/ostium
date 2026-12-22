@@ -1,5 +1,27 @@
 # Changelog
 
+## 26.9.2 — 2026-12-22
+
+### H1：UPS 与磁盘健康（无硬件如实标缺失，不补一名一数）
+
+- 缺口性质：此前 Ostium 只知道网络好不好，不知道「电」和「盘」还撑不撑得住。断电、低电量、磁盘坏道、盘温升高这几类故障在面板上完全没有入口，用户只能自己登 SSH 跑 `upsc` / `smartctl`。H1 的目标是把这两条硬件读取接进来，并且**在没有硬件的机器上如实标未安装/不可用**——送 UPS 状态和 SMART 数值是这块最容易造假的地方。
+- 后端新增 `landscape-webserver/src/system/power_health.rs`（约 950 行、14 条单测）：UPS 走 NUT 客户端 `upsc`，磁盘走 `smartctl -j -H -A -i <dev>`；配置落 `LAND_HOME_PATH/power_health.json`、事件落 `power_health_events.json`（目录 0700、文件 0600、`json.tmp` 原子替换、最多 200 条、视图取最近 50）；事件只在状态变化时追加。
+- UPS 状态固定四态 `online / on_battery / low_battery / unavailable`；`LB` 优先于 `OB`（同时置位时不显示「在线」也不显示「电池供电」，直接低电量）。所有数值字段是 `Option`，缺就是 `None`，前端统一显示 `—`，不用 0 顶。
+- SMART 只认 `smartctl -j` 的 JSON：`smart_status.passed`、`temperature.current`、`power_on_time.hours`、`ata_smart_attributes.table` 里 id 5（重映射扇区）/197（待重映射）/198（不可纠正）的 `raw.value`（数字与字符串两态都接）；阈值命中生成可读 `warn_reasons`，`disk_state` 取 `unavailable / warn / healthy`。
+- 接口：`GET /api/v1/system/power-health`、`PUT` 同路径、`POST /api/v1/system/power-health/refresh`；错误码 `power_health.invalid`（400）/ `power_health.apply_failed`（500）；校验间隔 30–3600、温度上限 30–90、三个 SMART 计数 ≤1000、`ups_name` 只允许字母数字与 `- _ . @ :`、`disk_device` 可带 `/dev/` 前缀（自动剥掉）。
+- 前端新增 `/system/power-health`「电源与磁盘」：状态条五项（UPS 供电 / 电量 / 磁盘健康 / 上次采集 / 采集工具）、UPS 卡、磁盘卡、采集设置卡、健康事件表；≥900 用表格、<900 换移动列表；三档无页面溢出。
+- 本轮实机逼出来的四个自身缺陷（都不是外部条件导致，是设计没想全）：
+  - `upsc` 零参会在零参时报 `invalid UPS definition`，空名字必须按 NUT 默认 `ups` 段去查；拆出 `probe_ups_named`，并把实际使用的段名回写 `view.name`，界面上看到的名字就是真被查的那个。
+  - QEMU 虚拟盘的 `temperature.current` 是 `0`、`smart_support.available=false`，首版把 0 当真实温度读了出来。改为 `smart_supported == Some(false)` 时把温度/通电时长/三个计数/健康判定全部清成 `None`，并补 `unsupported_disk_drops_placeholder_numbers`、`supported_disk_keeps_numbers` 两条单测锁住。
+  - 工具被卸掉后同一份 payload 会自相矛盾：`upsc_present/smartctl_present` 是即时探测、`ups.tool_present` 却来自上一轮缓存，出现「工具没装 but 原因还是连接被拒」。改为 `snapshot_from` 里工具不在就用「未安装 NUT 客户端（upsc）…」「未安装 smartmontools（smartctl）…」重写视图，同时保留磁盘的 `device/model/size_bytes`（读 `/sys`，与工具无关）。
+  - 前端时间用 `toLocaleString()` 出的是 `12/22/2026, 5:29:57 PM`，改为全仓惯用的 `Intl.DateTimeFormat`（`12/22 17:59:22`）；采集设置卡原来铺满整行，按 AGENTS §7.4「单列短表单不拉满整行」限宽 760。
+- 门禁链上一处真坑顺手修掉：`landscape-types/node_modules/axios` 是指向 `/mnt/c/...` 的符号链接，被 rsync 同步进 WSL 后造成 axios 双身份，`vue-tsc` 报 `src/main.ts(28,18) TS2345`。`scripts/wsl_sync_lib.sh` 增加 `--exclude=/landscape-types/node_modules`。
+- 门禁：15 项全绿（`sha=41431f681, gates=15, time=2026-12-22T10:07:54Z`）。
+- 220 实机验收（无 UPS、虚拟盘不支持 SMART）：`ups.available=false / state=unavailable / reason="upsc 失败：Error: Connection failure: Connection refused" / name="ups"`，数值字段全 `null`；`disk.available=false / state=unavailable / reason="smartctl 报告该设备不支持 SMART" / smart_supported=false / device="sda" / model="QEMU QEMU HARDDISK" / size_bytes=21474836480`，温度与三个计数全 `null`；`disks` 只有 `sda`。非法 `PUT {"interval_secs":5}` → 400 `power_health.invalid`，文案「采集间隔须在 30–3600 秒之间」；合法 `PUT` / `POST /refresh` 均 200；`/root/.ostium/power_health.json` 与 `power_health_events.json` 均 `-rw-------`。
+- 工具缺席分支实机复验：临时 `mv` 掉 `/usr/bin/upsc` 与 `/usr/sbin/smartctl` 后，`ups.tool_present=false` + 原因变「未安装 NUT 客户端（upsc），无法读取 UPS 状态」，`disk.tool_present=false` + 原因变「未安装 smartmontools（smartctl），无法读取 SMART 属性」，`upsc_present/smartctl_present` 同步 `false`；还原后两者回 `true` 且原因回到真实连接失败/不支持 SMART。
+- 构建与部署：二进制 70,046,032 B、`sha256=08940e106dc61f250fc68b444698fa785a56ebc054d7e45745f0bf7e49fda3a3`；`web_index_sha256=58d70845ea04a232229cd1c61267f87e403e230f7acdcd5ebdf188eae5e24f19`；`[prune]` 8956K→5024K、引用缺失 0 / 孤儿 0；回滚点 `/root/.ostium/bak-deploy-41431f681-20261222-182507`；220 `/api/version` = `26.9.2 / git=41431f681 / started_at=1797935111`；三档截图 `docs/design/audit-2026-12-22-h1/`（`title="电源与磁盘"`、`blocks=5`）。
+- 边界（不冒充已交付）：220 是无 UPS、纯 QEMU 虚拟盘的机器，**拿不到 UPS 正样本和真实 SMART 正样本**，「有 SMART 的磁盘读真实值」只由解析单测与 JSON 夹具覆盖，没有在真硬盘上验过；`online / on_battery / low_battery` 三态同理未实机复现。曾考虑用 NUT `dummy-ups` 造一个假 UPS 演示四态，但它会让面板显示「在线」——正是本功能要杜绝的伪造，故不做。为验收临时装的 `nut-client` 与 `smartmontools` 保留在 220（真实读取所需，且正是「有工具无设备」现场的组成部分）。
+
 ## 26.9.1 — 2026-12-22
 
 ### G3：默认路由被外部删除后自愈，面板不再假绿（220 断网验收）
