@@ -141,10 +141,12 @@ mod tests {
 
     #[test]
     fn expected_auto_api_fallback_cert_is_reusable() {
+        // 域名从产品常量取，不手抄：产品改名时（landscape.local → ostium.local）
+        // 手抄的那份会和常量一起漂，测试就变成「改了才知道」的哑弹。
         let auto_cert = CertConfig {
             id: Uuid::new_v4(),
             name: AUTO_API_FALLBACK_CERT_NAME.to_string(),
-            domains: vec!["landscape.local".to_string(), "*.landscape.local".to_string()],
+            domains: auto_api_fallback_domains(),
             status: CertStatus::Valid,
             private_key: Some("key".to_string()),
             certificate: Some("cert".to_string()),

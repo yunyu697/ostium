@@ -28,6 +28,10 @@ pub struct LandscapeInterface {
     pub netns_id: Option<i32>,
     #[cfg_attr(feature = "openapi", schema(nullable = false))]
     pub peer_link_id: Option<u32>,
+    /// VLAN 子接口的 VID；非 VLAN 设备为 None。归属校验要靠它判断
+    /// 「同一个父口的同一个 VID 是不是已经被别的接口占了」。
+    #[cfg_attr(feature = "openapi", schema(nullable = false))]
+    pub vlan_id: Option<u16>,
     pub is_wireless: bool,
 }
 

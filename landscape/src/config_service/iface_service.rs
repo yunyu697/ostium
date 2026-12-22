@@ -14,8 +14,10 @@ use landscape_database::iface::repository::NetIfaceRepository;
 use landscape_database::provider::LandscapeDBServiceProvider;
 
 use super::iface_config::from_phy_dev;
+use super::iface_ownership::{vlan_children_violation, vlan_parent_violation, vlan_slot_conflict};
 use crate::get_iface_by_name;
 use crate::wan_service::setting_iface_balance;
+use landscape_common::LANDSCAPE_DEFAULT_LAN_NAME;
 
 fn validate_vlan_request(
     name: &str,
@@ -23,21 +25,15 @@ fn validate_vlan_request(
     vlan_id: u16,
     name_exists: bool,
     parent_exists: bool,
-) -> Result<(), ServiceConfigError> {
+) -> Result<(), IfaceError> {
     if !(1..=4094).contains(&vlan_id) {
-        return Err(ServiceConfigError::InvalidConfig {
-            reason: format!("VLAN id {vlan_id} is outside 1..=4094"),
-        });
+        return Err(IfaceError::InvalidVlanId { vlan_id });
     }
     if name_exists {
-        return Err(ServiceConfigError::InvalidConfig {
-            reason: format!("interface '{name}' already exists in config"),
-        });
+        return Err(IfaceError::AlreadyExists { name: name.to_string() });
     }
     if !parent_exists {
-        return Err(ServiceConfigError::InvalidConfig {
-            reason: format!("VLAN parent interface '{parent}' does not exist"),
-        });
+        return Err(IfaceError::NotFound { iface_name: parent.to_string() });
     }
     Ok(())
 }
@@ -140,21 +136,45 @@ impl IfaceManagerService {
         }
     }
 
-    pub async fn create_vlan(&self, vlan_config: VlanCreate) -> Result<(), ServiceConfigError> {
+    pub async fn create_vlan(&self, vlan_config: VlanCreate) -> Result<(), IfaceError> {
         let VlanCreate { name, parent, vlan_id, zone_type, enable_in_boot } = vlan_config;
         let name_exists = self.get_iface_config(name.clone()).await.is_some();
-        let parent_exists = get_iface_by_name(&parent).await.is_some();
-        validate_vlan_request(&name, &parent, vlan_id, name_exists, parent_exists)?;
+        let parent_dev = get_iface_by_name(&parent).await;
+        validate_vlan_request(&name, &parent, vlan_id, name_exists, parent_dev.is_some())?;
+        let Some(parent_dev) = parent_dev else {
+            // validate_vlan_request 已经挡过，这里只是把 Option 收窄。
+            return Err(IfaceError::NotFound { iface_name: parent });
+        };
+
+        // 归属规则先过，再碰内核：内核变更不可回滚，判据必须在动手之前。
+        let parent_config = self.get_iface_config(parent.clone()).await;
+        if let Some(err) =
+            vlan_parent_violation(&parent_dev, parent_config.as_ref(), LANDSCAPE_DEFAULT_LAN_NAME)
+        {
+            return Err(err);
+        }
+        if let Some(err) = vlan_slot_conflict(
+            &self.list().await.unwrap_or_default(),
+            &crate::get_all_devices().await,
+            &parent,
+            parent_dev.index,
+            vlan_id,
+        ) {
+            return Err(err);
+        }
+
         if crate::create_vlan(name.clone(), parent.clone(), vlan_id).await {
-            let mut vlan_info =
-                NetworkIfaceConfig::crate_vlan(name.clone(), parent, vlan_id, Some(zone_type));
+            let mut vlan_info = NetworkIfaceConfig::crate_vlan(
+                name.clone(),
+                parent.clone(),
+                vlan_id,
+                Some(zone_type),
+            );
             vlan_info.enable_in_boot = enable_in_boot;
             self.set_iface_config(vlan_info).await;
             Ok(())
         } else {
-            Err(ServiceConfigError::InvalidConfig {
-                reason: format!("failed to create VLAN '{name}' on '{parent}'"),
-            })
+            Err(IfaceError::VlanCreateFailed { name, parent })
         }
     }
 
@@ -204,11 +224,13 @@ impl IfaceManagerService {
             master_name,
             master_ifindex,
         }: AddController,
-    ) -> Result<(), ServiceConfigError> {
+    ) -> Result<(), IfaceError> {
+        // 挂到网桥上会把父口的上下行整段吞掉：VLAN 子接口还在，流量却没了。
+        if master_ifindex.is_some() || master_name.is_some() {
+            self.ensure_no_vlan_children(&link_name).await?;
+        }
         let Some(iface_info) = crate::set_controller(&link_name, master_ifindex).await else {
-            return Err(ServiceConfigError::InvalidConfig {
-                reason: format!("failed to update controller for '{link_name}'"),
-            });
+            return Err(IfaceError::SetControllerFailed { iface_name: link_name.clone() });
         };
         let mut link_config =
             if let Some(link_config) = self.get_iface_config(link_name.clone()).await {
@@ -221,7 +243,40 @@ impl IfaceManagerService {
         Ok(())
     }
 
-    pub async fn change_zone(&self, ChangeZone { iface_name, zone }: ChangeZone) {
+    /// 接口还挂着 VLAN 子接口时拒绝改动它的归属（分区、master）。
+    async fn ensure_no_vlan_children(&self, name: &str) -> Result<(), IfaceError> {
+        let devices = crate::get_all_devices().await;
+        let index = devices.iter().find(|dev| dev.name == name).map(|dev| dev.index);
+        let configs = self.list().await.unwrap_or_default();
+        match vlan_children_violation(&configs, &devices, name, index) {
+            Some(err) => Err(err),
+            None => Ok(()),
+        }
+    }
+
+    /// 改分区前的判据。命令类接口要能在动手之前就把「不能这么改」说出来：
+    /// 一旦先拆服务、再发现改不了，接口就停在半拆状态。
+    pub async fn ensure_zone_change_allowed(
+        &self,
+        iface_name: &str,
+        zone: IfaceZoneType,
+    ) -> Result<(), IfaceError> {
+        let stored = self.get_iface_config(iface_name.to_string()).await;
+        let live = get_iface_by_name(iface_name).await;
+        if stored.is_none() && live.is_none() {
+            return Err(IfaceError::NotFound { iface_name: iface_name.to_string() });
+        }
+        if matches!(zone, IfaceZoneType::Wan) {
+            self.ensure_no_vlan_children(iface_name).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn change_zone(
+        &self,
+        ChangeZone { iface_name, zone }: ChangeZone,
+    ) -> Result<(), IfaceError> {
+        self.ensure_zone_change_allowed(&iface_name, zone.clone()).await?;
         let link_config = if let Some(link_config) = self.get_iface_config(iface_name.clone()).await
         {
             Some(link_config)
@@ -237,6 +292,7 @@ impl IfaceManagerService {
             link_config.zone_type = zone;
             self.set_iface_config(link_config).await;
         }
+        Ok(())
     }
 
     pub async fn change_wifi_mode(&self, iface_name: String, mode: WifiMode) {
@@ -373,20 +429,49 @@ impl ConfigStoreController for IfaceManagerService {
 #[cfg(test)]
 mod tests {
     use super::validate_vlan_request;
-    use landscape_common::service::ServiceConfigError;
+    use crate::config_service::iface_service::IfaceManagerService;
+    use landscape_common::config_service::iface::{IfaceError, IfaceZoneType};
+    use landscape_common::dev::iface::ChangeZone;
+    use landscape_database::provider::LandscapeDBServiceProvider;
 
-    fn reason(result: Result<(), ServiceConfigError>) -> String {
+    fn err(result: Result<(), IfaceError>) -> IfaceError {
         match result {
-            Err(ServiceConfigError::InvalidConfig { reason }) => reason,
-            other => panic!("expected InvalidConfig, got {other:?}"),
+            Err(error) => error,
+            Ok(()) => panic!("expected an error"),
+        }
+    }
+
+    fn service(provider: LandscapeDBServiceProvider) -> IfaceManagerService {
+        // 不走 `IfaceManagerService::new`：它会去拉内核设备表。
+        IfaceManagerService {
+            store: provider.iface_store(),
+            store_service: provider,
+        }
+    }
+
+    /// 访客 AP 向导（F2）当初就是靠「`change_zone` 不返回错误」把登记失败吞掉的：
+    /// 接口既不在配置库也不在内核里，分区一条都没写，向导照样往下建 DHCP。
+    #[tokio::test]
+    async fn zone_change_on_unknown_iface_fails_instead_of_pretending() {
+        let provider = LandscapeDBServiceProvider::mem_test_db().await;
+        let svc = service(provider);
+        for zone in [IfaceZoneType::Lan, IfaceZoneType::Wan, IfaceZoneType::Undefined] {
+            let name = format!("ghost-{zone:?}");
+            assert!(matches!(
+                err(svc.change_zone(ChangeZone { iface_name: name.clone(), zone }).await),
+                IfaceError::NotFound { iface_name } if iface_name == name
+            ));
+            assert!(svc.get_iface_config(name).await.is_none());
         }
     }
 
     #[test]
     fn vlan_request_rejects_out_of_range_id() {
         for vlan_id in [0, 4095, u16::MAX] {
-            let reason = reason(validate_vlan_request("vlan10", "eth0", vlan_id, false, true));
-            assert!(reason.contains("outside 1..=4094"), "{reason}");
+            assert!(matches!(
+                err(validate_vlan_request("vlan10", "eth0", vlan_id, false, true)),
+                IfaceError::InvalidVlanId { vlan_id: rejected } if rejected == vlan_id
+            ));
         }
         assert!(validate_vlan_request("vlan10", "eth0", 1, false, true).is_ok());
         assert!(validate_vlan_request("vlan10", "eth0", 4094, false, true).is_ok());
@@ -394,12 +479,14 @@ mod tests {
 
     #[test]
     fn vlan_request_rejects_duplicate_name_or_missing_parent() {
-        let duplicate = reason(validate_vlan_request("vlan10", "eth0", 10, true, true));
-        assert!(duplicate.contains("already exists"), "{duplicate}");
-
-        let missing_parent = reason(validate_vlan_request("vlan10", "eth9", 10, false, false));
-        assert!(missing_parent.contains("does not exist"), "{missing_parent}");
-
+        assert!(matches!(
+            err(validate_vlan_request("vlan10", "eth0", 10, true, true)),
+            IfaceError::AlreadyExists { name } if name == "vlan10"
+        ));
+        assert!(matches!(
+            err(validate_vlan_request("vlan10", "eth9", 10, false, false)),
+            IfaceError::NotFound { iface_name } if iface_name == "eth9"
+        ));
         assert!(validate_vlan_request("vlan10", "eth0", 10, false, true).is_ok());
     }
 }

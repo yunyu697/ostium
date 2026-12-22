@@ -458,7 +458,10 @@ mod tests {
     }
 
     /// Integration test: full get/set/get roundtrip using ioctl path.
-    /// Needs root + a real NIC.
+    /// 需要 root + 一块真实的（支持 ethtool ioctl 的）网卡，还会临时改这块网卡的 GRO。
+    /// 默认网卡名是 220 上的老名字，所以从 `TEST_IFACE` 取，缺省不跑：
+    /// `TEST_IFACE=ens18 cargo test -p landscape --lib test_gro_roundtrip -- --ignored`
+    #[ignore = "needs root and a real NIC with ethtool ioctl support; pass TEST_IFACE"]
     #[tokio::test]
     async fn test_gro_roundtrip() {
         let ifname = std::env::var("TEST_IFACE").unwrap_or_else(|_| "ens6".to_string());

@@ -738,13 +738,16 @@ async fn ensure_iface_zone(app: &LandscapeApp, ap: &mut WifiGuestAp) -> Result<(
         return Err(format!("{} 不在内核里", ap.iface));
     }
     // LAN 是 DHCP 唯一接受的落点（`ZoneChecker` 走 `LanOnly`），未分区就归到 LAN。
+    // `change_zone` 现在是可失败的：接口既不在配置库也不在内核时它会报错，
+    // 这里必须把失败往外传，否则 DHCP 会拿着「以为已经登记」的分区去建服务。
     app.managed
         .iface_config_service
         .change_zone(ChangeZone {
             iface_name: ap.iface.clone(),
             zone: IfaceZoneType::Lan,
         })
-        .await;
+        .await
+        .map_err(|err| format!("把 {} 登记到 LAN 分区失败：{err}", ap.iface))?;
     ap.zone_registered = true;
     Ok(())
 }
@@ -754,7 +757,9 @@ async fn release_iface_zone(app: &LandscapeApp, ap: &WifiGuestAp) {
     if !ap.zone_registered {
         return;
     }
-    app.managed
+    // 退场是尽力而为：接口可能已经被用户删掉，这时候报错只会挡住后续清理。
+    let _ = app
+        .managed
         .iface_config_service
         .change_zone(ChangeZone {
             iface_name: ap.iface.clone(),

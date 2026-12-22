@@ -228,6 +228,11 @@ test_core() {
 # 放宽成 /ifindex），配套单测的夹具地址又少拼两个 0，两处一起红着，没人发现。
 # 2026-12-22 修掉并补上这支门禁。
 test_core_engine() { cargo test --locked -p landscape-core --lib; }
+# ---------- 主程序单测 ----------
+# `landscape` 这个 crate 是 daemon 本体（571 条单测：接口归属、证书兜底、netlink 解析……），
+# 却一直没有任何门禁跑它——产品改名 landscape→ostium 时证书兜底单测的域名手抄件
+# 没跟着改，红到今天没人知道。NEEDS_NIC 类测试统一 `#[ignore]`，不靠环境碰运气。
+test_daemon() { cargo test --locked -p landscape --lib; }
 e2e() {
     cargo build --locked -p landscape-webserver && \
     bash scripts/config_cli_test.sh target/debug/landscape-webserver
@@ -296,11 +301,12 @@ if command -v cargo >/dev/null 2>&1; then
     run_gate fmt         cargo fmt -- --check
     run_gate test-core   test_core
     run_gate test-core-engine test_core_engine
+    run_gate test-daemon test_daemon
     run_gate test-apps   test_apps
     run_gate test-webserver test_webserver
     run_gate e2e         e2e
 else
-    for name in deps check clippy clippy-matrix fmt test-core test-core-engine test-apps test-webserver e2e; do
+    for name in deps check clippy clippy-matrix fmt test-core test-core-engine test-daemon test-apps test-webserver e2e; do
         skip_gate "${name}" "没有 cargo（.cargo/env 未加载）"
     done
 fi
@@ -359,9 +365,9 @@ stamp_pass() {
     local dir="${ORIG_ROOT}/target"
     mkdir -p "${dir}" || return 0
     # gates 的项数以这里为准（部署侧只按下界挡「少跑的章」，不再复制一份常数）。
-    printf 'result=pass\nfull=1\nsha=%s\ngates=16\ntime=%s\n' \
+    printf 'result=pass\nfull=1\nsha=%s\ngates=17\ntime=%s\n' \
         "${ORIG_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${dir}/ci-local-stamp"
-    echo "盖章: ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, 16 项全绿）"
+    echo "盖章: ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, 17 项全绿）"
 }
 
 if [[ "${FAILED}" -ne 0 ]]; then

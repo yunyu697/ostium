@@ -252,6 +252,12 @@ async fn change_zone(
     JsonBody(change_zone): JsonBody<ChangeZone>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&change_zone.iface_name).await?;
+    // 先判能不能改，再拆服务：判据在拆完之后才发现不过，接口就停在半拆状态。
+    state
+        .managed
+        .iface_config_service
+        .ensure_zone_change_allowed(&change_zone.iface_name, change_zone.zone.clone())
+        .await?;
     let should_cleanup_dhcp_v4 = matches!(change_zone.zone.clone(), IfaceZoneType::Undefined);
     let dhcp_v4_cleanup = if should_cleanup_dhcp_v4 {
         state
@@ -267,7 +273,7 @@ async fn change_zone(
     if let Some(config) = dhcp_v4_cleanup.as_ref() {
         state.managed.dhcp_v4_server_service.cleanup_lingering_iface_addr_if_present(config).await;
     }
-    state.managed.iface_config_service.change_zone(change_zone.clone()).await;
+    state.managed.iface_config_service.change_zone(change_zone.clone()).await?;
     if matches!(change_zone.zone, IfaceZoneType::Wan)
         && get_existing_linklocal(&change_zone.iface_name).is_none()
         && let Some(iface) = get_iface_by_name(&change_zone.iface_name).await

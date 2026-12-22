@@ -15,6 +15,7 @@ pub fn parse_link_message(msg: LinkMessage) -> Option<LandscapeInterface> {
 
     let mut netns_id = None;
     let mut peer_link_id = None;
+    let mut vlan_id = None;
     // println!("link_layer_type: {:?}", msg.header.link_layer_type);
     // println!("interface_family: {:?}", msg.header.interface_family);
     // println!("flags: {:?}", msg.header.flags);
@@ -65,9 +66,19 @@ pub fn parse_link_message(msg: LinkMessage) -> Option<LandscapeInterface> {
                             // println!("Kind: {k:?}");
                             kind = Some(k)
                         }
-                        netlink_packet_route::link::LinkInfo::Data(_) => {
-                            // data = Some(d);
+                        netlink_packet_route::link::LinkInfo::Data(
+                            netlink_packet_route::link::InfoData::Vlan(nlas),
+                        ) => {
+                            // VLAN 子接口的 VID 在 IFLA_LINKINFO / IFLA_INFO_DATA 里。
+                            // 归属校验要用它判断「同一个父口的同一个 VID 是否已被占用」，
+                            // 而内核允许多个不同名字的 VLAN 压在同一个 (父口, VID) 上。
+                            for nla in nlas {
+                                if let netlink_packet_route::link::InfoVlan::Id(id) = nla {
+                                    vlan_id = Some(id);
+                                }
+                            }
                         }
+                        netlink_packet_route::link::LinkInfo::Data(_) => {}
                         netlink_packet_route::link::LinkInfo::PortKind(_) => {
                             // port_kind = Some(p_k);
                         }
@@ -148,6 +159,7 @@ pub fn parse_link_message(msg: LinkMessage) -> Option<LandscapeInterface> {
                 carrier,
                 netns_id,
                 peer_link_id,
+                vlan_id,
                 is_wireless,
             })
         }
