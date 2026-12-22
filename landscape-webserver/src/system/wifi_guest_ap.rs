@@ -19,9 +19,11 @@ use axum::Json;
 use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::args::LAND_HOME_PATH;
+use landscape_common::config_service::iface::IfaceZoneType;
+use landscape_common::dev::iface::ChangeZone;
 use landscape_common::lan_service::ap::WifiServiceConfig;
 use landscape_common::lan_service::lan_dhcpv4::config::{DHCPv4ServerConfig, DHCPv4ServiceConfig};
-use landscape_common::service::controller::ConfigStoreServiceController;
+use landscape_common::service::controller::{ConfigStoreController, ConfigStoreServiceController};
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
@@ -70,6 +72,10 @@ pub struct WifiGuestAp {
     pub range_end: String,
     pub lease_time: u32,
     pub created_at: u64,
+    /// 这个 AP 是否由我们把无线接口登记进了接口配置库（DHCP 的 zone 校验只认库里
+    /// 的记录）。撤销时只有自己登记过的才退回分区，不动用户原本配好的接口。
+    #[serde(default)]
+    pub zone_registered: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
@@ -333,6 +339,7 @@ fn validate_input(input: &WifiGuestApInput) -> Result<WifiGuestAp, String> {
         range_end: range_end.to_string(),
         lease_time,
         created_at: 0,
+        zone_registered: false,
     })
 }
 
@@ -696,6 +703,50 @@ async fn teardown(app: &LandscapeApp, ap: &WifiGuestAp) {
     let _ = app.managed.dhcp_v4_server_service.delete_and_stop_service(ap.iface.clone()).await;
     let _ = run_timeout("ip", &["addr", "flush", "dev", ap.iface.as_str()], 5).await;
     let _ = apply_nft(&None).await;
+    release_iface_zone(app, ap).await;
+}
+
+/// DHCP 的 `ZoneChecker` 只认接口配置库里的记录：内核里刚出现的无线网卡（比如
+/// hwsim 的 wlan0）没有库记录，直接建 DHCP 会回 `service.iface_not_found`。
+/// AP 自身就是本地网段，这里把它登记成 LAN；用户原本就在 WAN 分区的接口一律拒绝，
+/// 不偷偷改分区。落库走 `change_zone`：接口没有记录时它会按内核信息建一条再写分区。
+async fn ensure_iface_zone(app: &LandscapeApp, ap: &mut WifiGuestAp) -> Result<(), String> {
+    if let Some(config) = app.managed.iface_config_service.get_iface_config(ap.iface.clone()).await
+    {
+        match config.zone_type {
+            IfaceZoneType::Lan => return Ok(()),
+            IfaceZoneType::Undefined => {}
+            IfaceZoneType::Wan => {
+                return Err(format!("{} 在 WAN 分区，访客 AP 只能用在 LAN 或未分区接口", ap.iface));
+            }
+        }
+    } else if landscape::get_iface_by_name(&ap.iface).await.is_none() {
+        return Err(format!("{} 不在内核里", ap.iface));
+    }
+    // LAN 是 DHCP 唯一接受的落点（`ZoneChecker` 走 `LanOnly`），未分区就归到 LAN。
+    app.managed
+        .iface_config_service
+        .change_zone(ChangeZone {
+            iface_name: ap.iface.clone(),
+            zone: IfaceZoneType::Lan,
+        })
+        .await;
+    ap.zone_registered = true;
+    Ok(())
+}
+
+/// 只退自己登记过的接口，用户原有的接口配置不动。
+async fn release_iface_zone(app: &LandscapeApp, ap: &WifiGuestAp) {
+    if !ap.zone_registered {
+        return;
+    }
+    app.managed
+        .iface_config_service
+        .change_zone(ChangeZone {
+            iface_name: ap.iface.clone(),
+            zone: IfaceZoneType::Undefined,
+        })
+        .await;
 }
 
 #[utoipa::path(
@@ -805,7 +856,7 @@ pub async fn apply_wifi_guest_ap(
         return Err(LandscapeApiError::Guest("主机没有可用的 nft，无法保证访客隔离".into()));
     }
 
-    let dhcp = dhcp_config(&ap).map_err(LandscapeApiError::Guest)?;
+    let mut dhcp = dhcp_config(&ap).map_err(LandscapeApiError::Guest)?;
     dhcp.config
         .validate()
         .map_err(|e| LandscapeApiError::Guest(format!("DHCP 配置校验失败：{e}")))?;
@@ -816,6 +867,9 @@ pub async fn apply_wifi_guest_ap(
         .map_err(LandscapeApiError::Dhcp)?;
 
     let _guard = LOCK.lock().await;
+    // 0) 接口先入库并归到 LAN：DHCP 的分区校验只认配置库里的记录，
+    //    内核里刚出现的无线网卡（hwsim 的 wlan0）直接建 DHCP 会回 iface_not_found。
+    ensure_iface_zone(&app, &mut ap).await.map_err(LandscapeApiError::Guest)?;
     let previous = load_config();
     let previous_iface = previous.ap.as_ref().map(|old| old.iface.clone());
     // 换网卡时先把旧的一套拆干净，否则旧 AP 会继续广播。
@@ -828,12 +882,21 @@ pub async fn apply_wifi_guest_ap(
     ap.created_at = previous.ap.as_ref().map(|old| old.created_at).unwrap_or_else(now_secs);
 
     // 1) hostapd：配置文本由字段生成，交给 Wi-Fi 服务起停。
-    let wifi_config = WifiServiceConfig {
+    //    库里已有这条服务时必须带上它的 `update_at`——控制器的乐观锁按 `update_at`
+    //    判「别人改过」，每次都拿 0.0 去写会被 409 `config.conflict` 挡掉，
+    //    等于向导只能保存一次。
+    let mut wifi_config = WifiServiceConfig {
         iface_name: ap.iface.clone(),
         enable: true,
         config: hostapd_config(&ap),
         update_at: 0.0,
     };
+    if let Ok(Some(old)) = app.managed.wifi_service.find_by_id(ap.iface.clone()).await {
+        wifi_config.update_at = old.update_at;
+    }
+    if let Ok(Some(old)) = app.managed.dhcp_v4_server_service.find_by_id(ap.iface.clone()).await {
+        dhcp.update_at = old.update_at;
+    }
     if let Err(error) = app.managed.wifi_service.handle_service_config(wifi_config).await {
         if previous_iface.is_some() && previous_iface.as_deref() != Some(ap.iface.as_str()) {
             // 旧 AP 已经拆掉，新配置又失败，尽力把旧配置写回去，避免「两边都没有」。
@@ -850,6 +913,7 @@ pub async fn apply_wifi_guest_ap(
                     .await;
             }
         }
+        release_iface_zone(&app, &ap).await;
         return Err(LandscapeApiError::Database(error));
     }
 
@@ -864,7 +928,6 @@ pub async fn apply_wifi_guest_ap(
         teardown(&app, &ap).await;
         return Err(LandscapeApiError::Database(error));
     }
-
     // 4) 落盘 + 隔离。任一步失败都要把前三步撤掉。
     let config = WifiGuestApConfig { ap: Some(ap.clone()) };
     if let Err(error) = write_config(&config) {

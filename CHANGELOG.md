@@ -10,6 +10,8 @@
 - 隔离口径：`isolation=true` 同时落 `ap_isolate=1`（客户端之间）与 nft 双向 `iifname <ap> oifname br-lan` / 反向 `counter drop`。`iifname` 匹配意味着只拦「转发」，主机自身（管理面）仍可达访客；不需要靠 ping 超时猜，`counter` 直接给出被拦包数。
 - 信道白名单只列非 DFS：2.4G 1–13，5G 36–116。DFS 信道要 CAC 静默期，选中会出现「保存成功但 AP 起不来」，干脆不给选；`channel` 留空按频段取默认（2.4G 6、5G 36）。
 - 事务与回滚顺序：hostapd → 地址/链路 → DHCP → 落盘 + nft，任一步失败按逆序拆；换网卡时先拆旧 AP 再起新 AP，新配置失败会把旧配置写回，避免「两边都没有」。`DELETE` 幂等地拆干净：停 hostapd、清地址、删 DHCP 服务、删 nft 表、清空落盘文件。
+- 接口登记：DHCP 的分区校验（`ZoneChecker`）只认接口配置库里的记录，内核里刚出现的无线网卡（hwsim 的 `wlan0`）直接建 DHCP 会回 `404 service.iface_not_found`。`apply` 在起 hostapd 之前先把该接口按内核信息登记并归到 LAN；原本在 WAN 分区的接口一律拒绝，不偷偷改分区；撤销时只把「自己登记过的」退回未分区，不动用户原本配好的接口。
+- 二次保存：`apply` 是 upsert，库里已有同接口的 Wi-Fi / DHCP 配置时必须带上那条的 `update_at`——控制器的乐观锁按 `update_at` 判「别人改过」，每次拿 `0.0` 去写会回 `409 config.conflict`，等于向导只能保存一次、改不了隔离或地址池。
 - 启动恢复：`bootstrap.rs` 在既有访客隔离重建之后追加 `apply_persisted_isolation()`（重启后 nft 表必然丢失），口令落盘 `wifi_guest_ap.json` 权限 `0600`，快照里的口令只回 `****`。
 - 前端：新页 `/network/wifi-guest-ap`（侧栏「访客网络」之后）三步骤向导——SSID/口令 → 频段/信道/隔离 → 地址池 + hostapd 配置折叠预览；带当前 AP 卡（SSID/信道/隔离/网关/地址池/在线客户端信号与字节数）与拆除确认，沿用 F1 的 `pg-page` 骨架与既有 token，未引入新主色。
 - 单测 11 条：默认地址池跳网关、频段默认信道、`ap_isolate` 落文本、nft 双向规则与 isolation 关断、phy/iw/station 解析、非法口令 / SSID 换行 / 越界信道拒绝。
