@@ -14,8 +14,10 @@
 - 二次保存：`apply` 是 upsert，库里已有同接口的 Wi-Fi / DHCP 配置时必须带上那条的 `update_at`——控制器的乐观锁按 `update_at` 判「别人改过」，每次拿 `0.0` 去写会回 `409 config.conflict`，等于向导只能保存一次、改不了隔离或地址池。
 - 启动恢复：`bootstrap.rs` 在既有访客隔离重建之后追加 `apply_persisted_isolation()`（重启后 nft 表必然丢失），口令落盘 `wifi_guest_ap.json` 权限 `0600`，快照里的口令只回 `****`。
 - 前端：新页 `/network/wifi-guest-ap`（侧栏「访客网络」之后）三步骤向导——SSID/口令 → 频段/信道/隔离 → 地址池 + hostapd 配置折叠预览；带当前 AP 卡（SSID/信道/隔离/网关/地址池/在线客户端信号与字节数）与拆除确认，沿用 F1 的 `pg-page` 骨架与既有 token，未引入新主色。
-- 单测 11 条：默认地址池跳网关、频段默认信道、`ap_isolate` 落文本、nft 双向规则与 isolation 关断、phy/iw/station 解析、非法口令 / SSID 换行 / 越界信道拒绝。
+- 单测 12 条：默认地址池跳网关、频段默认信道、`ap_isolate` 落文本、nft 双向规则与 isolation 关断、phy/iw/station 解析、非法口令 / SSID 换行 / 越界信道拒绝。
 - 边界（明示，不是遗留）：本轮到「起 AP + 发地址 + 与 LAN 隔离」为止，访客出网仍走既有 WAN/Flow 策略，向导不代建 NAT；需要访客直连外网时在 Flow 里给 `192.168.70.0/24` 建出口规则。
+- 构建与部署：`release_220.sh` 门禁 15 项 PASS（章 `sha=141b42c71, gates=15`）；release 二进制 69,818,832 B / `sha256=d125c75fed0a3274…`、`web_index_sha256=091ae2b65c69c1d3…`，`[prune]` 8932K→5000K、引用缺失 0 / 孤儿 2，回滚点 `/root/.ostium/bak-deploy-141b42c71-20261222-113957`；220 `/api/version` = `26.8.14 / git=141b42c71`。
+- 220 实机验收（`mac80211_hwsim radios=3`、`hostapd v2.10`、`nft 1.1.3`、`udhcpc`）：快照 3 个 radio 均 `supports_ap`、2G 1–14 / 5G 36–165；`preview` 文本符合预期；`PUT` 200 → `iw dev wlan0` 为 AP、`ssid Ostium-Guest`、`ch6`、`192.168.70.1/24`，nft `ostium_wifi_guest` 两条 `counter drop`；两个客户端 netns 关联成功（`signal -30 dBm`）并由 `udhcpc` 拿到 `.132` / `.133`；`isolation=true` 时 `wlan0→br-lan` 计数 3 包 252 B 被丢、访客 ping 假 LAN 主机 `192.168.5.10` 100% 丢、客户端互 ping 100% 丢、`ap_isolate=1`；`isolation=false` 时 nft 表消失、`ap_isolate=0`、客户端互 ping 3/3 通；恢复 `isolation=true` 后 `systemctl restart ostium`，nft 表由 `bootstrap` 重建、hostapd 与地址回来、快照 `isolation=True`；`DELETE` 200 清空 `wifi_guest_ap.json` 为 `{"ap":null}`、二次 `DELETE` 回 `404 guest_network.not_found`。环境边界：220 的 `iptables FORWARD` 是 docker 装的 `policy drop`，`isolation=false` 后访客到 LAN 主机仍不通，与 F2 的表无关，验收以「表不存在 + `ap_isolate=0` + 客户端互通」为差分证据。
 
 ## 26.8.13 — 2026-12-21
 

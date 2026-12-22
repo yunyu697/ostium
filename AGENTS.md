@@ -303,7 +303,18 @@
 - 隔离表固定 `table inet ostium_guest`，forward hook priority `-10`、policy accept；同时阻断 `guestN ↔ br-lan` 与同一父接口下不同访客 VLAN 互访。启动时从落盘清单重建，重启不能丢规则。
 - 当前只覆盖 IPv4 与单一 `br-lan`；IPv6、多 LAN 桥、LAN 侧主动进入访客网的例外策略未实现，验收不得声称已覆盖。
 - 页面挂在「网络」组 `routes.guest-networks`，向导三步：命名与 VLAN → 地址与租期 → 确认；删除要二次确认并写明不可恢复。地址池留空时由后端从网关后一地址算到广播前一地址；前端确认页按同一规则预览实际池，最终以后端返回为准，不得显示「自动生成」占位。
-- 220 无无线网卡（`iw`、`hostapd` 未安装，`lspci` 无 wireless），F2 Wi-Fi 访客 AP 只能标阻塞；不得用 raw `hostapd` 文本冒充向导。
+- 220 无物理无线网卡（`lspci` 无 wireless），F2 验收用 `mac80211_hwsim`（`radios=3`）+ `hostapd v2.10` 走真实 mac80211/hostapd 路径；验收记录必须写明「hwsim 模拟、非物理射频」，不得写成物理无线网卡已验证。
+
+### Wi-Fi 访客 AP（F2 起）
+
+- 入口是结构化字段（SSID / 口令 / 频段 / 信道 / 隔离 / 地址池 / 租期），`hostapd.conf` 由服务端生成；`POST …/preview` 只回文本与 warnings、不落盘。裸 hostapd 文本仍留在 `/services/wifi`，但不得作为访客向导的唯一入口。
+- 三层复用：hostapd 起停给 `wifi_service.handle_service_config`、地址池给 `dhcp_v4_server_service`（先跑 `check_ip_range_conflict`）、隔离用独立表 `ostium_wifi_guest`（不复用 F1 的 `ostium_guest`，两侧重建不能互删规则）。
+- 写 DHCP 之前必须过分区校验：`ZoneChecker` 只认接口配置库，内核里新出现的无线网卡要先 `change_zone(Lan)` 登记（`set_iface_config` 是 crate 私有）。已在 WAN 分区的接口直接拒绝，不偷偷改分区；撤销只退「自己登记过的」。
+- `apply` 是 upsert，必须带上库里同接口 Wi-Fi / DHCP 两条配置的 `update_at`；控制器的乐观锁按它判「别人改过」，用 `0.0` 写会 `409 config.conflict`，表现成「向导只能保存一次」。
+- `isolation=true` 同时落 `ap_isolate=1`（客户端间）与 nft 双向 `iifname <ap> oifname br-lan` / 反向 `counter drop`；`iifname` 只拦转发，主机管理面仍可达访客，这是设计口径。`isolation=false` 必须删表并把 `ap_isolate` 归 0。
+- 隔离判据不能用「访客 ping 主机 LAN 地址」：主机自己在 `br-lan` 上的地址走 input，不算转发。要在 LAN 侧造一个假主机（veth 挂进 `br-lan` + netns 配地址）再打；且宿主若有 docker 装的 `iptables FORWARD policy drop`，`isolation=false` 时访客仍到不了 LAN，属环境限制，不能当 F2 回归失败。
+- 重启后 nft 表必丢，`bootstrap.rs` 的 `apply_persisted_isolation()` 负责重建；口令落 `wifi_guest_ap.json`（`0600`），快照只回 `****`。`DELETE` 幂等：停 hostapd、清地址、删 DHCP、删表、文件归 `{"ap":null}`，二次删除回 `404 guest_network.not_found`。
+- 访客出网不代建 NAT，走既有 WAN/Flow 策略；页面要能直接看到当前 AP 的在线客户端，拆除前二次确认。
 
 ### WAN 质量主动探测（G1 起）
 
@@ -395,3 +406,4 @@
 | 2026-12-21 18:50 | 命令类接口不再把「没做」报成成功 | 新增 `IfaceError`（`iface.not_found` / 404）与 `IfaceManagerService::ensure_iface_exists`；`change_dev_status` / `change_dev_boot_status` 返回 `Result`，原来的 `return;` 换成兜底 `Err`。新增 `ApiPath<T>` 提取器把 `Path` 解析失败转 `request.invalid_path` / 400，公开文案固定「请求路径参数格式不正确，请检查取值」，框架原文只进 `tracing::debug!`，用在 `/status/{bool}`、`/boot/{bool}`、`/wifi_mode/{WifiMode}`。判据边界：命令类 4xx，删除/清理保持幂等 200。单测 3 条（404 契约、`/boot/True` 走 JSON 信封、`/boot/true` 仍 200）。提交 `0ba6c411`，部署 `26.8.12 / git=0ba6c411d`，二进制 69,573,616 B / `sha256=60595ec0c5…`、`web_index_sha256=481fe13ae6…`，`[prune]` 8912K→4980K 缺失 0，回滚点 `bak-deploy-0ba6c411d-20261221-201559`；220 复验 404/400/200 三态与接口集合全部符合 |
 | 2026-12-21 20:45 | 磁盘守卫的回收要自证 | `-Maintain` 里 `wsl --manage --compact` 在这版 WSL 上是空操作：根 `fstrim` 回收 964.6 GiB 后 vhdx 仍是 44.05 GB，体积一个字节没变，脚本却已经把「compact 完成」打出来了。改成回收后比对前后体积，缩不到 0.5 GB 且仍超阈值就明说「compact 未生效」并给出管理员命令 `Optimize-VHD -Path ... -Mode Full`，退出码 1——不再把命令没报错当回收成功 |
 | 2026-12-21 22:40 | 查询参数也走领域契约 | 与 26.8.12 同一缺陷类：带类型 `Query<T>` 解析失败时 axum 回纯文本 `Failed to deserialize query string: …`。新增 `LandscapeApiError::QueryRejection`（`request.invalid_query` / 400，公开文案「请求查询参数格式不正确，请检查取值」，原文只进 `tracing::debug!`）与 `ApiQuery<T>` 提取器；52 处 `Query<…>`（23 个文件）全量迁移，同批带类型 `Path<…>` 一并收敛，清掉迁移后未用的 axum `Query`/`Path` 导入。新增 `scripts/check_extractors.py`（`Query<…>` 与带类型 `Path<…>` 判红、`Path<String>` 放行、`--self-test` 9 条断言）并入 `scripts` 门禁，门禁项数仍 15；负向反证注入裸 `Query` 判红、还原复绿。另记运维口径：本机 WSL vhdx 开 sparse 会让 ext4 目录块校验失败转 `emergency_ro`，禁止再开，恢复靠 `e2fsck`（必要时 `-b 32768`） |
+| 2026-12-22 12:05 | Wi-Fi 访客 AP F2 `26.8.14` | 新增 `landscape-webserver/src/system/wifi_guest_ap.rs` 与 `GET/PUT/DELETE /api/v1/system/wifi-guest-ap`、`POST …/preview`：输入结构化字段、服务端生成 hostapd 配置；hostapd 交给 `wifi_service`、地址池交给 DHCP 服务、隔离用独立表 `ostium_wifi_guest`；`bootstrap.rs` 追加 `apply_persisted_isolation()`。验收暴露三条真缺陷并修掉：接口未登记 → `change_zone(Lan)`（WAN 分区拒绝、撤销只退自己登记的）；未分区 → `Undefined` 同样登记；`apply` 是 upsert → 必须带库里 Wi-Fi/DHCP 的 `update_at`，否则第二次保存 409。220 用 `mac80211_hwsim` 三 radio：起 AP、两客户端 DHCP 拿租、`isolation=true` 双向计数丢弃 + 客户端互 ping 不通、`false` 时表删 + 互 ping 通、重启后 nft/hostapd/地址恢复、`DELETE` 幂等（二次 404）。门禁 15 项全绿（`sha=141b42c71`），二进制 69,818,832 B / `sha256=d125c75fed0a3274…`，回滚点 `bak-deploy-141b42c71-20261222-113957`。另记两条构建坑：`wsl -- bash -lc '… &'` 的后台任务随会话被杀（改用工具后台任务占住 `wsl.exe`）、往构建副本 `cp` 必须 `md5sum` 双侧核对（否则 check 的是旧文件） |
