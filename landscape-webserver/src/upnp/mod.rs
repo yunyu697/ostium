@@ -21,7 +21,10 @@ use landscape_common::config_service::static_nat::config4::StaticNatMappingV4Con
 
 use crate::error::LandscapeApiError;
 
+pub mod audit;
+pub mod desc;
 pub mod soap;
+pub mod ssdp;
 
 pub const UPNP_DIR: &str = "upnp";
 const CONFIG_FILE: &str = "config.json";
@@ -281,6 +284,36 @@ pub fn prune_expired(store: &mut UpnpStore, now: f64) -> Vec<Uuid> {
         }
     });
     removed
+}
+
+/// 回收到期映射：**先删静态 NAT 规则，删成功才从表里摘掉**。
+/// 反过来的话，删除失败就会留下一条用户看不见、却还在转发的规则。
+/// 返回值带上每条规则的处理结果，交给审计日志。
+pub async fn reap_expired<F, Fut>(
+    store: &mut UpnpStore,
+    now: f64,
+    mut delete_rule: F,
+) -> Vec<(Uuid, Result<(), String>)>
+where
+    F: FnMut(Uuid) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    let expired: Vec<Uuid> = store
+        .mappings
+        .iter()
+        .filter(|mapping| mapping.is_expired(now))
+        .map(|m| m.rule_id)
+        .collect();
+
+    let mut results = Vec::new();
+    for rule_id in expired {
+        let outcome = delete_rule(rule_id).await;
+        if outcome.is_ok() {
+            store.mappings.retain(|mapping| mapping.rule_id != rule_id);
+        }
+        results.push((rule_id, outcome));
+    }
+    results
 }
 
 pub fn upnp_dir(home: &FsPath) -> PathBuf {
@@ -550,5 +583,54 @@ mod tests {
         assert!(prune_expired(&mut store, 159.0).is_empty());
         assert_eq!(prune_expired(&mut store, 160.0), vec![rule_id]);
         assert!(store.mappings.is_empty());
+    }
+
+    fn leased_mapping(rule_id: Uuid, expires_at: f64) -> UpnpMapping {
+        UpnpMapping {
+            rule_id,
+            client_ip: "192.168.5.20".parse().unwrap(),
+            external_port: 50003,
+            internal_port: 8080,
+            protocol: UpnpProtocol::Tcp,
+            description: "leased".to_string(),
+            lease_secs: 60,
+            created_at: 0.0,
+            expires_at: Some(expires_at),
+        }
+    }
+
+    #[tokio::test]
+    async fn reaper_deletes_the_rule_before_dropping_the_record() {
+        let rule_id = Uuid::new_v4();
+        let mut store = UpnpStore { mappings: vec![leased_mapping(rule_id, 100.0)] };
+        let deleted = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = deleted.clone();
+
+        let results = reap_expired(&mut store, 100.0, |id| {
+            let seen = seen.clone();
+            async move {
+                seen.lock().unwrap().push(id);
+                Ok(())
+            }
+        })
+        .await;
+
+        assert_eq!(results.len(), 1);
+        assert!(results[0].1.is_ok());
+        assert_eq!(*deleted.lock().unwrap(), vec![rule_id]);
+        assert!(store.mappings.is_empty());
+    }
+
+    #[tokio::test]
+    async fn reaper_keeps_the_record_when_rule_deletion_fails() {
+        let rule_id = Uuid::new_v4();
+        let mut store = UpnpStore { mappings: vec![leased_mapping(rule_id, 100.0)] };
+
+        let results =
+            reap_expired(&mut store, 200.0, |_id| async move { Err("nft busy".to_string()) }).await;
+
+        assert_eq!(results.len(), 1);
+        assert!(results[0].1.is_err());
+        assert_eq!(store.mappings.len(), 1, "a failed delete must not lose the mapping record");
     }
 }
