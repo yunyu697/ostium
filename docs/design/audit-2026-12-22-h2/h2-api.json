@@ -1,0 +1,96 @@
+{
+  "version": {
+    "version": "26.10.0",
+    "git": "4c9a14c12",
+    "web_index_sha256": "1ed601d676ab736b4baf338ff8e5b13cff01eb079e76a2bd710e7dee820e9b4b",
+    "started_at": 1797953095
+  },
+  "power": {
+    "ups_state": "unavailable",
+    "ups_reason": "upsc 失败：Error: Connection failure: Connection refused",
+    "disk_state": "unavailable",
+    "disk_reason": "smartctl 报告该设备不支持 SMART",
+    "events_tail": [
+      {
+        "seq": 2,
+        "ts": 1797953095,
+        "target": "disk",
+        "kind": "smart_unavailable",
+        "level": "info",
+        "detail": "smartctl 报告该设备不支持 SMART"
+      },
+      {
+        "seq": 1,
+        "ts": 1797953095,
+        "target": "ups",
+        "kind": "ups_unavailable",
+        "level": "warning",
+        "detail": "upsc 失败：Error: Connection failure: Connection refused"
+      },
+      {
+        "seq": 0,
+        "ts": 1797945777,
+        "target": "disk",
+        "kind": "smart_unavailable",
+        "level": "info",
+        "detail": "smartctl 报告该设备不支持 SMART"
+      },
+      {
+        "seq": 0,
+        "ts": 1797945777,
+        "target": "ups",
+        "kind": "ups_unavailable",
+        "level": "warning",
+        "detail": "upsc 失败：Error: Connection failure: Connection refused"
+      }
+    ]
+  },
+  "alerts": {
+    "total": 2,
+    "unacked": 2,
+    "items": [
+      {
+        "id": "de8bb2dc-f2c2-4543-99cc-7cccababbaab",
+        "severity": "info",
+        "kind": "smart_unavailable",
+        "title": "无法读取磁盘健康",
+        "detail": "smartctl 报告该设备不支持 SMART",
+        "dedupe_key": "power:disk:smart_unavailable",
+        "acknowledged": false,
+        "count": 1,
+        "delivery": "skipped"
+      },
+      {
+        "id": "770afacc-4a65-4087-8ece-6719090a3576",
+        "severity": "warning",
+        "kind": "ups_unavailable",
+        "title": "无法读取 UPS 状态",
+        "detail": "upsc 失败：Error: Connection failure: Connection refused",
+        "dedupe_key": "power:ups:ups_unavailable",
+        "acknowledged": false,
+        "count": 1,
+        "delivery": "skipped"
+      }
+    ]
+  },
+  "status": {
+    "total": 2,
+    "unacked": 2,
+    "critical_unacked": 0,
+    "settings": {
+      "enabled": true,
+      "disk_threshold_percent": 90,
+      "cert_warn_days": 30,
+      "maintenance": {
+        "enabled": false,
+        "start_at": 1797596636,
+        "end_at": 1797600836,
+        "note": "页面验收维护窗口"
+      }
+    },
+    "webhook_enabled": false,
+    "webhook_url": "",
+    "maintenance_active": false,
+    "maintenance_until": null
+  }
+}

@@ -1,0 +1,326 @@
+[
+  {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "tag": "1440"
+    },
+    "measured": {
+      "head_title": "电源与磁盘",
+      "head_note": "来源 /api/v1/system/power-health 与告警中心",
+      "head_alert_chip": {
+        "text": "2 条未确认",
+        "tone": "amber"
+      },
+      "seg_count": 2,
+      "seg_boxes": [
+        {
+          "x": 289,
+          "y": 417,
+          "w": 545,
+          "h": 119
+        },
+        {
+          "x": 854,
+          "y": 417,
+          "w": 545,
+          "h": 119
+        }
+      ],
+      "seg_same_row": true,
+      "seg_titles": [
+        "UPS 供电",
+        "磁盘健康"
+      ],
+      "chips": [
+        {
+          "text": "不可用",
+          "tone": ""
+        },
+        {
+          "text": "不可用",
+          "tone": ""
+        }
+      ],
+      "caps": [
+        "upsc 失败：Error: Connection failure: Connection refused",
+        "smartctl 报告该设备不支持 SMART"
+      ],
+      "metrics": [
+        {
+          "k": "电量",
+          "v": "--%",
+          "empty": true
+        },
+        {
+          "k": "剩余时间",
+          "v": "--分钟",
+          "empty": true
+        },
+        {
+          "k": "负载",
+          "v": "--%",
+          "empty": true
+        },
+        {
+          "k": "输入电压",
+          "v": "--V",
+          "empty": true
+        },
+        {
+          "k": "温度",
+          "v": "--℃",
+          "empty": true
+        },
+        {
+          "k": "重映射扇区",
+          "v": "--",
+          "empty": true
+        },
+        {
+          "k": "待重映射",
+          "v": "--",
+          "empty": true
+        },
+        {
+          "k": "不可纠正",
+          "v": "--",
+          "empty": true
+        }
+      ],
+      "sub": "上次采集：12-22 23:34健康事件：10",
+      "card_box": {
+        "x": 268,
+        "y": 366,
+        "w": 1152,
+        "h": 225
+      }
+    },
+    "layout": {
+      "page_scroll_width": 1440,
+      "page_client_width": 1440,
+      "page_overflow_px": 0,
+      "main_overflow_px": 0,
+      "min_metric_width": 129
+    },
+    "console_errors": [],
+    "bad_responses": [],
+    "screenshot": "h2-overview-1440.png"
+  },
+  {
+    "viewport": {
+      "width": 760,
+      "height": 900,
+      "tag": "760"
+    },
+    "measured": {
+      "head_title": "电源与磁盘",
+      "head_note": "来源 /api/v1/system/power-health 与告警中心",
+      "head_alert_chip": {
+        "text": "2 条未确认",
+        "tone": "amber"
+      },
+      "seg_count": 2,
+      "seg_boxes": [
+        {
+          "x": 33,
+          "y": 294,
+          "w": 694,
+          "h": 176
+        },
+        {
+          "x": 33,
+          "y": 486,
+          "w": 694,
+          "h": 176
+        }
+      ],
+      "seg_same_row": false,
+      "seg_titles": [
+        "UPS 供电",
+        "磁盘健康"
+      ],
+      "chips": [
+        {
+          "text": "不可用",
+          "tone": ""
+        },
+        {
+          "text": "不可用",
+          "tone": ""
+        }
+      ],
+      "caps": [
+        "upsc 失败：Error: Connection failure: Connection refused",
+        "smartctl 报告该设备不支持 SMART"
+      ],
+      "metrics": [
+        {
+          "k": "电量",
+          "v": "--%",
+          "empty": true
+        },
+        {
+          "k": "剩余时间",
+          "v": "--分钟",
+          "empty": true
+        },
+        {
+          "k": "负载",
+          "v": "--%",
+          "empty": true
+        },
+        {
+          "k": "输入电压",
+          "v": "--V",
+          "empty": true
+        },
+        {
+          "k": "温度",
+          "v": "--℃",
+          "empty": true
+        },
+        {
+          "k": "重映射扇区",
+          "v": "--",
+          "empty": true
+        },
+        {
+          "k": "待重映射",
+          "v": "--",
+          "empty": true
+        },
+        {
+          "k": "不可纠正",
+          "v": "--",
+          "empty": true
+        }
+      ],
+      "sub": "上次采集：12-22 23:34健康事件：10",
+      "card_box": {
+        "x": 16,
+        "y": 243,
+        "w": 728,
+        "h": 470
+      }
+    },
+    "layout": {
+      "page_scroll_width": 760,
+      "page_client_width": 760,
+      "page_overflow_px": 0,
+      "main_overflow_px": 0,
+      "min_metric_width": 342
+    },
+    "console_errors": [],
+    "bad_responses": [],
+    "screenshot": "h2-overview-760.png"
+  },
+  {
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "tag": "390"
+    },
+    "measured": {
+      "head_title": "电源与磁盘",
+      "head_note": "来源 /api/v1/system/power-health 与告警中心",
+      "head_alert_chip": {
+        "text": "2 条未确认",
+        "tone": "amber"
+      },
+      "seg_count": 2,
+      "seg_boxes": [
+        {
+          "x": 33,
+          "y": 276,
+          "w": 324,
+          "h": 176
+        },
+        {
+          "x": 33,
+          "y": 468,
+          "w": 324,
+          "h": 176
+        }
+      ],
+      "seg_same_row": false,
+      "seg_titles": [
+        "UPS 供电",
+        "磁盘健康"
+      ],
+      "chips": [
+        {
+          "text": "不可用",
+          "tone": ""
+        },
+        {
+          "text": "不可用",
+          "tone": ""
+        }
+      ],
+      "caps": [
+        "upsc 失败：Error: Connection failure: Connection refused",
+        "smartctl 报告该设备不支持 SMART"
+      ],
+      "metrics": [
+        {
+          "k": "电量",
+          "v": "--%",
+          "empty": true
+        },
+        {
+          "k": "剩余时间",
+          "v": "--分钟",
+          "empty": true
+        },
+        {
+          "k": "负载",
+          "v": "--%",
+          "empty": true
+        },
+        {
+          "k": "输入电压",
+          "v": "--V",
+          "empty": true
+        },
+        {
+          "k": "温度",
+          "v": "--℃",
+          "empty": true
+        },
+        {
+          "k": "重映射扇区",
+          "v": "--",
+          "empty": true
+        },
+        {
+          "k": "待重映射",
+          "v": "--",
+          "empty": true
+        },
+        {
+          "k": "不可纠正",
+          "v": "--",
+          "empty": true
+        }
+      ],
+      "sub": "上次采集：12-22 23:34健康事件：10",
+      "card_box": {
+        "x": 16,
+        "y": 205,
+        "w": 358,
+        "h": 490
+      }
+    },
+    "layout": {
+      "page_scroll_width": 390,
+      "page_client_width": 390,
+      "page_overflow_px": 0,
+      "main_overflow_px": 0,
+      "min_metric_width": 157
+    },
+    "console_errors": [],
+    "bad_responses": [],
+    "screenshot": "h2-overview-390.png"
+  }
+]

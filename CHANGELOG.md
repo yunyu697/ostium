@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.10.0 — 2026-12-23
+
+### H2：电源/磁盘事件接入告警中心 + 概览摘要
+
+- 缺口：H1 把 UPS/SMART 读进来了，但事件只落在 `/system/power-health` 自己的事件表里；断电、低电、坏道进不了告警中心，概览页也看不见。
+- 接入方式：与 `scan_failover` 同构的「扫描器 + 游标」，不做事件驱动直调。`PowerHealthEvent` 增 `seq`（`#[serde(default)]`，`push_event` 时 +1），`load_events()` 升 `pub(crate)`；`AlertStore` 增 `power_cursor`（store 仍 version 1，旧 store 反序列化即按无游标处理）。首次运行无游标时按 `(target, kind)` 取最后一条再按 `seq` 排序——否则「机器本来就永远没有 UPS」这种稳态永远不会告警。
+- 严重级映射（纯函数 `power_action`）：`ups_low_battery` → critical；`ups_on_battery` / `ups_unavailable` / `smart_warn` → warning；`smart_unavailable` → info；`ups_restored` / `smart_clear` 只关闭同类未恢复告警（detail 追加「（自动确认：…）」并截 2000 字符）。`close_matching` 刻意不比时间戳：告警 `first_at` 是墙钟、事件 `ts` 是采集时刻，天然差几秒。
+- 重放不能重开（本轮修掉的真缺陷）：扫描器原用 `Dedupe`（300 秒窗口），而 `power_health` 进程内没有上一状态，每次启动都会重放一条同类 `*_unavailable` → 已 ack 的告警每次重启被重新点开、超过窗口还会新开一条，对「本来就没有 UPS」的机器就是告警疲劳。新增 `AlertEvent.resolved`（只有系统确认恢复才 true，用户 ack 不算恢复）与 `InsertMode::OnlyWhileUnresolved`（同 `dedupe_key` 只要还有未 resolved 的就不新开）；`close_matching` 对未 ack 的照旧自动确认并置 `resolved`，对已 ack 的只置 `resolved`、不改文案。单测 `unchanged_state_replay_does_not_reopen_acked_power_alert`。
+- 前端：概览页新增「电源与磁盘」卡（`PowerHealthSummary.vue`，挂在「服务健康」与「分流拓扑」之间，全宽两段：UPS / 磁盘），状态胶囊 + 电量/续航/负载/输入电压 与 温度/重映射/待定/不可纠正；降级直出真实 reason；卡头显示未确认告警条数与详情入口；60 秒同拉 `/system/power-health` 与 `list_alerts({source:"power",unacked:true})`；900px 以下单列。
+- 验证：17 项门禁全绿（`sha=fe19b4df6, gates=17`）；release 二进制 70,134,000 B / `sha256=c8ca1b002ba2ad39…`（远端一致）、`web_index_sha256=1ed601d6…`（前端自 `4c9a14c12` 未变）、回滚点 `/root/.ostium/bak-deploy-fe19b4df6-20261223-000559`、`[prune]` 8964K→5032K 缺失 0 / 孤儿 0；220 `/api/version` = `26.10.0 / git=fe19b4df6`。
+- 220 实机：`/system/power-health` 双侧 `available=false`（`upsc` 连接被拒、`smartctl` 报告不支持 SMART）；`GET /system/alerts?source=power` 立即产出 `ups_unavailable`(warning) 与 `smart_unavailable`(info)，`delivery.status=skipped`（webhook 未开）；ack 与 `ack-all` 均 200，`unacked` 2→1→0。重启复验：新 boot 写入 `seq 7,8`，扫描器把 `power_cursor` 6→8，告警仍 2 条、`acknowledged` 保持 true、`unacked=0`——**重启不再重开**。三档 1440/760/390（Playwright）`page_overflow_px=0`、`console_errors=0`、`bad_responses=0`，`.ov-ph-grid` 1440 同行、760/390 单列。
+- 边界（不冒充已交付）：220 无 UPS、`sda` 是 QEMU 虚拟盘（`smart_support.available=false`），只有两条 `*_unavailable` 稳态可验；`ups_on_battery` / `low_battery` 与 `ups_restored` / `smart_clear` 的关闭语义、「恢复之后同一问题再开」只由单测（`scan_forwards_power_events_and_autocloses_recovery`、`unchanged_state_replay_does_not_reopen_acked_power_alert`）覆盖，实机未造出真恢复。三档截图取自 `4c9a14c12`（当时 2 条未确认），前端产物两版同为 `1ed601d6…`，实现未变。
+
 ## 26.9.3 — 2026-12-22
 
 ### 上游可用改动吸收（upstream-pick）：PPPoE 退避、v4/v6 分族出口、接口归属校验
