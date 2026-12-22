@@ -1,0 +1,241 @@
+{
+ "results": [
+  {
+   "case": "precondition",
+   "ens19_zone": "wan",
+   "ens19_index": 3,
+   "brlan_index": 7,
+   "ok": true
+  },
+  {
+   "case": "wan-zone parent refused",
+   "want": [
+    409,
+    "iface.vlan_parent_zone"
+   ],
+   "got": [
+    409,
+    "iface.vlan_parent_zone"
+   ],
+   "ok": true
+  },
+  {
+   "case": "prep: ens19 -> lan",
+   "want": [
+    200,
+    null
+   ],
+   "got": [
+    200,
+    null
+   ],
+   "ok": true
+  },
+  {
+   "case": "create vlan on lan parent",
+   "want": [
+    200,
+    null
+   ],
+   "got": [
+    200,
+    null
+   ],
+   "ok": true
+  },
+  {
+   "case": "config.vlan_id",
+   "want": 2693,
+   "got": 2693,
+   "ok": true
+  },
+  {
+   "case": "config.vlan_parent",
+   "want": "ens19",
+   "got": "ens19",
+   "ok": true
+  },
+  {
+   "case": "netlink status.vlan_id",
+   "want": 2693,
+   "got": 2693,
+   "ok": true
+  },
+  {
+   "case": "duplicate name",
+   "want": [
+    409,
+    "iface.already_exists"
+   ],
+   "got": [
+    409,
+    "iface.already_exists"
+   ],
+   "ok": true
+  },
+  {
+   "case": "same parent+vid, other name",
+   "want": [
+    409,
+    "iface.vlan_slot_taken"
+   ],
+   "got": [
+    409,
+    "iface.vlan_slot_taken"
+   ],
+   "ok": true
+  },
+  {
+   "case": "parent with child -> wan",
+   "want": [
+    409,
+    "iface.has_vlan_children"
+   ],
+   "got": [
+    409,
+    "iface.has_vlan_children"
+   ],
+   "ok": true
+  },
+  {
+   "case": "parent with child -> bridge",
+   "want": [
+    409,
+    "iface.has_vlan_children"
+   ],
+   "got": [
+    409,
+    "iface.has_vlan_children"
+   ],
+   "ok": true
+  },
+  {
+   "case": "vlan itself -> undefined",
+   "want": [
+    200,
+    null
+   ],
+   "got": [
+    200,
+    null
+   ],
+   "ok": true
+  },
+  {
+   "case": "vlan itself -> lan",
+   "want": [
+    200,
+    null
+   ],
+   "got": [
+    200,
+    null
+   ],
+   "ok": true
+  },
+  {
+   "case": "loopback as parent",
+   "want": [
+    422,
+    "iface.invalid_vlan_parent"
+   ],
+   "got": [
+    422,
+    "iface.invalid_vlan_parent"
+   ],
+   "ok": true
+  },
+  {
+   "case": "bridge as parent",
+   "want": [
+    422,
+    "iface.invalid_vlan_parent"
+   ],
+   "got": [
+    422,
+    "iface.invalid_vlan_parent"
+   ],
+   "ok": true
+  },
+  {
+   "case": "vlan id 4095",
+   "want": [
+    422,
+    "iface.invalid_vlan_id"
+   ],
+   "got": [
+    422,
+    "iface.invalid_vlan_id"
+   ],
+   "ok": true
+  },
+  {
+   "case": "unknown parent",
+   "want": [
+    404,
+    "iface.not_found"
+   ],
+   "got": [
+    404,
+    "iface.not_found"
+   ],
+   "ok": true
+  },
+  {
+   "case": "unknown iface change zone",
+   "want": [
+    404,
+    "iface.not_found"
+   ],
+   "got": [
+    404,
+    "iface.not_found"
+   ],
+   "ok": true
+  },
+  {
+   "case": "delete vlan",
+   "want": [
+    200,
+    null
+   ],
+   "got": [
+    200,
+    null
+   ],
+   "ok": true
+  },
+  {
+   "case": "vlan removed",
+   "want": true,
+   "got": true,
+   "ok": true
+  },
+  {
+   "case": "temp name never created",
+   "want": true,
+   "got": true,
+   "ok": true
+  },
+  {
+   "case": "restore ens19 zone=wan",
+   "want": [
+    200,
+    null
+   ],
+   "got": [
+    200,
+    null
+   ],
+   "ok": true
+  },
+  {
+   "case": "zone restored",
+   "want": "wan",
+   "got": "wan",
+   "ok": true
+  }
+ ],
+ "fail": 0,
+ "parent_zone_before": "wan"
+}

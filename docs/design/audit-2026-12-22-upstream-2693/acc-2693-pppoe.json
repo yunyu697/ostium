@@ -1,0 +1,240 @@
+{
+ "steps": [
+  {
+   "key": "pppoe-server available",
+   "value": true,
+   "ok": true
+  },
+  {
+   "key": "create link",
+   "value": "81dbbda4-72e3-4cb1-97c8-80c4b05607a9",
+   "ok": true
+  },
+  {
+   "key": "carrier LOWER_UP leaves backoff",
+   "value": "True (retry_in was 10s, left in 0.00s)",
+   "ok": true
+  },
+  {
+   "key": "ladder retry_count -> secs",
+   "value": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     10
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "key": "pppoe-server running",
+   "value": true,
+   "ok": true
+  },
+  {
+   "key": "session online after AC up",
+   "value": "4.3s {\"local_ip\": \"10.99.0.2\", \"peer_ip\": \"10.99.0.1\", \"session_id\": 1, \"connected_at\": 1797946588929}",
+   "ok": true
+  },
+  {
+   "key": "session holds 20s",
+   "value": [
+    "online",
+    "online",
+    "online",
+    "online"
+   ],
+   "ok": true
+  },
+  {
+   "key": "reacts to AC gone",
+   "value": "dialing@0.0s",
+   "ok": true
+  },
+  {
+   "key": "carrier wake logged",
+   "value": 2,
+   "ok": true
+  },
+  {
+   "key": "cleanup",
+   "value": "{\"link_deleted\": true, \"veth_removed\": true, \"ac_stopped\": true}",
+   "ok": true
+  }
+ ],
+ "fail": 0,
+ "ladder": [
+  [
+   1,
+   5
+  ],
+  [
+   2,
+   10
+  ]
+ ],
+ "carrier_changes": [
+  2,
+  4
+ ],
+ "online": {
+  "local_ip": "10.99.0.2",
+  "peer_ip": "10.99.0.1",
+  "session_id": 1,
+  "connected_at": 1797946588929
+ },
+ "online_wait_secs": 4.3,
+ "hold_samples": [
+  "online",
+  "online",
+  "online",
+  "online"
+ ],
+ "state_after_ac_down": "dialing@0.0s",
+ "logs_carrier": [
+  "\u001b[2m2026-12-22T21:36:04.694+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m81dbbda4-72e3-4cb1-97c8-80c4b05607a9\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m81dbbda4-72e3-4cb1-97c8-80c4b05607a9\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m carrier recovered during backoff, redialing immediately \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli \u001b[3mprevious_retry_count\u001b[0m\u001b[2m=\u001b[0m2",
+  "\u001b[2m2026-12-22T21:36:04.694+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::carrier\u001b[0m\u001b[2m:\u001b[0m physical carrier recovered (LOWER_UP), waking PPPoE redial backoff \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli \u001b[3mifindex\u001b[0m\u001b[2m=\u001b[0m99"
+ ],
+ "logs_redial": [
+  "\u001b[2m2026-12-22T21:33:38.701+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m6d167a51-5f85-4a48-99d1-67f1b50f42a1\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m6d167a51-5f85-4a48-99d1-67f1b50f42a1\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m redialing immediately after session drop \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli",
+  "\u001b[2m2026-12-22T21:36:04.694+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m81dbbda4-72e3-4cb1-97c8-80c4b05607a9\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m81dbbda4-72e3-4cb1-97c8-80c4b05607a9\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m carrier recovered during backoff, redialing immediately \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli \u001b[3mprevious_retry_count\u001b[0m\u001b[2m=\u001b[0m2",
+  "\u001b[2m2026-12-22T21:36:49.181+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m81dbbda4-72e3-4cb1-97c8-80c4b05607a9\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m81dbbda4-72e3-4cb1-97c8-80c4b05607a9\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m redialing immediately after session drop \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli",
+  "\u001b[2m2026-12-22T00:43:54.564+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m93d38b4a-9103-4a5e-9a63-e977bfde7d11\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m93d38b4a-9103-4a5e-9a63-e977bfde7d11\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m redialing immediately after session drop \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli",
+  "\u001b[2m2026-12-22T04:43:10.001+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m93d38b4a-9103-4a5e-9a63-e977bfde7d11\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m93d38b4a-9103-4a5e-9a63-e977bfde7d11\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m redialing immediately after session drop \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli",
+  "\u001b[2m2026-12-22T07:22:15.298+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m2ebbfe27-3c0b-41f8-bc79-40517fab1404\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m2ebbfe27-3c0b-41f8-bc79-40517fab1404\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m redialing immediately after session drop \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli",
+  "\u001b[2m2026-12-22T07:25:18.317+08:00\u001b[0m \u001b[32m INFO\u001b[0m \u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.config\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m2ebbfe27-3c0b-41f8-bc79-40517fab1404\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"service.manager.spawn\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0m2ebbfe27-3c0b-41f8-bc79-40517fab1404\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m\u001b[1mtask\u001b[0m\u001b[1m{\u001b[0m\u001b[3mtask\u001b[0m\u001b[2m=\u001b[0m\"wan.link.v4.supervisor\" \u001b[3mresource\u001b[0m\u001b[2m=\u001b[0mppcli\u001b[1m}\u001b[0m\u001b[2m:\u001b[0m \u001b[2mlandscape::wan_service::pppoe_client::runtime\u001b[0m\u001b[2m:\u001b[0m redialing immediately after session drop \u001b[3miface_name\u001b[0m\u001b[2m=\u001b[0mppcli"
+ ],
+ "trace_tail": [
+  {
+   "t": 55.18,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 55.38,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 55.59,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 55.79,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 56.0,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 56.2,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 56.41,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 56.61,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 56.82,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 57.02,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 57.23,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 57.43,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 57.64,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 57.84,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 58.05,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 58.25,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 58.46,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 58.66,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 58.87,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 59.07,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 59.28,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 59.48,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 59.69,
+   "state": "dialing",
+   "detail": null
+  },
+  {
+   "t": 59.89,
+   "state": "redial_backoff",
+   "detail": {
+    "retry_count": 1,
+    "retry_in_secs": 5
+   }
+  }
+ ],
+ "cleaned": {
+  "link_deleted": true,
+  "veth_removed": true,
+  "ac_stopped": true
+ }
+}
