@@ -135,7 +135,10 @@ pub async fn create_wifi_service(
                 }
             }
         }
+        // kill 之后必须 wait 回收：否则 hostapd 变成 <defunct> 僵尸挂在服务进程下，
+        // 每轮「重新配置 / 拆除」都会留下一条，长跑会堆满进程表。
         let _ = child.kill();
+        let _ = child.wait();
         tracing::info!("Sent worker thread exit signal");
         let _ = other_tx.send(());
         delete_config(&iface_name);
