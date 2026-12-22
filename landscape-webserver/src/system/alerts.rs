@@ -217,6 +217,9 @@ pub struct AlertStore {
     pub version: u8,
     #[serde(default)]
     pub failover_cursor: Option<i64>,
+    /// 电源/磁盘事件的增量游标：只认 `PowerHealthEvent.seq`，回放不重复、不吞同 ts 的多条。
+    #[serde(default)]
+    pub power_cursor: Option<u64>,
     #[serde(default)]
     pub events: Vec<AlertEvent>,
 }
@@ -226,6 +229,7 @@ impl Default for AlertStore {
         Self {
             version: store_version(),
             failover_cursor: None,
+            power_cursor: None,
             events: Vec::new(),
         }
     }
@@ -1043,6 +1047,149 @@ async fn scan_failover(home: &FsPath) {
     }
 }
 
+/// 电源/磁盘事件 → 告警动作。恢复类事件不新开告警，只关掉同类未关闭告警，
+/// 否则「已恢复」会变成又一条 alarm，把真实故障挤出视野。
+#[derive(Debug, PartialEq)]
+enum PowerAction {
+    Insert { severity: &'static str, title: &'static str, dedupe_key: String },
+    Close { prefixes: Vec<String> },
+    Ignore,
+}
+
+/// 只按 `kind` 分派，不看 `level`：两个字段各说一套会互相打架，类别本身已经区分恢复与故障。
+fn power_action(target: &str, kind: &str) -> PowerAction {
+    let key = |suffix: &str| format!("power:{target}:{suffix}");
+    match (target, kind) {
+        ("ups", "ups_low_battery") => PowerAction::Insert {
+            severity: "critical",
+            title: "UPS 电量低",
+            dedupe_key: key("ups_low_battery"),
+        },
+        ("ups", "ups_on_battery") => PowerAction::Insert {
+            severity: "warning",
+            title: "UPS 转电池供电",
+            dedupe_key: key("ups_on_battery"),
+        },
+        ("ups", "ups_unavailable") => PowerAction::Insert {
+            severity: "warning",
+            title: "无法读取 UPS 状态",
+            dedupe_key: key("ups_unavailable"),
+        },
+        ("ups", "ups_restored") => PowerAction::Close {
+            prefixes: vec![key("ups_on_battery"), key("ups_low_battery"), key("ups_unavailable")],
+        },
+        ("disk", "smart_warn") => PowerAction::Insert {
+            severity: "warning",
+            title: "磁盘健康告警",
+            dedupe_key: key("smart_warn"),
+        },
+        ("disk", "smart_unavailable") => PowerAction::Insert {
+            severity: "info",
+            title: "无法读取磁盘健康",
+            dedupe_key: key("smart_unavailable"),
+        },
+        ("disk", "smart_clear") => PowerAction::Close {
+            prefixes: vec![key("smart_warn"), key("smart_unavailable")],
+        },
+        _ => PowerAction::Ignore,
+    }
+}
+
+/// 把同类未关闭告警标记为已自动确认；返回是否有改动。
+/// 不比时间戳：告警的 `first_at` 取入库时的墙钟，事件 `ts` 是采集时刻，两者天然错开几秒，
+/// 拿它们比大小只会把该关的告警漏掉。
+fn close_matching(store: &mut AlertStore, prefixes: &[String], note: &str) -> bool {
+    let mut changed = false;
+    for alert in store.events.iter_mut() {
+        if alert.acknowledged {
+            continue;
+        }
+        if !prefixes.iter().any(|p| p == &alert.dedupe_key) {
+            continue;
+        }
+        alert.acknowledged = true;
+        let merged = format!("{}（自动确认：{note}）", alert.detail);
+        alert.detail = merged.chars().take(2000).collect();
+        changed = true;
+    }
+    changed
+}
+
+/// 首次运行（无游标）不回溯整段历史，但每类事件只认「最后一条」：
+/// 稳态问题（读不到 UPS、读不到 SMART）本来就没发生过状态跳变，全跳过等于永远不告警。
+/// 已经恢复过的那类事件，其恢复记录 seq 更靠后，会在同一批里把它自动确认掉。
+fn pending_power_events(
+    events: Vec<crate::system::power_health::PowerHealthEvent>,
+    cursor: Option<u64>,
+) -> (Vec<crate::system::power_health::PowerHealthEvent>, u64) {
+    let latest = events.iter().map(|e| e.seq).max().unwrap_or(0);
+    let mut pending: Vec<_> = match cursor {
+        Some(cursor) => events.into_iter().filter(|e| e.seq > cursor).collect(),
+        None => {
+            let mut last: std::collections::BTreeMap<(String, String), _> =
+                std::collections::BTreeMap::new();
+            for event in events {
+                last.insert((event.target.clone(), event.kind.clone()), event);
+            }
+            last.into_values().collect()
+        }
+    };
+    pending.sort_by_key(|e| e.seq);
+    (pending, latest.max(cursor.unwrap_or(0)))
+}
+
+/// 只读 power_health 落盘事件，按 `seq` 增量转发，不重复探测、不改电源模块状态。
+async fn scan_power_health(home: &FsPath) {
+    let events = crate::system::power_health::load_events();
+    scan_power_events(home, events).await;
+}
+
+async fn scan_power_events(
+    home: &FsPath,
+    events: Vec<crate::system::power_health::PowerHealthEvent>,
+) {
+    if events.is_empty() {
+        return;
+    }
+    let Ok(store) = load_store(home) else {
+        return;
+    };
+    let (pending, latest) = pending_power_events(events, store.power_cursor);
+    for event in &pending {
+        match power_action(&event.target, &event.kind) {
+            PowerAction::Insert { severity, title, dedupe_key } => {
+                let input = AlertInput {
+                    severity: severity.to_string(),
+                    source: "power".into(),
+                    kind: event.kind.clone(),
+                    title: title.to_string(),
+                    detail: event.detail.clone(),
+                    dedupe_key,
+                };
+                let _ = ingest(home, input, InsertMode::Dedupe).await;
+            }
+            PowerAction::Close { prefixes } => {
+                let _guard = LOCK.lock().await;
+                let Ok(mut store) = load_store(home) else {
+                    continue;
+                };
+                if close_matching(&mut store, &prefixes, &event.detail) {
+                    let _ = save_store(home, &store);
+                }
+            }
+            PowerAction::Ignore => {}
+        }
+    }
+    let _guard = LOCK.lock().await;
+    if let Ok(mut store) = load_store(home) {
+        let next = store.power_cursor.unwrap_or(0).max(latest);
+        if store.power_cursor != Some(next) {
+            store.power_cursor = Some(next);
+            let _ = save_store(home, &store);
+        }
+    }
+}
+
 async fn scan_once(home: &FsPath, app: &LandscapeApp, tick: u64) {
     let settings = match load_settings(home) {
         Ok(settings) => settings,
@@ -1056,6 +1203,7 @@ async fn scan_once(home: &FsPath, app: &LandscapeApp, tick: u64) {
         scan_certs(app, home, &settings).await;
     }
     scan_failover(home).await;
+    scan_power_health(home).await;
 }
 
 /// 启动 60s 周期扫描。磁盘与 failover 每分钟，证书每 10 分钟。
@@ -1088,6 +1236,7 @@ pub fn get_alert_paths() -> OpenApiRouter<LandscapeApp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::system::power_health::PowerHealthEvent;
 
     fn input(severity: &str, kind: &str) -> AlertInput {
         AlertInput {
@@ -1206,5 +1355,134 @@ mod tests {
         window.enabled = false;
         window.end_at = None;
         assert!(validate_maintenance(&window).is_ok());
+    }
+
+    fn power_event(seq: u64, ts: u64, target: &str, kind: &str, level: &str) -> PowerHealthEvent {
+        PowerHealthEvent {
+            seq,
+            ts,
+            target: target.into(),
+            kind: kind.into(),
+            level: level.into(),
+            detail: format!("{kind} @{ts}"),
+        }
+    }
+
+    #[test]
+    fn power_events_map_to_expected_actions() {
+        assert_eq!(
+            power_action("ups", "ups_low_battery"),
+            PowerAction::Insert {
+                severity: "critical",
+                title: "UPS 电量低",
+                dedupe_key: "power:ups:ups_low_battery".into(),
+            }
+        );
+        assert_eq!(
+            power_action("ups", "ups_on_battery"),
+            PowerAction::Insert {
+                severity: "warning",
+                title: "UPS 转电池供电",
+                dedupe_key: "power:ups:ups_on_battery".into(),
+            }
+        );
+        assert_eq!(
+            power_action("ups", "ups_restored"),
+            PowerAction::Close {
+                prefixes: vec![
+                    "power:ups:ups_on_battery".into(),
+                    "power:ups:ups_low_battery".into(),
+                    "power:ups:ups_unavailable".into(),
+                ],
+            }
+        );
+        assert_eq!(
+            power_action("disk", "smart_clear"),
+            PowerAction::Close {
+                prefixes: vec![
+                    "power:disk:smart_warn".into(),
+                    "power:disk:smart_unavailable".into(),
+                ],
+            }
+        );
+        assert_eq!(power_action("ups", "unknown_kind"), PowerAction::Ignore);
+        let disk_warn = power_action("disk", "smart_warn");
+        assert!(matches!(disk_warn, PowerAction::Insert { severity: "warning", .. }));
+    }
+
+    #[test]
+    fn first_run_takes_last_event_per_kind_then_replays_incrementally() {
+        let backlog = vec![
+            power_event(1, 100, "ups", "ups_on_battery", "warning"),
+            power_event(2, 200, "ups", "ups_restored", "recovered"),
+            power_event(3, 300, "disk", "smart_warn", "warning"),
+            power_event(4, 400, "disk", "smart_warn", "warning"),
+        ];
+        let (mut pending, latest) = pending_power_events(backlog.clone(), None);
+        assert_eq!(latest, 4);
+        // 每类（target + kind）只留最后一条：两次 smart_warn 只剩 seq 4，恢复记录照旧进批，
+        // 好在同一批里把 ups 的告警自动确认掉。
+        assert_eq!(pending.len(), 3);
+        let seqs: Vec<u64> = {
+            pending.sort_by_key(|e| e.seq);
+            pending.iter().map(|e| e.seq).collect()
+        };
+        assert_eq!(seqs, vec![1, 2, 4]);
+
+        let mut more = backlog;
+        more.push(power_event(5, 500, "ups", "ups_low_battery", "critical"));
+        let (pending, latest) = pending_power_events(more, Some(4));
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].seq, 5);
+        assert_eq!(latest, 5);
+    }
+
+    #[tokio::test]
+    async fn scan_forwards_power_events_and_autocloses_recovery() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path();
+
+        // 首次扫描不回溯整段历史，但每类事件取最后一条：稳态问题（读不到 UPS）才算得出告警。
+        scan_power_events(home, vec![power_event(1, 100, "ups", "ups_unavailable", "warning")])
+            .await;
+        let store = load_store(home).unwrap();
+        assert_eq!(store.events.len(), 1);
+        assert_eq!(store.events[0].kind, "ups_unavailable");
+        assert_eq!(store.power_cursor, Some(1));
+
+        // 游标之后的新事件入库，源一律为 power，去重键按 target + kind 区分。
+        scan_power_events(
+            home,
+            vec![
+                power_event(1, 100, "ups", "ups_unavailable", "warning"),
+                power_event(2, 200, "ups", "ups_on_battery", "warning"),
+                power_event(3, 300, "ups", "ups_low_battery", "critical"),
+                power_event(4, 400, "disk", "smart_warn", "warning"),
+            ],
+        )
+        .await;
+        let store = load_store(home).unwrap();
+        assert_eq!(store.events.len(), 4);
+        assert!(store.events.iter().all(|e| e.source == "power"));
+        assert_eq!(store.power_cursor, Some(4));
+        assert!(store.events.iter().any(|e| e.severity == "critical"));
+
+        // 恢复事件不再新开告警，只把同类未关闭告警自动确认；无关类别不受影响。
+        scan_power_events(home, vec![power_event(5, 500, "ups", "ups_restored", "recovered")])
+            .await;
+        let store = load_store(home).unwrap();
+        assert_eq!(store.events.len(), 4);
+        let ups_alerts: Vec<_> =
+            store.events.iter().filter(|e| e.dedupe_key.starts_with("power:ups:")).collect();
+        assert_eq!(ups_alerts.len(), 3);
+        assert!(ups_alerts.iter().all(|e| e.acknowledged && e.detail.contains("自动确认")));
+        let disk = store.events.iter().find(|e| e.kind == "smart_warn").unwrap();
+        assert!(!disk.acknowledged);
+        assert_eq!(store.power_cursor, Some(5));
+
+        // 重复扫描同一批事件不再产生新告警。
+        scan_power_events(home, vec![power_event(5, 500, "ups", "ups_restored", "recovered")])
+            .await;
+        assert_eq!(load_store(home).unwrap().events.len(), 4);
     }
 }

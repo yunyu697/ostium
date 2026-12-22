@@ -94,6 +94,9 @@ impl Default for PowerHealthConfig {
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 pub struct PowerHealthEvent {
+    /// 单调递增序号，落盘保留；告警中心按它做增量游标，避免同一 ts 的多条事件被吞。
+    #[serde(default)]
+    pub seq: u64,
     pub ts: u64,
     /// `ups` / `disk`
     pub target: String,
@@ -264,7 +267,8 @@ fn load_config() -> PowerHealthConfig {
     config
 }
 
-fn load_events() -> Vec<PowerHealthEvent> {
+/// 供告警中心只读复用：同一份落盘事件，不重复探测、不改状态。
+pub(crate) fn load_events() -> Vec<PowerHealthEvent> {
     let Ok(raw) = fs::read_to_string(events_path()) else {
         return Vec::new();
     };
@@ -738,7 +742,9 @@ async fn probe_disk(config: &PowerHealthConfig) -> (DiskView, Vec<DiskSummary>) 
 
 /// 状态变化才记事件：同一故障每轮都写一条会把事件表刷成噪声。
 fn push_event(store: &mut Store, target: &str, kind: &str, level: &str, detail: String) {
+    let seq = store.events.last().map(|e| e.seq).unwrap_or(0) + 1;
     store.events.push(PowerHealthEvent {
+        seq,
         ts: now_secs(),
         target: target.to_string(),
         kind: kind.to_string(),

@@ -10,11 +10,13 @@ import type {
 import type { LandscapeUnitState, LandscapeVersionInfo } from "@/api/sys";
 import type { AppSummary } from "@/api/apps";
 import type { AppWiring, EgressScope, FailoverEvent } from "@/api/wiring";
+import type { PowerHealthSnapshot } from "@/api/systemPowerHealth";
 import type { TrafficSample } from "@/lib/overview";
 
 import OverviewStats from "@/components/overview/OverviewStats.vue";
 import CpuUsageCard from "@/components/overview/CpuUsageCard.vue";
 import MemoryUsageCard from "@/components/overview/MemoryUsageCard.vue";
+import PowerHealthSummary from "@/components/overview/PowerHealthSummary.vue";
 import BandwidthChart from "@/components/overview/BandwidthChart.vue";
 import ScopeTopology from "@/components/overview/ScopeTopology.vue";
 import ServicesHealth from "@/components/overview/ServicesHealth.vue";
@@ -28,6 +30,8 @@ import {
   get_failover_events,
 } from "@/api/wiring";
 import { get_iface_stats, get_metric_status } from "@/api/metric";
+import { get_power_health } from "@/api/systemPowerHealth";
+import { list_alerts } from "@/api/systemAlerts";
 import { getWebAccessConfig } from "@/api/web_access";
 import { appendSample, sumIfaceStats, wiringHealthy } from "@/lib/overview";
 
@@ -44,6 +48,8 @@ const apps = ref<AppSummary[]>([]);
 const events = ref<FailoverEvent[]>([]);
 const samples = ref<TrafficSample[]>([]);
 const degraded = ref(false);
+const powerHealth = ref<PowerHealthSnapshot | null>(null);
+const powerAlerts = ref(0);
 
 const defaultScope = computed(
   () =>
@@ -94,6 +100,7 @@ const panelRunning = computed(() => service.value?.active === "active");
 let tick: ReturnType<typeof setInterval> | undefined;
 let statusTick: ReturnType<typeof setInterval> | undefined;
 let eventTick: ReturnType<typeof setInterval> | undefined;
+let powerTick: ReturnType<typeof setInterval> | undefined;
 
 async function load_static() {
   try {
@@ -151,6 +158,19 @@ async function load_events() {
   }
 }
 
+/**
+ * 电源 / 磁盘摘要只读快照，不触发采集；告警条数只统计告警中心里 source=power 的未确认项，
+ * 与电源页的原始事件分开表达——一个是「发生过什么」，一个是「还需不需要人处理」。
+ */
+async function load_power() {
+  const [snapshot, alerts] = await Promise.all([
+    get_power_health().catch(() => null),
+    list_alerts({ source: "power", unacked: true, limit: 1 }).catch(() => null),
+  ]);
+  if (snapshot) powerHealth.value = snapshot;
+  if (alerts) powerAlerts.value = alerts.unacked;
+}
+
 async function load_live() {
   let failed = false;
   const ifaceStats = await get_iface_stats().catch(() => {
@@ -182,6 +202,7 @@ async function refresh() {
   await load_static();
   await load_status();
   await load_live();
+  await load_power();
 }
 
 onMounted(async () => {
@@ -189,12 +210,15 @@ onMounted(async () => {
   tick = window.setInterval(load_live, 1000);
   statusTick = window.setInterval(load_status, 10_000);
   eventTick = window.setInterval(load_events, 30_000);
+  // 电源采集间隔最短 30 秒，概览按 60 秒读一次足够，别把 NUT/smartctl 拖成轮询源。
+  powerTick = window.setInterval(load_power, 60_000);
 });
 
 onBeforeUnmount(() => {
   if (tick) window.clearInterval(tick);
   if (statusTick) window.clearInterval(statusTick);
   if (eventTick) window.clearInterval(eventTick);
+  if (powerTick) window.clearInterval(powerTick);
 });
 </script>
 
@@ -275,6 +299,12 @@ onBeforeUnmount(() => {
           />
         </div>
       </section>
+
+      <PowerHealthSummary
+        class="ov-span-2"
+        :snapshot="powerHealth"
+        :power-alerts="powerAlerts"
+      />
 
       <section class="ov-card ov-span-2">
         <div class="ov-card-h">

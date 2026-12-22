@@ -1591,6 +1591,33 @@ html[data-skin="hig"] .ov-chip[data-tone="coral"] {
   color: var(--hig-err);
 }
 
+/* 电源与磁盘摘要：一条全宽卡内两段（UPS / 磁盘），窄屏堆叠。
+   出处：H2 概览接入，分段口径见 AGENTS.md §11 电源与磁盘健康 */
+html[data-skin="hig"] .ov-ph-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+html[data-skin="hig"] .ov-ph-seg {
+  min-width: 0;
+}
+html[data-skin="hig"] .ov-ph-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html[data-skin="hig"] .ov-ph-t {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hig-text);
+}
+@media (max-width: 900px) {
+  html[data-skin="hig"] .ov-ph-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
 /* 实时带宽 */
 html[data-skin="hig"] .ov-lc {
   min-width: 0;

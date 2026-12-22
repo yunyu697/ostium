@@ -65,6 +65,7 @@ export interface DiskSummary {
 }
 
 export interface PowerHealthEvent {
+  seq: number;
   ts: number;
   target: string;
   kind: string;
