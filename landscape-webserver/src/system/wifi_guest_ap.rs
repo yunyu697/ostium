@@ -434,8 +434,17 @@ async fn nft_available() -> bool {
             .unwrap_or(false)
 }
 
+/// `hostapd -v` 打印版本后**以 1 退出**（实测 220 上 hostapd 2.10 就是 rc=1），
+/// 所以不能用退出码判可用性，只能看输出里有没有版本串。
+fn hostapd_version_ok(stdout: &str, stderr: &str) -> bool {
+    stdout.contains("hostapd v") || stderr.contains("hostapd v")
+}
+
 async fn hostapd_available() -> bool {
-    run_timeout("hostapd", &["-v"], 3).await.map(|(code, _, _)| code == 0).unwrap_or(false)
+    match run_timeout("hostapd", &["-v"], 3).await {
+        Ok((_, out, err)) => hostapd_version_ok(&out, &err),
+        Err(_) => false,
+    }
 }
 
 /// 从 `/sys/class/net/<iface>/phy80211` 反查 phy 名；没有这个链接就是普通以太网卡。
@@ -945,6 +954,14 @@ mod tests {
         bad5.band = "5g".into();
         bad5.channel = Some(6);
         assert!(validate_input(&bad5).is_err());
+    }
+
+    /// 220 实测：`hostapd -v` rc=1，只看退出码会把装好的 hostapd 判成"没装"。
+    #[test]
+    fn hostapd_detected_by_version_string_not_exit_code() {
+        assert!(hostapd_version_ok("hostapd v2.10\n", ""));
+        assert!(hostapd_version_ok("", "hostapd v2.10\n"));
+        assert!(!hostapd_version_ok("", "sh: hostapd: command not found"));
     }
 
     #[test]
