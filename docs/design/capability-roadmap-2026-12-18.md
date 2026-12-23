@@ -117,6 +117,8 @@
 | J2 | `26.11.2` | 设置页与目标测试、发送失败重试与告警 | 目标不可达给可读错误；不阻塞主流程 |
 | J3 | `26.12.0` | 大轮收口 | 220 用本地 snmpwalk/syslog 接收端/flow 接收端验收 |
 
+状态（2026-12-23 20:00）：J1 已交付 `26.11.1 / git=50ab0a1d9`。配置走独立 `observability.json`（`0700`/`0600`、`json.tmp` 原子替换、`ArcSwap` 热生效、`POST /api/v1/system/observability/reload` 重读盘），`GET` 只回三个 `*_configured` 布尔。SNMP 只读：Get / GetNext / GetBulk，SET 全拒（v1 `readOnly`、v2c 与 v3 `noAccess`），Trap / Inform 不做，MIB-II 的 `system` / `interfaces` / IPv4 `ipAddrTable` 共 289 条 OID，无 PEN 故 `sysObjectID=zeroDotZero`；USM 三档 + MD5/SHA1/SHA224/256/384/512 + AES-128-CFB / CBC-DES，降级回 `usmStatsUnsupportedSecLevels`。远程 syslog 是常驻 `tracing` Layer（有界 1024、满丢最旧并计 `dropped`）+ RFC5424；NetFlow v5 靠新增 `FlowTotal` 累计值做差，一条连接拆两条单向记录。220 实机逼出八条真缺陷并修净（隐私密钥来源、DES 盐/IV、级别可降级、`scopedPduData` CHOICE 编码、明文 scoped 丢 SEQUENCE 头、回包 HMAC 用错密钥、REPORT 带 priv 位、盐固定常量）。**边界**：只有 NetFlow v5（v9 / sFlow 未做）；监听固定 `0.0.0.0`，不可选绑定接口；syslog 仅 UDP 无 TLS、只有 `min_level` 一个过滤维度；`sampling_interval` 写 0（未采样）；不发 Trap / Inform。J2 需定前端形态（设置页内分区 vs `/system/observability` 新页）与「目标测试」的失败口径。
+
 ### 大轮 K：LLDP / 拓扑自动发现
 
 | 小轮 | 版本 | 内容 | 验收 |

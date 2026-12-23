@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.11.1 — 2026-12-23
+
+### J1：可观测性导出（SNMP 只读 / 远程 syslog / NetFlow v5）
+
+- 缺口：面板只有自己的界面，外部监控（Zabbix / LibreNMS / PRTG 这一类）一个指标都拿不到，日志出不了机器，连接明细也导不出去做审计。本轮的判据是「默认全关、开启只导出、不影响数据面、凭据不回显不进日志」——不做「装完就对外开一个 `161/UDP`」。
+- 配置与热生效：不塞进 TOML 系统配置，独立 `LAND_HOME_PATH/observability.json`（目录 `0700` / 文件 `0600` / `json.tmp` 原子替换），结构在 `landscape-common`，运行态走 `ArcSwap` 广播；保存后立即 `apply()`，另给 `POST /api/v1/system/observability/reload` 重读盘。`GET` 只回 `community_configured` / `auth_secret_configured` / `priv_secret_configured` 三个布尔，三个凭据一个字都不回显（220 上对返回体 grep 三个明文字面量，命中 0）。
+- SNMP：只做 Get / GetNext / GetBulk。SET 一律拒——v1 回 `readOnly(4)`、v2c 与 v3 回 `noAccess(6)`；Trap / Inform 不实现。MIB 只覆盖 MIB-II 的 `system` / `interfaces` / `ip`（IPv4 `ipAddrTable`），220 上是 289 条 OID；没有 PEN 就不伪造 OID，`sysObjectID` 老实回 `zeroDotZero`。
+- SNMPv3 USM 三档全通：noAuthNoPriv / authNoPriv / authPriv，认证 MD5 / SHA1 / SHA224 / 256 / 384 / 512（按 12/12/16/24/32/48 截断），加密 AES-128-CFB 与 CBC-DES；引擎发现回 `usmStatsUnknownEngineIDs` REPORT，时间窗 150 秒，认证失败静默丢弃并计 `rejected_auth`。认证校验的做法是「把报文 auth 参数区间就地清零后重算 HMAC」（`parse_message` 记 `auth_offset`，不重编码），避免重编码引入的字节漂移。
+- 远程 syslog：`tracing` 上挂常驻 Layer（registry 只能初始化一次，开关必须运行时可改），Layer 只做 `try_send`（有界 1024，满则丢最旧并计 `dropped`），独立转发任务按当前配置发 RFC5424，超时 3 秒，失败只记统计不阻塞业务；转发器自身 target 前缀跳过，防自噬。
+- NetFlow v5：`ConnectRealtimeStatus` 只有 bps / pps 没有累计值，故 metric 新增 `FlowTotal` 与 `collect_flow_totals`，导出侧存基线做差；v5 只有 IPv4，一条连接拆两条单向记录；`finalized` 发完最后增量后不进下一轮基线，避免重复计。
+- 220 实机逼出的八条真缺陷（全部修掉并留单测）：① 隐私密钥取错来源——`build_v3_response` / `decrypt_scoped` 拿 auth key 当 priv key 用，USM 要求 priv secret 独立本地化；② DES 的盐与 IV 不符 RFC 3414 §8.1.1.1（pre-IV 取本地化密钥第 8..16 字节、盐 = `boots(4)||localInteger(4)`、IV = 盐 XOR pre-IV），AES 侧按 RFC 3826 确认 IV = `boots(4)||time(4)||salt(8)` 且不与密钥异或；③ 安全级别可降级——配了 auth / priv 的用户能用 noAuthNoPriv 白拿数据，改为回 `usmStatsUnsupportedSecLevels`；④ `scopedPduData` 一律按 OCTET STRING 编码，而 BER 里这是 CHOICE，明文必须是 ScopedPDU SEQUENCE 本身（客户端报 `security service 3 error parsing ScopedPDU`）；⑤ 解析侧同步保留明文 scoped 的整个 TLV，否则重新包壳时丢了 SEQUENCE 头；⑥ 回包 HMAC 用错密钥——摘要必须用 auth key、加密才用 priv key，混用会让客户端报 `Authentication failed` 并发 `usmStatsWrongDigests`；⑦ REPORT 不该带 priv 位，但该签名的要签名，否则客户端把「引擎未知 / 时间窗」判成认证失败；⑧ 加密盐原是固定常量 `0x5a5a…0001`，改启动时按系统纳秒播种。
+- 另有五处是测试自己写错：RFC5424 断言的 epoch 差 16 小时、OID 首段没按 base-128 varint 编解码（`0x80` 被读成 `2.0`）、GETBULK 的 `non_repeaters` / `max_repetitions` 复用了 `error_status` / `error_index` 的位置、v3 `msgSecurityParameters` 是 OCTET STRING 又包一层 SEQUENCE 却只拆一层、NetFlow 布局测试自身偏移写错。
+- 验证：17 项门禁全绿（`sha=50ab0a1d9b0bd9cd83f120c85aa7d3ede2b30f2b`、`gates=17`、`time=2026-12-23T19:20:28Z`）；二进制 71,250,768 B / `sha256=b66ed1c1a51ebce36ae0f00ac37783577feffc35d0d9b8e186df3178bbe56418`（远端一致）、`web_index_sha256=ae4cde6f…`（J1 未动前端）、`[prune]` 8988K→5056K 引用缺失 0 / 孤儿 0、回滚点 `/root/.ostium/bak-deploy-50ab0a1d9-20261224-033906`；220 `/api/version` = `26.11.1 / git=50ab0a1d9`。
+- 220 实机（官方产物）：v3 authPriv AES-128 与 DES 两档 `snmpget` 都取回值，`snmpwalk .1.3.6.1.2.1.1` 七行正常（`sysObjectID=.0.0`、`sysContact=ops@ostium.local`、`sysLocation=lab-220`），`snmpbulkwalk .1.3.6.1.2.1.4.20` 多行 `ipAddrTable` 正常；降级到 authNoPriv / noAuthNoPriv 都是 `Unsupported security level`；错认证口令与错加密口令都是 `Timeout`（静默丢弃，设计行为）；v3 SET `noAccess`、v2c SET `noAccess`、v1 SET `readOnly`、错 community `Timeout`；`ss -lunp` 显示 `0.0.0.0:161`。
+- syslog 与 flow 实机：重启 ostium 后配置从磁盘恢复、启动日志即刻外发，本机 UDP 5514 接收端收到 189 行，PRI 134 = facility 16 + info，形如 `<134>1 2026-12-23T19:52:22Z landscape ostium 652496 landscape_webserver - Received SIGTERM (systemctl stop)`；UDP 9995 收到 17 个报文 / 424 条记录，header `version=5 count=30 engine_id=7 sampling_interval=0`，每条连接拆正反两条单向记录（`input/output` 分别为 `2/0` 与 `0/2`）。运行时计数：`syslog sent=172 failed=0 dropped=0`、`flow packets_sent=81 records_sent=2154 skipped_zero=1412`。
+- 数据面对拍：验收时在 220 建临时 netns（`192.168.5.240/24`，挂 `br-lan`）当 LAN 客户端，ping 网关 2/2、`curl http(s)://1.1.1.1` 都回 301，导出开着不影响转发；收尾拆掉 netns 与 veth。
+- 边界（不冒充已交付）：只做 NetFlow v5（v9 / sFlow 未做）；SNMP 监听固定 `0.0.0.0`，只能改端口不能选绑定接口；远程 syslog 只有 UDP，没有 TLS，只有 `min_level` 一个过滤维度；`sampling_interval` 写 0（未做采样）；Trap / Inform 不发，只支持被动查询；`finalized` 末次增量与跨重启基线重置只有单测覆盖，实机只跑了百秒级稳态导出。
+
 ## 26.11.0 — 2026-12-23
 
 ### I 轮：UPnP IGD / NAT-PMP / 一键 DMZ（服务端默认关闭，DMZ 与端口转发分离）
