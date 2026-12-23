@@ -45,15 +45,30 @@ static __always_inline int tc_route4_pick_wan_in_lan(struct __sk_buff *skb, u32 
     // (proxy TUN) and the per-source scopes describe client egress, and a NAT
     // reply is not client egress — it must leave on the physical WAN so the WAN
     // egress stage can restore the external address.
-    if (resolved_flow_id == 0 && !skip_lan_default) {
-        target_info = route4_lan_scope_target(context->saddr);
+    //
+    // Written as explicit branches on purpose: a converging
+    // `if (a && b) target = lookup(...)` lets clang fold the null and the
+    // pointer into a single `ptr |= 0`, which the verifier rejects with
+    // "pointer arithmetic on map_value_or_null prohibited" and the whole
+    // program fails to load (-EACCES).
+    if (resolved_flow_id != 0 || skip_lan_default) {
+        goto slot_lookup;
     }
-    if (target_info == NULL && resolved_flow_id == 0 && !skip_lan_default) {
-        target_info = bpf_map_lookup_elem(&rt4_lan_default_map, &slot_key);
+
+    target_info = route4_lan_scope_target(context->saddr);
+    if (target_info != NULL) {
+        goto have_target;
     }
-    if (target_info == NULL) {
-        target_info = bpf_map_lookup_elem(&rt4_slot_map, &slot_key);
+
+    target_info = bpf_map_lookup_elem(&rt4_lan_default_map, &slot_key);
+    if (target_info != NULL) {
+        goto have_target;
     }
+
+slot_lookup:
+    target_info = bpf_map_lookup_elem(&rt4_slot_map, &slot_key);
+
+have_target:
 
     if (target_info == NULL) {
         if (resolved_flow_id == 0) {
