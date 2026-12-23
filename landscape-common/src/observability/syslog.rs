@@ -36,6 +36,9 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(3);
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(200), Duration::from_secs(1)];
 /// 目标测试里等 UDP 回执的时长：只等 ICMP 端口不可达，不等业务回包。
 const PROBE_WAIT: Duration = Duration::from_millis(400);
+/// 已在失败态时，每条 UDP 投递后等 ICMP 差错的时长。UDP 发送成功只说明
+/// 包出了本机；不等这一下，「接收端早没了」就会被成功计数盖掉。
+const VERIFY_WAIT: Duration = Duration::from_millis(150);
 const SELF_TARGET_PREFIX: &str = "landscape_common::observability";
 
 /// UDP 转发用的常连接口。**必须 connect 且复用**：
@@ -278,6 +281,22 @@ pub async fn probe(config: &SyslogConfig) -> super::ProbeOutcome {
     }
 }
 
+/// UDP 没有回执，但内核会把 ICMP 端口不可达排在连接态 socket 上，`recv`
+/// 会拿到 `ECONNREFUSED`。一旦已经处于连续失败状态，就不能再把「发送成功」
+/// 当证据：UDP 的发送成功只说明包出了本机。这里每条都多等一小会儿看有没有
+/// 差错回来；从来没失败过时不做这个等待，正常跑不付延迟。
+async fn verify_udp_delivery(sink: &UdpSink, target: &str) -> Result<(), String> {
+    if STATS.consecutive_failures.load(Ordering::Relaxed) == 0 {
+        return Ok(());
+    }
+    let mut buf = [0u8; 64];
+    match tokio::time::timeout(VERIFY_WAIT, sink.socket.recv(&mut buf)).await {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(error)) => Err(format!("UDP 目标 {target} 不接受投递：{error}")),
+        Err(_) => Ok(()),
+    }
+}
+
 async fn deliver(record: &Record) -> Result<(), String> {
     let config = super::current().syslog.clone();
     if !config.enabled || config.target.is_empty() {
@@ -305,7 +324,7 @@ async fn deliver(record: &Record) -> Result<(), String> {
             let outcome = match guard.as_ref() {
                 Some(sink) => {
                     match tokio::time::timeout(SEND_TIMEOUT, sink.socket.send(&payload)).await {
-                        Ok(Ok(_)) => Ok(()),
+                        Ok(Ok(_)) => verify_udp_delivery(sink, &target).await,
                         Ok(Err(error)) => Err(format!("UDP 发送到 {target} 失败：{error}")),
                         Err(_) => Err(format!("UDP 发送到 {target} 超时")),
                     }

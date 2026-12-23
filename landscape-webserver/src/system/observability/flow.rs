@@ -29,6 +29,9 @@ const HEADER_LEN: usize = 24;
 const SEND_TIMEOUT: Duration = Duration::from_secs(2);
 /// 目标测试里等 ICMP 端口不可达的时长（UDP 收集器本身不回包）。
 const PROBE_WAIT: Duration = Duration::from_millis(400);
+/// 已在失败态时，每轮导出后等 ICMP 差错的时长：UDP 发送成功只说明包出了本机，
+/// 不等这一下，「收集器早停了」就会被成功计数盖掉。
+const VERIFY_WAIT: Duration = Duration::from_millis(150);
 
 #[derive(Debug, Default, Clone, Serialize, utoipa::ToSchema)]
 pub struct FlowExportStatus {
@@ -365,11 +368,25 @@ async fn send_records(config: &FlowExportConfig, records: &[Record]) -> Result<u
             Some(sink) => sink,
             None => return Err(format!("UDP socket 未就绪：{target}")),
         };
+        // 已经在连续失败态时，不能再把「发送成功」当证据：UDP 发送成功只说明
+        // 包出了本机。等一小会儿，看内核有没有把 ICMP 端口不可达排上来。
+        let verify = COUNTERS.consecutive_failures.load(Ordering::Relaxed) > 0;
         for chunk in records.chunks(MAX_RECORDS_PER_PACKET) {
             let sequence = SEQUENCE.fetch_add(chunk.len() as u64, Ordering::Relaxed) as u32;
             let packet = encode_packet(chunk, sequence, config.engine_id, uptime_ms());
             match tokio::time::timeout(SEND_TIMEOUT, sink.socket.send(&packet)).await {
-                Ok(Ok(_)) => sent += 1,
+                Ok(Ok(_)) => {
+                    if verify {
+                        let mut buf = [0u8; 64];
+                        if let Ok(Err(error)) =
+                            tokio::time::timeout(VERIFY_WAIT, sink.socket.recv(&mut buf)).await
+                        {
+                            failure = Some(format!("收集器 {target} 不接受投递：{error}"));
+                            break;
+                        }
+                    }
+                    sent += 1;
+                }
                 Ok(Err(error)) => {
                     failure = Some(format!("发送到 {target} 失败：{error}"));
                     break;
