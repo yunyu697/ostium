@@ -44,6 +44,7 @@ import dnsMetrics from "./metrics/dns";
 import connectMetrics from "./metrics/connect";
 import selfMonitorUi from "./self_monitor/index";
 import natUi from "./nat/index";
+import upnpUi from "./upnp/index";
 import natErr from "./nat/error";
 import networkUi from "./network/index";
 import netsetUi from "./netset/index";
@@ -107,6 +108,7 @@ export default {
   wan_failover: wanFailoverUi,
   power_health: powerHealthUi,
   nat: natUi,
+  upnp: upnpUi,
   network: networkUi,
   netset: netsetUi,
   not_found: notFoundUi,

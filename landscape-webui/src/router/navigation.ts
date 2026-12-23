@@ -86,6 +86,9 @@ export const navigation: NavigationItem[] = [
       // NAT 的 IPv4 / IPv6 是同一页的两个视图，侧栏只留一个「NAT 与映射」，
       // 页内用 PageSubnav 切 IPv4 / IPv6；v6 路由 meta.activeMenu 指回这里。
       { name: "routes.nat-v4", iconRole: "nat" },
+      // UPnP / NAT-PMP 与一键 DMZ：入向转发走的是同一张静态 NAT4 表，
+      // 但「谁在自动开口」「整机是否全端口开放」是安全口径，单独成页。
+      { name: "routes.upnp", iconRole: "plug" },
     ],
   },
   {

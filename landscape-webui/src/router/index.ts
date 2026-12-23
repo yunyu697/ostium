@@ -30,6 +30,7 @@ import About from "@/views/About.vue";
 
 import Login from "@/views/Login.vue";
 import StaticNatMappingV4 from "@/views/firewall/StaticNatMappingV4.vue";
+import UpnpDmz from "@/views/firewall/UpnpDmz.vue";
 import StaticNatMappingV6 from "@/views/firewall/StaticNatMappingV6.vue";
 import DeviceManagement from "@/views/DeviceManagement.vue";
 import { LANDSCAPE_TOKEN_KEY } from "@/lib/common";
@@ -133,6 +134,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     name: "routes.nat-v6",
     component: StaticNatMappingV6,
     meta: { activeMenu: "routes.nat-v4" },
+  },
+  {
+    path: "/firewall-nat/upnp",
+    name: "routes.upnp",
+    component: UpnpDmz,
   },
   {
     path: "/flow",

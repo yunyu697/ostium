@@ -17,6 +17,7 @@ export default {
   "firewall-nat": "防火墙与 NAT",
   "nat-v4": "NAT 与映射",
   "nat-v6": "NAT 与映射（IPv6）",
+  upnp: "UPnP 与 DMZ",
   flow: "分流策略",
   "rule-chain": "规则链解释",
   "flow-detail": "Flow 详情",

@@ -16,6 +16,7 @@ export default {
   "firewall-nat": "Firewall & NAT",
   "nat-v4": "NAT & Mapping",
   "nat-v6": "NAT & Mapping (IPv6)",
+  upnp: "UPnP & DMZ",
   flow: "Traffic Policies",
   "rule-chain": "Rule Chain Trace",
   "flow-detail": "Flow detail",
