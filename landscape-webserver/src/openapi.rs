@@ -237,6 +237,11 @@ pub fn build_nat_openapi_router() -> OpenApiRouter<LandscapeApp> {
         .merge(get_static_nat_mapping_v6_paths())
 }
 
+/// /upnp — IGD 开关、映射表与审计
+pub fn build_upnp_openapi_router() -> OpenApiRouter<LandscapeApp> {
+    OpenApiRouter::new().merge(crate::upnp::api::get_upnp_paths())
+}
+
 /// /geo — geo sites + geo IPs
 pub fn build_geo_openapi_router() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new().merge(get_geo_site_config_paths()).merge(get_geo_ip_config_paths())
@@ -350,6 +355,11 @@ pub fn build_full_openapi_spec() -> utoipa::openapi::OpenApi {
     let (_, mut nat_openapi) = build_nat_openapi_router().split_for_parts();
     prefix_paths(&mut nat_openapi, "/api/v1/nat");
     spec.merge(nat_openapi);
+
+    // /api/v1/upnp
+    let (_, mut upnp_openapi) = build_upnp_openapi_router().split_for_parts();
+    prefix_paths(&mut upnp_openapi, "/api/v1/upnp");
+    spec.merge(upnp_openapi);
 
     // /api/v1/geo
     let (_, mut geo_openapi) = build_geo_openapi_router().split_for_parts();

@@ -224,6 +224,7 @@ async fn run_system(
     let (firewall_router, _) = openapi::build_firewall_openapi_router().split_for_parts();
     let (flow_router, _) = openapi::build_flow_openapi_router().split_for_parts();
     let (nat_router, _) = openapi::build_nat_openapi_router().split_for_parts();
+    let (upnp_router, _) = openapi::build_upnp_openapi_router().split_for_parts();
     let (geo_router, _) = openapi::build_geo_openapi_router().split_for_parts();
     let (devices_router, _) = openapi::build_devices_openapi_router().split_for_parts();
     let (cert_router, _) = openapi::build_cert_openapi_router().split_for_parts();
@@ -251,6 +252,7 @@ async fn run_system(
         .nest("/firewall", firewall_router)
         .nest("/flow", flow_router)
         .nest("/nat", nat_router)
+        .nest("/upnp", upnp_router)
         .nest("/geo", geo_router)
         .nest("/devices", devices_router)
         .nest("/cert", cert_router)
@@ -334,11 +336,15 @@ async fn run_system(
         // 应用门户的页面与反代路径不走 `/api`，也不参与 Bearer 鉴权；
         // 门户自己用一次性票据换 HttpOnly cookie。
         .merge(platform::portal::get_portal_page_router())
+        // UPnP IGD 的控制点与设备描述：客户端不会带 token，走来源网段校验。
+        .merge(upnp::igd::get_igd_router().with_state(landscape_app_status.clone()))
         .fallback_service(serve_dir)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http());
 
     let server_handle = axum_server::Handle::new();
+    // UPnP 默认关闭；这里只起外壳，开关打开后才真正绑定 1900 并回 SSDP。
+    upnp::listener::spawn(landscape_app_status.clone());
     let server = axum_server::bind_rustls(addr, RustlsConfig::from_config(tls_config.into()))
         .handle(server_handle.clone())
         .serve(app.into_make_service_with_connect_info::<SocketAddr>());

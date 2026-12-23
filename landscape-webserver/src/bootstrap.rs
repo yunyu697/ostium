@@ -361,6 +361,11 @@ pub(crate) async fn build_app(
         ebpf_paths.clone(),
     );
     let link_diag = crate::system::link_diag::LinkDiagService::new(home_path.clone());
+    // UPnP 默认关闭，但状态文件必须先读回来：用户在面板里开过就要接着用。
+    let upnp = std::sync::Arc::new(
+        crate::upnp::service::UpnpService::load(home_path.clone())
+            .map_err(|err| StartupError::Config(err.to_string()))?,
+    );
     let app = LandscapeApp {
         home_path,
         ebpf_paths: ebpf_paths.clone(),
@@ -371,6 +376,7 @@ pub(crate) async fn build_app(
         docker_service,
         docker_host: DockerHostManager::new(),
         ebpf_service,
+        upnp,
         system: SystemServices::new(config_service, dns_service, time_service, metric_service),
         managed: ManagedServices {
             dns_provider_profile_service,

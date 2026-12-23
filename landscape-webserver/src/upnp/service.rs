@@ -51,6 +51,8 @@ impl AddMappingError {
 
 pub struct UpnpService {
     home: PathBuf,
+    /// 稳定的设备 UDN：由 home 派生，重启后客户端不会认为换了一台设备。
+    udn: String,
     inner: Mutex<Inner>,
 }
 
@@ -61,9 +63,28 @@ struct Inner {
 
 impl UpnpService {
     pub fn load(home: PathBuf) -> Result<Self, LandscapeApiError> {
-        let config = load_config(&home)?;
+        let mut config = load_config(&home)?;
         let store = load_store(&home)?;
-        Ok(Self { home, inner: Mutex::new(Inner { config, store }) })
+        let udn = match config.udn.clone() {
+            Some(udn) => udn,
+            None => {
+                // 首次启动生成并落盘：UDN 一变，客户端就当换了一台设备。
+                let udn = format!("uuid:{}", Uuid::new_v4());
+                config.udn = Some(udn.clone());
+                save_config(&home, &config)?;
+                udn
+            }
+        };
+        Ok(Self {
+            home,
+            udn,
+            inner: Mutex::new(Inner { config, store }),
+        })
+    }
+
+    /// 设备 UDN，rootDesc 与 SSDP 应答共用。
+    pub fn udn(&self) -> String {
+        self.udn.clone()
     }
 
     pub async fn config(&self) -> UpnpConfig {
@@ -82,6 +103,8 @@ impl UpnpService {
     pub async fn set_config(&self, config: UpnpConfig) -> Result<UpnpConfig, LandscapeApiError> {
         let mut inner = self.inner.lock().await;
         let mut config = config;
+        // UDN 不随面板保存而变，否则客户端会当成新设备。
+        config.udn = inner.config.udn.clone();
         config.max_lease_secs = config.effective_max_lease();
         config.default_lease_secs = config.effective_default_lease();
         save_config(&self.home, &config)?;

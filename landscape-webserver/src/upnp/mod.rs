@@ -21,8 +21,11 @@ use landscape_common::config_service::static_nat::config4::StaticNatMappingV4Con
 
 use crate::error::LandscapeApiError;
 
+pub mod api;
 pub mod audit;
 pub mod desc;
+pub mod igd;
+pub mod listener;
 pub mod service;
 pub mod soap;
 pub mod ssdp;
@@ -54,6 +57,10 @@ pub struct UpnpConfig {
     pub max_lease_secs: u32,
     /// 永不允许被 UPnP 占用的外部端口（面板、SSH 等）。
     pub reserved_ports: BTreeSet<u16>,
+    /// 设备 UDN（`uuid:...`）。首次启动生成并落盘，之后不变——
+    /// 换了 UDN 客户端会当成一台新设备，映射缓存全丢。
+    #[serde(default)]
+    pub udn: Option<String>,
 }
 
 impl Default for UpnpConfig {
@@ -65,6 +72,7 @@ impl Default for UpnpConfig {
             default_lease_secs: DEFAULT_LEASE_SECS,
             max_lease_secs: MAX_LEASE_SECS,
             reserved_ports: default_reserved_ports(),
+            udn: None,
         }
     }
 }

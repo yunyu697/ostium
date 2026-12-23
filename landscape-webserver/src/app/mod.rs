@@ -64,6 +64,10 @@ pub struct LandscapeApp {
     pub(crate) docker_host: DockerHostManager,
     pub(crate) ebpf_service: LandscapeEbpfService,
 
+    /// UPnP IGD / NAT-PMP：配置、映射表与审计。不是 config store 服务——
+    /// 它的每一条映射最终都落成 owner=upnp 的静态 NAT 规则。
+    pub(crate) upnp: Arc<crate::upnp::service::UpnpService>,
+
     /// toml 配置驱动的系统级单例服务。
     pub(crate) system: SystemServices,
 
