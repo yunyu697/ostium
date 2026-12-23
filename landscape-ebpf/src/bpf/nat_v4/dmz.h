@@ -65,4 +65,34 @@ static __always_inline int napt_dmz_resolve(__u8 proto, __be16 external_port,
     return 1;
 }
 
+/*
+ * The LAN half of a DMZ flow. A DMZ keeps the port, so the target host's reply
+ * leaves with `sport == external_port`; without this the LAN ingress stage sees
+ * "no mapping, no SYN" and drops the SYN-ACK, which 220 showed as a WAN-side
+ * timeout while the DNAT itself was working.
+ *
+ * Deliberately returns 0 unless `src_addr` is exactly the DMZ target: a DMZ
+ * never widens into a static NAT for the whole LAN.
+ */
+static __always_inline int napt_dmz_lan_resolve(__u8 proto, __be32 src_addr, __be16 internal_port,
+                                                struct napt_from_lan_value *out) {
+    __u32 zero = 0;
+    __u32 port = (__u32)bpf_ntohs(internal_port);
+    struct nat4_dmz_config *cfg;
+
+    if (proto != IPV4_PROTO_TCP && proto != IPV4_PROTO_UDP) return 0;
+
+    cfg = bpf_map_lookup_elem(&nat4_dmz, &zero);
+    if (!cfg || !cfg->enabled || cfg->target_addr == 0) return 0;
+    if (cfg->target_addr != src_addr) return 0;
+    if (bpf_map_lookup_elem(&nat4_dmz_exclude, &port)) return 0;
+
+    __builtin_memset(out, 0, sizeof(*out));
+    out->external_port = internal_port;
+    out->kind = NAPT_MAPPING_STATIC;
+    out->allow_reuse = 1;
+    out->generation = 0;
+    return 1;
+}
+
 #endif /* LAND_NAT_V4_DMZ_H */

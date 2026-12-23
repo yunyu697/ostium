@@ -43,12 +43,30 @@ static __always_inline int xdp_napt_lan_state(const struct xdp_nat_view *view, _
     int mapping_new = 0;
     u32 flow_mark = get_flow_mark(mark);
 
+    struct napt_from_lan_value dmz_lan = {};
+    struct napt_from_wan_value dmz_wan = {};
+    int dmz_reply = 0;
     struct napt_from_lan_value *lan = napt_lan_lookup(src_addr, internal_port, proto);
+
+    /* DMZ 回程：见 tc_nat4_packet.h 同名注释，XDP 与 TC 必须同构。 */
+    if (!lan && view->ports_valid &&
+        napt_dmz_lan_resolve(proto, src_addr, internal_port, &dmz_lan) &&
+        napt_dmz_resolve(proto, dmz_lan.external_port, &dmz_wan)) {
+        struct napt_ct_key dmz_key = {};
+        struct napt_ct_value *dmz_ct = 0;
+        napt_ct_key_init(&dmz_key, src_addr, internal_port, dst_addr, remote_port, proto);
+        if (napt_ct_resolve(&dmz_key, &dmz_wan, &dmz_ct) == 0 && dmz_ct) dmz_reply = 1;
+    }
 
     if (lan) {
         external_port = lan->external_port;
         gen = lan->generation;
         kind = lan->kind;
+    } else if (dmz_reply) {
+        lan = &dmz_lan;
+        external_port = dmz_lan.external_port;
+        gen = 0;
+        kind = NAPT_MAPPING_STATIC;
     } else {
         if (!allow_create) return NAPT_XDP_DROP;
         __u8 allow_reuse = get_flow_allow_reuse_port(flow_mark) ? 1 : 0;
@@ -63,6 +81,7 @@ static __always_inline int xdp_napt_lan_state(const struct xdp_nat_view *view, _
     }
 
     struct napt_from_wan_value *mapping = napt_wan_lookup(proto, external_port);
+    if (!mapping && dmz_reply) mapping = &dmz_wan;
     if (!mapping) {
         if (mapping_new)
             napt_rollback_new_mapping(proto, src_addr, internal_port, external_port, gen);
