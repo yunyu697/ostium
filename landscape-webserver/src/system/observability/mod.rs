@@ -14,8 +14,8 @@ use landscape::metric::MetricService;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::observability::syslog::SyslogRuntimeStatus;
 use landscape_common::observability::{
-    self, FlowExportConfig, ObservabilityConfig, SnmpAuthProtocol, SnmpConfig, SnmpPrivProtocol,
-    SyslogConfig, SyslogLevel, SyslogTransport,
+    self, FlowExportConfig, ObservabilityConfig, ProbeOutcome, SnmpAuthProtocol, SnmpConfig,
+    SnmpPrivProtocol, SyslogConfig, SyslogLevel, SyslogTransport,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -218,11 +218,84 @@ pub async fn reload_observability(
     LandscapeApiResp::success(snapshot(&config, &load_error))
 }
 
+/// 目标测试的统一入口：带上「编辑中但还没保存」的配置就先试它，没带就试
+/// 已生效的配置。返回体永远是 200 + 三档结论，因为「连不上」是测试结果，
+/// 不是请求失败——用 5xx 表达会让前端只能弹一个红框，丢掉可读原因。
+async fn run_probe(
+    kind: &'static str,
+    body: Option<Json<ObservabilityUpdate>>,
+) -> LandscapeApiResult<ProbeOutcome> {
+    let current = observability::current();
+    let candidate = match body {
+        Some(Json(input)) => merge_secrets(
+            ObservabilityConfig {
+                snmp: input.snmp,
+                syslog: input.syslog,
+                flow: input.flow,
+            },
+            &current,
+        )
+        .normalized(),
+        None => (*current).clone(),
+    };
+    let outcome = match kind {
+        "snmp" => snmp::probe(&candidate.snmp).await,
+        "syslog" => landscape_common::observability::syslog::probe(&candidate.syslog).await,
+        _ => flow::probe(&candidate.flow).await,
+    };
+    LandscapeApiResp::success(outcome)
+}
+
+#[utoipa::path(
+    post,
+    path = "/observability/test/snmp",
+    tag = "System Config",
+    operation_id = "test_observability_snmp",
+    request_body = inline(ObservabilityUpdate),
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<ProbeOutcome>)))
+)]
+pub async fn test_snmp(
+    body: Option<Json<ObservabilityUpdate>>,
+) -> LandscapeApiResult<ProbeOutcome> {
+    run_probe("snmp", body).await
+}
+
+#[utoipa::path(
+    post,
+    path = "/observability/test/syslog",
+    tag = "System Config",
+    operation_id = "test_observability_syslog",
+    request_body = inline(ObservabilityUpdate),
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<ProbeOutcome>)))
+)]
+pub async fn test_syslog(
+    body: Option<Json<ObservabilityUpdate>>,
+) -> LandscapeApiResult<ProbeOutcome> {
+    run_probe("syslog", body).await
+}
+
+#[utoipa::path(
+    post,
+    path = "/observability/test/flow",
+    tag = "System Config",
+    operation_id = "test_observability_flow",
+    request_body = inline(ObservabilityUpdate),
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<ProbeOutcome>)))
+)]
+pub async fn test_flow(
+    body: Option<Json<ObservabilityUpdate>>,
+) -> LandscapeApiResult<ProbeOutcome> {
+    run_probe("flow", body).await
+}
+
 pub fn get_observability_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_observability))
         .routes(routes!(save_observability))
         .routes(routes!(reload_observability))
+        .routes(routes!(test_snmp))
+        .routes(routes!(test_syslog))
+        .routes(routes!(test_flow))
 }
 
 // ---------------------------------------------------------------- 后台任务

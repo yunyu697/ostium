@@ -5,6 +5,7 @@ import { useMetricConfigStore } from "@/stores/metric_config";
 import { useDnsConfigStore } from "@/stores/dns_config";
 import { useLanHostnameConfigStore } from "@/stores/lan_hostname_config";
 import { useWebAccessConfigStore } from "@/stores/web_access_config";
+import { useObservabilityStore } from "@/stores/observability";
 import { useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
@@ -18,6 +19,7 @@ import LanHostnameConfigCard from "@/components/config/LanHostnameConfigCard.vue
 import SelfMonitorConfigCard from "@/components/config/SelfMonitorConfigCard.vue";
 import { useCapabilityStore } from "@/stores/capability";
 import MetricConfigCard from "@/components/config/MetricConfigCard.vue";
+import ObservabilityConfigCard from "@/components/config/ObservabilityConfigCard.vue";
 import BackupConfigCard from "@/components/config/BackupConfigCard.vue";
 import ConfigHistoryCard from "@/components/config/ConfigHistoryCard.vue";
 import AppDataBackupCard from "@/components/platform/AppDataBackupCard.vue";
@@ -35,12 +37,13 @@ const metricStore = useMetricConfigStore();
 const dnsStore = useDnsConfigStore();
 const lanHostnameStore = useLanHostnameConfigStore();
 const webAccessStore = useWebAccessConfigStore();
+const observabilityStore = useObservabilityStore();
 const message = useMessage();
 const loading = ref(false);
 const load_error = ref(false);
 const history_ref = ref<{ refresh: () => Promise<void> } | null>(null);
 
-type GroupKey = "appearance" | "access" | "data" | "network";
+type GroupKey = "appearance" | "access" | "data" | "network" | "monitor";
 
 const active_group = ref<GroupKey>("appearance");
 
@@ -60,6 +63,10 @@ const groups = computed<{ key: GroupKey; label: string }[]>(() => [
   {
     key: "network",
     label: t("config.group_network"),
+  },
+  {
+    key: "monitor",
+    label: t("config.group_monitor"),
   },
 ]);
 
@@ -85,6 +92,7 @@ async function reload() {
         console.warn("web access config unavailable", e);
       }),
       history_ref.value?.refresh() ?? Promise.resolve(),
+      observabilityStore.load(),
     ]);
   } catch (e) {
     load_error.value = true;
@@ -171,6 +179,12 @@ onMounted(reload);
             v-if="capabilities.HAS('mem_track')"
             class="cfg-12"
           />
+        </div>
+
+        <div v-show="active_group === 'monitor'" class="cfg-grid">
+          <ObservabilityConfigCard kind="snmp" class="cfg-12" />
+          <ObservabilityConfigCard kind="syslog" class="cfg-6" />
+          <ObservabilityConfigCard kind="flow" class="cfg-6" />
         </div>
       </section>
     </n-spin>

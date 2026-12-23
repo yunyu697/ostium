@@ -1210,6 +1210,99 @@ async fn scan_power_events(
     }
 }
 
+/// 导出目标的告警门槛。syslog 是逐条投递、偶发一两条失败很正常，攒到 5 条
+/// 才算「接收端真的不通」；flow 是一轮一整包，连续两轮失败就已经过半分钟没
+/// 有数据出去，值得报。
+const SYSLOG_FAILURE_THRESHOLD: u64 = 5;
+const FLOW_FAILURE_THRESHOLD: u64 = 2;
+
+async fn close_matched(home: &FsPath, prefixes: &[String], note: &str) {
+    let _guard = LOCK.lock().await;
+    let Ok(mut store) = load_store(home) else {
+        return;
+    };
+    if close_matching(&mut store, prefixes, note) {
+        let _ = save_store(home, &store);
+    }
+}
+
+/// 一轮扫描要做的动作。抽成纯函数是为了能直接喂计数做单测——真正的
+/// 扫描只负责取状态、执行、落盘。
+#[derive(Debug, Default)]
+struct ObservabilityPlan {
+    open: Vec<AlertInput>,
+    /// (dedupe_key, 自动确认时附在当前事件上的说明)
+    close: Vec<(String, String)>,
+}
+
+fn observability_plan(
+    config: &landscape_common::observability::ObservabilityConfig,
+    syslog: &landscape_common::observability::syslog::SyslogRuntimeStatus,
+    flow: &crate::system::observability::flow::FlowExportStatus,
+) -> ObservabilityPlan {
+    let mut plan = ObservabilityPlan::default();
+
+    let syslog_key = "observability:syslog".to_string();
+    if config.syslog.enabled && syslog.consecutive_failures >= SYSLOG_FAILURE_THRESHOLD {
+        plan.open.push(AlertInput {
+            severity: "warning".into(),
+            source: "observability".into(),
+            kind: "syslog_unreachable".into(),
+            title: "远程 syslog 持续投递失败".into(),
+            detail: format!(
+                "目标 {}:{} 连续 {} 条投递失败（每条已按 200ms / 1s 退避重试两次，累计重试 {} 次）；最后错误：{}",
+                config.syslog.target,
+                config.syslog.port,
+                syslog.consecutive_failures,
+                syslog.retried,
+                syslog.last_error.as_deref().unwrap_or("（未记录）")
+            ),
+            dedupe_key: syslog_key.clone(),
+        });
+    } else if syslog.consecutive_failures == 0 {
+        plan.close.push((syslog_key, "远程 syslog 投递已恢复".into()));
+    }
+
+    let flow_key = "observability:flow".to_string();
+    if config.flow.enabled && flow.consecutive_failures >= FLOW_FAILURE_THRESHOLD {
+        plan.open.push(AlertInput {
+            severity: "warning".into(),
+            source: "observability".into(),
+            kind: "flow_export_failed".into(),
+            title: "NetFlow 导出持续失败".into(),
+            detail: format!(
+                "收集器 {}:{} 连续 {} 轮导出失败（每 {} 秒一轮，约 {} 秒无数据发出）；最后错误：{}",
+                config.flow.collector,
+                config.flow.port,
+                flow.consecutive_failures,
+                config.flow.interval_secs,
+                flow.consecutive_failures.saturating_mul(config.flow.interval_secs),
+                flow.last_error.as_deref().unwrap_or("（未记录）")
+            ),
+            dedupe_key: flow_key.clone(),
+        });
+    } else if flow.consecutive_failures == 0 {
+        plan.close.push((flow_key, "NetFlow 导出已恢复".into()));
+    }
+
+    plan
+}
+
+/// 只读导出器的运行计数，连续失败越线就开告警、回到 0 就自动确认。
+/// 这里不碰导出器状态，也不触发一次真实发送——探测是设置页「测试」按钮的事。
+async fn scan_observability(home: &FsPath) {
+    let config = landscape_common::observability::current();
+    let syslog = landscape_common::observability::syslog::status(&config.syslog);
+    let flow = crate::system::observability::flow::status(&config.flow);
+    let plan = observability_plan(&config, &syslog, &flow);
+    for input in plan.open {
+        let _ = ingest(home, input, InsertMode::OnlyWhileUnresolved).await;
+    }
+    for (key, note) in plan.close {
+        close_matched(home, &[key], &note).await;
+    }
+}
+
 async fn scan_once(home: &FsPath, app: &LandscapeApp, tick: u64) {
     let settings = match load_settings(home) {
         Ok(settings) => settings,
@@ -1224,6 +1317,7 @@ async fn scan_once(home: &FsPath, app: &LandscapeApp, tick: u64) {
     }
     scan_failover(home).await;
     scan_power_health(home).await;
+    scan_observability(home).await;
 }
 
 /// 启动 60s 周期扫描。磁盘与 failover 每分钟，证书每 10 分钟。
@@ -1455,6 +1549,77 @@ mod tests {
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].seq, 5);
         assert_eq!(latest, 5);
+    }
+
+    fn export_config() -> landscape_common::observability::ObservabilityConfig {
+        let mut config = landscape_common::observability::ObservabilityConfig::default();
+        config.syslog.enabled = true;
+        config.syslog.target = "127.0.0.1".into();
+        config.syslog.port = 5514;
+        config.flow.enabled = true;
+        config.flow.collector = "127.0.0.1".into();
+        config.flow.port = 9995;
+        config.flow.interval_secs = 30;
+        config
+    }
+
+    fn syslog_status(
+        failures: u64,
+        retried: u64,
+    ) -> landscape_common::observability::syslog::SyslogRuntimeStatus {
+        landscape_common::observability::syslog::SyslogRuntimeStatus {
+            consecutive_failures: failures,
+            retried,
+            last_error: Some("发送到 127.0.0.1:5514 失败：Connection refused".into()),
+            ..landscape_common::observability::syslog::status(
+                &landscape_common::observability::SyslogConfig::default(),
+            )
+        }
+    }
+
+    fn flow_status(failures: u64) -> crate::system::observability::flow::FlowExportStatus {
+        crate::system::observability::flow::FlowExportStatus {
+            consecutive_failures: failures,
+            last_error: Some("发送到 127.0.0.1:9995 失败：Connection refused".into()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn observability_thresholds_hold_until_failures_pile_up() {
+        let config = export_config();
+
+        // 未越线：一次都不报，避免偶发抖动刷告警。
+        let calm = observability_plan(&config, &syslog_status(4, 4), &flow_status(1));
+        assert!(calm.open.is_empty(), "没到门槛就不该开告警");
+
+        // syslog 到 5 条、flow 到 2 轮：各开一条 warning，去重键按协议区分。
+        let hot = observability_plan(&config, &syslog_status(5, 5), &flow_status(2));
+        assert_eq!(hot.open.len(), 2);
+        assert_eq!(hot.open[0].dedupe_key, "observability:syslog");
+        assert_eq!(hot.open[0].severity, "warning");
+        assert!(hot.open[0].detail.contains("127.0.0.1:5514"), "{}", hot.open[0].detail);
+        assert!(hot.open[0].detail.contains("累计重试 5 次"), "{}", hot.open[0].detail);
+        assert_eq!(hot.open[1].dedupe_key, "observability:flow");
+        assert!(hot.open[1].detail.contains("约 60 秒"), "{}", hot.open[1].detail);
+        assert!(hot.close.is_empty());
+    }
+
+    #[test]
+    fn observability_closes_only_after_counters_reset() {
+        let config = export_config();
+        let plan = observability_plan(&config, &syslog_status(0, 0), &flow_status(0));
+        assert!(plan.open.is_empty());
+        let keys: Vec<&str> = plan.close.iter().map(|(key, _)| key.as_str()).collect();
+        assert_eq!(keys, vec!["observability:syslog", "observability:flow"]);
+
+        // 关掉开关后即使残留计数也不该再开告警，计数清零才收尾。
+        let mut off = export_config();
+        off.flow.enabled = false;
+        let plan = observability_plan(&off, &syslog_status(9, 9), &flow_status(0));
+        assert_eq!(plan.open.len(), 1, "只剩 syslog 一条");
+        assert_eq!(plan.close.len(), 1);
+        assert_eq!(plan.close[0].0, "observability:flow");
     }
 
     #[tokio::test]

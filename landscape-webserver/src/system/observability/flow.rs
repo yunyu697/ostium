@@ -27,6 +27,8 @@ const MAX_RECORDS_PER_PACKET: usize = 30;
 const RECORD_LEN: usize = 48;
 const HEADER_LEN: usize = 24;
 const SEND_TIMEOUT: Duration = Duration::from_secs(2);
+/// 目标测试里等 ICMP 端口不可达的时长（UDP 收集器本身不回包）。
+const PROBE_WAIT: Duration = Duration::from_millis(400);
 
 #[derive(Debug, Default, Clone, Serialize, utoipa::ToSchema)]
 pub struct FlowExportStatus {
@@ -39,6 +41,8 @@ pub struct FlowExportStatus {
     pub packets_sent: u64,
     pub skipped_ipv6: u64,
     pub skipped_zero: u64,
+    /// 连续失败的导出轮数；成功一轮即归零。告警判据用它，而不是累计失败。
+    pub consecutive_failures: u64,
     pub last_error: Option<String>,
     pub last_export_at: Option<u64>,
 }
@@ -51,6 +55,7 @@ struct Counters {
     skipped_zero: AtomicU64,
     tracked_flows: AtomicU64,
     last_export_at: AtomicU64,
+    consecutive_failures: AtomicU64,
 }
 
 static COUNTERS: Lazy<Counters> = Lazy::new(Counters::default);
@@ -71,6 +76,7 @@ pub fn status(config: &FlowExportConfig) -> FlowExportStatus {
         packets_sent: COUNTERS.packets_sent.load(Ordering::Relaxed),
         skipped_ipv6: COUNTERS.skipped_ipv6.load(Ordering::Relaxed),
         skipped_zero: COUNTERS.skipped_zero.load(Ordering::Relaxed),
+        consecutive_failures: COUNTERS.consecutive_failures.load(Ordering::Relaxed),
         last_error: LAST_ERROR.lock().ok().and_then(|guard| guard.clone()),
         last_export_at: if last == 0 { None } else { Some(last) },
     }
@@ -154,11 +160,13 @@ pub async fn run_exporter(metric: MetricService) {
                 COUNTERS.packets_sent.fetch_add(packets as u64, Ordering::Relaxed);
                 COUNTERS.records_sent.fetch_add(records.len() as u64, Ordering::Relaxed);
                 COUNTERS.last_export_at.store(now_secs(), Ordering::Relaxed);
+                COUNTERS.consecutive_failures.store(0, Ordering::Relaxed);
                 if let Ok(mut guard) = LAST_ERROR.lock() {
                     *guard = None;
                 }
             }
             Err(error) => {
+                COUNTERS.consecutive_failures.fetch_add(1, Ordering::Relaxed);
                 if let Ok(mut guard) = LAST_ERROR.lock() {
                     *guard = Some(error);
                 }
@@ -339,10 +347,52 @@ async fn send_records(config: &FlowExportConfig, records: &[Record]) -> Result<u
     Ok(sent)
 }
 
+/// 目标测试：发一个 `count = 0` 的 v5 报文头到收集器。
+///
+/// 收集端收到只有一个头的报文是正常行为（等于「本轮没有流量」），因此这条探测
+/// 不会污染它的统计；而本端能借 ICMP 端口不可达判断「收集器根本没在听」。
+pub async fn probe(config: &FlowExportConfig) -> landscape_common::observability::ProbeOutcome {
+    use landscape_common::observability::{ProbeOutcome, UdpProbe, udp_probe};
+
+    let started = std::time::Instant::now();
+    let collector = config.collector.trim().trim_matches(['[', ']']).to_string();
+    if collector.is_empty() {
+        return ProbeOutcome::failed("flow", "收集器地址为空，先填地址再测试", started);
+    }
+    let target = format!("{collector}:{}", config.port);
+    // 空记录集的报文：header 里 count = 0、采样字段照常填。
+    let packet =
+        encode_packet(&[], SEQUENCE.load(Ordering::Relaxed) as u32, config.engine_id, uptime_ms());
+    match udp_probe(&target, &packet, PROBE_WAIT).await {
+        Ok(UdpProbe::Replied(len)) => {
+            ProbeOutcome::ok("flow", format!("空报文已发往 {target}，对方回了 {len} 字节"), started)
+        }
+        Ok(UdpProbe::NoReply) => ProbeOutcome::unconfirmed(
+            "flow",
+            format!("空 NetFlow 报文已发往 {target}；UDP 无回执，收集器未列出模板时也算正常"),
+            started,
+        ),
+        Err(error) => ProbeOutcome::failed("flow", error, started),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::net::Ipv4Addr;
+
+    /// 目标测试发的报文必须等于「本轮没有流量」：只有 24 字节头、count = 0，
+    /// 这样收集器不会把它记成假流量。
+    #[test]
+    fn probe_packet_is_header_only() {
+        let packet = encode_packet(&[], 0, 7, 1_234);
+        assert_eq!(packet.len(), HEADER_LEN);
+        assert_eq!(&packet[0..2], &5u16.to_be_bytes(), "version = 5");
+        assert_eq!(&packet[2..4], &0u16.to_be_bytes(), "count = 0");
+        assert_eq!(packet[20], 0, "engine_type");
+        assert_eq!(packet[21], 7, "engine_id 从配置透传");
+        assert_eq!(&packet[22..24], &0u16.to_be_bytes(), "sampling_interval");
+    }
 
     fn total(
         src: Ipv4Addr,

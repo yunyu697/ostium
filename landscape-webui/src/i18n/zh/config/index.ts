@@ -3,6 +3,7 @@ import dns from "./dns";
 import history from "./history";
 import lanHostname from "./lan_hostname";
 import metric from "./metric/index";
+import observability from "./observability";
 import password from "./password";
 import selfMonitor from "./self_monitor";
 import time from "./time";
@@ -90,6 +91,7 @@ export default {
   ...history,
   ...lanHostname,
   ...metric,
+  ...observability,
   ...password,
   ...selfMonitor,
   ...time,

@@ -341,6 +341,100 @@ pub fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+// ---------------------------------------------------------------- 目标测试
+
+/// 目标测试的结论。刻意分三档而不是布尔：
+/// - `ok`：拿到了对端的确定性证据（TCP 建连成功、SNMP 有回包）；
+/// - `unconfirmed`：本端确实把报文发出去了，但这条协议本身没有回执
+///   （UDP syslog / NetFlow），既不能证明送达，也不能判定不可达；
+/// - `failed`：有失败证据（连接被拒、超时、ICMP 端口不可达）。
+///
+/// 只有 `failed` 才允许说「不可达」——把 `unconfirmed` 当绿会让黑洞目标看起来正常。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub enum ProbeState {
+    Ok,
+    Unconfirmed,
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct ProbeOutcome {
+    /// `snmp` / `syslog` / `flow`
+    pub target: String,
+    pub state: ProbeState,
+    /// 给人看的一句话结论，直接显示在设置页。
+    pub detail: String,
+    pub elapsed_ms: u64,
+}
+
+impl ProbeOutcome {
+    pub fn ok(target: &str, detail: impl Into<String>, started: std::time::Instant) -> Self {
+        Self::new(target, ProbeState::Ok, detail, started)
+    }
+
+    pub fn unconfirmed(
+        target: &str,
+        detail: impl Into<String>,
+        started: std::time::Instant,
+    ) -> Self {
+        Self::new(target, ProbeState::Unconfirmed, detail, started)
+    }
+
+    pub fn failed(target: &str, detail: impl Into<String>, started: std::time::Instant) -> Self {
+        Self::new(target, ProbeState::Failed, detail, started)
+    }
+
+    fn new(
+        target: &str,
+        state: ProbeState,
+        detail: impl Into<String>,
+        started: std::time::Instant,
+    ) -> Self {
+        Self {
+            target: target.to_string(),
+            state,
+            detail: detail.into(),
+            elapsed_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
+        }
+    }
+}
+
+/// 一次 UDP 探测的结果：`None` 表示「已发出但没有回执」。
+pub enum UdpProbe {
+    Replied(usize),
+    NoReply,
+}
+
+/// 把「UDP 发出去了但没回执」与「ICMP 端口不可达」分开。
+///
+/// 关键在于先用 `connect` 绑定对端再收：Linux 会把 ICMP port unreachable
+/// 以 `ECONNREFUSED` 抛给下一条读取，这样本机 / 同网段的目标不可达是可判的，
+/// 跨网段被防火墙黑洞时则只能落到 `NoReply`。
+pub async fn udp_probe(
+    target: &str,
+    payload: &[u8],
+    wait: std::time::Duration,
+) -> Result<UdpProbe, String> {
+    use tokio::net::UdpSocket;
+    let socket = UdpSocket::bind("0.0.0.0:0")
+        .await
+        .map_err(|error| format!("创建 UDP socket 失败：{error}"))?;
+    socket.connect(target).await.map_err(|error| format!("连接 {target} 失败：{error}"))?;
+    socket.send(payload).await.map_err(|error| format!("发送到 {target} 失败：{error}"))?;
+    let mut buffer = [0u8; 1024];
+    match tokio::time::timeout(wait, socket.recv(&mut buffer)).await {
+        Ok(Ok(len)) => Ok(UdpProbe::Replied(len)),
+        Ok(Err(error)) if error.kind() == std::io::ErrorKind::ConnectionRefused => {
+            Err(format!("{target} 端口没有监听（收到 ICMP 端口不可达）"))
+        }
+        Ok(Err(error)) => Err(format!("等待 {target} 回执出错：{error}")),
+        Err(_) => Ok(UdpProbe::NoReply),
+    }
+}
+
 // ---------------------------------------------------------------- 校验
 
 fn is_hex(s: &str) -> bool {

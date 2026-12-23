@@ -29,6 +29,13 @@ const QUEUE_CAPACITY: usize = 1024;
 const APP_NAME: &str = "ostium";
 /// 每条消息的发送超时；远端黑洞时不能让转发器卡住。
 const SEND_TIMEOUT: Duration = Duration::from_secs(3);
+/// 单条记录的退避重试间隔：首次失败后再试两次（200ms、1s）。
+/// 重试发生在转发任务里，业务线程只做 `try_send`，所以等待不会波及调用方；
+/// 最坏情况是三次发送都撞满 3 秒超时再加 1.2 秒退避（约 10 秒），队列满时
+/// 仍按「丢最旧」处理，不会无限堆积。
+const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(200), Duration::from_secs(1)];
+/// 目标测试里等 UDP 回执的时长：只等 ICMP 端口不可达，不等业务回包。
+const PROBE_WAIT: Duration = Duration::from_millis(400);
 const SELF_TARGET_PREFIX: &str = "landscape_common::observability";
 
 #[derive(Clone, Debug)]
@@ -56,6 +63,10 @@ struct SyslogStats {
     failed: AtomicU64,
     dropped: AtomicU64,
     dropped_disabled: AtomicU64,
+    /// 发生过的重试次数（一条记录最多 2 次），用于区分「偶发抖动」与「一直不通」。
+    retried: AtomicU64,
+    /// 当前连续失败条数；成功一条即归零。告警熔断判据用它，而不是累计 failed。
+    consecutive_failures: AtomicU64,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -67,6 +78,8 @@ pub struct SyslogRuntimeStatus {
     pub failed: u64,
     pub dropped: u64,
     pub dropped_disabled: u64,
+    pub retried: u64,
+    pub consecutive_failures: u64,
     pub last_error: Option<String>,
     pub last_error_at: Option<u64>,
     pub last_sent_at: Option<u64>,
@@ -87,6 +100,8 @@ pub fn status(config: &SyslogConfig) -> SyslogRuntimeStatus {
         failed: STATS.failed.load(Ordering::Relaxed),
         dropped: STATS.dropped.load(Ordering::Relaxed),
         dropped_disabled: STATS.dropped_disabled.load(Ordering::Relaxed),
+        retried: STATS.retried.load(Ordering::Relaxed),
+        consecutive_failures: STATS.consecutive_failures.load(Ordering::Relaxed),
         last_error,
         last_error_at,
         last_sent_at: if sent_at == 0 { None } else { Some(sent_at) },
@@ -129,18 +144,122 @@ pub fn spawn_forwarder() -> bool {
             if record.text.is_empty() {
                 continue;
             }
-            if let Err(error) = deliver(&record).await {
-                STATS.failed.fetch_add(1, Ordering::Relaxed);
-                if let Ok(mut guard) = LAST_ERROR.lock() {
-                    *guard = (Some(error), Some(super::now_secs()));
+            match deliver_with_retry(&record).await {
+                Ok(()) => {
+                    STATS.sent.fetch_add(1, Ordering::Relaxed);
+                    STATS.consecutive_failures.store(0, Ordering::Relaxed);
+                    LAST_SENT_AT.store(super::now_secs(), Ordering::Relaxed);
                 }
-                continue;
+                Err(error) => {
+                    STATS.failed.fetch_add(1, Ordering::Relaxed);
+                    STATS.consecutive_failures.fetch_add(1, Ordering::Relaxed);
+                    if let Ok(mut guard) = LAST_ERROR.lock() {
+                        *guard = (Some(error), Some(super::now_secs()));
+                    }
+                }
             }
-            STATS.sent.fetch_add(1, Ordering::Relaxed);
-            LAST_SENT_AT.store(super::now_secs(), Ordering::Relaxed);
         }
     });
     true
+}
+
+/// 带退避重试的投递：首次即失败时按 `RETRY_DELAYS` 再试两次，仍失败才计入
+/// `failed`。重试次数单独计数，用来区分「偶发抖动」和「接收端一直不通」。
+async fn deliver_with_retry(record: &Record) -> Result<(), String> {
+    let mut last_error = String::new();
+    for delay in std::iter::once(Duration::ZERO).chain(RETRY_DELAYS) {
+        if !delay.is_zero() {
+            STATS.retried.fetch_add(1, Ordering::Relaxed);
+            tokio::time::sleep(delay).await;
+        }
+        match deliver(record).await {
+            Ok(()) => return Ok(()),
+            Err(error) => last_error = error,
+        }
+    }
+    Err(last_error)
+}
+
+/// 目标测试：用给定配置发一条探针日志，并尽量给出确定性结论。
+///
+/// TCP 会真建连并写入，连不上就是 `failed`；UDP 没有回执，能确认的只有
+/// 「ICMP 说端口没人听」这一种失败，其余只能算 `unconfirmed`。
+pub async fn probe(config: &SyslogConfig) -> super::ProbeOutcome {
+    use super::{ProbeOutcome, UdpProbe, udp_probe};
+
+    let started = std::time::Instant::now();
+    let target = config.target.trim().to_string();
+    if target.is_empty() {
+        return ProbeOutcome::failed("syslog", "接收端地址为空，先填地址再测试", started);
+    }
+    let endpoint = format!("{target}:{}", config.port);
+    let line = format_message(
+        config.facility,
+        6,
+        "ostium::observability-probe",
+        "observability target probe",
+        SystemTime::now(),
+    );
+    let payload = line.into_bytes();
+    match config.transport {
+        SyslogTransport::Tcp => {
+            let connect = tokio::net::TcpStream::connect(&endpoint);
+            let mut stream = match tokio::time::timeout(SEND_TIMEOUT, connect).await {
+                Ok(Ok(stream)) => stream,
+                Ok(Err(error)) => {
+                    return ProbeOutcome::failed(
+                        "syslog",
+                        format!("TCP 连接 {endpoint} 失败：{error}"),
+                        started,
+                    );
+                }
+                Err(_) => {
+                    return ProbeOutcome::failed(
+                        "syslog",
+                        format!("TCP 连接 {endpoint} 超时（{} 秒）", SEND_TIMEOUT.as_secs()),
+                        started,
+                    );
+                }
+            };
+            let write = async {
+                stream.write_all(&payload).await?;
+                stream.write_all(b"\n").await?;
+                stream.flush().await
+            };
+            match tokio::time::timeout(SEND_TIMEOUT, write).await {
+                Ok(Ok(())) => ProbeOutcome::ok(
+                    "syslog",
+                    format!("已与 {endpoint} 建立 TCP 连接并写入 1 条测试日志"),
+                    started,
+                ),
+                Ok(Err(error)) => ProbeOutcome::failed(
+                    "syslog",
+                    format!("TCP 已连上 {endpoint} 但写入失败：{error}"),
+                    started,
+                ),
+                Err(_) => ProbeOutcome::failed(
+                    "syslog",
+                    format!("写入 {endpoint} 超时（{} 秒）", SEND_TIMEOUT.as_secs()),
+                    started,
+                ),
+            }
+        }
+        SyslogTransport::Udp => match udp_probe(&endpoint, &payload, PROBE_WAIT).await {
+            Ok(UdpProbe::Replied(len)) => ProbeOutcome::ok(
+                "syslog",
+                format!("已发出测试日志并从 {endpoint} 收到 {len} 字节回包"),
+                started,
+            ),
+            Ok(UdpProbe::NoReply) => ProbeOutcome::unconfirmed(
+                "syslog",
+                format!(
+                    "测试日志已发往 {endpoint}；UDP 没有回执，无法确认对端是否收到（换 TCP 可得到确定性结论）"
+                ),
+                started,
+            ),
+            Err(error) => ProbeOutcome::failed("syslog", error, started),
+        },
+    }
 }
 
 async fn deliver(record: &Record) -> Result<(), String> {
@@ -375,5 +494,35 @@ mod tests {
         assert_eq!(severity_of("WARN"), 4);
         assert_eq!(severity_of("INFO"), 6);
         assert_eq!(severity_of("TRACE"), 7);
+    }
+
+    #[test]
+    fn retry_budget_is_bounded() {
+        // 每条最多投递 1 + RETRY_DELAYS 次：偶发抖动吃掉重试，真不通就快速失败，
+        // 不能让一条坏目标把队列堵死。
+        assert_eq!(RETRY_DELAYS.len(), 2);
+        assert!(RETRY_DELAYS[0] < RETRY_DELAYS[1], "退避必须递增");
+    }
+
+    /// 本机 UDP 打一个确定没监听的端口：Linux 会把 ICMP 端口不可达以
+    /// `ConnectionRefused` 抛回来，探测必须据此判「不可达」而不是「已发出」。
+    #[tokio::test]
+    async fn udp_probe_reports_connection_refused() {
+        let listener = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        drop(listener); // 立刻释放，端口回到无人监听状态
+        let result = super::super::udp_probe(
+            &format!("127.0.0.1:{port}"),
+            b"probe",
+            std::time::Duration::from_millis(300),
+        )
+        .await;
+        match result {
+            Err(message) => assert!(message.contains("没有监听"), "{message}"),
+            Ok(super::super::UdpProbe::NoReply) => {
+                panic!("本机端口已关闭却没拿到 ICMP 端口不可达，探测会把不可达误判成已发出")
+            }
+            Ok(super::super::UdpProbe::Replied(_)) => panic!("没人监听的端口不应有回包"),
+        }
     }
 }

@@ -45,6 +45,10 @@ const SNAPSHOT_TTL: Duration = Duration::from_secs(5);
 const OID_USM_UNKNOWN_ENGINE_IDS: [u32; 11] = [1, 3, 6, 1, 6, 3, 15, 1, 1, 4, 0];
 const OID_USM_NOT_IN_TIME_WINDOWS: [u32; 11] = [1, 3, 6, 1, 6, 3, 15, 1, 1, 2, 0];
 const OID_USM_UNSUPPORTED_SEC_LEVELS: [u32; 11] = [1, 3, 6, 1, 6, 3, 15, 1, 1, 1, 0];
+/// 目标测试取的标量：`sysDescr.0`，只要 agent 活着就一定有值。
+const SYS_DESCR_OID: [u32; 9] = [1, 3, 6, 1, 2, 1, 1, 1, 0];
+/// 目标测试等回包的上限。
+const PROBE_WAIT: Duration = Duration::from_secs(1);
 
 // ---------------------------------------------------------------- 运行状态
 
@@ -1073,6 +1077,172 @@ pub async fn run_agent() {
     }
 }
 
+/// 本机自测：向 `127.0.0.1:<port>` 发一次请求，用回包证明 agent 真的在应答。
+///
+/// 走本机回环有两个好处：不依赖 `allowed_sources` 里是否有外部网段，也不给
+/// 外部留任何口子。v2c 可用时取 `sysDescr.0` 的真实值；只有 v3 时做一次
+/// 无认证的引擎发现，收到 `REPORT` 即证明 agent 在监听——但**不能**证明口令正确，
+/// 这一点会在结论里写明，避免把「服务活着」冒充「凭据可用」。
+pub async fn probe(config: &SnmpConfig) -> landscape_common::observability::ProbeOutcome {
+    use landscape_common::observability::ProbeOutcome;
+
+    let started = std::time::Instant::now();
+    if !config.enabled {
+        return ProbeOutcome::failed("snmp", "SNMP 服务当前未启用", started);
+    }
+    let endpoint = format!("127.0.0.1:{}", config.port);
+    let socket = match tokio::net::UdpSocket::bind("127.0.0.1:0").await {
+        Ok(socket) => socket,
+        Err(error) => {
+            return ProbeOutcome::failed("snmp", format!("创建探测 socket 失败：{error}"), started);
+        }
+    };
+    if let Err(error) = socket.connect(&endpoint).await {
+        return ProbeOutcome::failed("snmp", format!("连接 {endpoint} 失败：{error}"), started);
+    }
+
+    let v2c_usable = config.v2c_enabled && !config.community.is_empty();
+    let (request, expect) = if v2c_usable {
+        let pdu = Pdu {
+            tag: ber::tag::GET_REQUEST,
+            request_id: 0x4f53_5449,
+            error_status: 0,
+            error_index: 0,
+            varbinds: vec![VarBind { oid: SYS_DESCR_OID.to_vec(), value: None }],
+        };
+        let bind = encode_varbind(&SYS_DESCR_OID, &None);
+        let message =
+            encode_community_message(1, config.community.as_bytes(), &encode_pdu(&pdu, &[bind]));
+        (message, "v2c")
+    } else {
+        (encode_v3_discovery(0x4f53_5449), "v3")
+    };
+
+    if let Err(error) = socket.send(&request).await {
+        return ProbeOutcome::failed(
+            "snmp",
+            format!("发送探测报文到 {endpoint} 失败：{error}"),
+            started,
+        );
+    }
+    let mut buffer = [0u8; MAX_RESPONSE_BYTES];
+    let received = match tokio::time::timeout(PROBE_WAIT, socket.recv(&mut buffer)).await {
+        Ok(Ok(size)) => size,
+        Ok(Err(error)) => {
+            // 回环上收到 ICMP 端口不可达会以 ConnectionRefused 冒出来。
+            return ProbeOutcome::failed(
+                "snmp",
+                format!("{endpoint} 无应答：{error}（服务未监听该端口）"),
+                started,
+            );
+        }
+        Err(_) => {
+            return ProbeOutcome::failed(
+                "snmp",
+                format!(
+                    "{endpoint} 在 {} 毫秒内无应答：端口未监听、来源不在白名单，或 community 不匹配",
+                    PROBE_WAIT.as_millis()
+                ),
+                started,
+            );
+        }
+    };
+
+    let Some(message) = parse_message(&buffer[..received]) else {
+        return ProbeOutcome::failed(
+            "snmp",
+            format!("{endpoint} 回了 {received} 字节，但不是可解析的 SNMP 报文"),
+            started,
+        );
+    };
+    let Some(pdu) = message.pdu else {
+        return ProbeOutcome::failed("snmp", format!("{endpoint} 的回包没有 PDU"), started);
+    };
+    if expect == "v2c" {
+        if pdu.tag != ber::tag::GET_RESPONSE {
+            return ProbeOutcome::failed(
+                "snmp",
+                format!("{endpoint} 回的不是 GetResponse（tag 0x{:02x}）", pdu.tag),
+                started,
+            );
+        }
+        if pdu.error_status != 0 {
+            return ProbeOutcome::failed(
+                "snmp",
+                format!(
+                    "{endpoint} 返回错误 status={} index={}",
+                    pdu.error_status, pdu.error_index
+                ),
+                started,
+            );
+        }
+        let sys_descr = pdu
+            .varbinds
+            .first()
+            .and_then(|bind| match &bind.value {
+                Some(Value::OctetString(bytes)) => Some(String::from_utf8_lossy(bytes).to_string()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        return ProbeOutcome::ok(
+            "snmp",
+            format!(
+                "v2c GET sysDescr.0 已回包：{}",
+                if sys_descr.is_empty() { "（空值）".to_string() } else { sys_descr }
+            ),
+            started,
+        );
+    }
+    if pdu.tag == ber::tag::REPORT {
+        let reason = pdu
+            .varbinds
+            .first()
+            .map(|bind| bind.oid.iter().map(u32::to_string).collect::<Vec<_>>().join("."))
+            .unwrap_or_default();
+        return ProbeOutcome::ok(
+            "snmp",
+            format!(
+                "SNMPv3 引擎在线（引擎发现收到 REPORT {reason}）；这里只证明服务在应答，口令与加密档位请用 snmpget 验证"
+            ),
+            started,
+        );
+    }
+    ProbeOutcome::ok("snmp", format!("{endpoint} 已回包（PDU tag 0x{:02x}）", pdu.tag), started)
+}
+
+/// 不带认证的 v3 引擎发现报文：security 全空、usmStatsUnknownEngineIDs 会让
+/// agent 回一条 `REPORT`，正好用来判断「有没有人在听」。
+fn encode_v3_discovery(request_id: i64) -> Vec<u8> {
+    let header = ber::encode_sequence(&[
+        ber::encode_int(0x5a5a_0001),      // msgID
+        ber::encode_int(65507),            // msgMaxSize
+        ber::encode_octet_string(&[0x04]), // msgFlags：reportable
+        ber::encode_int(3),                // msgSecurityModel：USM
+    ]);
+    let security = ber::encode_octet_string(&ber::encode_sequence(&[
+        ber::encode_octet_string(&[]), // engineID
+        ber::encode_int(0),            // boots
+        ber::encode_int(0),            // time
+        ber::encode_octet_string(&[]), // user
+        ber::encode_octet_string(&[]), // authParams
+        ber::encode_octet_string(&[]), // privParams
+    ]));
+    let pdu = Pdu {
+        tag: ber::tag::GET_REQUEST,
+        request_id,
+        error_status: 0,
+        error_index: 0,
+        varbinds: vec![VarBind { oid: SYS_DESCR_OID.to_vec(), value: None }],
+    };
+    let bind = encode_varbind(&SYS_DESCR_OID, &None);
+    let scoped = ber::encode_sequence(&[
+        ber::encode_octet_string(&[]),
+        ber::encode_octet_string(&[]),
+        encode_pdu(&pdu, &[bind]),
+    ]);
+    ber::encode_sequence(&[ber::encode_int(3), header, security, scoped])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1096,6 +1266,24 @@ mod tests {
             sys_contact: "ops".into(),
             sys_location: "lab".into(),
         }
+    }
+
+    /// 目标测试发出的 v3 发现报文必须能被自家解析器认成 v3：
+    /// 这条测试卡的是「探测报文不是随手拼的字节」。
+    #[test]
+    fn v3_discovery_parses_as_v3_message() {
+        let raw = encode_v3_discovery(7);
+        let message = parse_message(&raw).expect("自家解析器应能吃下发现报文");
+        assert_eq!(message.version, 3);
+        match &message.body {
+            Body::V3 { security, encrypted, .. } => {
+                assert!(security.engine_id.is_empty(), "引擎发现阶段 engineID 必须为空");
+                assert!(security.user.is_empty(), "引擎发现阶段不带用户名");
+                assert!(!encrypted, "发现报文不加密");
+            }
+            Body::Community(_) => panic!("v3 报文被解析成了 community 报文"),
+        }
+        assert_eq!(message.pdu.map(|pdu| pdu.tag), Some(ber::tag::GET_REQUEST));
     }
 
     fn table() -> MibTable {
