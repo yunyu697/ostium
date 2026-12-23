@@ -21,7 +21,8 @@ const ANNOUNCE_INTERVAL: Duration = Duration::from_secs(600);
 
 pub fn spawn(state: LandscapeApp) {
     tokio::spawn(reaper_loop(state.clone()));
-    tokio::spawn(ssdp_loop(state));
+    tokio::spawn(ssdp_loop(state.clone()));
+    tokio::spawn(natpmp_loop(state));
 }
 
 async fn reaper_loop(state: LandscapeApp) {
@@ -59,6 +60,47 @@ async fn ssdp_loop(state: LandscapeApp) {
                 tracing::warn!("SSDP 监听退出：{err}");
                 tokio::time::sleep(Duration::from_secs(10)).await;
             }
+        }
+    }
+}
+
+/// NAT-PMP 与 IGD 共用 `enabled` 总开关，另加 `allow_natpmp`：5351 是明文
+/// 无鉴权协议，允许单独关掉而不影响 IGD。
+async fn natpmp_loop(state: LandscapeApp) {
+    loop {
+        let config = state.upnp.config().await;
+        if !(config.enabled && config.allow_natpmp) {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            continue;
+        }
+        match serve_natpmp(state.clone()).await {
+            Ok(()) => {}
+            Err(err) => {
+                tracing::warn!("NAT-PMP 监听退出：{err}");
+                tokio::time::sleep(Duration::from_secs(10)).await;
+            }
+        }
+    }
+}
+
+async fn serve_natpmp(state: LandscapeApp) -> std::io::Result<()> {
+    let socket =
+        tokio::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, crate::upnp::natpmp::PORT)).await?;
+    let mut buffer = vec![0u8; 1500];
+
+    loop {
+        let config = state.upnp.config().await;
+        if !(config.enabled && config.allow_natpmp) {
+            return Ok(());
+        }
+
+        let received =
+            tokio::time::timeout(Duration::from_secs(30), socket.recv_from(&mut buffer)).await;
+        if let Ok(Ok((len, peer))) = received
+            && let Some(response) =
+                crate::upnp::natpmp::handle_datagram(&state, peer.ip(), &buffer[..len]).await
+        {
+            let _ = socket.send_to(&response, peer).await;
         }
     }
 }

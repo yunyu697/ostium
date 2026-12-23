@@ -129,24 +129,7 @@ async fn list_upnp_mappings(
     State(state): State<LandscapeApp>,
 ) -> LandscapeApiResult<Vec<UpnpMappingView>> {
     let now = now_secs_f64();
-    let mappings = state
-        .upnp
-        .mappings()
-        .await
-        .into_iter()
-        .map(|mapping| UpnpMappingView {
-            rule_id: mapping.rule_id.to_string(),
-            client_ip: mapping.client_ip.to_string(),
-            external_port: mapping.external_port,
-            internal_port: mapping.internal_port,
-            protocol: mapping.protocol.as_str().to_string(),
-            description: mapping.description.clone(),
-            lease_secs: mapping.lease_secs,
-            created_at: mapping.created_at,
-            expires_at: mapping.expires_at,
-            remaining_secs: mapping.remaining_secs(now),
-        })
-        .collect();
+    let mappings = state.upnp.mappings().await.into_iter().map(|m| mapping_view(m, now)).collect();
     LandscapeApiResp::success(mappings)
 }
 
@@ -239,27 +222,26 @@ async fn get_upnp_audit(
     LandscapeApiResp::success(entries)
 }
 
+fn mapping_view(mapping: crate::upnp::UpnpMapping, now: f64) -> UpnpMappingView {
+    UpnpMappingView {
+        rule_id: mapping.rule_id.to_string(),
+        client_ip: mapping.client_ip.to_string(),
+        external_port: mapping.external_port,
+        internal_port: mapping.internal_port,
+        protocol: mapping.protocol.as_str().to_string(),
+        description: mapping.description.clone(),
+        lease_secs: mapping.lease_secs,
+        created_at: mapping.created_at,
+        expires_at: mapping.expires_at,
+        remaining_secs: mapping.remaining_secs(now),
+    }
+}
+
 async fn upnp_status(state: &LandscapeApp) -> UpnpStatusView {
     let service: &UpnpService = &state.upnp;
     let config = service.config().await;
     let now = now_secs_f64();
-    let mappings = service
-        .mappings()
-        .await
-        .into_iter()
-        .map(|mapping| UpnpMappingView {
-            rule_id: mapping.rule_id.to_string(),
-            client_ip: mapping.client_ip.to_string(),
-            external_port: mapping.external_port,
-            internal_port: mapping.internal_port,
-            protocol: mapping.protocol.as_str().to_string(),
-            description: mapping.description.clone(),
-            lease_secs: mapping.lease_secs,
-            created_at: mapping.created_at,
-            expires_at: mapping.expires_at,
-            remaining_secs: mapping.remaining_secs(now),
-        })
-        .collect();
+    let mappings = service.mappings().await.into_iter().map(|m| mapping_view(m, now)).collect();
 
     let lan_cidrs = state
         .route_service

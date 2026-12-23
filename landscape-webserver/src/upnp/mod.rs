@@ -26,6 +26,7 @@ pub mod audit;
 pub mod desc;
 pub mod igd;
 pub mod listener;
+pub mod natpmp;
 pub mod service;
 pub mod soap;
 pub mod ssdp;

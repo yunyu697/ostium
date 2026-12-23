@@ -268,7 +268,7 @@ async fn add_mapping(
     }
 }
 
-async fn try_add(
+pub(super) async fn try_add(
     state: &LandscapeApp,
     request: &MappingRequest,
     lan_cidrs: &[(std::net::Ipv4Addr, u8)],
@@ -376,7 +376,7 @@ async fn specific_entry(
 }
 
 /// 外网地址只在绑定上行后回答；没绑定就回空串，不猜。
-async fn external_ipv4(state: &LandscapeApp) -> Option<String> {
+pub(super) async fn external_ipv4(state: &LandscapeApp) -> Option<String> {
     let config = state.upnp.config().await;
     let link_id = config.wan_link_id?;
     let route = state.route_service.get_ipv4_wan_route(&RouteOwner::Link(link_id)).await?;
