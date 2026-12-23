@@ -122,7 +122,9 @@ async fn put_dmz(
     };
     config.lan_target = Some(StaticNatV4Target::address(target));
     config.enable = true;
-    config.update_at = get_f64_timestamp();
+    // 刻意不动 `update_at`：`checked_set` 是乐观锁，要拿库里那一版的版本号回写。
+    // 这里如果自己盖一个新时间戳，第二次「改目标」必然被判 `config.conflict`，
+    // 表现为 DMZ 只能开第一次、之后怎么点都 409。
 
     service.checked_set(config).await?;
     LandscapeApiResp::success(dmz_view(&state).await?)
