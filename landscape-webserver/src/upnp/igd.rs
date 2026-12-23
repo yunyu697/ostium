@@ -108,7 +108,11 @@ async fn control(
     headers: HeaderMap,
     body: String,
 ) -> Response {
-    if !from_lan(&state, peer.ip()).await {
+    // 入口就归一化一次：`from_lan` 放行之后再交给 `dispatch` 的必须已经是
+    // IPv4，否则 `client_ip_of` 里的 `let IpAddr::V4(..)` 会把 LAN 客户端
+    // 判成「不在 LAN」（220 实测：双栈监听下 SOAP 一律 606）。
+    let peer = normalize_peer(peer.ip());
+    if !from_lan(&state, peer).await {
         return StatusCode::FORBIDDEN.into_response();
     }
 
@@ -118,7 +122,7 @@ async fn control(
         Err(err) => return soap_fault(err.igd_code(), &err.message()),
     };
 
-    match dispatch(&state, peer.ip(), &call).await {
+    match dispatch(&state, peer, &call).await {
         Ok(args) => soap_ok(&call.action, args),
         Err(fault) => soap_fault(fault.0, &fault.1),
     }

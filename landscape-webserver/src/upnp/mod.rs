@@ -203,7 +203,7 @@ impl UpnpReject {
     pub fn message(self) -> &'static str {
         match self {
             Self::Disabled => "UPnP is disabled",
-            Self::ReservedPort => "External port is reserved",
+            Self::ReservedPort => "Port below 1024 or reserved by the router",
             Self::NotLanClient => "Client is not on the LAN",
             Self::InvalidArgs => "Invalid arguments",
             Self::LeaseTooLong => "Requested lease is too long",
@@ -259,6 +259,12 @@ pub fn validate_mapping(
     }
     if request.internal_port == 0 {
         return Err(UpnpReject::InvalidArgs);
+    }
+    // 内部端口同样不放 1024 以下：否则客户端可以拿 `WAN 1024 → LAN 22` 这种
+    // 请求把内网主机的系统服务递到公网（220 实测 NAT-PMP 建议 22 时网关会改派
+    // 1024，等于替它开了内网 SSH）。这是硬口径：两侧都不得低于 1024。
+    if request.internal_port < MIN_EXTERNAL_PORT {
+        return Err(UpnpReject::ReservedPort);
     }
     let (network, prefix) = ctx.lan_cidr.ok_or(UpnpReject::NotLanClient)?;
     if !ipv4_in_cidr(request.client_ip, network, prefix) {
@@ -443,6 +449,27 @@ mod tests {
         assert_eq!(validate_mapping(&mapping_request(80), &ctx), Err(UpnpReject::ReservedPort));
         assert_eq!(validate_mapping(&mapping_request(1023), &ctx), Err(UpnpReject::ReservedPort));
         assert!(validate_mapping(&mapping_request(1024), &ctx).is_ok());
+    }
+
+    /// 内部端口同样是白名单的一部分：`WAN 1024 → LAN 22` 这种请求会把内网主机的
+    /// 系统服务递到公网，220 上 NAT-PMP 就真放行过（建议 22 → 改派 1024）。
+    #[test]
+    fn internal_port_below_1024_is_rejected() {
+        let config = enabled_config();
+        let store = UpnpStore::default();
+        let ctx = ValidationContext {
+            config: &config,
+            lan_cidr: lan(),
+            manual_rules: &[],
+            store: &store,
+        };
+
+        let mut request = mapping_request(50000);
+        request.internal_port = 22;
+        assert_eq!(validate_mapping(&request, &ctx), Err(UpnpReject::ReservedPort));
+
+        request.internal_port = 1024;
+        assert!(validate_mapping(&request, &ctx).is_ok());
     }
 
     #[test]
