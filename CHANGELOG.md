@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.11.0 — 2026-12-23
+
+### I 轮：UPnP IGD / NAT-PMP / 一键 DMZ（服务端默认关闭，DMZ 与端口转发分离）
+
+- 缺口：NAT4 端口转发只能手工建，游戏机 / BT / 远程桌面这类自建映射的客户端一个都进不来；「一键 DMZ」也没有，需要逐个端口开。本轮的判据是「服务默认全关、开了才动」，不做「装完就暴露」。
+- 落库通道（I1）：NAT4 静态规则加 `owner`（`manual` / `upnp` / `dmz`）与 `full_port`，UPnP 与 DMZ 建的规则和手工规则同表同视图、按 owner 区分来源，`full_port` 表示整段端口（DMZ 用）。删除按 owner 隔离，`/upnp` 关掉时只清自己那两个 owner，手写规则不动。
+- UPnP IGD（I2）：SSDP 发现 + 九动作 SOAP，映射进 NAT4 静态表并带租约；租约到期由 reaper 回收（`default_lease_secs=3600`、`max_lease_secs=604800`，超上限按上限截）；保留端口 `[22,80,443]` 与 LAN 白名单 `lan_cidrs` 双闸，被拒的请求一样进审计（`outcome=rejected` + 原因）。`GET /api/v1/upnp/{config,status,mappings,audit,dmz}`。
+- NAT-PMP（I3）：v0 UDP 5351 映射与租约，与 IGD 共用同一张映射表、同一套白名单与审计，只走 `allow_natpmp` 开关。
+- DMZ（I4）：与端口转发分开的独立开关，落一条 `owner=dmz` 的 STATIC 兜底 DNAT；`excluded_below=1024` 与「已被显式规则占用的端口」不进 DMZ（当前 220 上 `excluded_by_rules=3`）。`PUT /api/v1/upnp/dmz`。
+- 前端（I5）：`/firewall-nat/upnp` 页，1440 双列 / 760 / 390 单列三档。
+- 默认值：`enabled=false`、`allow_natpmp=false`、`reserved_ports=[22,80,443]`、`lan_cidrs=[172.17.0.0/16,172.19.0.0/16,192.168.5.0/24]`（docker 网段加 LAN 桥网段）。关着的时候 SOAP `AddPortMapping` 直接回 606，不落库、不写审计——这是设计行为，不是缺陷。
+- I6 实机逼出的八条真缺陷，全部修掉：`300895ec` SSDP 用网段地址当主机地址；`c4c2bf1f` `::ffff:` 来源被判 403；`6b58f9fb` SOAP 入口归一化 + 内部端口白名单；`9a2cd41e` DMZ `PUT` 撞乐观锁把自己锁死；`ed405176` 与 `c0c0eaa0` 两张 ARRAY 表查表指针恒非空（排除表与槽位）导致判断失效；`bb6b4d54` DMZ 回程在 LAN 侧没有解析入口；`e57d1365` 静态映射回程被 LAN 默认出口改写。
+- 最后两条是同一根链，也是本轮真正的坑：`e57d1365` 写的 `if (a && b) ptr = bpf_map_lookup_elem(...)` 被 clang 19 折成 `ptr |= 0`，verifier 报 `pointer arithmetic on map_value_or_null prohibited`，整个 `tc_lan_ingress_route` 装不上 → `br-lan` 的 clsact 空、LAN 主机连外网也不通（症状伪装成「DMZ 不通」）。`df6e6554` 改成显式分支 + `goto`。
+- 装上了还没完：`napt_ct` 没 pin，NAT4 与 LAN 路由各编出一份私有副本，NAT4 建的 ct 在 7287 号 map，LAN 路由读的是 7225 号空表，`napt_static_reply_in_lan()` 恒返 0，回程照旧走 LAN 默认出口（`mihomo-tun`）被代理栈 RST。中间那版（`a63359bd`）给 map 加 `pinning, LIBBPF_PIN_BY_NAME` 并在两个 loader 里无条件 `pin_and_reuse_map`，把 NAT4 服务直接打挂——`reuse_pinned_map` 要求 pin 已存在，而 `napt_ct` 从来没人预创建（value 带 `bpf_timer`，userspace 建的 map 没有对应 BTF，建不出来）。`18094d0f` 改回 libbpf 自己的语义：header 去掉 pinning 标志、只由 Rust 侧 `set_pin_path`，新增 `pin_or_reuse_map()` 走既有的 `reuse_pinned_map_or_recreate()`（没 pin 就建完再 pin、`EEXIST` 自动重试复用、布局漂移删了重建），并在 `maps::init_path()` 启动时先删上一轮的 pin 免得复活旧连接与失效 timer。
+- 验证：17 项门禁全绿（`sha=18094d0f3 gates=17 time=2026-12-23T12:00:39Z`）；二进制 70,671,120 B / `sha256=e89345de625f08c6…`（远端一致）、`web_index_sha256=c176a577…`、`[prune]` 8988K→5056K 引用缺失 0 / 孤儿 0、回滚点 `/root/.ostium/bak-deploy-18094d0f3-20261223-202859`；220 `/api/version` = `26.11.0 / git=18094d0f3`。
+- 220 实机：`napt_ct` 实例数 1、pin 在 `/sys/fs/bpf/landscape/default/napt_ct`；`services/lan/status` = `br-lan: running`、`tc filter br-lan ingress` 有 `tc_lan_ingress_ direct-action`；DMZ（`192.168.5.243:8080`）从 WAN 侧 `10.0.0.50` 连测 5 次全 `200`、响应体 `dmz-target-ok`；LAN 主机（netns `dmzd`）出网 `1.1.1.1=301`。重启服务后复验：仍是单实例、pin 重建、DMZ 仍 `200`、LAN 出网仍 `301`——跨重启不回归。
+- 接口面：`config/status` 均为 `enabled=false allow_natpmp=false`（默认关闭）、`mappings=[]`；`dmz` = `enabled=true target_ip=192.168.5.243 excluded_below=1024 excluded_by_rules=3`；`audit` 里同时能看到 NAT-PMP 的 `accepted / rejected(1024 以下或保留) / deleted` 三种 outcome。
+- 边界（不冒充已交付）：DMZ 的「公网可达」验不到——220 只有一条 `ens18` 上行、没有公网 IP，能证明的只是「WAN 侧 `10.0.0.50` → `10.0.0.220:<端口>` 的 DNAT 与回程正确」。UPnP IGD / NAT-PMP 的实机证据只在默认关闭态与 NAT-PMP 的一次后端联调（`192.168.5.240` 的 accept/reject/delete 三条审计）上，没在 220 上跑第三方客户端（Xbox / Transmission）真连；`enable=true` 之后的 SSDP 通告与九动作 SOAP 全流程只看过单测与手工 SOAP，属未实机验的部分。DMZ 验证用的 netns `dmzd` 是临时测试床，收口后已拆。
+
 ## 26.10.0 — 2026-12-23
 
 ### H2：电源/磁盘事件接入告警中心 + 概览摘要
