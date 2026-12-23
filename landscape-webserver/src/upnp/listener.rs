@@ -3,7 +3,7 @@
 //! 只在 `UpnpConfig::enabled` 打开时工作，关掉就什么都不做——包括不加入组播组，
 //! 否则局域网里依然会"看见"这台网关。
 
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::time::Duration;
 
 use socket2::{Domain, Protocol, Socket, Type};
@@ -114,16 +114,14 @@ async fn serve_ssdp(state: LandscapeApp) -> std::io::Result<()> {
     let bind: SocketAddr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, 1900));
     socket.bind(&bind.into())?;
 
-    let local_ip = state
-        .route_service
-        .get_ipv4_lan_cidrs()
-        .await
-        .into_iter()
-        .map(|(network, _)| network)
-        .next();
-    if let Some(ip) = local_ip {
-        // 加入组播组：不 join 就收不到 M-SEARCH。
-        let _ = socket.join_multicast_v4(&Ipv4Addr::new(239, 255, 255, 250), &ip);
+    // 加入组播组必须给**本机网卡地址**，不是网段地址：`get_ipv4_lan_cidrs`
+    // 返回的是 192.168.5.0 这种网络号，拿它去做 `IP_ADD_MEMBERSHIP` 会被内核
+    // 以 EADDRNOTAVAIL 拒掉，结果就是「SSDP 绑上了 1900 却永远收不到 M-SEARCH」。
+    let hosts = state.route_service.get_ipv4_lan_hosts().await;
+    for ip in &hosts {
+        if let Err(err) = socket.join_multicast_v4(&Ipv4Addr::new(239, 255, 255, 250), ip) {
+            tracing::warn!("SSDP 加入组播组失败 iface_ip={ip}: {err}");
+        }
     }
 
     let socket = tokio::net::UdpSocket::from_std(socket.into())?;
@@ -161,34 +159,41 @@ async fn serve_ssdp(state: LandscapeApp) -> std::io::Result<()> {
 }
 
 async fn announce(state: &LandscapeApp, socket: &tokio::net::UdpSocket) {
-    let Some(ip) = state
-        .route_service
-        .get_ipv4_lan_cidrs()
-        .await
-        .into_iter()
-        .map(|(network, _)| network)
-        .next()
-    else {
-        return;
-    };
-    let location = format!("https://{ip}/upnp/rootDesc.xml");
-    let notify = ssdp::build_notify(&location, &state.upnp.udn(), &http_date());
+    // 每个 LAN 地址各发一条：LOCATION 必须是客户端能连上的**本机地址**，
+    // 用网段地址会通告 `https://192.168.5.0/upnp/rootDesc.xml` 这种不存在的 URL。
+    let hosts = state.route_service.get_ipv4_lan_hosts().await;
     let target: SocketAddr = MULTICAST_ADDR.parse().unwrap_or_else(|_| {
         SocketAddr::from(SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 1900))
     });
-    let _ = socket.send_to(&notify, target).await;
+    for ip in &hosts {
+        let location = format!("https://{ip}/upnp/rootDesc.xml");
+        let notify = ssdp::build_notify(&location, &state.upnp.udn(), &http_date());
+        let _ = socket.send_to(&notify, target).await;
+    }
 }
 
-/// 设备描述里的地址用本机 LAN 地址，而不是对端地址：客户端可能从别的网段来。
+/// 设备描述里的地址用本机 LAN 侧**接口地址**，而不是对端地址：客户端可能从别的
+/// 网段来。优先给与对端同网段的那个地址，找不到就用第一个 LAN 地址。
+fn pick_location_host(
+    hosts: &[Ipv4Addr],
+    cidrs: &[(Ipv4Addr, u8)],
+    peer: IpAddr,
+) -> Option<Ipv4Addr> {
+    if let IpAddr::V4(p) = peer
+        && let Some((net, prefix)) =
+            cidrs.iter().copied().find(|(net, prefix)| crate::upnp::ipv4_in_cidr(p, *net, *prefix))
+        && let Some(host) =
+            hosts.iter().copied().find(|host| crate::upnp::ipv4_in_cidr(*host, net, prefix))
+    {
+        return Some(host);
+    }
+    hosts.first().copied()
+}
+
 async fn local_location_host(state: &LandscapeApp, peer: SocketAddr) -> String {
-    let ip = state
-        .route_service
-        .get_ipv4_lan_cidrs()
-        .await
-        .into_iter()
-        .map(|(network, _)| network)
-        .next();
-    match ip {
+    let hosts = state.route_service.get_ipv4_lan_hosts().await;
+    let cidrs = state.route_service.get_ipv4_lan_cidrs().await;
+    match pick_location_host(&hosts, &cidrs, peer.ip()) {
         Some(ip) => ip.to_string(),
         None => peer.ip().to_string(),
     }
@@ -244,5 +249,22 @@ mod tests {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(365), (1971, 1, 1));
         assert_eq!(civil_from_days(20_717), (2026, 9, 21));
+    }
+
+    #[test]
+    fn location_prefers_the_host_in_the_peer_subnet() {
+        let hosts = [Ipv4Addr::new(192, 168, 5, 1), Ipv4Addr::new(10, 0, 0, 220)];
+        let cidrs = [(Ipv4Addr::new(192, 168, 5, 0), 24), (Ipv4Addr::new(10, 0, 0, 0), 24)];
+        let picked = pick_location_host(&hosts, &cidrs, IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7)));
+        assert_eq!(picked, Some(Ipv4Addr::new(10, 0, 0, 220)));
+    }
+
+    #[test]
+    fn location_never_falls_back_to_the_network_address() {
+        let hosts = [Ipv4Addr::new(192, 168, 5, 1)];
+        let cidrs = [(Ipv4Addr::new(192, 168, 5, 0), 24)];
+        // 对端从 WAN 侧来、不在任何 LAN 网段里：仍给 LAN 侧接口地址，不给网段地址。
+        let picked = pick_location_host(&hosts, &cidrs, IpAddr::V4(Ipv4Addr::new(203, 0, 113, 9)));
+        assert_eq!(picked, Some(Ipv4Addr::new(192, 168, 5, 1)));
     }
 }
