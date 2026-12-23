@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path as FsPath, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -222,6 +222,20 @@ pub fn ipv4_in_cidr(ip: Ipv4Addr, network: Ipv4Addr, prefix: u8) -> bool {
     (u32::from(ip) & mask) == (u32::from(network) & mask)
 }
 
+/// 面板监听是双栈的，IPv4 客户端在 `ConnectInfo` / `recv_from` 里会以
+/// `::ffff:a.b.c.d`（IPv4-mapped IPv6）出现。这种地址既不是 `IpAddr::V4`，
+/// `is_loopback()` 也不为真 —— 不归一化就会出现「LAN 客户端访问 IGD 一律 403」
+/// 这种按网段判断全失效的现象（局域网 127.0.0.1 也会被拒）。
+pub fn normalize_peer(peer: IpAddr) -> IpAddr {
+    match peer {
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => IpAddr::V4(v4),
+            None => peer,
+        },
+        IpAddr::V4(_) => peer,
+    }
+}
+
 pub struct ValidationContext<'a> {
     pub config: &'a UpnpConfig,
     /// LAN 网段，`None` 表示还没拿到（此时一律拒绝：宁可不映射，也不猜网段）。
@@ -346,6 +360,23 @@ mod tests {
     use super::*;
     use landscape_common::config_service::static_nat::config::StaticMapPair;
     use landscape_common::config_service::static_nat::config4::{NatRuleOwner, StaticNatV4Target};
+
+    /// 双击式回归：双栈监听下 IPv4 客户端一律以 `::ffff:` 形式出现，
+    /// 归一化不生效就等于「IGD 对所有 LAN 客户端 403」。
+    #[test]
+    fn ipv4_mapped_peer_is_normalized_before_cidr_checks() {
+        let mapped: IpAddr = "::ffff:192.168.5.240".parse().unwrap();
+        assert_eq!(normalize_peer(mapped), "192.168.5.240".parse::<IpAddr>().unwrap());
+
+        let loopback: IpAddr = "::ffff:127.0.0.1".parse().unwrap();
+        assert!(normalize_peer(loopback).is_loopback());
+
+        // 真正的 IPv6 与普通 IPv4 保持原样。
+        let v6: IpAddr = "fd00::1".parse().unwrap();
+        assert_eq!(normalize_peer(v6), v6);
+        let v4: IpAddr = "192.168.5.240".parse().unwrap();
+        assert_eq!(normalize_peer(v4), v4);
+    }
 
     fn enabled_config() -> UpnpConfig {
         UpnpConfig { enabled: true, ..Default::default() }

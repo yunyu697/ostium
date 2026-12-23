@@ -22,7 +22,7 @@ use crate::upnp::api::manual_rules;
 use crate::upnp::desc::{self, root_desc_xml};
 use crate::upnp::service::AddMappingError;
 use crate::upnp::soap::{self, SERVICE_TYPE, SoapCall, SoapError};
-use crate::upnp::{MappingRequest, UpnpMapping, UpnpProtocol, UpnpReject};
+use crate::upnp::{MappingRequest, UpnpMapping, UpnpProtocol, UpnpReject, normalize_peer};
 
 /// SCPD 只列我们真的实现的八个动作；多列一个就是给客户端一个 501。
 const SCPD_XML: &str = r#"<?xml version="1.0"?>
@@ -62,6 +62,9 @@ pub fn get_igd_router() -> Router<LandscapeApp> {
 
 /// 只认 LAN 侧来源。回环放行是为了在机器上直接 curl 验收。
 async fn from_lan(state: &LandscapeApp, peer: IpAddr) -> bool {
+    // 双栈监听下 IPv4 客户端是 `::ffff:` 形式，必须先归一化，
+    // 否则 `is_loopback()` 与 IPv4 网段判断全部失效。
+    let peer = normalize_peer(peer);
     if peer.is_loopback() {
         return true;
     }

@@ -130,6 +130,9 @@ pub fn encode_map(
 
 /// 处理一个报文。返回 `None` 表示**不回应**（非 LAN 来源、功能没开、自己发的应答）。
 pub async fn handle_datagram(state: &LandscapeApp, peer: IpAddr, data: &[u8]) -> Option<Vec<u8>> {
+    // 5351 现在绑 IPv4，但一旦哪天改成双栈，来源就会是 `::ffff:a.b.c.d`；
+    // 先归一化，免得整条 LAN 判定直接返回 None（表现是客户端一直超时）。
+    let peer = crate::upnp::normalize_peer(peer);
     let IpAddr::V4(client) = peer else { return None };
     // 应答包不回：否则两个实现互相对答会无限循环。
     if data.len() >= 2 && data[1] & RESPONSE_FLAG != 0 {
