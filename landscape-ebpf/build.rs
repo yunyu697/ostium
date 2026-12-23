@@ -10,7 +10,7 @@ use std::thread::{available_parallelism, scope};
 use libbpf_cargo::SkeletonBuilder;
 
 /// Bump to invalidate every skeleton cache entry after changing generation logic.
-const SKELETON_GEN_VERSION: u64 = 3;
+const SKELETON_GEN_VERSION: u64 = 4;
 
 /// BPF arena pointer accesses require `addr_space_cast`, which LLVM only
 /// emits correctly starting with Clang 19. Clang 18 and older compile the
@@ -249,14 +249,51 @@ fn environment_key(
     key.finish()
 }
 
-fn job_key(job: &BpfJob, env_key: u64) -> u64 {
+fn job_key(job: &BpfJob, env_key: u64, headers_key: u64) -> u64 {
     let mut key = KeyBuilder::new();
     key.field(&env_key.to_le_bytes());
+    key.field(&headers_key.to_le_bytes());
     match fs::read(&job.source) {
         Ok(bytes) => key.field(&bytes),
         Err(_) => key.field(b"<unreadable>"),
     }
     key.finish()
+}
+
+/// Fingerprint every BPF header under `root`, recursively.
+///
+/// `job_key` used to hash only the `.bpf.c` source, so a header-only change (a
+/// new map, an added struct field) kept the cached skeleton and the edit was
+/// silently dropped until someone deleted the `.skel.hash` by hand — which is
+/// exactly how `nat4_dmz` failed to appear in `TcNat4V4Maps` for a whole build.
+fn headers_fingerprint(root: &Path) -> u64 {
+    let mut files = Vec::new();
+    collect_headers(root, &mut files);
+    files.sort();
+
+    let mut key = KeyBuilder::new();
+    for path in files {
+        key.field(path.to_string_lossy().as_bytes());
+        match fs::read(&path) {
+            Ok(bytes) => key.field(&bytes),
+            Err(_) => key.field(b"<unreadable>"),
+        }
+    }
+    key.finish()
+}
+
+fn collect_headers(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_headers(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "h") {
+            out.push(path);
+        }
+    }
 }
 
 /// Worker pool size: honor `BPF_BUILD_JOBS`, otherwise the CPUs available to
@@ -404,10 +441,11 @@ fn main() {
     jobs.dedup_by(|a, b| a.source == b.source);
 
     let env_key = environment_key(&target_arch, &clang_args, &vmlinux_path, &clang_version);
+    let headers_key = headers_fingerprint(Path::new("src/bpf"));
     let keyed: Vec<(BpfJob, u64)> = jobs
         .into_iter()
         .map(|job| {
-            let key = job_key(&job, env_key);
+            let key = job_key(&job, env_key, headers_key);
             (job, key)
         })
         .collect();

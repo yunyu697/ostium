@@ -30,6 +30,7 @@ pub fn get_upnp_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(list_upnp_mappings))
         .routes(routes!(delete_upnp_mapping))
         .routes(routes!(get_upnp_audit))
+        .merge(crate::upnp::dmz::get_dmz_paths())
 }
 
 #[derive(Debug, Serialize, ToSchema)]

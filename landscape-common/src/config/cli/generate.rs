@@ -181,6 +181,7 @@ impl ConfigCliArgs {
                 l4_protocols: vec![TCP_L4_PROTOCOL],
                 source_cidr: None,
                 owner: NatRuleOwner::Manual,
+                full_port: false,
                 update_at: now,
             };
             mapping

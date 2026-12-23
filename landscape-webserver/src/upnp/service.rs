@@ -316,6 +316,7 @@ pub fn rule_from_mapping(mapping: &UpnpMapping, config: &UpnpConfig) -> StaticNa
         l4_protocols: vec![mapping.protocol.l4_protocol()],
         source_cidr: None,
         owner: NatRuleOwner::Upnp,
+        full_port: false,
         update_at: mapping.created_at,
     }
 }

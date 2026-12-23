@@ -21,11 +21,16 @@ wsl_sync_tree() {
         return 1
     }
     mkdir -p "${tree}"
+    # bpf_rs/*.skel.rs 与 *.skel.hash 是 WSL 侧 clang 现生成的产物（不进 git）。
+    # 若被 Windows 侧的旧副本同步覆盖，边跑边长教训：hash 与 skel 成对过期，
+    # build.rs 判定“已是最新”直接跳过，新加的 map 永远不出现在 skeleton 里。
     rsync -rlpc --no-times --delete \
         --exclude=/target --exclude=/.git \
         --exclude=/node_modules --exclude=/landscape-webui/node_modules \
     --exclude=/landscape-types/node_modules \
         --exclude=/landscape-webui/dist --exclude=/.cache \
+        --exclude='/landscape-ebpf/src/bpf_rs/*.skel.rs' \
+        --exclude='/landscape-ebpf/src/bpf_rs/*.skel.hash' \
         "${root}/" "${tree}/" || {
         echo "[${label}] rsync 同步失败" >&2
         return 1

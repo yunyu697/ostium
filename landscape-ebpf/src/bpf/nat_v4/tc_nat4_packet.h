@@ -11,6 +11,7 @@
 #include "reader/tc_nat_view.h"
 #include "reader/tc_nat_read4.h"
 #include "nat_v4/tc_nat4.h"
+#include "nat_v4/dmz.h"
 #include "nat_v4/tc_nat4_rodata.h"
 
 static __always_inline int napt_is_icmp_error(const struct tc_nat_view *view) {
@@ -139,8 +140,14 @@ static __always_inline int napt_wan_state(struct __sk_buff *skb, const struct tc
     int is_static;
     u32 flow_mark = get_flow_mark(skb_mark(skb));
 
+    struct napt_from_wan_value dmz_mapping = {};
     struct napt_from_wan_value *mapping = napt_wan_lookup(proto, external_port);
-    if (!mapping || (mapping->kind != NAPT_MAPPING_DYNAMIC && mapping->kind != NAPT_MAPPING_STATIC))
+    if (!mapping) {
+        /* 未命中静态/动态映射时才是 DMZ 的地盘；禁用或端口被排除就不转发。 */
+        if (!napt_dmz_resolve(proto, external_port, &dmz_mapping)) return TC_ACT_SHOT;
+        mapping = &dmz_mapping;
+    }
+    if (mapping->kind != NAPT_MAPPING_DYNAMIC && mapping->kind != NAPT_MAPPING_STATIC)
         return TC_ACT_SHOT;
 
     __be32 target_addr;

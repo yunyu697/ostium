@@ -126,6 +126,25 @@ impl StaticNatMappingV4Repository {
             .collect())
     }
 
+    /// DMZ 只能有一个目标：面板上没有「两条兜底规则谁先」这种问题可讲。
+    async fn validate_single_full_port_rule(
+        &self,
+        config: &StaticNatMappingV4Config,
+    ) -> Result<(), ServiceConfigError> {
+        let others = self.list().await.map_err(ServiceConfigError::internal)?;
+        if let Some(other) =
+            others.iter().find(|other| other.enable && other.full_port && other.id != config.id)
+        {
+            return Err(ServiceConfigError::InvalidConfig {
+                reason: format!(
+                    "a full-port (DMZ) rule already exists ({}); disable or delete it first",
+                    other.id
+                ),
+            });
+        }
+        Ok(())
+    }
+
     async fn validate_no_static_port_overlap(
         &self,
         config: &StaticNatMappingV4Config,
@@ -168,6 +187,7 @@ fn resolve_static_nat_mapping_v4_config(
         lan_ipv4,
         l4_protocols: config.l4_protocols,
         source_cidr,
+        full_port: config.full_port,
     })
 }
 
@@ -221,6 +241,9 @@ impl landscape_common::database::validator::StoreValidator<StaticNatMappingV4Con
         })?;
         if !config.enable {
             return Ok(());
+        }
+        if config.full_port {
+            self.validate_single_full_port_rule(config).await?;
         }
         self.validate_no_static_port_overlap(config).await?;
         for (iface_name, nat_config) in
@@ -296,6 +319,7 @@ mod tests {
             l4_protocols: vec![proto],
             source_cidr: None,
             owner: NatRuleOwner::Manual,
+            full_port: false,
             update_at: 0.0,
         }
     }
@@ -505,6 +529,7 @@ mod tests {
             l4_protocols: vec![6],
             source_cidr: None,
             owner: NatRuleOwner::Manual,
+            full_port: false,
             update_at: 0.0,
         }
     }

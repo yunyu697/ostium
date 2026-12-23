@@ -31,6 +31,7 @@ pub struct Model {
     pub l4_protocols: DBJson,
     pub source_cidr: Option<String>,
     pub owner: String,
+    pub full_port: bool,
     pub update_at: DBTimestamp,
 }
 
@@ -58,6 +59,7 @@ impl From<Model> for StaticNatMappingV4Config {
             l4_protocols: serde_json::from_value(model.l4_protocols).unwrap(),
             source_cidr: model.source_cidr,
             owner: NatRuleOwner::from_stored(&model.owner),
+            full_port: model.full_port,
             update_at: model.update_at,
         }
     }
@@ -85,6 +87,7 @@ impl crate::repository::UpdateActiveModel<ActiveModel> for StaticNatMappingV4Con
         active.l4_protocols = Set(serde_json::to_value(&self.l4_protocols).unwrap());
         active.source_cidr = Set(self.source_cidr);
         active.owner = Set(self.owner.as_str().to_string());
+        active.full_port = Set(self.full_port);
         active.update_at = Set(self.update_at);
     }
 }

@@ -121,6 +121,45 @@ fn seed_static_source_acl(skel: &TcNat4V4Skel<'_>, config: &RuntimeStaticNatMapp
     }
 }
 
+/// Seed the one-key DMZ: target address + the ports it must not touch.
+///
+/// Excluded ports are everything below 1024 (panel 80/443, SSH 22, DNS, DHCP…)
+/// plus every port that an explicit rule already claims. Explicit rules would
+/// win the lookup anyway; excluding them keeps the DMZ from shadowing them if
+/// one is ever disabled while the DMZ stays on.
+fn seed_dmz(
+    skel: &TcNat4V4Skel<'_>,
+    configs: &[RuntimeStaticNatMappingV4Config],
+    claimed: &HashSet<(u8, u16)>,
+) {
+    let dmz = configs.iter().find(|config| config.full_port);
+    let value = match dmz {
+        Some(config) => types::nat4_dmz_config {
+            target_addr: u32::from_ne_bytes(config.lan_ipv4.octets()),
+            enabled: 1,
+        },
+        None => types::nat4_dmz_config { target_addr: 0, enabled: 0 },
+    };
+    skel.maps
+        .nat4_dmz
+        .update(&0u32.to_ne_bytes(), as_bytes(&value), libbpf_rs::MapFlags::ANY)
+        .expect("seed nat4_dmz");
+
+    let mut excluded: HashSet<u16> = (0..1024u16).collect();
+    excluded.extend(claimed.iter().map(|(_, port)| *port));
+    if let Some(config) = dmz {
+        // DMZ 自己的规则也可能带端口对（虽然校验不允许），一并排除更安全。
+        excluded.extend(config.mapping_pair_ports.iter().map(|pair| pair.wan_port));
+    }
+    for port in excluded {
+        let value = 1u8;
+        skel.maps
+            .nat4_dmz_exclude
+            .update(&u32::from(port).to_ne_bytes(), as_bytes(&value), libbpf_rs::MapFlags::ANY)
+            .expect("seed nat4_dmz_exclude");
+    }
+}
+
 /// Seed static LAN and WAN entries. Dynamic ports never overlap these; the
 /// reserved set also protects against a malformed runtime configuration.
 fn seed_static_nat4(
@@ -227,6 +266,7 @@ pub fn attach_nat4(
 
     let tc_skel = bpf_ctx!(open.load(), "load tc_nat4_v4 skeleton")?;
     let reserved = seed_static_nat4(&tc_skel, static_configs);
+    seed_dmz(&tc_skel, static_configs, &reserved);
     seed_runtime_queues(&tc_skel, config, &reserved);
 
     // ── XDP nat4: reuse the TC-owned nat_v4 maps ──
@@ -278,6 +318,14 @@ pub fn attach_nat4(
     crate::bpf_ctx!(
         xdp_open.maps.nat4_static_acl.reuse_fd(tc_skel.maps.nat4_static_acl.as_fd()),
         "xdp_nat4_v4 reuse nat4_static_acl"
+    )?;
+    crate::bpf_ctx!(
+        xdp_open.maps.nat4_dmz.reuse_fd(tc_skel.maps.nat4_dmz.as_fd()),
+        "xdp_nat4_v4 reuse nat4_dmz"
+    )?;
+    crate::bpf_ctx!(
+        xdp_open.maps.nat4_dmz_exclude.reuse_fd(tc_skel.maps.nat4_dmz_exclude.as_fd()),
+        "xdp_nat4_v4 reuse nat4_dmz_exclude"
     )?;
     crate::bpf_ctx!(
         xdp_open.maps.napt_ct.reuse_fd(tc_skel.maps.napt_ct.as_fd()),

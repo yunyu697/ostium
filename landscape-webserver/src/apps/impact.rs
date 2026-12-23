@@ -416,6 +416,7 @@ mod tests {
             l4_protocols: vec![6],
             source_cidr: None,
             owner: NatRuleOwner::Manual,
+            full_port: false,
             update_at: 0.0,
         }
     }

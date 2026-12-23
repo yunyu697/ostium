@@ -60,6 +60,8 @@ pub struct RuntimeStaticNatMappingV4Config {
     pub l4_protocols: Vec<u8>,
     /// `(network, prefix_len)`; `None` accepts every WAN source.
     pub source_cidr: Option<(Ipv4Addr, u8)>,
+    /// 全端口（DMZ）规则：不按端口对匹配，数据面用兜底 DNAT 接管未占用端口。
+    pub full_port: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

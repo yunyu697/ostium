@@ -24,6 +24,7 @@ use crate::error::LandscapeApiError;
 pub mod api;
 pub mod audit;
 pub mod desc;
+pub mod dmz;
 pub mod igd;
 pub mod listener;
 pub mod natpmp;
@@ -378,6 +379,7 @@ mod tests {
             l4_protocols: vec![proto],
             source_cidr: None,
             owner: NatRuleOwner::Manual,
+            full_port: false,
             update_at: 0.0,
         }
     }

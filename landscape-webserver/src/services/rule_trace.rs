@@ -1393,6 +1393,7 @@ mod tests {
             l4_protocols: vec![6],
             source_cidr: None,
             owner: NatRuleOwner::Manual,
+            full_port: false,
             update_at: 0.0,
         }];
         let mut req = request(None, None, "10.0.0.220".parse().unwrap());
@@ -1428,6 +1429,7 @@ mod tests {
             l4_protocols: vec![6],
             source_cidr: Some("198.51.100.0/24".to_string()),
             owner: NatRuleOwner::Manual,
+            full_port: false,
             update_at: 0.0,
         }];
         let mut req = request(

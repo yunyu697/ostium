@@ -199,6 +199,33 @@ impl IpRouteService {
         result
     }
 
+    /// Collect the router's own IPv4 LAN addresses.
+    ///
+    /// The DMZ must never point at the router itself: an inbound packet DNAT'd to
+    /// a local address would be delivered to the box and answer from the wrong
+    /// socket, so the operator would see "DMZ on, nothing reachable" with no clue
+    /// why. The same `WanReachable` filter as [`Self::get_ipv4_lan_cidrs`] applies.
+    pub async fn get_ipv4_lan_hosts(&self) -> Vec<Ipv4Addr> {
+        let routes = self.ipv4_lan_ifaces.read().await;
+        let mut hosts = Vec::new();
+
+        for route in routes.values().flatten() {
+            if route.mode == LanRouteMode::WanReachable {
+                continue;
+            }
+            let IpAddr::V4(ip) = route.iface_ip else { continue };
+            if ip.is_unspecified() || ip == Ipv4Addr::BROADCAST {
+                continue;
+            }
+            if !hosts.contains(&ip) {
+                hosts.push(ip);
+            }
+        }
+
+        hosts.sort_unstable_by_key(|ip| u32::from(*ip));
+        hosts
+    }
+
     /// Collect the IPv4 LAN interfaces that own a real LAN prefix.
     ///
     /// This mirrors [`Self::get_ipv4_lan_cidrs`]'s `WanReachable` filter so

@@ -55,6 +55,7 @@ pub enum StaticNatMappingV4Configs {
     L4Protocols,
     SourceCidr,
     Owner,
+    FullPort,
     UpdateAt,
 }
 

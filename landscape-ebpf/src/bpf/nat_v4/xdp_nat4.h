@@ -10,6 +10,7 @@
 #include "nat_v4/nat4_ct_timer.h"
 #include "nat_v4/nat4_metric.h"
 #include "nat_v4/tc_nat4.h"
+#include "nat_v4/dmz.h"
 #include "nat_v4/tc_nat4_map.h"
 #include "nat_v4/tc_nat4_rodata.h"
 #include "reader/xdp_nat_view.h"
@@ -144,8 +145,14 @@ static __always_inline int xdp_napt_wan_state(const struct xdp_nat_view *view, _
     int static_mapping;
     u32 flow_mark = get_flow_mark(*mark);
 
+    struct napt_from_wan_value dmz_mapping = {};
     struct napt_from_wan_value *mapping = napt_wan_lookup(proto, external_port);
-    if (!mapping || (mapping->kind != NAPT_MAPPING_DYNAMIC && mapping->kind != NAPT_MAPPING_STATIC))
+    if (!mapping) {
+        /* 未命中静态/动态映射时才是 DMZ 的地盘；禁用或端口被排除就不转发。 */
+        if (!napt_dmz_resolve(proto, external_port, &dmz_mapping)) return NAPT_XDP_DROP;
+        mapping = &dmz_mapping;
+    }
+    if (mapping->kind != NAPT_MAPPING_DYNAMIC && mapping->kind != NAPT_MAPPING_STATIC)
         return NAPT_XDP_DROP;
 
     __be32 target_addr;

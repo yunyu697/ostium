@@ -103,6 +103,11 @@ pub struct StaticNatMappingV4Config {
     #[serde(default)]
     #[ld(internal)]
     pub owner: NatRuleOwner,
+    /// 全端口转发（一键 DMZ）：把 WAN 上所有未被显式规则占用的端口转到
+    /// `lan_target`。只有 `owner = dmz` 的行会带这个标记，且最多一条。
+    #[serde(default)]
+    #[ld(internal)]
+    pub full_port: bool,
     #[serde(default = "get_f64_timestamp")]
     #[cfg_attr(feature = "openapi", schema(required = false))]
     pub update_at: f64,
@@ -110,7 +115,30 @@ pub struct StaticNatMappingV4Config {
 
 impl crate::database::validator::ValidatableConfig for StaticNatMappingV4Config {
     fn validate(&self) -> Result<(), ServiceConfigError> {
-        if self.enable && self.mapping_pair_ports.is_empty() {
+        if self.full_port {
+            // 全端口规则的语义就是「端口全给这台机器」，所以不能带端口对，
+            // 也不能指向 Local/Device：DMZ 只允许单目标，且必须是明确的地址。
+            if !self.mapping_pair_ports.is_empty() {
+                return Err(ServiceConfigError::InvalidConfig {
+                    reason: "a full-port (DMZ) rule must not carry mapping_pair_ports".to_string(),
+                });
+            }
+            match self.lan_target.as_ref() {
+                Some(StaticNatV4Target::Address { ipv4 }) if !ipv4.is_unspecified() => {}
+                _ => {
+                    return Err(ServiceConfigError::InvalidConfig {
+                        reason: "a full-port (DMZ) rule needs exactly one explicit IPv4 target"
+                            .to_string(),
+                    });
+                }
+            }
+            if self.l4_protocols.is_empty() {
+                return Err(ServiceConfigError::InvalidConfig {
+                    reason: "a full-port (DMZ) rule needs at least one L4 protocol".to_string(),
+                });
+            }
+        }
+        if self.enable && self.mapping_pair_ports.is_empty() && !self.full_port {
             return Err(ServiceConfigError::InvalidConfig {
                 reason: "mapping_pair_ports must not be empty when enabled".to_string(),
             });
@@ -249,6 +277,7 @@ mod tests {
             l4_protocols: vec![6],
             source_cidr: None,
             owner: NatRuleOwner::Manual,
+            full_port: false,
             update_at: 0.0,
         }
     }
