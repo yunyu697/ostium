@@ -38,6 +38,22 @@ const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(200), Duration::from_
 const PROBE_WAIT: Duration = Duration::from_millis(400);
 const SELF_TARGET_PREFIX: &str = "landscape_common::observability";
 
+/// UDP 转发用的常连接口。**必须 connect 且复用**：
+/// 每次新建一个未连接的 socket 去 `send_to`，ICMP 端口不可达永远回不到我们手里
+/// （差错落在已经扔掉的 socket 上），于是接收端早就没了、`failed` 还是 0，
+/// 连续失败告警永远不会开。连接态 socket 会把差错记在自己身上，下一次 `send`
+/// 直接返回 `ECONNREFUSED`——这才是「目标不通」能被看见的原因。
+struct UdpSink {
+    endpoint: String,
+    socket: tokio::net::UdpSocket,
+}
+
+fn udp_sink() -> &'static tokio::sync::Mutex<Option<UdpSink>> {
+    static SLOT: Lazy<tokio::sync::Mutex<Option<UdpSink>>> =
+        Lazy::new(|| tokio::sync::Mutex::new(None));
+    &SLOT
+}
+
 #[derive(Clone, Debug)]
 struct Runtime {
     enabled: bool,
@@ -273,14 +289,34 @@ async fn deliver(record: &Record) -> Result<(), String> {
     match config.transport {
         SyslogTransport::Udp => {
             let target = format!("{}:{}", config.target.trim_matches(['[', ']']), config.port);
-            let socket = tokio::net::UdpSocket::bind("0.0.0.0:0")
-                .await
-                .map_err(|error| format!("创建 UDP socket 失败：{error}"))?;
-            match tokio::time::timeout(SEND_TIMEOUT, socket.send_to(&payload, &target)).await {
-                Ok(Ok(_)) => Ok(()),
-                Ok(Err(error)) => Err(format!("UDP 发送到 {target} 失败：{error}")),
-                Err(_) => Err(format!("UDP 发送到 {target} 超时")),
+            let slot = udp_sink();
+            let mut guard = slot.lock().await;
+            let needs_rebind = guard.as_ref().is_none_or(|sink| sink.endpoint != target);
+            if needs_rebind {
+                let socket = tokio::net::UdpSocket::bind("0.0.0.0:0")
+                    .await
+                    .map_err(|error| format!("创建 UDP socket 失败：{error}"))?;
+                socket
+                    .connect(&target)
+                    .await
+                    .map_err(|error| format!("UDP 连接 {target} 失败：{error}"))?;
+                *guard = Some(UdpSink { endpoint: target.clone(), socket });
             }
+            let outcome = match guard.as_ref() {
+                Some(sink) => {
+                    match tokio::time::timeout(SEND_TIMEOUT, sink.socket.send(&payload)).await {
+                        Ok(Ok(_)) => Ok(()),
+                        Ok(Err(error)) => Err(format!("UDP 发送到 {target} 失败：{error}")),
+                        Err(_) => Err(format!("UDP 发送到 {target} 超时")),
+                    }
+                }
+                None => Err(format!("UDP socket 未就绪：{target}")),
+            };
+            if outcome.is_err() {
+                // 差错状态留在连接上，扔掉重连，下一次从干净 socket 开始。
+                *guard = None;
+            }
+            outcome
         }
         SyslogTransport::Tcp => {
             let connect = tokio::net::TcpStream::connect(&endpoint);
@@ -524,5 +560,24 @@ mod tests {
             }
             Ok(super::super::UdpProbe::Replied(_)) => panic!("没人监听的端口不应有回包"),
         }
+    }
+
+    /// 转发侧的同一条规矩：UDP 必须用**连接态** socket，否则接收端早停了
+    /// `failed` 也是 0（ICMP 差错落在已经扔掉的临时 socket 上）。
+    /// 连接态下第一次发送照常返回 Ok，差错在下一次发送时以 `ECONNREFUSED` 抛回。
+    #[tokio::test]
+    async fn connected_udp_surfaces_dead_receiver_on_next_send() {
+        let listener = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        drop(listener);
+        let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.expect("bind");
+        socket.connect(("127.0.0.1", port)).await.expect("connect");
+        let _ = socket.send(b"first").await.expect("首次发送一般能成功");
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        let error = socket
+            .send(b"second")
+            .await
+            .expect_err("接收端没人听时，连接态 socket 的下一次发送必须报错");
+        assert_eq!(std::io::ErrorKind::ConnectionRefused, error.kind(), "{error}");
     }
 }

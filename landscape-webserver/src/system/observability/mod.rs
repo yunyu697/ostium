@@ -9,6 +9,7 @@ pub mod flow;
 pub mod snmp;
 
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::State;
 use landscape::metric::MetricService;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
@@ -218,24 +219,50 @@ pub async fn reload_observability(
     LandscapeApiResp::success(snapshot(&config, &load_error))
 }
 
+/// 目标测试的请求体：三段都可缺，缺的那段就沿用当前生效配置。
+/// PUT 那条用的是严格的 `ObservabilityUpdate`（缺段即 400），这里刻意宽松——
+/// 测试一个 syslog 目标不该被逼着把 snmp / flow 也抄一遍。
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+#[serde(default)]
+pub struct ProbeUpdate {
+    snmp: Option<SnmpConfig>,
+    syslog: Option<SyslogConfig>,
+    flow: Option<FlowExportConfig>,
+}
+
+/// 空 body（含只有空白的 body）返回 `Ok(None)`，表示「用当前生效配置」；
+/// 非空则按 JSON 解析，解析失败给可读错误而不是让 axum 抛裸 400。
+fn parse_probe_body(body: &[u8]) -> Result<Option<ProbeUpdate>, String> {
+    if body.iter().all(u8::is_ascii_whitespace) {
+        return Ok(None);
+    }
+    serde_json::from_slice(body).map(Some).map_err(|err| format!("请求体不是合法 JSON：{err}"))
+}
+
 /// 目标测试的统一入口：带上「编辑中但还没保存」的配置就先试它，没带就试
 /// 已生效的配置。返回体永远是 200 + 三档结论，因为「连不上」是测试结果，
 /// 不是请求失败——用 5xx 表达会让前端只能弹一个红框，丢掉可读原因。
-async fn run_probe(
-    kind: &'static str,
-    body: Option<Json<ObservabilityUpdate>>,
-) -> LandscapeApiResult<ProbeOutcome> {
+///
+/// 空 body 必须按「没带配置」处理：`Option<Json<_>>` 在带了
+/// `Content-Type: application/json` 却空 body 时会直接 400，拒掉最自然的
+/// `curl -X POST -H 'Content-Type: application/json' …`，与上面的契约相反。
+/// 所以这里取原始字节自己判空，只有「非空且不是合法 JSON」才 400。
+async fn run_probe(kind: &'static str, body: Bytes) -> LandscapeApiResult<ProbeOutcome> {
     let current = observability::current();
-    let candidate = match body {
-        Some(Json(input)) => merge_secrets(
-            ObservabilityConfig {
-                snmp: input.snmp,
-                syslog: input.syslog,
-                flow: input.flow,
-            },
-            &current,
-        )
-        .normalized(),
+    let candidate = match parse_probe_body(&body).map_err(LandscapeApiError::Observability)? {
+        Some(input) => {
+            let mut candidate = (*current).clone();
+            if let Some(snmp) = input.snmp {
+                candidate.snmp = snmp;
+            }
+            if let Some(syslog) = input.syslog {
+                candidate.syslog = syslog;
+            }
+            if let Some(flow) = input.flow {
+                candidate.flow = flow;
+            }
+            merge_secrets(candidate, &current).normalized()
+        }
         None => (*current).clone(),
     };
     let outcome = match kind {
@@ -251,12 +278,10 @@ async fn run_probe(
     path = "/observability/test/snmp",
     tag = "System Config",
     operation_id = "test_observability_snmp",
-    request_body = inline(ObservabilityUpdate),
+    request_body = inline(ProbeUpdate),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<ProbeOutcome>)))
 )]
-pub async fn test_snmp(
-    body: Option<Json<ObservabilityUpdate>>,
-) -> LandscapeApiResult<ProbeOutcome> {
+pub async fn test_snmp(body: Bytes) -> LandscapeApiResult<ProbeOutcome> {
     run_probe("snmp", body).await
 }
 
@@ -265,12 +290,10 @@ pub async fn test_snmp(
     path = "/observability/test/syslog",
     tag = "System Config",
     operation_id = "test_observability_syslog",
-    request_body = inline(ObservabilityUpdate),
+    request_body = inline(ProbeUpdate),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<ProbeOutcome>)))
 )]
-pub async fn test_syslog(
-    body: Option<Json<ObservabilityUpdate>>,
-) -> LandscapeApiResult<ProbeOutcome> {
+pub async fn test_syslog(body: Bytes) -> LandscapeApiResult<ProbeOutcome> {
     run_probe("syslog", body).await
 }
 
@@ -279,12 +302,10 @@ pub async fn test_syslog(
     path = "/observability/test/flow",
     tag = "System Config",
     operation_id = "test_observability_flow",
-    request_body = inline(ObservabilityUpdate),
+    request_body = inline(ProbeUpdate),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<ProbeOutcome>)))
 )]
-pub async fn test_flow(
-    body: Option<Json<ObservabilityUpdate>>,
-) -> LandscapeApiResult<ProbeOutcome> {
+pub async fn test_flow(body: Bytes) -> LandscapeApiResult<ProbeOutcome> {
     run_probe("flow", body).await
 }
 
@@ -322,6 +343,29 @@ pub fn spawn_tasks(metric_service: MetricService) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_probe_body_means_use_current_config() {
+        assert!(parse_probe_body(b"").unwrap().is_none());
+        assert!(parse_probe_body(b"  \r\n\t").unwrap().is_none());
+    }
+
+    #[test]
+    fn probe_body_is_parsed_when_present() {
+        let parsed = parse_probe_body(br#"{"syslog":{"target":"10.0.0.9","port":514}}"#)
+            .unwrap()
+            .expect("非空 body 应被解析");
+        let syslog = parsed.syslog.expect("只给 syslog 也要能解析");
+        assert_eq!(syslog.target, "10.0.0.9");
+        assert_eq!(syslog.port, 514);
+        assert!(parsed.snmp.is_none() && parsed.flow.is_none(), "没给的分区必须留空，交给当前配置");
+    }
+
+    #[test]
+    fn broken_probe_body_is_readable_error() {
+        let err = parse_probe_body(b"{oops").unwrap_err();
+        assert!(err.contains("请求体不是合法 JSON"), "错误要可读：{err}");
+    }
 
     fn base() -> ObservabilityConfig {
         let mut config = ObservabilityConfig::default();

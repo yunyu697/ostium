@@ -329,22 +329,66 @@ pub fn encode_packet(records: &[Record], sequence: u32, engine_id: u8, uptime_ms
     out
 }
 
+/// 常连接的 UDP 出口，理由同 syslog：每轮新建未连接 socket 去 `send_to`，
+/// ICMP 端口不可达永远收不到，收集器早停了 `failed` 还是 0，连续失败告警
+/// 就永远不会开。连接态 socket 会把差错记在身上，下一轮 `send` 直接报
+/// `ECONNREFUSED`。
+struct UdpSink {
+    endpoint: String,
+    socket: UdpSocket,
+}
+
+fn udp_sink() -> &'static tokio::sync::Mutex<Option<UdpSink>> {
+    static SLOT: std::sync::OnceLock<tokio::sync::Mutex<Option<UdpSink>>> =
+        std::sync::OnceLock::new();
+    SLOT.get_or_init(|| tokio::sync::Mutex::new(None))
+}
+
 async fn send_records(config: &FlowExportConfig, records: &[Record]) -> Result<usize, String> {
     let target = format!("{}:{}", config.collector.trim_matches(['[', ']']), config.port);
-    let socket = UdpSocket::bind("0.0.0.0:0")
-        .await
-        .map_err(|error| format!("创建 UDP socket 失败：{error}"))?;
+    let slot = udp_sink();
+    let mut guard = slot.lock().await;
+    if guard.as_ref().is_none_or(|sink| sink.endpoint != target) {
+        let socket = UdpSocket::bind("0.0.0.0:0")
+            .await
+            .map_err(|error| format!("创建 UDP socket 失败：{error}"))?;
+        socket
+            .connect(&target)
+            .await
+            .map_err(|error| format!("连接收集器 {target} 失败：{error}"))?;
+        *guard = Some(UdpSink { endpoint: target.clone(), socket });
+    }
     let mut sent = 0usize;
-    for chunk in records.chunks(MAX_RECORDS_PER_PACKET) {
-        let sequence = SEQUENCE.fetch_add(chunk.len() as u64, Ordering::Relaxed) as u32;
-        let packet = encode_packet(chunk, sequence, config.engine_id, uptime_ms());
-        match tokio::time::timeout(SEND_TIMEOUT, socket.send_to(&packet, &target)).await {
-            Ok(Ok(_)) => sent += 1,
-            Ok(Err(error)) => return Err(format!("发送到 {target} 失败：{error}")),
-            Err(_) => return Err(format!("发送到 {target} 超时")),
+    let mut failure: Option<String> = None;
+    {
+        let sink = match guard.as_ref() {
+            Some(sink) => sink,
+            None => return Err(format!("UDP socket 未就绪：{target}")),
+        };
+        for chunk in records.chunks(MAX_RECORDS_PER_PACKET) {
+            let sequence = SEQUENCE.fetch_add(chunk.len() as u64, Ordering::Relaxed) as u32;
+            let packet = encode_packet(chunk, sequence, config.engine_id, uptime_ms());
+            match tokio::time::timeout(SEND_TIMEOUT, sink.socket.send(&packet)).await {
+                Ok(Ok(_)) => sent += 1,
+                Ok(Err(error)) => {
+                    failure = Some(format!("发送到 {target} 失败：{error}"));
+                    break;
+                }
+                Err(_) => {
+                    failure = Some(format!("发送到 {target} 超时"));
+                    break;
+                }
+            }
         }
     }
-    Ok(sent)
+    if failure.is_some() {
+        // 差错状态留在连接上，扔掉重连，下一轮从干净 socket 开始。
+        *guard = None;
+    }
+    match failure {
+        Some(error) => Err(error),
+        None => Ok(sent),
+    }
 }
 
 /// 目标测试：发一个 `count = 0` 的 v5 报文头到收集器。
