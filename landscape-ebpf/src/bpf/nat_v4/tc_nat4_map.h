@@ -144,15 +144,18 @@ struct {
  * Shared by every object that reads connection state: the NAT4 stage creates
  * the entries, the LAN ingress router only reads them (it needs to know a
  * packet is a static-NAT/DMZ reply before it picks an egress). Without the pin
- * each skeleton gets a private copy, the router's stays empty forever, and the
+ * every skeleton gets a private copy, the router's stays empty forever, and the
  * bypass silently degrades to "no such flow" — that is not a hypothetical:
  * 26.11.0 shipped that way and DMZ replies left through the proxy TUN.
+ *
+ * The pin path is set from Rust (`pin_or_reuse_map`), not with
+ * `__uint(pinning, LIBBPF_PIN_BY_NAME)`: the latter would make libbpf pin under
+ * the default root and then reject the loader's explicit path.
  */
 struct {
     __uint(type, BPF_MAP_TYPE_HASH);
     __uint(max_entries, 196608);
     __uint(map_flags, BPF_F_NO_PREALLOC);
-    __uint(pinning, LIBBPF_PIN_BY_NAME);
     __type(key, struct napt_ct_key);
     __type(value, struct napt_ct_value);
 } napt_ct SEC(".maps");

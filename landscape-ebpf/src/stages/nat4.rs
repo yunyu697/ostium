@@ -237,7 +237,7 @@ pub fn attach_nat4(
     static_configs: &[RuntimeStaticNatMappingV4Config],
 ) -> LdEbpfResult<Nat4Handle> {
     use crate::chain::stage::{FamilyProg, FromLanStageType, FromWanStageType, StageFamily};
-    use crate::landscape::{OwnedOpenObject, pin_and_reuse_map};
+    use crate::landscape::{OwnedOpenObject, pin_and_reuse_map, pin_or_reuse_map};
     use libbpf_rs::skel::{OpenSkel, SkelBuilder};
 
     let paths = dp.backbone().paths();
@@ -263,7 +263,7 @@ pub fn attach_nat4(
     pin_and_reuse_map(&mut open.maps.nat_metric_events, &paths.nat_metric_events)?;
     // 共享给 LAN 入向路由：静态 NAT / DMZ 回程要靠它认出这是「回程」而不是
     // 客户端出网。两份私有 map 会让回程判定恒为假，包被代理 TUN 接走。
-    pin_and_reuse_map(&mut open.maps.napt_ct, &paths.napt_ct)?;
+    pin_or_reuse_map(&mut open.maps.napt_ct, &paths.napt_ct)?;
     pin_and_reuse_map(&mut open.maps.frag4_cache_lan, &paths.frag4_cache_lan)?;
     pin_and_reuse_map(&mut open.maps.frag4_cache_wan, &paths.frag4_cache_wan)?;
 

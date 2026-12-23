@@ -536,6 +536,11 @@ pub(crate) fn init_path(paths: &LandscapeMapPath) {
     // Retire obsolete pins left by older releases.
     remove_pin_file(&paths.root.join("firewall_conn_metric_events"));
     remove_pin_file(&paths.root.join("wan_ip_binding"));
+    // `napt_ct` is pinned by whichever skeleton loads first (userspace cannot
+    // create it: the value holds a `bpf_timer`, which needs the object's BTF).
+    // Drop last run's pin so the connection table starts empty instead of
+    // resurrecting flows — and their dead timers — from the previous process.
+    remove_pin_file(&paths.napt_ct);
     // NAT
     nat::init_nat6_static_map(&paths.nat6_static_map).expect("init nat6_static_map failed");
     nat::init_nat_metric_events(&paths.nat_metric_events).expect("init nat_metric_events failed");

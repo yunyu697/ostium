@@ -40,6 +40,26 @@ pub(crate) fn pin_and_reuse_map(
     Ok(())
 }
 
+/// Pin to `path`, reusing an existing pin when there is one.
+///
+/// Unlike [`pin_and_reuse_map`], an absent pin file is not an error: with
+/// `pin_path` set, libbpf tries the reuse first and — on `ENOENT` — creates the
+/// map and pins it under `path` right after load (retrying the reuse if another
+/// skeleton won the race with `EEXIST`). A stale pin whose layout no longer
+/// matches is dropped and recreated by `reuse_pinned_map_or_recreate`.
+///
+/// This is what lets two skeletons loaded from different objects share one map
+/// (the NAT4 stage writes `napt_ct`, the LAN ingress router only reads it)
+/// without a userspace pre-create, which is not an option here: the value embeds
+/// a `bpf_timer` and a userspace-created map carries no BTF for the timer field.
+pub(crate) fn pin_or_reuse_map(
+    map: &mut OpenMapMut<'_>,
+    path: &std::path::Path,
+) -> crate::bpf_error::LdEbpfResult<()> {
+    crate::maps::reuse_pinned_map_or_recreate(map, path);
+    Ok(())
+}
+
 pub struct TcHookProxy {
     hook: Option<TcHook>,
 }

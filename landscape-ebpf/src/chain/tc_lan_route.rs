@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::bpf_ctx;
 use crate::bpf_error::LdEbpfResult;
-use crate::landscape::{OwnedOpenObject, TcHookProxy, pin_and_reuse_map};
+use crate::landscape::{OwnedOpenObject, TcHookProxy, pin_and_reuse_map, pin_or_reuse_map};
 use crate::runtime::EbpfRuntime;
 
 use crate::skel::tc_lan_ingress_route::{TcLanIngressRouteSkel, TcLanIngressRouteSkelBuilder};
@@ -58,7 +58,7 @@ pub fn init_tc_lan_route(
     )?;
     // 静态 NAT / DMZ 回程判定要读 NAT4 建的那份连接状态；不共用就是永远读空。
     crate::bpf_ctx!(
-        pin_and_reuse_map(&mut open_skel.maps.napt_ct, &paths.napt_ct),
+        pin_or_reuse_map(&mut open_skel.maps.napt_ct, &paths.napt_ct),
         "tc_lan_route pin napt_ct"
     )?;
     crate::bpf_ctx!(
