@@ -56,6 +56,11 @@ pub fn init_tc_lan_route(
         pin_and_reuse_map(&mut open_skel.maps.rt4_lan_map, &paths.rt4_lan_map),
         "tc_lan_route pin rt4_lan_map"
     )?;
+    // 静态 NAT / DMZ 回程判定要读 NAT4 建的那份连接状态；不共用就是永远读空。
+    crate::bpf_ctx!(
+        pin_and_reuse_map(&mut open_skel.maps.napt_ct, &paths.napt_ct),
+        "tc_lan_route pin napt_ct"
+    )?;
     crate::bpf_ctx!(
         pin_and_reuse_map(&mut open_skel.maps.rt6_lan_map, &paths.rt6_lan_map),
         "tc_lan_route pin rt6_lan_map"

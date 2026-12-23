@@ -20,6 +20,9 @@ pub const STATIC_NAT_MAPPING_CACHE_SIZE: u32 = 1024 * 64;
 /// Pin 文件名 = C map 符号名（见 `nat6_static.h` / `nat_metric.h`）。
 pub(crate) const NAT6_STATIC_MAP_PIN: &str = "nat6_static_map";
 pub(crate) const NAT_METRIC_EVENTS_PIN: &str = "nat_metric_events";
+/// `napt_ct`: created by the NAT4 skeleton, reused by the LAN ingress router so
+/// the reply bypass sees the same connection state (see `tc_nat4_map.h`).
+pub(crate) const NAPT_CT_PIN: &str = "napt_ct";
 
 /// `nat6_static_map`: `BPF_MAP_TYPE_HASH`, key `static_nat6_mapping_key` (12),
 /// value `static_nat6_mapping_value` (8), `STATIC_NAT_MAPPING_CACHE_SIZE`

@@ -40,6 +40,9 @@ pub struct LandscapeMapPath {
     pub frag4_cache_wan: PathBuf,
     pub frag6_cache_lan: PathBuf,
     pub frag6_cache_wan: PathBuf,
+    /// NAT4 connection state, written by the NAT stage and read by the LAN
+    /// ingress router (static-NAT / DMZ reply bypass).
+    pub napt_ct: PathBuf,
 
     // 防火墙黑名单
     pub firewall_ipv4_block: PathBuf,
@@ -116,6 +119,7 @@ impl LandscapeMapPath {
             frag4_cache_wan: root.join(frag::FRAG4_CACHE_WAN_PIN),
             frag6_cache_lan: root.join(frag::FRAG6_CACHE_LAN_PIN),
             frag6_cache_wan: root.join(frag::FRAG6_CACHE_WAN_PIN),
+            napt_ct: root.join(nat::NAPT_CT_PIN),
 
             // 防火墙黑名单
             firewall_ipv4_block: root.join(firewall::FIREWALL_BLOCK_IP4_MAP_PIN),
