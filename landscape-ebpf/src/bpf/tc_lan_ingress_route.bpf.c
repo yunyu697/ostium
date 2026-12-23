@@ -8,6 +8,7 @@
 #include "base/landscape.h"
 #include "route/route4_path.h"
 #include "route/route4_lan_default.h"
+#include "nat_v4/nat4_reply_bypass.h"
 #include "route/route4_lan_scope.h"
 #include "route/lan_default_drop.h"
 #include "route/route6_lan_scope.h"
@@ -29,7 +30,8 @@ const volatile u32 current_l3_offset = 14;
 
 static __always_inline int tc_route4_pick_wan_in_lan(struct __sk_buff *skb, u32 current_l3_offset,
                                                      const struct route4_context *context,
-                                                     const u32 flow_id) {
+                                                     const u32 flow_id,
+                                                     const int skip_lan_default) {
     const u32 resolved_flow_id = get_flow_id(flow_id);
 
     struct route4_slot_key slot_key = {
@@ -39,10 +41,14 @@ static __always_inline int tc_route4_pick_wan_in_lan(struct __sk_buff *skb, u32 
     struct route4_target_info *target_info = NULL;
     // A group/device scope claims its own CIDR slice: match the *source* first,
     // so a client that belongs to a scope never follows the whole-LAN default.
-    if (resolved_flow_id == 0) {
+    // `skip_lan_default` marks a static-NAT/DMZ return packet: the LAN default
+    // (proxy TUN) and the per-source scopes describe client egress, and a NAT
+    // reply is not client egress — it must leave on the physical WAN so the WAN
+    // egress stage can restore the external address.
+    if (resolved_flow_id == 0 && !skip_lan_default) {
         target_info = route4_lan_scope_target(context->saddr);
     }
-    if (target_info == NULL && resolved_flow_id == 0) {
+    if (target_info == NULL && resolved_flow_id == 0 && !skip_lan_default) {
         target_info = bpf_map_lookup_elem(&rt4_lan_default_map, &slot_key);
     }
     if (target_info == NULL) {
@@ -185,6 +191,12 @@ int tc_route4_lan_ingress(struct __sk_buff *skb) {
         }
     }
 
+    // 静态 NAT / DMZ 的回程：ct 里已有静态映射，这条应答必须直出物理 WAN，
+    // 不能被 LAN 默认出口（代理 TUN）或分流缓存接走，否则 WAN 侧永远做不了
+    // 地址还原，公网侧只有超时。
+    int static_nat_reply =
+        napt_static_reply_in_lan(skb, current_l3_offset, context.saddr, context.daddr);
+
     // A LAN-only default (mihomo TUN) must win over the per-destination LAN
     // cache.  The cache remembers the physical WAN slot from before the
     // switch and would otherwise redirect the packet straight to `ens18`
@@ -192,7 +204,7 @@ int tc_route4_lan_ingress(struct __sk_buff *skb) {
     // per-scope target: the cache does not know which client belongs to which
     // scope, so any scope owned by this source must bypass it.
     bool has_lan_default = false;
-    if (get_flow_id(flow_mark) == 0) {
+    if (!static_nat_reply && get_flow_id(flow_mark) == 0) {
         if (route4_lan_scope_target(context.saddr) != NULL) {
             has_lan_default = true;
         } else {
@@ -203,7 +215,7 @@ int tc_route4_lan_ingress(struct __sk_buff *skb) {
             has_lan_default = bpf_map_lookup_elem(&rt4_lan_default_map, &default_key) != NULL;
         }
     }
-    if (!has_lan_default) {
+    if (!has_lan_default && !static_nat_reply) {
         ret = route4_search_cache_in_lan(skb, current_l3_offset, &context, &flow_mark);
         if (ret != TC_ACT_OK) {
             skb_set_mark(skb, flow_mark);
@@ -224,9 +236,9 @@ int tc_route4_lan_ingress(struct __sk_buff *skb) {
     }
     skb_set_mark(skb, flow_mark);
 
-    ret = tc_route4_pick_wan_in_lan(skb, current_l3_offset, &context, flow_mark);
+    ret = tc_route4_pick_wan_in_lan(skb, current_l3_offset, &context, flow_mark, static_nat_reply);
 
-    if (ret == TC_ACT_REDIRECT) {
+    if (ret == TC_ACT_REDIRECT && !static_nat_reply) {
         route4_set_cache_in_lan(&context, flow_mark);
     }
     return ret;
