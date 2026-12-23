@@ -54,7 +54,12 @@ static __always_inline int napt_dmz_resolve(__u8 proto, __be16 external_port,
     cfg = bpf_map_lookup_elem(&nat4_dmz, &zero);
     if (!cfg || !cfg->enabled || cfg->target_addr == 0) return 0;
 
-    if (bpf_map_lookup_elem(&nat4_dmz_exclude, &port)) return 0;
+    /*
+     * ARRAY 的 lookup 只要 key < max_entries 就返回槽位指针，永远非空；
+     * 判定必须看槽位里的值，否则任何端口都被当成"已排除"，DMZ 一条也不转发。
+     */
+    __u8 *excluded = bpf_map_lookup_elem(&nat4_dmz_exclude, &port);
+    if (excluded && *excluded) return 0;
 
     __builtin_memset(out, 0, sizeof(*out));
     out->internal_addr = cfg->target_addr;
@@ -85,7 +90,9 @@ static __always_inline int napt_dmz_lan_resolve(__u8 proto, __be32 src_addr, __b
     cfg = bpf_map_lookup_elem(&nat4_dmz, &zero);
     if (!cfg || !cfg->enabled || cfg->target_addr == 0) return 0;
     if (cfg->target_addr != src_addr) return 0;
-    if (bpf_map_lookup_elem(&nat4_dmz_exclude, &port)) return 0;
+    /* 同上：ARRAY 槽位永远存在，必须看值。 */
+    __u8 *excluded = bpf_map_lookup_elem(&nat4_dmz_exclude, &port);
+    if (excluded && *excluded) return 0;
 
     __builtin_memset(out, 0, sizeof(*out));
     out->external_port = internal_port;
