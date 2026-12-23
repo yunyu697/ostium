@@ -18,9 +18,9 @@ use landscape_common::config_service::static_nat::config4::{
 
 use super::audit::{self, AuditEntry, AuditOutcome};
 use super::{
-    MappingRequest, UpnpConfig, UpnpMapping, UpnpProtocol, UpnpReject, UpnpStore,
-    ValidationContext, ipv4_in_cidr, lease_expiry, load_config, load_store, now_secs_f64,
-    save_config, save_store, validate_mapping,
+    MappingRequest, UpnpConfig, UpnpMapping, UpnpReject, UpnpStore, ValidationContext,
+    ipv4_in_cidr, lease_expiry, load_config, load_store, now_secs_f64, save_config, save_store,
+    validate_mapping,
 };
 
 use crate::error::LandscapeApiError;
@@ -269,10 +269,10 @@ impl UpnpService {
             results.push((mapping.rule_id, outcome));
         }
 
-        if !results.is_empty() {
-            if let Err(err) = save_store(&self.home, &inner.store) {
-                tracing::warn!("UPnP 映射表落盘失败：{err}");
-            }
+        if !results.is_empty()
+            && let Err(err) = save_store(&self.home, &inner.store)
+        {
+            tracing::warn!("UPnP 映射表落盘失败：{err}");
         }
         results
     }
@@ -323,6 +323,7 @@ pub fn rule_from_mapping(mapping: &UpnpMapping, config: &UpnpConfig) -> StaticNa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::upnp::UpnpProtocol;
     use std::sync::{Arc, Mutex as StdMutex};
 
     fn temp_home() -> PathBuf {
@@ -331,8 +332,8 @@ mod tests {
         dir
     }
 
-    async fn enabled(home: &PathBuf) -> UpnpService {
-        let service = UpnpService::load(home.clone()).unwrap();
+    async fn enabled(home: &std::path::Path) -> UpnpService {
+        let service = UpnpService::load(home.to_path_buf()).unwrap();
         service.set_config(UpnpConfig { enabled: true, ..Default::default() }).await.unwrap();
         service
     }
@@ -373,17 +374,19 @@ mod tests {
             .await
             .unwrap();
 
-        let rules = created.lock().unwrap();
-        assert_eq!(rules.len(), 1);
-        assert_eq!(rules[0].owner, NatRuleOwner::Upnp);
-        assert_eq!(rules[0].id, mapping.rule_id);
-        assert_eq!(rules[0].mapping_pair_ports[0].wan_port, 50000);
-        assert_eq!(rules[0].mapping_pair_ports[0].lan_port, 8080);
-        assert_eq!(rules[0].l4_protocols, vec![6]);
-        assert!(matches!(
-            rules[0].lan_target,
-            Some(StaticNatV4Target::Address { ipv4 }) if ipv4.to_string() == "192.168.5.20"
-        ));
+        {
+            let rules = created.lock().unwrap();
+            assert_eq!(rules.len(), 1);
+            assert_eq!(rules[0].owner, NatRuleOwner::Upnp);
+            assert_eq!(rules[0].id, mapping.rule_id);
+            assert_eq!(rules[0].mapping_pair_ports[0].wan_port, 50000);
+            assert_eq!(rules[0].mapping_pair_ports[0].lan_port, 8080);
+            assert_eq!(rules[0].l4_protocols, vec![6]);
+            assert!(matches!(
+                rules[0].lan_target,
+                Some(StaticNatV4Target::Address { ipv4 }) if ipv4.to_string() == "192.168.5.20"
+            ));
+        }
         assert_eq!(service.mappings().await.len(), 1);
         assert_eq!(service.audit(10).await[0].outcome, AuditOutcome::Accepted);
     }
@@ -514,5 +517,29 @@ mod tests {
         assert_eq!(*deleted.lock().unwrap(), vec![mapping.rule_id]);
         assert!(service.mappings().await.is_empty());
         assert_eq!(service.audit(10).await[0].outcome, AuditOutcome::Expired);
+    }
+
+    #[tokio::test]
+    async fn reaper_keeps_the_record_when_rule_deletion_fails() {
+        let home = temp_home();
+        let service = enabled(&home).await;
+        let mut request = request(50005);
+        request.lease_secs = 60;
+        let mapping = service
+            .add_mapping(request, &lan(), &[], |_rule| async { Ok(()) }, |_id| async { Ok(()) })
+            .await
+            .unwrap();
+
+        let results = service
+            .reap(mapping.created_at + 120.0, |_id| async { Err("stage busy".to_string()) })
+            .await;
+
+        assert_eq!(results.len(), 1);
+        assert!(results[0].1.is_err());
+        assert_eq!(
+            service.mappings().await.len(),
+            1,
+            "a failed rule delete must not drop the mapping record: nobody could find it again"
+        );
     }
 }

@@ -18,7 +18,7 @@ use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config_service::enrolled_device::EnrolledDevice;
 use landscape_common::config_service::static_nat::config4::{
-    NatRuleOwner, StaticNatMappingV4Config, StaticNatV4Target, parse_ipv4_cidr,
+    StaticNatMappingV4Config, StaticNatV4Target, parse_ipv4_cidr,
 };
 use landscape_common::dns::domain::normalize_domain_string;
 use landscape_common::dns::rule::{DNSRuleConfig, RuleSource};
@@ -1179,6 +1179,7 @@ fn evaluate_wan_to_lan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use landscape_common::config_service::static_nat::config4::NatRuleOwner;
     use landscape_common::dns::config::DnsUpstreamConfig;
     use landscape_common::dns::rule::{DomainConfig, DomainMatchType};
     use landscape_common::flow::api::ApiWeightedFlowTarget;

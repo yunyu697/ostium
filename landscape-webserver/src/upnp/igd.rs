@@ -21,7 +21,7 @@ use crate::LandscapeApp;
 use crate::upnp::api::manual_rules;
 use crate::upnp::desc::{self, root_desc_xml};
 use crate::upnp::service::AddMappingError;
-use crate::upnp::soap::{self, SERVICE_TYPE, SoapCall};
+use crate::upnp::soap::{self, SERVICE_TYPE, SoapCall, SoapError};
 use crate::upnp::{MappingRequest, UpnpMapping, UpnpProtocol, UpnpReject};
 
 /// SCPD 只列我们真的实现的八个动作；多列一个就是给客户端一个 501。
@@ -124,6 +124,12 @@ async fn control(
 /// SOAP 失败：(errorCode, description)
 type Fault = (u16, String);
 
+/// 必填参数缺失：统一走 `SoapError::MissingArgument`，错误码与文案只有一处定义。
+fn missing(name: &'static str) -> Fault {
+    let err = SoapError::MissingArgument(name);
+    (err.igd_code(), err.message())
+}
+
 fn soap_ok(action: &str, args: Vec<(&str, String)>) -> Response {
     (
         StatusCode::OK,
@@ -210,15 +216,12 @@ async fn add_mapping(
         ));
     };
 
-    let external_port = call
-        .arg_u16("NewExternalPort")
-        .ok_or((402, "Invalid Args: NewExternalPort".to_string()))?;
-    let internal_port = call
-        .arg_u16("NewInternalPort")
-        .ok_or((402, "Invalid Args: NewInternalPort".to_string()))?;
+    let external_port =
+        call.arg_u16("NewExternalPort").ok_or_else(|| missing("NewExternalPort"))?;
+    let internal_port =
+        call.arg_u16("NewInternalPort").ok_or_else(|| missing("NewInternalPort"))?;
     let protocol_raw = call.arg("NewProtocol").unwrap_or_default();
-    let protocol = UpnpProtocol::from_igd(protocol_raw)
-        .ok_or((402, "Invalid Args: NewProtocol".to_string()))?;
+    let protocol = UpnpProtocol::from_igd(protocol_raw).ok_or_else(|| missing("NewProtocol"))?;
     let lease = call.arg_u32("NewLeaseDuration").unwrap_or(0);
     let description = call
         .arg("NewPortMappingDescription")
@@ -295,13 +298,12 @@ async fn delete_mapping(
     state: &LandscapeApp,
     call: &SoapCall,
 ) -> Result<Vec<(&'static str, String)>, Fault> {
-    let external_port = call
-        .arg_u16("NewExternalPort")
-        .ok_or((402, "Invalid Args: NewExternalPort".to_string()))?;
+    let external_port =
+        call.arg_u16("NewExternalPort").ok_or_else(|| missing("NewExternalPort"))?;
     let protocol = call
         .arg("NewProtocol")
         .and_then(UpnpProtocol::from_igd)
-        .ok_or((402, "Invalid Args: NewProtocol".to_string()))?;
+        .ok_or_else(|| missing("NewProtocol"))?;
 
     let Some(mapping) = state
         .upnp
@@ -343,9 +345,8 @@ async fn generic_entry(
     state: &LandscapeApp,
     call: &SoapCall,
 ) -> Result<Vec<(&'static str, String)>, Fault> {
-    let index = call
-        .arg_u32("NewPortMappingIndex")
-        .ok_or((402, "Invalid Args: NewPortMappingIndex".to_string()))?;
+    let index =
+        call.arg_u32("NewPortMappingIndex").ok_or_else(|| missing("NewPortMappingIndex"))?;
     let mappings = state.upnp.mappings().await;
     let Some(mapping) = mappings.get(index as usize) else {
         return Err((713, "SpecifiedArrayIndexInvalid".to_string()));
@@ -357,13 +358,12 @@ async fn specific_entry(
     state: &LandscapeApp,
     call: &SoapCall,
 ) -> Result<Vec<(&'static str, String)>, Fault> {
-    let external_port = call
-        .arg_u16("NewExternalPort")
-        .ok_or((402, "Invalid Args: NewExternalPort".to_string()))?;
+    let external_port =
+        call.arg_u16("NewExternalPort").ok_or_else(|| missing("NewExternalPort"))?;
     let protocol = call
         .arg("NewProtocol")
         .and_then(UpnpProtocol::from_igd)
-        .ok_or((402, "Invalid Args: NewProtocol".to_string()))?;
+        .ok_or_else(|| missing("NewProtocol"))?;
     let mappings = state.upnp.mappings().await;
     let Some(mapping) =
         mappings.iter().find(|m| m.external_port == external_port && m.protocol == protocol)

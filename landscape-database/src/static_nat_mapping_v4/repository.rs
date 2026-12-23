@@ -2,8 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use landscape_common::config_service::enrolled_device::EnrolledDevice;
 use landscape_common::config_service::static_nat::config4::{
-    NatRuleOwner, RuntimeStaticNatMappingV4Config, StaticNatMappingV4Config, StaticNatV4Target,
-    parse_ipv4_cidr,
+    RuntimeStaticNatMappingV4Config, StaticNatMappingV4Config, StaticNatV4Target, parse_ipv4_cidr,
 };
 use landscape_common::config_service::static_nat::error::StaticNatError;
 use landscape_common::database::error::DbError;
