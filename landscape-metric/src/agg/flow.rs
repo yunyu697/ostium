@@ -445,6 +445,79 @@ pub(crate) fn collect_connect_infos(
     infos
 }
 
+/// 一条连接的**累计**字节/报文数（eBPF 侧计数，不是速率）。
+///
+/// NetFlow 导出需要的是增量字节数，所以这里给的是累计值：调用方自己保存上一次
+/// 的累计值做差，避免把丢包或采样抖动放大成速率误差。
+#[derive(Debug, Clone)]
+pub struct FlowTotal {
+    pub src_ip: IpAddr,
+    pub dst_ip: IpAddr,
+    pub src_port: u16,
+    pub dst_port: u16,
+    pub l4_proto: u8,
+    pub l3_proto: u8,
+    pub ifindex: u32,
+    pub create_time_ms: u64,
+    pub last_report_time: u64,
+    pub ingress_bytes: u64,
+    pub egress_bytes: u64,
+    pub ingress_packets: u64,
+    pub egress_packets: u64,
+    pub finalized: bool,
+}
+
+impl Default for FlowTotal {
+    fn default() -> Self {
+        // `IpAddr` 没有 `Default`：用未指定地址占位，避免调用方为了 `..Default::default()`
+        // 去写一个假的 0.0.0.0 常量。
+        FlowTotal {
+            src_ip: IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED),
+            dst_ip: IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED),
+            src_port: 0,
+            dst_port: 0,
+            l4_proto: 0,
+            l3_proto: 0,
+            ifindex: 0,
+            create_time_ms: 0,
+            last_report_time: 0,
+            ingress_bytes: 0,
+            egress_bytes: 0,
+            ingress_packets: 0,
+            egress_packets: 0,
+            finalized: false,
+        }
+    }
+}
+
+/// 收集全部连接的累计计数；`finalized` 的连接也带上，好让导出侧发出最后一段增量。
+pub(crate) fn collect_flow_totals(flow_cache: &FlowCache, now_ms: u64) -> Vec<FlowTotal> {
+    let cache = read_or_recover(flow_cache, "metric flow cache");
+    cache
+        .values()
+        .filter(|state| state.is_active(now_ms) || state.finalized)
+        .map(|state| {
+            let metric = &state.last_metric;
+            FlowTotal {
+                src_ip: metric.src_ip(),
+                dst_ip: metric.dst_ip(),
+                src_port: metric.src_port,
+                dst_port: metric.dst_port,
+                l4_proto: metric.l4_proto,
+                l3_proto: metric.l3_proto,
+                ifindex: metric.ifindex,
+                create_time_ms: metric.create_time_ms(),
+                last_report_time: metric.report_time,
+                ingress_bytes: metric.ingress_bytes,
+                egress_bytes: metric.egress_bytes,
+                ingress_packets: metric.ingress_packets,
+                egress_packets: metric.egress_packets,
+                finalized: state.finalized,
+            }
+        })
+        .collect()
+}
+
 pub(crate) fn collect_realtime_ip_stats(
     flow_cache: &FlowCache,
     now_ms: u64,

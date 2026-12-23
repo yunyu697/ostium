@@ -9,6 +9,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "aes"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
+dependencies = [
+ "cfg-if",
+ "cipher",
+ "cpufeatures 0.2.17",
+]
+
+[[package]]
 name = "ahash"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -661,6 +672,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "block-padding"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a8894febbff9f758034a5b8e12d87918f56dfc64a8e1fe757d65e29041538d93"
+dependencies = [
+ "generic-array",
+]
+
+[[package]]
 name = "blocking"
 version = "1.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -876,6 +896,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cbc"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26b52a9543ae338f279b96b0b9fed9c8093744685043739079ce85cd58f289a6"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "cc"
 version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -885,6 +914,15 @@ dependencies = [
  "jobserver",
  "libc",
  "shlex",
+]
+
+[[package]]
+name = "cfb-mode"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "738b8d467867f80a71351933f70461f5b56f24d5c93e0cf216e59229c968d330"
+dependencies = [
+ "cipher",
 ]
 
 [[package]]
@@ -1504,6 +1542,15 @@ dependencies = [
  "rustc_version",
  "syn 2.0.119",
  "unicode-xid",
+]
+
+[[package]]
+name = "des"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ffdd80ce8ce993de27e9f063a444a4d53ce8e8db4c1f00cc03af5ad5a9867a1e"
+dependencies = [
+ "cipher",
 ]
 
 [[package]]
@@ -2752,6 +2799,7 @@ version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
+ "block-padding",
  "generic-array",
 ]
 
@@ -2918,7 +2966,7 @@ dependencies = [
 
 [[package]]
 name = "landscape"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -2991,7 +3039,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-apps"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2999,7 +3047,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-common"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -3032,6 +3080,7 @@ dependencies = [
  "tokio-util",
  "toml",
  "tracing",
+ "tracing-subscriber",
  "utoipa",
  "uuid",
  "zerocopy",
@@ -3039,7 +3088,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-core"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "ahash 0.8.12",
  "aho-corasick",
@@ -3069,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-database"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "async-trait",
  "landscape-common",
@@ -3086,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-dns"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -3130,7 +3179,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-ebpf"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -3162,7 +3211,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-gateway"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -3185,7 +3234,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-macro"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3197,7 +3246,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-metric"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -3217,7 +3266,7 @@ dependencies = [
 
 [[package]]
 name = "landscape-protobuf"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "landscape-common",
  "pb-rs",
@@ -3233,8 +3282,9 @@ dependencies = [
 
 [[package]]
 name = "landscape-webserver"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
+ "aes",
  "arc-swap",
  "axum",
  "axum-extra",
@@ -3242,9 +3292,12 @@ dependencies = [
  "base64 0.23.1",
  "bcrypt",
  "bollard",
+ "cbc",
+ "cfb-mode",
  "chrono",
  "clap 4.6.7",
  "colored",
+ "des",
  "futures",
  "futures-util",
  "headers",
@@ -3258,6 +3311,7 @@ dependencies = [
  "landscape-database",
  "landscape-ebpf",
  "libc",
+ "md-5 0.11.0",
  "once_cell",
  "pem 4.0.0",
  "rand 0.10.3",
@@ -3497,7 +3551,7 @@ dependencies = [
 
 [[package]]
 name = "migration"
-version = "26.11.0"
+version = "26.11.1"
 dependencies = [
  "sea-orm-migration",
  "serde_json",

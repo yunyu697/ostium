@@ -31,6 +31,9 @@ pub mod memory_store {
     pub use landscape_metric::MemoryMetricStore;
 }
 
+/// 连接的累计字节/报文快照（NetFlow 导出侧按增量使用）。
+pub use landscape_metric::FlowTotal;
+
 mod connect;
 mod dns;
 mod self_monitor;
@@ -159,6 +162,11 @@ impl MetricService {
     }
     pub async fn connect_infos(&self) -> Vec<ConnectRealtimeStatus> {
         self.connect.engine().connect_infos().await
+    }
+
+    /// 全部连接的累计字节/报文，供可观测性导出（NetFlow）取增量。
+    pub async fn flow_totals(&self) -> Vec<landscape_metric::FlowTotal> {
+        self.connect.engine().flow_totals().await
     }
 
     pub async fn get_realtime_ip_stats(&self, is_src: bool) -> Vec<IpRealtimeStat> {

@@ -24,6 +24,7 @@ pub mod sys_config;
 pub mod memtrack;
 pub mod metric;
 pub mod network;
+pub mod observability;
 
 pub mod self_monitor;
 

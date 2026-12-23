@@ -4,8 +4,9 @@ pub(crate) mod dns_window;
 pub(crate) mod flow;
 
 pub(crate) use batch::Batch;
+pub use flow::FlowTotal;
 pub(crate) use flow::{
     CHANNEL_CAPACITY, FlowCache, IfaceRealtimeCache, cleanup_flow_cache, collect_connect_infos,
-    collect_realtime_iface_stats, collect_realtime_ip_stats, process_connect_metric,
-    second_points_by_key, second_ring_capacity, second_window_ms,
+    collect_flow_totals, collect_realtime_iface_stats, collect_realtime_ip_stats,
+    process_connect_metric, second_points_by_key, second_ring_capacity, second_window_ms,
 };

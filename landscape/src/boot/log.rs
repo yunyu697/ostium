@@ -118,6 +118,9 @@ pub fn init_logger(log_config: LogRuntimeConfig) -> Result<(), Box<dyn std::erro
 
     let env_filter = EnvFilter::new(filter_str);
     let timer_fmt = "%Y-%m-%dT%H:%M:%S%.3f%:z".to_string();
+    // J1 远程 syslog：常驻 Layer，开关由运行时配置决定（关闭时 try_send 直接丢弃）。
+    // 放在 EnvFilter 之内，保证与终端/文件日志用同一套级别过滤口径。
+    let syslog_layer = landscape_common::observability::syslog::SyslogLayer::new();
 
     // EnvFilter is added LAST (outermost layer) so its register_callsite / enabled /
     // event_enabled controls global filtering. If it were inner, the outer FmtLayer's
@@ -126,9 +129,13 @@ pub fn init_logger(log_config: LogRuntimeConfig) -> Result<(), Box<dyn std::erro
         let fmt_layer =
             fmt::layer().with_timer(ChronoLocal::new(timer_fmt)).with_writer(io::stdout);
         if has_keyword_filter {
-            registry().with(fmt_layer.with_filter(keyword_filter)).with(env_filter).init();
+            registry()
+                .with(fmt_layer.with_filter(keyword_filter))
+                .with(syslog_layer)
+                .with(env_filter)
+                .init();
         } else {
-            registry().with(fmt_layer).with(env_filter).init();
+            registry().with(fmt_layer).with(syslog_layer).with(env_filter).init();
         }
     } else {
         let file_appender: RollingFileAppender = RollingFileAppender::builder()
@@ -142,9 +149,13 @@ pub fn init_logger(log_config: LogRuntimeConfig) -> Result<(), Box<dyn std::erro
         let fmt_layer =
             fmt::layer().with_timer(ChronoLocal::new(timer_fmt)).with_writer(file_appender);
         if has_keyword_filter {
-            registry().with(fmt_layer.with_filter(keyword_filter)).with(env_filter).init();
+            registry()
+                .with(fmt_layer.with_filter(keyword_filter))
+                .with(syslog_layer)
+                .with(env_filter)
+                .init();
         } else {
-            registry().with(fmt_layer).with(env_filter).init();
+            registry().with(fmt_layer).with(syslog_layer).with(env_filter).init();
         }
     }
 

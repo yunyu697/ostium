@@ -136,6 +136,10 @@ pub enum LandscapeApiError {
     PowerHealth(String),
     #[error("power health apply failed: {0}")]
     PowerHealthApply(String),
+    #[error("observability invalid: {0}")]
+    Observability(String),
+    #[error("observability apply failed: {0}")]
+    ObservabilityApply(String),
     #[error("speedtest failed: {0}")]
     Speedtest(String),
     #[error("speedtest conflict: {0}")]
@@ -243,6 +247,8 @@ impl LandscapeApiError {
             Self::WanFailoverApply(_) => "wan_failover.apply_failed",
             Self::PowerHealth(_) => "power_health.invalid",
             Self::PowerHealthApply(_) => "power_health.apply_failed",
+            Self::Observability(_) => "observability.invalid",
+            Self::ObservabilityApply(_) => "observability.apply_failed",
             Self::Speedtest(_) => "speedtest.failed",
             Self::SpeedtestConflict(_) => "speedtest.conflict",
             Self::WireGuard(_) => "wireguard.failed",
@@ -322,6 +328,8 @@ impl LandscapeApiError {
             Self::WanFailoverApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::PowerHealth(_) => StatusCode::BAD_REQUEST,
             Self::PowerHealthApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Observability(_) => StatusCode::BAD_REQUEST,
+            Self::ObservabilityApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Speedtest(_) => StatusCode::BAD_REQUEST,
             Self::SpeedtestConflict(_) => StatusCode::CONFLICT,
             Self::WireGuard(_) => StatusCode::BAD_REQUEST,
@@ -398,7 +406,9 @@ impl LandscapeApiError {
             | Self::WanFailover(_)
             | Self::WanFailoverApply(_)
             | Self::PowerHealth(_)
-            | Self::PowerHealthApply(_) => {
+            | Self::PowerHealthApply(_)
+            | Self::Observability(_)
+            | Self::ObservabilityApply(_) => {
                 serde_json::json!({})
             }
             Self::Speedtest(_) | Self::SpeedtestConflict(_) => serde_json::json!({}),
@@ -479,6 +489,7 @@ impl LandscapeApiError {
             Self::WanQuality(message) | Self::WanQualityApply(message) => message.clone(),
             Self::WanFailover(message) | Self::WanFailoverApply(message) => message.clone(),
             Self::PowerHealth(message) | Self::PowerHealthApply(message) => message.clone(),
+            Self::Observability(message) | Self::ObservabilityApply(message) => message.clone(),
             Self::Speedtest(message) | Self::SpeedtestConflict(message) => message.clone(),
             Self::WireGuard(message)
             | Self::WireGuardConflict(message)

@@ -29,6 +29,8 @@ pub(crate) mod sink;
 pub(crate) mod workers;
 
 use agg::Batch;
+/// 连接的累计字节/报文快照，供 NetFlow 导出取增量。
+pub use agg::FlowTotal;
 pub use sink::memory::MemoryMetricStore;
 pub mod memory_store {
     pub use crate::sink::memory::MemoryMetricStore;
@@ -163,6 +165,12 @@ impl ConnectMetricEngine {
     pub async fn connect_infos(&self) -> Vec<ConnectRealtimeStatus> {
         let now_ms = now_ms();
         agg::collect_connect_infos(&self.flow_cache, now_ms)
+    }
+
+    /// 全部连接的累计字节/报文（含已结束但仍在窗口内的流），供 NetFlow 导出取增量。
+    pub async fn flow_totals(&self) -> Vec<FlowTotal> {
+        let now_ms = now_ms();
+        agg::collect_flow_totals(&self.flow_cache, now_ms)
     }
 
     pub async fn get_realtime_ip_stats(&self, is_src: bool) -> Vec<IpRealtimeStat> {
