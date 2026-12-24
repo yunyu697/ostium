@@ -381,4 +381,26 @@ export default {
     yes: "Yes",
     close: "Cancel",
   },
+  lldp: {
+    title: "Neighbor Discovery (LLDP)",
+    note: "Listening on LAN interfaces · receive only · sampled every 15s",
+    note_listening: "Listening on {ifaces} · receive only",
+    count: "{n} neighbors",
+    col_iface: "Local interface",
+    col_peer: "Peer",
+    col_port: "Peer port",
+    col_mgmt: "Management",
+    col_ttl: "TTL left",
+    empty_unsupported:
+      "Passive LLDP listening is not supported on this platform",
+    empty_not_listening:
+      "Not listening: interface sockets were not opened — check root privileges and restart the service",
+    empty_silent:
+      "No neighbors yet: the peer device must enable LLDP transmit (often labelled LLDP or neighbor discovery on switches/APs)",
+    loading: "Reading neighbors…",
+    expired: "Expired",
+    remaining_secs: "{secs}s",
+    remaining_mins: "{mins}m",
+    error_unknown: "unknown error",
+  },
 };

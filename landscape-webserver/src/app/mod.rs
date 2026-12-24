@@ -1,6 +1,7 @@
 use crate::docker::host::DockerHostManager;
 use crate::system::device_guard::DeviceGuardService;
 use crate::system::link_diag::LinkDiagService;
+use crate::system::lldp::LldpService;
 use landscape::config_service::gateway_rule_service::GatewayRuleConfigService;
 use std::{path::PathBuf, sync::Arc};
 
@@ -59,6 +60,8 @@ pub struct LandscapeApp {
     pub(crate) device_guard: DeviceGuardService,
     /// 物理链路诊断：sysfs + ethtool 只读采集与 carrier 变化历史。
     pub(crate) link_diag: LinkDiagService,
+    /// LLDP 被动邻居发现：只在 LAN 接口收帧，不主动发送。
+    pub(crate) lldp: LldpService,
     pub(crate) docker_service: LandscapeDockerService,
     /// 宿主 Docker 的安装态与生命周期（与容器事件监听分开）。
     pub(crate) docker_host: DockerHostManager,

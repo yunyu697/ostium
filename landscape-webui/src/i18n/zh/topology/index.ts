@@ -360,4 +360,25 @@ export default {
     yes: "是",
     close: "取消",
   },
+  lldp: {
+    title: "邻居发现（LLDP）",
+    note: "被动监听 LAN 接口 · 只听不发 · 每 15 秒采样",
+    note_listening: "正在监听 {ifaces} · 只听不发",
+    count: "{n} 个邻居",
+    col_iface: "本地接口",
+    col_peer: "对端",
+    col_port: "对端端口",
+    col_mgmt: "管理地址",
+    col_ttl: "剩余有效期",
+    empty_unsupported: "当前平台不支持被动 LLDP 监听",
+    empty_not_listening:
+      "未在监听：接口套接字没建立起来，检查 root 权限后重启服务",
+    empty_silent:
+      "暂未收到邻居：对端设备需开启 LLDP 发送（交换机/AP 上通常叫 LLDP 或 邻居发现）",
+    loading: "正在读取邻居…",
+    expired: "已过期",
+    remaining_secs: "{secs} 秒",
+    remaining_mins: "{mins} 分",
+    error_unknown: "未知错误",
+  },
 };

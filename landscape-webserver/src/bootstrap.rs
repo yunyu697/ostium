@@ -361,6 +361,9 @@ pub(crate) async fn build_app(
         ebpf_paths.clone(),
     );
     let link_diag = crate::system::link_diag::LinkDiagService::new(home_path.clone());
+    // LLDP 只听不发：起监听线程池，220 上没邻居时页面显示空态即可。
+    let lldp = crate::system::lldp::LldpService::new();
+    lldp.start();
     // UPnP 默认关闭，但状态文件必须先读回来：用户在面板里开过就要接着用。
     let upnp = std::sync::Arc::new(
         crate::upnp::service::UpnpService::load(home_path.clone())
@@ -373,6 +376,7 @@ pub(crate) async fn build_app(
         lan_device_directory,
         device_guard,
         link_diag,
+        lldp,
         docker_service,
         docker_host: DockerHostManager::new(),
         ebpf_service,

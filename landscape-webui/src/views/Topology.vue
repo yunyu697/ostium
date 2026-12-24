@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import LinkDiagBadge from "@/components/topology/LinkDiagBadge.vue";
+import LldpNeighborSection from "@/components/topology/LldpNeighborSection.vue";
 import MobileInterfaceList from "@/components/topology/MobileInterfaceList.vue";
 import NetFlow from "@/components/topology/NetFlow.vue";
 import TopologyDetailPanel from "@/components/topology/TopologyDetailPanel.vue";
@@ -11,6 +12,7 @@ import AppIcon from "@/components/icons/AppIcon.vue";
 import { useMobileLayout } from "@/composables/useMobileLayout";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useLinkDiagStore } from "@/stores/linkDiag";
+import { useLldpStore } from "@/stores/lldpNeighbors";
 import { link_is_down, link_verdict } from "@/lib/network/link_diag";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
@@ -31,6 +33,7 @@ const mode = ref<"graph" | "list">("graph");
 const selectedIndex = ref<number | null>(null);
 const ifaceNodeStore = useIfaceNodeStore();
 const linkDiagStore = useLinkDiagStore();
+const lldpStore = useLldpStore();
 const flowRef = ref<{ fit_view: () => void } | null>(null);
 
 function fit_view() {
@@ -203,15 +206,18 @@ watch(
 onMounted(() => {
   ifaceNodeStore.UPDATE_INFO();
   linkDiagStore.START();
+  lldpStore.START();
 });
 
 onUnmounted(() => {
   linkDiagStore.STOP();
+  lldpStore.STOP();
 });
 
 function refresh_all() {
   ifaceNodeStore.UPDATE_INFO();
   linkDiagStore.UPDATE_INFO();
+  lldpStore.UPDATE_INFO();
 }
 </script>
 
@@ -383,6 +389,8 @@ function refresh_all() {
         </table>
       </div>
     </section>
+
+    <LldpNeighborSection />
 
     <section v-if="detailNode" class="pg-card pg-ifdet">
       <div class="pg-ifdet__head">

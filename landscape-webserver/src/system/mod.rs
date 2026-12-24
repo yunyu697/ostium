@@ -11,6 +11,7 @@ pub mod guest_network;
 pub mod info;
 pub mod lan_hostname_config;
 pub mod link_diag;
+pub mod lldp;
 pub mod management_access;
 pub mod metric_config;
 pub mod observability;
