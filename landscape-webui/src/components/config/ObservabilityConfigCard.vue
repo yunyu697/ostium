@@ -51,6 +51,28 @@ const probe_label = computed(() => {
 const title = computed(() => t(`config.obs_${props.kind}_title`));
 const hint = computed(() => t(`config.obs_${props.kind}_desc`));
 
+/** 最近一次失败的原文；只在「当前没有连续失败」时降级为提示，不当作当前故障。 */
+const last_error = computed(() => {
+  if (props.kind === "snmp") return snap.value?.snmp.runtime.last_error ?? "";
+  if (props.kind === "syslog")
+    return snap.value?.syslog.runtime.last_error ?? "";
+  return snap.value?.flow.runtime.last_error ?? "";
+});
+
+/** 连续失败次数：>0 才说明现在仍然断着。SNMP 没有连续失败计数，有 last_error 即视为当前异常。 */
+const streak = computed(() => {
+  if (props.kind === "snmp") {
+    return snap.value?.snmp.runtime.last_error ? 1 : 0;
+  }
+  if (props.kind === "syslog") {
+    return snap.value?.syslog.runtime.consecutive_failures ?? 0;
+  }
+  return snap.value?.flow.runtime.consecutive_failures ?? 0;
+});
+
+/** true = 当前仍在失败（红字）；false 且 last_error 非空 = 已恢复，只留一行浅色「上次失败」。 */
+const failing_now = computed(() => streak.value > 0);
+
 const auth_protocols = [
   "none",
   "md5",
@@ -448,20 +470,14 @@ onMounted(() => {
     </div>
 
     <div
-      v-if="
-        (kind === 'snmp' && snap?.snmp.runtime.last_error) ||
-        (kind === 'syslog' && snap?.syslog.runtime.last_error) ||
-        (kind === 'flow' && snap?.flow.runtime.last_error)
-      "
+      v-if="last_error"
       class="obs-last-error"
+      :class="{ 'obs-last-error--stale': !failing_now }"
     >
-      {{
-        kind === "snmp"
-          ? snap?.snmp.runtime.last_error
-          : kind === "syslog"
-            ? snap?.syslog.runtime.last_error
-            : snap?.flow.runtime.last_error
-      }}
+      <span v-if="!failing_now" class="obs-last-error__tag">{{
+        t("config.obs_last_error_stale")
+      }}</span>
+      {{ last_error }}
     </div>
   </n-card>
 </template>
@@ -536,5 +552,13 @@ onMounted(() => {
   line-height: 18px;
   color: var(--hig-warn);
   word-break: break-all;
+}
+/* 已恢复：保留一条可追溯的最近失败，但不再用告警色冒充当前故障。 */
+.obs-last-error--stale {
+  color: var(--hig-text-2);
+}
+.obs-last-error__tag {
+  margin-right: 4px;
+  opacity: 0.75;
 }
 </style>

@@ -78,4 +78,5 @@ export default {
     "Written into the v5 header to tell export instances apart.",
   obs_flow_runtime:
     "{packets} packets / {records} records sent · {tracked} flows tracked · {ipv6} IPv6 skipped · {streak} consecutive failures",
+  obs_last_error_stale: "Last failure:",
 };

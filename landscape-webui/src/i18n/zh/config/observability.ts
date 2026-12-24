@@ -69,4 +69,5 @@ export default {
   obs_flow_engine_hint: "写进 v5 报文头，用来区分不同导出实例。",
   obs_flow_runtime:
     "已发 {packets} 包 / {records} 条记录 · 跟踪 {tracked} 条连接 · 跳过 IPv6 {ipv6} 条 · 连续失败 {streak} 轮",
+  obs_last_error_stale: "上次失败：",
 };
