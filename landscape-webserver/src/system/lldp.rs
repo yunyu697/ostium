@@ -305,6 +305,18 @@ impl LldpInner {
         before - self.neighbors.len()
     }
 
+    /// 接口本身没了（拔掉网卡、删掉临时口）：挂在它上面的邻居立刻作废。
+    ///
+    /// 只靠 TTL 会把「接口已经不在了」的邻居继续显示到最长 3600 秒，UI 上就变成
+    /// 一行指向不存在的本地口，而且 `local_of` 查不到设备会把它当独立口、标成 down——
+    /// 看起来像「有台设备接着但线断了」，与事实相反。状态真相在后端，就地清掉。
+    fn retire_missing_ifaces(&mut self, present: &[String]) -> usize {
+        let before = self.neighbors.len();
+        self.neighbors.retain(|(iface, _, _), _| present.iter().any(|p| p == iface));
+        self.ifaces.retain(|name, _| present.iter().any(|p| p == name));
+        before - self.neighbors.len()
+    }
+
     fn snapshot(&mut self) -> LldpSnapshot {
         let now = now_secs();
         self.prune_expired(now);
@@ -369,7 +381,14 @@ impl LldpService {
             .spawn(move || {
                 let mut started_ifaces: Vec<String> = Vec::new();
                 loop {
-                    for name in list_candidate_ifaces() {
+                    let present = list_candidate_ifaces();
+                    {
+                        // 先处置消失的接口，再补起新接口：删了口不该再把它的邻居留着。
+                        let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.retire_missing_ifaces(&present);
+                    }
+                    started_ifaces.retain(|name| present.contains(name));
+                    for name in present {
                         if started_ifaces.contains(&name) {
                             continue;
                         }
@@ -718,5 +737,38 @@ mod tests {
         inner.record_frame("br-lan", parsed, at);
         // 记录时按 TTL 算过期时间，早已过期 → 快照里必须为空，不能靠“上次见过”留着。
         assert_eq!(inner.snapshot().neighbors.len(), 0);
+    }
+
+    #[test]
+    fn neighbor_goes_away_with_its_interface() {
+        let mut inner = LldpInner::default();
+        for name in ["br-lan", "ens19"] {
+            inner.ifaces.insert(
+                name.to_string(),
+                LldpIfaceState {
+                    name: name.to_string(),
+                    listening: true,
+                    frames: 0,
+                    last_frame_at: None,
+                    last_error: None,
+                },
+            );
+        }
+        let parsed = parse_lldp_tlvs(&sample_payload()).unwrap();
+        let at = now_secs();
+        inner.record_frame("br-lan", parsed.clone(), at);
+        inner.record_frame("ens19", parsed, at);
+        assert_eq!(inner.snapshot().neighbors.len(), 2);
+
+        // ens19 被删掉（拔线/删临时口）：它的邻居要立刻作废，不能等 TTL 到期。
+        inner.retire_missing_ifaces(&["br-lan".to_string()]);
+        let snap = inner.snapshot();
+        assert_eq!(snap.neighbors.len(), 1);
+        assert_eq!(snap.neighbors[0].iface, "br-lan");
+        assert_eq!(snap.ifaces.len(), 1);
+
+        // 同一次调用重复跑不误删：接口还在的邻居保持不动。
+        inner.retire_missing_ifaces(&["br-lan".to_string()]);
+        assert_eq!(inner.snapshot().neighbors.len(), 1);
     }
 }
