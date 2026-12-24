@@ -1,5 +1,25 @@
 # Changelog
 
+## 26.11.2 — 2026-12-24
+
+### J2：设置页「导出与监控」、目标测试、失败重试与告警
+
+- 缺口：J1 把三条导出接进来了，但面板上既不能配也不能验——改 `observability.json` 只能登 SSH，填错了没有任何地方告诉你「这个目标根本没在听」。J2 要解决「配得上、测得出、坏了要说」：配置进设置页；三种目标各有一次真实连接测试；连续失败能自己开告警、恢复后自己关。
+- 设置页第 5 组「导出与监控」：`/config` 新增一组三张卡（`snmp=cfg-12 / syslog=cfg-6 / flow=cfg-6`），不新开页面——这块的改动频率是「装一次、以后基本不动」，单独占一个导航项不值。凭据框只显示「已配置，留空不修改」，后端本来也只回 `*_configured`；每个开关的说明收进标签后的「?」徽标，不铺常驻长段落。
+- 目标测试三个端点 `POST /api/v1/system/observability/test/{snmp,syslog,flow}`：一律 200 + 可读 `detail`，结论三档而不是布尔——`ok`（有确定证据）/ `unconfirmed`（发了但拿不到回执）/ `failed`（有确定失败证据）。snmp 打本机 161：v2c 走真 GET `sysDescr.0` 取回值；只有 v3 时做无认证引擎发现，收到 REPORT 只证明「服务在应答」，不说「凭据可用」。syslog UDP 只能是 `unconfirmed`，detail 里直接给出口（换 TCP 可得确定结论）；TCP 是真建连真写入。flow 发一个 `count=0` 的 v5 头，收集端按「本轮没有流量」正常处理，不污染统计。
+- 请求体契约（220 逼出的第一个真缺陷）：`Option<Json<ObservabilityUpdate>>` 在「带 `Content-Type: application/json` 但没有 body」时被 axum 直接拒成 400 空 body，而卡片「不带 body 就用当前配置」的契约正相反。改为收 `Bytes` 自己判空：空白 → 当前配置；非空 → 解析 `ProbeUpdate`（三段全 `Option`、`#[serde(default)]`，只给 syslog 一段也能用）；坏 JSON → 400 `observability.invalid` 且 message 可读。`PUT` 仍走严格的 `ObservabilityUpdate`，不放松写入口。
+- syslog 有界重试：首次 + 两次重试（`RETRY_DELAYS=[200ms,1s]`），新增 `retried` 与 `consecutive_failures`，成功一条即把连续失败清零；重试发生在转发任务里，业务线程只做 `try_send`，最坏 10 秒也不回压调用方。flow 增同一个 `consecutive_failures`，成功一轮归零。
+- 告警接入：`SYSLOG_FAILURE_THRESHOLD=5` 条、`FLOW_FAILURE_THRESHOLD=2` 轮，判据是纯函数 `observability_plan`（进 → `open`、退 → `close`），`dedupe_key=observability:syslog|observability:flow`、`severity=warning`、`InsertMode::OnlyWhileUnresolved`，恢复走 `close_matched`，扫描挂在 `scan_once` 末尾，60 秒一轮。用连续失败而不是累计 `failed`，是为了让偶发抖动不开告警。
+- UDP 能看见失败这件事，是三轮才做对的（220 逐轮暴露）：
+  - 第一轮：每条日志新建一个**未连接** socket 去 `send_to`，ICMP 端口不可达差错落在已扔掉的 socket 上，目标早死了 `failed` 还是 0。改成按目标缓存**连接态** socket（`UdpSink`，出错即丢弃、下轮重建）。
+  - 第二轮：连接态下首次发送照旧返回 Ok，差错要等**下一次**发送才以 `ECONNREFUSED` 抛回；而 `deliver_with_retry` 一失败就扔 socket 重连，新 socket 首条必然成功——重试把唯一证据盖掉。220 上 `sent` 涨到 361、`failed=0`、`retried=298`。改为「发送成功后再 `recv` 等一次 ICMP」。
+  - 第三轮：这个等待原来只在 `consecutive_failures > 0` 时才做，于是「要失败过才校验、要校验才会失败」自锁，死目标 150 秒内 `failed` 仍为 0、告警永不开。给 `UdpSink` 加 `fresh`：**新建连接后的第一条投递无条件校验一次**，之后回到仅失败态校验；flow 侧同一处门槛一并改掉，不再依赖「一轮里至少两个包才可能撞出 `ECONNREFUSED`」。
+- 单测：`parse_probe_body` 三条（空 body 用当前配置、只给一段、坏 JSON 可读）、`connected_udp_surfaces_dead_receiver_on_next_send`、`fresh_socket_verification_detects_dead_target_without_prior_failure`、`retry_budget_is_bounded`。
+- 验证：17 项门禁全绿（`sha=55e6eaf58`、`gates=17`、`time=2026-12-24T01:13:02Z`）；二进制 71,382,672 B / `sha256=2da915494fcb02215787b02dd5fdfb878b072b542c4e941dc2c80bd19c5a7968`（远端一致）、`web_index_sha256=cb7be0a9ebb5d080…`（前端自 `788898c6` 未变）、`[prune]` 9008K→5076K 引用缺失 0 / 孤儿 0、回滚点 `/root/.ostium/bak-deploy-55e6eaf58-20261224-094004`；220 `/api/version` = `26.11.2 / git=55e6eaf58`。
+- 220 实机（官方产物）目标测试：空 body → 200 `unconfirmed` 401ms；只给 syslog 一段 → 200；坏 JSON → 400 `observability.invalid`「请求体不是合法 JSON：key must be a string at line 1 column 2」；syslog UDP 5514 → `unconfirmed`（「UDP 没有回执…换 TCP 可得到确定性结论」）；TCP 5514 → `ok` 0ms「已建立 TCP 连接并写入 1 条测试日志」；UDP 5515 无监听 → `failed`「端口没有监听（收到 ICMP 端口不可达）」；flow 9995 → `unconfirmed`、9996 → `failed`；snmp → `ok`「v2c GET sysDescr.0 已回包：Ostium 26.11.2 Linux 6.12.118+deb13-amd64 (built-in read-only SNMP agent)」。主流程 `GET /api/version` 51ms、`GET observability` 52ms、`GET alerts` 54ms，未被探测阻塞。
+- 220 实机故障链：把 syslog 指到死端口后 `failed` 218→249、`retried` 436→498、`consecutive_failures` 31，`last_error=UDP 目标 127.0.0.1:5515 不接受投递：Connection refused (os error 111)`；告警中心开出 `observability:syslog`「远程 syslog 持续投递失败」，detail 为「连续 49 条投递失败（每条已按 200ms / 1s 退避重试两次，累计重试 100 次）」。起监听、目标改回 5514 后 `streak` 归 0、`sent` 继续增长，60 秒内两条告警 `resolved=true ack=true`，detail 追加「（自动确认：远程 syslog 投递已恢复）」；监听端收到 38 行 RFC5424。flow 侧同链：9996 连续 7 轮失败开告警、恢复后自动确认。
+- 边界（不冒充已交付）：syslog 走 UDP 时永远只能给 `unconfirmed`（协议没有回执），要确定性结论必须用 TCP；告警阈值（syslog 5 条、flow 2 轮）是实现在代码里定的数，用户未单独确认；三张前端卡只有 `vue-tsc` + prettier + vitest 的验证，**没有浏览器截图证据**（220 无桌面浏览器）；`PATCH` 单个字段、按目标分组的多接收端、syslog TLS 均未做。
+
 ## 26.11.1 — 2026-12-23
 
 ### J1：可观测性导出（SNMP 只读 / 远程 syslog / NetFlow v5）
