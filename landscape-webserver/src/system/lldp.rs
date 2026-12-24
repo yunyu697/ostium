@@ -32,6 +32,22 @@ const RESCAN_SECS: u64 = 60;
 /// 收包超时：让监听线程定期醒来检查停止标志，而不是永久阻塞在 recv 上。
 const RECV_TIMEOUT_SECS: i64 = 5;
 const MAX_NEIGHBORS: usize = 256;
+/// 收包中断后的重连退避：2、4、8、16、30 秒封顶。
+const RETRY_MIN_SECS: u64 = 2;
+const RETRY_MAX_SECS: u64 = 30;
+
+/// 第 `attempt` 次重连前要等多久。`attempt` 从 1 开始。
+fn retry_delay(attempt: u32) -> Duration {
+    let shift = attempt.saturating_sub(1).min(4);
+    let secs = RETRY_MIN_SECS.saturating_mul(1u64 << shift).min(RETRY_MAX_SECS);
+    Duration::from_secs(secs)
+}
+
+/// `SO_RCVTIMEO` 到期与信号打断都是正常节拍，不算「收包失败」。
+fn recv_is_heartbeat(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::WouldBlock
+        || matches!(err.raw_os_error(), Some(libc::EAGAIN) | Some(libc::EINTR))
+}
 
 fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
@@ -329,6 +345,9 @@ impl LldpInner {
                 .then_with(|| a.system_name.cmp(&b.system_name))
                 .then_with(|| a.chassis_id.cmp(&b.chassis_id))
         });
+        // 接口级错误优先：口恢复了错误跟着消失，不会像全局字段那样一直挂着旧红字。
+        let last_error =
+            ifaces.iter().find_map(|i| i.last_error.clone()).or_else(|| self.last_error.clone());
         LldpSnapshot {
             supported: cfg!(target_os = "linux"),
             listening: ifaces.iter().filter(|i| i.listening).count(),
@@ -336,7 +355,7 @@ impl LldpInner {
             neighbors,
             frames_total: self.frames_total,
             malformed_total: self.malformed_total,
-            last_error: self.last_error.clone(),
+            last_error,
             collected_at: now,
         }
     }
@@ -438,102 +457,126 @@ fn list_candidate_ifaces() -> Vec<String> {
     out
 }
 
+fn set_iface_state(
+    inner: &Arc<Mutex<LldpInner>>,
+    iface: &str,
+    listening: bool,
+    last_error: Option<String>,
+) {
+    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+    let entry = guard.ifaces.entry(iface.to_string()).or_insert_with(|| LldpIfaceState {
+        name: iface.to_string(),
+        listening: false,
+        frames: 0,
+        last_frame_at: None,
+        last_error: None,
+    });
+    entry.listening = listening;
+    entry.last_error = last_error;
+}
+
 fn spawn_listener(iface: String, inner: Arc<Mutex<LldpInner>>) {
     std::thread::Builder::new()
         .name(format!("lldp-{iface}"))
-        .spawn(move || {
-            let ifindex = match ifindex_of(&iface) {
-                Some(v) => v,
-                None => {
-                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
-                    guard.ifaces.insert(
-                        iface.clone(),
-                        LldpIfaceState {
-                            name: iface.clone(),
-                            listening: false,
-                            frames: 0,
-                            last_frame_at: None,
-                            last_error: Some("接口索引读取失败".to_string()),
-                        },
-                    );
-                    return;
-                }
-            };
-            let fd = match open_lldp_socket(ifindex) {
-                Ok(fd) => fd,
-                Err(err) => {
-                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
-                    guard.ifaces.insert(
-                        iface.clone(),
-                        LldpIfaceState {
-                            name: iface.clone(),
-                            listening: false,
-                            frames: 0,
-                            last_frame_at: None,
-                            last_error: Some(err),
-                        },
-                    );
-                    return;
-                }
-            };
-            {
-                let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
-                guard.ifaces.insert(
-                    iface.clone(),
-                    LldpIfaceState {
-                        name: iface.clone(),
-                        listening: true,
-                        frames: 0,
-                        last_frame_at: None,
-                        last_error: None,
-                    },
-                );
-            }
-
-            let mut buf = vec![0u8; 4096];
-            loop {
-                let n =
-                    unsafe { libc::recv(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len(), 0) };
-                if n < 0 {
-                    let err = std::io::Error::last_os_error();
-                    // SO_RCVTIMEO 到期是正常节拍，不是错误。
-                    if err.kind() == std::io::ErrorKind::WouldBlock
-                        || err.raw_os_error() == Some(libc::EAGAIN)
-                        || err.raw_os_error() == Some(libc::EINTR)
-                    {
-                        continue;
-                    }
-                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
-                    if let Some(state) = guard.ifaces.get_mut(&iface) {
-                        state.listening = false;
-                        state.last_error = Some(format!("收包失败：{err}"));
-                    }
-                    guard.last_error = Some(format!("接口 {iface} 收包失败：{err}"));
-                    unsafe { libc::close(fd) };
-                    return;
-                }
-                let frame = &buf[..n as usize];
-                match lldp_payload(frame).and_then(parse_lldp_tlvs) {
-                    Ok(parsed) => {
-                        let at = now_secs();
-                        let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
-                        guard.record_frame(&iface, parsed, at);
-                    }
-                    Err(err) => {
-                        // 不是 LLDP（协议过滤没拦住时可能是别的 802.3 帧）不计坏帧，
-                        // 只有确认是 LLDP 但内容坏了才算，避免把噪声算成解析失败。
-                        let is_lldp = frame.len() >= 14
-                            && matches!(u16::from_be_bytes([frame[12], frame[13]]), ETH_P_LLDP);
-                        if is_lldp {
-                            let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
-                            guard.malformed_total += 1;
-                            guard.last_error = Some(format!("接口 {iface} 丢弃坏帧：{err}"));
-                        }
-                    }
-                }
-            }
-        })
+        .spawn(move || listen_forever(&iface, &inner))
         .ok();
+}
+
+/// 单接口监听循环：**断了要重连，不能一错判死**。
+///
+/// 收包失败不等于这个口废了——网桥口被 `master br-lan` 收编的瞬间、网桥拓扑变化、
+/// 无线口重新上电，都会短暂 `ENETDOWN`。旧实现遇到任何非超时错误就 `return` 收掉线程，
+/// 于是这个口此后永不收包，UI 上留一行「收包失败」红字直到进程重启（220 实测在
+/// `br-lan` 的从站口上必然复现，而 Ostium 的 LAN 全是桥口）。
+/// 现在：收包中断 → 关套接字 → 退避（2/4/8/16/30 秒）→ 重开；接口 down 时先等链路，
+/// 恢复后自行清掉错误。接口真没了（`ifindex` 查不到）才退出，收尾交给 supervisor。
+fn listen_forever(iface: &str, inner: &Arc<Mutex<LldpInner>>) {
+    let mut attempt: u32 = 0;
+    let mut buf = vec![0u8; 4096];
+    loop {
+        if ifindex_of(iface).is_none() {
+            // 口已经不存在：状态由 supervisor 的 retire_missing_ifaces 清理。
+            return;
+        }
+        if iface_operstate(iface).as_deref() == Some("down") {
+            attempt = attempt.saturating_add(1);
+            set_iface_state(
+                inner,
+                iface,
+                false,
+                Some("接口未启用（down），等链路恢复后自动重连".to_string()),
+            );
+            std::thread::sleep(retry_delay(attempt));
+            continue;
+        }
+        let Some(ifindex) = ifindex_of(iface) else { return };
+        let fd = match open_lldp_socket(ifindex) {
+            Ok(fd) => fd,
+            Err(err) => {
+                attempt = attempt.saturating_add(1);
+                let delay = retry_delay(attempt);
+                set_iface_state(
+                    inner,
+                    iface,
+                    false,
+                    Some(format!("监听未建立：{err}，{} 秒后重试", delay.as_secs())),
+                );
+                std::thread::sleep(delay);
+                continue;
+            }
+        };
+        set_iface_state(inner, iface, true, None);
+        attempt = 0;
+
+        let reason = loop {
+            let n = unsafe { libc::recv(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len(), 0) };
+            if n < 0 {
+                let err = std::io::Error::last_os_error();
+                if recv_is_heartbeat(&err) {
+                    continue;
+                }
+                break err.to_string();
+            }
+            let frame = &buf[..n as usize];
+            match lldp_payload(frame).and_then(parse_lldp_tlvs) {
+                Ok(parsed) => {
+                    let at = now_secs();
+                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+                    guard.record_frame(iface, parsed, at);
+                }
+                Err(err) => {
+                    // 不是 LLDP（协议过滤没拦住时可能是别的 802.3 帧）不计坏帧，
+                    // 只有确认是 LLDP 但内容坏了才算，避免把噪声算成解析失败。
+                    let is_lldp = frame.len() >= 14
+                        && matches!(u16::from_be_bytes([frame[12], frame[13]]), ETH_P_LLDP);
+                    if is_lldp {
+                        let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.malformed_total += 1;
+                        guard.last_error = Some(format!("接口 {iface} 丢弃坏帧：{err}"));
+                    }
+                }
+            }
+        };
+
+        // 收包中断：关掉旧套接字，退避后重开。接口真没了下一轮开头就退出。
+        unsafe { libc::close(fd) };
+        attempt = attempt.saturating_add(1);
+        let delay = retry_delay(attempt);
+        set_iface_state(
+            inner,
+            iface,
+            false,
+            Some(format!("收包中断：{reason}，{} 秒后重连", delay.as_secs())),
+        );
+        std::thread::sleep(delay);
+    }
+}
+
+/// `operstate` 为 `down` 说明链路没起来，此时开套接字只会立刻 `ENETDOWN`。
+fn iface_operstate(iface: &str) -> Option<String> {
+    std::fs::read_to_string(format!("/sys/class/net/{iface}/operstate"))
+        .ok()
+        .map(|v| v.trim().to_string())
 }
 
 fn ifindex_of(iface: &str) -> Option<u32> {
@@ -770,5 +813,51 @@ mod tests {
         // 同一次调用重复跑不误删：接口还在的邻居保持不动。
         inner.retire_missing_ifaces(&["br-lan".to_string()]);
         assert_eq!(inner.snapshot().neighbors.len(), 1);
+    }
+
+    /// 重连退避必须单调递增并封顶，否则桥口抖动时会把 CPU 打满或长期不再尝试。
+    #[test]
+    fn retry_delay_backs_off_and_caps() {
+        let secs: Vec<u64> = (1..=7).map(|n| retry_delay(n).as_secs()).collect();
+        assert_eq!(secs, vec![2, 4, 8, 16, 30, 30, 30]);
+        assert!(secs.windows(2).all(|w| w[0] <= w[1]));
+        assert_eq!(retry_delay(u32::MAX).as_secs(), RETRY_MAX_SECS);
+    }
+
+    /// 收包超时与信号打断要按正常节拍放过，其余错误才算中断（要重连）。
+    #[test]
+    fn only_timeout_and_signal_are_heartbeat() {
+        use std::io::{Error, ErrorKind};
+        assert!(recv_is_heartbeat(&Error::from(ErrorKind::WouldBlock)));
+        assert!(recv_is_heartbeat(&Error::from_raw_os_error(libc::EAGAIN)));
+        assert!(recv_is_heartbeat(&Error::from_raw_os_error(libc::EINTR)));
+        // 220 桥口实测：收编进 br-lan 时 recv 会返回 ENETDOWN，这个必须走重连。
+        assert!(!recv_is_heartbeat(&Error::from_raw_os_error(libc::ENETDOWN)));
+        assert!(!recv_is_heartbeat(&Error::from_raw_os_error(libc::EBADF)));
+    }
+
+    /// 接口错误要能自愈：重连成功后 `listening` 与 `last_error` 一起清掉，
+    /// 否则 UI 会一直挂着「收包中断」红字。
+    #[test]
+    fn iface_error_clears_after_reconnect() {
+        let inner = Arc::new(Mutex::new(LldpInner::default()));
+        set_iface_state(&inner, "br-lan", true, Some("收包中断：Network is down".to_string()));
+        {
+            let mut guard = inner.lock().unwrap();
+            let state = guard.ifaces.get_mut("br-lan").unwrap();
+            state.frames = 7;
+            state.last_frame_at = Some(123);
+        }
+        assert!(inner.lock().unwrap().snapshot().last_error.is_some());
+
+        set_iface_state(&inner, "br-lan", true, None);
+        let snap = inner.lock().unwrap().snapshot();
+        let state = snap.ifaces.iter().find(|i| i.name == "br-lan").unwrap();
+        assert!(state.listening);
+        assert!(state.last_error.is_none());
+        // 重连不清计数：否则「此口收到过几帧」会随抖动归零。
+        assert_eq!(state.frames, 7);
+        assert_eq!(state.last_frame_at, Some(123));
+        assert_eq!(snap.last_error, None);
     }
 }
