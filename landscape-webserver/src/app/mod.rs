@@ -64,6 +64,8 @@ pub struct LandscapeApp {
     pub(crate) lldp: LldpService,
     /// 自动发现与手工接线的差异台账：只记录「这条线确认过」，不改接口配置。
     pub(crate) peer_claim: std::sync::Arc<crate::system::peer_claim::PeerClaimStore>,
+    /// 跨 VLAN mDNS 反射：AF_PACKET 旁路收帧，从不 bind 5353。
+    pub(crate) mdns_reflect: std::sync::Arc<crate::system::mdns_reflect::MdnsReflectService>,
     pub(crate) docker_service: LandscapeDockerService,
     /// 宿主 Docker 的安装态与生命周期（与容器事件监听分开）。
     pub(crate) docker_host: DockerHostManager,

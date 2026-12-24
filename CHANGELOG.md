@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.13.2 — 2026-12-25
+
+### L1：跨 VLAN mDNS 反射（开关 + 白名单 + 去重缓存）
+
+- 缺口：mDNS 只在自己那段广播域有效，访客 VLAN 里的手机看不见 LAN 的 AirPlay / 打印机。要给跨段发现，绕不开「把 5353 的报文搬到另一段」；而随手搬会把整段 mDNS 流量灌到对面，等于把隔离打了个洞。
+- 口径（`docs/design/mdns-reflect-2026-12-25.md`）：**默认关闭**；**只反射白名单服务**——报文里出现的每一个服务类型（`_xxx._tcp`/`_xxx._udp`）都在白名单里才转发，出现一个没点名就整条丢弃；**不抢 5353**——Ostium 不 bind、不 listen `0.0.0.0:5353`，只用 `AF_PACKET` 旁路收帧，本机 avahi / mDNSResponder 照旧独占端口。
+- 实现（`landscape-webserver/src/system/mdns_reflect.rs`）：`ETH_P_IP` 旁路套接字按接口绑定，只吃 `UDP:5353`，`PACKET_IGNORE_OUTGOING` + `sll_pkttype` 双保险丢自己的回声（否则每反射一次就在出口再收一次）；转发用单个 UDP 套接字，`IP_MULTICAST_IF` 指向出口地址、`IP_MULTICAST_TTL=255`，从不 bind 端口。DNS 名字解析支持压缩指针与 PTR/NS/CNAME/SRV 目标名，子类型 `_printer._sub._ipp._tcp.local` 归到 `_ipp._tcp`。
+- 去重缓存：key =（入口接口, 载荷哈希），`cache_ttl_secs`（0–60，默认 5）窗口内同一报文不再重复转发——mDNS 查询按 1/2/4 秒重发，没有这层会把同一个问题连续搬三次以上；表上限 2048，超出按过期时间清最旧，不做无界增长。
+- 接口：`GET /api/v1/system/mdns-reflect` 返回配置 + 运行态（每接口 `capturing/packets/ipv4/last_error`）+ 七项计数 + `binds_5353=false` + `ipv6_reflect=false` + `notes`；`PUT` 保存即生效（supervisor 每秒对齐配置与套接字）。可读失败路径：`mdns_reflect.invalid`(400)——接口不存在 / 含 `lo` / 重复后不足两个、白名单空或条目不是服务类型、TTL 越界；`mdns_reflect.store_failed`(500)——写盘失败。坏配置文件按「默认关闭」启动。
+- 边界：只做 IPv4，IPv6 的 `ff02::fb` 未覆盖且接口里写明；不改防火墙、不改接口配置、不动 avahi，停服务即停；不做 mDNS 代理应答（不替别人回答），只搬运；白名单粒度是服务类型，设备级 ACL 留给后续轮；本版不做设置页与日志（L2），界面在 L2 落地。
+- 验证：后端新增 10 条单测（压缩指针与 PTR 目标名解析、子类型归一、混合报文一票否决、无服务类型不搬、白名单归一化、帧级 `UDP:5353` 过滤、配置去重与坏文件回退、缓存有界与 ttl=0 语义）；220 现场见本轮收口记录。
+
 ## 26.13.1 — 2026-12-25
 
 ### K4：自动发现与手工接线的差异清单（收编台账）

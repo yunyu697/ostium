@@ -13,6 +13,7 @@ pub mod lan_hostname_config;
 pub mod link_diag;
 pub mod lldp;
 pub mod management_access;
+pub mod mdns_reflect;
 pub mod metric_config;
 pub mod observability;
 pub mod peer_claim;

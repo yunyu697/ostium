@@ -188,6 +188,10 @@ pub enum LandscapeApiError {
     PeerClaimNotFound(String),
     #[error("peer claim store failed: {0}")]
     PeerClaimStore(String),
+    #[error("mdns reflect invalid: {0}")]
+    MdnsReflectInvalid(String),
+    #[error("mdns reflect store failed: {0}")]
+    MdnsReflectStore(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -281,6 +285,8 @@ impl LandscapeApiError {
             Self::PeerClaimConflict(_) => "lldp_claim.conflict",
             Self::PeerClaimNotFound(_) => "lldp_claim.not_found",
             Self::PeerClaimStore(_) => "lldp_claim.store_failed",
+            Self::MdnsReflectInvalid(_) => "mdns_reflect.invalid",
+            Self::MdnsReflectStore(_) => "mdns_reflect.store_failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
             Self::PathRejection(_) => "request.invalid_path",
@@ -366,6 +372,8 @@ impl LandscapeApiError {
             Self::PeerClaimConflict(_) => StatusCode::CONFLICT,
             Self::PeerClaimNotFound(_) => StatusCode::NOT_FOUND,
             Self::PeerClaimStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::MdnsReflectInvalid(_) => StatusCode::BAD_REQUEST,
+            Self::MdnsReflectStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
             Self::PathRejection(_) => StatusCode::BAD_REQUEST,
@@ -444,6 +452,7 @@ impl LandscapeApiError {
             | Self::PeerClaimConflict(_)
             | Self::PeerClaimNotFound(_)
             | Self::PeerClaimStore(_) => serde_json::json!({}),
+            Self::MdnsReflectInvalid(_) | Self::MdnsReflectStore(_) => serde_json::json!({}),
             Self::Alert(_) | Self::AlertNotFound(_) => serde_json::json!({}),
             Self::Upnp(_) => serde_json::json!({}),
             Self::DeviceGuardConflict(_)
@@ -533,6 +542,7 @@ impl LandscapeApiError {
             | Self::PeerClaimConflict(message)
             | Self::PeerClaimNotFound(message)
             | Self::PeerClaimStore(message) => message.clone(),
+            Self::MdnsReflectInvalid(message) | Self::MdnsReflectStore(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
             // 路径参数的取值错误属于调用方问题，给一句能照着改的话，别把框架内部措辞透出去。
             Self::PathRejection(rejection) => {

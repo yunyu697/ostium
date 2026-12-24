@@ -367,6 +367,11 @@ pub(crate) async fn build_app(
     // 差异台账：只读接口配置，写自己的 peer-claims.json，进程启动即读回。
     let peer_claim =
         std::sync::Arc::new(crate::system::peer_claim::PeerClaimStore::new(home_path.clone()));
+    // mDNS 反射：默认关闭，supervisor 每秒对齐配置与套接字；端口 5353 一律不 bind。
+    let mdns_reflect = std::sync::Arc::new(crate::system::mdns_reflect::MdnsReflectService::new(
+        std::sync::Arc::new(crate::system::mdns_reflect::MdnsReflectStore::new(home_path.clone())),
+    ));
+    mdns_reflect.start();
     // UPnP 默认关闭，但状态文件必须先读回来：用户在面板里开过就要接着用。
     let upnp = std::sync::Arc::new(
         crate::upnp::service::UpnpService::load(home_path.clone())
@@ -381,6 +386,7 @@ pub(crate) async fn build_app(
         link_diag,
         lldp,
         peer_claim,
+        mdns_reflect,
         docker_service,
         docker_host: DockerHostManager::new(),
         ebpf_service,
