@@ -655,7 +655,10 @@ onPaneClick(() => {
     :class="{ 'is-measuring': !isDrawerMode && !canvas_ready }"
     data-testid="topology-page"
   >
-    <MobileTopology v-if="isDrawerMode" />
+    <MobileTopology
+      v-if="isDrawerMode"
+      @select-peer="(id) => emit('update:selected-peer', id)"
+    />
     <VueFlow
       v-else
       class="topology-flow"
