@@ -90,26 +90,36 @@ function remaining(expires_at: number): string {
             v-for="n in store.neighbors"
             :key="`${n.iface}|${n.chassis_id}|${n.port_id}`"
           >
-            <td>
-              <span class="lldp__iface">{{ n.iface }}</span>
+            <td :data-label="t('topology.lldp.col_iface')">
+              <div class="lldp__val">
+                <span class="lldp__iface">{{ n.iface }}</span>
+              </div>
             </td>
-            <td>
-              <span class="lldp__peer">{{ peer_name(n) }}</span>
-              <span class="lldp__sub" :title="peer_meta(n)">{{
-                peer_meta(n)
-              }}</span>
+            <td :data-label="t('topology.lldp.col_peer')">
+              <div class="lldp__val">
+                <span class="lldp__peer">{{ peer_name(n) }}</span>
+                <span class="lldp__sub" :title="peer_meta(n)">{{
+                  peer_meta(n)
+                }}</span>
+              </div>
             </td>
-            <td>
-              <span class="lldp__port">{{ port_label(n) }}</span>
-              <span
-                v-if="n.port_desc && n.port_desc !== n.port_id"
-                class="lldp__sub"
-              >
-                {{ n.port_id }}
-              </span>
+            <td :data-label="t('topology.lldp.col_port')">
+              <div class="lldp__val">
+                <span class="lldp__port">{{ port_label(n) }}</span>
+                <span
+                  v-if="n.port_desc && n.port_desc !== n.port_id"
+                  class="lldp__sub"
+                >
+                  {{ n.port_id }}
+                </span>
+              </div>
             </td>
-            <td class="lldp__mono">{{ n.mgmt_addr ?? "—" }}</td>
-            <td class="lldp__mono">{{ remaining(n.expires_at) }}</td>
+            <td class="lldp__mono" :data-label="t('topology.lldp.col_mgmt')">
+              <div class="lldp__val">{{ n.mgmt_addr ?? "—" }}</div>
+            </td>
+            <td class="lldp__mono" :data-label="t('topology.lldp.col_ttl')">
+              <div class="lldp__val">{{ remaining(n.expires_at) }}</div>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -256,6 +266,10 @@ function remaining(expires_at: number): string {
   font-variant-numeric: tabular-nums;
 }
 
+.lldp__val {
+  min-width: 0;
+}
+
 .lldp__err {
   margin: 8px 0 0;
   color: var(--hig-warn, var(--hig-text2));
@@ -288,9 +302,23 @@ function remaining(expires_at: number): string {
 
   .lldp__tbl td {
     height: auto;
-    padding: 2px 0;
+    padding: 6px 0;
     border-bottom: none;
     white-space: normal;
+  }
+
+  /* 窄档转纵向后每行必须带字段名，否则只剩一串值看不出是什么 */
+  .lldp__tbl td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--hig-text3);
+    font-size: 11px;
+    line-height: 15px;
+    margin-bottom: 2px;
+  }
+
+  .lldp__val {
+    min-width: 0;
   }
 
   .lldp__tbl td:nth-child(1),
