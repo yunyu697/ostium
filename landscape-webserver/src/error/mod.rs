@@ -180,6 +180,14 @@ pub enum LandscapeApiError {
     DeviceGuardApply(String),
     #[error("device guard target not found: {0}")]
     DeviceGuardNotFound(String),
+    #[error("peer claim invalid: {0}")]
+    PeerClaimInvalid(String),
+    #[error("peer claim conflict: {0}")]
+    PeerClaimConflict(String),
+    #[error("peer claim not found: {0}")]
+    PeerClaimNotFound(String),
+    #[error("peer claim store failed: {0}")]
+    PeerClaimStore(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -269,6 +277,10 @@ impl LandscapeApiError {
             Self::DeviceGuardConflict(_) => "device_guard.conflict",
             Self::DeviceGuardApply(_) => "device_guard.apply_failed",
             Self::DeviceGuardNotFound(_) => "device_guard.not_found",
+            Self::PeerClaimInvalid(_) => "lldp_claim.invalid",
+            Self::PeerClaimConflict(_) => "lldp_claim.conflict",
+            Self::PeerClaimNotFound(_) => "lldp_claim.not_found",
+            Self::PeerClaimStore(_) => "lldp_claim.store_failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
             Self::PathRejection(_) => "request.invalid_path",
@@ -350,6 +362,10 @@ impl LandscapeApiError {
             Self::DeviceGuardConflict(_) => StatusCode::CONFLICT,
             Self::DeviceGuardApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::DeviceGuardNotFound(_) => StatusCode::NOT_FOUND,
+            Self::PeerClaimInvalid(_) => StatusCode::BAD_REQUEST,
+            Self::PeerClaimConflict(_) => StatusCode::CONFLICT,
+            Self::PeerClaimNotFound(_) => StatusCode::NOT_FOUND,
+            Self::PeerClaimStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
             Self::PathRejection(_) => StatusCode::BAD_REQUEST,
@@ -424,6 +440,10 @@ impl LandscapeApiError {
                 serde_json::json!({})
             }
             Self::SafeMode(_) | Self::SafeModeConflict(_) => serde_json::json!({}),
+            Self::PeerClaimInvalid(_)
+            | Self::PeerClaimConflict(_)
+            | Self::PeerClaimNotFound(_)
+            | Self::PeerClaimStore(_) => serde_json::json!({}),
             Self::Alert(_) | Self::AlertNotFound(_) => serde_json::json!({}),
             Self::Upnp(_) => serde_json::json!({}),
             Self::DeviceGuardConflict(_)
@@ -509,6 +529,10 @@ impl LandscapeApiError {
             Self::DeviceGuardConflict(message)
             | Self::DeviceGuardApply(message)
             | Self::DeviceGuardNotFound(message) => message.clone(),
+            Self::PeerClaimInvalid(message)
+            | Self::PeerClaimConflict(message)
+            | Self::PeerClaimNotFound(message)
+            | Self::PeerClaimStore(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
             // 路径参数的取值错误属于调用方问题，给一句能照着改的话，别把框架内部措辞透出去。
             Self::PathRejection(rejection) => {

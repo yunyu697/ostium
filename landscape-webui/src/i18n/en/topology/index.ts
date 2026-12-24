@@ -403,6 +403,25 @@ export default {
     remaining_mins: "{mins}m",
     error_unknown: "unknown error",
   },
+  diff: {
+    title: "Wiring diff",
+    summary: "{fresh} unrecorded · {confirmed} confirmed · {gone} unseen",
+    loading: "Reading diff…",
+    load_failed: "Failed to read the diff list; retrying automatically",
+    group_new: "Discovered but not recorded",
+    group_new_empty:
+      "No unrecorded links: every auto-detected link is confirmed",
+    group_confirmed: "Confirmed external links",
+    group_confirmed_empty: "No external link confirmed yet",
+    group_vanished: "Confirmed but currently unseen",
+    group_vanished_empty: "No missing links",
+    reason_iface_absent: "This interface no longer exists",
+    reason_not_heard: "Interface present, peer not heard right now",
+    action_claim: "Record",
+    action_unclaim: "Unconfirm",
+    footnote:
+      "Recording only writes this confirmation ledger — it never touches interface config or manual wiring. Physical links come from passive LLDP; if the peer stops sending, the link shows as unseen here.",
+  },
   peer: {
     title: "Peer device",
     source_badge: "LLDP",

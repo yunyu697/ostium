@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import type { LldpNeighbor } from "@/api/systemLldp";
 import { useLldpStore } from "@/stores/lldpNeighbors";
+import PeerDiffPanel from "@/components/topology/PeerDiffPanel.vue";
 
 const { t } = useI18n();
 const store = useLldpStore();
@@ -124,6 +125,8 @@ function remaining(expires_at: number): string {
         </tbody>
       </table>
     </template>
+
+    <PeerDiffPanel />
 
     <p v-if="failed_text" class="lldp__err">{{ failed_text }}</p>
   </section>

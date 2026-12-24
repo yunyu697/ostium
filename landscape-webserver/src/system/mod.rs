@@ -15,6 +15,7 @@ pub mod lldp;
 pub mod management_access;
 pub mod metric_config;
 pub mod observability;
+pub mod peer_claim;
 pub mod ports;
 pub mod power_health;
 pub mod safe_mode;

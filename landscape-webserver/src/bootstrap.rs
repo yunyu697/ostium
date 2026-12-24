@@ -364,6 +364,9 @@ pub(crate) async fn build_app(
     // LLDP 只听不发：起监听线程池，220 上没邻居时页面显示空态即可。
     let lldp = crate::system::lldp::LldpService::new();
     lldp.start();
+    // 差异台账：只读接口配置，写自己的 peer-claims.json，进程启动即读回。
+    let peer_claim =
+        std::sync::Arc::new(crate::system::peer_claim::PeerClaimStore::new(home_path.clone()));
     // UPnP 默认关闭，但状态文件必须先读回来：用户在面板里开过就要接着用。
     let upnp = std::sync::Arc::new(
         crate::upnp::service::UpnpService::load(home_path.clone())
@@ -377,6 +380,7 @@ pub(crate) async fn build_app(
         device_guard,
         link_diag,
         lldp,
+        peer_claim,
         docker_service,
         docker_host: DockerHostManager::new(),
         ebpf_service,

@@ -62,6 +62,8 @@ pub struct LandscapeApp {
     pub(crate) link_diag: LinkDiagService,
     /// LLDP 被动邻居发现：只在 LAN 接口收帧，不主动发送。
     pub(crate) lldp: LldpService,
+    /// 自动发现与手工接线的差异台账：只记录「这条线确认过」，不改接口配置。
+    pub(crate) peer_claim: std::sync::Arc<crate::system::peer_claim::PeerClaimStore>,
     pub(crate) docker_service: LandscapeDockerService,
     /// 宿主 Docker 的安装态与生命周期（与容器事件监听分开）。
     pub(crate) docker_host: DockerHostManager,
