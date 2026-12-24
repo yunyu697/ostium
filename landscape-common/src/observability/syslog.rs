@@ -49,6 +49,9 @@ const SELF_TARGET_PREFIX: &str = "landscape_common::observability";
 struct UdpSink {
     endpoint: String,
     socket: tokio::net::UdpSocket,
+    /// 这个 socket 上还没校验过 UDP 回执。新连的 socket 首条投递一定「发送成功」
+    /// 却可能撞上死目标，所以首条必须校验一次再放行。
+    fresh: bool,
 }
 
 fn udp_sink() -> &'static tokio::sync::Mutex<Option<UdpSink>> {
@@ -284,9 +287,14 @@ pub async fn probe(config: &SyslogConfig) -> super::ProbeOutcome {
 /// UDP 没有回执，但内核会把 ICMP 端口不可达排在连接态 socket 上，`recv`
 /// 会拿到 `ECONNREFUSED`。一旦已经处于连续失败状态，就不能再把「发送成功」
 /// 当证据：UDP 的发送成功只说明包出了本机。这里每条都多等一小会儿看有没有
-/// 差错回来；从来没失败过时不做这个等待，正常跑不付延迟。
-async fn verify_udp_delivery(sink: &UdpSink, target: &str) -> Result<(), String> {
-    if STATS.consecutive_failures.load(Ordering::Relaxed) == 0 {
+/// 差错回来。
+///
+/// `force` 用于新建 socket 后的首条投递：此时 `consecutive_failures` 还是 0，
+/// 若只按失败态决定是否校验，就成了「要失败过才校验、要校验才会失败」的死锁
+/// ——死目标永远停在成功计数里。首条校验一次，失败即进失败态，后续靠失败态
+/// 继续校验；正常跑仍然只在每次重连付一次 150ms。
+async fn verify_udp_delivery(sink: &UdpSink, target: &str, force: bool) -> Result<(), String> {
+    if !force && STATS.consecutive_failures.load(Ordering::Relaxed) == 0 {
         return Ok(());
     }
     let mut buf = [0u8; 64];
@@ -319,18 +327,25 @@ async fn deliver(record: &Record) -> Result<(), String> {
                     .connect(&target)
                     .await
                     .map_err(|error| format!("UDP 连接 {target} 失败：{error}"))?;
-                *guard = Some(UdpSink { endpoint: target.clone(), socket });
+                *guard = Some(UdpSink { endpoint: target.clone(), socket, fresh: true });
             }
-            let outcome = match guard.as_ref() {
-                Some(sink) => {
-                    match tokio::time::timeout(SEND_TIMEOUT, sink.socket.send(&payload)).await {
-                        Ok(Ok(_)) => verify_udp_delivery(sink, &target).await,
-                        Ok(Err(error)) => Err(format!("UDP 发送到 {target} 失败：{error}")),
-                        Err(_) => Err(format!("UDP 发送到 {target} 超时")),
+            let outcome =
+                match guard.as_mut() {
+                    Some(sink) => {
+                        let fresh = sink.fresh;
+                        let result =
+                            match tokio::time::timeout(SEND_TIMEOUT, sink.socket.send(&payload))
+                                .await
+                            {
+                                Ok(Ok(_)) => verify_udp_delivery(sink, &target, fresh).await,
+                                Ok(Err(error)) => Err(format!("UDP 发送到 {target} 失败：{error}")),
+                                Err(_) => Err(format!("UDP 发送到 {target} 超时")),
+                            };
+                        sink.fresh = false;
+                        result
                     }
-                }
-                None => Err(format!("UDP socket 未就绪：{target}")),
-            };
+                    None => Err(format!("UDP socket 未就绪：{target}")),
+                };
             if outcome.is_err() {
                 // 差错状态留在连接上，扔掉重连，下一次从干净 socket 开始。
                 *guard = None;
@@ -598,5 +613,29 @@ mod tests {
             .await
             .expect_err("接收端没人听时，连接态 socket 的下一次发送必须报错");
         assert_eq!(std::io::ErrorKind::ConnectionRefused, error.kind(), "{error}");
+    }
+
+    /// 新建 socket 的首条投递必须校验：此时还没有失败记录，若按失败态决定是否
+    /// 校验，「要失败过才校验、要校验才会失败」就成死锁——220 上实测 `failed`
+    /// 一直 0、`streak` 不涨、告警永不开，就是这个环。
+    #[tokio::test]
+    async fn fresh_socket_verification_detects_dead_target_without_prior_failure() {
+        let listener = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        drop(listener);
+        let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.expect("bind");
+        socket.connect(("127.0.0.1", port)).await.expect("connect");
+        let _ = socket.send(b"first").await.expect("首次发送一般能成功");
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        let sink = UdpSink {
+            endpoint: format!("127.0.0.1:{port}"),
+            socket,
+            fresh: true,
+        };
+        STATS.consecutive_failures.store(0, Ordering::Relaxed);
+        let error = verify_udp_delivery(&sink, &sink.endpoint, sink.fresh)
+            .await
+            .expect_err("首条投递也要校验，否则死目标永远进不了失败态");
+        assert!(error.contains("不接受投递"), "{error}");
     }
 }

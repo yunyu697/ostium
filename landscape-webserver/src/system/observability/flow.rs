@@ -339,6 +339,9 @@ pub fn encode_packet(records: &[Record], sequence: u32, engine_id: u8, uptime_ms
 struct UdpSink {
     endpoint: String,
     socket: UdpSocket,
+    /// 新连的 socket 上首包一定「发送成功」，却可能撞上死收集器；首包必须校验
+    /// 一次，否则「要失败过才校验、要校验才会失败」成死锁。
+    fresh: bool,
 }
 
 fn udp_sink() -> &'static tokio::sync::Mutex<Option<UdpSink>> {
@@ -359,18 +362,19 @@ async fn send_records(config: &FlowExportConfig, records: &[Record]) -> Result<u
             .connect(&target)
             .await
             .map_err(|error| format!("连接收集器 {target} 失败：{error}"))?;
-        *guard = Some(UdpSink { endpoint: target.clone(), socket });
+        *guard = Some(UdpSink { endpoint: target.clone(), socket, fresh: true });
     }
     let mut sent = 0usize;
     let mut failure: Option<String> = None;
     {
-        let sink = match guard.as_ref() {
+        let sink = match guard.as_mut() {
             Some(sink) => sink,
             None => return Err(format!("UDP socket 未就绪：{target}")),
         };
         // 已经在连续失败态时，不能再把「发送成功」当证据：UDP 发送成功只说明
         // 包出了本机。等一小会儿，看内核有没有把 ICMP 端口不可达排上来。
-        let verify = COUNTERS.consecutive_failures.load(Ordering::Relaxed) > 0;
+        // 新 socket 的首包同样要校验一次，否则死收集器永远停在成功计数里。
+        let mut verify = sink.fresh;
         for chunk in records.chunks(MAX_RECORDS_PER_PACKET) {
             let sequence = SEQUENCE.fetch_add(chunk.len() as u64, Ordering::Relaxed) as u32;
             let packet = encode_packet(chunk, sequence, config.engine_id, uptime_ms());
@@ -384,6 +388,7 @@ async fn send_records(config: &FlowExportConfig, records: &[Record]) -> Result<u
                             failure = Some(format!("收集器 {target} 不接受投递：{error}"));
                             break;
                         }
+                        verify = COUNTERS.consecutive_failures.load(Ordering::Relaxed) > 0;
                     }
                     sent += 1;
                 }
@@ -397,6 +402,8 @@ async fn send_records(config: &FlowExportConfig, records: &[Record]) -> Result<u
                 }
             }
         }
+        // 这一轮已经校验过，后续每包不再付等待。
+        sink.fresh = false;
     }
     if failure.is_some() {
         // 差错状态留在连接上，扔掉重连，下一轮从干净 socket 开始。
