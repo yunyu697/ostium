@@ -183,6 +183,25 @@ function remaining(expires_at: number): string {
   font-size: 11.5px;
 }
 
+/* 卡头是单行排布，窄档放不下「标题 + 来源徽标 + 类型 + 只读说明」，只读说明必须换行，
+   否则它会把整张卡撑出视口（390 档实测溢出 43px，右侧被硬切）。 */
+@media (max-width: 640px) {
+  .peer-detail__head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .peer-detail__head .pg-sp {
+    display: none;
+  }
+
+  .peer-detail__note {
+    flex: 1 1 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
 .peer-detail__facts {
   display: flex;
   flex-wrap: wrap;
