@@ -258,7 +258,7 @@ impl LldpInner {
         }
         let key = (iface.to_string(), parsed.chassis_id.clone(), parsed.port_id.clone());
         let keep = parsed.ttl_secs as i64;
-        let expires_at = at + keep.min(MAX_KEEP_SECS).max(1);
+        let expires_at = at + keep.clamp(1, MAX_KEEP_SECS);
         match self.neighbors.get_mut(&key) {
             Some(existing) => {
                 existing.last_seen = at;
@@ -528,14 +528,14 @@ fn open_lldp_socket(ifindex: u32) -> Result<libc::c_int, String> {
         let fd = libc::socket(
             libc::AF_PACKET,
             libc::SOCK_RAW | libc::SOCK_CLOEXEC,
-            (ETH_P_LLDP as u16).to_be() as libc::c_int,
+            libc::c_int::from(ETH_P_LLDP.to_be()),
         );
         if fd < 0 {
             return Err(format!("创建 AF_PACKET 套接字失败：{}", std::io::Error::last_os_error()));
         }
         let mut addr: libc::sockaddr_ll = std::mem::zeroed();
         addr.sll_family = libc::AF_PACKET as u16;
-        addr.sll_protocol = (ETH_P_LLDP as u16).to_be();
+        addr.sll_protocol = ETH_P_LLDP.to_be();
         addr.sll_ifindex = ifindex as i32;
         if libc::bind(
             fd,
