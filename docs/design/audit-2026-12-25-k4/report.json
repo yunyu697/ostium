@@ -1,0 +1,50 @@
+[
+  {
+    "width": "1440",
+    "page_overflow_px": 0,
+    "panel_w": 1152,
+    "body_overflow": 0,
+    "card_w": 1152,
+    "text": "› 差异清单 2 未记录 1 · 已确认 1 · 看不见 1 发现但没记下来 1 lanp0 → sw-lab-1 Gi1/0/25 收编 已确认的外接线 1 lanp0 → sw-lab-1 Gi1/0/24 上联交换机 Gi1/0/24 撤销确认 已确认，但当前看不见 1 lanp0 → sw-lab-1 Gi1/0/99 接口还在，当前收不到该对端 撤销确认 收编只写这份确认台账，不改接口配置与手工接线；物理连接由 LLDP 被动发现，对端关闭 LLDP 时这里会显示“看不见”。",
+    "counts": {
+      "new": 1,
+      "confirmed": 1,
+      "vanished": 1
+    },
+    "errors": [],
+    "bad_responses": [],
+    "file": "/mnt/c/Users/Tyler Zhang/Doubao/chats/38457613220875522/landscape/docs/design/audit-2026-12-25-k4/k4-diff-1440.png"
+  },
+  {
+    "width": "760",
+    "page_overflow_px": 0,
+    "panel_w": 728,
+    "body_overflow": 0,
+    "card_w": 728,
+    "text": "› 差异清单 2 未记录 1 · 已确认 1 · 看不见 1 发现但没记下来 1 lanp0 → sw-lab-1 Gi1/0/25 收编 已确认的外接线 1 lanp0 → sw-lab-1 Gi1/0/24 上联交换机 Gi1/0/24 撤销确认 已确认，但当前看不见 1 lanp0 → sw-lab-1 Gi1/0/99 接口还在，当前收不到该对端 撤销确认 收编只写这份确认台账，不改接口配置与手工接线；物理连接由 LLDP 被动发现，对端关闭 LLDP 时这里会显示“看不见”。",
+    "counts": {
+      "new": 1,
+      "confirmed": 1,
+      "vanished": 1
+    },
+    "errors": [],
+    "bad_responses": [],
+    "file": "/mnt/c/Users/Tyler Zhang/Doubao/chats/38457613220875522/landscape/docs/design/audit-2026-12-25-k4/k4-diff-760.png"
+  },
+  {
+    "width": "390",
+    "page_overflow_px": 0,
+    "panel_w": 358,
+    "body_overflow": 0,
+    "card_w": 358,
+    "text": "› 差异清单 2 未记录 1 · 已确认 1 · 看不见 1 发现但没记下来 1 lanp0 → sw-lab-1 Gi1/0/25 收编 已确认的外接线 1 lanp0 → sw-lab-1 Gi1/0/24 上联交换机 Gi1/0/24 撤销确认 已确认，但当前看不见 1 lanp0 → sw-lab-1 Gi1/0/99 接口还在，当前收不到该对端 撤销确认 收编只写这份确认台账，不改接口配置与手工接线；物理连接由 LLDP 被动发现，对端关闭 LLDP 时这里会显示“看不见”。",
+    "counts": {
+      "new": 1,
+      "confirmed": 1,
+      "vanished": 1
+    },
+    "errors": [],
+    "bad_responses": [],
+    "file": "/mnt/c/Users/Tyler Zhang/Doubao/chats/38457613220875522/landscape/docs/design/audit-2026-12-25-k4/k4-diff-390.png"
+  }
+]
