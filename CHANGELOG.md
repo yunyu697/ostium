@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.12.1 — 2026-12-24
+
+### K1：拓扑页 LLDP 被动邻居发现
+
+- 缺口：拓扑页只能看见自己这一头的接口和链路状态，对面接的是哪台交换机、哪个端口全靠人记。K1 只做「听」——在以太网接口上被动收 LLDP 帧，把对端系统名、机箱 ID、端口、管理地址与剩余有效期显示在拓扑页。
+- 后端新增 `system/lldp.rs`（约 700 行、8 条单测）：`AF_PACKET` + `SOCK_RAW`（协议 `ETH_P_LLDP=0x88CC`）每接口一线程 `recv`，`SO_RCVTIMEO=5s` 做节拍；接口从 `/sys/class/net` 枚举，只收 `type=1`（`ARPHRD_ETHER`），跳过 `lo` 与 `veth/docker/virbr/lxcbr` 前缀，supervisor 每 60 秒补扫新接口。TLV 解析支持 chassis(1)/port(2)/ttl(3)/port desc(4)/sysname(5)/sysdesc(6)/mgmt(8)，ID 子类型 4（MAC 十六进制）与 7（本地字符串）按类型解，其余十六进制兜底；单层 802.1Q 可剥；长度越界报「TLV N 长度 X 超出报文」不猜；缺 chassis/port/ttl 判坏帧。邻居按 `(iface, chassis_id, port_id)` 归并并刷新 `last_seen`/`expires_at`，`snapshot()` 时剔除过期，单条最多留 `MAX_KEEP_SECS=3600`，上限 256 条。
+- 接口 `GET /api/v1/system/lldp`（路径是一段字面量 `/lldp`，不是 `/lldp/neighbors`：契约探针按后端字面量路径原子匹配前端 baseURL 末段，拆成两段会判 P0「前端调了后端没有的分支」）返回 `supported/listening/ifaces/neighbors/frames_total/malformed_total/last_error/collected_at`，`ifaces` 里逐接口给 `listening/frames/last_frame_at/last_error`。
+- 前端 `LldpNeighborSection.vue` 挂在拓扑板卡与详情面板之间（`pg-card`）：卡头写正在监听的接口清单与「只听不发」，右上角邻居条数；表格列为本地接口 / 对端（系统名 + 机箱 ID）/ 对端端口（描述 + 端口 ID）/ 管理地址 / 剩余有效期；空态按原因分句——不支持、没有在听、监听了但没收到（「对端设备需开启 LLDP 发送」）；有接口收包失败时在卡尾单列一行原因。`stores/lldpNeighbors.ts` 15 秒轮询，进页面 START、离开 STOP 并 `refresh_all`。i18n 中英各一套。
+- 截图逼出来的缺陷（已修，`f2362946`）：≤760px 表格转纵向后只剩一串值，没有字段名，读不出哪行是端口、哪行是地址。给每个 `td` 加 `data-label` 与 `:data-label`，窄档用 `td[data-label]::before{content:attr(data-label)}` 逐字段打标；内容再包一层 `.lldp__val` 保证 `min-width: 0` 不撑破列。
+- 门禁两轮判红就地在提交里修掉：`keep.min(MAX_KEEP_SECS).max(1)` 改 `keep.clamp(1, MAX_KEEP_SECS)`，`(ETH_P_LLDP as u16).to_be()` 去掉多余转换（`ETH_P_LLDP` 本来就是 `u16`）；`package.json`/`systemLldp.ts` 被 PowerShell 整文件重写成 CRLF + 尾部空行，prettier 判红，统一归一化成 LF 后重建提交。
+- 验证：门禁 17 项全绿（`sha=f2362946d`、`gates=17`、`time=2026-12-24T07:44:15Z`）；二进制 71,496,432 B / `sha256=81410b32d487…`（远端一致）、`web_index_sha256=2f5ceaf64d90…`、静态自检 `missing:0 / orphan:0`、回滚点 `/root/.ostium/bak-deploy-f2362946d-20261224-160636`；220 `/api/version` = `26.12.1 / git=f2362946d`。
+- 220 实机验收（官方产物）：`supported=true`、`listening=7`、枚举 8 个接口，`wlan2` 因 `Network is down (os error 100)` 单列 `listening=false` 与 `last_error`，其余帧计数 0、邻居空，卡片显示空态「暂未收到邻居：对端设备需开启 LLDP 发送……」。邻居路径用 220 上临时 `veth`（`lldpt0`/`lldpt1`，名字不带 `veth` 前缀才会被枚举）+ netns 从对端注帧：`chassis=02:11:22:33:44:55`、`port=Gi1/0/24`、`sysname=sw-lab-1`、`mgmt=192.168.5.2`、`ttl=600` 全部按 TLV 落地，卡片同行显示系统名、机箱 ID、端口描述与端口 ID、管理地址、剩余有效期。TTL 过期：同一 key 用 `ttl=20` 刷新后 `expires_at` 立刻收窄，25 秒后 `neighbors: []`，卡片回空态。三档截图 1440/760/390 已入库，窄档逐字段带名。
+- 界面证据 `docs/design/audit-2026-12-24-k1/`：`lldp-card-neighbor-{1440,760,390}.png`、`lldp-card-empty-{1440,760,390}.png`、`topology-{neighbor,empty}-1440-full.png`。
+- 边界（不冒充已交付）：只听不发，不主动发 LLDP、不做对端通告；没有真实交换机对端，邻居路径靠 netns 合成帧验证，厂商互通（Cisco/H3C/华为 TLV 组合）未验；拓扑图画布上的节点与链路仍是本机接口视图，没有把 LLDP 邻居画进图；TTL 只有整条过期剔除，没有半衰提示；`mgmt_addr` 只取第一个管理地址 TLV，多地址不展开。
+
 ## 26.12.0 — 2026-12-24
 
 ### J3：可观测性导出实机验收与卡面口径修正（J 大轮收口）
