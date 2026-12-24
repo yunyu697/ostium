@@ -510,6 +510,65 @@ function scheduleFitTopology(
 }
 
 /**
+ * 对端节点是不是都落在画布可见区内。
+ * 对端节点比网口节点晚到（LLDP 15 秒一轮），首帧 fit 时它们还不存在，
+ * 到时按锚点算出的位置可能落在视口上方——被顶部工具条盖住，看着像没有、也点不开。
+ */
+function peers_within_view(): boolean {
+  const shell = containerRef.value;
+  if (!shell) {
+    return true;
+  }
+  const box = shell.getBoundingClientRect();
+  const margin = 8;
+  const nodes = shell.querySelectorAll<HTMLElement>(".vue-flow__node-peer");
+  if (nodes.length === 0) {
+    return true;
+  }
+  return Array.from(nodes).every((el) => {
+    const rect = el.getBoundingClientRect();
+    return (
+      rect.top >= box.top + margin &&
+      rect.left >= box.left + margin &&
+      rect.bottom <= box.bottom - margin &&
+      rect.right <= box.right - margin
+    );
+  });
+}
+
+/**
+ * 把跑到可见区外的对端节点收回视野。
+ * `readable` 有最小缩放（0.78），图太宽时收不进来，所以再兜一次 `overview`——
+ * 宁可整体缩小，也不能让节点停在工具条底下点不到。
+ */
+async function fitPeersIntoView() {
+  if (peers_within_view()) {
+    return;
+  }
+  await fitTopology(isDrawerMode.value ? "overview" : "readable");
+  if (peers_within_view()) {
+    return;
+  }
+  await fitTopology("overview");
+}
+
+// 对端节点集合变化（首个邻居到达 / 邻居消失 / 多条链接）后收一次视野：
+// 只有真的跑到可见区外才动，避免用户正在看的位置被抢走。
+watch(
+  () => peer_layout.value.nodes.length,
+  (count) => {
+    if (count === 0) {
+      return;
+    }
+    void nextTick(() => {
+      requestAnimationFrame(() => {
+        void fitPeersIntoView();
+      });
+    });
+  },
+);
+
+/**
  * 首次进入只做一次「适配全图」，且 duration=0：
  * - `nodes-initialized` 表示节点已完成测量，此时 fit 才是真实包围盒；
  * - 先 fit 再解除画布透明，避免先露出 zoom=1 的裁切画面再缩放。
@@ -525,6 +584,9 @@ async function fitOnInitialRender() {
     // 即使 fit 内部因为尺寸还没稳定提前返回，也要解除透明，避免画布一直藏着。
     canvas_ready.value = true;
   }
+  // 邻居住在 store 里（比如从别的页跳回来）时 watch 不会为初值触发，
+  // 首帧 fit 也不含这些节点，补一次可见性收拢。
+  void fitPeersIntoView();
 }
 
 function handleFitOverview() {
