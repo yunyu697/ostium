@@ -9,7 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use axum::extract::{Path as AxumPath, State};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
@@ -251,17 +251,36 @@ fn persist(path: &Path, file: &ClaimFile) -> Result<(), LandscapeApiError> {
     Ok(())
 }
 
+/// 读一眼内核当前有哪些网卡（判 `iface_absent` 用）。
+///
+/// 不听监听器的接口表：那张表由 supervisor 每 60 秒补扫，删掉网卡后最多要等一个周期才更新，
+/// 期间会把「接口已经没了」误报成「收不到帧」。这里直接读 `/sys/class/net`，删了就是删了。
+fn live_ifaces() -> Vec<String> {
+    match std::fs::read_dir("/sys/class/net") {
+        Ok(entries) => entries.flatten().filter_map(|e| e.file_name().into_string().ok()).collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
+type IfaceLister = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
+
 /// 收编台账：LLDP 看见的线里，哪些已被确认过。
 pub struct PeerClaimStore {
     path: PathBuf,
     file: RwLock<ClaimFile>,
+    iface_lister: IfaceLister,
 }
 
 impl PeerClaimStore {
     pub fn new(home_path: PathBuf) -> Self {
+        Self::with_iface_lister(home_path, Arc::new(live_ifaces))
+    }
+
+    /// 注入网卡枚举（单测用；读不到时退回监听器视图）。
+    pub fn with_iface_lister(home_path: PathBuf, iface_lister: IfaceLister) -> Self {
         let path = claim_path(&home_path);
         let file = load_state(&path);
-        Self { path, file: RwLock::new(file) }
+        Self { path, file: RwLock::new(file), iface_lister }
     }
 
     /// 只读差异清单：邻居集合 − 台账、交集、台账 − 邻居。
@@ -310,7 +329,13 @@ impl PeerClaimStore {
             }
         }
 
-        let present: HashSet<&str> = snapshot.ifaces.iter().map(|s| s.name.as_str()).collect();
+        let live = (self.iface_lister)();
+        let present: HashSet<&str> = if live.is_empty() {
+            // 读不到内核网卡表时退回监听器视图，宁可说「收不到」也不乱报「接口没了」。
+            snapshot.ifaces.iter().map(|s| s.name.as_str()).collect()
+        } else {
+            live.iter().map(|name| name.as_str()).collect()
+        };
         let mut vanished_links: Vec<VanishedLink> = file
             .claims
             .iter()
@@ -511,7 +536,8 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("ostium-peer-claim-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let store = PeerClaimStore::new(dir.clone());
+        // 注入空枚举 = 读不到内核网卡表，退回监听器视图（单测不依赖跑测机器的网卡）。
+        let store = PeerClaimStore::with_iface_lister(dir.clone(), Arc::new(Vec::new));
         (dir, store)
     }
 
@@ -563,6 +589,25 @@ mod tests {
     }
 
     #[test]
+    fn vanished_reason_follows_live_ifaces_not_listener_snapshot() {
+        // 网卡刚被删掉：监听器的接口表还没补扫（仍列 lanp0），但内核里已经没有它了。
+        // 判据必须以内核为准，否则要等一个 60 秒补扫周期才肯说「接口没了」。
+        let dir =
+            std::env::temp_dir().join(format!("ostium-peer-claim-{}-live", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = PeerClaimStore::with_iface_lister(
+            dir.clone(),
+            Arc::new(|| vec!["ens18".to_string(), "br-lan".to_string()]),
+        );
+        store.add(request("lanp0", "aa:bb", "Gi1/0/24")).unwrap();
+        let snap = snapshot(vec![], vec![iface("lanp0")]);
+        let view = store.diff(&snap);
+        assert_eq!(view.counts.vanished, 1);
+        assert_eq!(view.vanished_links[0].reason, "iface_absent");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn add_rejects_blank_duplicate_and_control_chars() {
         let (dir, store) = temp_store("validate");
         let blank = store.add(request("  ", "aa:bb", "Gi1/0/24"));
@@ -585,7 +630,7 @@ mod tests {
         assert_eq!(first.id, "c0001");
         assert_eq!(second.id, "c0002");
 
-        let reloaded = PeerClaimStore::new(dir.clone());
+        let reloaded = PeerClaimStore::with_iface_lister(dir.clone(), Arc::new(Vec::new));
         let snap = snapshot(
             vec![neighbor("lanp0", "aa:bb", "Gi1/0/24"), neighbor("lanp1", "aa:bb", "Gi1/0/26")],
             vec![iface("lanp0"), iface("lanp1")],
@@ -604,7 +649,7 @@ mod tests {
         assert!(matches!(store.remove("  "), Err(LandscapeApiError::PeerClaimInvalid(_))));
         store.remove(&claim.id).unwrap();
 
-        let reloaded = PeerClaimStore::new(dir.clone());
+        let reloaded = PeerClaimStore::with_iface_lister(dir.clone(), Arc::new(Vec::new));
         let snap = snapshot(vec![neighbor("lanp0", "aa:bb", "Gi1/0/24")], vec![iface("lanp0")]);
         let view = reloaded.diff(&snap);
         assert_eq!(view.counts.confirmed, 0);
