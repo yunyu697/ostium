@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.12.0 — 2026-12-24
+
+### J3：可观测性导出实机验收与卡面口径修正（J 大轮收口）
+
+- 缺口：J2 把三张卡和三个测试端点做出来了，但验收只在接口层——「snmpwalk 真能走通 v2c 与 v3 authPriv 吗、syslog 到底是不是合法 RFC5424、flow 报文能不能被收集端解析、断链了告警开不开、恢复了自己关不关」没有一条是按真实客户端做的。本轮只做这件事：用 220 上的官方产物跑三端验收，把发现的问题就地修掉。
+- 三端验收（`26.12.0 / git=4ef5cbd2f`，官方产物）：
+  - SNMP：`snmpwalk 1.3.6.1.2.1.1` 七行齐全（`sysDescr="Ostium 26.12.0 …"`、`sysObjectID=ccitt.0`、`sysUpTime=62686`、`sysContact=ops@ostium.local`、`sysName=landscape`、`sysLocation=lab-220`、`sysServices=78`），`snmpget` 取 `sysDescr/sysUpTime` 正常，`snmpbulkwalk ipAddrTable` 七条地址正常；v2c 与 v3 authPriv（SHA-256 / AES-128，用户 `monitor`）walk 结果一致；v3 降级到 noAuthNoPriv 回 `Unsupported security level`；`snmpset` v2c/v3 都是 `noAccess`、错 community `Timeout`。
+  - syslog：UDP + TCP 双接收端，35 行全部符合 RFC5424（`PRI=134` = local0.info、app-name `ostium`、msgid 为模块名如 `landscape_ebpf::maps::mac::setting` / `landscape_metric::workers` / `ostium::observability-probe`），首行 `<134>1 2026-12-24T04:20:41Z landscape ostium 769437 … - sync current arp info`；TCP 探针 `ok` 0ms、空 body 探针 `unconfirmed` 401ms。
+  - flow：收集端收到 20 个报文 / 540 条记录，header `version=5 count=30 engine_id=7 sampling=0 bytes=1464`，`flow_sequence` 严格递增（8291→8485），`input/output` 成对（2,0）/（0,2），`dPkts` 合计 8926、`dOctets` 合计 1,471,144；运行态 `packets_sent=328 records_sent=8830 tracked_flows=130 skipped_zero=6409 failures=0`。
+  - 断链/恢复：停接收端 140 秒 → `syslog streak=27`、`flow streak=14`，`last_error` 给出 `Connection refused (os error 111)`；告警中心开出 `observability:syslog`（连续 5 条投递失败、累计重试 12 次）与 `observability:flow`（连续 3 轮，约 30 秒无数据发出）。恢复后 95 秒内 `syslog streak=0`、`flow streak=0`，两条告警 `resolved=true ack=true`，detail 追加「（自动确认：远程 syslog 投递已恢复）」「（自动确认：NetFlow 导出已恢复）」，新增 UDP 行 21 条。
+- 卡面缺陷（截图逼出来的）：`远程 syslog` 卡在「连续失败 0 条」的健康态下，仍用告警色把上次的 `Connection refused` 打在最下面一行，读起来像此刻仍在断。改为按运行态分档：`streak>0` 才是当前故障、保持告警色；已恢复时降级为二级文字（`--hig-text-2`）并加「上次失败：」前缀（新增 i18n `obs_last_error_stale`，中英各一条）。SNMP 没有连续失败计数，按「有 `last_error` 即当前异常」处理。修完重新截图，同一现场显示为灰色「上次失败：UDP 目标 127.0.0.1:5514 不接受投递…」，与健康状态不再混淆。
+- 版本进位单独成提交（`de5c36b8`）再跑发布，避免产物 git 戳落在父提交、与 tag 不一致；`4ef5cbd2` 为卡面修正，发布以它为准。
+- 验证：17 项门禁全绿（`sha=4ef5cbd2f`、`gates=17`、`time=2026-12-24T03:52:26Z`）；二进制 71,381,104 B / `sha256=dfb7d42e7fa147dd…`（远端一致）、`web_index_sha256=910a9968e85651a1…`、`[prune]` 删除 2 个孤儿 9008K→5076K 引用缺失 0 / 孤儿 0、回滚点 `/root/.ostium/bak-deploy-4ef5cbd2f-20261224-121007`；220 `/api/version` = `26.12.0 / git=4ef5cbd2f`。
+- 界面证据：`docs/design/audit-2026-12-24-j3/` 补上 1440 与 760 两档的设置页截图（整组 / 三卡 / `config-group-text.txt` 文本），填掉 J2「三张卡没有浏览器截图证据」那条边界。
+- 边界（不冒充已交付）：验收全部在 220 本机（接收端跑在 220 上、走 `127.0.0.1`），没有跨机器验证；SNMP 仍固定监听 `0.0.0.0`、不能选绑定接口；syslog 仍只有 UDP、没有 TLS，过滤维度只有 `min_level`；flow 仍只有 v5、不采样；告警阈值（syslog 5 条 / flow 2 轮）仍是代码里定的数。
+
 ## 26.11.2 — 2026-12-24
 
 ### J2：设置页「导出与监控」、目标测试、失败重试与告警

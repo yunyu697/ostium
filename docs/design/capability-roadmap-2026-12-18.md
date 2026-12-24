@@ -121,6 +121,8 @@
 
 状态（2026-12-24 09:40）：J2 已交付 `26.11.2 / git=55e6eaf58`（71,382,672 B、`sha256=2da915494fcb0221…`、回滚点 `bak-deploy-55e6eaf58-20261224-094004`，`web_index_sha256=cb7be0a9…` 与 J1 后未变）。设置页新增第 5 组「导出与监控」三卡（snmp=cfg-12、syslog=cfg-6、flow=cfg-6），不新开页面；凭据框只显示「已配置，留空不修改」，每个开关的说明收进标签后的「?」徽标。目标测试 `POST /api/v1/system/observability/test/{snmp,syslog,flow}` 统一 200 + 三档结论（`ok` / `unconfirmed` / `failed`），请求体先判空再解析（空 body 用当前配置、缺段沿用、坏 JSON 回 400 `observability.invalid` 且可读）。导出侧加有界重试（200ms、1s 两档）与 `retried`/`consecutive_failures`，告警 `observability:syslog`(≥5 条) / `observability:flow`(≥2 轮) 走 `OnlyWhileUnresolved` + `close_matched` 自动确认。UDP 可见性是三轮修出来的：未连接 socket 收不到 ICMP → 连接态缓存但首条必成功、重试盖掉证据 → 失败态才校验导致自锁，最终「新建 socket 首条无条件校验一次」。**边界**：syslog UDP 只能给 `unconfirmed`（无回执），确定性结论必须切 TCP；阈值是实现口径；三张前端卡无浏览器截图（220 无桌面浏览器）；多接收端、syslog TLS、`PATCH` 单字段未做。J3 收口需在 220 上另起常驻接收端做三端联调，别把「探测通过」当「长期稳定」。
 
+状态（2026-12-24 12:30）：J 大轮收口完成，**J3 已交付 `26.12.0 / git=4ef5cbd2f`**（71,381,104 B、`sha256=dfb7d42e7fa147dd…`、`web_index_sha256=910a9968…`、回滚点 `/root/.ostium/bak-deploy-4ef5cbd2f-20261224-121007`，门禁 17 项 `time=2026-12-24T03:52:26Z`）。三端按「220 本地接收端」口径全部实机跑通：SNMP v2c 与 v3 authPriv（SHA-256/AES-128）walk `.1.3.6.1.2.1.1` 七行一致、降级被拒、SET 两档 `noAccess`、`snmpbulkwalk ipAddrTable` 正常；syslog UDP+TCP 共 35 行全合 RFC5424（`PRI=134`、app-name `ostium`、msgid 模块名），TCP 探针 `ok`、空 body `unconfirmed`；NetFlow v5 收 20 报文 / 540 记录、序号严格递增、正反成对，运行态 `failures=0`。断链 140 秒开两条告警、恢复 95 秒内 `resolved/ack` 并自动追加确认说明。卡面缺陷（健康态仍用告警色显示上次失败）在 `4ef5cbd2` 修掉，并补 1440/760 两档设置页截图，填掉 J2 的「无浏览器截图」边界。**边界不变**：接收端与设备同机（`127.0.0.1`），未跨机；SNMP 固定 `0.0.0.0`；syslog 无 TLS、过滤只有 `min_level`；flow 只有 v5、不采样；阈值（5 条 / 2 轮）仍是实现内定数。
+
 ### 大轮 K：LLDP / 拓扑自动发现
 
 | 小轮 | 版本 | 内容 | 验收 |
