@@ -33,6 +33,8 @@ const state = computed(
 const is_bridge = computed(
   () => props.data?.kind === "bridge" || props.data?.relation === "bridge",
 );
+/** LLDP 对端边：来源是被动发现，不是本机配置出来的接线，形态必须区分。 */
+const is_peer = computed(() => props.data?.relation === "lldp");
 
 /** 核心节点是 120×92 的竖排块：44px 圆环在上半部，环心比节点中心高 20px。
     普通接口卡直接用 Vue Flow 给的边中点（节点左右缘、垂直居中）。 */
@@ -64,20 +66,26 @@ const geometry = computed(() => {
     class="topo-edge"
     :class="[
       `state-${state}`,
-      { 'is-selected': props.selected, 'is-bridge': is_bridge },
+      {
+        'is-selected': props.selected,
+        'is-bridge': is_bridge,
+        'is-peer': is_peer,
+      },
     ]"
   >
     <path :d="geometry.d" class="topo-edge__line" />
     <!-- 端口点：实心对应 live / idle，空心环对应 disabled / broken（linkEdges 1277–1283） -->
     <circle
-      v-if="(state === 'live' || state === 'idle') && !hide_start_cap"
+      v-if="
+        !is_peer && (state === 'live' || state === 'idle') && !hide_start_cap
+      "
       :cx="geometry.start.x"
       :cy="geometry.start.y"
       r="3.2"
       class="topo-edge__cap is-filled"
     />
     <circle
-      v-if="(state === 'live' || state === 'idle') && !hide_end_cap"
+      v-if="!is_peer && (state === 'live' || state === 'idle') && !hide_end_cap"
       :cx="geometry.end.x"
       :cy="geometry.end.y"
       r="3.2"
@@ -154,6 +162,17 @@ const geometry = computed(() => {
 .is-bridge .topo-edge__line {
   stroke-dasharray: 6 5;
   stroke-opacity: 0.7;
+}
+
+/* LLDP 对端线：来源是邻居自报，不是本机接线——细点线 + 压淡，且不带流动光点 */
+.is-peer .topo-edge__line {
+  stroke-dasharray: 2 4;
+  stroke-opacity: 0.55;
+}
+
+.is-peer.is-selected .topo-edge__line {
+  stroke-dasharray: none;
+  stroke-opacity: 0.95;
 }
 
 .topo-edge__cap {

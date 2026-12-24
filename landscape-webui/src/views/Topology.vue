@@ -7,12 +7,14 @@ import LinkDiagBadge from "@/components/topology/LinkDiagBadge.vue";
 import LldpNeighborSection from "@/components/topology/LldpNeighborSection.vue";
 import MobileInterfaceList from "@/components/topology/MobileInterfaceList.vue";
 import NetFlow from "@/components/topology/NetFlow.vue";
+import PeerDetailCard from "@/components/topology/PeerDetailCard.vue";
 import TopologyDetailPanel from "@/components/topology/TopologyDetailPanel.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
 import { useMobileLayout } from "@/composables/useMobileLayout";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useLinkDiagStore } from "@/stores/linkDiag";
 import { useLldpStore } from "@/stores/lldpNeighbors";
+import { useTopologyPeerStore } from "@/stores/topologyPeers";
 import { link_is_down, link_verdict } from "@/lib/network/link_diag";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
@@ -31,9 +33,12 @@ const { t, te } = useI18n();
 const mobile = useMobileLayout();
 const mode = ref<"graph" | "list">("graph");
 const selectedIndex = ref<number | null>(null);
+/** 选中的外部对端（`lldp:<chassis_id>`）；与接口选中互斥，点对端就清接口。 */
+const selectedPeerId = ref<string | null>(null);
 const ifaceNodeStore = useIfaceNodeStore();
 const linkDiagStore = useLinkDiagStore();
 const lldpStore = useLldpStore();
+const peerStore = useTopologyPeerStore();
 const flowRef = ref<{ fit_view: () => void } | null>(null);
 
 function fit_view() {
@@ -132,6 +137,12 @@ const detailNode = computed(
   () => devs.value.find((d) => d.index === selectedIndex.value) ?? null,
 );
 
+const selectedPeer = computed(() => peerStore.get_by_id(selectedPeerId.value));
+/** 剩余有效期按最后一次采样时间算，不按渲染时刻：数据是 15 秒一份的快照。 */
+const peer_now = computed(
+  () => lldpStore.snapshot?.collected_at ?? Math.floor(Date.now() / 1000),
+);
+
 function zoneLabel(zone: IfaceZoneType): string {
   return zone === IfaceZoneType.undefined
     ? t("interface.zone_undefined")
@@ -184,6 +195,7 @@ function serviceEntry(dev: (typeof devs.value)[number]): string {
 }
 
 function selectDev(dev: (typeof devs.value)[number]) {
+  selectedPeerId.value = null;
   selectedIndex.value = dev.index;
 }
 
@@ -315,6 +327,7 @@ function refresh_all() {
           <NetFlow
             ref="flowRef"
             v-model:selected="selectedIndex"
+            v-model:selected-peer="selectedPeerId"
             class="topology"
           />
         </div>
@@ -391,6 +404,14 @@ function refresh_all() {
     </section>
 
     <LldpNeighborSection />
+
+    <PeerDetailCard
+      v-if="selectedPeer"
+      :key="selectedPeer.id"
+      :peer="selectedPeer"
+      :now="peer_now"
+      :peers_on_iface="peerStore.sibling_count(selectedPeer)"
+    />
 
     <section v-if="detailNode" class="pg-card pg-ifdet">
       <div class="pg-ifdet__head">

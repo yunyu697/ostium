@@ -6,28 +6,37 @@ import { changeColor } from "seemly";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 
 import FlowNode from "@/components/topology/FlowNode.vue";
+import PeerNode from "@/components/topology/PeerNode.vue";
 import RouterCoreNode from "@/components/topology/RouterCoreNode.vue";
 import TopologyEdge from "@/components/topology/TopologyEdge.vue";
 import MobileTopology from "@/components/topology/MobileTopology.vue";
 import TopologyDetailDrawer from "./TopologyDetailDrawer.vue";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 import { useIfaceNodeStore } from "@/stores/iface_node";
-import { CORE_NODE_ID } from "@/stores/iface_node";
+import { CORE_NODE_ID, NODE_WIDTH } from "@/stores/iface_node";
 import { useTopologyMetricsStore } from "@/stores/topologyMetrics";
+import { useTopologyPeerStore } from "@/stores/topologyPeers";
+import type { Peer } from "@/lib/network/lldp_peers";
 
 interface Props {
   fit_padding?: number;
   /** 选中接口的 ifindex，由页面持有：详情卡画在画布下方，不压在画布上。 */
   selected?: number | null;
+  /** 选中的外部对端（`lldp:<chassis_id>`），与接口选中互斥。 */
+  selected_peer?: string | null;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   // 原型画布内边距只有 16px（节点 x=canvas+16），默认 0.3 会把整图缩进 15% 边距。
   fit_padding: 0,
   selected: null,
+  selected_peer: null,
 });
 
-const emit = defineEmits<{ "update:selected": [value: number | null] }>();
+const emit = defineEmits<{
+  "update:selected": [value: number | null];
+  "update:selected-peer": [value: string | null];
+}>();
 
 const {
   fitView,
@@ -39,6 +48,7 @@ const {
 } = useVueFlow();
 const ifaceNodeStore = useIfaceNodeStore();
 const topologyMetrics = useTopologyMetricsStore();
+const peerStore = useTopologyPeerStore();
 const themeVars = useThemeVars();
 const containerRef = ref<HTMLElement | null>(null);
 const { width, height } = useElementSize(containerRef);
@@ -65,10 +75,105 @@ const selectedIface = computed(() =>
 );
 // 原型里选中口只加高亮环，不淡化其余节点；连线也不再按选中态变淡。
 const highlightedIfaces = computed<Set<number> | undefined>(() => undefined);
+
+const PEER_NODE_WIDTH = 200;
+const PEER_NODE_HEIGHT = 96;
+const PEER_GAP_X = 56;
+const PEER_GAP_Y = 14;
+const IFACE_NODE_HEIGHT = 140;
+
+/**
+ * 对端是只读叠加层：位置由本机口决定，绝不动 dagre 算出来的本机节点坐标，
+ * 所以「自动发现」永远不会改写手工接线画出来的结构。
+ */
+const topology_peers = computed<Peer[]>(() => peerStore.peers);
+
+const peer_layout = computed<{ nodes: any[]; edges: any[] }>(() => {
+  const nodes: any[] = [];
+  const edges: any[] = [];
+  const boxes: { x: number; y: number; w: number; h: number }[] =
+    ifaceNodeStore.nodes.map((node: any) => ({
+      x: node.position.x,
+      y: node.position.y,
+      w: node.id === CORE_NODE_ID ? 120 : NODE_WIDTH,
+      h: node.id === CORE_NODE_ID ? 92 : IFACE_NODE_HEIGHT,
+    }));
+  const node_by_id = new Map<string, any>(
+    ifaceNodeStore.nodes.map((node: any) => [String(node.id), node]),
+  );
+
+  const hits = (x: number, y: number): boolean =>
+    boxes.some(
+      (box) =>
+        x < box.x + box.w &&
+        x + PEER_NODE_WIDTH > box.x &&
+        y < box.y + box.h &&
+        y + PEER_NODE_HEIGHT > box.y,
+    );
+
+  for (const peer of topology_peers.value) {
+    // 锚点取第一条链接的本地口：对端总归是挂在某个真实网口上的。
+    const dev = ifaceNodeStore.visible_net_devs.find(
+      (item) => item.name === peer.links[0]?.iface,
+    );
+    const anchor =
+      dev === undefined ? undefined : node_by_id.get(String(dev.index));
+    if (anchor === undefined) {
+      continue;
+    }
+
+    let x = anchor.position.x + NODE_WIDTH + PEER_GAP_X;
+    let y = anchor.position.y;
+    let tries = 0;
+    while (hits(x, y) && tries < 12) {
+      y += PEER_NODE_HEIGHT + PEER_GAP_Y;
+      tries += 1;
+    }
+    if (tries >= 12) {
+      // 竖向排满就往右再开一列，宁可挤一点也不能压在已有节点上。
+      x += PEER_NODE_WIDTH + PEER_GAP_X;
+      y = anchor.position.y;
+    }
+    boxes.push({ x, y, w: PEER_NODE_WIDTH, h: PEER_NODE_HEIGHT });
+
+    const node_id = `peer:${peer.id}`;
+    nodes.push({
+      id: node_id,
+      type: "peer",
+      data: peer,
+      label: peer.system_name ?? peer.chassis_id,
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      position: { x, y },
+    });
+
+    for (const iface of new Set(peer.links.map((link) => link.iface))) {
+      const iface_dev = ifaceNodeStore.visible_net_devs.find(
+        (item) => item.name === iface,
+      );
+      if (iface_dev === undefined) {
+        continue;
+      }
+      edges.push({
+        id: `peer:${peer.id}:${iface_dev.index}`,
+        source: `${iface_dev.index}`,
+        target: node_id,
+        label: "",
+        animated: false,
+        type: "topo",
+        class: "peer-edge",
+        data: { relation: "lldp" },
+      });
+    }
+  }
+
+  return { nodes, edges };
+});
 const flowNodes = computed(() => {
   const highlighted = highlightedIfaces.value;
 
-  return ifaceNodeStore.nodes.map((node) => {
+  const base = ifaceNodeStore.nodes.map((node) => {
     // 核心节点始终留在画面上：它不属于任何网口，选中某个口时不该被淡化。
     const is_core = node.id === CORE_NODE_ID;
     return {
@@ -79,6 +184,8 @@ const flowNodes = computed(() => {
           : "",
     };
   });
+
+  return [...base, ...peer_layout.value.nodes];
 });
 const ifaceStatsByIfindex = computed(
   () =>
@@ -110,7 +217,7 @@ const flowEdges = computed(() => {
     return peer?.dev_status.t === "up" ? "live" : "disabled";
   }
 
-  return ifaceNodeStore.edges.map((edge) => {
+  const normal_edges = ifaceNodeStore.edges.map((edge) => {
     let dimmed = false;
     if (highlighted) {
       if (edge.source === CORE_NODE_ID || edge.target === CORE_NODE_ID) {
@@ -134,6 +241,8 @@ const flowEdges = computed(() => {
       ],
     };
   });
+
+  return [...normal_edges, ...peer_layout.value.edges];
 });
 const flowStyle = computed(() => ({
   "--topology-flow-accent": changeColor(themeVars.value.primaryColor, {
@@ -519,14 +628,23 @@ onUnmounted(() => {
 });
 
 onNodeClick(({ node }) => {
+  // 对端节点与网口节点是两套选择：点对端只开对端详情，不假装它是本机口。
+  if (node.type === "peer") {
+    const peer_id = String(node.id).replace(/^peer:/, "");
+    emit("update:selected", null);
+    emit("update:selected-peer", peer_id);
+    return;
+  }
   if (node.data?.virtual) {
     return;
   }
+  emit("update:selected-peer", null);
   selectedIfaceId.value = Number(node.id);
 });
 
 onPaneClick(() => {
   closePanel();
+  emit("update:selected-peer", null);
 });
 </script>
 
@@ -560,6 +678,13 @@ onPaneClick(() => {
 
       <template #node-router-core="nodeProps">
         <RouterCoreNode :data="nodeProps.data" />
+      </template>
+
+      <template #node-peer="nodeProps">
+        <PeerNode
+          :peer="nodeProps.data"
+          :selected="props.selected_peer === nodeProps.data.id"
+        />
       </template>
 
       <template #node-netflow="nodeProps">
@@ -632,6 +757,14 @@ onPaneClick(() => {
   border: none;
   box-shadow: none;
   padding: 0;
+}
+
+.topology-flow :deep(.vue-flow__node-peer) {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  cursor: pointer;
 }
 
 /* 线态全部落在 TopologyEdge 的 state-* 上（live/idle/disabled/broken），

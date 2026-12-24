@@ -403,4 +403,35 @@ export default {
     remaining_mins: "{mins}m",
     error_unknown: "unknown error",
   },
+  peer: {
+    title: "Peer device",
+    source_badge: "LLDP",
+    source_title: "Discovered passively via LLDP",
+    local_ports: "{n} local ports",
+    more_links: "+{n} more local ports",
+    readonly_note: "Passive · wiring untouched",
+    detail_note:
+      "Read-only overlay: discovered via LLDP, manual wiring is never rewritten",
+    field_chassis: "Chassis ID",
+    field_mgmt: "Management",
+    field_desc: "System description",
+    field_links: "Connections",
+    col_iface: "Local interface",
+    col_attach: "Local attachment",
+    col_port: "Peer port",
+    col_remain: "TTL left",
+    attach_bridge: "Bridge {name}",
+    attach_standalone: "Standalone",
+    conflict_multi_peer: "Multiple peers",
+    conflict_multi_iface: "Multiple ports",
+    upstream: "Upstream side",
+    conflict_multi_peer_note:
+      "{n} peers answered on the same local port: a switch that does not forward LLDP, or several devices, sit behind it",
+    conflict_multi_iface_note:
+      "The same peer appears on {n} local ports: link aggregation, dual uplink, or a loop",
+    upstream_note:
+      "This peer is on the WAN side — usually an ISP or ONT device",
+    link_up: "up",
+    link_down: "down",
+  },
 };
