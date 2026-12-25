@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.14.1 — 2026-12-26
+
+### M1：链路聚合（LACP / 主备）
+
+- 缺口：多口机器上没有把几个物理口并成一条链路的入口，做 LACP trunk 或主备冗余只能登录命令行 `ip link`；交换机侧配了聚合，主机侧没有对应对象，带宽和冗余都用不上。
+- 三条口径（`docs/design/bonding-2026-12-26.md`）：
+  - **一台机器只一个聚合口**：已有聚合口时再建回 409 `bonding.conflict`；要换成员或换模式必须先拆再建，不做「就地改成员」——正在承载流量的聚合口上摘腿，断的是用户自己的网。
+  - **只给两个模式**：`802.3ad`（LACP，需交换机侧把端口配成 trunk）与 `active-backup`（主备，交换机不用配）。其余模式一律不提供：`balance-rr` 会把一条 TCP 流拆到不同口上导致乱序、`broadcast` 自己造风暴、`balance-xor/tlb/alb` 的收益依赖交换机静态聚合配置，给出来只是让人误以为更快。
+  - **只动「空」的口**：成员必须无地址、无上层桥 / VLAN / 别的聚合口、是物理网卡。管理口有地址，天然进不了成员列表，所以卡片不需要「小心断网」的劝阻文案；聚合口建好后也不自动接 `br-lan`，要接就在网桥页手动加。
+- 创建是一个事务，失败按逆序撤回：`ip link add name <bond> type bond mode <mode> miimon <ms>`（`802.3ad` 额外下发 `lacp_rate fast`）→ 逐个 `ip link set <slave> master <bond>` → `ip link set <bond> up`；任一步失败就 `down` → `nomaster` × N → `delete`，并把领域错误回给界面（`bonding.apply_failed`）。落盘失败同样会把刚建的口拆掉，不留「内核里有、配置里没有」的半截状态。
+- 成员准入 7 条判据（`block_reason`）：接口不存在 / 不是物理设备 → `not_physical`；有 `master` 或在网桥里 → `in_bridge`；有 `upper_*`（VLAN、macvlan 等）→ `has_upper`；`addr_info` 非空（含 IPv6 链路本地）→ `has_address`。被挡下的口连同原因一起回给界面，不静默吞掉。2–8 个成员、`miimon` 10–1000 ms（默认 100）、名字 1–15 字符 `[A-Za-z0-9_-]` 且不许 `br-lan`。
+- 读数全部走 sysfs（`/sys/class/net/<bond>/bonding/{mode,slaves,miimon,lacp_rate,active_slave}` 与每个成员的 `operstate/carrier/speed/duplex`），不依赖 `ethtool`——220 上就没有 `ethtool`。速率读不到给 `-1`，界面显示「速率未知」，不当 0 用。
+- 接口：`GET /api/v1/system/bonding`（快照：`bond` 视图 + `candidates` + `blocked` + `supported` + 两模式与上下限）、`POST`（建）、`DELETE`（拆，幂等）；错误码 `bonding.invalid`(400) / `bonding.conflict`(409) / `bonding.apply_failed`(500) / `bonding.store_failed`(500)。配置落 `LAND_HOME_PATH/bonding.json`（目录 0700 / 文件 0600、临时文件 + rename），`bootstrap` 启动时按配置重建，与现场不符就拆重建，失败只 `warn` 不挡启动。
+- 界面（设置页「网络」组，`BondingConfigCard.vue`）：未建时是「名字 / 模式两态段选 / 成员多选（带被挡原因）/ miimon / 预演清单」，预演把三条命令原样摊开再二次确认；已建时只报现场（`bond0`、模式、检测间隔、成员行 `通/断 + 速率 + 双工 + 承载流量`），拆分用 popconfirm。10 秒自刷读数。三档（1440 / 760 / 390）稿侧 `docs/design/proposals/bonding-card.html` 与机侧同一状态。
+- 不做（本轮边界）：无真交换机时验不到 LACP partner 协商，`802.3ad` 只在 sysfs 层确认 `lacp_rate fast` 与成员 `MII status`；不做 VLAN-on-bond、不做 `arp_interval` 探测（只 `miimon`）、不自动接 `br-lan`、不提供「就地改成员/改模式」。双机 HA 留给 `26.14.2`。
+
 ## 26.14.0 — 2026-12-26
 
 ### L5：跨 VLAN mDNS 反射大轮收口（不含新功能）

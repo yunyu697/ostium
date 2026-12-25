@@ -1,4 +1,5 @@
 import backup from "./backup";
+import bonding from "./bonding";
 import dns from "./dns";
 import history from "./history";
 import lanHostname from "./lan_hostname";
@@ -88,6 +89,7 @@ export default {
   conflict: "配置冲突，请刷新后重试",
 
   ...backup,
+  ...bonding,
   ...dns,
   ...history,
   ...lanHostname,

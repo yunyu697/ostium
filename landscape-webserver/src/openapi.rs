@@ -187,6 +187,7 @@ pub fn build_system_openapi_router() -> OpenApiRouter<LandscapeApp> {
         .merge(crate::system::lldp::get_lldp_paths())
         .merge(crate::system::peer_claim::get_lldp_claim_paths())
         .merge(crate::system::mdns_reflect::get_mdns_reflect_paths())
+        .merge(crate::system::bonding::get_bonding_paths())
         .merge(get_wol_paths())
         .merge(get_wireguard_paths())
 }

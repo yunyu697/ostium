@@ -21,6 +21,7 @@ import SelfMonitorConfigCard from "@/components/config/SelfMonitorConfigCard.vue
 import { useCapabilityStore } from "@/stores/capability";
 import MetricConfigCard from "@/components/config/MetricConfigCard.vue";
 import ObservabilityConfigCard from "@/components/config/ObservabilityConfigCard.vue";
+import BondingConfigCard from "@/components/config/BondingConfigCard.vue";
 import MdnsReflectConfigCard from "@/components/config/MdnsReflectConfigCard.vue";
 import BackupConfigCard from "@/components/config/BackupConfigCard.vue";
 import ConfigHistoryCard from "@/components/config/ConfigHistoryCard.vue";
@@ -184,6 +185,7 @@ onMounted(reload);
             class="cfg-12"
           />
           <MdnsReflectConfigCard class="cfg-12" />
+          <BondingConfigCard class="cfg-12" />
         </div>
 
         <div v-show="active_group === 'monitor'" class="cfg-grid">

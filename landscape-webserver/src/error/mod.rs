@@ -192,6 +192,14 @@ pub enum LandscapeApiError {
     MdnsReflectInvalid(String),
     #[error("mdns reflect store failed: {0}")]
     MdnsReflectStore(String),
+    #[error("bonding invalid: {0}")]
+    BondingInvalid(String),
+    #[error("bonding conflict: {0}")]
+    BondingConflict(String),
+    #[error("bonding apply failed: {0}")]
+    BondingApplyFailed(String),
+    #[error("bonding store failed: {0}")]
+    BondingStore(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -287,6 +295,10 @@ impl LandscapeApiError {
             Self::PeerClaimStore(_) => "lldp_claim.store_failed",
             Self::MdnsReflectInvalid(_) => "mdns_reflect.invalid",
             Self::MdnsReflectStore(_) => "mdns_reflect.store_failed",
+            Self::BondingInvalid(_) => "bonding.invalid",
+            Self::BondingConflict(_) => "bonding.conflict",
+            Self::BondingApplyFailed(_) => "bonding.apply_failed",
+            Self::BondingStore(_) => "bonding.store_failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
             Self::PathRejection(_) => "request.invalid_path",
@@ -374,6 +386,10 @@ impl LandscapeApiError {
             Self::PeerClaimStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::MdnsReflectInvalid(_) => StatusCode::BAD_REQUEST,
             Self::MdnsReflectStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::BondingInvalid(_) => StatusCode::BAD_REQUEST,
+            Self::BondingConflict(_) => StatusCode::CONFLICT,
+            Self::BondingApplyFailed(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::BondingStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
             Self::PathRejection(_) => StatusCode::BAD_REQUEST,
@@ -453,6 +469,10 @@ impl LandscapeApiError {
             | Self::PeerClaimNotFound(_)
             | Self::PeerClaimStore(_) => serde_json::json!({}),
             Self::MdnsReflectInvalid(_) | Self::MdnsReflectStore(_) => serde_json::json!({}),
+            Self::BondingInvalid(_)
+            | Self::BondingConflict(_)
+            | Self::BondingApplyFailed(_)
+            | Self::BondingStore(_) => serde_json::json!({}),
             Self::Alert(_) | Self::AlertNotFound(_) => serde_json::json!({}),
             Self::Upnp(_) => serde_json::json!({}),
             Self::DeviceGuardConflict(_)
@@ -543,6 +563,10 @@ impl LandscapeApiError {
             | Self::PeerClaimNotFound(message)
             | Self::PeerClaimStore(message) => message.clone(),
             Self::MdnsReflectInvalid(message) | Self::MdnsReflectStore(message) => message.clone(),
+            Self::BondingInvalid(message)
+            | Self::BondingConflict(message)
+            | Self::BondingApplyFailed(message)
+            | Self::BondingStore(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
             // 路径参数的取值错误属于调用方问题，给一句能照着改的话，别把框架内部措辞透出去。
             Self::PathRejection(rejection) => {

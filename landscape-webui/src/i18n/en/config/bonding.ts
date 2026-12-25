@@ -1,0 +1,61 @@
+export default {
+  bond_title: "Link aggregation",
+  bond_desc:
+    "Bond several idle physical ports into one link. 802.3ad needs the switch side configured as an LACP trunk; active-backup only needs the cables. Members must have no address and no bridge or VLAN on top; one host holds at most one bond.",
+  bond_state_on: "Bonded",
+  bond_state_off: "Not bonded",
+  bond_state_absent: "Configured, interface missing",
+  bond_state_up: "Link up",
+  bond_state_down: "Link down",
+  bond_create: "Create",
+  bond_remove: "Remove",
+  bond_remove_confirm:
+    "Removing the bond releases its members back to standalone ports; traffic on the bond is interrupted.",
+  bond_name: "Bond name",
+  bond_mode: "Mode",
+  bond_mode_hint_lacp:
+    "The switch must run an LACP trunk on the matching ports; both sides must be configured",
+  bond_mode_hint_backup:
+    "No switch configuration; traffic fails over when one leg drops",
+  bond_slaves: "Members",
+  bond_slaves_placeholder: "Pick at least two idle physical ports",
+  bond_slaves_feedback: "{n} / {max} members; at least {min}",
+  bond_slaves_empty: "No member yet; at least two ports are required",
+  bond_miimon: "Link check interval",
+  bond_miimon_value: "checks every {n} ms",
+  bond_miimon_feedback:
+    "ms; a member down longer than this interval fails over to the backup",
+  bond_preview: "Will run",
+  bond_preview_note:
+    "Creation runs these three steps; any failure rolls back in reverse order",
+  bond_step_create:
+    "ip link add name {name} type bond mode {mode} miimon {miimon}",
+  bond_step_join: "ip link set {slave} master {name}",
+  bond_step_up: "ip link set {name} up",
+  bond_step_none: "(no member yet)",
+  bond_blocked: "Unavailable",
+  bond_blocked_has_address: "In use (has an address)",
+  bond_blocked_in_bridge: "Already in a bridge or bond",
+  bond_blocked_has_upper: "A VLAN is stacked on it",
+  bond_blocked_not_physical: "Not a physical port",
+  bond_candidates_empty: "No idle physical port available",
+  bond_active_slave: "Carrying traffic",
+  bond_members_title: "Members",
+  bond_members_empty: "No member yet",
+  bond_member_up: "up",
+  bond_member_down: "down",
+  bond_member_unknown: "unknown",
+  bond_speed_unknown: "speed unknown",
+  bond_time_hint:
+    "Add the bond to br-lan on the bridge page before LAN traffic can use it",
+  bond_unsupported: "This host does not support link aggregation",
+  bond_created: "Bond created",
+  bond_removed: "Bond removed",
+  bond_create_failed: "Create failed",
+  bond_remove_failed: "Remove failed",
+  bond_confirm_title: "Create link aggregation",
+  bond_confirm_body:
+    "The following commands will run; any failure rolls back automatically:",
+  bond_confirm_ok: "Run",
+  bond_cancel: "Cancel",
+};

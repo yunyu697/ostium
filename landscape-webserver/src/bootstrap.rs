@@ -428,6 +428,10 @@ pub(crate) async fn build_app(
         if let Err(error) = crate::system::wifi_guest_ap::apply_persisted_isolation().await {
             tracing::warn!("failed to reapply wifi guest isolation: {error}");
         }
+        // 聚合口不是内核持久对象，重启后要按 bonding.json 重建；失败只记日志。
+        if let Err(error) = crate::system::bonding::apply_persisted_bond().await {
+            tracing::warn!("failed to reapply bond: {error}");
+        }
     });
 
     // update_jobs 是 kernel-job.json 的审计镜像；在这里注入同一个连接池，

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ostium · 链路聚合卡（M1 设计稿）</title>
+    <!--
+      M1 稿侧渲染：只画「链路聚合」这一张设置卡，不复制整页。
+      数值来源：docs/design/ui-control-baseline.md（4px 网格、控件 32、卡头 48、
+      卡正文 16/20/20、圆角 4/8/10/14/999、字号档位）+ src/theme/hig.ts 浅色令牌。
+      三档宽度按 app 实际内容宽度取：1440→1152、760→728、390→358。
+      画的是「已组建」态：机侧截图同一状态（bond0 / 802.3ad / 两条 veth 成员）。
+    -->
+    <style>
+      :root {
+        --canvas: #f5f6f8;
+        --card: #ffffff;
+        --subtle: #f4f5f7;
+        --text: #14171a;
+        --text2: #4a4f57;
+        --text3: #62686f;
+        --accent: #3568d8;
+        --accent-on-tint: #2a53b8;
+        --on-accent: #ffffff;
+        --separator: #e1e4e9;
+        --border: #d6dae1;
+        --ok: #147a44;
+        --warn: #a16000;
+        --err: #c02b2b;
+        --r-8: 8px;
+        --r-ctl: 10px;
+        --r-card: 14px;
+        --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--canvas);
+        color: var(--text);
+        font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC",
+          "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .frame {
+        padding: 20px;
+      }
+      @media (max-width: 1199px) {
+        .frame {
+          padding: 16px;
+        }
+      }
+
+      .card {
+        width: 1152px;
+        background: var(--card);
+        border: 1px solid var(--separator);
+        border-radius: var(--r-card);
+        box-shadow: var(--shadow-card);
+      }
+      @media (max-width: 1199px) {
+        .card {
+          width: 728px;
+        }
+      }
+      @media (max-width: 640px) {
+        .card {
+          width: 358px;
+        }
+      }
+
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 48px;
+        padding: 16px 20px 0;
+      }
+      .card-title {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .head-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .card-body {
+        padding: 16px 20px 20px;
+      }
+      @media (max-width: 640px) {
+        .card-head {
+          padding: 16px 16px 0;
+        }
+        .card-body {
+          padding: 16px;
+        }
+        .card-title {
+          font-size: 15px;
+          line-height: 22px;
+        }
+      }
+
+      .lede {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: var(--r-8);
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text2);
+        background: var(--subtle);
+        white-space: nowrap;
+      }
+      .chip[data-tone="ok"] {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 10%, transparent);
+      }
+      .chip[data-tone="warn"] {
+        color: var(--warn);
+        background: color-mix(in srgb, var(--warn) 10%, transparent);
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .btn {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: var(--r-ctl);
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      /* 拆分：tertiary + error，只描边不实心，避免把破坏性动作画成主按钮 */
+      .btn--danger {
+        height: 28px;
+        padding: 0 12px;
+        border-color: color-mix(in srgb, var(--err) 32%, var(--border));
+        background: color-mix(in srgb, var(--err) 6%, transparent);
+        color: var(--err);
+        font-size: 12px;
+      }
+
+      .live {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--separator);
+      }
+      .live-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .live-name {
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .live-mode {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text2);
+      }
+      .live-miimon {
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text3);
+      }
+
+      .member-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .member-meta {
+        font-size: 11px;
+        line-height: 16px;
+        font-weight: 400;
+        color: var(--text3);
+      }
+      .members {
+        margin-top: 4px;
+      }
+      .member-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        border-bottom: 1px solid var(--separator);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .member-row:last-child {
+        border-bottom: 0;
+      }
+      .member-name {
+        flex: none;
+        width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .member-state {
+        flex: none;
+        width: 32px;
+        color: var(--text3);
+      }
+      .member-state.is-ok {
+        color: var(--ok);
+      }
+      .member-state.is-bad {
+        color: var(--warn);
+      }
+      .member-speed {
+        flex: none;
+        width: 88px;
+        color: var(--text2);
+        font-variant-numeric: tabular-nums;
+      }
+      .member-duplex {
+        flex: none;
+        width: 56px;
+        color: var(--text3);
+      }
+      .feedback {
+        margin-top: 2px;
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text3);
+      }
+
+      /* 390：成员行改两行，速率/双工另起一行，避免三项挤一行被截断 */
+      @media (max-width: 640px) {
+        .member-row {
+          display: grid;
+          grid-template-columns: auto auto 1fr;
+          grid-template-areas:
+            "name state active"
+            "speed speed duplex";
+          row-gap: 2px;
+          height: auto;
+          padding: 8px 0;
+        }
+        .member-name {
+          grid-area: name;
+          width: auto;
+        }
+        .member-state {
+          grid-area: state;
+          width: auto;
+        }
+        .member-active {
+          grid-area: active;
+          justify-self: end;
+        }
+        .member-speed {
+          grid-area: speed;
+          width: auto;
+        }
+        .member-duplex {
+          grid-area: duplex;
+          width: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <section class="card" id="bond-card">
+        <div class="card-head">
+          <div class="card-title">链路聚合</div>
+          <div class="head-actions">
+            <span class="chip" data-tone="ok"><i class="dot"></i>链路已 up</span>
+            <button class="btn btn--danger">拆分</button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="lede">
+            把几个空着的物理口并成一条链路：802.3ad 需要交换机侧把端口配成 LACP
+            trunk，active-backup 只要插线。成员必须是没有地址、没挂桥或 VLAN
+            的口；一台机器只有一个聚合口。
+          </div>
+
+          <div class="live">
+            <div class="live-head">
+              <span class="live-name">bond0</span>
+              <span class="live-mode">802.3ad（LACP）</span>
+              <span class="live-miimon">每 100 毫秒检测一次</span>
+            </div>
+
+            <div class="member-title">
+              成员
+              <span class="member-meta">2 / 8</span>
+            </div>
+
+            <div class="members">
+              <div class="member-row">
+                <span class="member-name">veth-bond-a</span>
+                <span class="member-state is-ok">通</span>
+                <span class="member-speed">1000 Mbps</span>
+                <span class="member-duplex">full</span>
+                <span class="chip member-active" data-tone="ok">承载流量</span>
+              </div>
+              <div class="member-row">
+                <span class="member-name">veth-bond-b</span>
+                <span class="member-state is-ok">通</span>
+                <span class="member-speed">1000 Mbps</span>
+                <span class="member-duplex">full</span>
+              </div>
+            </div>
+
+            <div class="feedback">
+              建好以后要在网桥页把它加进 br-lan，LAN 流量才会走聚合口
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

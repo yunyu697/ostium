@@ -1,5 +1,6 @@
 pub mod alerts;
 pub mod auth_config;
+pub mod bonding;
 pub mod capture;
 pub mod config;
 pub mod config_revision;
