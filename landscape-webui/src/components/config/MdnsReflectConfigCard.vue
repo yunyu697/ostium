@@ -58,6 +58,10 @@ const iface_feedback = computed(() => {
     } else if (candidate.state !== "up") {
       parts.push(t("config.mdns_ifaces_down", { name }));
     }
+    // 两族各判各的：没有 IPv6 只影响 IPv6 那一半，v4 照样能转。
+    if (!candidate.ipv6) {
+      parts.push(t("config.mdns_ifaces_no_ipv6", { name }));
+    }
   }
   return parts.join("；");
 });
@@ -107,7 +111,9 @@ const stats_text = computed(() => {
   if (!s) return "";
   return t("config.mdns_stats", {
     seen: s.seen,
+    seen6: s.seen_ipv6,
     reflected: s.reflected,
+    reflected6: s.reflected_ipv6,
     no_service: s.dropped_no_service,
     not_allowed: s.dropped_not_allowed,
     cache: s.dropped_cache,
@@ -304,7 +310,7 @@ onUnmounted(() => {
       <span class="mdns-stats-sep">·</span>
       {{ last_reflected }}
       <span class="mdns-stats-sep">·</span>
-      {{ t("config.mdns_ipv4_only") }}
+      {{ t("config.mdns_family_line") }}
     </div>
 
     <div class="mdns-log-head">
@@ -329,6 +335,17 @@ onUnmounted(() => {
         class="mdns-log-row"
       >
         <span class="mdns-log-time">{{ clock(event.at) }}</span>
+        <span
+          v-if="event.family !== '-'"
+          class="mdns-log-family"
+          :class="`is-${event.family}`"
+          :title="event.family === 'v6' ? 'IPv6' : 'IPv4'"
+          >{{
+            event.family === "v6"
+              ? t("config.mdns_family_v6")
+              : t("config.mdns_family_v4")
+          }}</span
+        >
         <n-tag
           class="mdns-log-kind"
           size="small"
@@ -503,6 +520,21 @@ onUnmounted(() => {
   flex: none;
 }
 
+/* 地址族标记：定宽小写字，配色只靠语气区分，不加底色块。 */
+.mdns-log-family {
+  flex: none;
+  width: 16px;
+  font-size: 11px;
+  line-height: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+  color: var(--hig-text3);
+}
+
+.mdns-log-family.is-v6 {
+  color: var(--hig-text2);
+}
+
 .mdns-log-path {
   flex: none;
   max-width: 220px;
@@ -536,10 +568,10 @@ onUnmounted(() => {
 @media (max-width: 640px) {
   .mdns-log-row {
     display: grid;
-    grid-template-columns: auto auto 1fr;
+    grid-template-columns: auto auto auto 1fr;
     grid-template-areas:
-      "time kind ."
-      "path path detail";
+      "time family kind ."
+      "path path path detail";
     row-gap: 2px;
     height: auto;
     padding: 8px 0;
@@ -547,6 +579,10 @@ onUnmounted(() => {
   }
   .mdns-log-time {
     grid-area: time;
+    width: auto;
+  }
+  .mdns-log-family {
+    grid-area: family;
     width: auto;
   }
   .mdns-log-kind {

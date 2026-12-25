@@ -21,7 +21,11 @@ export interface MdnsReflectConfig {
 
 export interface MdnsReflectStats {
   seen: number;
+  /** `seen` 里来自 IPv6 的条数。 */
+  seen_ipv6: number;
   reflected: number;
+  /** `reflected` 里经 IPv6 发出去的条数。 */
+  reflected_ipv6: number;
   dropped_no_service: number;
   dropped_not_allowed: number;
   dropped_cache: number;
@@ -36,6 +40,8 @@ export interface MdnsReflectEvent {
     "reflected" | "not_allowed" | "parse_error" | "send_error" | "iface_error";
   at: number;
   iface: string;
+  /** 入包地址族：`v4` / `v6`；接口类错误没有报文，记 `-`。 */
+  family: "v4" | "v6" | "-";
   detail: string;
   targets: string[];
 }
@@ -45,6 +51,8 @@ export interface MdnsIfaceState {
   capturing: boolean;
   packets: number;
   ipv4: string | null;
+  /** 该接口的 IPv6 地址（优先链路本地）；没有则作不了 IPv6 出口。 */
+  ipv6: string | null;
   last_error: string | null;
 }
 
@@ -54,6 +62,7 @@ export interface MdnsIfaceCandidate {
   /** `up` / `down` / `unknown`。 */
   state: string;
   ipv4: string | null;
+  ipv6: string | null;
   selected: boolean;
   capturing: boolean;
 }
@@ -63,7 +72,7 @@ export interface MdnsReflectView {
   running: boolean;
   /** 恒为 false：本模块从不 bind 5353。 */
   binds_5353: boolean;
-  /** 本轮只做 IPv4，`ff02::fb` 未覆盖。 */
+  /** 恒为 true：IPv4（`224.0.0.251`）与 IPv6（`ff02::fb`）两族都反射。 */
   ipv6_reflect: boolean;
   ifaces: MdnsIfaceState[];
   stats: MdnsReflectStats;

@@ -14,7 +14,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::CString;
 use std::hash::{Hash, Hasher};
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -34,7 +34,13 @@ use crate::error::{LandscapeApiError, LandscapeApiResult};
 /// mDNS 固定端口与服务组播组（RFC 6762）。
 const MDNS_PORT: u16 = 5353;
 const MDNS_GROUP: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 251);
+/// IPv6 的 mDNS 组播组 `ff02::fb`（链路本地范围）。
+const MDNS_GROUP_V6: Ipv6Addr = Ipv6Addr::new(0xff02, 0, 0, 0, 0, 0, 0, 0x00fb);
 const ETH_P_IP: u16 = 0x0800;
+const ETH_P_IPV6: u16 = 0x86dd;
+/// 采集套接字按 `ETH_P_ALL` 收，IPv4/IPv6 在解析层分流；单开两个套接字会让
+/// poll 表与 fd 生命周期翻倍，而这条路径上的多余帧只是被快速丢掉。
+const ETH_P_ALL: u16 = 0x0003;
 const ETH_P_8021Q: u16 = 0x8100;
 /// mDNS 报文里的组播 TTL 固定 255，反射时保持同值。
 const MDNS_TTL: i32 = 255;
@@ -265,8 +271,24 @@ pub fn extract_names(packet: &[u8]) -> Option<Vec<String>> {
     Some(names)
 }
 
-/// 从以太网帧里取出 mDNS 载荷：IPv4 + UDP，目的端口 5353。
-pub fn mdns_payload(frame: &[u8]) -> Option<&[u8]> {
+/// 报文所属地址族。事件与去重键都要带它：同一条载荷在 v4 与 v6 上各来一次是两件事。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MdnsFamily {
+    V4,
+    V6,
+}
+
+impl MdnsFamily {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MdnsFamily::V4 => "v4",
+            MdnsFamily::V6 => "v6",
+        }
+    }
+}
+
+/// 从以太网帧里取出 mDNS 载荷：IPv4 / IPv6 + UDP，目的端口 5353。
+pub fn mdns_payload(frame: &[u8]) -> Option<(&[u8], MdnsFamily)> {
     if frame.len() < 14 {
         return None;
     }
@@ -279,10 +301,14 @@ pub fn mdns_payload(frame: &[u8]) -> Option<&[u8]> {
         ethertype = u16::from_be_bytes([frame[16], frame[17]]);
         offset = 18;
     }
-    if ethertype != ETH_P_IP {
-        return None;
+    match ethertype {
+        ETH_P_IP => payload_v4(frame.get(offset..)?).map(|p| (p, MdnsFamily::V4)),
+        ETH_P_IPV6 => payload_v6(frame.get(offset..)?).map(|p| (p, MdnsFamily::V6)),
+        _ => None,
     }
-    let ip = frame.get(offset..)?;
+}
+
+fn payload_v4(ip: &[u8]) -> Option<&[u8]> {
     if ip.len() < 20 || ip[0] >> 4 != 4 {
         return None;
     }
@@ -292,14 +318,38 @@ pub fn mdns_payload(frame: &[u8]) -> Option<&[u8]> {
     }
     let total_len = u16::from_be_bytes([ip[2], ip[3]]) as usize;
     let udp = ip.get(ihl..)?;
-    let dst_port = u16::from_be_bytes([udp[2], udp[3]]);
-    if dst_port != MDNS_PORT {
+    if u16::from_be_bytes([udp[2], udp[3]]) != MDNS_PORT {
         return None;
     }
-    let udp_len = u16::from_be_bytes([udp[4], udp[5]]) as usize;
-    let declared = udp_len.checked_sub(8)?;
+    let declared = (u16::from_be_bytes([udp[4], udp[5]]) as usize).checked_sub(8)?;
     // 以太网最小帧会补零，截到 IP 总长与 UDP 声明长度里较小的那个。
     let capped = total_len.saturating_sub(ihl).saturating_sub(8).min(udp.len() - 8);
+    let len = declared.min(capped);
+    if len == 0 {
+        return None;
+    }
+    Some(&udp[8..8 + len])
+}
+
+/// IPv6：固定 40 字节头。扩展头（逐跳、路由、分片）一律不处理——mDNS 不走它们，
+/// 认到非 UDP 的 next header 就当场放弃，不做「尽力猜偏移」。
+fn payload_v6(ip: &[u8]) -> Option<&[u8]> {
+    if ip.len() < 40 || ip[0] >> 4 != 6 {
+        return None;
+    }
+    if ip[6] != libc::IPPROTO_UDP as u8 {
+        return None;
+    }
+    let payload_len = u16::from_be_bytes([ip[4], ip[5]]) as usize;
+    if payload_len < 8 {
+        return None;
+    }
+    let udp = ip.get(40..)?.get(..payload_len.min(ip.len() - 40))?;
+    if u16::from_be_bytes([udp[2], udp[3]]) != MDNS_PORT {
+        return None;
+    }
+    let declared = (u16::from_be_bytes([udp[4], udp[5]]) as usize).checked_sub(8)?;
+    let capped = payload_len.saturating_sub(8).min(udp.len() - 8);
     let len = declared.min(capped);
     if len == 0 {
         return None;
@@ -438,6 +488,7 @@ fn candidates_view(config: &MdnsReflectConfig, ifaces: &[IfaceRuntime]) -> Vec<M
             selected: config.ifaces.iter().any(|n| n == &name),
             capturing: ifaces.iter().any(|i| i.name == name && i.fd >= 0),
             ipv4: iface_ipv4(&name).map(|ip| ip.to_string()),
+            ipv6: iface_ipv6(&name).map(|ip| ip.to_string()),
             state: iface_operstate(&name),
             name,
         })
@@ -588,17 +639,23 @@ pub struct MdnsIfaceState {
     pub capturing: bool,
     /// 从该接口收到的 mDNS 报文条数。
     pub packets: u64,
-    /// 该接口作为出口时的 IPv4 地址（没有 IPv4 时为空，无法作为出口）。
+    /// 该接口作为出口时的 IPv4 地址（没有 IPv4 时为空）。
     pub ipv4: Option<String>,
+    /// 该接口的 IPv6 地址，优先链路本地（`ff02::fb` 靠它出去）；没有则为空。
+    pub ipv6: Option<String>,
     pub last_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, ToSchema)]
 pub struct MdnsReflectStats {
-    /// 收到的 mDNS 报文总数。
+    /// 收到的 mDNS 报文总数（IPv4 + IPv6）。
     pub seen: u64,
+    /// 其中 IPv6 的条数；`seen - seen_ipv6` 即 IPv4。
+    pub seen_ipv6: u64,
     /// 实际转发出去的报文条数（一帧转发给 N 个出口算 N）。
     pub reflected: u64,
+    /// 其中经 IPv6 发出去的条数。
+    pub reflected_ipv6: u64,
     pub dropped_no_service: u64,
     pub dropped_not_allowed: u64,
     pub dropped_cache: u64,
@@ -614,7 +671,7 @@ pub struct MdnsReflectView {
     pub running: bool,
     /// 恒定 false：本模块从不 bind 5353，只旁路收帧。
     pub binds_5353: bool,
-    /// 本轮只做 IPv4，`ff02::fb` 未覆盖。
+    /// 恒定 true：IPv4（`224.0.0.251`）与 IPv6（`ff02::fb`）两族都反射。
     pub ipv6_reflect: bool,
     pub ifaces: Vec<MdnsIfaceState>,
     pub stats: MdnsReflectStats,
@@ -635,6 +692,8 @@ pub struct MdnsReflectEvent {
     pub at: i64,
     /// 入接口（出错事件里是出错的那个接口）。
     pub iface: String,
+    /// 入包的地址族：`v4` / `v6`。接口类错误没有报文，记 `-`。
+    pub family: String,
     /// 服务类型（逗号分隔）或错误原文；`reflected` 时是被搬的服务类型。
     pub detail: String,
     /// 实际转发到的出口接口。
@@ -642,11 +701,19 @@ pub struct MdnsReflectEvent {
 }
 
 impl MdnsReflectEvent {
-    fn new(kind: &str, at: i64, iface: &str, detail: String, targets: Vec<String>) -> Self {
+    fn new(
+        kind: &str,
+        at: i64,
+        iface: &str,
+        family: &str,
+        detail: String,
+        targets: Vec<String>,
+    ) -> Self {
         Self {
             kind: kind.to_string(),
             at,
             iface: iface.to_string(),
+            family: family.to_string(),
             detail,
             targets,
         }
@@ -660,6 +727,8 @@ pub struct MdnsIfaceCandidate {
     /// `up` / `down` / `unknown`，取自 `/sys/class/net/<name>/operstate`。
     pub state: String,
     pub ipv4: Option<String>,
+    /// 该接口的 IPv6 地址（优先链路本地）；没有则为空，可作 v4 出口但作不了 v6 出口。
+    pub ipv6: Option<String>,
     /// 已经在反射配置里的接口。
     pub selected: bool,
     /// 已经是采集口。
@@ -669,9 +738,19 @@ pub struct MdnsIfaceCandidate {
 struct IfaceRuntime {
     name: String,
     fd: libc::c_int,
+    /// 接口索引：IPv6 组播的出口与 scope 都要它。
+    index: u32,
     ipv4: Option<Ipv4Addr>,
+    /// 优先链路本地地址；`ff02::fb` 没有 scope 出不去。
+    ipv6: Option<Ipv6Addr>,
     packets: u64,
     last_error: Option<String>,
+}
+
+/// 一个转发出口。v4 用源地址选接口，v6 用 ifindex（链路本地组播离不开 scope）。
+enum Exit {
+    V4(Ipv4Addr),
+    V6(u32),
 }
 
 struct Inner {
@@ -681,6 +760,7 @@ struct Inner {
     stats: MdnsReflectStats,
     cache: HashMap<u64, Instant>,
     send_fd: libc::c_int,
+    send_fd_v6: libc::c_int,
     last_error: Option<String>,
     /// 最近事件环形缓冲，新的在前。
     events: VecDeque<MdnsReflectEvent>,
@@ -695,6 +775,7 @@ impl Inner {
             stats: MdnsReflectStats::default(),
             cache: HashMap::new(),
             send_fd: -1,
+            send_fd_v6: -1,
             last_error: None,
             events: VecDeque::new(),
         }
@@ -717,6 +798,9 @@ impl Drop for Inner {
         }
         if self.send_fd >= 0 {
             unsafe { libc::close(self.send_fd) };
+        }
+        if self.send_fd_v6 >= 0 {
+            unsafe { libc::close(self.send_fd_v6) };
         }
     }
 }
@@ -758,6 +842,7 @@ impl MdnsReflectService {
                 capturing: i.fd >= 0,
                 packets: i.packets,
                 ipv4: i.ipv4.map(|ip| ip.to_string()),
+                ipv6: i.ipv6.map(|ip| ip.to_string()),
                 last_error: i.last_error.clone(),
             })
             .collect();
@@ -778,6 +863,11 @@ impl MdnsReflectService {
         }) {
             notes.push("有接口没有 IPv4 地址，只能收不能发".to_string());
         }
+        if config.ifaces.iter().any(|name| {
+            guard.ifaces.iter().find(|i| &i.name == name).map(|i| i.ipv6.is_none()).unwrap_or(true)
+        }) {
+            notes.push("有接口没有 IPv6 地址，只能收不能发（IPv6）".to_string());
+        }
         if let Some(err) = &guard.last_error {
             notes.push(format!("最近一次错误：{err}"));
         }
@@ -789,7 +879,7 @@ impl MdnsReflectService {
             config,
             running: guard.ifaces.iter().any(|i| i.fd >= 0),
             binds_5353: false,
-            ipv6_reflect: false,
+            ipv6_reflect: true,
             ifaces,
             stats: guard.stats.clone(),
             events,
@@ -848,6 +938,10 @@ impl MdnsReflectService {
                 if live != iface.ipv4 {
                     iface.ipv4 = live;
                 }
+                let live6 = iface_ipv6(&iface.name);
+                if live6 != iface.ipv6 {
+                    iface.ipv6 = live6;
+                }
             }
             return;
         }
@@ -857,6 +951,10 @@ impl MdnsReflectService {
         if guard.send_fd >= 0 {
             unsafe { libc::close(guard.send_fd) };
             guard.send_fd = -1;
+        }
+        if guard.send_fd_v6 >= 0 {
+            unsafe { libc::close(guard.send_fd_v6) };
+            guard.send_fd_v6 = -1;
         }
         guard.enabled = config.enabled;
         guard.generation = generation;
@@ -873,18 +971,36 @@ impl MdnsReflectService {
                     "iface_error",
                     now_secs(),
                     "",
+                    "-",
                     format!("发送套接字建立失败：{err}"),
+                    Vec::new(),
+                ));
+            }
+        }
+        match open_send_socket_v6() {
+            Ok(fd) => guard.send_fd_v6 = fd,
+            Err(err) => {
+                guard.last_error = Some(err.clone());
+                guard.push_event(MdnsReflectEvent::new(
+                    "iface_error",
+                    now_secs(),
+                    "",
+                    "-",
+                    format!("IPv6 发送套接字建立失败：{err}"),
                     Vec::new(),
                 ));
             }
         }
         for name in &desired {
             let ipv4 = iface_ipv4(name);
+            let ipv6 = iface_ipv6(name);
             match open_capture_socket(name) {
                 Ok(fd) => guard.ifaces.push(IfaceRuntime {
                     name: name.clone(),
                     fd,
+                    index: iface_index(name).unwrap_or(0),
                     ipv4,
+                    ipv6,
                     packets: 0,
                     last_error: None,
                 }),
@@ -894,13 +1010,16 @@ impl MdnsReflectService {
                         "iface_error",
                         now_secs(),
                         name,
+                        "-",
                         err.clone(),
                         Vec::new(),
                     ));
                     guard.ifaces.push(IfaceRuntime {
                         name: name.clone(),
                         fd: -1,
+                        index: iface_index(name).unwrap_or(0),
                         ipv4,
+                        ipv6,
                         packets: 0,
                         last_error: Some(err),
                     });
@@ -995,11 +1114,12 @@ impl MdnsReflectService {
     }
 
     fn handle_frame(&self, fd: libc::c_int, frame: &[u8]) {
-        let Some(payload) = mdns_payload(frame) else {
+        let Some((payload, family)) = mdns_payload(frame) else {
             return;
         };
         let config = self.store.config();
-        let key = frame_key(fd, payload);
+        let family_label = family.as_str();
+        let key = frame_key(fd, family, payload);
         let cache_ttl = Duration::from_secs(config.cache_ttl_secs as u64);
 
         let mut guard = match self.inner.lock() {
@@ -1007,6 +1127,9 @@ impl MdnsReflectService {
             Err(poisoned) => poisoned.into_inner(),
         };
         guard.stats.seen += 1;
+        if family == MdnsFamily::V6 {
+            guard.stats.seen_ipv6 += 1;
+        }
         if let Some(entry) = guard.ifaces.iter_mut().find(|i| i.fd == fd) {
             entry.packets += 1;
         }
@@ -1023,6 +1146,7 @@ impl MdnsReflectService {
                 "parse_error",
                 at,
                 &in_iface,
+                family_label,
                 "报文无法解析出服务名".to_string(),
                 Vec::new(),
             ));
@@ -1044,6 +1168,7 @@ impl MdnsReflectService {
                     "not_allowed",
                     at,
                     &in_iface,
+                    family_label,
                     detail,
                     Vec::new(),
                 ));
@@ -1065,27 +1190,45 @@ impl MdnsReflectService {
             guard.cache.insert(key, now);
         }
 
-        if guard.send_fd < 0 {
+        // 出口只在同族之间找：v4 报文走 v4 组播，v6 报文走 v6 组播。
+        // 两族各有一套发送套接字，缺哪一套就只少那一族，不牵连另一族。
+        let (send_fd, targets): (libc::c_int, Vec<(String, Exit)>) = match family {
+            MdnsFamily::V4 => (
+                guard.send_fd,
+                guard
+                    .ifaces
+                    .iter()
+                    .filter(|i| i.fd != fd)
+                    .filter_map(|i| i.ipv4.map(|ip| (i.name.clone(), Exit::V4(ip))))
+                    .collect(),
+            ),
+            MdnsFamily::V6 => (
+                guard.send_fd_v6,
+                guard
+                    .ifaces
+                    .iter()
+                    .filter(|i| i.fd != fd)
+                    .filter_map(|i| {
+                        // 链路本地地址本身带不出接口信息，出口靠 ifindex + scope 指定，
+                        // 这里只需要「这个接口确实有 IPv6 地址」这一个事实。
+                        i.ipv6.map(|_| (i.name.clone(), Exit::V6(i.index)))
+                    })
+                    .collect(),
+            ),
+        };
+        if send_fd < 0 {
             guard.stats.dropped_send += 1;
-            guard.last_error = Some("发送套接字未建立".to_string());
+            let detail = format!("{} 发送套接字未建立", family_label);
+            guard.last_error = Some(detail.clone());
             guard.push_event(MdnsReflectEvent::new(
                 "send_error",
                 at,
                 &in_iface,
-                "发送套接字未建立".to_string(),
+                family_label,
+                detail,
                 Vec::new(),
             ));
             return;
-        }
-        let send_fd = guard.send_fd;
-        let mut targets: Vec<(String, Ipv4Addr)> = Vec::new();
-        for iface in &guard.ifaces {
-            if iface.fd == fd {
-                continue;
-            }
-            if let Some(ip) = iface.ipv4 {
-                targets.push((iface.name.clone(), ip));
-            }
         }
         if targets.is_empty() {
             guard.stats.dropped_send += 1;
@@ -1093,7 +1236,8 @@ impl MdnsReflectService {
                 "send_error",
                 at,
                 &in_iface,
-                "没有可作为出口的接口地址".to_string(),
+                family_label,
+                format!("没有可作为 {} 出口的接口地址", family_label),
                 Vec::new(),
             ));
             return;
@@ -1101,8 +1245,12 @@ impl MdnsReflectService {
         let mut sent = 0u64;
         let mut first_error: Option<String> = None;
         let mut sent_to: Vec<String> = Vec::new();
-        for (name, ip) in &targets {
-            match send_multicast(send_fd, *ip, payload) {
+        for (name, exit) in &targets {
+            let result = match exit {
+                Exit::V4(ip) => send_multicast(send_fd, *ip, payload),
+                Exit::V6(index) => send_multicast_v6(send_fd, *index, payload),
+            };
+            match result {
                 Ok(()) => {
                     sent += 1;
                     sent_to.push(name.clone());
@@ -1115,15 +1263,32 @@ impl MdnsReflectService {
             }
         }
         guard.stats.reflected += sent;
+        if family == MdnsFamily::V6 {
+            guard.stats.reflected_ipv6 += sent;
+        }
         let services = service_types(&names).join(", ");
         if sent > 0 {
             guard.stats.last_reflected_at = Some(now_secs());
             guard.last_error = None;
-            guard.push_event(MdnsReflectEvent::new("reflected", at, &in_iface, services, sent_to));
+            guard.push_event(MdnsReflectEvent::new(
+                "reflected",
+                at,
+                &in_iface,
+                family_label,
+                services,
+                sent_to,
+            ));
         } else if let Some(err) = first_error {
             guard.stats.dropped_send += 1;
             guard.last_error = Some(err.clone());
-            guard.push_event(MdnsReflectEvent::new("send_error", at, &in_iface, err, Vec::new()));
+            guard.push_event(MdnsReflectEvent::new(
+                "send_error",
+                at,
+                &in_iface,
+                family_label,
+                err,
+                Vec::new(),
+            ));
         }
     }
 
@@ -1161,9 +1326,10 @@ impl Inner {
     }
 }
 
-fn frame_key(fd: libc::c_int, payload: &[u8]) -> u64 {
+fn frame_key(fd: libc::c_int, family: MdnsFamily, payload: &[u8]) -> u64 {
     let mut hasher = DefaultHasher::new();
     fd.hash(&mut hasher);
+    family.hash(&mut hasher);
     payload.hash(&mut hasher);
     hasher.finish()
 }
@@ -1207,17 +1373,55 @@ fn iface_ipv4(name: &str) -> Option<Ipv4Addr> {
     }
 }
 
-/// 打开采集套接字：`AF_PACKET` + `ETH_P_IP`，只绑这一个接口。
+fn iface_ipv6(name: &str) -> Option<Ipv6Addr> {
+    unsafe {
+        let mut addrs: *mut libc::ifaddrs = std::ptr::null_mut();
+        if libc::getifaddrs(&mut addrs) != 0 {
+            return None;
+        }
+        let mut cursor = addrs;
+        let mut link_local: Option<Ipv6Addr> = None;
+        let mut global: Option<Ipv6Addr> = None;
+        while !cursor.is_null() {
+            let entry = &*cursor;
+            if !entry.ifa_addr.is_null()
+                && (*entry.ifa_addr).sa_family as libc::c_int == libc::AF_INET6
+                && !entry.ifa_name.is_null()
+            {
+                let cname = std::ffi::CStr::from_ptr(entry.ifa_name);
+                if cname.to_bytes() == name.as_bytes() {
+                    let sin6 = &*(entry.ifa_addr as *const libc::sockaddr_in6);
+                    let ip = Ipv6Addr::from(sin6.sin6_addr.s6_addr);
+                    // `ff02::fb` 是链路本地组播：有链路本地地址就用它当出口源，
+                    // 没有才退到全局地址（组播出口仍由 ifindex 指定）。
+                    if ip.is_unicast_link_local() {
+                        if link_local.is_none() {
+                            link_local = Some(ip);
+                        }
+                    } else if !ip.is_loopback() && global.is_none() {
+                        global = Some(ip);
+                    }
+                }
+            }
+            cursor = entry.ifa_next;
+        }
+        libc::freeifaddrs(addrs);
+        link_local.or(global)
+    }
+}
+
+/// 打开采集套接字：`AF_PACKET` + `ETH_P_ALL`，只绑这一个接口。
 ///
 /// 注意这里**不碰 5353**：套接字在链路层收帧，端口是后面解析出来的。avahi 之类
-/// 继续独占 5353，互不影响。
+/// 继续独占 5353，互不影响。IPv4/IPv6 都在同一个套接字上收，由 `mdns_payload`
+/// 按以太网类型分流——每接口只留一个 fd，poll 表长度与接口数一一对应。
 fn open_capture_socket(iface: &str) -> Result<libc::c_int, String> {
     let index = iface_index(iface).ok_or_else(|| format!("接口不存在：{iface}"))?;
     unsafe {
         let fd = libc::socket(
             libc::AF_PACKET,
             libc::SOCK_RAW | libc::SOCK_CLOEXEC,
-            libc::c_int::from(ETH_P_IP.to_be()),
+            libc::c_int::from(ETH_P_ALL.to_be()),
         );
         if fd < 0 {
             return Err(format!("创建 AF_PACKET 套接字失败：{}", std::io::Error::last_os_error()));
@@ -1233,7 +1437,7 @@ fn open_capture_socket(iface: &str) -> Result<libc::c_int, String> {
         );
         let mut addr: libc::sockaddr_ll = std::mem::zeroed();
         addr.sll_family = libc::AF_PACKET as u16;
-        addr.sll_protocol = ETH_P_IP.to_be();
+        addr.sll_protocol = ETH_P_ALL.to_be();
         addr.sll_ifindex = index as i32;
         if libc::bind(
             fd,
@@ -1300,6 +1504,67 @@ fn send_multicast(fd: libc::c_int, src: Ipv4Addr, payload: &[u8]) -> Result<(), 
             0,
             &addr as *const libc::sockaddr_in as *const libc::sockaddr,
             std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t,
+        );
+        if sent < 0 {
+            return Err(std::io::Error::last_os_error().to_string());
+        }
+        Ok(())
+    }
+}
+
+/// IPv6 转发套接字：只做 IPv6（`IPV6_V6ONLY`），不 bind 5353。
+fn open_send_socket_v6() -> Result<libc::c_int, String> {
+    unsafe {
+        let fd = libc::socket(libc::AF_INET6, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, 0);
+        if fd < 0 {
+            return Err(format!("创建 IPv6 UDP 套接字失败：{}", std::io::Error::last_os_error()));
+        }
+        let only: libc::c_int = 1;
+        libc::setsockopt(
+            fd,
+            libc::IPPROTO_IPV6,
+            libc::IPV6_V6ONLY,
+            &only as *const libc::c_int as *const libc::c_void,
+            std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+        );
+        Ok(fd)
+    }
+}
+
+/// 向 `ff02::fb` 发一帧。出口由 `IPV6_MULTICAST_IF`（ifindex）+ `sin6_scope_id` 共同指定：
+/// 链路本地组播没有 scope 就出不去，光设组播接口在部分内核上仍会 EINVAL。
+fn send_multicast_v6(fd: libc::c_int, index: u32, payload: &[u8]) -> Result<(), String> {
+    unsafe {
+        if libc::setsockopt(
+            fd,
+            libc::IPPROTO_IPV6,
+            libc::IPV6_MULTICAST_IF,
+            &index as *const u32 as *const libc::c_void,
+            std::mem::size_of::<u32>() as libc::socklen_t,
+        ) != 0
+        {
+            return Err(format!("设置 IPv6 出口接口失败：{}", std::io::Error::last_os_error()));
+        }
+        let hops: libc::c_int = MDNS_TTL as libc::c_int;
+        libc::setsockopt(
+            fd,
+            libc::IPPROTO_IPV6,
+            libc::IPV6_MULTICAST_HOPS,
+            &hops as *const libc::c_int as *const libc::c_void,
+            std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+        );
+        let mut addr: libc::sockaddr_in6 = std::mem::zeroed();
+        addr.sin6_family = libc::AF_INET6 as u16;
+        addr.sin6_port = MDNS_PORT.to_be();
+        addr.sin6_addr = libc::in6_addr { s6_addr: MDNS_GROUP_V6.octets() };
+        addr.sin6_scope_id = index;
+        let sent = libc::sendto(
+            fd,
+            payload.as_ptr() as *const libc::c_void,
+            payload.len(),
+            0,
+            &addr as *const libc::sockaddr_in6 as *const libc::sockaddr,
+            std::mem::size_of::<libc::sockaddr_in6>() as libc::socklen_t,
         );
         if sent < 0 {
             return Err(std::io::Error::last_os_error().to_string());
@@ -1439,26 +1704,85 @@ mod tests {
         frame
     }
 
+    /// 同一份载荷包成 IPv6 以太网帧（`ff02::fb` + UDP/5353）。
+    fn ethernet_frame_v6(payload: &[u8]) -> Vec<u8> {
+        let mut frame = vec![0u8; 14];
+        frame[12..14].copy_from_slice(&ETH_P_IPV6.to_be_bytes());
+        let mut ip = vec![0u8; 40];
+        ip[0] = 0x60;
+        ip[4..6].copy_from_slice(&((8 + payload.len()) as u16).to_be_bytes());
+        ip[6] = libc::IPPROTO_UDP as u8;
+        ip[7] = 255;
+        ip[8..24].copy_from_slice(&Ipv6Addr::LOCALHOST.octets());
+        ip[24..40].copy_from_slice(&MDNS_GROUP_V6.octets());
+        let mut udp = vec![0u8; 8];
+        udp[0..2].copy_from_slice(&5353u16.to_be_bytes());
+        udp[2..4].copy_from_slice(&MDNS_PORT.to_be_bytes());
+        udp[4..6].copy_from_slice(&((8 + payload.len()) as u16).to_be_bytes());
+        frame.extend(ip);
+        frame.extend(udp);
+        frame.extend_from_slice(payload);
+        frame
+    }
+
     #[test]
     fn frame_path_reflects_whitelisted_service_and_drops_others() {
         let whitelist = vec!["_airplay._tcp".to_string()];
 
         let frame = ethernet_frame(&airplay_query());
-        let payload = mdns_payload(&frame).expect("payload");
+        let (payload, family) = mdns_payload(&frame).expect("payload");
+        assert_eq!(family, MdnsFamily::V4);
         let names = extract_names(payload).expect("names");
         assert_eq!(decide(&names, &whitelist), Decision::Reflect);
 
         // 同一条链路上换成 _raop 的查询：白名单没点名，不搬。
         let frame = ethernet_frame(&build_packet(&[("_raop._tcp.local", 12)], &[]));
-        let payload = mdns_payload(&frame).expect("payload");
+        let (payload, _) = mdns_payload(&frame).expect("payload");
         let names = extract_names(payload).expect("names");
         assert!(matches!(decide(&names, &whitelist), Decision::NotAllowed(_)));
 
         // 主机名 A 查询不属于任何服务，也不搬。
         let frame = ethernet_frame(&build_packet(&[("appletv.local", 1)], &[]));
-        let payload = mdns_payload(&frame).expect("payload");
+        let (payload, _) = mdns_payload(&frame).expect("payload");
         let names = extract_names(payload).expect("names");
         assert_eq!(decide(&names, &whitelist), Decision::NoService);
+    }
+
+    #[test]
+    fn ipv6_frame_yields_same_payload_and_family() {
+        let packet = build_packet(&[("_airplay._tcp.local", 12)], &[]);
+        let frame = ethernet_frame_v6(&packet);
+        let (payload, family) = mdns_payload(&frame).expect("v6 payload");
+        assert_eq!(family, MdnsFamily::V6);
+        assert_eq!(payload, &packet[..]);
+
+        // 同一份载荷在两族上是两条独立报文：去重键必须不同，否则一边会把另一边吃掉。
+        assert_ne!(frame_key(7, MdnsFamily::V4, &packet), frame_key(7, MdnsFamily::V6, &packet));
+        // 入口 fd 不同也是两条：不同接口上的同名查询不该互相压制。
+        assert_ne!(frame_key(7, MdnsFamily::V6, &packet), frame_key(8, MdnsFamily::V6, &packet));
+    }
+
+    #[test]
+    fn ipv6_frame_rejects_non_udp_and_wrong_port() {
+        let packet = build_packet(&[("_airplay._tcp.local", 12)], &[]);
+
+        // next header 不是 UDP（这里换成 TCP）：不在扩展头上猜偏移，直接放弃。
+        let mut tcp = ethernet_frame_v6(&packet);
+        tcp[14 + 6] = libc::IPPROTO_TCP as u8;
+        assert_eq!(mdns_payload(&tcp), None);
+
+        // 目的端口不是 5353（SSDP / DHCPv6 之类）不搬。
+        let mut other = ethernet_frame_v6(&packet);
+        let udp_off = 14 + 40;
+        other[udp_off + 2..udp_off + 4].copy_from_slice(&1900u16.to_be_bytes());
+        assert_eq!(mdns_payload(&other), None);
+
+        // 载荷长度为 0 的报文没有可搬的内容。
+        let mut empty = ethernet_frame_v6(&[]);
+        empty[14 + 4..14 + 6].copy_from_slice(&8u16.to_be_bytes());
+        let udp_off = 14 + 40;
+        empty[udp_off + 4..udp_off + 6].copy_from_slice(&8u16.to_be_bytes());
+        assert_eq!(mdns_payload(&empty), None);
     }
 
     #[test]
@@ -1534,7 +1858,7 @@ mod tests {
         frame.extend(ip);
         frame.extend(udp);
         frame.extend_from_slice(b"test");
-        assert_eq!(mdns_payload(&frame), Some(&b"test"[..]));
+        assert_eq!(mdns_payload(&frame), Some((&b"test"[..], MdnsFamily::V4)));
 
         // 目的端口不是 5353 就不是 mDNS：别把 DHCP / SSDP 一起搬过去。
         let mut other = frame.clone();
@@ -1640,6 +1964,7 @@ mod tests {
                 "reflected",
                 i as i64,
                 "lan0",
+                "v4",
                 "_airplay._tcp".to_string(),
                 vec!["guest100".to_string()],
             ));
@@ -1664,6 +1989,7 @@ mod tests {
                 "not_allowed",
                 1,
                 "lan0",
+                "v4",
                 "_raop._tcp".to_string(),
                 Vec::new(),
             ));

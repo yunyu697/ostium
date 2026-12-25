@@ -386,6 +386,19 @@
       .log-kind {
         flex: none;
       }
+      /* 地址族标记：定宽小写字，只靠字色区分，不加底色块 */
+      .log-family {
+        flex: none;
+        width: 16px;
+        font-size: 11px;
+        line-height: 16px;
+        text-align: center;
+        color: var(--text3);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .log-family.is-v6 {
+        color: var(--text2);
+      }
       .log-path {
         flex: none;
         max-width: 200px;
@@ -433,13 +446,13 @@
         .log-path {
           max-width: 96px;
         }
-        /* 390：日志行改两行，时间 + 类型一行，路径与详情下一行，避免三者挤在一行被截断 */
+        /* 390：日志行改两行，时间 + 地址族 + 类型一行，路径与详情下一行，避免三者挤在一行被截断 */
         .log-row {
           display: grid;
-          grid-template-columns: auto auto 1fr;
+          grid-template-columns: auto auto auto 1fr;
           grid-template-areas:
-            "time kind ."
-            "path path detail";
+            "time family kind ."
+            "path path path detail";
           row-gap: 2px;
           height: auto;
           padding: 8px 0;
@@ -447,6 +460,10 @@
         }
         .log-time {
           grid-area: time;
+          width: auto;
+        }
+        .log-family {
+          grid-area: family;
           width: auto;
         }
         .log-kind {
@@ -502,7 +519,7 @@
                   lan0、guest100<span class="caret">▾</span>
                 </div>
                 <div class="form-feedback">
-                  2 个接口参与（上限 8）；guest100 无 IPv4，只能收不能发
+                  2 个接口参与（上限 8）；guest100 无 IPv4，IPv4 只能收不能发；tailscale0 无 IPv6，只能收发 IPv4
                 </div>
               </div>
             </div>
@@ -537,9 +554,10 @@
           </div>
 
           <div class="stats">
-            已收 <b>128</b> · 已转发 <b>96</b> · 未点名 <b>20</b> · 白名单外
-            <b>8</b> · 去重 <b>3</b> · 解析失败 <b>1</b> · 发送失败 <b>0</b> ·
-            最近转发 12:41:07
+            已收 <b>128</b>（IPv6 <b>42</b>）· 已转发 <b>96</b>（IPv6 <b>38</b>）· 未点名
+            <b>20</b> · 白名单外 <b>8</b> · 去重 <b>3</b> · 解析失败 <b>1</b> ·
+            发送失败 <b>0</b> · 最近转发 12:41:07 · IPv4 + IPv6 都转发（224.0.0.251 /
+            ff02::fb）
           </div>
 
           <div class="log-head">
@@ -553,30 +571,35 @@
           <div class="log-list">
             <div class="log-row">
               <span class="log-time">12:41:07</span>
+              <span class="log-family">v4</span>
               <span class="chip log-kind" data-tone="ok">转发</span>
               <span class="log-path">lan0 → guest100</span>
               <span class="log-detail">_airplay._tcp</span>
             </div>
             <div class="log-row">
               <span class="log-time">12:41:05</span>
+              <span class="log-family is-v6">v6</span>
               <span class="chip log-kind" data-tone="ok">转发</span>
               <span class="log-path">guest100 → lan0</span>
               <span class="log-detail">_ipp._tcp</span>
             </div>
             <div class="log-row">
               <span class="log-time">12:40:58</span>
+              <span class="log-family">v4</span>
               <span class="chip log-kind" data-tone="warn">白名单外</span>
               <span class="log-path">lan0</span>
               <span class="log-detail">_raop._tcp</span>
             </div>
             <div class="log-row">
               <span class="log-time">12:40:52</span>
+              <span class="log-family is-v6">v6</span>
               <span class="chip log-kind" data-tone="ok">转发</span>
               <span class="log-path">lan0 → guest100</span>
               <span class="log-detail">_airplay._tcp</span>
             </div>
             <div class="log-row">
               <span class="log-time">12:40:31</span>
+              <span class="log-family">v4</span>
               <span class="chip log-kind" data-tone="err">解析失败</span>
               <span class="log-path">guest100</span>
               <span class="log-detail">报文无法解析出服务名</span>

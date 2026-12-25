@@ -1,4 +1,4 @@
-# 跨 VLAN mDNS 反射（L1–L2 / 26.13.3）
+# 跨 VLAN mDNS 反射（L1–L3 / 26.13.4）
 
 mDNS 只在自己那一段广播域里有效：访客 VLAN 的手机看不见 LAN 的 AirPlay / 打印机，
 因为 5353 的多播根本过不了路由器。L1 做的是「把选定的 mDNS 报文从一段搬到另一段」，
@@ -17,16 +17,23 @@ mDNS 只在自己那一段广播域里有效：访客 VLAN 的手机看不见 LA
 
 ## 2. 采集与转发
 
-- 采集：每个参与反射的接口开一个 `AF_PACKET`（`ETH_P_IP`）套接字，按 `sll_ifindex` 绑定；
-  只吃 `UDP:5353 → 224.0.0.251`（含单播回执 `dst_port=5353`），VLAN tag 由内核剥，
+- 采集：每个参与反射的接口开一个 `AF_PACKET`（`ETH_P_ALL`）套接字，按 `sll_ifindex` 绑定；
+  IPv4 与 IPv6 都在同一个套接字上收，按以太网类型分流（`0x0800` / `0x86dd`），
+  只吃 `UDP:5353`（含单播回执 `dst_port=5353`），VLAN tag 由内核剥，
   带 802.1Q 的帧按 `0x8100` 偏移再读。
 - 丢弃自己的回声：`sll_pkttype == PACKET_OUTGOING` 的帧不处理——否则每反射一次就会
   在自己的出口上再收一次，形成回环。
-- 转发：单个 `AF_INET` UDP 套接字，`IP_MULTICAST_IF` 指向出口接口的 IPv4 地址、
+- 转发（IPv4）：单个 `AF_INET` UDP 套接字，`IP_MULTICAST_IF` 指向出口接口的 IPv4 地址、
   `IP_MULTICAST_TTL=255`（mDNS 规定），`sendto 224.0.0.251:5353`。出口 = 参与接口里
   除入口之外的每一个；没有 IPv4 的接口跳过并记 `last_error`。
-- 只做 IPv4。IPv6 的 `ff02::fb` 本轮不做，`GET` 里 `ipv6_reflect=false` 写明，
-  L3 若需要再单开一轮，不在验收里冒充已覆盖。
+- 转发（IPv6）：单独的 `AF_INET6` 套接字（`IPV6_V6ONLY=1`），`IPV6_MULTICAST_IF=ifindex`、
+  `IPV6_MULTICAST_HOPS=255`，`sendto ff02::fb:5353` 且 `sin6_scope_id=ifindex` ——
+  链路本地组播没有 scope 出不去，只设组播接口在部分内核上仍会失败。
+  出口 = 参与接口里除入口外每一个有 IPv6 地址的口（优先链路本地）。
+- **两族各走各的**：出口只在同族之间找，v4 报文不会因为某个口只有 IPv6 而被算作可出口，
+  反之亦然；两族发送套接字各自独立建立，缺一族的套接字只影响那一族。
+- IPv6 解析不做扩展头：`next header` 不是 UDP 直接放弃（mDNS 不走逐跳/路由/分片头），
+  不猜偏移、不尽力而为。
 
 ## 3. 白名单
 
@@ -40,9 +47,10 @@ mDNS 只在自己那一段广播域里有效：访客 VLAN 的手机看不见 LA
 
 ## 4. TTL / 缓存
 
-- `cache_ttl_secs`（0–60，默认 5）是**去重窗口**，不是记录 TTL：key =（入口接口, 报文载荷哈希），
+- `cache_ttl_secs`（0–60，默认 5）是**去重窗口**，不是记录 TTL：key =（入口接口, 地址族, 报文载荷哈希），
   窗口内同一条报文不再重复反射。mDNS 查询会按 1s / 2s / 4s 重发，
-  没有这层窗口会把同一问题连续搬到对岸三次以上。
+  没有这层窗口会把同一问题连续搬到对岸三次以上；把地址族算进 key，是因为同一份载荷
+  在 v4 与 v6 上是两条独立报文，混在一起会让一边吃掉另一边。
 - 设 0 表示不去重（每帧都转），用于排障；不接受负数与超过 60 秒的值。
 - 缓存表上限 2048 条，超出按过期时间清最旧，不做无界增长。
 
@@ -50,12 +58,12 @@ mDNS 只在自己那一段广播域里有效：访客 VLAN 的手机看不见 LA
 
 - 配置 `LAND_HOME_PATH/mdns_reflect.json`，目录 `0700`、文件 `0600`、同目录 `.tmp` 后 rename；
   坏文件按「默认关闭」启动并记日志，不阻塞进程。
-- `GET /api/v1/system/mdns-reflect`：配置 + 运行态（`running`、每接口 `capturing/packets/last_error`）
-  + 计数（`seen`、`reflected`、`dropped_no_service`、`dropped_not_allowed`、`dropped_cache`、
-  `dropped_parse`、`dropped_send`）+ `binds_5353=false` + `ipv6_reflect=false` + `notes`。
+- `GET /api/v1/system/mdns-reflect`：配置 + 运行态（`running`、每接口 `capturing/packets/ipv4/ipv6/last_error`）
+  + 计数（`seen`、`seen_ipv6`、`reflected`、`reflected_ipv6`、`dropped_no_service`、`dropped_not_allowed`、
+  `dropped_cache`、`dropped_parse`、`dropped_send`）+ `binds_5353=false` + `ipv6_reflect=true` + `notes`。
 - `PUT /api/v1/system/mdns-reflect`：保存即生效（supervisor 每秒对齐一次配置与套接字），
   返回保存后的状态视图。
-- 接口地址每秒刷新一次：配置保存时接口还没拿到 IPv4（DHCP 未回、网桥刚起）的，
+- 接口地址每秒刷新一次：配置保存时接口还没拿到 IPv4 / IPv6（DHCP 未回、网桥刚起）的，
   地址一到就自动作为出口参与转发，不需要再保存一遍。
 - 错误码：`mdns_reflect.invalid`(400) —— 接口不存在 / 不足两个 / 重复 / 超过 8 个、
   白名单为空或非法条目、TTL 越界；`mdns_reflect.store_failed`(500) —— 写盘失败。
@@ -67,10 +75,10 @@ mDNS 只在自己那一段广播域里有效：访客 VLAN 的手机看不见 LA
 - 不做「按客户端 MAC 允许」这类 ACL：白名单的粒度是服务类型，设备级放行留给后续轮次。
 - 不做跨 WAN：参与接口必须存在于本机且不是 `lo`；WAN 口要不要开由用户自己选，
   代码不判断分区归属。
-- 本轮的 220 验收用合成 mDNS 报文（RFC 6762 线格式）跑通白名单/去重/不抢端口；
-  真实设备（AirPlay / 打印机）跨 VLAN 联调在 L3 做，L1 不声称已验证真实设备。
+- 本轮的 220 验收用合成 mDNS 报文（RFC 6762 线格式）跑通白名单/去重/不抢端口/两族转发；
+  真实设备（AirPlay / 打印机）跨 VLAN 联调仍未做，接口文档不声称已验证真实设备。
 
-## 7. 设置页与事件日志（L2 / 26.13.3）
+## 7. 设置页与事件日志（L2 / 26.13.3，L3 补 IPv6）
 
 一张整行卡，挂在设置页「网络」组末尾，不新开页面、不另做详情页。
 
@@ -78,22 +86,23 @@ mDNS 只在自己那一段广播域里有效：访客 VLAN 的手机看不见 LA
   启用但没在跑 = 「已停止」（`warning`）。状态不是来自轮询结果，而是 `config.enabled` 与 `running` 的组合。
 - **开关**只控制「要不要转」，关掉时不转发任何报文、配置保留。
 - **参与接口**多选，上限 8；选项文案直接带 IPv4（没有地址写「无 IPv4」），选中后当场提示
-  「N 个接口参与」以及哪个口没有地址（只能收不能发）、哪个口 `operstate` 不是 `up`。
-  候选来自 `candidates[]`，包含已配置但已消失的接口，避免「配了但看不到」。
+  「N 个接口参与」以及哪个口没有 IPv4 / IPv6（缺 IPv4 只是 IPv4 只能收不能发，缺 IPv6 同理）、
+  哪个口 `operstate` 不是 `up`。候选来自 `candidates[]`，包含已配置但已消失的接口，避免「配了但看不到」。
 - **白名单**逐条添加，不做一堆复选框：输入 `_xxx._tcp` / `_xxx._udp`（前后端都按同一规则校验、
   自动转小写、重复拒绝、上限 32），回车即加，已加条目以 chip 展示、可单条删。
   条目条数提示与「每个服务类型都被点名才转发」的规则同屏。
 - **去重窗口** 0–60 秒，`0` 表示不去重（排障用）。
-- **读数**一行七个计数（已收 / 已转发 / 未点名 / 白名单外 / 去重 / 解析失败 / 发送失败）+
-  最近转发时间 + 「只做 IPv4，暂不反射 IPv6」。
-- **最近事件**保留最近 20 条，新的在前，每行「时间 + 类型 + 入接口 → 出口 + 服务类型或错误原文」；
+- **读数**一行七个计数（已收 / 已转发 / 未点名 / 白名单外 / 去重 / 解析失败 / 发送失败，其中已收与已转发
+  各带一个 IPv6 子计数）+ 最近转发时间 + 「IPv4 + IPv6 都转发（224.0.0.251 / ff02::fb）」。
+- **最近事件**保留最近 20 条，新的在前，每行「时间 + 地址族（`v4` / `v6`）+ 类型 + 入接口 → 出口 + 服务类型或错误原文」；
   类型只有五种：`reflected`（转发）、`not_allowed`（白名单外）、`parse_error`（解析不出服务名）、
   `send_error`（发送失败）、`iface_error`（接口级错误）。**「没被点名」与「去重命中」只进计数不进日志**，
   否则繁忙网段会把日志刷成噪音。
 - **清空**只清事件列表，不动累计计数与配置（计数归零会让界面读不出真实总量）。
 - 读数与日志每 10 秒自刷；草稿脏（用户正在改）时只刷读数、不回写配置，保存后才一起覆盖。
-- 视图与 `PUT` 返回同一结构，新增字段：`candidates[]`（`name/state/ipv4/selected/capturing`）、
-  `events[]`（`at/kind/iface/detail/targets`）、`stats` 增 `last_reflected_at`。
-- 界面宽度三档 1440 / 760 / 390，卡宽随内容列 1152 / 728 / 358；窄档日志行改两行排版（时间+类型一行、
+- 视图与 `PUT` 返回同一结构，新增字段：`candidates[]`（`name/state/ipv4/ipv6/selected/capturing`）、
+  `events[]`（`at/kind/iface/family/detail/targets`）、每接口 `ipv6`、`stats` 增
+  `last_reflected_at` / `seen_ipv6` / `reflected_ipv6`。
+- 界面宽度三档 1440 / 760 / 390，卡宽随内容列 1152 / 728 / 358；窄档日志行改两行排版（时间+地址族+类型一行、
   入出口与详情下一行），不横向滚动。
 - 边界：日志只在页面留 20 条、不可导出、重启即空；不做「测试按钮」（无流量注入无法自证，真值只有真实报文）。

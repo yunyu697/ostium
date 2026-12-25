@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.13.4 — 2026-12-25
+
+### L3：mDNS 反射支持 IPv6（`ff02::fb`）
+
+- 缺口：L2 明写「只做 IPv4」，纯 IPv6 或 IPv6 优先的网段里，`ff02::fb` 上的 AirPlay / 投屏发现仍然过不了路由器；同一台设备在两族上各发一遍，只搬 v4 等于只搬一半。
+- 转发口径：两族各走各的。IPv4 走 `224.0.0.251`（`IP_MULTICAST_IF` + TTL 255，同 L1）；IPv6 走独立的 `AF_INET6` 套接字（`IPV6_V6ONLY=1`），`IPV6_MULTICAST_IF=ifindex` + `IPV6_MULTICAST_HOPS=255` + `sin6_scope_id=ifindex` 发往 `ff02::fb:5353`——链路本地组播没有 scope 出不去，只设组播接口在部分内核上仍会失败。出口只在同族之间找：某个口只有 IPv6 不会被当成 v4 出口，反之亦然；两族发送套接字各自建立，缺一族的套接字只少那一族。
+- 采集：每接口单开 `AF_PACKET` 从 `ETH_P_IP` 改为 `ETH_P_ALL`，`0x0800` / `0x86dd` 在解析层分流——每接口仍只保留一个 fd，poll 表长度与接口数一一对应。IPv6 只认固定 40 字节头 + `next_header=UDP`，扩展头一律不处理（mDNS 不走它们），不猜偏移。
+- 去重：窗口 key 从（入口 fd, 载荷哈希）扩成（入口 fd, 地址族, 载荷哈希）。同一份载荷在 v4 与 v6 上是两条独立报文，混在一个 key 里会让一边吃掉另一边。
+- 接口：`stats` 增 `seen_ipv6` / `reflected_ipv6`；每接口与候选接口增 `ipv6`（优先链路本地）；`events[]` 增 `family`（`v4` / `v6`，接口类错误记 `-`）；`ipv6_reflect` 由 `false` 改为 `true`（表示能力，不是配置项）。
+- 界面：读数行改为「已收 N（IPv6 M）· 已转发 A（IPv6 B）」，尾部说明改成「IPv4 + IPv6 都转发（224.0.0.251 / ff02::fb）」；事件行在时间与类型之间加 `v4` / `v6` 标记（定宽小写字，只靠字色区分，不加底色块）；接口反馈按族分别提示（缺 IPv4 说 IPv4 只能收不能发，缺 IPv6 同理）。窄档（390）日志行网格从三列改四列，地址族进第一行。
+- 验证：新增 2 条单测（v6 帧取出与 v4 相同的载荷且 family=v6、去重键含地址族与入口 fd；v6 帧拒绝非 UDP next header / 非 5353 端口 / 零长载荷）；`test-webserver` 227s 全过、`fmt` / `frontend` / `frontend-types` 干净。220 现场用 veth 对配 IPv6 链路本地地址、从对端 `IPV6_MULTICAST_IF` 发真 RFC 6762 查询，核对 `reflected_ipv6` 与 `events[].family=v6`。
+
 ## 26.13.3 — 2026-12-25
 
 ### L2：mDNS 反射设置卡（接口选择 + 白名单 + 状态与最近事件）
