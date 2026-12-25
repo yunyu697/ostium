@@ -12,6 +12,7 @@ export default {
   mdns_ifaces_placeholder: "选择参与反射的接口",
   mdns_ifaces_feedback: "{n} 个接口参与（上限 8）",
   mdns_ifaces_no_ipv4: "{name} 没有 IPv4，IPv4 只能收不能发",
+  mdns_ifaces_no_ipv6: "{name} 没有 IPv6，IPv6 只能收不能发",
   mdns_ifaces_down: "{name} 链路未 up，收不到报文",
   mdns_iface_option: "{name} · {state}",
   mdns_iface_no_ipv4: "无 IPv4",
