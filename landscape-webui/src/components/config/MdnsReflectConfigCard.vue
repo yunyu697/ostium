@@ -269,6 +269,8 @@ onUnmounted(() => {
               >{{ t("config.mdns_whitelist_add") }}</n-button
             >
           </div>
+        </div>
+        <template #feedback>
           <div v-if="draft.whitelist.length" class="mdns-wl-tags">
             <n-tag
               v-for="service in draft.whitelist"
@@ -281,7 +283,7 @@ onUnmounted(() => {
             >
           </div>
           <div class="mdns-feedback">{{ whitelist_feedback }}</div>
-        </div>
+        </template>
       </n-form-item>
 
       <n-form-item>
@@ -404,6 +406,7 @@ onUnmounted(() => {
 }
 
 .mdns-wl {
+  width: 100%;
   min-width: 0;
 }
 
@@ -418,11 +421,12 @@ onUnmounted(() => {
   min-width: 0;
 }
 
+/* 白名单条目写在反馈行里：表单行第一行固定 32px，塞两行会压到下一行去。 */
 .mdns-wl-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 6px;
+  margin-bottom: 4px;
 }
 
 .mdns-feedback {
@@ -530,9 +534,6 @@ onUnmounted(() => {
 
 /* 窄窗口：接口 → 接在时间与类型下面一行，避免三者挤在一行被截断。 */
 @media (max-width: 640px) {
-  .mdns-wl-row {
-    flex-wrap: wrap;
-  }
   .mdns-log-row {
     display: grid;
     grid-template-columns: auto auto 1fr;
