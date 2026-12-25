@@ -31,8 +31,7 @@ export default {
   mdns_whitelist_full: "At most 32 entries",
   mdns_ttl: "Dedup window",
   mdns_ttl_feedback: "seconds; the same packet is forwarded once within {n}s",
-  mdns_ttl_feedback_off:
-    "seconds; dedup is off, every packet is forwarded",
+  mdns_ttl_feedback_off: "seconds; dedup is off, every packet is forwarded",
   mdns_source: "Source devices",
   mdns_source_hint:
     "Sources are not filtered by default; with the allowlist, packets from any other device are dropped",
