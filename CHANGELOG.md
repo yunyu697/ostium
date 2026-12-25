@@ -8,9 +8,10 @@
 - 转发口径：两族各走各的。IPv4 走 `224.0.0.251`（`IP_MULTICAST_IF` + TTL 255，同 L1）；IPv6 走独立的 `AF_INET6` 套接字（`IPV6_V6ONLY=1`），`IPV6_MULTICAST_IF=ifindex` + `IPV6_MULTICAST_HOPS=255` + `sin6_scope_id=ifindex` 发往 `ff02::fb:5353`——链路本地组播没有 scope 出不去，只设组播接口在部分内核上仍会失败。出口只在同族之间找：某个口只有 IPv6 不会被当成 v4 出口，反之亦然；两族发送套接字各自建立，缺一族的套接字只少那一族。
 - 采集：每接口单开 `AF_PACKET` 从 `ETH_P_IP` 改为 `ETH_P_ALL`，`0x0800` / `0x86dd` 在解析层分流——每接口仍只保留一个 fd，poll 表长度与接口数一一对应。IPv6 只认固定 40 字节头 + `next_header=UDP`，扩展头一律不处理（mDNS 不走它们），不猜偏移。
 - 去重：窗口 key 从（入口 fd, 载荷哈希）扩成（入口 fd, 地址族, 载荷哈希）。同一份载荷在 v4 与 v6 上是两条独立报文，混在一个 key 里会让一边吃掉另一边。
+- 环路抑制（220 实测补的洞）：去重 key 含入口 fd，自己转出去的帧从另一张网卡回来时 key 就变了，于是又转一次——两接口互连（veth 对、软件网桥成环）会自我放大。220 上用 veth 对、`cache_ttl_secs=0` 实测：单帧注入 10 秒内转发数涨到 148783，全是同一份载荷。新增一层**不看接口**的窗口（key = 地址族 + 载荷哈希，固定 2 秒、不开放配置、表上限 1024 满则丢最旧一半），命中计入 `dropped_cache` 且不记事件（风暴时日志会被自己刷满）。修复后同一现场 10 秒内只转发 1 次。
 - 接口：`stats` 增 `seen_ipv6` / `reflected_ipv6`；每接口与候选接口增 `ipv6`（优先链路本地）；`events[]` 增 `family`（`v4` / `v6`，接口类错误记 `-`）；`ipv6_reflect` 由 `false` 改为 `true`（表示能力，不是配置项）。
 - 界面：读数行改为「已收 N（IPv6 M）· 已转发 A（IPv6 B）」，尾部说明改成「IPv4 + IPv6 都转发（224.0.0.251 / ff02::fb）」；事件行在时间与类型之间加 `v4` / `v6` 标记（定宽小写字，只靠字色区分，不加底色块）；接口反馈按族分别提示（缺 IPv4 说 IPv4 只能收不能发，缺 IPv6 同理）。窄档（390）日志行网格从三列改四列，地址族进第一行。
-- 验证：新增 2 条单测（v6 帧取出与 v4 相同的载荷且 family=v6、去重键含地址族与入口 fd；v6 帧拒绝非 UDP next header / 非 5353 端口 / 零长载荷）；`test-webserver` 227s 全过、`fmt` / `frontend` / `frontend-types` 干净。220 现场用 veth 对配 IPv6 链路本地地址、从对端 `IPV6_MULTICAST_IF` 发真 RFC 6762 查询，核对 `reflected_ipv6` 与 `events[].family=v6`。
+- 验证：新增 2 条单测（v6 帧取出与 v4 相同的载荷且 family=v6、去重键含地址族与入口 fd；v6 帧拒绝非 UDP next header / 非 5353 端口 / 零长载荷）+ 2 条环路抑制单测（同一载荷换入口仍被拦、换成另一地址族不互相牵连、窗口外重新放行；表满时丢最旧一半仍有界）；`test-webserver` 227s 全过、`fmt` / `frontend` / `frontend-types` 干净。220 现场用 veth 对配 IPv6 链路本地地址、从对端 `IPV6_MULTICAST_IF` 发真 RFC 6762 查询，核对 `reflected_ipv6` 与 `events[].family=v6`。
 
 ## 26.13.3 — 2026-12-25
 

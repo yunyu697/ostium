@@ -59,6 +59,9 @@ const MAX_CACHE_TTL_SECS: u64 = 60;
 const DEFAULT_CACHE_TTL_SECS: u8 = 5;
 /// 去重缓存表上限，超出按过期时间清最旧。
 const MAX_CACHE_ENTRIES: usize = 2048;
+/// 跨接口环路抑制窗口（秒）与表上限：窗口固定，不受 `cache_ttl_secs` 影响。
+const LOOP_GUARD_SECS: u64 = 2;
+const MAX_LOOP_ENTRIES: usize = 1024;
 /// 设置页日志保留条数：只留最近这么多条，多的挤掉最旧的。
 /// 「服务类型没被点名」和「去重命中」只计数不记事件，否则一个忙碌网段会把日志刷满。
 const MAX_EVENTS: usize = 20;
@@ -753,12 +756,56 @@ enum Exit {
     V6(u32),
 }
 
+/// 跨接口环路抑制：同一份载荷在一个固定窗口内只转发一次。
+///
+/// 按接口计键的 `cache` 拦不住环路——自己转出去的帧从另一张网卡再进来时
+/// 入口 fd 已经变了，键也就变了。两个接口互连（veth 对、软件网桥成环）时
+/// 会变成自己吃自己的播storm；这个窗口与用户可调的 `cache_ttl_secs`
+/// 无关，所以窗口设成 0 也炸不了。
+struct LoopGuard {
+    seen: HashMap<u64, Instant>,
+    window: Duration,
+}
+
+impl LoopGuard {
+    fn new(window: Duration) -> Self {
+        Self { seen: HashMap::new(), window }
+    }
+
+    /// 窗口内没见过就放行并记账，见过就拒。
+    fn allow(&mut self, key: u64, now: Instant) -> bool {
+        if self.seen.len() >= MAX_LOOP_ENTRIES {
+            let window = self.window;
+            self.prune(now, window, true);
+        }
+        match self.seen.get(&key) {
+            Some(at) if now.duration_since(*at) < self.window => false,
+            _ => {
+                self.seen.insert(key, now);
+                true
+            }
+        }
+    }
+
+    fn prune(&mut self, now: Instant, window: Duration, force: bool) {
+        self.seen.retain(|_, at| now.duration_since(*at) < window);
+        if force && self.seen.len() >= MAX_LOOP_ENTRIES {
+            // 全是窗口内的活条目时按时间戳丢一半，保证有界。
+            let mut stamps: Vec<Instant> = self.seen.values().copied().collect();
+            stamps.sort_unstable();
+            let cutoff = stamps[stamps.len() / 2];
+            self.seen.retain(|_, at| *at > cutoff);
+        }
+    }
+}
+
 struct Inner {
     generation: u64,
     enabled: bool,
     ifaces: Vec<IfaceRuntime>,
     stats: MdnsReflectStats,
     cache: HashMap<u64, Instant>,
+    loop_guard: LoopGuard,
     send_fd: libc::c_int,
     send_fd_v6: libc::c_int,
     last_error: Option<String>,
@@ -774,6 +821,7 @@ impl Inner {
             ifaces: Vec::new(),
             stats: MdnsReflectStats::default(),
             cache: HashMap::new(),
+            loop_guard: LoopGuard::new(Duration::from_secs(LOOP_GUARD_SECS)),
             send_fd: -1,
             send_fd_v6: -1,
             last_error: None,
@@ -1190,6 +1238,14 @@ impl MdnsReflectService {
             guard.cache.insert(key, now);
         }
 
+        // 跨接口环路抑制：自己转出去的帧从另一张网卡回来时入口 fd 变了，
+        // cache 的键跟着变，拦不住；这里按「地址族 + 载荷」认帧，窗口固定。
+        // cache_ttl_secs 设成 0 时也得拦，否则两接口互连会变成自我放大的风暴。
+        if !guard.loop_guard.allow(payload_fingerprint(family, payload), Instant::now()) {
+            guard.stats.dropped_cache += 1;
+            return;
+        }
+
         // 出口只在同族之间找：v4 报文走 v4 组播，v6 报文走 v6 组播。
         // 两族各有一套发送套接字，缺哪一套就只少那一族，不牵连另一族。
         let (send_fd, targets): (libc::c_int, Vec<(String, Exit)>) = match family {
@@ -1329,6 +1385,14 @@ impl Inner {
 fn frame_key(fd: libc::c_int, family: MdnsFamily, payload: &[u8]) -> u64 {
     let mut hasher = DefaultHasher::new();
     fd.hash(&mut hasher);
+    family.hash(&mut hasher);
+    payload.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// 环路抑制的键：**不含入口 fd**，所以同一份载荷从哪张网卡进来都算同一帧。
+fn payload_fingerprint(family: MdnsFamily, payload: &[u8]) -> u64 {
+    let mut hasher = DefaultHasher::new();
     family.hash(&mut hasher);
     payload.hash(&mut hasher);
     hasher.finish()
@@ -1954,6 +2018,36 @@ mod tests {
         inner.cache.insert(1, Instant::now());
         inner.prune_expired(Duration::ZERO);
         assert!(inner.cache.is_empty());
+    }
+
+    #[test]
+    fn loop_guard_blocks_same_payload_regardless_of_ingress() {
+        let mut guard = LoopGuard::new(Duration::from_secs(2));
+        let payload = airplay_query();
+        let now = Instant::now();
+        // 第一次放行。
+        assert!(guard.allow(payload_fingerprint(MdnsFamily::V6, &payload), now));
+        // 同一载荷立刻从另一张网卡回来：入口 fd 变了也不放行。
+        assert!(!guard.allow(payload_fingerprint(MdnsFamily::V6, &payload), now));
+        // 换地址族是另一条通道，单独计。
+        assert!(guard.allow(payload_fingerprint(MdnsFamily::V4, &payload), now));
+        // 窗口之外重新放行。
+        assert!(
+            guard
+                .allow(payload_fingerprint(MdnsFamily::V6, &payload), now + Duration::from_secs(3))
+        );
+    }
+
+    #[test]
+    fn loop_guard_stays_bounded_and_drops_oldest_half() {
+        let mut guard = LoopGuard::new(Duration::from_secs(60));
+        let now = Instant::now();
+        for i in 0..MAX_LOOP_ENTRIES as u64 + 8 {
+            guard.allow(i, now + Duration::from_millis(i));
+        }
+        assert!(guard.seen.len() <= MAX_LOOP_ENTRIES);
+        // 刚记过的那几条仍在窗口里，还得拦住；表本身不会无界增长。
+        assert!(!guard.allow(MAX_LOOP_ENTRIES as u64 + 7, now + Duration::from_secs(59)));
     }
 
     #[test]
