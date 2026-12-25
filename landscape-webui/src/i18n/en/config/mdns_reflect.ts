@@ -11,8 +11,11 @@ export default {
   mdns_ifaces: "Interfaces",
   mdns_ifaces_placeholder: "Pick the interfaces to reflect between",
   mdns_ifaces_feedback: "{n} interfaces selected (max 8)",
-  mdns_ifaces_no_ipv4: "{name} has no IPv4 and can only receive IPv4 traffic",
-  mdns_ifaces_no_ipv6: "{name} has no IPv6 and can only receive IPv6 traffic",
+  mdns_iface_no_addr:
+    "{name} has no {list}, so those families can only be received",
+  mdns_addr_sep: ", ",
+  mdns_addr_v4: "IPv4",
+  mdns_addr_v6: "IPv6",
   mdns_ifaces_down: "{name} link is not up, nothing will arrive",
   mdns_iface_option: "{name} · {state}",
   mdns_iface_no_ipv4: "no IPv4",

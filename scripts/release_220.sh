@@ -60,6 +60,13 @@ log_step "start repo=${ROOT} head=${HEAD_SHA} tree=${TREE} skip_ci=${SKIP_CI} sk
 # 不会自动同步副本。D2 发布曾因此用 D1 的旧树构建，二进制却注入新 HEAD，`/api/version`
 # 报出 `26.5.1 / git=69f2a91db` 的错标。
 sync_tree() {
+    # 在构建副本里跑发布时 ROOT 会等于 TREE，rsync 自己同步自己等于什么都没做，
+    # 于是打出来的还是上一轮源码（L3 文案修补就这样漏进过一次包）。直接拒绝。
+    if [[ "$(readlink -f "${ROOT}")" == "$(readlink -f "${TREE}")" ]]; then
+        echo "[release] ROOT 与 TREE 是同一个目录（${TREE}）：请在仓库根跑 release_220.sh，不要在构建副本里跑" >&2
+        log_step "sync_same_tree root=${ROOT} tree=${TREE}"
+        exit 1
+    fi
     echo "[1/3] 同步源码到构建副本 ${TREE}"
     # 同步实现统一在 wsl_sync_lib.sh：裸 tar 保留源 mtime，cargo 可能据此跳过重建，
     # 让发布出去的是旧代码。

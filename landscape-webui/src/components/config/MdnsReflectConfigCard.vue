@@ -50,17 +50,20 @@ const iface_feedback = computed(() => {
   const picked = draft.value?.ifaces ?? [];
   const parts = [t("config.mdns_ifaces_feedback", { n: picked.length })];
   const candidates = view.value?.candidates ?? [];
+  const sep = t("config.mdns_addr_sep");
   for (const name of picked) {
     const candidate = candidates.find((c) => c.name === name);
     if (!candidate) continue;
-    if (!candidate.ipv4) {
-      parts.push(t("config.mdns_ifaces_no_ipv4", { name }));
+    // 两族各判各的：缺哪族就哪族只能收，另一族照样能发；一个接口合成一句，不按族拆句。
+    const missing: string[] = [];
+    if (!candidate.ipv4) missing.push(t("config.mdns_addr_v4"));
+    if (!candidate.ipv6) missing.push(t("config.mdns_addr_v6"));
+    if (missing.length) {
+      parts.push(
+        t("config.mdns_iface_no_addr", { name, list: missing.join(sep) }),
+      );
     } else if (candidate.state !== "up") {
       parts.push(t("config.mdns_ifaces_down", { name }));
-    }
-    // 两族各判各的：没有 IPv6 只影响 IPv6 那一半，v4 照样能转。
-    if (!candidate.ipv6) {
-      parts.push(t("config.mdns_ifaces_no_ipv6", { name }));
     }
   }
   return parts.join("；");
