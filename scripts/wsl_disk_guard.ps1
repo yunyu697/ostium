@@ -16,7 +16,7 @@
 param(
     [string]$Distro = 'ostium-build',
     [string]$VhdPath = 'E:\WSL\ostium-build\ext4.vhdx',
-    [double]$MaxVhdGB = 45,
+    [double]$MaxVhdGB = 65,
     [double]$MaxIncrementalGB = 2,
     [double]$MinFreeGB = 20,
     [switch]$Maintain
@@ -34,11 +34,23 @@ function Get-VhdInfo {
     }
 }
 
-# 固定大小 vhdx 的文件头里没有可回收空洞，compact 一定会失败；先看文件尾是否被预分配：
-# 动态盘的文件长度会明显小于所在卷的容量，固定盘则等于虚拟容量（这里用 1 TB 上限判断）。
+# 固定大小 vhdx 的文件头里没有可回收空洞，compact 一定会失败；先看文件尾是否被预分配：# 动态盘的文件长度会明显小于所在卷的容量，固定盘则等于虚拟容量（这里用 1 TB 上限判断）。
 function Test-FixedVhd {
     param([long]$Length)
     return ($Length -gt 200GB)
+}
+
+# 在发行版里执行一段 bash：先落成临时 .sh 再 `bash <脚本>`，不要用 `bash -lc '…'` 传复合命令。
+# 教训（2026-12-25）：`bash -lc 'd=~/...; echo "$d"'` 经 PowerShell 传进 WSL 后赋值丢失，
+# `$d` 恒为空、`[ -d "$d" ]` 恒假，于是增量缓存读数永远 0 —— 唯一的预防判据被静默废掉，
+# `target/debug/incremental` 一路长到 23 GB，而 guard 每次都报「0 GB，无需回收」。
+function Invoke-InDistro {
+    param([string]$Command, [string]$Distro)
+    $sh = Join-Path $env:TEMP ('wsl-guard-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.sh')
+    Set-Content -LiteralPath $sh -Value ($Command -replace "`r`n", "`n") -Encoding utf8 -NoNewline
+    $win = (Get-Item -LiteralPath $sh).FullName
+    $wslPath = '/mnt/' + $win.Substring(0, 1).ToLower() + ($win.Substring(2) -replace '\\', '/')
+    try { return (& wsl.exe -d $Distro -- bash $wslPath 2>$null) } finally { [IO.File]::Delete($sh) }
 }
 
 $info = Get-VhdInfo
@@ -51,10 +63,12 @@ if (Test-FixedVhd -Length (Get-Item -LiteralPath $VhdPath).Length) {
 }
 
 # 两个判据各管一件事：
-#   - vhdx 阈值管「已经撑大了」：40G 以下是地板（target 28G + 系统 ~10G），45G 说明又长东西了；
-#   - 增量缓存阈值管「正在长」：`target/debug/incremental` 超过 2 GB 就清，不必等 vhdx 变大（它曾长到 67 GB）。
+#   - vhdx 阈值管「已经撑大了」：回收增量缓存 + fstrim + compact 之后的地板实测 50 GB
+#     （target ~37 GB：deps 27 / x86_64-unknown-linux-gnu 8 / release 2，系统 ~10 GB），
+#     所以阈值定 65 GB —— 比地板高 15 GB 才报，避免「常态就红」把门禁叫成噪声；
+#   - 增量缓存阈值管「正在长」：`target/debug/incremental` 超过 2 GB 就清，不必等 vhdx 变大（它曾长到 67 GB，2026-12-25 又长到 23 GB）。
 $incNow = 0
-$incRaw = wsl -d $Distro -- bash -lc 'd=~/landscape-build/target/debug/incremental; [ -d "$d" ] && du -sm "$d" | cut -f1 || echo 0' 2>$null | Select-Object -Last 1
+$incRaw = Invoke-InDistro -Distro $Distro -Command 'du -sm "$HOME/landscape-build/target/debug/incremental" 2>/dev/null | cut -f1' | Select-Object -Last 1
 if ($incRaw) { $incNow = [double]$incRaw }
 $incGB = [math]::Round($incNow / 1024, 2)
 Write-Output ("[guard] 增量缓存 target/debug/incremental = {0} GB" -f $incGB)
@@ -73,7 +87,10 @@ if (-not $Maintain) {
 # 先删增量缓存再 compact：`target/debug/incremental` 是体积真凶（2026-12-21 单目录 67 GB），
 # 只 compact 不删它，下次跑门禁立刻重新长回来。
 Write-Output '[guard] 清理增量编译缓存 target/debug/incremental …'
-$incMB = (wsl -d $Distro -- bash -lc 'd=~/landscape-build/target/debug/incremental; if [ -d "$d" ]; then du -sm "$d" | cut -f1; rm -rf "$d"; else echo 0; fi' 2>$null | Select-Object -Last 1)
+$incMB = Invoke-InDistro -Distro $Distro -Command @'
+d="$HOME/landscape-build/target/debug/incremental"
+if [ -d "$d" ]; then du -sm "$d" | cut -f1; rm -rf "$d"; else echo 0; fi
+'@ | Select-Object -Last 1
 Write-Output ("[guard] 增量缓存已清：{0} MB" -f "$incMB")
 
 Write-Output '[guard] fstrim：把已删除的块还给 vhdx …'
