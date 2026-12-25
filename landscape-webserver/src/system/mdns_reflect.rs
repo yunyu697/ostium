@@ -199,19 +199,52 @@ pub enum SourceAclMode {
     Allowlist,
 }
 
-/// 源设备准入。`entries` 恒为归一化后的小写 MAC。
-#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+impl SourceAclMode {
+    /// 从线上字符串解析。**刻意不用 serde 枚举反序列化**：反序列化失败走的是
+    /// 框架的 `request.invalid_body`（422 + 英文内部措辞），保存接口的非法取值
+    /// 应当统一回 `mdns_reflect.invalid`（400 + 中文可读原因）。
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "open" => Some(Self::Open),
+            "allowlist" => Some(Self::Allowlist),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Allowlist => "allowlist",
+        }
+    }
+}
+
+/// 源设备准入。`entries` 恒为归一化后的小写 MAC，`mode` 恒为 `open`/`allowlist`。
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub struct SourceAcl {
-    #[serde(default)]
-    pub mode: SourceAclMode,
+    #[serde(default = "default_source_acl_mode")]
+    pub mode: String,
     #[serde(default)]
     pub entries: Vec<String>,
+}
+
+fn default_source_acl_mode() -> String {
+    SourceAclMode::Open.as_str().to_string()
+}
+
+impl Default for SourceAcl {
+    fn default() -> Self {
+        Self {
+            mode: default_source_acl_mode(),
+            entries: Vec::new(),
+        }
+    }
 }
 
 impl SourceAcl {
     /// 这台来源能不能进。`mac` 为 `None`（链路层头读不到源地址）时严格按拒处理。
     pub fn allows(&self, mac: Option<&[u8; 6]>) -> bool {
-        match self.mode {
+        match SourceAclMode::parse(&self.mode).unwrap_or_default() {
             SourceAclMode::Open => true,
             SourceAclMode::Allowlist => match mac {
                 Some(bytes) => {
@@ -682,7 +715,16 @@ impl MdnsReflectStore {
             )));
         }
 
-        let mut source_acl = SourceAcl { mode: input.source_acl.mode, entries: Vec::new() };
+        let Some(mode) = SourceAclMode::parse(&input.source_acl.mode) else {
+            return Err(LandscapeApiError::MdnsReflectInvalid(format!(
+                "来源设备模式只支持 open / allowlist，收到 {}",
+                input.source_acl.mode
+            )));
+        };
+        let mut source_acl = SourceAcl {
+            mode: mode.as_str().to_string(),
+            entries: Vec::new(),
+        };
         for raw in &input.source_acl.entries {
             if raw.trim().is_empty() {
                 continue;
@@ -702,7 +744,7 @@ impl MdnsReflectStore {
             )));
         }
         // 允许列表为空等于「谁都不放行」，与其让人在日志里找原因，不如保存时就拒绝。
-        if source_acl.mode == SourceAclMode::Allowlist && source_acl.entries.is_empty() {
+        if mode == SourceAclMode::Allowlist && source_acl.entries.is_empty() {
             return Err(LandscapeApiError::MdnsReflectInvalid(
                 "只允许列表内设备时至少要有一台，否则不会有任何报文被反射".into(),
             ));
@@ -1034,7 +1076,7 @@ impl MdnsReflectService {
         if config.ifaces.len() < 2 {
             notes.push("参与接口少于两个，无法跨网段反射".to_string());
         }
-        if config.source_acl.mode == SourceAclMode::Allowlist {
+        if SourceAclMode::parse(&config.source_acl.mode) == Some(SourceAclMode::Allowlist) {
             notes.push(format!(
                 "只反射允许列表内的 {} 台设备，其余来源整条丢弃",
                 config.source_acl.entries.len()
@@ -2292,7 +2334,7 @@ mod tests {
         assert!(open.allows(None));
 
         let allow = SourceAcl {
-            mode: SourceAclMode::Allowlist,
+            mode: "allowlist".to_string(),
             entries: vec![normalize_mac("AA:BB:CC:DD:EE:FF").unwrap()],
         };
         assert!(allow.allows(Some(&mac)));
@@ -2306,13 +2348,13 @@ mod tests {
         let (dir, store) = temp_store("acl");
         // 只允许列表却一条都不填 = 谁都不放行，保存时就该拒绝，而不是让人去日志里找原因。
         let mut empty = config(&["lan0", "guest100"], &["_airplay._tcp"]);
-        empty.source_acl.mode = SourceAclMode::Allowlist;
+        empty.source_acl.mode = "allowlist".to_string();
         assert!(store.validate(empty).is_err());
 
         // 坏 MAC 拦在这里，并且报错里带上原始输入，便于前端提示。
         let mut bad = config(&["lan0", "guest100"], &["_airplay._tcp"]);
         bad.source_acl = SourceAcl {
-            mode: SourceAclMode::Allowlist,
+            mode: "allowlist".to_string(),
             entries: vec!["not-a-mac".into()],
         };
         assert!(store.validate(bad).is_err());
@@ -2320,7 +2362,7 @@ mod tests {
         // 不同写法 + 重复 + 空串：归一后去重，空串直接忽略，不占条目。
         let mut messy = config(&["lan0", "guest100"], &["_airplay._tcp"]);
         messy.source_acl = SourceAcl {
-            mode: SourceAclMode::Allowlist,
+            mode: "allowlist".to_string(),
             entries: vec![
                 "AA-BB-CC-DD-EE-FF".into(),
                 "aa:bb:cc:dd:ee:ff".into(),
@@ -2333,10 +2375,34 @@ mod tests {
 
         // 条目上限。
         let mut full = config(&["lan0", "guest100"], &["_airplay._tcp"]);
-        full.source_acl.mode = SourceAclMode::Allowlist;
+        full.source_acl.mode = "allowlist".to_string();
         full.source_acl.entries =
             (0..=MAX_SOURCE_ACL).map(|i| format!("02:00:00:00:00:{i:02x}")).collect();
         assert!(store.validate(full).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn unknown_source_acl_mode_is_a_domain_error_not_a_body_parse_error() {
+        let (dir, store) = temp_store("acl-mode");
+        // 任意字符串都能进反序列化——否则会走框架的 `request.invalid_body`（422 + 英文
+        // 内部措辞 `unknown variant`），保存接口的非法取值应当一律回 `mdns_reflect.invalid`。
+        let parsed: SourceAcl =
+            serde_json::from_str(r#"{"mode":"bogus","entries":[]}"#).expect("mode is a string");
+        assert_eq!(parsed.mode, "bogus");
+        let mut cfg = config(&["lan0", "guest100"], &["_airplay._tcp"]);
+        cfg.source_acl = parsed;
+        let err = store.validate(cfg).expect_err("unknown mode rejected");
+        assert!(format!("{:?}", err).contains("只支持 open / allowlist"));
+
+        // 大小写与空白容忍，存回去的是规范值。
+        let mut mixed = config(&["lan0", "guest100"], &["_airplay._tcp"]);
+        mixed.source_acl = SourceAcl {
+            mode: "  AllowList ".into(),
+            entries: vec!["aa:bb:cc:dd:ee:ff".into()],
+        };
+        let saved = store.validate(mixed).expect("normalized mode");
+        assert_eq!(saved.source_acl.mode, "allowlist");
         let _ = std::fs::remove_dir_all(dir);
     }
 
