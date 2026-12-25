@@ -30,8 +30,9 @@ export default {
   mdns_whitelist_dup: "Already in the whitelist",
   mdns_whitelist_full: "At most 32 entries",
   mdns_ttl: "Dedup window",
-  mdns_ttl_feedback:
-    "seconds; the same packet is forwarded once within {n}s, 0 means no dedup",
+  mdns_ttl_feedback: "seconds; the same packet is forwarded once within {n}s",
+  mdns_ttl_feedback_off:
+    "seconds; dedup is off, every packet is forwarded",
   mdns_source: "Source devices",
   mdns_source_hint:
     "Sources are not filtered by default; with the allowlist, packets from any other device are dropped",
@@ -42,11 +43,11 @@ export default {
   mdns_source_add: "Add",
   mdns_source_count: "{n} / 32",
   mdns_source_rule:
-    "Matched on source MAC, so a device that changes IP still matches; an empty list cannot be saved",
+    "Matched on source MAC, so a device that changes IP still matches; an empty list is rejected on save",
   mdns_source_invalid: "Not a MAC address; use the form aa:bb:cc:dd:ee:ff",
   mdns_source_dup: "This device is already listed",
   mdns_source_full: "At most 32 devices",
-  mdns_source_none: "No devices yet; an empty list cannot be saved",
+  mdns_source_none: "No allowed devices yet; saving an empty list is rejected",
   mdns_stats:
     "Seen {seen} (IPv6 {seen6}) · Forwarded {reflected} (IPv6 {reflected6}) · No service {no_service} · Not allowed {not_allowed} · Source denied {source} · Deduped {cache} · Parse failed {parse} · Send failed {send}",
   mdns_last_reflected: "Last forward {time}",

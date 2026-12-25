@@ -28,7 +28,8 @@ export default {
   mdns_whitelist_dup: "已经在白名单里",
   mdns_whitelist_full: "最多 32 条",
   mdns_ttl: "去重窗口",
-  mdns_ttl_feedback: "秒；同一报文 {n} 秒内只转一次，0 表示不去重",
+  mdns_ttl_feedback: "秒；同一报文 {n} 秒内只转发一次",
+  mdns_ttl_feedback_off: "秒；当前不去重，同一报文每次都转发",
   mdns_source: "来源设备",
   mdns_source_hint:
     "默认不看来源；选「只允许列表内设备」后，列表外的设备发来的报文整条丢弃",
@@ -38,11 +39,11 @@ export default {
   mdns_source_placeholder: "aa:bb:cc:dd:ee:ff",
   mdns_source_add: "添加",
   mdns_source_count: "{n} / 32",
-  mdns_source_rule: "按源 MAC 判定，设备换 IP 不影响；列表为空时不允许保存",
+  mdns_source_rule: "按源 MAC 判定，设备换 IP 不影响；列表为空时保存会被拒绝",
   mdns_source_invalid: "MAC 地址不合法，形如 aa:bb:cc:dd:ee:ff",
   mdns_source_dup: "这台设备已经在列表里",
   mdns_source_full: "最多 32 台",
-  mdns_source_none: "还没有设备，列表为空时无法保存",
+  mdns_source_none: "尚未添加允许设备；列表为空时保存会被拒绝",
   mdns_stats:
     "已收 {seen}（IPv6 {seen6}）· 已转发 {reflected}（IPv6 {reflected6}）· 未点名 {no_service} · 白名单外 {not_allowed} · 来源未允许 {source} · 去重 {cache} · 解析失败 {parse} · 发送失败 {send}",
   mdns_last_reflected: "最近转发 {time}",

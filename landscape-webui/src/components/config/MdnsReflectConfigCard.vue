@@ -82,9 +82,11 @@ const whitelist_feedback = computed(() => {
   )}`;
 });
 
-const ttl_feedback = computed(() =>
-  t("config.mdns_ttl_feedback", { n: draft.value?.cache_ttl_secs ?? 0 }),
-);
+const ttl_feedback = computed(() => {
+  const n = draft.value?.cache_ttl_secs ?? 0;
+  if (n <= 0) return t("config.mdns_ttl_feedback_off");
+  return t("config.mdns_ttl_feedback", { n });
+});
 
 const acl = computed(() => draft.value?.source_acl ?? null);
 
