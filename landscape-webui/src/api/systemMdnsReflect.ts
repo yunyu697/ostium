@@ -8,6 +8,15 @@ const api = applyInterceptors(
   }),
 );
 
+/** 源设备准入：open = 不看来源；allowlist = 只反射列表内 MAC。 */
+export type MdnsSourceAclMode = "open" | "allowlist";
+
+export interface MdnsSourceAcl {
+  mode: MdnsSourceAclMode;
+  /** 归一化后的小写 MAC（`aa:bb:cc:dd:ee:ff`）。 */
+  entries: string[];
+}
+
 /** 反射配置：默认全空 = 关闭。 */
 export interface MdnsReflectConfig {
   enabled: boolean;
@@ -17,6 +26,8 @@ export interface MdnsReflectConfig {
   whitelist: string[];
   /** 去重窗口（秒，0–60，0 = 不去重）。 */
   cache_ttl_secs: number;
+  /** 源设备准入。 */
+  source_acl: MdnsSourceAcl;
 }
 
 export interface MdnsReflectStats {
@@ -28,6 +39,8 @@ export interface MdnsReflectStats {
   reflected_ipv6: number;
   dropped_no_service: number;
   dropped_not_allowed: number;
+  /** 来源不在允许列表（仅「只允许列表内设备」时会增长）。 */
+  dropped_source: number;
   dropped_cache: number;
   dropped_parse: number;
   dropped_send: number;
@@ -37,7 +50,12 @@ export interface MdnsReflectStats {
 /** 一条最近事件；kind 是固定字符串，前端按 kind 决定文案与语气。 */
 export interface MdnsReflectEvent {
   kind:
-    "reflected" | "not_allowed" | "parse_error" | "send_error" | "iface_error";
+    | "reflected"
+    | "not_allowed"
+    | "denied_source"
+    | "parse_error"
+    | "send_error"
+    | "iface_error";
   at: number;
   iface: string;
   /** 入包地址族：`v4` / `v6`；接口类错误没有报文，记 `-`。 */

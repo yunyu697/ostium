@@ -14,6 +14,10 @@ function clone(config: MdnsReflectConfig): MdnsReflectConfig {
     ifaces: [...config.ifaces],
     whitelist: [...config.whitelist],
     cache_ttl_secs: config.cache_ttl_secs,
+    source_acl: {
+      mode: config.source_acl.mode,
+      entries: [...config.source_acl.entries],
+    },
   };
 }
 

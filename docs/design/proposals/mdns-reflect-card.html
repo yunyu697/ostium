@@ -307,6 +307,32 @@
         gap: 8px;
         margin-top: 8px;
       }
+
+      /* 分段控件：两态收在一个底槽里，不铺成一排按钮 */
+      .seg {
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-ctl);
+        background: var(--subtle);
+      }
+      .seg__item {
+        display: flex;
+        align-items: center;
+        height: 26px;
+        padding: 0 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text2);
+      }
+      .seg__item[data-on="true"] {
+        background: var(--card);
+        color: var(--accent-on-tint);
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+      }
       .tag {
         display: inline-flex;
         align-items: center;
@@ -543,6 +569,36 @@
             </div>
 
             <div class="form-row">
+              <div class="form-label">来源设备</div>
+              <div class="form-blank">
+                <div class="seg">
+                  <span class="seg__item" data-on="false">全部设备</span>
+                  <span class="seg__item" data-on="true">只允许列表内设备</span>
+                </div>
+                <div class="form-feedback">
+                  默认不看来源；选「只允许列表内设备」后，列表外的设备发来的报文整条丢弃
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">允许设备</div>
+              <div class="form-blank">
+                <div class="input-row">
+                  <div class="control control--input">aa:bb:cc:dd:ee:ff</div>
+                  <button class="btn">添加</button>
+                </div>
+                <div class="tag-row">
+                  <span class="tag">ac:de:48:00:11:22<i class="tag__x">×</i></span>
+                  <span class="tag">b8:27:eb:6f:1d:04<i class="tag__x">×</i></span>
+                </div>
+                <div class="form-feedback">
+                  2 / 32；按源 MAC 判定，设备换 IP 不影响；列表为空时不允许保存
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
               <div class="form-label">去重窗口</div>
               <div class="form-blank">
                 <div class="control control--num">5</div>
@@ -555,7 +611,7 @@
 
           <div class="stats">
             已收 <b>128</b>（IPv6 <b>42</b>）· 已转发 <b>96</b>（IPv6 <b>38</b>）· 未点名
-            <b>20</b> · 白名单外 <b>8</b> · 去重 <b>3</b> · 解析失败 <b>1</b> ·
+            <b>20</b> · 白名单外 <b>8</b> · 来源未允许 <b>5</b> · 去重 <b>3</b> · 解析失败 <b>1</b> ·
             发送失败 <b>0</b> · 最近转发 12:41:07 · IPv4 + IPv6 都转发（224.0.0.251 /
             ff02::fb）
           </div>
@@ -596,6 +652,13 @@
               <span class="chip log-kind" data-tone="ok">转发</span>
               <span class="log-path">lan0 → guest100</span>
               <span class="log-detail">_airplay._tcp</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">12:40:44</span>
+              <span class="log-family">v4</span>
+              <span class="chip log-kind" data-tone="warn">来源未允许</span>
+              <span class="log-path">guest100</span>
+              <span class="log-detail">9c:7b:ef:11:22:33</span>
             </div>
             <div class="log-row">
               <span class="log-time">12:40:31</span>

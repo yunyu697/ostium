@@ -32,8 +32,23 @@ export default {
   mdns_ttl: "Dedup window",
   mdns_ttl_feedback:
     "seconds; the same packet is forwarded once within {n}s, 0 means no dedup",
+  mdns_source: "Source devices",
+  mdns_source_hint:
+    "Sources are not filtered by default; with the allowlist, packets from any other device are dropped",
+  mdns_source_mode_open: "All devices",
+  mdns_source_mode_allowlist: "Allowlist only",
+  mdns_source_list: "Allowed devices",
+  mdns_source_placeholder: "aa:bb:cc:dd:ee:ff",
+  mdns_source_add: "Add",
+  mdns_source_count: "{n} / 32",
+  mdns_source_rule:
+    "Matched on source MAC, so a device that changes IP still matches; an empty list cannot be saved",
+  mdns_source_invalid: "Not a MAC address; use the form aa:bb:cc:dd:ee:ff",
+  mdns_source_dup: "This device is already listed",
+  mdns_source_full: "At most 32 devices",
+  mdns_source_none: "No devices yet; an empty list cannot be saved",
   mdns_stats:
-    "Seen {seen} (IPv6 {seen6}) · Forwarded {reflected} (IPv6 {reflected6}) · No service {no_service} · Not allowed {not_allowed} · Deduped {cache} · Parse failed {parse} · Send failed {send}",
+    "Seen {seen} (IPv6 {seen6}) · Forwarded {reflected} (IPv6 {reflected6}) · No service {no_service} · Not allowed {not_allowed} · Source denied {source} · Deduped {cache} · Parse failed {parse} · Send failed {send}",
   mdns_last_reflected: "Last forward {time}",
   mdns_never: "Nothing forwarded yet",
   mdns_family_line: "Both IPv4 and IPv6 are reflected (224.0.0.251 / ff02::fb)",
@@ -46,6 +61,7 @@ export default {
     "No events yet; the last 20 will show here once reflection is on.",
   mdns_kind_reflected: "Forwarded",
   mdns_kind_not_allowed: "Not allowed",
+  mdns_kind_denied_source: "Source denied",
   mdns_kind_parse_error: "Parse failed",
   mdns_kind_send_error: "Send failed",
   mdns_kind_iface_error: "Interface error",

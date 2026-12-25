@@ -54,6 +54,12 @@ const STORE_VERSION: u32 = 1;
 const MAX_IFACES: usize = 8;
 /// 白名单条目上限。
 const MAX_WHITELIST: usize = 32;
+/// 源设备允许列表条目上限。
+const MAX_SOURCE_ACL: usize = 32;
+/// 被来源 ACL 拒掉的的事件节流窗口：同一来源在这段时间内只记一条，
+/// 否则一台不该反射的设备每秒几十条查询就能把 20 条日志占满。
+const DENIED_LOG_SECS: u64 = 60;
+const MAX_DENIED_LOG: usize = 128;
 /// 去重窗口上限（秒）。
 const MAX_CACHE_TTL_SECS: u64 = 60;
 const DEFAULT_CACHE_TTL_SECS: u8 = 5;
@@ -154,6 +160,69 @@ pub fn normalize_whitelist_entry(raw: &str) -> Option<String> {
         return Some(format!("{service}.{label}"));
     }
     None
+}
+
+/// MAC 归一化：`AA-BB-CC-DD-EE-FF` / `aabb.ccdd.eeff` / `aabbccddeeff` → `aa:bb:cc:dd:ee:ff`。
+///
+/// 全零与广播不是合法的源地址，直接拒绝——它们只可能来自伪造或链路异常，
+/// 收进来做「允许列表」只会让人以为放行了某台真实设备。
+pub fn normalize_mac(raw: &str) -> Option<String> {
+    let mut hex = String::with_capacity(12);
+    for ch in raw.trim().chars() {
+        match ch {
+            ':' | '-' | '.' | ' ' => continue,
+            c if c.is_ascii_hexdigit() => hex.push(c.to_ascii_lowercase()),
+            _ => return None,
+        }
+    }
+    if hex.len() != 12 {
+        return None;
+    }
+    let octets: Vec<u8> = (0..6)
+        .map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16))
+        .collect::<Result<_, _>>()
+        .ok()?;
+    if octets.iter().all(|b| *b == 0) || octets.iter().all(|b| *b == 0xff) {
+        return None;
+    }
+    Some(octets.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":"))
+}
+
+/// 源设备准入模式。
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceAclMode {
+    /// 不按来源过滤（默认）。
+    #[default]
+    Open,
+    /// 只反射允许列表内 MAC 发来的报文，其余整条丢弃。
+    Allowlist,
+}
+
+/// 源设备准入。`entries` 恒为归一化后的小写 MAC。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+pub struct SourceAcl {
+    #[serde(default)]
+    pub mode: SourceAclMode,
+    #[serde(default)]
+    pub entries: Vec<String>,
+}
+
+impl SourceAcl {
+    /// 这台来源能不能进。`mac` 为 `None`（链路层头读不到源地址）时严格按拒处理。
+    pub fn allows(&self, mac: Option<&[u8; 6]>) -> bool {
+        match self.mode {
+            SourceAclMode::Open => true,
+            SourceAclMode::Allowlist => match mac {
+                Some(bytes) => {
+                    let key =
+                        bytes.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":");
+                    self.entries.iter().any(|e| e == &key)
+                }
+                None => false,
+            },
+        }
+    }
 }
 
 /// 白名单判定：报文里的每一个服务类型都在白名单里才放行。
@@ -375,6 +444,9 @@ pub struct MdnsReflectConfig {
     pub whitelist: Vec<String>,
     /// 去重窗口（秒，0–60，0 = 不去重）。
     pub cache_ttl_secs: u8,
+    /// 源设备准入：默认不过滤；改成允许列表后只有列表内设备会被反射。
+    #[serde(default)]
+    pub source_acl: SourceAcl,
 }
 
 impl Default for MdnsReflectConfig {
@@ -384,6 +456,7 @@ impl Default for MdnsReflectConfig {
             ifaces: Vec::new(),
             whitelist: Vec::new(),
             cache_ttl_secs: DEFAULT_CACHE_TTL_SECS,
+            source_acl: SourceAcl::default(),
         }
     }
 }
@@ -609,6 +682,32 @@ impl MdnsReflectStore {
             )));
         }
 
+        let mut source_acl = SourceAcl { mode: input.source_acl.mode, entries: Vec::new() };
+        for raw in &input.source_acl.entries {
+            if raw.trim().is_empty() {
+                continue;
+            }
+            let Some(entry) = normalize_mac(raw) else {
+                return Err(LandscapeApiError::MdnsReflectInvalid(format!(
+                    "来源设备 {raw} 不是 MAC 地址，应形如 aa:bb:cc:dd:ee:ff"
+                )));
+            };
+            if !source_acl.entries.contains(&entry) {
+                source_acl.entries.push(entry);
+            }
+        }
+        if source_acl.entries.len() > MAX_SOURCE_ACL {
+            return Err(LandscapeApiError::MdnsReflectInvalid(format!(
+                "来源设备最多 {MAX_SOURCE_ACL} 条"
+            )));
+        }
+        // 允许列表为空等于「谁都不放行」，与其让人在日志里找原因，不如保存时就拒绝。
+        if source_acl.mode == SourceAclMode::Allowlist && source_acl.entries.is_empty() {
+            return Err(LandscapeApiError::MdnsReflectInvalid(
+                "只允许列表内设备时至少要有一台，否则不会有任何报文被反射".into(),
+            ));
+        }
+
         if input.enabled {
             if ifaces.len() < 2 {
                 return Err(LandscapeApiError::MdnsReflectInvalid(
@@ -627,6 +726,7 @@ impl MdnsReflectStore {
             ifaces,
             whitelist,
             cache_ttl_secs: input.cache_ttl_secs,
+            source_acl,
         })
     }
 }
@@ -661,6 +761,8 @@ pub struct MdnsReflectStats {
     pub reflected_ipv6: u64,
     pub dropped_no_service: u64,
     pub dropped_not_allowed: u64,
+    /// 来源不在允许列表（仅 `source_acl.mode=allowlist` 时会增长）。
+    pub dropped_source: u64,
     pub dropped_cache: u64,
     pub dropped_parse: u64,
     pub dropped_send: u64,
@@ -689,7 +791,7 @@ pub struct MdnsReflectView {
 /// 一条最近事件。`kind` 用固定字符串，前端按 kind 决定文案与语气。
 #[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MdnsReflectEvent {
-    /// `reflected` / `not_allowed` / `parse_error` / `send_error` / `iface_error`。
+    /// `reflected` / `not_allowed` / `denied_source` / `parse_error` / `send_error` / `iface_error`。
     pub kind: String,
     /// 发生时间（Unix 秒）。
     pub at: i64,
@@ -811,6 +913,8 @@ struct Inner {
     last_error: Option<String>,
     /// 最近事件环形缓冲，新的在前。
     events: VecDeque<MdnsReflectEvent>,
+    /// 被来源 ACL 拒掉的来源 → 上次记事件的时刻（节流用，有界）。
+    denied_log: HashMap<[u8; 6], Instant>,
 }
 
 impl Inner {
@@ -826,6 +930,30 @@ impl Inner {
             send_fd_v6: -1,
             last_error: None,
             events: VecDeque::new(),
+            denied_log: HashMap::new(),
+        }
+    }
+
+    /// 这个来源这次该不该记一条拒收事件：窗口内见过就只计数不记事件。
+    fn should_log_denied(&mut self, mac: Option<&[u8; 6]>, now: Instant) -> bool {
+        let window = Duration::from_secs(DENIED_LOG_SECS);
+        if self.denied_log.len() >= MAX_DENIED_LOG {
+            self.denied_log.retain(|_, at| now.duration_since(*at) < window);
+            if self.denied_log.len() >= MAX_DENIED_LOG {
+                // 全在窗口内（一台扫描器瞬间换了 128 个源 MAC）：按时间戳丢最旧的一半。
+                let mut stamps: Vec<Instant> = self.denied_log.values().copied().collect();
+                stamps.sort_unstable();
+                let cutoff = stamps[stamps.len() / 2];
+                self.denied_log.retain(|_, at| *at > cutoff);
+            }
+        }
+        let key = mac.copied().unwrap_or([0u8; 6]);
+        match self.denied_log.get(&key) {
+            Some(at) if now.duration_since(*at) < window => false,
+            _ => {
+                self.denied_log.insert(key, now);
+                true
+            }
         }
     }
 
@@ -905,6 +1033,12 @@ impl MdnsReflectService {
         }
         if config.ifaces.len() < 2 {
             notes.push("参与接口少于两个，无法跨网段反射".to_string());
+        }
+        if config.source_acl.mode == SourceAclMode::Allowlist {
+            notes.push(format!(
+                "只反射允许列表内的 {} 台设备，其余来源整条丢弃",
+                config.source_acl.entries.len()
+            ));
         }
         if config.ifaces.iter().any(|name| {
             guard.ifaces.iter().find(|i| &i.name == name).map(|i| i.ipv4.is_none()).unwrap_or(true)
@@ -1157,11 +1291,20 @@ impl MdnsReflectService {
         if addr.sll_pkttype == PACKET_OUTGOING {
             return true;
         }
-        self.handle_frame(fd, &buf[..n as usize]);
+        // 链路层源地址只有 `AF_PACKET` 这一层拿得到，IPv4/IPv6 头里都没有；
+        // 读不到（`sll_halen` 不足 6）时来源 ACL 一律按拒处理，不猜。
+        let mac: Option<[u8; 6]> = if addr.sll_halen as usize >= 6 {
+            let mut bytes = [0u8; 6];
+            bytes.copy_from_slice(&addr.sll_addr[..6]);
+            Some(bytes)
+        } else {
+            None
+        };
+        self.handle_frame(fd, &buf[..n as usize], mac);
         true
     }
 
-    fn handle_frame(&self, fd: libc::c_int, frame: &[u8]) {
+    fn handle_frame(&self, fd: libc::c_int, frame: &[u8], src_mac: Option<[u8; 6]>) {
         let Some((payload, family)) = mdns_payload(frame) else {
             return;
         };
@@ -1187,6 +1330,32 @@ impl MdnsReflectService {
         let in_iface =
             guard.ifaces.iter().find(|i| i.fd == fd).map(|i| i.name.clone()).unwrap_or_default();
         let at = now_secs();
+
+        // 来源准入放在最前面：没被允许的设备连解析都不做，一台乱发查询的设备
+        // 也不会用它自己的报文把日志挤满（同一来源 60 秒最多一条事件）。
+        if !config.source_acl.allows(src_mac.as_ref()) {
+            guard.stats.dropped_source += 1;
+            if guard.should_log_denied(src_mac.as_ref(), Instant::now()) {
+                let detail = match src_mac {
+                    Some(mac) => {
+                        mac.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":")
+                    }
+                    None => "来源地址读不到".to_string(),
+                };
+                if let Some(entry) = guard.ifaces.iter_mut().find(|i| i.fd == fd) {
+                    entry.last_error = Some(format!("来源不在允许列表：{detail}"));
+                }
+                guard.push_event(MdnsReflectEvent::new(
+                    "denied_source",
+                    at,
+                    &in_iface,
+                    family_label,
+                    detail,
+                    Vec::new(),
+                ));
+            }
+            return;
+        }
 
         let Some(names) = extract_names(payload) else {
             guard.stats.dropped_parse += 1;
@@ -1946,6 +2115,7 @@ mod tests {
             ifaces: ifaces.iter().map(|s| s.to_string()).collect(),
             whitelist: whitelist.iter().map(|s| s.to_string()).collect(),
             cache_ttl_secs: DEFAULT_CACHE_TTL_SECS,
+            source_acl: SourceAcl::default(),
         }
     }
 
@@ -1984,6 +2154,7 @@ mod tests {
                 ifaces: vec!["lan0".to_string(), " guest100 ".to_string(), "lan0".to_string()],
                 whitelist: vec!["_AirPlay._TCP".to_string(), "_airplay._tcp.local".to_string()],
                 cache_ttl_secs: 10,
+                source_acl: SourceAcl::default(),
             })
             .expect("save");
         assert_eq!(saved.ifaces, vec!["lan0".to_string(), "guest100".to_string()]);
@@ -2093,5 +2264,102 @@ mod tests {
         // 清日志不动累计计数，界面上的「已转发」不应因为点了一下清空就归零。
         assert_eq!(view.stats.reflected, 7);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn mac_is_normalized_from_common_notations() {
+        // 四种常见写法归一成同一个小写冒号形式；大小写、分隔符都吃掉。
+        for raw in ["AA:BB:CC:DD:EE:FF", "aa-bb-cc-dd-ee-ff", "aabb.ccdd.eeff", "AABBCCDDEEFF"] {
+            assert_eq!(normalize_mac(raw).as_deref(), Some("aa:bb:cc:dd:ee:ff"), "{raw}");
+        }
+        // 全零、广播、位数不对、非十六进制都不是可用的源地址。
+        assert!(normalize_mac("00:00:00:00:00:00").is_none());
+        assert!(normalize_mac("FF:FF:FF:FF:FF:FF").is_none());
+        assert!(normalize_mac("aa:bb:cc:dd:ee").is_none());
+        assert!(normalize_mac("aa:bb:cc:dd:ee:ff:11").is_none());
+        assert!(normalize_mac("gg:bb:cc:dd:ee:ff").is_none());
+        assert!(normalize_mac("  ").is_none());
+    }
+
+    #[test]
+    fn source_acl_open_allows_everything_and_allowlist_needs_its_mac() {
+        let mac = [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff];
+        let other = [0x02, 0x00, 0x00, 0x00, 0x00, 0x01];
+
+        // 默认 open：连「读不到来源」都放行，行为与 L3 完全一致。
+        let open = SourceAcl::default();
+        assert!(open.allows(Some(&mac)));
+        assert!(open.allows(None));
+
+        let allow = SourceAcl {
+            mode: SourceAclMode::Allowlist,
+            entries: vec![normalize_mac("AA:BB:CC:DD:EE:FF").unwrap()],
+        };
+        assert!(allow.allows(Some(&mac)));
+        assert!(!allow.allows(Some(&other)));
+        // 拿不到来源时严格按拒处理：拿不到就没法证明它在列表里。
+        assert!(!allow.allows(None));
+    }
+
+    #[test]
+    fn store_validates_and_dedupes_source_acl() {
+        let (dir, store) = temp_store("acl");
+        // 只允许列表却一条都不填 = 谁都不放行，保存时就该拒绝，而不是让人去日志里找原因。
+        let mut empty = config(&["lan0", "guest100"], &["_airplay._tcp"]);
+        empty.source_acl.mode = SourceAclMode::Allowlist;
+        assert!(store.validate(empty).is_err());
+
+        // 坏 MAC 拦在这里，并且报错里带上原始输入，便于前端提示。
+        let mut bad = config(&["lan0", "guest100"], &["_airplay._tcp"]);
+        bad.source_acl = SourceAcl {
+            mode: SourceAclMode::Allowlist,
+            entries: vec!["not-a-mac".into()],
+        };
+        assert!(store.validate(bad).is_err());
+
+        // 不同写法 + 重复 + 空串：归一后去重，空串直接忽略，不占条目。
+        let mut messy = config(&["lan0", "guest100"], &["_airplay._tcp"]);
+        messy.source_acl = SourceAcl {
+            mode: SourceAclMode::Allowlist,
+            entries: vec![
+                "AA-BB-CC-DD-EE-FF".into(),
+                "aa:bb:cc:dd:ee:ff".into(),
+                "  ".into(),
+                "aabb.ccdd.eeff".into(),
+            ],
+        };
+        let saved = store.validate(messy).expect("normalized");
+        assert_eq!(saved.source_acl.entries, vec!["aa:bb:cc:dd:ee:ff".to_string()]);
+
+        // 条目上限。
+        let mut full = config(&["lan0", "guest100"], &["_airplay._tcp"]);
+        full.source_acl.mode = SourceAclMode::Allowlist;
+        full.source_acl.entries =
+            (0..=MAX_SOURCE_ACL).map(|i| format!("02:00:00:00:00:{i:02x}")).collect();
+        assert!(store.validate(full).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn denied_source_events_are_throttled_per_mac() {
+        let mut inner = Inner::new();
+        let mac = [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01];
+        let now = Instant::now();
+        // 第一帧记一条，同一来源窗口内连发只计数不刷日志。
+        assert!(inner.should_log_denied(Some(&mac), now));
+        assert!(!inner.should_log_denied(Some(&mac), now + Duration::from_secs(1)));
+        // 另一个来源单独计。
+        let other = [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x02];
+        assert!(inner.should_log_denied(Some(&other), now + Duration::from_secs(1)));
+        // 窗口之外重新放进来。
+        assert!(
+            inner.should_log_denied(Some(&mac), now + Duration::from_secs(DENIED_LOG_SECS + 1))
+        );
+        // 表本身不会无界增长。
+        for i in 0..(MAX_DENIED_LOG as u64 * 2) {
+            let key = [0x02, 0, 0, 0, (i >> 8) as u8, i as u8];
+            inner.should_log_denied(Some(&key), now + Duration::from_secs(2));
+        }
+        assert!(inner.denied_log.len() <= MAX_DENIED_LOG);
     }
 }

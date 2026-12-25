@@ -4,7 +4,10 @@ import { useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import LabelHint from "./LabelHint.vue";
 import { useMdnsReflectStore } from "@/stores/mdns_reflect";
-import type { MdnsReflectEvent } from "@/api/systemMdnsReflect";
+import type {
+  MdnsReflectEvent,
+  MdnsSourceAclMode,
+} from "@/api/systemMdnsReflect";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -12,6 +15,7 @@ const store = useMdnsReflectStore();
 
 const WL_MAX = 32;
 const IFACE_MAX = 8;
+const SRC_MAX = 32;
 
 const view = computed(() => store.view);
 const draft = computed(() => store.draft);
@@ -82,6 +86,60 @@ const ttl_feedback = computed(() =>
   t("config.mdns_ttl_feedback", { n: draft.value?.cache_ttl_secs ?? 0 }),
 );
 
+const acl = computed(() => draft.value?.source_acl ?? null);
+
+/** 「全部设备 / 只允许列表内设备」两态；切到允许列表时列表为空也得让人先加，保存才拦。 */
+const source_mode = computed<MdnsSourceAclMode>({
+  get: () => acl.value?.mode ?? "open",
+  set: (value: MdnsSourceAclMode) => {
+    if (acl.value) acl.value.mode = value;
+  },
+});
+
+const source_input = ref("");
+
+/** MAC 归一化：冒号、短横、点分、裸十六进制都收，与后端同一套规则。 */
+function normalize_mac(raw: string): string | null {
+  const hex = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[:\-.\s]/g, "");
+  if (!/^[0-9a-f]{12}$/.test(hex)) return null;
+  if (/^0{12}$/.test(hex) || /^f{12}$/.test(hex)) return null;
+  return hex.match(/.{2}/g)!.join(":");
+}
+
+const source_feedback = computed(() => {
+  const count = acl.value?.entries.length ?? 0;
+  return `${t("config.mdns_source_count", { n: count })}；${t(
+    "config.mdns_source_rule",
+  )}`;
+});
+
+function add_source() {
+  if (!acl.value) return;
+  const mac = normalize_mac(source_input.value);
+  if (!mac) {
+    message.warning(t("config.mdns_source_invalid"));
+    return;
+  }
+  if (acl.value.entries.includes(mac)) {
+    message.warning(t("config.mdns_source_dup"));
+    return;
+  }
+  if (acl.value.entries.length >= SRC_MAX) {
+    message.warning(t("config.mdns_source_full"));
+    return;
+  }
+  acl.value.entries.push(mac);
+  source_input.value = "";
+}
+
+function remove_source(mac: string) {
+  if (!acl.value) return;
+  acl.value.entries = acl.value.entries.filter((m) => m !== mac);
+}
+
 function add_service() {
   if (!draft.value) return;
   const value = whitelist_input.value.trim().toLowerCase();
@@ -119,6 +177,7 @@ const stats_text = computed(() => {
     reflected6: s.reflected_ipv6,
     no_service: s.dropped_no_service,
     not_allowed: s.dropped_not_allowed,
+    source: s.dropped_source,
     cache: s.dropped_cache,
     parse: s.dropped_parse,
     send: s.dropped_send,
@@ -146,6 +205,8 @@ const kind_label = (kind: string) => {
       return t("config.mdns_kind_reflected");
     case "not_allowed":
       return t("config.mdns_kind_not_allowed");
+    case "denied_source":
+      return t("config.mdns_kind_denied_source");
     case "parse_error":
       return t("config.mdns_kind_parse_error");
     case "send_error":
@@ -159,7 +220,7 @@ const kind_label = (kind: string) => {
 
 const kind_type = (kind: string) => {
   if (kind === "reflected") return "success";
-  if (kind === "not_allowed") return "warning";
+  if (kind === "not_allowed" || kind === "denied_source") return "warning";
   return "error";
 };
 
@@ -292,6 +353,59 @@ onUnmounted(() => {
             >
           </div>
           <div class="mdns-feedback">{{ whitelist_feedback }}</div>
+        </template>
+      </n-form-item>
+
+      <n-form-item>
+        <template #label>
+          <LabelHint :label="t('config.mdns_source')" />
+        </template>
+        <n-radio-group v-model:value="source_mode" size="small">
+          <n-radio-button value="open">{{
+            t("config.mdns_source_mode_open")
+          }}</n-radio-button>
+          <n-radio-button value="allowlist">{{
+            t("config.mdns_source_mode_allowlist")
+          }}</n-radio-button>
+        </n-radio-group>
+        <template #feedback>{{ t("config.mdns_source_hint") }}</template>
+      </n-form-item>
+
+      <n-form-item v-if="source_mode === 'allowlist'">
+        <template #label>
+          <LabelHint :label="t('config.mdns_source_list')" />
+        </template>
+        <div class="mdns-wl">
+          <div class="mdns-wl-row">
+            <n-input
+              v-model:value="source_input"
+              :placeholder="t('config.mdns_source_placeholder')"
+              @keyup.enter="add_source"
+            />
+            <n-button
+              secondary
+              :disabled="(acl?.entries.length ?? 0) >= SRC_MAX"
+              @click="add_source"
+              >{{ t("config.mdns_source_add") }}</n-button
+            >
+          </div>
+        </div>
+        <template #feedback>
+          <div v-if="acl?.entries.length" class="mdns-wl-tags">
+            <n-tag
+              v-for="mac in acl.entries"
+              :key="mac"
+              size="small"
+              :bordered="false"
+              closable
+              @close="remove_source(mac)"
+              >{{ mac }}</n-tag
+            >
+          </div>
+          <div v-else class="mdns-feedback mdns-warn">
+            {{ t("config.mdns_source_none") }}
+          </div>
+          <div class="mdns-feedback">{{ source_feedback }}</div>
         </template>
       </n-form-item>
 
@@ -454,6 +568,11 @@ onUnmounted(() => {
   font-size: 11px;
   line-height: 16px;
   color: var(--hig-text3);
+}
+
+/* 允许列表为空：保存会被后端拒绝，这里先给出可读的原因。 */
+.mdns-warn {
+  color: var(--hig-warning);
 }
 
 .mdns-stats {
