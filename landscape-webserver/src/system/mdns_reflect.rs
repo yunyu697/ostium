@@ -11,7 +11,7 @@
 //! 解析、白名单判定、去重都做成纯函数，套接字是唯一副作用，便于单测覆盖协议面。
 
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::CString;
 use std::hash::{Hash, Hasher};
 use std::net::Ipv4Addr;
@@ -53,6 +53,9 @@ const MAX_CACHE_TTL_SECS: u64 = 60;
 const DEFAULT_CACHE_TTL_SECS: u8 = 5;
 /// 去重缓存表上限，超出按过期时间清最旧。
 const MAX_CACHE_ENTRIES: usize = 2048;
+/// 设置页日志保留条数：只留最近这么多条，多的挤掉最旧的。
+/// 「服务类型没被点名」和「去重命中」只计数不记事件，否则一个忙碌网段会把日志刷满。
+const MAX_EVENTS: usize = 20;
 /// supervisor 的对齐间隔：保存后最多 1 秒生效。
 const RECONCILE_SECS: u64 = 1;
 const MAX_PACKET: usize = 9000;
@@ -407,6 +410,40 @@ fn live_ifaces() -> Vec<String> {
     }
 }
 
+/// 接口链路状态：只有 `up` 的接口才可能真的收发，其余原样回给界面。
+fn iface_operstate(name: &str) -> String {
+    match std::fs::read_to_string(format!("/sys/class/net/{name}/operstate")) {
+        Ok(text) => {
+            let state = text.trim();
+            if state.is_empty() { "unknown".to_string() } else { state.to_string() }
+        }
+        Err(_) => "unknown".to_string(),
+    }
+}
+
+/// 候选接口清单：给设置页选参与反射的接口，只读展示，不参与判定。
+fn candidates_view(config: &MdnsReflectConfig, ifaces: &[IfaceRuntime]) -> Vec<MdnsIfaceCandidate> {
+    let mut names = live_ifaces();
+    // 已配置但当前内核里没有的接口也要出现，否则界面会「悄悄少一项」。
+    for name in &config.ifaces {
+        if !names.iter().any(|n| n == name) {
+            names.push(name.clone());
+        }
+    }
+    names.sort();
+    names.dedup();
+    names
+        .into_iter()
+        .map(|name| MdnsIfaceCandidate {
+            selected: config.ifaces.iter().any(|n| n == &name),
+            capturing: ifaces.iter().any(|i| i.name == name && i.fd >= 0),
+            ipv4: iface_ipv4(&name).map(|ip| ip.to_string()),
+            state: iface_operstate(&name),
+            name,
+        })
+        .collect()
+}
+
 type IfaceLister = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 
 /// 配置仓库：校验 + 原子落盘 + 版本号（供反射线程对齐）。
@@ -581,8 +618,52 @@ pub struct MdnsReflectView {
     pub ipv6_reflect: bool,
     pub ifaces: Vec<MdnsIfaceState>,
     pub stats: MdnsReflectStats,
+    /// 最近事件（新的在前，最多 20 条）。
+    pub events: Vec<MdnsReflectEvent>,
+    /// 内核当前可选的接口，给设置页做候选清单，省得前端另拉一套接口表。
+    pub candidates: Vec<MdnsIfaceCandidate>,
     pub notes: Vec<String>,
     pub collected_at: i64,
+}
+
+/// 一条最近事件。`kind` 用固定字符串，前端按 kind 决定文案与语气。
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
+pub struct MdnsReflectEvent {
+    /// `reflected` / `not_allowed` / `parse_error` / `send_error` / `iface_error`。
+    pub kind: String,
+    /// 发生时间（Unix 秒）。
+    pub at: i64,
+    /// 入接口（出错事件里是出错的那个接口）。
+    pub iface: String,
+    /// 服务类型（逗号分隔）或错误原文；`reflected` 时是被搬的服务类型。
+    pub detail: String,
+    /// 实际转发到的出口接口。
+    pub targets: Vec<String>,
+}
+
+impl MdnsReflectEvent {
+    fn new(kind: &str, at: i64, iface: &str, detail: String, targets: Vec<String>) -> Self {
+        Self {
+            kind: kind.to_string(),
+            at,
+            iface: iface.to_string(),
+            detail,
+            targets,
+        }
+    }
+}
+
+/// 接口候选：设置页只读展示，不参与反射判定。
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct MdnsIfaceCandidate {
+    pub name: String,
+    /// `up` / `down` / `unknown`，取自 `/sys/class/net/<name>/operstate`。
+    pub state: String,
+    pub ipv4: Option<String>,
+    /// 已经在反射配置里的接口。
+    pub selected: bool,
+    /// 已经是采集口。
+    pub capturing: bool,
 }
 
 struct IfaceRuntime {
@@ -601,6 +682,8 @@ struct Inner {
     cache: HashMap<u64, Instant>,
     send_fd: libc::c_int,
     last_error: Option<String>,
+    /// 最近事件环形缓冲，新的在前。
+    events: VecDeque<MdnsReflectEvent>,
 }
 
 impl Inner {
@@ -613,6 +696,16 @@ impl Inner {
             cache: HashMap::new(),
             send_fd: -1,
             last_error: None,
+            events: VecDeque::new(),
+        }
+    }
+
+    /// 记一条最近事件；超出上限时丢最旧的。只记「有信息量」的结果，
+    /// 「没点名」与「去重命中」只进计数，避免刷满日志。
+    fn push_event(&mut self, event: MdnsReflectEvent) {
+        self.events.push_front(event);
+        while self.events.len() > MAX_EVENTS {
+            self.events.pop_back();
         }
     }
 }
@@ -689,6 +782,9 @@ impl MdnsReflectService {
             notes.push(format!("最近一次错误：{err}"));
         }
 
+        let candidates = candidates_view(&config, &guard.ifaces);
+        let events: Vec<MdnsReflectEvent> = guard.events.iter().cloned().collect();
+
         MdnsReflectView {
             config,
             running: guard.ifaces.iter().any(|i| i.fd >= 0),
@@ -696,9 +792,23 @@ impl MdnsReflectService {
             ipv6_reflect: false,
             ifaces,
             stats: guard.stats.clone(),
+            events,
+            candidates,
             notes,
             collected_at: now_secs(),
         }
+    }
+
+    /// 清空最近事件，返回清空后的视图（不动计数，计数器是累计值）。
+    pub fn clear_events(&self) -> MdnsReflectView {
+        {
+            let mut guard = match self.inner.lock() {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            guard.events.clear();
+        }
+        self.view()
     }
 
     /// 起 supervisor 线程（重复调用无副作用）。
@@ -757,7 +867,16 @@ impl MdnsReflectService {
         }
         match open_send_socket() {
             Ok(fd) => guard.send_fd = fd,
-            Err(err) => guard.last_error = Some(err),
+            Err(err) => {
+                guard.last_error = Some(err.clone());
+                guard.push_event(MdnsReflectEvent::new(
+                    "iface_error",
+                    now_secs(),
+                    "",
+                    format!("发送套接字建立失败：{err}"),
+                    Vec::new(),
+                ));
+            }
         }
         for name in &desired {
             let ipv4 = iface_ipv4(name);
@@ -771,6 +890,13 @@ impl MdnsReflectService {
                 }),
                 Err(err) => {
                     tracing::warn!(iface = %name, %err, "mdns reflect capture socket failed");
+                    guard.push_event(MdnsReflectEvent::new(
+                        "iface_error",
+                        now_secs(),
+                        name,
+                        err.clone(),
+                        Vec::new(),
+                    ));
                     guard.ifaces.push(IfaceRuntime {
                         name: name.clone(),
                         fd: -1,
@@ -887,9 +1013,19 @@ impl MdnsReflectService {
         if !config.enabled {
             return;
         }
+        let in_iface =
+            guard.ifaces.iter().find(|i| i.fd == fd).map(|i| i.name.clone()).unwrap_or_default();
+        let at = now_secs();
 
         let Some(names) = extract_names(payload) else {
             guard.stats.dropped_parse += 1;
+            guard.push_event(MdnsReflectEvent::new(
+                "parse_error",
+                at,
+                &in_iface,
+                "报文无法解析出服务名".to_string(),
+                Vec::new(),
+            ));
             return;
         };
         match decide(&names, &config.whitelist) {
@@ -900,9 +1036,17 @@ impl MdnsReflectService {
             }
             Decision::NotAllowed(services) => {
                 guard.stats.dropped_not_allowed += 1;
+                let detail = services.join(", ");
                 if let Some(entry) = guard.ifaces.iter_mut().find(|i| i.fd == fd) {
-                    entry.last_error = Some(format!("未在白名单：{}", services.join(", ")));
+                    entry.last_error = Some(format!("未在白名单：{detail}"));
                 }
+                guard.push_event(MdnsReflectEvent::new(
+                    "not_allowed",
+                    at,
+                    &in_iface,
+                    detail,
+                    Vec::new(),
+                ));
                 return;
             }
         }
@@ -924,6 +1068,13 @@ impl MdnsReflectService {
         if guard.send_fd < 0 {
             guard.stats.dropped_send += 1;
             guard.last_error = Some("发送套接字未建立".to_string());
+            guard.push_event(MdnsReflectEvent::new(
+                "send_error",
+                at,
+                &in_iface,
+                "发送套接字未建立".to_string(),
+                Vec::new(),
+            ));
             return;
         }
         let send_fd = guard.send_fd;
@@ -938,13 +1089,24 @@ impl MdnsReflectService {
         }
         if targets.is_empty() {
             guard.stats.dropped_send += 1;
+            guard.push_event(MdnsReflectEvent::new(
+                "send_error",
+                at,
+                &in_iface,
+                "没有可作为出口的接口地址".to_string(),
+                Vec::new(),
+            ));
             return;
         }
         let mut sent = 0u64;
         let mut first_error: Option<String> = None;
+        let mut sent_to: Vec<String> = Vec::new();
         for (name, ip) in &targets {
             match send_multicast(send_fd, *ip, payload) {
-                Ok(()) => sent += 1,
+                Ok(()) => {
+                    sent += 1;
+                    sent_to.push(name.clone());
+                }
                 Err(err) => {
                     if first_error.is_none() {
                         first_error = Some(format!("向 {name} 转发失败：{err}"));
@@ -953,12 +1115,15 @@ impl MdnsReflectService {
             }
         }
         guard.stats.reflected += sent;
+        let services = service_types(&names).join(", ");
         if sent > 0 {
             guard.stats.last_reflected_at = Some(now_secs());
             guard.last_error = None;
+            guard.push_event(MdnsReflectEvent::new("reflected", at, &in_iface, services, sent_to));
         } else if let Some(err) = first_error {
             guard.stats.dropped_send += 1;
-            guard.last_error = Some(err);
+            guard.last_error = Some(err.clone());
+            guard.push_event(MdnsReflectEvent::new("send_error", at, &in_iface, err, Vec::new()));
         }
     }
 
@@ -1178,8 +1343,26 @@ pub async fn save_mdns_reflect(
     LandscapeApiResp::success(app.mdns_reflect.save(payload)?)
 }
 
+/// 清空「最近事件」。计数器不清：累计值归零会让界面读不出真实总量。
+#[utoipa::path(
+    post,
+    path = "/mdns-reflect/events/clear",
+    tag = "System Config",
+    operation_id = "clear_mdns_reflect_events",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<MdnsReflectView>)))
+)]
+pub async fn clear_mdns_reflect_events(
+    State(app): State<LandscapeApp>,
+) -> LandscapeApiResult<MdnsReflectView> {
+    LandscapeApiResp::success(app.mdns_reflect.clear_events())
+}
+
 pub fn get_mdns_reflect_paths() -> OpenApiRouter<LandscapeApp> {
-    OpenApiRouter::new().routes(routes!(get_mdns_reflect, save_mdns_reflect))
+    OpenApiRouter::new().routes(routes!(
+        get_mdns_reflect,
+        save_mdns_reflect,
+        clear_mdns_reflect_events
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -1447,5 +1630,48 @@ mod tests {
         inner.cache.insert(1, Instant::now());
         inner.prune_expired(Duration::ZERO);
         assert!(inner.cache.is_empty());
+    }
+
+    #[test]
+    fn events_keep_newest_and_stay_bounded() {
+        let mut inner = Inner::new();
+        for i in 0..(MAX_EVENTS + 5) {
+            inner.push_event(MdnsReflectEvent::new(
+                "reflected",
+                i as i64,
+                "lan0",
+                "_airplay._tcp".to_string(),
+                vec!["guest100".to_string()],
+            ));
+        }
+        assert_eq!(inner.events.len(), MAX_EVENTS);
+        // 新的在最前，最旧的已经被挤掉。
+        assert_eq!(inner.events.front().map(|e| e.at), Some((MAX_EVENTS + 4) as i64));
+        assert_eq!(inner.events.back().map(|e| e.at), Some(5));
+        assert!(inner.events.front().is_some_and(|e| e.kind == "reflected"));
+    }
+
+    #[test]
+    fn clear_events_keeps_counters() {
+        let dir = std::env::temp_dir().join(format!("ostium-mdns-events-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let store = Arc::new(MdnsReflectStore::with_iface_lister(dir.clone(), Arc::new(Vec::new)));
+        let service = MdnsReflectService::new(store);
+        {
+            let mut guard = service.inner.lock().unwrap();
+            guard.stats.reflected = 7;
+            guard.push_event(MdnsReflectEvent::new(
+                "not_allowed",
+                1,
+                "lan0",
+                "_raop._tcp".to_string(),
+                Vec::new(),
+            ));
+        }
+        let view = service.clear_events();
+        assert!(view.events.is_empty());
+        // 清日志不动累计计数，界面上的「已转发」不应因为点了一下清空就归零。
+        assert_eq!(view.stats.reflected, 7);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

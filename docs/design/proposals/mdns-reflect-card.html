@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ostium · 跨 VLAN mDNS 反射卡（L2 设计稿）</title>
+    <!--
+      L2 稿侧渲染：只画「跨 VLAN mDNS 反射」这一张设置卡，不复制整页。
+      数值来源：docs/design/ui-control-baseline.md（间距 4px 网格、控件 32、卡头 48、
+      卡正文 16/20/20、圆角 4/8/10/14/999、字号档位）+ src/theme/hig.ts 浅色令牌。
+      三档宽度按 app 实际内容宽度取：1440→1152、760→728、390→358。
+    -->
+    <style>
+      :root {
+        --window: #ffffff;
+        --canvas: #f5f6f8;
+        --card: #ffffff;
+        --subtle: #f4f5f7;
+        --hover: #eaedf2;
+        --selected: rgba(53, 104, 216, 0.08);
+        --text: #14171a;
+        --text2: #4a4f57;
+        --text3: #62686f;
+        --accent: #3568d8;
+        --accent-on-tint: #2a53b8;
+        --on-accent: #ffffff;
+        --separator: #e1e4e9;
+        --border: #d6dae1;
+        --ok: #147a44;
+        --warn: #a16000;
+        --err: #c02b2b;
+        --r-4: 4px;
+        --r-8: 8px;
+        --r-ctl: 10px;
+        --r-card: 14px;
+        --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--canvas);
+        color: var(--text);
+        font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC",
+          "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .frame {
+        padding: 20px;
+      }
+      @media (max-width: 1199px) {
+        .frame {
+          padding: 16px;
+        }
+      }
+
+      /* 卡片外壳：1px 分隔线 + 14 圆角 + 2px 近投影，与 app 的 .n-card 一致 */
+      .card {
+        width: 1152px;
+        background: var(--card);
+        border: 1px solid var(--separator);
+        border-radius: var(--r-card);
+        box-shadow: var(--shadow-card);
+      }
+      @media (max-width: 1199px) {
+        .card {
+          width: 728px;
+        }
+      }
+      @media (max-width: 640px) {
+        .card {
+          width: 358px;
+        }
+      }
+
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 48px;
+        padding: 16px 20px 0;
+      }
+      .card-title {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .head-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .card-body {
+        padding: 16px 20px 20px;
+      }
+      @media (max-width: 640px) {
+        .card-head {
+          padding: 16px 16px 0;
+        }
+        .card-body {
+          padding: 16px;
+        }
+      }
+
+      .lede {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+
+      /* 状态胶囊：22 高、8 圆角、11/16 */
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: var(--r-8);
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text2);
+        background: var(--subtle);
+        white-space: nowrap;
+      }
+      .chip[data-tone="ok"] {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 10%, transparent);
+      }
+      .chip[data-tone="warn"] {
+        color: var(--warn);
+        background: color-mix(in srgb, var(--warn) 10%, transparent);
+      }
+      .chip[data-tone="err"] {
+        color: var(--err);
+        background: color-mix(in srgb, var(--err) 10%, transparent);
+      }
+      .chip[data-tone="prim"] {
+        color: var(--accent-on-tint);
+        background: var(--selected);
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      /* 按钮：32 高、10 圆角、13/500；主按钮实心强调色 */
+      .btn {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: var(--r-ctl);
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .btn--primary {
+        border-color: transparent;
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .btn--text {
+        height: 22px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--accent-on-tint);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      /* 开关行：整行可点，左侧标题 + 说明，右侧开关 40×22 */
+      .switch-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--separator);
+      }
+      .switch-row__title {
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 500;
+      }
+      .switch-row__hint {
+        margin-top: 2px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+      .switch {
+        position: relative;
+        flex: none;
+        width: 40px;
+        height: 22px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 20px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+      .switch[data-on="false"] {
+        background: var(--border);
+      }
+      .switch[data-on="false"]::after {
+        left: 2px;
+      }
+
+      /* 表单行：标签 160 右对齐，控件 32，反馈 11/16 */
+      .form {
+        padding-top: 12px;
+      }
+      .form-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0;
+        margin-bottom: 12px;
+      }
+      .form-row:last-child {
+        margin-bottom: 0;
+      }
+      .form-label {
+        flex: none;
+        width: 160px;
+        padding: 6px 12px 0 0;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--text2);
+        text-align: right;
+      }
+      .form-blank {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .form-feedback {
+        margin-top: 2px;
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text3);
+      }
+
+      /* 选择框/输入框：32 高、10 圆角、13/20、内距 0 12 */
+      .control {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-ctl);
+        background: var(--card);
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--text);
+      }
+      .control--input {
+        width: 520px;
+        max-width: 100%;
+        color: var(--text3);
+      }
+      .control--num {
+        width: 160px;
+      }
+      .control--select {
+        width: 100%;
+        max-width: 360px;
+      }
+      .input-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .input-row .control {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .input-row .btn {
+        flex: none;
+        white-space: nowrap;
+      }
+      .caret {
+        margin-left: auto;
+        color: var(--text3);
+        font-size: 11px;
+      }
+
+      .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: var(--r-8);
+        background: var(--subtle);
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text2);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .tag__x {
+        color: var(--text3);
+        cursor: pointer;
+      }
+
+      /* 统计条：12/18，通栏单行 */
+      .stats {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--separator);
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+      .stats b {
+        color: var(--text2);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* 日志区 */
+      .log-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--separator);
+      }
+      .log-head__title {
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+      }
+      .log-head__meta {
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text3);
+        margin-left: 8px;
+      }
+      .log-list {
+        margin-top: 4px;
+      }
+      .log-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        border-bottom: 1px solid var(--separator);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .log-row:last-child {
+        border-bottom: 0;
+      }
+      .log-time {
+        flex: none;
+        width: 60px;
+        color: var(--text3);
+        font-variant-numeric: tabular-nums;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .log-kind {
+        flex: none;
+      }
+      .log-path {
+        flex: none;
+        max-width: 200px;
+        color: var(--text2);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .log-detail {
+        flex: 1 1 auto;
+        min-width: 0;
+        color: var(--text3);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .log-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 40px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+
+      /* 390：标签换到控件上方，控件满宽 */
+      @media (max-width: 640px) {
+        .form-row {
+          flex-direction: column;
+          gap: 4px;
+        }
+        .form-label {
+          width: auto;
+          padding: 0;
+          text-align: left;
+        }
+        .control--input,
+        .control--num,
+        .control--select {
+          width: 100%;
+          max-width: none;
+        }
+        .log-path {
+          max-width: 96px;
+        }
+        /* 390：日志行改两行，时间 + 类型一行，路径与详情下一行，避免三者挤在一行被截断 */
+        .log-row {
+          display: grid;
+          grid-template-columns: auto auto 1fr;
+          grid-template-areas:
+            "time kind ."
+            "path path detail";
+          row-gap: 2px;
+          height: auto;
+          padding: 8px 0;
+          align-items: center;
+        }
+        .log-time {
+          grid-area: time;
+          width: auto;
+        }
+        .log-kind {
+          grid-area: kind;
+        }
+        .log-path {
+          grid-area: path;
+          max-width: none;
+        }
+        .log-detail {
+          grid-area: detail;
+          text-align: right;
+        }
+        .card-title {
+          font-size: 15px;
+          line-height: 22px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <section class="card" id="mdns-card">
+        <div class="card-head">
+          <div class="card-title">跨 VLAN mDNS 反射</div>
+          <div class="head-actions">
+            <span class="chip" data-tone="ok"><i class="dot"></i>运行中</span>
+            <button class="btn btn--primary">保存</button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="lede">
+            把点过名的 mDNS 服务（AirPlay、打印机、投屏）从一个网段搬到另一个网段。
+            默认关闭；不占用 5353，本机原有 mDNS 服务照常运行。
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="switch-row__title">启用反射</div>
+              <div class="switch-row__hint">
+                关闭时一个报文都不转，配置保留
+              </div>
+            </div>
+            <div class="switch" data-on="true"></div>
+          </div>
+
+          <div class="form">
+            <div class="form-row">
+              <div class="form-label">参与接口</div>
+              <div class="form-blank">
+                <div class="control control--select">
+                  lan0、guest100<span class="caret">▾</span>
+                </div>
+                <div class="form-feedback">
+                  2 个接口参与（上限 8）；guest100 无 IPv4，只能收不能发
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">服务白名单</div>
+              <div class="form-blank">
+                <div class="input-row">
+                  <div class="control control--input">_airplay._tcp</div>
+                  <button class="btn">添加</button>
+                </div>
+                <div class="tag-row">
+                  <span class="tag">_airplay._tcp<i class="tag__x">×</i></span>
+                  <span class="tag">_raop._tcp<i class="tag__x">×</i></span>
+                  <span class="tag">_ipp._tcp<i class="tag__x">×</i></span>
+                </div>
+                <div class="form-feedback">
+                  3 / 32；报文里每个服务类型都被点名才转发，出现未点名的整条丢弃
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">去重窗口</div>
+              <div class="form-blank">
+                <div class="control control--num">5</div>
+                <div class="form-feedback">
+                  秒；同一报文 5 秒内只转一次，填 0 表示不去重
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats">
+            已收 <b>128</b> · 已转发 <b>96</b> · 未点名 <b>20</b> · 白名单外
+            <b>8</b> · 去重 <b>3</b> · 解析失败 <b>1</b> · 发送失败 <b>0</b> ·
+            最近转发 12:41:07
+          </div>
+
+          <div class="log-head">
+            <div>
+              <span class="log-head__title">最近事件</span>
+              <span class="log-head__meta">保留最近 20 条</span>
+            </div>
+            <button class="btn btn--text">清空</button>
+          </div>
+
+          <div class="log-list">
+            <div class="log-row">
+              <span class="log-time">12:41:07</span>
+              <span class="chip log-kind" data-tone="ok">转发</span>
+              <span class="log-path">lan0 → guest100</span>
+              <span class="log-detail">_airplay._tcp</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">12:41:05</span>
+              <span class="chip log-kind" data-tone="ok">转发</span>
+              <span class="log-path">guest100 → lan0</span>
+              <span class="log-detail">_ipp._tcp</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">12:40:58</span>
+              <span class="chip log-kind" data-tone="warn">白名单外</span>
+              <span class="log-path">lan0</span>
+              <span class="log-detail">_raop._tcp</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">12:40:52</span>
+              <span class="chip log-kind" data-tone="ok">转发</span>
+              <span class="log-path">lan0 → guest100</span>
+              <span class="log-detail">_airplay._tcp</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">12:40:31</span>
+              <span class="chip log-kind" data-tone="err">解析失败</span>
+              <span class="log-path">guest100</span>
+              <span class="log-detail">报文无法解析出服务名</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

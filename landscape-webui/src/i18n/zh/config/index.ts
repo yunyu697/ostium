@@ -2,6 +2,7 @@ import backup from "./backup";
 import dns from "./dns";
 import history from "./history";
 import lanHostname from "./lan_hostname";
+import mdnsReflect from "./mdns_reflect";
 import metric from "./metric/index";
 import observability from "./observability";
 import password from "./password";
@@ -90,6 +91,7 @@ export default {
   ...dns,
   ...history,
   ...lanHostname,
+  ...mdnsReflect,
   ...metric,
   ...observability,
   ...password,

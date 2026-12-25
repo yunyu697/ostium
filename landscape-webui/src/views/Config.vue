@@ -6,6 +6,7 @@ import { useDnsConfigStore } from "@/stores/dns_config";
 import { useLanHostnameConfigStore } from "@/stores/lan_hostname_config";
 import { useWebAccessConfigStore } from "@/stores/web_access_config";
 import { useObservabilityStore } from "@/stores/observability";
+import { useMdnsReflectStore } from "@/stores/mdns_reflect";
 import { useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
 
@@ -20,6 +21,7 @@ import SelfMonitorConfigCard from "@/components/config/SelfMonitorConfigCard.vue
 import { useCapabilityStore } from "@/stores/capability";
 import MetricConfigCard from "@/components/config/MetricConfigCard.vue";
 import ObservabilityConfigCard from "@/components/config/ObservabilityConfigCard.vue";
+import MdnsReflectConfigCard from "@/components/config/MdnsReflectConfigCard.vue";
 import BackupConfigCard from "@/components/config/BackupConfigCard.vue";
 import ConfigHistoryCard from "@/components/config/ConfigHistoryCard.vue";
 import AppDataBackupCard from "@/components/platform/AppDataBackupCard.vue";
@@ -38,6 +40,7 @@ const dnsStore = useDnsConfigStore();
 const lanHostnameStore = useLanHostnameConfigStore();
 const webAccessStore = useWebAccessConfigStore();
 const observabilityStore = useObservabilityStore();
+const mdnsReflectStore = useMdnsReflectStore();
 const message = useMessage();
 const loading = ref(false);
 const load_error = ref(false);
@@ -93,6 +96,7 @@ async function reload() {
       }),
       history_ref.value?.refresh() ?? Promise.resolve(),
       observabilityStore.load(),
+      mdnsReflectStore.load(),
     ]);
   } catch (e) {
     load_error.value = true;
@@ -179,6 +183,7 @@ onMounted(reload);
             v-if="capabilities.HAS('mem_track')"
             class="cfg-12"
           />
+          <MdnsReflectConfigCard class="cfg-12" />
         </div>
 
         <div v-show="active_group === 'monitor'" class="cfg-grid">
