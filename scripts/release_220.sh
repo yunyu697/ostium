@@ -9,6 +9,7 @@
 #   * libbpf-sys 的 build.rs 会调 make，仓库路径带空格（"Tyler Zhang"）必炸，
 #     所以 release 构建只能在无空格副本 $CI_LOCAL_TREE（默认 ~/landscape-build）里做；
 #   * 该副本没有 .git，提交号必须显式注入 LANDSCAPE_GIT_SHA，否则 /api/version 报 unknown；
+#     脚本内也会读它（本脚本自己也常在副本里跑，那里 `git rev-parse` 只会得到 unknown）。
 #   * 门禁章与原仓库 HEAD 绑定，构建也用同一个 HEAD 提交号，两边才对得上。
 #
 # 用法（在 WSL 里跑）：
@@ -34,7 +35,7 @@ LOG="${ROOT}/target/release-220.log"
 GATE_LOG="${ROOT}/target/release-220-gate.log"
 mkdir -p "${ROOT}/target"
 log_step() { printf '[%s] %s\n' "$(date -u +%H:%M:%SZ)" "$*" >> "${LOG}"; }
-HEAD_SHA="$(git -C "${ROOT}" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)"
+HEAD_SHA="${LANDSCAPE_GIT_SHA:-$(git -C "${ROOT}" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)}"
 SKIP_CI=0
 SKIP_BUILD=0
 BIN=""
