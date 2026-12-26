@@ -464,6 +464,9 @@ fn render_fragment(cluster: &HaCluster) -> String {
     // 两台都用 BACKUP 起步：让 VRRP 按优先级选举，避免两边都声明 MASTER 时打起来。
     let mut out = String::from("# 由 Ostium 生成，改动会在下次保存时被覆盖\n");
     if cluster.health_enabled {
+        // keepalived 2.3 起，执行脚本必须在全局段显式开 script_security，
+        // 否则 `keepalived -t` 直接判 SECURITY VIOLATION（脚本自身已是 0700 root）。
+        out.push_str("script_security\n");
         // vrrp_script 是全局块，必须排在所有 vrrp_instance 之前。
         out.push_str(&format!(
             "vrrp_script {name} {{\n\
@@ -1379,6 +1382,9 @@ mod tests {
         assert!(fragment.contains("rise 2"));
         assert!(fragment.contains("track_script {"));
         assert!(fragment.contains("ostium_health\n"));
+        // keepalived 2.3 起没有全局 script_security 就直接拒跑脚本（-t 即 SECURITY VIOLATION）。
+        let security_at = fragment.find("script_security\n").expect("要开 script_security");
+        assert!(security_at < script_at);
         // 不带 weight：带 weight 只降权，死机仍可能持 VIP。
         assert!(!fragment.contains("weight"));
         // 没有对端时不能凭空写 unicast_peer。
@@ -1399,6 +1405,8 @@ mod tests {
         let fragment = render_fragment(&validate_input(&no_health).unwrap());
         assert!(!fragment.contains("vrrp_script"));
         assert!(!fragment.contains("track_script"));
+        // script_security 只在要跑脚本时才有意义，关掉健康检查不该留全局开关。
+        assert!(!fragment.contains("script_security"));
         // 关掉健康检查不影响 VIP 本身。
         assert!(fragment.contains("192.168.5.100/24 dev br-lan"));
     }
