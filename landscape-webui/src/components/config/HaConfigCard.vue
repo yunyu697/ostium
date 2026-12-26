@@ -858,6 +858,11 @@ function event_time(at: number): string {
   min-width: 0;
 }
 
+/* 预演说明行与稿页 `.form-feedback` 同值（margin 2）；现场卡的脚注仍是 6，别混用 */
+.ha-preview-val .ha-feedback {
+  margin-top: 2px;
+}
+
 .ha-preview {
   display: flex;
   flex-direction: column;
