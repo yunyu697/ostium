@@ -281,6 +281,18 @@
         width: 100%;
         max-width: 360px;
       }
+      /* 多选控件：32 高框内放 22 高 chip + 单删叉，与机侧 n-select multiple 同形 */
+      .control--multi {
+        width: 100%;
+        max-width: 360px;
+        gap: 6px;
+      }
+      .pick-x {
+        margin-left: 2px;
+        color: var(--text3);
+        font-size: 10px;
+        line-height: 1;
+      }
       .input-row {
         display: flex;
         align-items: center;
@@ -541,8 +553,10 @@
             <div class="form-row">
               <div class="form-label">参与接口</div>
               <div class="form-blank">
-                <div class="control control--select">
-                  lan0、guest100<span class="caret">▾</span>
+                <div class="control control--multi">
+                  <span class="chip pick-chip">lan0 · 10.0.0.1<span class="pick-x">✕</span></span>
+                  <span class="chip pick-chip">guest100 · 无 IPv4<span class="pick-x">✕</span></span>
+                  <span class="caret">▾</span>
                 </div>
                 <div class="form-feedback">
                   2 个接口参与（上限 8）；guest100 无 IPv4，IPv4 只能收不能发；tailscale0 无 IPv6，只能收发 IPv4
