@@ -379,9 +379,20 @@ fn role_from_journal(text: &str) -> Option<&'static str> {
     role
 }
 
-/// 出现过「降为 BACKUP」就说明收到了别的节点的通告；单机永远只会进 MASTER。
-fn journal_saw_backup(text: &str) -> bool {
-    text.lines().any(|line| line.to_ascii_lowercase().contains("entering backup state"))
+/// 「先当上 MASTER、又降回 BACKUP」才算见过对端：片段里写的是 `state BACKUP`，
+/// 所以单机自己启动时也会先记一条 BACKUP 再进 MASTER，只看 BACKUP 会把自己的开机行
+/// 当成对端证据，界面就把单机说成双机。
+fn journal_saw_takeover(text: &str) -> bool {
+    let mut saw_master = false;
+    for line in text.lines() {
+        let lower = line.to_ascii_lowercase();
+        if lower.contains("entering master state") {
+            saw_master = true;
+        } else if lower.contains("entering backup state") && saw_master {
+            return true;
+        }
+    }
+    false
 }
 
 fn tail_lines(raw: &str, keep: usize) -> String {
@@ -562,7 +573,7 @@ async fn view_of(cluster: &HaCluster, last_error: Option<String>) -> HaView {
     };
     let peer = if service_state != "active" {
         "unknown".to_string()
-    } else if journal_saw_backup(&journal) {
+    } else if journal_saw_takeover(&journal) {
         "observed".to_string()
     } else {
         "unobserved".to_string()
@@ -965,10 +976,16 @@ mod tests {
     }
 
     #[test]
-    fn peer_is_observed_only_when_backup_transition_appears() {
-        // 单机只会进 MASTER：没有 BACKUP 迁移就没有对端证据，不能写成「已观测到对端」。
-        assert!(!journal_saw_backup("VRRP_Instance(OSTIUM) Entering MASTER STATE\n"));
-        assert!(journal_saw_backup("VRRP_Instance(OSTIUM) Entering BACKUP STATE\n"));
+    fn peer_is_observed_only_after_a_real_takeover() {
+        // 单机开机：片段写 state BACKUP，先记 BACKUP 再进 MASTER，这一对不算对端证据。
+        assert!(!journal_saw_takeover(
+            "VRRP_Instance(OSTIUM) Entering BACKUP STATE\nVRRP_Instance(OSTIUM) Entering MASTER STATE\n"
+        ));
+        assert!(!journal_saw_takeover("VRRP_Instance(OSTIUM) Entering MASTER STATE\n"));
+        // 当上 MASTER 之后又被降回 BACKUP，才是收到了更高优先级的通告。
+        assert!(journal_saw_takeover(
+            "VRRP_Instance(OSTIUM) Entering BACKUP STATE\nVRRP_Instance(OSTIUM) Entering MASTER STATE\nVRRP_Instance(OSTIUM) Entering BACKUP STATE\n"
+        ));
     }
 
     #[test]

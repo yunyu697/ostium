@@ -381,7 +381,7 @@
 - 事务：写 `.tmp` → `keepalived -t -f <tmp>` 校验 → 原子 `rename` → 写 unit → `daemon-reload` → `enable --now`。任一步失败收回 unit 与片段（`disable --now` + 删两文件 + `daemon-reload`），返回 `500 ha.apply_failed`。配置落库只在系统层成功之后。
 - 关闭幂等：`disable --now` → 删 unit → `daemon-reload` → 删片段 → 删落库；没有配置时 `DELETE` 回 200 并顺手扫残留。VIP 在关闭瞬间消失，管理面若走 VIP 会掉线，文案要写明。
 - 读数只认真实来源：`systemctl is-active ostium-keepalived` 给服务态；`ip -j addr show <iface>` 判是否持有 VIP；本机 unit 的 journal 最后一条 `Entering (MASTER|BACKUP|FAULT) STATE` 给角色，读不到才按「持有=master / 在跑未持有=backup」兜底。缺值一律 `unknown`，不补默认。
-- 对端只报观测：journal 出现 `Entering BACKUP STATE` 才算 `peer=observed`（收到别人通告才会降为备；单机只会进 MASTER）。界面禁止把 `unobserved` 写成「对端离线」，也禁止宣称「已高可用」。
+- 对端只报观测：同一窗口内**先**出现 `Entering MASTER STATE`、**之后**又出现 `Entering BACKUP STATE` 才算 `peer=observed`（只有收到更高优先级通告才会降为备）。片段写的是 `state BACKUP`，单机开机也会先记一条 `Entering BACKUP STATE` 再进 MASTER，只认 BACKUP 就是假阳性。界面禁止把 `unobserved` 写成「对端离线」，也禁止宣称「已高可用」。
 - 边界：没有第二台 Ostium 主机时，接管演示用 veth + netns 里的第二个 keepalived 做实合成对端，验收记录必须标注「合成对端」。不做 `vrrp_script` 健康脚本（本版缺口：Ostium 挂了 VIP 可能留在死机上）、不做 `notify`/`unicast_peer`/`sync_group`、不做 IPv6 VIP、不做进程外定时回滚。
 
 ## 12. 变更记录
