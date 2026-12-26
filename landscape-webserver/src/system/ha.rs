@@ -435,8 +435,25 @@ async fn unit_state(unit: &str) -> String {
     // 所以这里不看退出码，只看那一行。
 }
 
-async fn journal_text(unit: &str, secs: u64) -> Option<String> {
-    let since = format!("-{secs} min");
+/// `--since` 的取值：有本次启动时刻就从它算，拿不到才退回「最近 15 分钟」。
+fn since_arg(start_epoch: Option<u64>) -> String {
+    match start_epoch {
+        Some(epoch) => format!("@{epoch}"),
+        None => "-15 min".to_string(),
+    }
+}
+
+async fn unit_start_epoch(unit: &str) -> Option<u64> {
+    let (_, out, _) =
+        run_capture("systemctl", &["show", "-p", "ActiveEnterTimestampUSec", "--value", unit], 10)
+            .await?;
+    out.trim().parse::<u64>().ok().map(|usec| usec / 1_000_000)
+}
+
+/// 只读**本次 unit 启动之后**的 journal：上一次配置、上一次重启留下的状态行不算证据，
+/// 否则刚重建完集群，界面就会把历史里的 BACKUP 当成「对端已观测到」。
+async fn journal_text(unit: &str) -> Option<String> {
+    let since = since_arg(unit_start_epoch(unit).await);
     let (_, out, err) =
         run_capture("journalctl", &["-u", unit, "-n", "300", "--no-pager", "--since", &since], 15)
             .await?;
@@ -528,7 +545,7 @@ async fn snapshot_supported() -> (bool, Option<String>) {
 async fn view_of(cluster: &HaCluster, last_error: Option<String>) -> HaView {
     let service_state = unit_state(UNIT_NAME).await;
     let held = vip_held(cluster).await;
-    let journal = journal_text(UNIT_NAME, 15).await.unwrap_or_default();
+    let journal = journal_text(UNIT_NAME).await.unwrap_or_default();
     let role = match role_from_journal(&journal) {
         Some(role) => role.to_string(),
         None => {
@@ -938,6 +955,13 @@ mod tests {
         assert_eq!(role_from_journal(text), Some("master"));
 
         assert_eq!(role_from_journal("nothing here"), None);
+    }
+
+    #[test]
+    fn journal_window_starts_at_this_runs_boot() {
+        // 有本次启动时刻就只读它之后的行；拿不到才退回 15 分钟窗口。
+        assert_eq!(since_arg(Some(1798275972)), "@1798275972");
+        assert_eq!(since_arg(None), "-15 min");
     }
 
     #[test]
