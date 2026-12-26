@@ -11,7 +11,9 @@
   - **只动「空」的口**：成员必须无地址、无上层桥 / VLAN / 别的聚合口、是以太网口。管理口有地址，天然进不了成员列表，所以卡片不需要「小心断网」的劝阻文案；聚合口建好后也不自动接 `br-lan`，要接就在网桥页手动加。
 - 创建是一个事务，失败按逆序撤回：`ip link add name <bond> type bond mode <mode> miimon <ms>`（`802.3ad` 额外下发 `lacp_rate fast`）→ 逐个 `ip link set <slave> down` → 逐个 `ip link set <slave> master <bond>` → `ip link set <bond> up`；任一步失败就 `down` → `nomaster` × N → `delete`，并把领域错误回给界面（`bonding.apply_failed`）。落盘失败同样会把刚建的口拆掉，不留「内核里有、配置里没有」的半截状态。
   - 成员必须先 `down` 再进聚合口：内核直接拒绝「up 着的口」（`Device can not be enslaved while up`），而现网空闲口常被 NetworkManager / systemd 拉起。界面的预演清单同步多出这一步，预演与真正执行的命令不再是两回事。
-- 成员准入 7 条判据（`block_reason`）：接口不存在 / `type` 不是 `1`（非以太网口）→ `not_ethernet`；有 `master`、`bonding` 或 `bridge` 目录 → `in_bridge`；有 `upper_*`（VLAN、macvlan 等）→ `has_upper`；`addr_info` 非空（含 IPv6 链路本地）→ `has_address`。被挡下的口连同原因一起回给界面，不静默吞掉。2–8 个成员、`miimon` 10–1000 ms（默认 100）、名字 1–15 字符 `[A-Za-z0-9_-]` 且不许 `br-lan`。
+- 成员准入 7 条判据（`block_reason`）：接口不存在 / `type` 不是 `1`（非以太网口）→ `not_ethernet`；有 `master`、`bonding` 或 `bridge` 目录 → `in_bridge`；有 `upper_*`（VLAN、macvlan 等）→ `has_upper`；有 IPv4 或**全局** IPv6 地址 → `has_address`。被挡下的口连同原因一起回给界面，不静默吞掉。2–8 个成员、`miimon` 10–1000 ms（默认 100）、名字 1–15 字符 `[A-Za-z0-9_-]` 且不许 `br-lan`。
+  - IPv6 链路本地（`fe80::/10`）不算「在用」：内核给每个 up 起来的以太网口都自动配一条，按「有地址就算在用」判会让所有实际网口都进不了成员列表。220 上把 veth 对端 `up` 之后就是这么撞上的（两个成员都被判 `has_address`，创建回 400）。
+  - 「拆分」幂等：当前没有聚合口时 `DELETE` 直接 200 返回空列表，并顺手清掉内核里还挂在 `bonding_masters` 上的残留聚合口；重复点「拆分」或网络重试不再换来 400。
   - 判据取「是不是以太网口（`ARPHRD_ETHER`）」而不是「有没有 `device` 目录」：后者按「是不是物理网卡」来判，会把 veth / dummy 一并误挡，而容器与虚拟化场景里这两类确实要能进 bond。回环（772）与 TUN / tailscale / zerotier 仍被挡在外面。
 - bonding 模块按需加载：`GET` 与 `POST` 都会先试一次 `modprobe bonding` 再复核（只加载模块，不建口、不改配置），仍未就绪才报「内核没有 bonding 模块」。220 实测：模块没加载时整张卡显示「不可用」，一条 `modprobe` 之后立刻可用——判「不支持」之前必须先试加载。
 - 读数全部走 sysfs（`/sys/class/net/<bond>/bonding/{mode,slaves,miimon,lacp_rate,active_slave}` 与每个成员的 `operstate/carrier/speed/duplex`），不依赖 `ethtool`——220 上就没有 `ethtool`。速率读不到给 `-1`，界面显示「速率未知」，不当 0 用。

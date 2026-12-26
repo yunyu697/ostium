@@ -258,6 +258,23 @@ fn slaves_from_line(raw: &str) -> Vec<String> {
     raw.split_whitespace().map(|s| s.to_string()).collect()
 }
 
+/// 这个地址算不算「口正在被使用」。
+///
+/// IPv6 链路本地（`fe80::/10`）是内核给每个 up 起来的以太网口自动配的，物理网卡
+/// 天生就有一条，它不代表这个口被谁在用。按「有地址=在用」判会把所有实际网口都挡
+/// 在门外（220 上把 veth 对端 up 之后就是这么撞上的）。IPv4 地址与全局 IPv6 才是
+/// 真在被使用的证据。
+fn addr_counts_as_in_use(family: &str, local: &str) -> bool {
+    match family {
+        "inet" => !local.is_empty(),
+        "inet6" => {
+            let lower = local.to_ascii_lowercase();
+            !local.is_empty() && !lower.starts_with("fe80:") && !lower.starts_with("fe80::")
+        }
+        _ => false,
+    }
+}
+
 /// 一个口为什么不能当成员；能当成员时返回 None。
 fn block_reason(name: &str, in_use_addresses: bool) -> Option<&'static str> {
     let dir = sysfs(name);
@@ -417,7 +434,14 @@ async fn build_candidates() -> (Vec<BondCandidate>, Vec<BondBlocked>) {
                         let has = entry
                             .get("addr_info")
                             .and_then(|v| v.as_array())
-                            .map(|items| !items.is_empty())
+                            .map(|items| {
+                                items.iter().any(|info| {
+                                    addr_counts_as_in_use(
+                                        info.get("family").and_then(|v| v.as_str()).unwrap_or(""),
+                                        info.get("local").and_then(|v| v.as_str()).unwrap_or(""),
+                                    )
+                                })
+                            })
                             .unwrap_or(false);
                         Some((ifname, has))
                     })
@@ -707,6 +731,18 @@ mod tests {
         let mut bad = input();
         bad.slaves = vec!["bond0".into(), "ens19".into()];
         assert!(validate_input(&bad).unwrap_err().contains("自己"));
+    }
+
+    #[test]
+    fn link_local_v6_does_not_mark_port_in_use() {
+        // 每个 up 着的以太网口都自带一条 fe80::，不能拿它当「口在用」。
+        assert!(!addr_counts_as_in_use("inet6", "fe80::be16:e0ff:fe3e:98f9"));
+        assert!(!addr_counts_as_in_use("inet6", "FE80::1"));
+        // 全局 IPv6 与 IPv4 才算在用。
+        assert!(addr_counts_as_in_use("inet6", "2408:8207::1"));
+        assert!(addr_counts_as_in_use("inet", "10.0.0.220"));
+        assert!(!addr_counts_as_in_use("inet", ""));
+        assert!(!addr_counts_as_in_use("", "fe80::1"));
     }
 
     #[test]
