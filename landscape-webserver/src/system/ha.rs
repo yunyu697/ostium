@@ -452,8 +452,11 @@ fn validate_input(input: &HaCreateInput) -> Result<HaCluster, String> {
 }
 
 /// 健康脚本：一条判据，退出码即结论。
+/// 首行必须是 shebang：keepalived 用 exec 直跑脚本，没有解释器行会报
+/// `error 8: Exec format error`，脚本等于永远无法给出结论。
 fn render_health_script() -> String {
-    "# 由 Ostium 生成，改动会在下次保存时被覆盖。\n\
+    "#!/bin/sh\n\
+     # 由 Ostium 生成，改动会在下次保存时被覆盖。\n\
      # 判据只有一条：Ostium 服务在跑。业务端口、WAN、DNS 都不进这里——\n\
      # 换端口或某条 WAN 断都不该让这台机器丢掉 VIP。\n\
      /usr/bin/systemctl is-active --quiet ostium.service\n"
@@ -1418,6 +1421,7 @@ mod tests {
     #[test]
     fn health_script_judges_only_ostium_service() {
         let script = render_health_script();
+        assert!(script.starts_with("#!/bin/sh\n"));
         assert!(script.contains("systemctl is-active --quiet ostium.service"));
         // 不判端口、不判 WAN/DNS：换端口或某条 WAN 断都不该丢 VIP。
         assert!(!script.contains("/dev/tcp"));
