@@ -92,24 +92,13 @@ pub struct HaEventView {
     pub detail: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct HaEvent {
     seq: u64,
     at: u64,
     kind: String,
     detail: String,
-}
-
-impl Default for HaEvent {
-    fn default() -> Self {
-        Self {
-            seq: 0,
-            at: 0,
-            kind: String::new(),
-            detail: String::new(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -219,10 +208,10 @@ fn push_event(kind: &str, detail: impl Into<String>) {
         let drop = store.events.len() - MAX_EVENTS;
         store.events.drain(0..drop);
     }
-    if let Ok(body) = serde_json::to_string_pretty(&store) {
-        if let Err(error) = write_private(&events_path(), &body) {
-            tracing::warn!("failed to persist ha event: {error}");
-        }
+    if let Ok(body) = serde_json::to_string_pretty(&store)
+        && let Err(error) = write_private(&events_path(), &body)
+    {
+        tracing::warn!("failed to persist ha event: {error}");
     }
 }
 
@@ -600,12 +589,11 @@ async fn write_unit_and_enable(cluster: &HaCluster) -> Result<(), String> {
     // 先做配置校验再落地：不合法的配置不该出现在磁盘上，更不该让服务起不来。
     if let Some((code, out, err)) =
         run_capture(KEEPALIVED_BIN, &["-t", "-f", tmp_fragment.as_str()], 15).await
+        && code != 0
     {
-        if code != 0 {
-            let _ = fs::remove_file(&tmp_fragment);
-            let raw = if out.trim().is_empty() { err } else { out };
-            return Err(format!("keepalived 配置校验未通过：{}", tail_lines(&raw, 3)));
-        }
+        let _ = fs::remove_file(&tmp_fragment);
+        let raw = if out.trim().is_empty() { err } else { out };
+        return Err(format!("keepalived 配置校验未通过：{}", tail_lines(&raw, 3)));
     }
     fs::rename(&tmp_fragment, FRAGMENT_PATH).map_err(|e| format!("替换托管片段失败：{e}"))?;
     fs::write(UNIT_PATH, render_unit()).map_err(|e| format!("写 unit 失败：{e}"))?;
@@ -734,10 +722,10 @@ pub async fn delete_ha(State(_app): State<LandscapeApp>) -> LandscapeApiResult<V
     let Some(cluster) = config.ha.clone() else {
         // 重复关闭也算成功：网络重试不该换来 400。顺手把残留单元与片段清掉。
         let mut swept = Vec::new();
-        if Path::new(UNIT_PATH).exists() || Path::new(FRAGMENT_PATH).exists() {
-            if stop_and_remove_unit().await.is_ok() {
-                swept.push(UNIT_NAME.to_string());
-            }
+        if (Path::new(UNIT_PATH).exists() || Path::new(FRAGMENT_PATH).exists())
+            && stop_and_remove_unit().await.is_ok()
+        {
+            swept.push(UNIT_NAME.to_string());
         }
         return LandscapeApiResp::success(swept);
     };
