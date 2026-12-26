@@ -265,6 +265,16 @@ fn parse_vip(raw: &str) -> Result<(String, String, u8), String> {
     if reserved {
         return Err("VIP 不能落在保留段或组播段（0/8、127/8、224/4、240/4）".to_string());
     }
+    // 网络地址与广播地址也不能当 VIP：主机位全 0 / 全 1 的地址写进 virtual_ipaddress，
+    // 对端只当它是网段标记，漂过去谁都不认。
+    let ip = u32::from_be_bytes(addr);
+    let mask = u32::MAX << (32 - prefix as u32);
+    if ip & mask == ip {
+        return Err("VIP 不能是网络地址（主机位全 0）".to_string());
+    }
+    if ip | mask == u32::MAX {
+        return Err("VIP 不能是广播地址（主机位全 1）".to_string());
+    }
     let normalized = format!("{}.{}.{}.{}/{}", addr[0], addr[1], addr[2], addr[3], prefix);
     Ok((normalized, format!("{}.{}.{}.{}", addr[0], addr[1], addr[2], addr[3]), prefix))
 }
@@ -801,6 +811,28 @@ mod tests {
         let mut broadcast = input();
         broadcast.vip = "224.0.0.18/24".into();
         assert!(validate_input(&broadcast).unwrap_err().contains("保留段"));
+    }
+
+    #[test]
+    fn vip_must_not_be_network_or_broadcast_address() {
+        // 主机位全 0 / 全 1 的地址写进 virtual_ipaddress，对端只当网段标记。
+        let mut network = input();
+        network.vip = "192.168.5.0/24".into();
+        assert!(validate_input(&network).unwrap_err().contains("网络地址"));
+
+        let mut bcast = input();
+        bcast.vip = "192.168.5.255/24".into();
+        assert!(validate_input(&bcast).unwrap_err().contains("广播地址"));
+
+        // 同一网段的普通地址不受影响。
+        let mut ok = input();
+        ok.vip = "192.168.5.100/24".into();
+        assert!(validate_input(&ok).is_ok());
+
+        // 前缀越小越容易撞到 0/255 段的边界，取 /8 的 128.0.0.0 也是网络地址。
+        let mut wide = input();
+        wide.vip = "128.0.0.0/8".into();
+        assert!(validate_input(&wide).unwrap_err().contains("网络地址"));
     }
 
     #[test]
