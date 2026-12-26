@@ -839,6 +839,8 @@ function event_time(at: number): string {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
   align-items: start;
+  /* 行箱与 naive form-item 实测 54 对齐（控件 32 + 反馈行 22）；内容更高时随内容长 */
+  min-height: 54px;
   /* 与 n-form 里相邻 form-item 的 12px 间距对齐 */
   margin-top: 12px;
 }

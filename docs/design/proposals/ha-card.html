@@ -268,8 +268,9 @@
       }
 
       /* 表单行：标签 160 右对齐、控件 32 高、反馈 11/16 —— 与 mDNS 稿同串 */
+      /* 表单：机侧 `n-form` 自身不带内距，首行紧接卡描述（实测首行 top 83 = 卡头 48 + 正文内距 16 + 描述 18 + 1） */
       .form {
-        padding-top: 12px;
+        padding-top: 0;
       }
       /* 行高按机侧实测：naive-ui 的 form-item 行箱是 54（控件 32 + 反馈行 22），
          稿页不能按 50 画，否则八行下来整卡少 32px */
@@ -460,10 +461,11 @@
         .live-key {
           width: 96px;
         }
-        /* 表单同 mDNS 稿：标签改顶置，控件铺满内容宽 */
+        /* 表单同 mDNS 稿：标签改顶置，控件铺满内容宽；行箱对齐 naive 顶置 form-item 实测 82 */
         .form-row {
           flex-direction: column;
           gap: 4px;
+          min-height: 82px;
         }
         .form-label {
           width: auto;
