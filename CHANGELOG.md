@@ -10,9 +10,11 @@
 - 三值区间与默认（§7）：`interval` 2–30（默认 5）、`fall` 2–10（默认 3）、`rise` 1–10（默认 2）；`timeout` 取 `min(3, interval - 1)`——keepalived 要求 timeout 小于 interval，写死 3 秒会让 `interval=2` 每次都超时。开关默认开，关掉退回上版语义，界面当场写明「Ostium 挂了 VIP 会留在本机」。
 - 单播对端（§8）：0–3 个 IPv4，非空时在实例里写 `unicast_peer { … }`，为空即组播。用途是绕过交换机对 VRRP 组播的封锁，不改选举规则。**两端必须配同一份列表**——单边配置等于单边听不到，界面把这句话写在反馈行；服务端无法验证对端是否真的活着，所以不得暗示「填了就生效」。对端不得等于本机接口地址或 VIP、不得重复、不得落保留段与组播段（`0/8`、`127/8`、`>=224`），这类输入一律 `400 ha.invalid`。
 - 片段全局段写 `global_defs { script_user root; enable_script_security }`（仅健康检查开启时）：keepalived 2.3 起没有这两行就拒绝执行任何脚本，`keepalived -t` 报 `SECURITY VIOLATION`；只写 `script_user root` 或漏关键字时还会把 `track_script` 直接摘掉——关键字名是 `enable_script_security`，`script_security` 只出现在报错文案里。这是上机验收连撞两轮才定下来的形状，单测与静态拼装都看不出来。
+- 健康脚本首行必须是 `#!/bin/sh`：keepalived 用 exec 直跑脚本，首行是注释时每次执行都报 `error 8: Exec format error`，脚本永远给不出结论，实例在 BACKUP/FAULT 之间反复抖动——VIP 看着「让出」了，其实靠抖动，不是判据。上机实证：脚本内容临时改成 `exit 1` 后 6s 内让出 VIP（interval 3 × fall 2），journal 出 `VRRP_Script(ostium_health) failed (exited with status 1)` 与 `Entering FAULT STATE`，脚本恢复后回 MASTER 且 VIP 回位；`systemctl stop ostium.service` 后 keepalived 仍在跑，0s 让出是因为 `systemctl stop` 同步阻塞覆盖了 6s 判定期、测量起点偏晚。
 - 读数分开报（§7）：`role` 来自实例状态迁移，`script_state` 只取 journal 里**脚本自己的行**（`VRRP_Script(ostium_health) succeeded|failed`，取最后一条，别的脚本的结论不算）。「服务在跑」不等于「脚本判过」，两个字段各报各的，界面第三条脚注把这件事写死。
 - 接口：快照加 `script_state` / `health_enabled` / `interval` / `fall` / `rise` / `unicast_peers` 与上下限、`health_script_path`；`POST` 收同名可选字段（全部有默认，旧客户端不传也能用）；`create` 事件文案带上健康参数与「组播 / 单播 → 地址」。启动复核加一条：开了健康检查但脚本不在，按配置重写一遍（片段里的 `script` 路径指空会让实例一直 FAIL，等于假配置）。
 - 界面（设置页「网络」组 HA 卡）：表单加「健康检查」（开关 + 间隔/失败/恢复三个紧凑步进）与「单播对端」（回车添加、上限 3 个、非法输入不落值），预演清单同步多出「写健康脚本」「健康检查参数」「单播对端」三行；已配置现场加「通告方式」「健康检查」两行与第三条脚注。表单控件加 360 宽上限（不随卡片拉成长廊）；390 档标签改顶置、控件铺满，与 mDNS 卡同族。
+- 界面修补（机侧对稿撞出）：预演清单原先挂在 `n-form-item` 里，而 form-item 的行高按标签高度定死——清单长到三行就溢出卡片底部（1440 档被裁 88px，最后三行只露半行）。改成按同一 160 标签栏自排的一行（`.ha-preview-row`），高度随内容长；三档重拍 1440 / 760 / 390 均不再溢出，卡片底与内容底齐平。
 - 不做（§10）：健康脚本不判数据面（面板活着但上不了网不会让出 VIP）；不验跨网段 / 跨 NAT 的单播对端；不做带 `weight` 的健康降权档位、不做 `notify` / `sync_group` / IPv6 VIP / 进程外定时回滚。无第二台真机，单播对端与让位仍用 veth + netns 合成对端验收，记录标注「合成对端」。
 
 ## 26.14.2 — 2026-12-26

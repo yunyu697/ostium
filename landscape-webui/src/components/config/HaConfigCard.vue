@@ -570,20 +570,22 @@ function event_time(at: number): string {
         <template #feedback>{{ t("config.ha_unicast_feedback") }}</template>
       </n-form-item>
 
-      <n-form-item>
-        <template #label>
+      <div class="ha-preview-row">
+        <div class="ha-preview-key">
           <LabelHint :label="t('config.ha_preview')" />
-        </template>
-        <div class="ha-preview">
-          <code
-            v-for="(step, index) in preview_steps"
-            :key="index"
-            class="ha-preview-line"
-            >{{ step }}</code
-          >
         </div>
-        <template #feedback>{{ t("config.ha_preview_note") }}</template>
-      </n-form-item>
+        <div class="ha-preview-val">
+          <div class="ha-preview">
+            <code
+              v-for="(step, index) in preview_steps"
+              :key="index"
+              class="ha-preview-line"
+              >{{ step }}</code
+            >
+          </div>
+          <div class="ha-feedback">{{ t("config.ha_preview_note") }}</div>
+        </div>
+      </div>
     </n-form>
 
     <n-modal
@@ -829,6 +831,33 @@ function event_time(at: number): string {
 }
 
 /* 预演清单：等宽、可换行，长命令不横向撑破卡片 */
+/* 「将执行」这一块不放进 n-form-item：form-item 的行高按 label 高度定，
+   预演清单超过一行就会溢出卡片底部（1440 档被裁 88px、三行看不到）。
+   这里按同一 160 标签栏自排，高度随内容长。 */
+.ha-preview-row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: start;
+  margin-top: 2px;
+}
+
+.ha-preview-key {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 12px 0 0;
+  font-size: 14px;
+  color: var(--hig-text);
+}
+
+.ha-preview-val {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
 .ha-preview {
   display: flex;
   flex-direction: column;
@@ -857,6 +886,14 @@ function event_time(at: number): string {
   }
   .ha-live-key {
     width: 96px;
+  }
+  .ha-preview-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ha-preview-key {
+    justify-content: flex-start;
+    min-height: 22px;
+    padding: 0;
   }
 }
 </style>

@@ -25,8 +25,9 @@
 | M3-2 | 后端 `system/ha.rs`：`HaCluster`/`HaCreateInput` 增健康检查（开关 + interval/fall/rise）与单播对端（0–3 个 IPv4）；片段写 `vrrp_script` + `track_script` + `unicast_peer`；托管健康脚本 `/etc/keepalived/ostium-health.sh`（0700）纳入四步事务与关闭清理；视图增 `script_state`（读 journal 的 `VRRP_Script` 行） | 单测覆盖：越界 interval/fall/rise 拒绝、对端非法/重复/等于本机地址拒绝、片段逐块含取；事务失败回滚三个文件；`keepalived -t` 通过 | 已完成（2026-12-26，ha 单测 18/18） |
 | M3-3 | 前端 HA 卡与设计稿：未配置表单增「健康检查」开关三值 + 「单播对端」输入（chip/逗号），已配置只读现场增健康检查与对端两行；`ha-card.html` 同步并三档重出 | `vue-tsc` / prettier 通过；三档稿侧与机侧字段摆放一致（形态逐项比，不只看宽高） | 进行中 |
 | M3-4 | 门禁 17 项 + 官方 CLI 出包 `26.14.3` + 220 部署 | 门禁全绿盖章；`/api/version` 版本 `26.14.3` 与 `git` 同时命中本轮提交；`web_index_sha256` 已变化 | 进行中 |
-| M3-5 | 220 端到端验收：健康检查降权让出 VIP（`systemctl stop ostium` 造真实不健康，配 netns 合成对端）、`unicast_peer` 单播生效（抓包或 journal 不再依赖组播）、关闭幂等与残留清零 | 验收记录逐项给读数与命令；写明「合成对端，非第二台真机」 | 进行中 |
+| M3-5 | 220 端到端验收：健康检查降权让出 VIP（`systemctl stop ostium` 造真实不健康，配 netns 合成对端）、`unicast_peer` 单播生效（抓包或 journal 不再依赖组播）、关闭幂等与残留清零 | 验收记录逐项给读数与命令；写明「合成对端，非第二台真机」 | 已完成（2026-12-26，第三轮三段全绿：a 契约段 `version=26.14.3 / git=832ab7370`、12 条非法全 400、合法创建 200 且 `script_state=ok / role=master`、重复 409、关闭幂等、清理后 `ha=None`；b 健康让位 6s（`fall 2 × interval 3`）、`VIP 被让出`、journal 进 FAULT、恢复后回位；c 单播对端日志 `received lower priority (150) advert from 10.90.0.2` + `Entering MASTER STATE`、本机 `role=backup / peer=observed`，netns/veth 清干净） |
 | M3-6 | 收口：CHANGELOG / PROGRESS / AGENTS §12 / TODO / tag `v26.14.3` / 推送 / 台账 / 三档原图 / 不可逆清理 | `render_progress.py --check` 报同步；`ls-remote` 回读 main 与 tag；台账「未推送提交数：0」 | 待开工 |
+| M3-7 | 机侧对稿撞出的界面缺陷：预演清单挂在 `n-form-item` 里，form-item 行高按标签定死，清单超一行就溢出卡片底（1440 档被裁 88px、最后三行只露半行；760 档 720 vs 稿 808 同源） | 改后三档机侧卡片 `scrollHeight == clientHeight`（无溢出）、预演清单行数与稿侧一致；重拍机侧六图 | 进行中 |
 
 
 ## 收口与工程债
