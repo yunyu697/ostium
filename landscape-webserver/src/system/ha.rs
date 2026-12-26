@@ -454,11 +454,22 @@ fn since_arg(start_epoch: Option<u64>) -> String {
     }
 }
 
+/// `systemctl show` 里没有 `ActiveEnterTimestampUSec` 这个属性（systemd 257 上实测输出空），
+/// 只能用 `ActiveEnterTimestamp` 配 `--timestamp=unix` 拿 `@<秒>`；解析不出就返回 `None`。
+fn epoch_from_unix_stamp(raw: &str) -> Option<u64> {
+    let value = raw.trim();
+    let seconds = value.strip_prefix('@').unwrap_or(value).trim();
+    seconds.parse::<u64>().ok().filter(|v| *v > 0)
+}
+
 async fn unit_start_epoch(unit: &str) -> Option<u64> {
-    let (_, out, _) =
-        run_capture("systemctl", &["show", "-p", "ActiveEnterTimestampUSec", "--value", unit], 10)
-            .await?;
-    out.trim().parse::<u64>().ok().map(|usec| usec / 1_000_000)
+    let (_, out, _) = run_capture(
+        "systemctl",
+        &["show", "-p", "ActiveEnterTimestamp", "--value", "--timestamp=unix", unit],
+        10,
+    )
+    .await?;
+    epoch_from_unix_stamp(&out)
 }
 
 /// 只读**本次 unit 启动之后**的 journal：上一次配置、上一次重启留下的状态行不算证据，
@@ -973,6 +984,12 @@ mod tests {
         // 有本次启动时刻就只读它之后的行；拿不到才退回 15 分钟窗口。
         assert_eq!(since_arg(Some(1798275972)), "@1798275972");
         assert_eq!(since_arg(None), "-15 min");
+        // 断点：`ActiveEnterTimestampUSec` 在 systemd 257 上是空输出，只能解 `@<秒>`。
+        assert_eq!(epoch_from_unix_stamp("@1798275972\n"), Some(1798275972));
+        assert_eq!(epoch_from_unix_stamp("1798275972"), Some(1798275972));
+        assert_eq!(epoch_from_unix_stamp("  "), None);
+        assert_eq!(epoch_from_unix_stamp("Sat 2026-12-26 19:45:33 CST"), None);
+        assert_eq!(epoch_from_unix_stamp("@0"), None);
     }
 
     #[test]
