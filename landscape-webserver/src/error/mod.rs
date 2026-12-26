@@ -200,6 +200,14 @@ pub enum LandscapeApiError {
     BondingApplyFailed(String),
     #[error("bonding store failed: {0}")]
     BondingStore(String),
+    #[error("ha invalid: {0}")]
+    HaInvalid(String),
+    #[error("ha conflict: {0}")]
+    HaConflict(String),
+    #[error("ha apply failed: {0}")]
+    HaApplyFailed(String),
+    #[error("ha store failed: {0}")]
+    HaStore(String),
 
     // Generic errors
     #[error("Invalid JSON: {0}")]
@@ -299,6 +307,10 @@ impl LandscapeApiError {
             Self::BondingConflict(_) => "bonding.conflict",
             Self::BondingApplyFailed(_) => "bonding.apply_failed",
             Self::BondingStore(_) => "bonding.store_failed",
+            Self::HaInvalid(_) => "ha.invalid",
+            Self::HaConflict(_) => "ha.conflict",
+            Self::HaApplyFailed(_) => "ha.apply_failed",
+            Self::HaStore(_) => "ha.store_failed",
             Self::JsonError(_) => "request.invalid_json",
             Self::JsonRejection(_) => "request.invalid_body",
             Self::PathRejection(_) => "request.invalid_path",
@@ -390,6 +402,10 @@ impl LandscapeApiError {
             Self::BondingConflict(_) => StatusCode::CONFLICT,
             Self::BondingApplyFailed(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::BondingStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::HaInvalid(_) => StatusCode::BAD_REQUEST,
+            Self::HaConflict(_) => StatusCode::CONFLICT,
+            Self::HaApplyFailed(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::HaStore(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::JsonError(_) => StatusCode::BAD_REQUEST,
             Self::JsonRejection(r) => r.status(),
             Self::PathRejection(_) => StatusCode::BAD_REQUEST,
@@ -473,6 +489,10 @@ impl LandscapeApiError {
             | Self::BondingConflict(_)
             | Self::BondingApplyFailed(_)
             | Self::BondingStore(_) => serde_json::json!({}),
+            Self::HaInvalid(_)
+            | Self::HaConflict(_)
+            | Self::HaApplyFailed(_)
+            | Self::HaStore(_) => serde_json::json!({}),
             Self::Alert(_) | Self::AlertNotFound(_) => serde_json::json!({}),
             Self::Upnp(_) => serde_json::json!({}),
             Self::DeviceGuardConflict(_)
@@ -567,6 +587,10 @@ impl LandscapeApiError {
             | Self::BondingConflict(message)
             | Self::BondingApplyFailed(message)
             | Self::BondingStore(message) => message.clone(),
+            Self::HaInvalid(message)
+            | Self::HaConflict(message)
+            | Self::HaApplyFailed(message)
+            | Self::HaStore(message) => message.clone(),
             Self::JsonError(_) | Self::JsonRejection(_) => self.to_string(),
             // 路径参数的取值错误属于调用方问题，给一句能照着改的话，别把框架内部措辞透出去。
             Self::PathRejection(rejection) => {

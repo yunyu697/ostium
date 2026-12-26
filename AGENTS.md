@@ -359,6 +359,31 @@
 - 页面固定 `/system/power-health`（`routes.power-health`，侧栏「数据与平台」组、GeoIP 之后）：状态条五项（UPS 供电 / 电量 / 磁盘健康 / 上次采集 / 采集工具）+ UPS 卡 + 磁盘卡 + 采集设置卡 + 健康事件表；设置卡是单列短表单，按 §7.4 限宽 760 不拉满整行；≥900 事件用表格、<900 换移动列表。
 - 220 无 UPS、`sda` 是 QEMU 虚拟盘（`smart_support.available=false`），正样本（`on_battery`/`low_battery`、真实温度与坏道）在本机阻塞，只能验降级现场；不得用 NUT `dummy-ups` 造一个「在线」UPS 来演示——那正是本功能要杜绝的伪造。
 
+### 链路聚合（bonding，M1 起）
+
+- 一台机器只允许一个聚合口：已存在聚合口时再建一律 `409 bonding.conflict`，换成员或换模式必须先拆再建，不做「就地改成员」。聚合口名 1–15 位 `[A-Za-z0-9_-]`，禁止 `br-lan`，禁止把自己列为成员。
+- 只提供两种模式：`802.3ad`（LACP，需要交换机侧 trunk/聚合组）与 `active-backup`（主备）。其余模式不提供，理由写在专题文档里（`balance-rr` 会造成报文乱序、`broadcast` 会自造风暴、`balance-xor/tlb/alb` 的收益依赖交换机静态聚合），不得因为「内核支持」就开放。
+- 只动「空」的口：成员必须无 IP 地址、无上层（不是桥/VLAN/别的聚合口成员）、且是以太网口（`type==1`，ARPHRD_ETHER）。管理口有地址，天然进不了候选，所以界面不需要写「小心断网」的劝告文案。
+- **IPv6 链路本地地址不算「口在用」**：内核会给每个 up 着的以太网口自动配一条 `fe80::`，按「有地址就算占用」判会把现网所有物理口挡在门外。判据是「IPv4 有地址算占用；IPv6 只认全局地址，`fe80::/10` 忽略」。
+- 创建是四步事务：`add`（建聚合口）→ 逐成员 `down` → 逐成员 `master` → 聚合口 `up`。`Device can not be enslaved while up` 说明漏了 `down` 这步，不是内核缺陷。任一步失败按逆序撤回，撤回失败的残留要在下一次 `DELETE` 里清掉。
+- 拆分必须幂等：当前没有聚合口时 `DELETE` 直接回 200 与空列表，不返回 `400 bonding.invalid`；顺手清 `bonding_masters` 里的残留聚合口。
+- 成员准入判据 7 条（存在、是以太网口、无地址、无上层、不是自身、未在别的聚合口、数量 2–8）；聚合口模式与 `miimon` 范围 10–1000 毫秒；`802.3ad` 额外下发 `lacp_rate fast`。
+- 读数只走 sysfs（`/sys/class/net/<bond>/bonding/*`、成员 `operstate`/`carrier`/`speed`/`duplex`），不依赖 `ethtool`；缺值一律 `null`，界面显示 `—`，不补 0。
+- 配置落 `LAND_HOME_PATH/bonding.json`（目录 `0700`、文件 `0600`、临时文件 + rename）；`bootstrap` 启动按配置重建，重建失败只 warn、不让服务起不来。`bonding` 模块按需 `modprobe`：没加载就判「不支持」会把一台本来能用的机器说成不支持。
+- 边界：没有真交换机时验不到 LACP partner 协商，`802.3ad` 只能确认 sysfs 的 `lacp_rate` 与成员 MII/速率；不做 VLAN-on-bond、不做 `arp_interval`、不自动把聚合口接进 `br-lan`、主备不回切；双机接管属 `26.14.2`。
+
+### 双机 HA（keepalived / VRRP，M2 起）
+
+- 平台口径：Linux 上只有 keepalived（VRRP v2/v3），CARP 是 BSD 的，不做名字冒充。所述「双机 HA」= 一个 VIP 在两台主机间漂移这一层。
+- 只接管 VIP：不同步配置、不同步会话（不引 `conntrackd`）、不迁 eBPF/Flow 表。切机时已建立连接会断，这是明确代价，界面要写。
+- 单实例：一个 `vrid`（1–255）、一个 `priority`（1–254）、一个漂移接口、一个 IPv4 VIP（`a.b.c.d/len`，前缀 8–30）。VIP 须与接口同网段、不得等于接口现有地址、不得落保留段（`0/8`、`127/8`、`224/4`、`240/4`）；`auth_pass` 只 1–8 位字母数字，超出 `400 ha.invalid`，不静默截断。
+- 托管两块文件，都不碰发行版：片段 `/etc/keepalived/ostium.conf` + 自己的 unit `ostium-keepalived.service`（`-f` 指向片段、`-n` 不 fork）。发行版 `keepalived.conf` 一个字不动；系统自带 `keepalived.service` 在跑就 `409 ha.conflict`——两条实例抢同一 `vrid` 会把对方踢成 FAULT。
+- 事务：写 `.tmp` → `keepalived -t -f <tmp>` 校验 → 原子 `rename` → 写 unit → `daemon-reload` → `enable --now`。任一步失败收回 unit 与片段（`disable --now` + 删两文件 + `daemon-reload`），返回 `500 ha.apply_failed`。配置落库只在系统层成功之后。
+- 关闭幂等：`disable --now` → 删 unit → `daemon-reload` → 删片段 → 删落库；没有配置时 `DELETE` 回 200 并顺手扫残留。VIP 在关闭瞬间消失，管理面若走 VIP 会掉线，文案要写明。
+- 读数只认真实来源：`systemctl is-active ostium-keepalived` 给服务态；`ip -j addr show <iface>` 判是否持有 VIP；本机 unit 的 journal 最后一条 `Entering (MASTER|BACKUP|FAULT) STATE` 给角色，读不到才按「持有=master / 在跑未持有=backup」兜底。缺值一律 `unknown`，不补默认。
+- 对端只报观测：journal 出现 `Entering BACKUP STATE` 才算 `peer=observed`（收到别人通告才会降为备；单机只会进 MASTER）。界面禁止把 `unobserved` 写成「对端离线」，也禁止宣称「已高可用」。
+- 边界：没有第二台 Ostium 主机时，接管演示用 veth + netns 里的第二个 keepalived 做实合成对端，验收记录必须标注「合成对端」。不做 `vrrp_script` 健康脚本（本版缺口：Ostium 挂了 VIP 可能留在死机上）、不做 `notify`/`unicast_peer`/`sync_group`、不做 IPv6 VIP、不做进程外定时回滚。
+
 ## 12. 变更记录
 
 | 时间 | 任务 | 变更 |

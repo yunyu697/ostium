@@ -1,5 +1,6 @@
 import backup from "./backup";
 import bonding from "./bonding";
+import ha from "./ha";
 import dns from "./dns";
 import history from "./history";
 import lanHostname from "./lan_hostname";
@@ -90,6 +91,7 @@ export default {
 
   ...backup,
   ...bonding,
+  ...ha,
   ...dns,
   ...history,
   ...lanHostname,

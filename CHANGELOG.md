@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.14.2 — 2026-12-26
+
+### M2：双机 HA（keepalived / VRRP，只接管 VIP）
+
+- 缺口：两台 Ostium 都配好了，任何一台断电/重启，LAN 与管理入口就跟着消失——没有「同一个 IP 在另一台上接着回答」的对象，只能人工去改交换机或改各客户端的目标地址。
+- 平台口径先说清（`docs/design/ha-2026-12-26.md` §1）：排期写「keepalived / CARP」，而 CARP 是 BSD（pfSense / FreeBSD）的协议，Linux 上不存在；Linux 能装的是 keepalived，跑的是 **VRRP v2/v3**。所以本版对外只叫「双机 HA（keepalived / VRRP）」，不用 CARP 这个名字冒充。
+- **只接管一层**（§2）：虚拟 IP 漂移。配置同步、会话/连接同步（`conntrackd`）、eBPF/Flow 表转移一律不做——切机时已建立的连接会断，这是写明的代价，不是隐藏行为。做这三层各自是一个大工程（冲突合并规则、conntrack 表冲突、eBPF map 迁移），塞进「最小闭环」只会既验不完也说不清。
+- 单实例（§3）：一个 `vrid`（1–255）、一个 `priority`（1–254）、一个漂移接口、一个 IPv4 VIP（`a.b.c.d/len`，前缀 8–30）。VIP 须与接口同网段、不得等于接口现有地址、不得落保留段（`0/8`、`127/8`、`224/4`、`240/4`）；`auth_pass` 只 1–8 位字母数字（VRRP v2 的认证头就是 8 字节），超出直接 `400 ha.invalid`，不静默截断。
+- **不碰发行版配置**（§4）：托管片段 `/etc/keepalived/ostium.conf` + 自己的 `ostium-keepalived.service`（`keepalived -f <片段> --vrrp -n --log-console`）。发行版 `keepalived.service` 只读 `keepalived.conf`：直接改那个文件等于覆盖用户自己的实例，只写片段又完全不起作用（它的 unit 不读片段）——所以走「自己的 unit 读自己的片段」，用户的 `keepalived.conf` 一个字不动。系统自带 `keepalived.service` 正在跑时直接 `409 ha.conflict`：两条实例抢同一 `vrid` 会互相把对方踢成 FAULT，那种「界面看着像好的、实际在打」的状态比报错更坏。
+- 事务（§4）：写 `ostium.conf.tmp` → `keepalived -t -f <tmp>` 校验（不合法的配置在**落地之前**就被拒，临时文件删掉）→ 原子 `rename` → 写 unit → `daemon-reload` → `enable --now`。任一步失败把 unit 与片段一起收回（`disable --now` + 删两文件 + `daemon-reload`），回 `500 ha.apply_failed`；配置只在系统层成功之后才落 `LAND_HOME_PATH/ha.json`。关闭幂等：`disable --now` → 删 unit → `daemon-reload` → 删片段 → 删落库；没有配置时 `DELETE` 回 200 并顺手扫残留。
+- **读数不猜**（§5）：服务态取 `systemctl is-active ostium-keepalived`；是否持有 VIP 取 `ip -j addr show <iface>`（不是从配置推）；角色取本机 unit 的 journal 最后一条 `Entering (MASTER|BACKUP|FAULT) STATE`，读不到才按「持有=master / 在跑未持有=backup」兜底；版本取 `keepalived --version` 首行。缺值一律 `unknown`，界面显示 `—`。
+  - 对端只报观测：journal 里出现 `Entering BACKUP STATE` 才算 `peer=observed`（收到别人的通告才会降为备，单机永远只会进 MASTER）。`unobserved` 不等于「对端离线」，界面两行脚注把这件事写死在卡片里，也禁止出现「已高可用 / 双机已就绪」这类替用户下结论的字。
+- 接口：`GET /api/v1/system/ha`（快照：现场视图 + 接口候选 + 上下限 + `unit_name`/`fragment_path` + 事件 5 条）、`POST`（启用）、`DELETE`（关闭，幂等）；错误码 `ha.invalid`(400) / `ha.conflict`(409) / `ha.apply_failed`(500) / `ha.store_failed`(500)。事件落 `ha_events.json`（最多 100 条，视图取最近 5 条）。`bootstrap` 启动复核：片段与 unit 在、unit 已 active 就跳过，否则按 `ha.json` 重写一遍，失败只 warn 不挡启动。
+- 界面（设置页「网络」组、链路聚合卡之后，`HaConfigCard.vue`）：未配置是表单（漂移接口 / VIP / VRID / 优先级 / 认证口令（掩码输入）/ 通告间隔）+ 预演清单（写哪个片段、怎么校验、unit 名、VIP 落哪个口）；已配置只报现场（角色、服务、VIP 是否在本机、对端观测、VRID/优先级、通告间隔、口令掩码、版本、最近事件）与「关闭」popconfirm。10 秒自刷读数；三档（1440 / 760 / 390）稿侧 `docs/design/proposals/ha-card.html` 与机侧同一状态。
+- 不做（本轮边界，§7）：没有第二台 Ostium 主机，接管演示用 veth + netns 里的第二个 keepalived 做实合成对端（验收记录必须标注「合成对端」，不等于双机 HA 验收）；不做 `vrrp_script` 健康脚本——本版只保证 keepalived 自身活着，Ostium 进程挂掉时 VIP 仍可能留在死机上，这是写明的缺口；不做 `notify` 脚本、不做 `unicast_peer` 单播、不做 `sync_group`、不做 IPv6 VIP；不套进程外定时回滚（最坏结果是 VIP 短暂落到备机或消失，不会把人锁在门外）。
 ## 26.14.1 — 2026-12-26
 
 ### M1：链路聚合（LACP / 主备）

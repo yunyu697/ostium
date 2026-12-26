@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ostium · 双机 HA 卡（M2 设计稿）</title>
+    <!--
+      M2 稿侧渲染：只画「双机 HA」这一张设置卡，不复制整页。
+      数值来源：docs/design/ui-control-baseline.md（4px 网格、控件 32、卡头 48、
+      卡正文 16/20/20、圆角 4/8/10/14/999、字号档位）+ src/theme/hig.ts 浅色令牌。
+      三档宽度按 app 实际内容宽度取：1440→1152、760→728、390→358。
+      画的是「已配置且本机持有 VIP」态：与机侧截图同一状态（br-lan / 192.168.5.100/24 /
+      VRID 51 / 优先级 100 / 对端未观测到——合成对端在接管演示后已撤掉）。
+      口径见 docs/design/ha-2026-12-26.md。
+    -->
+    <style>
+      :root {
+        --canvas: #f5f6f8;
+        --card: #ffffff;
+        --subtle: #f4f5f7;
+        --text: #14171a;
+        --text2: #4a4f57;
+        --text3: #62686f;
+        --accent: #3568d8;
+        --on-accent: #ffffff;
+        --separator: #e1e4e9;
+        --border: #d6dae1;
+        --ok: #147a44;
+        --warn: #a16000;
+        --err: #c02b2b;
+        --r-8: 8px;
+        --r-ctl: 10px;
+        --r-card: 14px;
+        --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--canvas);
+        color: var(--text);
+        font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC",
+          "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .frame {
+        padding: 20px;
+      }
+      @media (max-width: 1199px) {
+        .frame {
+          padding: 16px;
+        }
+      }
+
+      .card {
+        width: 1152px;
+        background: var(--card);
+        border: 1px solid var(--separator);
+        border-radius: var(--r-card);
+        box-shadow: var(--shadow-card);
+      }
+      @media (max-width: 1199px) {
+        .card {
+          width: 728px;
+        }
+      }
+      @media (max-width: 640px) {
+        .card {
+          width: 358px;
+        }
+      }
+
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 48px;
+        padding: 16px 20px 0;
+      }
+      .card-title {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .head-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .card-body {
+        padding: 16px 20px 20px;
+      }
+      @media (max-width: 640px) {
+        .card-head {
+          padding: 16px 16px 0;
+        }
+        .card-body {
+          padding: 16px;
+        }
+        .card-title {
+          font-size: 15px;
+          line-height: 22px;
+        }
+      }
+
+      .lede {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: var(--r-8);
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text2);
+        background: var(--subtle);
+        white-space: nowrap;
+      }
+      .chip[data-tone="ok"] {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 10%, transparent);
+      }
+      .chip[data-tone="warn"] {
+        color: var(--warn);
+        background: color-mix(in srgb, var(--warn) 10%, transparent);
+      }
+
+      .btn {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: var(--r-ctl);
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      /* 关闭：tertiary + error，只描边不实心，避免把破坏性动作画成主按钮 */
+      .btn--danger {
+        height: 28px;
+        padding: 0 12px;
+        border-color: color-mix(in srgb, var(--err) 32%, var(--border));
+        background: color-mix(in srgb, var(--err) 6%, transparent);
+        color: var(--err);
+        font-size: 12px;
+      }
+
+      .live {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--separator);
+      }
+      .live-title,
+      .events-title {
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .events-title {
+        margin-top: 12px;
+      }
+      .live-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 24px;
+        margin-top: 4px;
+      }
+      .live-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        border-bottom: 1px solid var(--separator);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .live-key {
+        flex: none;
+        width: 104px;
+        color: var(--text3);
+      }
+      .live-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--text2);
+      }
+      .live-value.is-ok {
+        color: var(--ok);
+      }
+      .live-value.is-warn {
+        color: var(--warn);
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .live-addr {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .live-iface {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+        font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC",
+          "Helvetica Neue", Arial, sans-serif;
+      }
+
+      .events {
+        margin-top: 4px;
+      }
+      .event-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 28px;
+        border-bottom: 1px solid var(--separator);
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text2);
+      }
+      .event-row:last-child {
+        border-bottom: 0;
+      }
+      .event-time {
+        flex: none;
+        width: 120px;
+        color: var(--text3);
+        font-variant-numeric: tabular-nums;
+      }
+      .event-kind {
+        flex: none;
+        width: 56px;
+        color: var(--text);
+      }
+      .event-detail {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .feedback {
+        margin-top: 6px;
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text3);
+      }
+
+      /* 390：现场读数改单列，键名列宽收窄，值不再被挤成省略号 */
+      @media (max-width: 640px) {
+        .live-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .live-key {
+          width: 96px;
+        }
+        .live-addr {
+          flex-wrap: wrap;
+          row-gap: 2px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <section class="card" id="ha-card">
+        <div class="card-head">
+          <div class="card-title">双机 HA</div>
+          <div class="head-actions">
+            <span class="chip" data-tone="ok">已配置</span>
+            <button class="btn btn--danger">关闭</button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="lede">
+            用 keepalived 的 VRRP 让一个虚拟 IP 在两台主机之间漂移：持有方回答
+            ARP、承接流量。本轮只接管 VIP 这一层——不同步配置、不同步连接，切机时已建立的连接会断。
+          </div>
+
+          <div class="live">
+            <div class="live-title">现场</div>
+            <div class="live-grid">
+              <div class="live-row">
+                <span class="live-key">角色</span>
+                <span class="live-value is-ok">持有 VIP</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">服务</span>
+                <span class="live-value">运行中</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">VIP 在本机</span>
+                <span class="live-value is-ok">持有</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">对端</span>
+                <span class="live-value">未观测到对端</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">VRID / 优先级</span>
+                <span class="live-value mono">51 / 100</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">通告间隔</span>
+                <span class="live-value">1 s</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">认证口令</span>
+                <span class="live-value mono">********</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">keepalived</span>
+                <span class="live-value mono">v2.3.3</span>
+              </div>
+            </div>
+
+            <div class="live-addr">
+              192.168.5.100/24
+              <span class="live-iface">br-lan</span>
+            </div>
+
+            <div class="events-title">最近事件</div>
+            <div class="events">
+              <div class="event-row">
+                <span class="event-time">2026-12-26 15:04</span>
+                <span class="event-kind">create</span>
+                <span class="event-detail">br-lan 上的 VIP 192.168.5.100/24（VRID 51，优先级 100）</span>
+              </div>
+              <div class="event-row">
+                <span class="event-time">2026-12-26 15:07</span>
+                <span class="event-kind">create</span>
+                <span class="event-detail">br-lan 上的 VIP 192.168.5.100/24（VRID 51，优先级 100）</span>
+              </div>
+            </div>
+
+            <div class="feedback">
+              「未观测到」只说明本机没收到通告，不等于对端已离线；单机时也会是这个读数。
+            </div>
+            <div class="feedback">
+              只有一台主机时本机必须自己持有 VIP；两台都在跑而只有一台持有，才是接管生效的样子。
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

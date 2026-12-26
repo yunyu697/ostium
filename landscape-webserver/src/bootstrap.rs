@@ -432,6 +432,10 @@ pub(crate) async fn build_app(
         if let Err(error) = crate::system::bonding::apply_persisted_bond().await {
             tracing::warn!("failed to reapply bond: {error}");
         }
+        // 双机 HA 的 fragment 与 unit 是托管文件，重启后要按 ha.json 复核并拉起；失败只记日志。
+        if let Err(error) = crate::system::ha::apply_persisted_ha().await {
+            tracing::warn!("failed to reapply ha: {error}");
+        }
     });
 
     // update_jobs 是 kernel-job.json 的审计镜像；在这里注入同一个连接池，
