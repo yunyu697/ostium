@@ -9,7 +9,7 @@
 - **`track_script` 故意不带 `weight`**：带 `weight -30` 只是把优先级压低，对端优先级本来就更低时，死机照样持有 VIP；不带 weight 时脚本失败会把实例推进 FAULT，真的让位。这一条写在 AGENTS §11 里，避免以后有人按「惯例」补上 weight 把让位改回降权。
 - 三值区间与默认（§7）：`interval` 2–30（默认 5）、`fall` 2–10（默认 3）、`rise` 1–10（默认 2）；`timeout` 取 `min(3, interval - 1)`——keepalived 要求 timeout 小于 interval，写死 3 秒会让 `interval=2` 每次都超时。开关默认开，关掉退回上版语义，界面当场写明「Ostium 挂了 VIP 会留在本机」。
 - 单播对端（§8）：0–3 个 IPv4，非空时在实例里写 `unicast_peer { … }`，为空即组播。用途是绕过交换机对 VRRP 组播的封锁，不改选举规则。**两端必须配同一份列表**——单边配置等于单边听不到，界面把这句话写在反馈行；服务端无法验证对端是否真的活着，所以不得暗示「填了就生效」。对端不得等于本机接口地址或 VIP、不得重复、不得落保留段与组播段（`0/8`、`127/8`、`>=224`），这类输入一律 `400 ha.invalid`。
-- 片段全局段写 `script_security`（仅健康检查开启时）：keepalived 2.3 起不开这行就拒绝执行任何脚本，`keepalived -t` 报 `SECURITY VIOLATION`、保存整体失败——这是上机第一轮验收撞出来的，单测与静态拼装都看不出来。
+- 片段全局段写 `global_defs { script_user root; enable_script_security }`（仅健康检查开启时）：keepalived 2.3 起没有这两行就拒绝执行任何脚本，`keepalived -t` 报 `SECURITY VIOLATION`；只写 `script_user root` 或漏关键字时还会把 `track_script` 直接摘掉——关键字名是 `enable_script_security`，`script_security` 只出现在报错文案里。这是上机验收连撞两轮才定下来的形状，单测与静态拼装都看不出来。
 - 读数分开报（§7）：`role` 来自实例状态迁移，`script_state` 只取 journal 里**脚本自己的行**（`VRRP_Script(ostium_health) succeeded|failed`，取最后一条，别的脚本的结论不算）。「服务在跑」不等于「脚本判过」，两个字段各报各的，界面第三条脚注把这件事写死。
 - 接口：快照加 `script_state` / `health_enabled` / `interval` / `fall` / `rise` / `unicast_peers` 与上下限、`health_script_path`；`POST` 收同名可选字段（全部有默认，旧客户端不传也能用）；`create` 事件文案带上健康参数与「组播 / 单播 → 地址」。启动复核加一条：开了健康检查但脚本不在，按配置重写一遍（片段里的 `script` 路径指空会让实例一直 FAIL，等于假配置）。
 - 界面（设置页「网络」组 HA 卡）：表单加「健康检查」（开关 + 间隔/失败/恢复三个紧凑步进）与「单播对端」（回车添加、上限 3 个、非法输入不落值），预演清单同步多出「写健康脚本」「健康检查参数」「单播对端」三行；已配置现场加「通告方式」「健康检查」两行与第三条脚注。表单控件加 360 宽上限（不随卡片拉成长廊）；390 档标签改顶置、控件铺满，与 mDNS 卡同族。

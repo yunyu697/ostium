@@ -464,9 +464,10 @@ fn render_fragment(cluster: &HaCluster) -> String {
     // 两台都用 BACKUP 起步：让 VRRP 按优先级选举，避免两边都声明 MASTER 时打起来。
     let mut out = String::from("# 由 Ostium 生成，改动会在下次保存时被覆盖\n");
     if cluster.health_enabled {
-        // keepalived 2.3 起，执行脚本必须在全局段显式开 script_security，
-        // 否则 `keepalived -t` 直接判 SECURITY VIOLATION（脚本自身已是 0700 root）。
-        out.push_str("script_security\n");
+        // keepalived 2.3 起，执行脚本必须在 global_defs 里开 enable_script_security（关键字名不是
+        // script_security，后者只会出现在报错文案里），并显式指定 script_user；
+        // 两者缺一就 `keepalived -t` 判 SECURITY VIOLATION 或把 track script 直接摘掉（脚本自身已是 0700 root）。
+        out.push_str("global_defs {\n\x20   script_user root\n\x20   enable_script_security\n}\n");
         // vrrp_script 是全局块，必须排在所有 vrrp_instance 之前。
         out.push_str(&format!(
             "vrrp_script {name} {{\n\
@@ -1382,9 +1383,12 @@ mod tests {
         assert!(fragment.contains("rise 2"));
         assert!(fragment.contains("track_script {"));
         assert!(fragment.contains("ostium_health\n"));
-        // keepalived 2.3 起没有全局 script_security 就直接拒跑脚本（-t 即 SECURITY VIOLATION）。
-        let security_at = fragment.find("script_security\n").expect("要开 script_security");
+        // keepalived 2.3 起没有 global_defs 的 enable_script_security 就直接拒跑脚本（-t 即 SECURITY VIOLATION）。
+        let security_at =
+            fragment.find("enable_script_security\n").expect("要开 enable_script_security");
         assert!(security_at < script_at);
+        // 不指定 script_user 时默认用户 keepalived_script 在 220 上不存在，track script 会被摘掉。
+        assert!(fragment.contains("script_user root\n"));
         // 不带 weight：带 weight 只降权，死机仍可能持 VIP。
         assert!(!fragment.contains("weight"));
         // 没有对端时不能凭空写 unicast_peer。
@@ -1405,8 +1409,8 @@ mod tests {
         let fragment = render_fragment(&validate_input(&no_health).unwrap());
         assert!(!fragment.contains("vrrp_script"));
         assert!(!fragment.contains("track_script"));
-        // script_security 只在要跑脚本时才有意义，关掉健康检查不该留全局开关。
-        assert!(!fragment.contains("script_security"));
+        // 全局脚本安全开关只在要跑脚本时才有意义，关掉健康检查不该留 global_defs 块。
+        assert!(!fragment.contains("enable_script_security"));
         // 关掉健康检查不影响 VIP 本身。
         assert!(fragment.contains("192.168.5.100/24 dev br-lan"));
     }
