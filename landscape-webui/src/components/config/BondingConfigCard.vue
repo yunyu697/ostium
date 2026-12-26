@@ -98,6 +98,7 @@ const preview_steps = computed(() => {
     }),
   ];
   for (const slave of slaves.value) {
+    steps.push(t("config.bond_step_down", { slave }));
     steps.push(t("config.bond_step_join", { slave, name: name.value }));
   }
   steps.push(t("config.bond_step_up", { name: name.value }));

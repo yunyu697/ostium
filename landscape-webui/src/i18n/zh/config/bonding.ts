@@ -24,9 +24,10 @@ export default {
   bond_miimon_feedback: "毫秒；成员断开超过这个间隔就判失败并切到备用口",
   bond_preview: "将执行",
   bond_preview_note:
-    "创建按这三步执行；任一步失败按相反顺序撤回，不留半个聚合口",
+    "创建按这几步执行；成员要先置为 down 才能进聚合口，任一步失败按相反顺序撤回，不留半个聚合口",
   bond_step_create:
     "ip link add name {name} type bond mode {mode} miimon {miimon}",
+  bond_step_down: "ip link set {slave} down",
   bond_step_join: "ip link set {slave} master {name}",
   bond_step_up: "ip link set {name} up",
   bond_step_none: "（还没有选成员）",

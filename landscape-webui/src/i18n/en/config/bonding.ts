@@ -27,9 +27,10 @@ export default {
     "ms; a member down longer than this interval fails over to the backup",
   bond_preview: "Will run",
   bond_preview_note:
-    "Creation runs these three steps; any failure rolls back in reverse order",
+    "Creation runs these steps; each member is brought down before it joins, and any failure rolls back in reverse order",
   bond_step_create:
     "ip link add name {name} type bond mode {mode} miimon {miimon}",
+  bond_step_down: "ip link set {slave} down",
   bond_step_join: "ip link set {slave} master {name}",
   bond_step_up: "ip link set {name} up",
   bond_step_none: "(no member yet)",

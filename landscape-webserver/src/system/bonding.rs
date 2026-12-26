@@ -368,6 +368,13 @@ async fn create_link(bond: &Bond) -> Result<(), String> {
 
     let mut joined: Vec<String> = Vec::new();
     for slave in &bond.slaves {
+        // 内核不接受「up 着的口」进聚合口（`Device can not be enslaved while up`）：
+        // 现网里空闲口常被 NetworkManager / systemd 拉成 up，所以先 down 再加。
+        // 聚合口 up 之后，内核会把成员重新拉起，不需要手工补 up。
+        if let Err(error) = run_ip(&["link", "set", slave, "down"]).await {
+            teardown(&bond.name, &joined).await;
+            return Err(format!("把 {slave} 置为 down 失败：{error}"));
+        }
         if let Err(error) = run_ip(&["link", "set", slave, "master", bond.name.as_str()]).await {
             teardown(&bond.name, &joined).await;
             return Err(format!("把 {slave} 加入聚合口失败：{error}"));
