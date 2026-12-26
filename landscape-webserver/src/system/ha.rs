@@ -362,14 +362,17 @@ fn render_unit() -> String {
 }
 
 /// journal 里最后一条状态迁移；读不到返回 `None`，不猜。
+/// keepalived 自己的措辞并不统一：MASTER/BACKUP 是 `Entering MASTER STATE`，
+/// FAULT 是 `entering FAULT state (interface … down)`——大小写混用，一律按小写比对。
 fn role_from_journal(text: &str) -> Option<&'static str> {
     let mut role = None;
     for line in text.lines() {
-        if line.contains("Entering MASTER STATE") {
+        let lower = line.to_ascii_lowercase();
+        if lower.contains("entering master state") {
             role = Some("master");
-        } else if line.contains("Entering BACKUP STATE") {
+        } else if lower.contains("entering backup state") {
             role = Some("backup");
-        } else if line.contains("Entering FAULT STATE") {
+        } else if lower.contains("entering fault state") {
             role = Some("fault");
         }
     }
@@ -378,7 +381,7 @@ fn role_from_journal(text: &str) -> Option<&'static str> {
 
 /// 出现过「降为 BACKUP」就说明收到了别的节点的通告；单机永远只会进 MASTER。
 fn journal_saw_backup(text: &str) -> bool {
-    text.lines().any(|line| line.contains("Entering BACKUP STATE"))
+    text.lines().any(|line| line.to_ascii_lowercase().contains("entering backup state"))
 }
 
 fn tail_lines(raw: &str, keep: usize) -> String {
@@ -482,7 +485,15 @@ async fn iface_candidates() -> Vec<String> {
             .and_then(|raw| raw.trim().parse::<u32>().ok())
             == Some(1);
         if is_bridge || is_bond || is_ether {
-            names.push(name);
+            // 无载波的接口不列：keepalived 会直接进 FAULT（「interface … down」），
+            // 配上去也拿不到 VIP，摆进候选只会让人配出一个永远不生效的集群。
+            let carrier = fs::read_to_string(entry.path().join("carrier"))
+                .ok()
+                .map(|raw| raw.trim() == "1")
+                .unwrap_or(false);
+            if carrier {
+                names.push(name);
+            }
         }
     }
     names.sort();
@@ -916,6 +927,15 @@ mod tests {
 
         let text = "VRRP_Instance(OSTIUM) Entering FAULT STATE\n";
         assert_eq!(role_from_journal(text), Some("fault"));
+
+        // keepalived 2.3.3 的真实措辞是这句小写：entering FAULT state (interface br-lan down)。
+        let real =
+            "Keepalived_vrrp[1480373]: (OSTIUM): entering FAULT state (interface br-lan down)\n";
+        assert_eq!(role_from_journal(real), Some("fault"));
+
+        // FAULT 之后恢复成 MASTER，按最后一条算。
+        let text = "(OSTIUM) entering FAULT state (interface br-lan down)\n(OSTIUM) Entering MASTER STATE\n";
+        assert_eq!(role_from_journal(text), Some("master"));
 
         assert_eq!(role_from_journal("nothing here"), None);
     }
