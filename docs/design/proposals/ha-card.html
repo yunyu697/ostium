@@ -271,9 +271,12 @@
       .form {
         padding-top: 12px;
       }
+      /* 行高按机侧实测：naive-ui 的 form-item 行箱是 54（控件 32 + 反馈行 22），
+         稿页不能按 50 画，否则八行下来整卡少 32px */
       .form-row {
         display: flex;
         align-items: flex-start;
+        min-height: 54px;
         margin-bottom: 12px;
       }
       .form-row:last-child {
@@ -311,14 +314,27 @@
         line-height: 20px;
         color: var(--text);
       }
+      /* 控件宽度按设置页全局口径分类（Config.vue）：文本 520、选择 360、数值 160、多值 360 */
       .control--input {
-        width: 360px;
+        width: 520px;
         max-width: 100%;
         color: var(--text3);
       }
       .control--num {
-        width: 88px;
+        width: 160px;
+        gap: 2px;
+        padding-right: 6px;
         font-variant-numeric: tabular-nums;
+      }
+      .num-val {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .num-btn {
+        flex: none;
+        width: 22px;
+        text-align: center;
+        color: var(--text3);
       }
       .control--select {
         width: 360px;
@@ -460,10 +476,7 @@
           width: 100%;
           max-width: none;
         }
-        /* 健康检查的三个数字仍是紧凑步进，不跟着铺满 */
-        .health-field .control--num {
-          width: 88px;
-        }
+        /* 健康检查的三个数字与其它数值控件同宽（160），窄档靠换行消化 */
         .live-addr {
           flex-wrap: wrap;
           row-gap: 2px;
@@ -613,7 +626,9 @@
             <div class="form-row">
               <div class="form-label">VRID</div>
               <div class="form-blank">
-                <div class="control control--num">51</div>
+                <div class="control control--num">
+                  <span class="num-val">51</span><span class="num-btn">−</span><span class="num-btn">+</span>
+                </div>
                 <div class="form-feedback">
                   同一广播域内唯一（1–255）；两台主机必须填同一个值
                 </div>
@@ -623,7 +638,9 @@
             <div class="form-row">
               <div class="form-label">优先级</div>
               <div class="form-blank">
-                <div class="control control--num">150</div>
+                <div class="control control--num">
+                  <span class="num-val">150</span><span class="num-btn">−</span><span class="num-btn">+</span>
+                </div>
                 <div class="form-feedback">
                   1–254，数值大者优先持有 VIP；两台主机的值必须不同
                 </div>
@@ -643,7 +660,9 @@
             <div class="form-row">
               <div class="form-label">通告间隔</div>
               <div class="form-blank">
-                <div class="control control--num">1</div>
+                <div class="control control--num">
+                  <span class="num-val">1</span><span class="num-btn">−</span><span class="num-btn">+</span>
+                </div>
                 <div class="form-feedback">
                   秒；间隔 × 3 约为备机接管所需时间
                 </div>
@@ -659,15 +678,24 @@
                   <span class="health-fields">
                     <span class="health-field"
                       ><span class="health-unit">间隔</span
-                      ><span class="control control--num">5</span></span
+                      ><span class="control control--num"
+                        ><span class="num-val">5</span><span class="num-btn">−</span
+                        ><span class="num-btn">+</span></span
+                      ></span
                     >
                     <span class="health-field"
                       ><span class="health-unit">失败</span
-                      ><span class="control control--num">3</span></span
+                      ><span class="control control--num"
+                        ><span class="num-val">3</span><span class="num-btn">−</span
+                        ><span class="num-btn">+</span></span
+                      ></span
                     >
                     <span class="health-field"
                       ><span class="health-unit">恢复</span
-                      ><span class="control control--num">2</span></span
+                      ><span class="control control--num"
+                        ><span class="num-val">2</span><span class="num-btn">−</span
+                        ><span class="num-btn">+</span></span
+                      ></span
                     >
                   </span>
                 </div>

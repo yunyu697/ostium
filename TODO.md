@@ -27,7 +27,8 @@
 | M3-4 | 门禁 17 项 + 官方 CLI 出包 `26.14.3` + 220 部署 | 门禁全绿盖章；`/api/version` 版本 `26.14.3` 与 `git` 同时命中本轮提交；`web_index_sha256` 已变化 | 进行中 |
 | M3-5 | 220 端到端验收：健康检查降权让出 VIP（`systemctl stop ostium` 造真实不健康，配 netns 合成对端）、`unicast_peer` 单播生效（抓包或 journal 不再依赖组播）、关闭幂等与残留清零 | 验收记录逐项给读数与命令；写明「合成对端，非第二台真机」 | 已完成（2026-12-26，第三轮三段全绿：a 契约段 `version=26.14.3 / git=832ab7370`、12 条非法全 400、合法创建 200 且 `script_state=ok / role=master`、重复 409、关闭幂等、清理后 `ha=None`；b 健康让位 6s（`fall 2 × interval 3`）、`VIP 被让出`、journal 进 FAULT、恢复后回位；c 单播对端日志 `received lower priority (150) advert from 10.90.0.2` + `Entering MASTER STATE`、本机 `role=backup / peer=observed`，netns/veth 清干净） |
 | M3-6 | 收口：CHANGELOG / PROGRESS / AGENTS §12 / TODO / tag `v26.14.3` / 推送 / 台账 / 三档原图 / 不可逆清理 | `render_progress.py --check` 报同步；`ls-remote` 回读 main 与 tag；台账「未推送提交数：0」 | 待开工 |
-| M3-7 | 机侧对稿撞出的界面缺陷：预演清单挂在 `n-form-item` 里，form-item 行高按标签定死，清单超一行就溢出卡片底（1440 档被裁 88px、最后三行只露半行；760 档 720 vs 稿 808 同源） | 改后三档机侧卡片 `scrollHeight == clientHeight`（无溢出）、预演清单行数与稿侧一致；重拍机侧六图 | 进行中 |
+| M3-7 | 机侧对稿撞出的界面缺陷：会随内容变高的行挂在 `n-form-item` 里，form-item 行高按标签定死 → 「将执行」预演清单溢出卡片底（1440 档被裁 88px、最后三行只露半行）、760 档「健康检查」三值折行压到「单播对端」上、chip 多了同样会溢出 | 三行（健康检查 / 单播对端 / 将执行）改同一 160 标签栏自排；改后三档机侧卡片 `scrollHeight == clientHeight`、无叠行，重拍机侧六图 | 已完成（提交 `d1b12f0e`→本轮补健康/单播自排） |
+| M3-8 | 稿页数值没从实现读：表单行高按 50 画（机侧 naive 行箱 54）、数值控件 88（全局 160 带步进）、文本控件 360（全局 520），卡片里还写了一条被 `!important` 压掉的 360 上限（假判据） | 稿页按实现读数改（行高 54、数值 160 带 `−/+`、文本 520），删掉卡片级宽度上限，宽度只认设置页全局类型化口径 | 已完成（随 M3-7 同批） |
 
 
 ## 收口与工程债

@@ -497,78 +497,86 @@ function event_time(at: number): string {
         <template #feedback>{{ t("config.ha_advert_feedback") }}</template>
       </n-form-item>
 
-      <n-form-item>
-        <template #label>
+      <!-- 健康行与单播对端会随内容/宽度换行变高，不能放 n-form-item（行高按标签定死，折行会被压出去）。
+           与「将执行」同用一层自排行：label 160 + 内容可折行、行高由内容决定。 -->
+      <div class="ha-preview-row">
+        <div class="ha-preview-key">
           <LabelHint :label="t('config.ha_health')" />
-        </template>
-        <div class="ha-health">
-          <n-switch v-model:value="health_enabled" size="small" />
-          <span class="ha-health-state">{{
-            health_enabled
-              ? t("config.ha_health_on")
-              : t("config.ha_health_off")
-          }}</span>
-          <div class="ha-health-fields">
-            <span class="ha-health-field">
-              <span class="ha-health-unit">{{
-                t("config.ha_health_interval")
-              }}</span>
-              <n-input-number
-                v-model:value="health_interval"
-                size="small"
-                :min="store.view?.min_health_interval_secs ?? 2"
-                :max="store.view?.max_health_interval_secs ?? 30"
-                :disabled="!health_enabled"
-                :step="1"
-              />
-            </span>
-            <span class="ha-health-field">
-              <span class="ha-health-unit">{{
-                t("config.ha_health_fall")
-              }}</span>
-              <n-input-number
-                v-model:value="health_fall"
-                size="small"
-                :min="store.view?.min_health_fall ?? 2"
-                :max="store.view?.max_health_fall ?? 10"
-                :disabled="!health_enabled"
-                :step="1"
-              />
-            </span>
-            <span class="ha-health-field">
-              <span class="ha-health-unit">{{
-                t("config.ha_health_rise")
-              }}</span>
-              <n-input-number
-                v-model:value="health_rise"
-                size="small"
-                :min="store.view?.min_health_rise ?? 1"
-                :max="store.view?.max_health_rise ?? 10"
-                :disabled="!health_enabled"
-                :step="1"
-              />
-            </span>
+        </div>
+        <div class="ha-preview-val">
+          <div class="ha-health">
+            <n-switch v-model:value="health_enabled" size="small" />
+            <span class="ha-health-state">{{
+              health_enabled
+                ? t("config.ha_health_on")
+                : t("config.ha_health_off")
+            }}</span>
+            <div class="ha-health-fields">
+              <span class="ha-health-field">
+                <span class="ha-health-unit">{{
+                  t("config.ha_health_interval")
+                }}</span>
+                <n-input-number
+                  v-model:value="health_interval"
+                  size="small"
+                  :min="store.view?.min_health_interval_secs ?? 2"
+                  :max="store.view?.max_health_interval_secs ?? 30"
+                  :disabled="!health_enabled"
+                  :step="1"
+                />
+              </span>
+              <span class="ha-health-field">
+                <span class="ha-health-unit">{{
+                  t("config.ha_health_fall")
+                }}</span>
+                <n-input-number
+                  v-model:value="health_fall"
+                  size="small"
+                  :min="store.view?.min_health_fall ?? 2"
+                  :max="store.view?.max_health_fall ?? 10"
+                  :disabled="!health_enabled"
+                  :step="1"
+                />
+              </span>
+              <span class="ha-health-field">
+                <span class="ha-health-unit">{{
+                  t("config.ha_health_rise")
+                }}</span>
+                <n-input-number
+                  v-model:value="health_rise"
+                  size="small"
+                  :min="store.view?.min_health_rise ?? 1"
+                  :max="store.view?.max_health_rise ?? 10"
+                  :disabled="!health_enabled"
+                  :step="1"
+                />
+              </span>
+            </div>
+          </div>
+          <div class="ha-feedback">
+            {{
+              health_enabled
+                ? t("config.ha_health_feedback")
+                : t("config.ha_health_off_note")
+            }}
           </div>
         </div>
-        <template #feedback>{{
-          health_enabled
-            ? t("config.ha_health_feedback")
-            : t("config.ha_health_off_note")
-        }}</template>
-      </n-form-item>
+      </div>
 
-      <n-form-item>
-        <template #label>
+      <div class="ha-preview-row">
+        <div class="ha-preview-key">
           <LabelHint :label="t('config.ha_unicast')" />
-        </template>
-        <n-dynamic-tags
-          :value="peers"
-          :max="store.view?.max_unicast_peers ?? 3"
-          :input-props="{ placeholder: t('config.ha_unicast_placeholder') }"
-          @update:value="on_peers_change"
-        />
-        <template #feedback>{{ t("config.ha_unicast_feedback") }}</template>
-      </n-form-item>
+        </div>
+        <div class="ha-preview-val">
+          <n-dynamic-tags
+            :value="peers"
+            :max="store.view?.max_unicast_peers ?? 3"
+            :input-props="{ placeholder: t('config.ha_unicast_placeholder') }"
+            @update:value="on_peers_change"
+          />
+          <div class="ha-feedback">{{ t("config.ha_unicast_feedback") }}</div>
+        </div>
+      </div>
 
       <div class="ha-preview-row">
         <div class="ha-preview-key">
@@ -637,12 +645,8 @@ function event_time(at: number): string {
   margin-top: 12px;
 }
 
-/* 表单控件宽度上限与稿侧一致：卡片再宽，输入框也不拉成一条长廊 */
-.ha-form :deep(.n-select),
-.ha-form :deep(.n-input),
-.ha-form :deep(.n-dynamic-tags) {
-  max-width: 360px;
-}
+/* 控件宽度不在这里设：设置页 `Config.vue` 已按类型统一（数值 160 / 选择 360 / 文本 520 / 文本域 640，
+   且带 !important）。卡片里再写一条上限会被它压掉，等于假判据。 */
 
 .ha-live {
   margin-top: 12px;
@@ -813,10 +817,7 @@ function event_time(at: number): string {
   color: var(--hig-text3);
 }
 
-.ha-health :deep(.n-input-number) {
-  width: 88px;
-}
-
+/* 数值宽度同样不在这里设：全局 `Config.vue` 已给 n-input-number 160（带 !important） */
 .ha-health-live {
   margin-right: 8px;
   color: var(--hig-text2);
@@ -838,7 +839,8 @@ function event_time(at: number): string {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
   align-items: start;
-  margin-top: 2px;
+  /* 与 n-form 里相邻 form-item 的 12px 间距对齐 */
+  margin-top: 12px;
 }
 
 .ha-preview-key {
