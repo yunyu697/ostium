@@ -8,6 +8,8 @@
       数值来源：docs/design/ui-control-baseline.md（4px 网格、控件 32、卡头 48、
       卡正文 16/20/20、圆角 4/8/10/14/999、字号档位）+ src/theme/hig.ts 浅色令牌。
       三档宽度按 app 实际内容宽度取：1440→1152、760→728、390→358。
+      字体栈与 ostium-ia.html 一致并显式带上 "Noto Sans CJK SC"：稿侧在 Linux 上渲染时，
+      缺这条会掉到 Liberation/DejaVu，同样 324px 正文宽下中文比真机多断一行（390 档 4 行 vs 机侧 3 行，卡高差 18px）。
       画的是「已组建」态：机侧截图同一状态（bond0 / 802.3ad / 两条 veth 成员 / 无承载流量标——没有真交换机时 LACP 选不出 active_slave）。
     -->
     <style>
@@ -40,8 +42,8 @@
         padding: 0;
         background: var(--canvas);
         color: var(--text);
-        font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC",
-          "Helvetica Neue", Arial, sans-serif;
+        font-family: -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+          "Microsoft YaHei", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
       .frame {
