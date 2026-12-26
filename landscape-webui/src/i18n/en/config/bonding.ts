@@ -37,7 +37,7 @@ export default {
   bond_blocked_has_address: "In use (has an address)",
   bond_blocked_in_bridge: "Already in a bridge or bond",
   bond_blocked_has_upper: "A VLAN is stacked on it",
-  bond_blocked_not_physical: "Not a physical port",
+  bond_blocked_not_ethernet: "Not an ethernet port",
   bond_candidates_empty: "No idle physical port available",
   bond_active_slave: "Carrying traffic",
   bond_members_title: "Members",

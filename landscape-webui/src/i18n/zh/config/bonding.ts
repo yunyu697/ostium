@@ -1,7 +1,7 @@
 export default {
   bond_title: "链路聚合",
   bond_desc:
-    "把几个空着的物理口并成一条链路：802.3ad 需要交换机侧把端口配成 LACP trunk，active-backup 只要插线。成员必须是没有地址、没挂桥或 VLAN 的口；一台机器只有一个聚合口。",
+    "把几个空着的网口并成一条链路：802.3ad 需要交换机侧把端口配成 LACP trunk，active-backup 只要插线。成员必须是没有地址、没挂桥或 VLAN 的口；一台机器只有一个聚合口。",
   bond_state_on: "已组建",
   bond_state_off: "未组建",
   bond_state_absent: "配置在、接口不在",
@@ -16,7 +16,7 @@ export default {
   bond_mode_hint_lacp: "需交换机把对应端口配成 LACP trunk，两侧都配才算通",
   bond_mode_hint_backup: "交换机不用配；一条腿断了自动切到另一条",
   bond_slaves: "成员口",
-  bond_slaves_placeholder: "选择两个以上空闲物理口",
+  bond_slaves_placeholder: "选择两个以上空闲以太网口",
   bond_slaves_feedback: "{n} / {max} 个成员；至少 {min} 个",
   bond_slaves_empty: "还没有选成员；至少需要两个口",
   bond_miimon: "链路检测间隔",
@@ -34,8 +34,8 @@ export default {
   bond_blocked_has_address: "正在使用（已有地址）",
   bond_blocked_in_bridge: "已在桥或聚合口里",
   bond_blocked_has_upper: "上面挂了 VLAN",
-  bond_blocked_not_physical: "不是物理网卡",
-  bond_candidates_empty: "没有可用的空闲物理口",
+  bond_blocked_not_ethernet: "不是以太网口",
+  bond_candidates_empty: "没有可用的空闲网口",
   bond_active_slave: "承载流量",
   bond_members_title: "成员",
   bond_members_empty: "还没有成员",

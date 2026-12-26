@@ -44,7 +44,7 @@ export interface BondCandidate {
 /** 不可选的口；reason 是固定原因码，界面按它给文案。 */
 export interface BondBlocked {
   name: string;
-  reason: "has_address" | "in_bridge" | "has_upper" | "not_physical" | string;
+  reason: "has_address" | "in_bridge" | "has_upper" | "not_ethernet" | string;
 }
 
 export interface BondingSnapshot {

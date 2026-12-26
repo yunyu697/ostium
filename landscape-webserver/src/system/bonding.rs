@@ -105,7 +105,7 @@ pub struct BondCandidate {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct BondBlocked {
     pub name: String,
-    /// `has_address` / `in_bridge` / `has_upper` / `not_physical`
+    /// `has_address` / `in_bridge` / `has_upper` / `not_ethernet`
     pub reason: String,
 }
 
@@ -261,10 +261,14 @@ fn slaves_from_line(raw: &str) -> Vec<String> {
 /// 一个口为什么不能当成员；能当成员时返回 None。
 fn block_reason(name: &str, in_use_addresses: bool) -> Option<&'static str> {
     let dir = sysfs(name);
-    if !dir.join("device").exists() {
-        return Some("not_physical");
+    // 只让以太网口做成员：`type` 读出来是 ARPHRD_ETHER(1) 才算。这一条同时把
+    // 回环（772）、tun / tailscale / zerotier（点对点）挡在外面；veth 与 dummy
+    // 是以太网口，物理上能进 bond，容器与虚拟化场景要用，所以不再按「有没有
+    // `device` 目录」来判断——那是按「是不是物理网卡」来的，会把 veth 一并误挡。
+    if read_i64(&dir.join("type")) != Some(1) {
+        return Some("not_ethernet");
     }
-    if dir.join("master").exists() || dir.join("bonding").exists() {
+    if dir.join("master").exists() || dir.join("bonding").exists() || dir.join("bridge").exists() {
         return Some("in_bridge");
     }
     let has_upper = fs::read_dir(&dir)
@@ -436,11 +440,23 @@ async fn build_candidates() -> (Vec<BondCandidate>, Vec<BondBlocked>) {
     (candidates, blocked)
 }
 
-fn snapshot_supported() -> (bool, Option<String>) {
+/// bonding 是不是真能用。模块没加载时先试着 `modprobe` 一次再复核——Debian / 部分
+/// 发行版把 bonding 编成模块，不加载时 `/sys/class/net/bonding_masters` 根本不存在，
+/// 直接判「内核不支持」会让一个只差一条 modprobe 的功能在界面上显示为不可用。
+/// 加载模块本身无副作用（不建口、不改配置），所以现场与接口两处都走这条。
+async fn ensure_bonding_module() -> bool {
+    if kernel_bonding_ready() {
+        return true;
+    }
+    let _ = run_timeout("modprobe", &["bonding"], 8).await;
+    kernel_bonding_ready()
+}
+
+async fn snapshot_supported() -> (bool, Option<String>) {
     if !cfg!(target_os = "linux") {
         return (false, Some("链路聚合只在 Linux 主机上可用".into()));
     }
-    if !kernel_bonding_ready() {
+    if !ensure_bonding_module().await {
         return (false, Some("内核没有 bonding 模块，无法创建聚合口".into()));
     }
     (true, None)
@@ -458,7 +474,7 @@ pub async fn get_bonding() -> LandscapeApiResult<BondingSnapshot> {
     let (candidates, blocked) =
         if cfg!(target_os = "linux") { build_candidates().await } else { (Vec::new(), Vec::new()) };
     let ip_ok = cfg!(target_os = "linux") && ip_available().await;
-    let (supported, unsupported_reason) = snapshot_supported();
+    let (supported, unsupported_reason) = snapshot_supported().await;
     let supported = supported && ip_ok;
     let unsupported_reason = match (supported, unsupported_reason) {
         (true, _) => None,
@@ -491,7 +507,7 @@ pub async fn create_bonding(
     Json(input): Json<BondCreateInput>,
 ) -> LandscapeApiResult<BondView> {
     let mut bond = validate_input(&input).map_err(LandscapeApiError::BondingInvalid)?;
-    let (supported, reason) = snapshot_supported();
+    let (supported, reason) = snapshot_supported().await;
     if !supported {
         return Err(LandscapeApiError::BondingInvalid(
             reason.unwrap_or_else(|| "当前主机不支持链路聚合".into()),
@@ -518,7 +534,8 @@ pub async fn create_bonding(
             Some("in_bridge") => "已在某个桥或聚合口里",
             Some("has_upper") => "上面挂了 VLAN",
             Some("has_address") => "正在使用（已有地址）",
-            _ => "不是可用的物理网卡",
+            Some("not_ethernet") => "不是以太网口",
+            _ => "不是可用的网口",
         };
         return Err(LandscapeApiError::BondingInvalid(format!("成员 {slave} {reason}")));
     }

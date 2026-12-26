@@ -66,8 +66,10 @@ function blocked_label(reason: string): string {
       return t("config.bond_blocked_in_bridge");
     case "has_upper":
       return t("config.bond_blocked_has_upper");
+    case "not_ethernet":
+      return t("config.bond_blocked_not_ethernet");
     default:
-      return t("config.bond_blocked_not_physical");
+      return t("config.bond_blocked_not_ethernet");
   }
 }
 
