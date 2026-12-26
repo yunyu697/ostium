@@ -569,7 +569,18 @@ pub async fn delete_bonding(State(_app): State<LandscapeApp>) -> LandscapeApiRes
     let _guard = LOCK.lock().await;
     let mut config = load_config();
     let Some(bond) = config.bond.clone() else {
-        return Err(LandscapeApiError::BondingInvalid("当前没有聚合口".into()));
+        // 已经拆过就再拆一次也算成功：重复点「拆分」（或网络重试导致重复请求）不该
+        // 换来一句 400。顺带把内核里可能残留的同名口清掉，避免「配置空、内核有」。
+        let live = read_trim(Path::new("/sys/class/net/bonding_masters"))
+            .map(|raw| slaves_from_line(&raw))
+            .unwrap_or_default();
+        for name in &live {
+            teardown(name, &[]).await;
+        }
+        if !live.is_empty() {
+            write_config(&config).map_err(LandscapeApiError::BondingStore)?;
+        }
+        return LandscapeApiResp::success(Vec::<String>::new());
     };
     // 现场成员优先：用户可能手工加过一条腿，拆的时候要一起解绑。
     let live = read_trim(&sysfs(&bond.name).join("bonding/slaves"))
