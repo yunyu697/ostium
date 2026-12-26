@@ -18,10 +18,10 @@
 
 | ID | 内容 | 出口判据 | 状态 |
 | --- | --- | --- | --- |
-| CL-1 | `v26.14.1` 打 tag 并推送 `main` + tag | `git ls-remote --tags origin v26.14.1` 回指 `4019f1287`；`git status -sb` 无 ahead | 已完成（2026-12-26） |
-| CL-2 | `docs/design/PROGRESS.md` / `PROGRESS.html` / `AGENTS.md §12` 回填 | `scripts/ci_local.sh --only docs` 绿；`render_progress.py --check` 通过 | 已完成（2026-12-26） |
-| CL-3 | 本轮台账条目（`ci_local.sh` 不兜底 `CLANG`、PowerShell 调 bash 必须走脚本文件、`npx` 在 WSL 落到 Windows 占位 exe） | `pitfall.ps1 verify` 通过、`save.ps1` 报「未推送提交数：0」 | 已完成（2026-12-26） |
-| CL-4 | 当轮临时件清理（`C:\Temp` 的 `m1_*` 脚本与日志、220 上夹具与 `/root/m1_*.sh`） | `C:\Temp` 无 `m1_*` 残留；220 无 `bond*` / `vbond-*` / `bondlab` / `bonding.json` | 已完成（2026-12-26） |
+| CL-1 | `v26.14.1` 打 tag 并推送 `main` + tag | `git ls-remote origin` 回读 `refs/heads/main=08596940`、`refs/tags/v26.14.1=f6899e8`（tag 对象指 `08596940`，产物 `git=4019f1287` 为其父提交）；`git status -sb` 无 ahead | 已完成（2026-12-26） |
+| CL-2 | `docs/design/PROGRESS.md` / `PROGRESS.html` / `AGENTS.md §12` / 根 `TODO.md` 回填 | `render_progress.py --check` 输出「PROGRESS.html 与 md 同步」；提交 `08596940` | 已完成（2026-12-26） |
+| CL-3 | 本轮台账条目（`ci_local.sh` 不兜底 `CLANG`、取证选择器是页面事实、`npx` 在 WSL 落到 Windows 占位 exe、重启面板掐断 SSH） | `pitfall.ps1 verify` 报「verify OK：重号 0、层级统一、目录与正文一致、无覆盖」；`save.ps1` 报「未推送提交数：0」，新条目 DT-2364 / DT-2365 / WT-721 / WT-722 | 已完成（2026-12-26） |
+| CL-4 | 当轮临时件清理（`C:\Temp` 的 `m1_*` 脚本与日志、220 上夹具与 `/root/m1_*.sh`） | `C:\Temp` 无 `m1_*` / `chk_*` 残留；220 `link_residue=0 / netns_residue=0 / root_scripts=0 / bonding_json=0 / bonding_masters 空` | 已完成（2026-12-26） |
 
 ## 沿用的阻塞项（挂账）
 
