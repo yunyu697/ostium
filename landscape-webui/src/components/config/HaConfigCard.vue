@@ -4,7 +4,7 @@ import { useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import LabelHint from "./LabelHint.vue";
 import { useHaStore } from "@/stores/ha";
-import type { HaPeer, HaRole } from "@/api/systemHa";
+import type { HaPeer, HaRole, HaScriptState } from "@/api/systemHa";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -22,14 +22,29 @@ const vrid = ref(51);
 const priority = ref(150);
 const auth_pass = ref("");
 const advert = ref(1);
+const health_enabled = ref(true);
+const health_interval = ref(5);
+const health_fall = ref(3);
+const health_rise = ref(2);
+const peers = ref<string[]>([]);
 const show_confirm = ref(false);
+/** 窄窗口标签改顶置：和稿侧 640 断点一致，不然 160 标签会把控件压成一条缝。 */
+const narrow = ref(false);
+function on_resize() {
+  narrow.value = window.innerWidth <= 640;
+}
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(async () => {
+  on_resize();
+  window.addEventListener("resize", on_resize);
   if (!store.available) await store.load();
   if (store.view) {
     advert.value = store.view.default_advert_secs;
+    health_interval.value = store.view.default_health_interval_secs;
+    health_fall.value = store.view.default_health_fall;
+    health_rise.value = store.view.default_health_rise;
     // 单机默认选第一个候选口；用户可改。
     if (!iface.value && store.view.iface_candidates.length) {
       iface.value = store.view.iface_candidates[0];
@@ -41,6 +56,7 @@ onMounted(async () => {
 onUnmounted(() => {
   if (timer !== null) clearInterval(timer);
   timer = null;
+  window.removeEventListener("resize", on_resize);
 });
 
 const iface_options = computed(() =>
@@ -100,6 +116,38 @@ function peer_text(peer: HaPeer): string {
 }
 
 const role_ok = computed(() => cluster.value?.role === "master");
+
+function script_text(state: HaScriptState): string {
+  switch (state) {
+    case "ok":
+      return t("config.ha_script_ok");
+    case "fail":
+      return t("config.ha_script_fail");
+    case "disabled":
+      return t("config.ha_script_disabled");
+    default:
+      return t("config.ha_script_unknown");
+  }
+}
+
+function script_tone(state: HaScriptState): string {
+  if (state === "ok") return "is-ok";
+  if (state === "fail") return "is-warn";
+  return "";
+}
+
+const transport_text = computed(() => {
+  const peers_now = cluster.value?.unicast_peers ?? [];
+  if (!peers_now.length) return t("config.ha_transport_multicast");
+  return `${t("config.ha_transport_unicast")} → ${peers_now.join(", ")}`;
+});
+
+const health_text = computed(() => {
+  const live = cluster.value;
+  if (!live) return "—";
+  if (!live.health_enabled) return t("config.ha_health_off");
+  return `${live.health_interval_secs} s / ${live.health_fall} / ${live.health_rise}`;
+});
 const held_text = computed(() =>
   cluster.value?.vip_held
     ? t("config.ha_vip_held_yes")
@@ -110,17 +158,53 @@ const held_text = computed(() =>
 const preview_steps = computed(() => {
   const fragment = store.view?.fragment_path ?? "/etc/keepalived/ostium.conf";
   const unit = store.view?.unit_name ?? "ostium-keepalived.service";
-  return [
-    t("config.ha_step_render", { fragment }),
-    t("config.ha_step_test", { fragment }),
-    t("config.ha_step_unit", { unit }),
+  const script =
+    store.view?.health_script_path ?? "/etc/keepalived/ostium-health.sh";
+  const steps = [t("config.ha_step_render", { fragment })];
+  if (health_enabled.value) {
+    steps.push(t("config.ha_step_script", { script }));
+    steps.push(
+      t("config.ha_step_health", {
+        interval: health_interval.value,
+        fall: health_fall.value,
+        rise: health_rise.value,
+      }),
+    );
+  }
+  steps.push(
+    t("config.ha_step_peers", {
+      peers: peers.value.length
+        ? peers.value.join(", ")
+        : t("config.ha_transport_multicast"),
+    }),
+  );
+  steps.push(t("config.ha_step_test", { fragment }));
+  steps.push(t("config.ha_step_unit", { unit }));
+  steps.push(
     t("config.ha_step_vip", {
       vip: vip.value || "—",
       iface: iface.value ?? "—",
       priority: priority.value,
     }),
-  ];
+  );
+  return steps;
 });
+
+const peer_pattern = /^(\d{1,3}\.){3}\d{1,3}$/;
+
+/** 受控更新：非法或超额的输入不落到 peers，输入框随之清空。 */
+function on_peers_change(next: string[]) {
+  if (next.length > (store.view?.max_unicast_peers ?? 3)) {
+    message.warning(t("config.ha_unicast_max"));
+    return;
+  }
+  const bad = next.find((item) => !peer_pattern.test(item.trim()));
+  if (bad) {
+    message.warning(t("config.ha_unicast_bad"));
+    return;
+  }
+  peers.value = next.map((item) => item.trim());
+}
 
 function open_confirm() {
   if (!iface.value) {
@@ -144,6 +228,11 @@ async function handle_create() {
       priority: priority.value,
       auth_pass: auth_pass.value.trim(),
       advert_int_secs: advert.value,
+      health_enabled: health_enabled.value,
+      health_interval_secs: health_interval.value,
+      health_fall: health_fall.value,
+      health_rise: health_rise.value,
+      unicast_peers: peers.value,
     });
     message.success(t("config.ha_created"));
   } catch (error: any) {
@@ -258,6 +347,23 @@ function event_time(at: number): string {
           <span class="ha-live-value">{{ peer_text(cluster.peer) }}</span>
         </div>
         <div class="ha-live-row">
+          <span class="ha-live-key">{{ t("config.ha_live_transport") }}</span>
+          <span class="ha-live-value ha-mono">{{ transport_text }}</span>
+        </div>
+        <div class="ha-live-row">
+          <span class="ha-live-key">{{ t("config.ha_live_health") }}</span>
+          <span class="ha-live-value">
+            <span class="ha-health-live">{{
+              cluster.health_enabled ? health_text : t("config.ha_health_off")
+            }}</span>
+            <span
+              class="ha-health-live"
+              :class="script_tone(cluster.script_state)"
+              >{{ script_text(cluster.script_state) }}</span
+            >
+          </span>
+        </div>
+        <div class="ha-live-row">
           <span class="ha-live-key">{{ t("config.ha_live_vrid") }}</span>
           <span class="ha-live-value ha-mono"
             >{{ cluster.vrid }} / {{ cluster.priority }}</span
@@ -306,10 +412,16 @@ function event_time(at: number): string {
 
       <div class="ha-feedback">{{ t("config.ha_peer_note") }}</div>
       <div class="ha-feedback">{{ t("config.ha_single_note") }}</div>
+      <div class="ha-feedback">{{ t("config.ha_script_note") }}</div>
     </div>
 
     <!-- 未配置：表单 + 预演。 -->
-    <n-form v-else label-placement="left" label-width="160">
+    <n-form
+      v-else
+      class="ha-form"
+      :label-placement="narrow ? 'top' : 'left'"
+      label-width="160"
+    >
       <n-form-item>
         <template #label>
           <LabelHint :label="t('config.ha_iface')" />
@@ -387,6 +499,79 @@ function event_time(at: number): string {
 
       <n-form-item>
         <template #label>
+          <LabelHint :label="t('config.ha_health')" />
+        </template>
+        <div class="ha-health">
+          <n-switch v-model:value="health_enabled" size="small" />
+          <span class="ha-health-state">{{
+            health_enabled
+              ? t("config.ha_health_on")
+              : t("config.ha_health_off")
+          }}</span>
+          <div class="ha-health-fields">
+            <span class="ha-health-field">
+              <span class="ha-health-unit">{{
+                t("config.ha_health_interval")
+              }}</span>
+              <n-input-number
+                v-model:value="health_interval"
+                size="small"
+                :min="store.view?.min_health_interval_secs ?? 2"
+                :max="store.view?.max_health_interval_secs ?? 30"
+                :disabled="!health_enabled"
+                :step="1"
+              />
+            </span>
+            <span class="ha-health-field">
+              <span class="ha-health-unit">{{
+                t("config.ha_health_fall")
+              }}</span>
+              <n-input-number
+                v-model:value="health_fall"
+                size="small"
+                :min="store.view?.min_health_fall ?? 2"
+                :max="store.view?.max_health_fall ?? 10"
+                :disabled="!health_enabled"
+                :step="1"
+              />
+            </span>
+            <span class="ha-health-field">
+              <span class="ha-health-unit">{{
+                t("config.ha_health_rise")
+              }}</span>
+              <n-input-number
+                v-model:value="health_rise"
+                size="small"
+                :min="store.view?.min_health_rise ?? 1"
+                :max="store.view?.max_health_rise ?? 10"
+                :disabled="!health_enabled"
+                :step="1"
+              />
+            </span>
+          </div>
+        </div>
+        <template #feedback>{{
+          health_enabled
+            ? t("config.ha_health_feedback")
+            : t("config.ha_health_off_note")
+        }}</template>
+      </n-form-item>
+
+      <n-form-item>
+        <template #label>
+          <LabelHint :label="t('config.ha_unicast')" />
+        </template>
+        <n-dynamic-tags
+          :value="peers"
+          :max="store.view?.max_unicast_peers ?? 3"
+          :input-props="{ placeholder: t('config.ha_unicast_placeholder') }"
+          @update:value="on_peers_change"
+        />
+        <template #feedback>{{ t("config.ha_unicast_feedback") }}</template>
+      </n-form-item>
+
+      <n-form-item>
+        <template #label>
           <LabelHint :label="t('config.ha_preview')" />
         </template>
         <div class="ha-preview">
@@ -448,6 +633,13 @@ function event_time(at: number): string {
 
 .ha-alert {
   margin-top: 12px;
+}
+
+/* 表单控件宽度上限与稿侧一致：卡片再宽，输入框也不拉成一条长廊 */
+.ha-form :deep(.n-select),
+.ha-form :deep(.n-input),
+.ha-form :deep(.n-dynamic-tags) {
+  max-width: 360px;
 }
 
 .ha-live {
@@ -585,6 +777,57 @@ function event_time(at: number): string {
   color: var(--hig-text3);
 }
 
+/* 健康检查：开关 + 三个紧凑数值，窄窗口自动折行 */
+.ha-health {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+
+.ha-health-state {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-text3);
+}
+
+.ha-health-fields {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ha-health-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ha-health-unit {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-text3);
+}
+
+.ha-health :deep(.n-input-number) {
+  width: 88px;
+}
+
+.ha-health-live {
+  margin-right: 8px;
+  color: var(--hig-text2);
+}
+
+.ha-health-live.is-ok {
+  color: var(--hig-ok);
+}
+
+.ha-health-live.is-warn {
+  color: var(--hig-warning);
+}
+
 /* 预演清单：等宽、可换行，长命令不横向撑破卡片 */
 .ha-preview {
   display: flex;
@@ -604,7 +847,7 @@ function event_time(at: number): string {
   color: var(--hig-text2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 /* 窄窗口：现场读数改单列，接口与 VIP 不再挤一行 */

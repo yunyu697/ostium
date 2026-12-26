@@ -14,6 +14,9 @@ export type HaRole = "master" | "backup" | "fault" | "unknown";
 /** 对端只在收到别人通告时才叫 observed；单机永远是 unobserved。 */
 export type HaPeer = "observed" | "unobserved" | "unknown";
 
+/** 健康脚本结论，来自 journal 里脚本自己的行；服务活着不等于脚本判过。 */
+export type HaScriptState = "ok" | "fail" | "unknown" | "disabled";
+
 export interface HaEventView {
   seq: number;
   at: number;
@@ -34,6 +37,12 @@ export interface HaView {
   role: HaRole;
   vip_held: boolean;
   peer: HaPeer;
+  script_state: HaScriptState;
+  health_enabled: boolean;
+  health_interval_secs: number;
+  health_fall: number;
+  health_rise: number;
+  unicast_peers: string[];
   last_error: string | null;
 }
 
@@ -51,6 +60,17 @@ export interface HaSnapshot {
   max_advert_secs: number;
   max_auth_len: number;
   default_advert_secs: number;
+  min_health_interval_secs: number;
+  max_health_interval_secs: number;
+  default_health_interval_secs: number;
+  min_health_fall: number;
+  max_health_fall: number;
+  default_health_fall: number;
+  min_health_rise: number;
+  max_health_rise: number;
+  default_health_rise: number;
+  max_unicast_peers: number;
+  health_script_path: string;
   unit_name: string;
   fragment_path: string;
   events: HaEventView[];
@@ -64,6 +84,12 @@ export interface HaCreateInput {
   priority: number;
   auth_pass: string;
   advert_int_secs: number;
+  health_enabled: boolean;
+  health_interval_secs: number;
+  health_fall: number;
+  health_rise: number;
+  /** 空数组 = 走组播。 */
+  unicast_peers: string[];
 }
 
 export async function get_ha(): Promise<HaSnapshot> {

@@ -4,7 +4,7 @@
 > 每轮首行给出「待办 N·进行中 n·待验收 n·已完成 n·挂账 n」；挂账单列，写清卡在哪。
 > 本文件是 Ostium 仓库的唯一清单，`docs/design/PROGRESS.md` 只写总进度与流水，不再承载待办表。
 
-**待办 20·进行中 0·待验收 0·已完成 16·挂账 5**
+**待办 26·进行中 4·待验收 0·已完成 17·挂账 5**
 
 ## M 线（专业项）
 
@@ -21,6 +21,12 @@
 | M2-3 | 前端：设置页「网络」组 HA 卡（未配置表单 + 已配置只读现场）与设计稿 `proposals/ha-card.html` | 三档稿侧渲染产出；`vue-tsc` / prettier 通过 | 已完成（2026-12-26，`cfg-12` 挂网络组，门禁 frontend 绿） |
 | M2-4 | 门禁 17 项 + 官方产物上 220 + 端到端验收（含合成 VRRP 对端接管演示） | 门禁全绿盖章；`/api/version` 版本与 git 一致；验收记录写明合成对端非双机 | 已完成（2026-12-26，门禁 `sha=59609f681`，API 58/58、接管 19/19） |
 | M2-5 | 收口：CHANGELOG / PROGRESS / AGENTS §11·§12 / 三档稿侧+机侧原图 / tag / 推送 / 台账 / 清理 | 推送后 `git status -sb` 无 ahead；台账 `save.ps1` 报「未推送提交数：0」 | 已完成（2026-12-26，六图 `audit-2026-12-26-m2/`；门禁 `sha=8763f34b` 17 项全绿；台账 DT-2438/2439 未推送 0） |
+| M3-1 | 口径与规则先行：`docs/design/ha-2026-12-26.md` 增「健康检查（vrrp_script）」「单播对端（unicast_peer）」两节；AGENTS §11 HA 小节把「本版缺口」改写为已做的判据与边界 | 文档与 §11 判据一致、写清两端同配、脚本判据只认 `ostium.service`、降权语义与误切边界；`git diff` 可见 | 已完成（2026-12-26，文档 §7–§10 落地，§11 补四组判据） |
+| M3-2 | 后端 `system/ha.rs`：`HaCluster`/`HaCreateInput` 增健康检查（开关 + interval/fall/rise）与单播对端（0–3 个 IPv4）；片段写 `vrrp_script` + `track_script` + `unicast_peer`；托管健康脚本 `/etc/keepalived/ostium-health.sh`（0700）纳入四步事务与关闭清理；视图增 `script_state`（读 journal 的 `VRRP_Script` 行） | 单测覆盖：越界 interval/fall/rise 拒绝、对端非法/重复/等于本机地址拒绝、片段逐块含取；事务失败回滚三个文件；`keepalived -t` 通过 | 已完成（2026-12-26，ha 单测 18/18） |
+| M3-3 | 前端 HA 卡与设计稿：未配置表单增「健康检查」开关三值 + 「单播对端」输入（chip/逗号），已配置只读现场增健康检查与对端两行；`ha-card.html` 同步并三档重出 | `vue-tsc` / prettier 通过；三档稿侧与机侧字段摆放一致（形态逐项比，不只看宽高） | 进行中 |
+| M3-4 | 门禁 17 项 + 官方 CLI 出包 `26.14.3` + 220 部署 | 门禁全绿盖章；`/api/version` 版本 `26.14.3` 与 `git` 同时命中本轮提交；`web_index_sha256` 已变化 | 进行中 |
+| M3-5 | 220 端到端验收：健康检查降权让出 VIP（`systemctl stop ostium` 造真实不健康，配 netns 合成对端）、`unicast_peer` 单播生效（抓包或 journal 不再依赖组播）、关闭幂等与残留清零 | 验收记录逐项给读数与命令；写明「合成对端，非第二台真机」 | 进行中 |
+| M3-6 | 收口：CHANGELOG / PROGRESS / AGENTS §12 / TODO / tag `v26.14.3` / 推送 / 台账 / 三档原图 / 不可逆清理 | `render_progress.py --check` 报同步；`ls-remote` 回读 main 与 tag；台账「未推送提交数：0」 | 待开工 |
 
 
 ## 收口与工程债

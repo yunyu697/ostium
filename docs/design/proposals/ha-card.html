@@ -267,6 +267,175 @@
         color: var(--text3);
       }
 
+      /* 表单行：标签 160 右对齐、控件 32 高、反馈 11/16 —— 与 mDNS 稿同串 */
+      .form {
+        padding-top: 12px;
+      }
+      .form-row {
+        display: flex;
+        align-items: flex-start;
+        margin-bottom: 12px;
+      }
+      .form-row:last-child {
+        margin-bottom: 0;
+      }
+      .form-label {
+        flex: none;
+        width: 160px;
+        padding: 6px 12px 0 0;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--text2);
+        text-align: right;
+      }
+      .form-blank {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .form-feedback {
+        margin-top: 2px;
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text3);
+      }
+      .control {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-ctl);
+        background: var(--card);
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--text);
+      }
+      .control--input {
+        width: 360px;
+        max-width: 100%;
+        color: var(--text3);
+      }
+      .control--num {
+        width: 88px;
+        font-variant-numeric: tabular-nums;
+      }
+      .control--select {
+        width: 360px;
+        max-width: 100%;
+      }
+      .control--tags {
+        width: 360px;
+        max-width: 100%;
+        gap: 6px;
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 32px;
+        padding: 5px 12px;
+      }
+      .caret {
+        margin-left: auto;
+        color: var(--text3);
+        font-size: 11px;
+      }
+      .pick-x {
+        margin-left: 2px;
+        color: var(--text3);
+        font-size: 10px;
+        line-height: 1;
+      }
+      .tag-ph {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--text3);
+      }
+
+      /* 开关：40×22 底槽 + 18 把手，与机侧 n-switch small 同形 */
+      .switch {
+        position: relative;
+        flex: none;
+        width: 40px;
+        height: 22px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 20px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+      .switch[data-on="false"] {
+        background: var(--border);
+      }
+      .switch[data-on="false"]::after {
+        left: 2px;
+      }
+      .health-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        min-height: 28px;
+      }
+      .health-state {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+      .health-fields {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .health-field {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .health-unit {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text3);
+      }
+      .health-live {
+        margin-right: 8px;
+        color: var(--text2);
+      }
+      .health-live.is-ok {
+        color: var(--ok);
+      }
+
+      /* 预演清单：等宽、可换行，长路径不横向撑破卡片 */
+      .preview {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px 12px;
+        border: 1px solid var(--separator);
+        border-radius: 8px;
+        background: var(--subtle);
+      }
+      .preview-line {
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--text2);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
       /* 390：现场读数改单列，键名列宽收窄，值不再被挤成省略号 */
       @media (max-width: 640px) {
         .live-grid {
@@ -274,6 +443,26 @@
         }
         .live-key {
           width: 96px;
+        }
+        /* 表单同 mDNS 稿：标签改顶置，控件铺满内容宽 */
+        .form-row {
+          flex-direction: column;
+          gap: 4px;
+        }
+        .form-label {
+          width: auto;
+          padding: 0;
+          text-align: left;
+        }
+        .control--input,
+        .control--select,
+        .control--tags {
+          width: 100%;
+          max-width: none;
+        }
+        /* 健康检查的三个数字仍是紧凑步进，不跟着铺满 */
+        .health-field .control--num {
+          width: 88px;
         }
         .live-addr {
           flex-wrap: wrap;
@@ -319,6 +508,17 @@
                 <span class="live-value">未观测到对端</span>
               </div>
               <div class="live-row">
+                <span class="live-key">通告方式</span>
+                <span class="live-value mono">单播 → 10.0.0.231</span>
+              </div>
+              <div class="live-row">
+                <span class="live-key">健康检查</span>
+                <span class="live-value"
+                  ><span class="health-live">5 s / 3 / 2</span
+                  ><span class="health-live is-ok">脚本通过</span></span
+                >
+              </div>
+              <div class="live-row">
                 <span class="live-key">VRID / 优先级</span>
                 <span class="live-value mono">51 / 100</span>
               </div>
@@ -346,12 +546,16 @@
               <div class="event-row">
                 <span class="event-time">2026-12-26 15:04</span>
                 <span class="event-kind">create</span>
-                <span class="event-detail">br-lan 上的 VIP 192.168.5.100/24（VRID 51，优先级 100）</span>
+                <span class="event-detail"
+                  >br-lan 上的 VIP 192.168.5.100/24（VRID 51，优先级 100，健康检查开（5s /
+                  fall 3 / rise 2），单播 → 10.0.0.231）</span
+                >
               </div>
               <div class="event-row">
                 <span class="event-time">2026-12-26 15:07</span>
-                <span class="event-kind">create</span>
-                <span class="event-detail">br-lan 上的 VIP 192.168.5.100/24（VRID 51，优先级 100）</span>
+                <span class="event-kind">script</span>
+                <span class="event-detail">ostium_health 失败 3 次，实例进入 FAULT，VIP
+                  已让出</span>
               </div>
             </div>
 
@@ -360,6 +564,163 @@
             </div>
             <div class="feedback">
               只有一台主机时本机必须自己持有 VIP；两台都在跑而只有一台持有，才是接管生效的样子。
+            </div>
+            <div class="feedback">
+              脚本结论只取 journal 里脚本自己的行；服务在跑不等于脚本判过。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="ha-form-card">
+        <div class="card-head">
+          <div class="card-title">双机 HA</div>
+          <div class="head-actions">
+            <span class="chip">未配置</span>
+            <button class="btn">启用</button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="lede">
+            用 keepalived 的 VRRP 让一个虚拟 IP 在两台主机之间漂移：持有方回答
+            ARP、承接流量。本轮只接管 VIP 这一层——不同步配置、不同步连接，切机时已建立的连接会断。
+          </div>
+
+          <div class="form">
+            <div class="form-row">
+              <div class="form-label">漂移接口</div>
+              <div class="form-blank">
+                <div class="control control--select">
+                  br-lan<span class="caret">▾</span>
+                </div>
+                <div class="form-feedback">
+                  VIP 与 VRRP 通告都走这个接口；两台主机必须是同一广播域
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">虚拟 IP</div>
+              <div class="form-blank">
+                <div class="control control--input">例如 192.168.5.100/24</div>
+                <div class="form-feedback">
+                  必须与漂移接口同网段，前缀 8–30；不能等于接口上已有地址，也不能落在保留段
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">VRID</div>
+              <div class="form-blank">
+                <div class="control control--num">51</div>
+                <div class="form-feedback">
+                  同一广播域内唯一（1–255）；两台主机必须填同一个值
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">优先级</div>
+              <div class="form-blank">
+                <div class="control control--num">150</div>
+                <div class="form-feedback">
+                  1–254，数值大者优先持有 VIP；两台主机的值必须不同
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">认证口令</div>
+              <div class="form-blank">
+                <div class="control control--input">1–8 位字母或数字</div>
+                <div class="form-feedback">
+                  VRRP 认证头只有 8 字节，超出直接拒绝；两台主机必须一致
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">通告间隔</div>
+              <div class="form-blank">
+                <div class="control control--num">1</div>
+                <div class="form-feedback">
+                  秒；间隔 × 3 约为备机接管所需时间
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">健康检查</div>
+              <div class="form-blank">
+                <div class="health-row">
+                  <span class="switch" data-on="true"></span>
+                  <span class="health-state">开</span>
+                  <span class="health-fields">
+                    <span class="health-field"
+                      ><span class="health-unit">间隔</span
+                      ><span class="control control--num">5</span></span
+                    >
+                    <span class="health-field"
+                      ><span class="health-unit">失败</span
+                      ><span class="control control--num">3</span></span
+                    >
+                    <span class="health-field"
+                      ><span class="health-unit">恢复</span
+                      ><span class="control control--num">2</span></span
+                    >
+                  </span>
+                </div>
+                <div class="form-feedback">
+                  只判 Ostium 服务在跑：服务停就让出 VIP；不判端口与 WAN，换端口或某条线路断都不让位。脚本失败不带权重，直接进 FAULT
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">单播对端</div>
+              <div class="form-blank">
+                <div class="control control--tags">
+                  <span class="chip"
+                    >10.0.0.231<span class="pick-x">✕</span></span
+                  >
+                  <span class="tag-ph">回车添加对端 IPv4，最多 3 个</span>
+                </div>
+                <div class="form-feedback">
+                  留空走组播 224.0.0.18；交换机禁组播时必须填，两台各自填对方的地址
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-label">将执行</div>
+              <div class="form-blank">
+                <div class="preview">
+                  <span class="preview-line"
+                    >写 /etc/keepalived/ostium.conf（state BACKUP，实例 OSTIUM）</span
+                  >
+                  <span class="preview-line"
+                    >写健康脚本 /etc/keepalived/ostium-health.sh（0700，只判 ostium.service）</span
+                  >
+                  <span class="preview-line"
+                    >健康检查 5s / fall 3 / rise 2</span
+                  >
+                  <span class="preview-line">单播对端：10.0.0.231</span>
+                  <span class="preview-line"
+                    >keepalived -t -f /etc/keepalived/ostium.conf（校验不通过则整次放弃）</span
+                  >
+                  <span class="preview-line"
+                    >写 systemd unit ostium-keepalived.service 并 enable --now</span
+                  >
+                  <span class="preview-line"
+                    >VIP 192.168.5.100/24 落在 br-lan，本机优先级 150</span
+                  >
+                </div>
+                <div class="form-feedback">
+                  写入托管片段并校验通过后才落盘；任一步失败会把健康脚本、unit
+                  与片段一起收回，不留半开配置
+                </div>
+              </div>
             </div>
           </div>
         </div>

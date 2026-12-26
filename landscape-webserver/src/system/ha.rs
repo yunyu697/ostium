@@ -35,6 +35,8 @@ const EVENTS_FILE: &str = "ha_events.json";
 const UNIT_NAME: &str = "ostium-keepalived.service";
 const UNIT_PATH: &str = "/etc/systemd/system/ostium-keepalived.service";
 const FRAGMENT_PATH: &str = "/etc/keepalived/ostium.conf";
+const HEALTH_SCRIPT_PATH: &str = "/etc/keepalived/ostium-health.sh";
+const HEALTH_SCRIPT_NAME: &str = "ostium_health";
 const DISTRO_UNIT: &str = "keepalived.service";
 const KEEPALIVED_BIN: &str = "/usr/sbin/keepalived";
 
@@ -50,6 +52,37 @@ const MAX_IFACE_NAME: usize = 15;
 const MAX_EVENTS: usize = 100;
 const VIEW_EVENTS: usize = 5;
 const VIP_HOLD_WAIT_MS: u64 = 3200;
+/// 健康检查：`interval` 2–30 秒、`fall` 2–10 次、`rise` 1–10 次；
+/// `timeout` 取 `min(3, interval - 1)`，keepalived 要求它必须小于 interval。
+const MIN_HEALTH_INTERVAL: u8 = 2;
+const MAX_HEALTH_INTERVAL: u8 = 30;
+const DEFAULT_HEALTH_INTERVAL: u8 = 5;
+const MIN_HEALTH_FALL: u8 = 2;
+const MAX_HEALTH_FALL: u8 = 10;
+const DEFAULT_HEALTH_FALL: u8 = 3;
+const MIN_HEALTH_RISE: u8 = 1;
+const MAX_HEALTH_RISE: u8 = 10;
+const DEFAULT_HEALTH_RISE: u8 = 2;
+const MAX_HEALTH_TIMEOUT: u8 = 3;
+/// 单播对端上限：再多就不是「双机」而是小集群，选举语义要重写。
+const MAX_UNICAST_PEERS: usize = 3;
+
+fn default_true() -> bool {
+    true
+}
+fn default_health_interval() -> u8 {
+    DEFAULT_HEALTH_INTERVAL
+}
+fn default_health_fall() -> u8 {
+    DEFAULT_HEALTH_FALL
+}
+fn default_health_rise() -> u8 {
+    DEFAULT_HEALTH_RISE
+}
+
+fn health_timeout(interval: u8) -> u8 {
+    interval.saturating_sub(1).clamp(1, MAX_HEALTH_TIMEOUT)
+}
 
 static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
@@ -69,6 +102,18 @@ pub struct HaCluster {
     pub priority: u8,
     pub auth_pass: String,
     pub advert_int_secs: u8,
+    /// 健康检查默认开：关掉等于退回 M2 语义（Ostium 挂了 VIP 可能留在本机）。
+    #[serde(default = "default_true")]
+    pub health_enabled: bool,
+    #[serde(default = "default_health_interval")]
+    pub health_interval_secs: u8,
+    #[serde(default = "default_health_fall")]
+    pub health_fall: u8,
+    #[serde(default = "default_health_rise")]
+    pub health_rise: u8,
+    /// 非空即单播模式（应对交换机不放行 VRRP 组播）；两端必须配同一份列表。
+    #[serde(default)]
+    pub unicast_peers: Vec<String>,
     pub created_at: u64,
 }
 
@@ -82,6 +127,16 @@ pub struct HaCreateInput {
     pub auth_pass: String,
     /// 留空用默认 1 秒。
     pub advert_int_secs: Option<u8>,
+    /// 留空按默认开。
+    pub health_enabled: Option<bool>,
+    /// 留空用默认 5 秒。
+    pub health_interval_secs: Option<u8>,
+    /// 留空用默认 3 次。
+    pub health_fall: Option<u8>,
+    /// 留空用默认 2 次。
+    pub health_rise: Option<u8>,
+    /// 留空或空数组即组播。
+    pub unicast_peers: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -125,6 +180,15 @@ pub struct HaView {
     pub vip_held: bool,
     /// `observed`（journal 里出现过「降为 BACKUP」，说明收到别的节点的通告）/ `unobserved` / `unknown`。
     pub peer: String,
+    /// 健康脚本最近一次结论：`ok`（succeeded）/ `fail`（failed）/ `unknown`（读不到 journal）。
+    /// 与 `role` 是两件事：role 说选举结果，它说本机自检结果。
+    pub script_state: String,
+    pub health_enabled: bool,
+    pub health_interval_secs: u8,
+    pub health_fall: u8,
+    pub health_rise: u8,
+    /// 空数组 = 组播；非空 = 单播对端（两端必须同一份）。
+    pub unicast_peers: Vec<String>,
     pub last_error: Option<String>,
 }
 
@@ -144,6 +208,17 @@ pub struct HaSnapshot {
     pub max_advert_secs: u8,
     pub max_auth_len: u8,
     pub default_advert_secs: u8,
+    pub min_health_interval_secs: u8,
+    pub max_health_interval_secs: u8,
+    pub default_health_interval_secs: u8,
+    pub min_health_fall: u8,
+    pub max_health_fall: u8,
+    pub default_health_fall: u8,
+    pub min_health_rise: u8,
+    pub max_health_rise: u8,
+    pub default_health_rise: u8,
+    pub max_unicast_peers: usize,
+    pub health_script_path: String,
     pub unit_name: String,
     pub fragment_path: String,
     pub events: Vec<HaEventView>,
@@ -279,11 +354,32 @@ fn parse_vip(raw: &str) -> Result<(String, String, u8), String> {
     Ok((normalized, format!("{}.{}.{}.{}", addr[0], addr[1], addr[2], addr[3]), prefix))
 }
 
+/// 裸 IPv4（无前缀）：单播对端用。保留段与组播段直接拒绝——把通告发到 224/4 等于又回到组播，
+/// 发到 0/8、127/8 则是发给自己或黑洞。
+fn parse_ipv4_plain(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let parts: Vec<&str> = trimmed.split('.').collect();
+    if parts.len() != 4 {
+        return None;
+    }
+    let mut octets = [0u8; 4];
+    for (i, part) in parts.iter().enumerate() {
+        if part.is_empty() || part.len() > 3 || !part.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        octets[i] = part.parse::<u8>().ok()?;
+    }
+    if octets[0] == 0 || octets[0] == 127 || octets[0] >= 224 {
+        return None;
+    }
+    Some(format!("{}.{}.{}.{}", octets[0], octets[1], octets[2], octets[3]))
+}
+
 fn validate_input(input: &HaCreateInput) -> Result<HaCluster, String> {
     if !valid_iface_name(input.interface.trim()) {
         return Err("漂移接口名不合法（1–15 位字母、数字、下划线、短横线、点）".to_string());
     }
-    let (vip, _addr, _prefix) = parse_vip(&input.vip)?;
+    let (vip, addr, _prefix) = parse_vip(&input.vip)?;
     if !(MIN_VRID..=MAX_VRID).contains(&input.vrid) {
         return Err("VRID 必须在 1–255 之间".to_string());
     }
@@ -301,6 +397,44 @@ fn validate_input(input: &HaCreateInput) -> Result<HaCluster, String> {
     if !(MIN_ADVERT_SECS..=MAX_ADVERT_SECS).contains(&advert) {
         return Err(format!("通告间隔必须在 {MIN_ADVERT_SECS}–{MAX_ADVERT_SECS} 秒之间"));
     }
+    let health_enabled = input.health_enabled.unwrap_or(true);
+    let health_interval = input.health_interval_secs.unwrap_or(DEFAULT_HEALTH_INTERVAL);
+    if !(MIN_HEALTH_INTERVAL..=MAX_HEALTH_INTERVAL).contains(&health_interval) {
+        return Err(format!(
+            "健康检查间隔必须在 {MIN_HEALTH_INTERVAL}–{MAX_HEALTH_INTERVAL} 秒之间"
+        ));
+    }
+    let health_fall = input.health_fall.unwrap_or(DEFAULT_HEALTH_FALL);
+    if !(MIN_HEALTH_FALL..=MAX_HEALTH_FALL).contains(&health_fall) {
+        return Err(format!("健康检查失败次数必须在 {MIN_HEALTH_FALL}–{MAX_HEALTH_FALL} 次之间"));
+    }
+    let health_rise = input.health_rise.unwrap_or(DEFAULT_HEALTH_RISE);
+    if !(MIN_HEALTH_RISE..=MAX_HEALTH_RISE).contains(&health_rise) {
+        return Err(format!("健康检查恢复次数必须在 {MIN_HEALTH_RISE}–{MAX_HEALTH_RISE} 次之间"));
+    }
+    let mut peers = Vec::new();
+    if let Some(list) = input.unicast_peers.as_ref() {
+        for raw in list {
+            if raw.trim().is_empty() {
+                continue;
+            }
+            let Some(ip) = parse_ipv4_plain(raw) else {
+                return Err(format!(
+                    "单播对端 {raw} 不合法：必须是 IPv4，且不能落在 0/8、127/8、224/4、240/4"
+                ));
+            };
+            if ip == addr {
+                return Err("单播对端不能是这台机器自己的 VIP 地址".to_string());
+            }
+            if peers.contains(&ip) {
+                return Err(format!("单播对端 {ip} 重复"));
+            }
+            peers.push(ip);
+        }
+    }
+    if peers.len() > MAX_UNICAST_PEERS {
+        return Err(format!("单播对端最多 {MAX_UNICAST_PEERS} 个"));
+    }
     Ok(HaCluster {
         interface: input.interface.trim().to_string(),
         vip,
@@ -308,15 +442,47 @@ fn validate_input(input: &HaCreateInput) -> Result<HaCluster, String> {
         priority: input.priority,
         auth_pass: auth,
         advert_int_secs: advert,
+        health_enabled,
+        health_interval_secs: health_interval,
+        health_fall,
+        health_rise,
+        unicast_peers: peers,
         created_at: 0,
     })
 }
 
+/// 健康脚本：一条判据，退出码即结论。
+fn render_health_script() -> String {
+    "# 由 Ostium 生成，改动会在下次保存时被覆盖。\n\
+     # 判据只有一条：Ostium 服务在跑。业务端口、WAN、DNS 都不进这里——\n\
+     # 换端口或某条 WAN 断都不该让这台机器丢掉 VIP。\n\
+     /usr/bin/systemctl is-active --quiet ostium.service\n"
+        .to_string()
+}
+
 fn render_fragment(cluster: &HaCluster) -> String {
     // 两台都用 BACKUP 起步：让 VRRP 按优先级选举，避免两边都声明 MASTER 时打起来。
-    format!(
-        "# 由 Ostium 生成，改动会在下次保存时被覆盖\n\
-         vrrp_instance OSTIUM {{\n\
+    let mut out = String::from("# 由 Ostium 生成，改动会在下次保存时被覆盖\n");
+    if cluster.health_enabled {
+        // vrrp_script 是全局块，必须排在所有 vrrp_instance 之前。
+        out.push_str(&format!(
+            "vrrp_script {name} {{\n\
+             \x20   script \"{path}\"\n\
+             \x20   interval {interval}\n\
+             \x20   timeout {timeout}\n\
+             \x20   fall {fall}\n\
+             \x20   rise {rise}\n\
+             }}\n",
+            name = HEALTH_SCRIPT_NAME,
+            path = HEALTH_SCRIPT_PATH,
+            interval = cluster.health_interval_secs,
+            timeout = health_timeout(cluster.health_interval_secs),
+            fall = cluster.health_fall,
+            rise = cluster.health_rise,
+        ));
+    }
+    out.push_str(&format!(
+        "vrrp_instance OSTIUM {{\n\
          \x20   state BACKUP\n\
          \x20   interface {iface}\n\
          \x20   virtual_router_id {vrid}\n\
@@ -325,18 +491,35 @@ fn render_fragment(cluster: &HaCluster) -> String {
          \x20   authentication {{\n\
          \x20       auth_type PASS\n\
          \x20       auth_pass {auth}\n\
-         \x20   }}\n\
-         \x20   virtual_ipaddress {{\n\
-         \x20       {vip} dev {iface}\n\
-         \x20   }}\n\
-         }}\n",
+         \x20   }}\n",
         iface = cluster.interface,
         vrid = cluster.vrid,
         priority = cluster.priority,
         advert = cluster.advert_int_secs,
         auth = cluster.auth_pass,
+    ));
+    if !cluster.unicast_peers.is_empty() {
+        // 单播：通告直接发给对端，绕过交换机对 224.0.0.18 的封锁。
+        out.push_str("    unicast_peer {\n");
+        for peer in &cluster.unicast_peers {
+            out.push_str(&format!("        {peer}\n"));
+        }
+        out.push_str("    }\n");
+    }
+    if cluster.health_enabled {
+        // 故意不写 weight：带 weight 只降权，对端优先级仍低时死机照样持 VIP；
+        // 不带 weight 时脚本失败会让实例进 FAULT，真的让位。
+        out.push_str(&format!(
+            "    track_script {{\n        {name}\n    }}\n",
+            name = HEALTH_SCRIPT_NAME
+        ));
+    }
+    out.push_str(&format!(
+        "    virtual_ipaddress {{\n        {vip} dev {iface}\n    }}\n}}\n",
         vip = cluster.vip,
-    )
+        iface = cluster.interface,
+    ));
+    out
 }
 
 fn render_unit() -> String {
@@ -359,6 +542,25 @@ fn render_unit() -> String {
         bin = KEEPALIVED_BIN,
         fragment = FRAGMENT_PATH,
     )
+}
+
+/// 健康脚本结论：journal 里最后一条 `VRRP_Script(ostium_health) succeeded|failed`。
+/// 只认脚本自己的行，不拿「unit active」推断——服务活着不等于脚本判过。
+fn script_state_from_journal(text: &str) -> &'static str {
+    let needle = format!("vrrp_script({})", HEALTH_SCRIPT_NAME.to_lowercase());
+    let mut state = "unknown";
+    for line in text.lines() {
+        let lower = line.to_lowercase();
+        if !lower.contains(&needle) {
+            continue;
+        }
+        if lower.contains("succeeded") {
+            state = "ok";
+        } else if lower.contains("failed") {
+            state = "fail";
+        }
+    }
+    state
 }
 
 /// journal 里最后一条状态迁移；读不到返回 `None`，不猜。
@@ -568,6 +770,11 @@ async fn view_of(cluster: &HaCluster, last_error: Option<String>) -> HaView {
     let service_state = unit_state(UNIT_NAME).await;
     let held = vip_held(cluster).await;
     let journal = journal_text(UNIT_NAME).await.unwrap_or_default();
+    let script_state = if cluster.health_enabled {
+        script_state_from_journal(&journal).to_string()
+    } else {
+        "disabled".to_string()
+    };
     let role = match role_from_journal(&journal) {
         Some(role) => role.to_string(),
         None => {
@@ -601,6 +808,12 @@ async fn view_of(cluster: &HaCluster, last_error: Option<String>) -> HaView {
         role,
         vip_held: held,
         peer,
+        script_state,
+        health_enabled: cluster.health_enabled,
+        health_interval_secs: cluster.health_interval_secs,
+        health_fall: cluster.health_fall,
+        health_rise: cluster.health_rise,
+        unicast_peers: cluster.unicast_peers.clone(),
         last_error,
     }
 }
@@ -635,14 +848,43 @@ pub async fn get_ha() -> LandscapeApiResult<HaSnapshot> {
         max_advert_secs: MAX_ADVERT_SECS,
         max_auth_len: MAX_AUTH_LEN as u8,
         default_advert_secs: DEFAULT_ADVERT_SECS,
+        min_health_interval_secs: MIN_HEALTH_INTERVAL,
+        max_health_interval_secs: MAX_HEALTH_INTERVAL,
+        default_health_interval_secs: DEFAULT_HEALTH_INTERVAL,
+        min_health_fall: MIN_HEALTH_FALL,
+        max_health_fall: MAX_HEALTH_FALL,
+        default_health_fall: DEFAULT_HEALTH_FALL,
+        min_health_rise: MIN_HEALTH_RISE,
+        max_health_rise: MAX_HEALTH_RISE,
+        default_health_rise: DEFAULT_HEALTH_RISE,
+        max_unicast_peers: MAX_UNICAST_PEERS,
+        health_script_path: HEALTH_SCRIPT_PATH.to_string(),
         unit_name: UNIT_NAME.to_string(),
         fragment_path: FRAGMENT_PATH.to_string(),
         events: view_events(),
     })
 }
 
+/// 健康脚本要可执行：`write_private` 统一按 0600 落盘，这里补一次 0700。
+fn write_health_script() -> Result<(), String> {
+    write_private(Path::new(HEALTH_SCRIPT_PATH), render_health_script().as_str())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(HEALTH_SCRIPT_PATH, fs::Permissions::from_mode(0o700))
+            .map_err(|e| format!("设置 {HEALTH_SCRIPT_PATH} 权限失败：{e}"))?;
+    }
+    Ok(())
+}
+
 async fn write_unit_and_enable(cluster: &HaCluster) -> Result<(), String> {
     fs::create_dir_all("/etc/keepalived").map_err(|e| format!("创建 /etc/keepalived 失败：{e}"))?;
+    if cluster.health_enabled {
+        write_health_script()?;
+    } else if Path::new(HEALTH_SCRIPT_PATH).exists() {
+        // 这次明确关掉了健康检查，旧脚本不能留着被别处的片段引用。
+        let _ = fs::remove_file(HEALTH_SCRIPT_PATH);
+    }
     let tmp_fragment = format!("{FRAGMENT_PATH}.tmp");
     fs::write(&tmp_fragment, render_fragment(cluster))
         .map_err(|e| format!("写临时配置失败：{e}"))?;
@@ -688,6 +930,9 @@ async fn stop_and_remove_unit() -> Result<(), String> {
     let _ = run_capture("systemctl", &["daemon-reload"], 30).await;
     if Path::new(FRAGMENT_PATH).exists() {
         fs::remove_file(FRAGMENT_PATH).map_err(|e| format!("删除托管片段失败：{e}"))?;
+    }
+    if Path::new(HEALTH_SCRIPT_PATH).exists() {
+        fs::remove_file(HEALTH_SCRIPT_PATH).map_err(|e| format!("删除健康脚本失败：{e}"))?;
     }
     Ok(())
 }
@@ -741,6 +986,15 @@ pub async fn create_ha(
             cluster.interface
         )));
     }
+    // 单播对端的语义是「把通告发给另一台」，指向自己这台接口地址等于自己跟自己说话。
+    for peer in cluster.unicast_peers.clone() {
+        if vip_already_present(cluster.interface.as_str(), &peer).await {
+            return Err(LandscapeApiError::HaInvalid(format!(
+                "单播对端 {peer} 是本机接口 {} 上的地址，不能当对端",
+                cluster.interface
+            )));
+        }
+    }
 
     if let Err(error) = write_unit_and_enable(&cluster).await {
         // 起不来就把刚写下的文件收回去，别留一份「半开」的配置。
@@ -758,11 +1012,24 @@ pub async fn create_ha(
     push_event(
         "create",
         format!(
-            "{} 上的 VIP {}（VRID {}，优先级 {}{}）",
+            "{} 上的 VIP {}（VRID {}，优先级 {}，健康检查{}，通告{}）{}",
             cluster.interface,
             cluster.vip,
             cluster.vrid,
             cluster.priority,
+            if cluster.health_enabled {
+                format!(
+                    "开（{}s / fall {} / rise {}）",
+                    cluster.health_interval_secs, cluster.health_fall, cluster.health_rise
+                )
+            } else {
+                "关（Ostium 挂掉 VIP 可能留在本机）".to_string()
+            },
+            if cluster.unicast_peers.is_empty() {
+                "走组播".to_string()
+            } else {
+                format!("单播 → {}", cluster.unicast_peers.join(", "))
+            },
             if held { "" } else { "；启动后 3 秒内 VIP 未出现" }
         ),
     );
@@ -782,7 +1049,9 @@ pub async fn delete_ha(State(_app): State<LandscapeApp>) -> LandscapeApiResult<V
     let Some(cluster) = config.ha.clone() else {
         // 重复关闭也算成功：网络重试不该换来 400。顺手把残留单元与片段清掉。
         let mut swept = Vec::new();
-        if (Path::new(UNIT_PATH).exists() || Path::new(FRAGMENT_PATH).exists())
+        if (Path::new(UNIT_PATH).exists()
+            || Path::new(FRAGMENT_PATH).exists()
+            || Path::new(HEALTH_SCRIPT_PATH).exists())
             && stop_and_remove_unit().await.is_ok()
         {
             swept.push(UNIT_NAME.to_string());
@@ -816,7 +1085,9 @@ pub async fn apply_persisted_ha() -> Result<(), String> {
         .map(|raw| raw.contains("vrrp_instance"))
         .unwrap_or(false);
     let unit_ok = Path::new(UNIT_PATH).exists();
-    if fragment_ok && unit_ok && unit_state(UNIT_NAME).await == "active" {
+    // 开了健康检查但脚本丢了，片段里的 script 路径会指空，keepalived 起来只会一直 FAIL——等于假配置。
+    let health_ok = !cluster.health_enabled || Path::new(HEALTH_SCRIPT_PATH).exists();
+    if fragment_ok && unit_ok && health_ok && unit_state(UNIT_NAME).await == "active" {
         return Ok(());
     }
     write_unit_and_enable(&cluster).await
@@ -841,6 +1112,11 @@ mod tests {
             priority: 150,
             auth_pass: "ostium12".into(),
             advert_int_secs: None,
+            health_enabled: None,
+            health_interval_secs: None,
+            health_fall: None,
+            health_rise: None,
+            unicast_peers: None,
         }
     }
 
@@ -1011,5 +1287,150 @@ mod tests {
         assert_eq!(unit_active_from("inactive\n"), "inactive");
         assert_eq!(unit_active_from("failed\n"), "failed");
         assert_eq!(unit_active_from("  "), "unknown");
+    }
+
+    #[test]
+    fn health_check_defaults_on_and_bounds_are_enforced() {
+        // 默认开：关掉等于退回 M2 语义，不能默默留缺口。
+        let cluster = validate_input(&input()).unwrap();
+        assert!(cluster.health_enabled);
+        assert_eq!(cluster.health_interval_secs, DEFAULT_HEALTH_INTERVAL);
+        assert_eq!(cluster.health_fall, DEFAULT_HEALTH_FALL);
+        assert_eq!(cluster.health_rise, DEFAULT_HEALTH_RISE);
+
+        let mut fast = input();
+        fast.health_interval_secs = Some(1);
+        assert!(validate_input(&fast).unwrap_err().contains("2–30"));
+
+        let mut slow = input();
+        slow.health_interval_secs = Some(31);
+        assert!(validate_input(&slow).is_err());
+
+        let mut fall = input();
+        fall.health_fall = Some(1);
+        assert!(validate_input(&fall).unwrap_err().contains("2–10"));
+
+        let mut rise = input();
+        rise.health_rise = Some(0);
+        assert!(validate_input(&rise).unwrap_err().contains("1–10"));
+
+        let mut off = input();
+        off.health_enabled = Some(false);
+        assert!(!validate_input(&off).unwrap().health_enabled);
+    }
+
+    #[test]
+    fn health_timeout_stays_below_interval() {
+        // keepalived 要求 timeout < interval；写死 3 秒会在 interval=2 时恒超时。
+        assert_eq!(health_timeout(2), 1);
+        assert_eq!(health_timeout(5), 3);
+        assert_eq!(health_timeout(30), 3);
+        for interval in MIN_HEALTH_INTERVAL..=MAX_HEALTH_INTERVAL {
+            assert!(health_timeout(interval) < interval);
+        }
+    }
+
+    #[test]
+    fn unicast_peers_are_validated() {
+        let mut ok = input();
+        ok.unicast_peers = Some(vec!["10.0.0.231".into(), " 10.0.0.232 ".into()]);
+        let cluster = validate_input(&ok).unwrap();
+        assert_eq!(cluster.unicast_peers, vec!["10.0.0.231", "10.0.0.232"]);
+
+        let mut bad = input();
+        bad.unicast_peers = Some(vec!["10.0.0.231.5".into()]);
+        assert!(validate_input(&bad).unwrap_err().contains("不合法"));
+
+        let mut multicast = input();
+        multicast.unicast_peers = Some(vec!["224.0.0.18".into()]);
+        assert!(validate_input(&multicast).unwrap_err().contains("不合法"));
+
+        let mut self_vip = input();
+        self_vip.unicast_peers = Some(vec!["192.168.5.100".into()]);
+        assert!(validate_input(&self_vip).unwrap_err().contains("自己的 VIP"));
+
+        let mut dup = input();
+        dup.unicast_peers = Some(vec!["10.0.0.231".into(), "10.0.0.231".into()]);
+        assert!(validate_input(&dup).unwrap_err().contains("重复"));
+
+        let mut many = input();
+        many.unicast_peers =
+            Some(vec!["10.0.0.1".into(), "10.0.0.2".into(), "10.0.0.3".into(), "10.0.0.4".into()]);
+        assert!(validate_input(&many).unwrap_err().contains("最多"));
+
+        // 空集合等于组播，不是错误。
+        let mut empty = input();
+        empty.unicast_peers = Some(vec![]);
+        assert!(validate_input(&empty).unwrap().unicast_peers.is_empty());
+    }
+
+    #[test]
+    fn fragment_declares_health_script_before_instance_without_weight() {
+        let cluster = validate_input(&input()).unwrap();
+        let fragment = render_fragment(&cluster);
+        let script_at = fragment.find("vrrp_script ostium_health").expect("要写 vrrp_script");
+        let instance_at = fragment.find("vrrp_instance OSTIUM").expect("要写实例");
+        // keepalived 解析顺序要求全局 vrrp_script 块在实例之前。
+        assert!(script_at < instance_at);
+        assert!(fragment.contains("script \"/etc/keepalived/ostium-health.sh\""));
+        assert!(fragment.contains("interval 5"));
+        assert!(fragment.contains("timeout 3"));
+        assert!(fragment.contains("fall 3"));
+        assert!(fragment.contains("rise 2"));
+        assert!(fragment.contains("track_script {"));
+        assert!(fragment.contains("ostium_health\n"));
+        // 不带 weight：带 weight 只降权，死机仍可能持 VIP。
+        assert!(!fragment.contains("weight"));
+        // 没有对端时不能凭空写 unicast_peer。
+        assert!(!fragment.contains("unicast_peer"));
+    }
+
+    #[test]
+    fn fragment_writes_unicast_peers_and_can_skip_health() {
+        let mut with_peers = input();
+        with_peers.unicast_peers = Some(vec!["10.0.0.231".into(), "10.0.0.232".into()]);
+        let fragment = render_fragment(&validate_input(&with_peers).unwrap());
+        assert!(fragment.contains("unicast_peer {"));
+        assert!(fragment.contains("        10.0.0.231\n"));
+        assert!(fragment.contains("        10.0.0.232\n"));
+
+        let mut no_health = input();
+        no_health.health_enabled = Some(false);
+        let fragment = render_fragment(&validate_input(&no_health).unwrap());
+        assert!(!fragment.contains("vrrp_script"));
+        assert!(!fragment.contains("track_script"));
+        // 关掉健康检查不影响 VIP 本身。
+        assert!(fragment.contains("192.168.5.100/24 dev br-lan"));
+    }
+
+    #[test]
+    fn health_script_judges_only_ostium_service() {
+        let script = render_health_script();
+        assert!(script.contains("systemctl is-active --quiet ostium.service"));
+        // 不判端口、不判 WAN/DNS：换端口或某条 WAN 断都不该丢 VIP。
+        assert!(!script.contains("/dev/tcp"));
+        assert!(!script.contains("ping"));
+    }
+
+    #[test]
+    fn script_state_comes_from_script_lines_only() {
+        assert_eq!(script_state_from_journal(""), "unknown");
+        // 服务在跑不等于脚本判过。
+        assert_eq!(
+            script_state_from_journal("VRRP_Instance(OSTIUM) Entering MASTER STATE\n"),
+            "unknown"
+        );
+        assert_eq!(script_state_from_journal("VRRP_Script(ostium_health) succeeded\n"), "ok");
+        // 真实措辞可能大写成 VRRP_Script、也可能是小写，一律按小写比对。
+        assert_eq!(script_state_from_journal("vrrp_script(ostium_health) failed\n"), "fail");
+        // 取最后一条：先失败后恢复要报 ok。
+        assert_eq!(
+            script_state_from_journal(
+                "VRRP_Script(ostium_health) failed\nVRRP_Script(ostium_health) succeeded\n"
+            ),
+            "ok"
+        );
+        // 别的脚本的结论不能算到 ostium_health 头上。
+        assert_eq!(script_state_from_journal("VRRP_Script(check_wan) failed\n"), "unknown");
     }
 }
