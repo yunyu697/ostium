@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { AppWiring, FailoverEvent } from "@/api/wiring";
+import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -92,6 +93,12 @@ const rows = computed(() =>
         <span class="ov-tl-dot" :class="`is-${row.tone}`"></span>
       </div>
     </div>
-    <div v-else class="ov-empty">{{ t("sysinfo.overview.events_empty") }}</div>
+    <OverviewEmpty
+      v-else
+      :title="t('sysinfo.overview.events_empty')"
+      :hint="t('sysinfo.overview.events_empty_hint')"
+      to="/switch-log"
+      :label="t('sysinfo.overview.events_open')"
+    />
   </div>
 </template>

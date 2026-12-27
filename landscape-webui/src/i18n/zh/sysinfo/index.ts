@@ -92,6 +92,9 @@ export default {
     no_standby: "未配置备用接线",
     pool: "出口池",
     no_wiring: "暂无应用接线",
+    no_wiring_hint:
+      "后端 /api/v1/app-wirings 清单为空：通常是还没启用任何应用，或应用没有接管端口。",
+    no_wiring_open: "打开应用接线",
     fallback: "两出口都不可用时：{action}",
     v6: "IPv6 跟随默认作用域直连，不做切片。",
     edge_live: "已连接·有数据",
@@ -113,9 +116,14 @@ export default {
     events: "最近事件",
     events_note: "来源 /api/v1/failover-events",
     events_empty: "暂无切换事件",
+    events_empty_hint:
+      "本机还没有出口切换记录：WAN 未发生切换，或事件尚未落盘。切换发生时按时间倒序保留最近 20 条。",
+    events_open: "打开切换记录",
     power_card: "电源与磁盘",
     power_note: "来源 /api/v1/system/power-health 与告警中心",
     power_details: "打开电源与磁盘",
+    power_hint_tools:
+      "装好 NUT 客户端（upsc）与 smartmontools 后，这里会显示 UPS 负载、剩余时间与磁盘 SMART 温度。",
     power_alerts: "{n} 条未确认",
     power_alerts_none: "无未确认",
     no_iface: "无 TUN 设备",

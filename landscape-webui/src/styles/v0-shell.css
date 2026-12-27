@@ -100,3 +100,64 @@ html[data-skin="hig"] .pg-page.pg-overview .pg-stat {
   border-radius: var(--v0-r-brick);
   box-shadow: none;
 }
+
+/* ---------------- 概览砖的空态（三段式：没有什么 / 为什么空 / 出口） ---------------- */
+
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  min-height: 148px;
+  padding: 18px 20px;
+  text-align: center;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--v0-idle);
+  box-shadow: 0 0 0 6px var(--v0-line2);
+  margin-bottom: 6px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-dot.is-ok {
+  background: var(--v0-ok);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-dot.is-warn {
+  background: var(--v0-warn);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-dot.is-bad {
+  background: var(--v0-bad);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-t {
+  font-size: var(--v0-fs-item, 15px);
+  font-weight: 600;
+  color: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-h {
+  max-width: 460px;
+  font-size: var(--v0-fs-cap, 11.5px);
+  line-height: 1.6;
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-a {
+  margin-top: 4px;
+  font-size: var(--v0-fs-cap, 11.5px);
+  font-weight: 600;
+  color: var(--v0-acc);
+  text-decoration: none;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-a:hover {
+  text-decoration: underline;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-empty-arrow {
+  margin-left: 4px;
+}
+
+/* 电源砖的工具缺口说明：跟在两段降级原因后面，不抢原因的位置。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-cap-hint {
+  margin-top: 4px;
+  color: var(--v0-mut);
+}

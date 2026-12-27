@@ -75,6 +75,13 @@ const diskReason = computed(() => {
 
 const diskWarns = computed(() => disk.value?.warn_reasons ?? []);
 
+/** 采集工具缺失时，空态不能只报「读不到」，要说清装什么才有数。 */
+const toolsMissing = computed(
+  () =>
+    !!props.snapshot &&
+    (!props.snapshot.upsc_present || !props.snapshot.smartctl_present),
+);
+
 const alertTone = computed(() => (props.powerAlerts > 0 ? "amber" : "mint"));
 
 function pct(value: number | null | undefined) {
@@ -230,6 +237,10 @@ const updatedAt = computed(() => {
               · {{ diskWarns.join("、") }}</template
             ><template v-else> · {{ t("power_health.no_warns") }}</template>
           </div>
+        </div>
+        <div v-if="toolsMissing" class="ov-cap ov-cap-hint">
+          <span class="ov-dot is-gray"></span>
+          {{ t("sysinfo.overview.power_hint_tools") }}
         </div>
       </div>
       <div class="ov-sub">

@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import type { AppSummary } from "@/api/apps";
 import type { AppWiring } from "@/api/wiring";
 import { wiringHealthy } from "@/lib/overview";
+import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -158,9 +159,13 @@ const visibleRows = computed(() =>
           </span>
           <span class="ov-link">{{ t("sysinfo.overview.detail") }}</span>
         </router-link>
-        <div v-if="!rows.length" class="ov-empty">
-          {{ t("sysinfo.overview.no_wiring") }}
-        </div>
+        <OverviewEmpty
+          v-if="!rows.length"
+          :title="t('sysinfo.overview.no_wiring')"
+          :hint="t('sysinfo.overview.no_wiring_hint')"
+          to="/wiring"
+          :label="t('sysinfo.overview.no_wiring_open')"
+        />
         <div v-else-if="!visibleRows.length" class="ov-empty">
           <span class="ov-dot is-mint"></span>
           {{ t("sysinfo.overview.all_healthy", { n: rows.length }) }}

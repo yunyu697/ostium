@@ -93,6 +93,9 @@ export default {
     no_standby: "No standby wiring",
     pool: "Exit pool",
     no_wiring: "No app wiring",
+    no_wiring_hint:
+      "The backend /api/v1/app-wirings list is empty: usually no app is enabled yet, or no app has taken a port.",
+    no_wiring_open: "Open app wiring",
     fallback: "When both exits fail: {action}",
     v6: "IPv6 follows the default scope direct, without slicing.",
     edge_live: "Connected · data",
@@ -114,9 +117,14 @@ export default {
     events: "Recent events",
     events_note: "Source /api/v1/failover-events",
     events_empty: "No switch events",
+    events_empty_hint:
+      "No egress switch has happened on this box yet, or events are not persisted. When one occurs, the latest 20 are kept newest first.",
+    events_open: "Open switch log",
     power_card: "Power and disks",
     power_note: "Source /api/v1/system/power-health and the alert center",
     power_details: "Open power and disks",
+    power_hint_tools:
+      "Once the NUT client (upsc) and smartmontools are installed, UPS load, runtime and disk SMART temperatures show up here.",
     power_alerts: "{n} unacknowledged",
     power_alerts_none: "None unacknowledged",
     no_iface: "No TUN device",
