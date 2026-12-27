@@ -133,6 +133,7 @@
 9. 提交前钩子只在本机生效：新克隆或新机器必须先 `git config core.hooksPath .githooks`，否则 `tools/audit.py` 根本不会跑。钩子探测解释器按 `python3 → python → py -3` 依次**真跑**一次 `-c 'import sys'`（Windows 的 `python3` 常是商店占位 exe，`command -v` 命中但执行失败）；一个都不可用时只告警、不拦提交，那等于本轮没有体检——没看到红字不等于检查过。
 10. 门禁矩阵必须覆盖到**每个会跑测试的包**：`test-core-engine`=`cargo test --locked -p landscape-core`、`test-daemon`=`cargo test --locked -p landscape --lib`（26.9.3 起 17 项）。新增 crate、或把测试塞进某个此前没人跑的包，同轮就要把该包进 `ci_local.sh` 的 gates；否则单测写得再多也只是本地跑过，二进制里没有、门禁也不管，属于「门禁黑洞」。
 11. 读内核伪文件（`/proc`、`/sys`）先 `cat` 一行真实内容定列序，再写解析；夹具按真实格式生成，测试期望值从常量派生、不手抄数字。`/proc/net/if_inet6` 是 `addr ifindex plen scope flags iface`（plen 第 3 字段），曾经因为夹具把同一处写错两遍而互相掩护。
+12. **交付边界**：文件/文档/表格/演示的交付文件只能作为工具调用发出；正文里永不出现字面的交付工具标签（写成正文会被当普通文本渲染，交付等于没发生）。正文里只有图片/视频卡片是渲染语法。每次交付前自查一遍；本仓库 `scripts/check_delivery_text.py` 已挂进 pre-commit，文档夹带该标签会直接红。
 
 ### 判定口径
 
