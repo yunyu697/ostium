@@ -12,6 +12,13 @@
 
 html[data-skin="hig"] .pg-page.pg-overview {
   gap: var(--v0-wall-gap);
+  /* 主区壳层（.main-body）是 height:100% 的 flex，内容超出会被直接裁掉、滚不动；
+   * 概览首屏之外还有「继续看」一段，所以本页自己承担纵向滚动。
+   * 只加在 pg-overview，不动壳层，避免影响抽屉页的撑满布局。 */
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  padding-bottom: var(--hig-gutter);
 }
 
 /*
@@ -44,9 +51,9 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-span-hero {
   html[data-skin="hig"] .pg-page.pg-overview .ov-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  html[data-skin="hig"] .pg-page.pg-overview .ov-span-1 {
-    grid-column: span 1;
-  }
+  /* 窄档（<1920）一律整行：半宽 570 放拓扑画布与 UPS/磁盘两段都读不出来
+   * （实测分流拓扑的节点文字缩到 8px、出口池 chip 换行成两行）。 */
+  html[data-skin="hig"] .pg-page.pg-overview .ov-span-1,
   html[data-skin="hig"] .pg-page.pg-overview .ov-span-2,
   html[data-skin="hig"] .pg-page.pg-overview .ov-span-hero,
   html[data-skin="hig"] .pg-page.pg-overview .ov-span-device,

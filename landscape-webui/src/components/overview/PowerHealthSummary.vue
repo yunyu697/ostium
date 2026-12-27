@@ -118,7 +118,7 @@ const updatedAt = computed(() => {
 </script>
 
 <template>
-  <section class="ov-card ov-span-2">
+  <section class="ov-card">
     <div class="ov-card-h">
       <div class="t">{{ t("sysinfo.overview.power_card") }}</div>
       <span class="n">{{ t("sysinfo.overview.power_note") }}</span>
