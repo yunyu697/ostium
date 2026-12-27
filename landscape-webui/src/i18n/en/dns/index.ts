@@ -174,11 +174,20 @@ export default {
     response_info: "Response Info",
     response_all_local_ips: "Return all current local IPs at runtime",
     response_block: "Empty result, treated as block",
+    state_on: "Enabled",
+    state_off: "Disabled",
   },
   select_upstream: {
     redirect_flow_id: "Redirect Flow ID",
     default_ali: "Aliyun",
   },
+  redirect_chip_all: "All",
+  redirect_chip_on: "Enabled",
+  redirect_chip_off: "Disabled",
+  redirect_empty_title: "No redirect rules yet",
+  redirect_empty_hint:
+    "A matched domain resolves to local addresses or static IPs; returning an empty result blocks ad domains.",
+  redirect_empty_action: "Create the first rule",
   redirect_empty:
     "No redirect rules yet. Use Create in the top-left to add one: matching domains get rewritten to a chosen flow or upstream, and it doubles as ad blocking.",
   upstream_empty:

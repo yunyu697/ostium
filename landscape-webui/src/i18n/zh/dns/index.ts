@@ -168,11 +168,20 @@ export default {
     response_info: "回应信息",
     response_all_local_ips: "运行时返回当前全部本机 IP",
     response_block: "空结果，配置的域名将被拦截",
+    state_on: "已启用",
+    state_off: "已停用",
   },
   select_upstream: {
     redirect_flow_id: "重定向的流 ID",
     default_ali: "阿里",
   },
+  redirect_chip_all: "全部",
+  redirect_chip_on: "启用",
+  redirect_chip_off: "停用",
+  redirect_empty_title: "还没有重定向规则",
+  redirect_empty_hint:
+    "匹配的域名会被改写成本机地址或指定的 IP，也能返回空结果来拦截广告域名。",
+  redirect_empty_action: "新建第一条规则",
   redirect_empty:
     "还没有重定向规则。点左上角「创建」可以新增一条：匹配的域名会被改写到指定流或上游，也能用来拦截广告域名。",
   upstream_empty:

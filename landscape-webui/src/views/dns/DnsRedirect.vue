@@ -10,6 +10,11 @@ const redirect_rules = ref<DNSRedirectRule[]>([]);
 const { t } = useI18n();
 const fetchIntervalStore = useFetchIntervalStore();
 const loading = ref(true);
+const show_edit_modal = ref(false);
+
+/* 段头按状态收窄（C25）：计数取未叠加筛选的全量，0 条的项照样显示。 */
+type RuleFilter = "all" | "on" | "off";
+const filter = ref<RuleFilter>("all");
 
 async function refresh_rules() {
   loading.value = true;
@@ -34,9 +39,14 @@ const stats = computed(() => {
   };
 });
 
-onMounted(refresh_rules);
+const visible_rules = computed(() => {
+  const list = redirect_rules.value;
+  if (filter.value === "on") return list.filter((rule) => rule.enable);
+  if (filter.value === "off") return list.filter((rule) => !rule.enable);
+  return list;
+});
 
-const show_edit_modal = ref(false);
+onMounted(refresh_rules);
 </script>
 <template>
   <div class="pg-page">
@@ -114,27 +124,72 @@ const show_edit_modal = ref(false);
       </div>
     </div>
 
-    <div class="pg-sec">
+    <section class="pg-sec pg-sec--panel">
       <div class="pg-sec__head">
         {{ t("dns.redirect_section") }}
+        <div class="list-chips" role="tablist">
+          <button
+            type="button"
+            class="list-chip"
+            :class="{ 'is-on': filter === 'all' }"
+            role="tab"
+            :aria-selected="filter === 'all'"
+            @click="filter = 'all'"
+          >
+            {{ t("dns.redirect_chip_all")
+            }}<span class="list-chip__n">{{ stats.total }}</span>
+          </button>
+          <button
+            type="button"
+            class="list-chip"
+            :class="{ 'is-on': filter === 'on' }"
+            role="tab"
+            :aria-selected="filter === 'on'"
+            @click="filter = 'on'"
+          >
+            {{ t("dns.redirect_chip_on")
+            }}<span class="list-chip__n">{{ stats.enabled }}</span>
+          </button>
+          <button
+            type="button"
+            class="list-chip"
+            :class="{ 'is-on': filter === 'off' }"
+            role="tab"
+            :aria-selected="filter === 'off'"
+            @click="filter = 'off'"
+          >
+            {{ t("dns.redirect_chip_off")
+            }}<span class="list-chip__n">{{ stats.disabled }}</span>
+          </button>
+        </div>
         <span class="pg-note">{{
           t("dns.redirect_count_note", { n: redirect_rules.length })
         }}</span>
       </div>
-      <n-spin :show="loading" :description="t('common.loading')">
-        <div v-if="redirect_rules.length > 0" class="pg-sec__grid">
-          <DnsRedirectCard
-            v-for="rule in redirect_rules"
-            :key="rule.id"
-            :rule="rule"
-            @refresh="refresh_rules()"
-          />
-        </div>
-        <div v-else-if="!loading" class="pg-sec__empty">
-          <n-empty :description="t('dns.redirect_empty')" />
-        </div>
-      </n-spin>
-    </div>
+      <div class="pg-sec__body">
+        <n-spin :show="loading" :description="t('common.loading')">
+          <div v-if="visible_rules.length > 0" class="dsr-grid">
+            <DnsRedirectCard
+              v-for="rule in visible_rules"
+              :key="rule.id"
+              :rule="rule"
+              @refresh="refresh_rules()"
+            />
+          </div>
+          <div v-else-if="!loading" class="dsr-empty">
+            <span class="dsr-empty__t">{{ t("dns.redirect_empty_title") }}</span>
+            <span class="dsr-empty__h">{{ t("dns.redirect_empty_hint") }}</span>
+            <button
+              type="button"
+              class="list-act"
+              @click="show_edit_modal = true"
+            >
+              {{ t("dns.redirect_empty_action") }}
+            </button>
+          </div>
+        </n-spin>
+      </div>
+    </section>
 
     <DnsRedirectEditModal
       :rule_id="null"
@@ -144,3 +199,32 @@ const show_edit_modal = ref(false);
     </DnsRedirectEditModal>
   </div>
 </template>
+
+<style scoped>
+/* 卡片墙：列数由容器决定（2560 里 1600 → 4 列、1440 里 1152 → 3 列），不写死列数。 */
+.dsr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+}
+
+/* 空态三段式：一句现状 + 一句怎么用 + 一个出口，不画插画。 */
+.dsr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 28px 4px;
+}
+.dsr-empty__t {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--v0-txt, #161b23);
+}
+.dsr-empty__h {
+  max-width: 560px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--v0-mut, #6a7480);
+}
+</style>
