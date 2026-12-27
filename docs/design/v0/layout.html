@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ostium · 八类页面布局骨架（v0 第一步）</title>
+<style>
+:root{
+  --bg:#f4f6f8; --paper:#fff; --line:#dde2e8; --line2:#eef1f4;
+  --t1:#0f1317; --t2:#4b5462; --t3:#8b93a1; --num:#2563eb;
+  --fill:#f3f5f7; --fill2:#eaeef2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);font:13px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;
+  padding:24px 24px 40px}
+.wf{max-width:1440px;margin:0 auto 26px;padding-bottom:4px}
+.wfh{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.wfh b{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.wfh .cls{font-size:11px;color:#fff;background:#2563eb;border-radius:4px;padding:1px 6px;font-weight:600}
+.wfh span{font-size:12px;color:var(--t2)}
+.frame{background:var(--paper);border:1px solid var(--line);border-radius:8px;display:flex;overflow:hidden}
+.rail{width:200px;flex:0 0 200px;border-right:1px solid var(--line2);background:#fbfcfd;padding:12px 10px}
+.rail .rb{font-size:10px;color:var(--t3);letter-spacing:.6px;margin:0 0 8px 4px}
+.rail .ri{height:24px;border-radius:4px;margin-bottom:3px;background:#f1f3f5;font-size:10px;color:#aab2bc;
+  display:flex;align-items:center;padding:0 8px}
+.rail .ri[on]{background:#eef2ff;color:#2563eb;font-weight:600}
+.main{flex:1;min-width:0;padding:14px 18px 16px}
+.ph{display:flex;align-items:flex-end;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line2);margin-bottom:12px}
+.ph .tt{font-size:17px;font-weight:650}
+.ph .sb{font-size:11px;color:var(--t3)}
+.ph .sp{flex:1}
+.ph .bt{height:26px;padding:0 10px;border-radius:4px;background:#2563eb;color:#fff;font-size:10px;
+  display:flex;align-items:center;font-weight:600}
+.ph .bt2{height:26px;padding:0 10px;border-radius:4px;border:1px solid var(--line);font-size:10px;
+  display:flex;align-items:center;color:var(--t2);background:#fff}
+
+.z{border:1px dashed #ccd5de;border-radius:6px;background:#fafbfc;padding:10px 12px;position:relative;
+  font-size:11.5px;color:var(--t2);min-height:34px}
+.z>b{position:absolute;top:-8px;left:9px;background:#fff;padding:0 5px;font-size:9.5px;letter-spacing:.5px;
+  color:var(--num);font-weight:800;z-index:4}
+.z .d{color:var(--t3);font-size:10.5px}
+.rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.ln{height:7px;background:var(--fill2);border-radius:3px}
+.ln.s{width:38%}
+.ln.m{width:62%}
+.ln.l{width:86%}
+.grid2{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid var(--line);
+  border-radius:999px;font-size:10px;color:var(--t2);background:#fff;margin:0 4px 4px 0}
+.chip[on]{background:#eef2ff;border-color:#c7d2fe;color:#2563eb;font-weight:600}
+.tabs{display:flex;gap:6px}
+.tabs .tb{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:#fff;
+  font-size:10.5px;color:var(--t2);display:flex;align-items:center}
+.tabs .tb[on]{background:#f1f3f5;border-color:#cfd6de;font-weight:600;color:var(--t1)}
+.cv{border:1px dashed #ccd5de;border-radius:6px;min-height:210px;position:relative;
+  background:repeating-linear-gradient(0deg,#fbfcfd 0 15px,#f7f9fb 15px 16px),
+             repeating-linear-gradient(90deg,#fbfcfd 0 15px,#f7f9fb 15px 16px)}
+.cv .cz{position:absolute;border:1px solid #c7d2fe;background:#fff;border-radius:4px;font-size:10px;
+  color:#2563eb;padding:3px 6px}
+.legend{display:flex;gap:10px;font-size:10px;color:var(--t3);margin-top:8px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.note{font-size:11.5px;color:var(--t2);margin-top:8px;line-height:1.7}
+.note b{color:var(--t1);font-weight:650}
+.hint{font-size:10px;color:#b0b8c2;letter-spacing:.4px;margin-top:6px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fld{display:grid;grid-template-columns:120px 1fr 150px;gap:10px;align-items:center;
+  padding:7px 0;border-top:1px solid var(--line2);font-size:10.5px;color:var(--t3)}
+.fld:first-child{border-top:0}
+.fld .ctl{height:22px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.savebar{display:flex;align-items:center;gap:8px;margin-top:12px;padding:9px 12px;border:1px solid var(--line);
+  border-radius:6px;background:#fbfcfd;font-size:10.5px;color:var(--t2)}
+.savebar .sp{flex:1}
+.wcard{width:300px;margin:0 auto;border:1px dashed #ccd5de;border-radius:6px;padding:14px;background:#fafbfc;
+  text-align:center;font-size:11px;color:var(--t2)}
+.wcard .inp{height:24px;border:1px solid var(--line);border-radius:4px;background:#fff;margin:10px 0 8px}
+.wcard .btn2{height:26px;border-radius:4px;background:#2563eb;color:#fff;font-size:10px;font-weight:600;
+  display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+
+<!-- T1 -->
+<section class="wf" id="wf-t1">
+  <div class="wfh"><span class="cls">T1</span><b>总览</b><span>1 页 · `/` · 判断类页面的唯一一处</span></div>
+  <div class="frame">
+    <div class="rail">
+      <div class="rb">OSS 侧栏（全站同一处）</div>
+      <div class="ri" on>总览</div><div class="ri">网络</div><div class="ri">通行</div>
+      <div class="ri">防护</div><div class="ri">应用与服务</div><div class="ri">系统</div>
+    </div>
+    <div class="main">
+      <div class="ph"><div><div class="tt">总览</div><div class="sb">网通不通、谁在用、哪里不对</div></div><span class="sp"></span><div class="bt2">近 24 小时</div></div>
+
+      <div class="z"><b>A 读数带</b>四项并排，每项＝值 + 单位 + 24h 线 + 阈值色点；不在这里放按钮
+        <div class="grid4" style="margin-top:8px">
+          <div class="z" style="min-height:72px"><b>A1</b>流量<em style="font-style:normal;color:#8b93a1"> · 线</em></div>
+          <div class="z" style="min-height:72px"><b>A2</b>在线设备</div>
+          <div class="z" style="min-height:72px"><b>A3</b>延迟 / 丢包</div>
+          <div class="z" style="min-height:72px"><b>A4</b>负载 / 内存</div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div>
+          <div class="z"><b>B 线路</b>表：线路 / 状态 / 地址 / 速率 / 在线；一行一对象，右侧箭头进家页
+            <div class="rows"><div class="ln l"></div><div class="ln l"></div><div class="ln l"></div></div>
+          </div>
+          <div class="z" style="margin-top:10px"><b>C 需要注意</b>一行一事件：时间 + 一句 + 影响面 + 一个出口按钮
+            <div class="rows"><div class="ln l"></div><div class="ln l"></div><div class="ln m"></div></div>
+          </div>
+        </div>
+        <div>
+          <div class="z" style="min-height:212px"><b>D 对象速览</b>四组（设备 / 应用 / 规则 / 证书），每组 3 行，每行一个读数；点行开抽屉
+            <div class="rows" style="gap:10px"><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div><div class="ln m"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>先给四个总量（决定要不要往下看），再给"哪条线不对"（定位），最后给"还能深挖什么"（入口）。左栏写"发生了什么"，右栏写"有哪些东西"，两类信息不混排。</div>
+</section>
+
+<!-- T2 -->
+<section class="wf" id="wf-t2">
+  <div class="wfh"><span class="cls">T2</span><b>清单</b><span>19 页 · 应用管理 / DHCP 与地址 / NAT / 防火墙 / 路由 / 隧道 / 证书 / 容器…</span></div>
+  <div class="frame">
+    <div class="rail">
+      <div class="rb">OSS 侧栏</div>
+      <div class="ri">总览</div><div class="ri">网络</div><div class="ri">通行</div>
+      <div class="ri">防护</div><div class="ri" on>应用与服务</div><div class="ri">系统</div>
+    </div>
+    <div class="main">
+      <div class="ph"><div><div class="tt">应用与服务</div><div class="sb">装了什么、开着没</div></div><span class="sp"></span><div class="bt">安装应用</div></div>
+
+      <div class="z"><b>A 筛选条</b>计数（共 n / 在用 n / 异常 n）＋ 搜索 ＋ ≤2 个筛选项 ＋ 视图切换；不再放第三个筛选
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <span class="chip" on>全部 8</span><span class="chip">在用 3</span><span class="chip">未启用 5</span>
+          <span class="sp" style="flex:1"></span>
+          <div style="width:180px;height:22px;border:1px solid var(--line);border-radius:4px;background:#fff"></div>
+        </div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>B 行表（行卡变体：对象有身份）</b>列顺序固定：对象 → 关键事实 → 状态 → 读数 → 动作（右对齐）
+        <div class="rows">
+          <div style="display:grid;grid-template-columns:26px 150px 1fr 90px 60px 120px;gap:8px;align-items:center">
+            <div class="ln" style="height:26px;width:26px;border-radius:4px"></div><div class="ln m" style="height:9px"></div>
+            <div class="ln l"></div><div class="ln s"></div><div class="ln s"></div><div class="ln m"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:26px 150px 1fr 90px 60px 120px;gap:8px;align-items:center">
+            <div class="ln" style="height:26px;width:26px;border-radius:4px"></div><div class="ln m" style="height:9px"></div>
+            <div class="ln l"></div><div class="ln s"></div><div class="ln s"></div><div class="ln m"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:26px 150px 1fr 90px 60px 120px;gap:8px;align-items:center">
+            <div class="ln" style="height:26px;width:26px;border-radius:4px"></div><div class="ln m" style="height:9px"></div>
+            <div class="ln l"></div><div class="ln s"></div><div class="ln s"></div><div class="ln m"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>B' 行表（纯表变体：规则 / 映射 / 路由）</b>行高 40，不放大图标；同一页只准一种行形态
+        <div class="rows">
+          <div style="display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr 70px 110px;gap:8px">
+            <div class="ln l"></div><div class="ln l"></div><div class="ln m"></div><div class="ln m"></div><div class="ln s"></div><div class="ln m"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr 70px 110px;gap:8px">
+            <div class="ln l"></div><div class="ln l"></div><div class="ln m"></div><div class="ln m"></div><div class="ln s"></div><div class="ln m"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div class="z"><b>C 空态</b>一行说明 + 一个动作，不画插图；三态占位同高
+          <div class="d" style="margin-top:6px">「还没有规则。加一条，或从模板导入。」＋〔加一条〕</div></div>
+        <div class="z"><b>D 批量条</b>仅选中时出现，压在行表之上：已选 n ＋ 批量动作 ＋ 取消</div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>清单的任务是"找 + 比 + 改"。列顺序就是读的顺序（对象→判断→数字→操作），动作永远最右，避免误点；状态固定在第 3 列，跨页同一位置。两种变体只差"对象"这一格，行高与列序都不许变。</div>
+</section>
+
+<!-- T3 -->
+<section class="wf" id="wf-t3">
+  <div class="wfh"><span class="cls">T3</span><b>对象家页</b><span>5 页 · mihomo / sing-box / Tailscale / ZeroTier（同一组件）＋ 单条连接详情</span></div>
+  <div class="frame">
+    <div class="rail">
+      <div class="rb">OSS 侧栏</div>
+      <div class="ri">总览</div><div class="ri">网络</div><div class="ri">通行</div>
+      <div class="ri">防护</div><div class="ri" on>应用与服务</div><div class="ri">系统</div>
+    </div>
+    <div class="main">
+      <div class="z" style="margin-bottom:10px"><b>A 页头对象栏</b>对象名 ＋ 状态胶囊 ＋ 版本 ＋ 主动作（启停）；面包屑：应用 › 应用管理 › mihomo
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+          <div class="ln m" style="height:12px;width:90px"></div>
+          <span class="chip" on>运行中</span><span class="chip">1.19.2</span>
+          <span style="flex:1"></span><span class="chip">停用</span>
+        </div>
+      </div>
+
+      <div class="z"><b>B 分区导航</b>≤6 项，顺序固定：现状 / 设置 / 规则 / 日志 / 危险；不随对象增减
+        <div class="tabs" style="margin-top:8px"><div class="tb" on>现状</div><div class="tb">设置</div>
+          <div class="tb">分流规则</div><div class="tb">日志</div><div class="tb">危险区</div></div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>C 现状</b>3–4 个读数 ＋ 最近一次变更；读数带单位与时间
+        <div class="grid3" style="margin-top:8px">
+          <div class="z" style="min-height:48px"><b>C1</b>出口模式</div>
+          <div class="z" style="min-height:48px"><b>C2</b>今日命中</div>
+          <div class="z" style="min-height:48px"><b>C3</b>最近生效</div>
+        </div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>D 设置</b>字段行：标签 160 ＋ 控件 ＋ 说明；分组标题；保存条跟随
+        <div class="fld"><span>监听端口</span><div class="ctl"></div><span class="d">TUN · 无对外端口</span></div>
+        <div class="fld"><span>出口模式</span><div class="ctl"></div><span class="d">按规则分流</span></div>
+        <div class="fld"><span>内核版本</span><div class="ctl"></div><span class="d">随面板升级</span></div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>E 规则</b>可增删的行表，沿用 T2 的列顺序；不做独立判据表
+        <div class="rows"><div class="ln l"></div><div class="ln l"></div><div class="ln m"></div></div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div class="z"><b>F 日志</b>最近 20 条，时间在左，行内一个出口</div>
+        <div class="z"><b>G 危险区</b>停用 / 重置 / 卸载；写影响面与回滚，不与普通开关同区</div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>进家页多半先"看看现在怎么样"，所以现状在配置前；规则依赖配置里的出口与端口，所以排在配置后；日志用于追因；危险动作单独成区并写影响面，避免和普通开关混排成一行。</div>
+</section>
+
+<!-- T4 -->
+<section class="wf" id="wf-t4">
+  <div class="wfh"><span class="cls">T4</span><b>设置表单</b><span>4 页 · 网络设置 / 系统设置 / WAN 故障转移 / DNS 重定向</span></div>
+  <div class="frame">
+    <div class="rail">
+      <div class="rb">OSS 侧栏</div>
+      <div class="ri">总览</div><div class="ri">网络</div><div class="ri">通行</div>
+      <div class="ri">防护</div><div class="ri">应用与服务</div><div class="ri" on>系统</div>
+    </div>
+    <div class="main">
+      <div class="ph"><div><div class="tt">网络设置</div><div class="sb">接口、拨号与地址；改动会重连</div></div></div>
+
+      <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px">
+        <div class="z"><b>A 分组导航</b>≤8 组，组名即内容分区；不在这里放保存
+          <div class="rows"><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div></div>
+        </div>
+        <div>
+          <div class="z"><b>B 分节表单</b>节标题 ＋ 字段行（标签 160 / 控件 / 说明与单位）
+            <div class="fld"><span>接口</span><div class="ctl"></div><span class="d">eth0 · 1000 Mbps</span></div>
+            <div class="fld"><span>拨号方式</span><div class="ctl"></div><span class="d">PPPoE</span></div>
+            <div class="fld"><span>账号</span><div class="ctl"></div><span class="d">已保存</span></div>
+            <div class="fld"><span>MTU</span><div class="ctl"></div><span class="d">1500（默认）</span></div>
+          </div>
+          <div class="z" style="margin-top:10px"><b>B2 第二节</b>同一页最多 4 节；节内字段 ≤8
+            <div class="fld"><span>地址范围</span><div class="ctl"></div><span class="d">192.168.10.0/24</span></div>
+            <div class="fld"><span>租期</span><div class="ctl"></div><span class="d">12 小时</span></div>
+          </div>
+          <div class="savebar"><b style="color:#0f1317">改动 2 项</b><span class="d">保存后这条线会重连，断网约 5–15 秒</span>
+            <span class="sp"></span><span class="bt2">放弃</span><span class="bt">保存</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>设置页的失败模式是"改了半天不知道存没存"。保存条因此常驻视野，写清"改动 n 项"与代价（会断多久），放弃与保存并排，让出口和风险同时可见。</div>
+</section>
+
+<!-- T5 -->
+<section class="wf" id="wf-t5">
+  <div class="wfh"><span class="cls">T5</span><b>单功能页</b><span>7 页 · WAN 质量 / IPv6 状态 / 电源与磁盘 / Wi-Fi 访客 AP / AdGuard / Mosquitto / 登录防护 / 自监控内存</span></div>
+  <div class="frame">
+    <div class="rail">
+      <div class="rb">OSS 侧栏</div>
+      <div class="ri">总览</div><div class="ri" on>网络</div><div class="ri">通行</div>
+      <div class="ri">防护</div><div class="ri">应用与服务</div><div class="ri">系统</div>
+    </div>
+    <div class="main">
+      <div class="ph"><div><div class="tt">WAN 质量探测</div><div class="sb">这条线的延时与丢包是怎么测的</div></div><span class="sp"></span><div class="bt2">立即测试</div></div>
+
+      <div class="z"><b>A 现场读数</b>2–4 项，带单位与时间；取不到写"未取到"，不写 0
+        <div class="grid3" style="margin-top:8px">
+          <div class="z" style="min-height:48px"><b>A1</b>延迟 12 ms</div>
+          <div class="z" style="min-height:48px"><b>A2</b>丢包 0.2%</div>
+          <div class="z" style="min-height:48px"><b>A3</b>抖动 3 ms</div>
+        </div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>B 配置卡</b>1–3 行字段，就地改；只放这一件事需要的参数
+        <div class="fld"><span>探测目标</span><div class="ctl"></div><span class="d">默认：网关 + 两个公网地址</span></div>
+        <div class="fld"><span>间隔</span><div class="ctl"></div><span class="d">30 秒</span></div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>C 动作区</b>写清会断多久 / 影响谁；最多两个按钮
+        <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+          <span class="bt2">保存</span><span class="bt2">重置为默认</span>
+          <span class="d" style="margin-left:6px">保存后下一轮探测生效，不断网</span>
+        </div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>D 最近记录</b>≤5 条，时间在左；一行一句
+        <div class="rows"><div class="ln l"></div><div class="ln l"></div><div class="ln m"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>这类页只有一个主题，拆成多页就散了。顺序固定为"现场 → 唯一可改处 → 动作与代价 → 最近发生"，四段的顺序不可调，页面之间只换文字。</div>
+</section>
+
+<!-- T6 -->
+<section class="wf" id="wf-t6">
+  <div class="wfh"><span class="cls">T6</span><b>可视化</b><span>7 页 · 拓扑 / 流向 / 规则链 / 接线 / 抓包 / 测速 / 唤醒</span></div>
+  <div class="frame">
+    <div class="rail">
+      <div class="rb">OSS 侧栏</div>
+      <div class="ri">总览</div><div class="ri" on>网络</div><div class="ri">通行</div>
+      <div class="ri">防护</div><div class="ri">应用与服务</div><div class="ri">系统</div>
+    </div>
+    <div class="main">
+      <div class="ph"><div><div class="tt">网络拓扑</div><div class="sb">谁连着谁、走哪条线</div></div><span class="sp"></span><div class="bt2">刷新</div></div>
+
+      <div class="z"><b>A 工具条</b>视图切换 ＋ 时间窗 ＋ 筛选 ＋ 图例（≤4 项）；工具条在窄屏不横向滚
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+          <div class="tabs"><div class="tb" on>物理</div><div class="tb">逻辑</div></div>
+          <span class="chip" on>在线 14</span>
+          <span class="sp" style="flex:1"></span>
+          <span class="chip">线路</span><span class="chip">设备</span><span class="chip">容器</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:10px;margin-top:10px">
+        <div class="z" style="padding:0;border-style:dashed"><b>B 画布</b>
+          <div class="cv">
+            <div class="cz" style="left:40%;top:12%">wan1</div>
+            <div class="cz" style="left:40%;top:42%">本机</div>
+            <div class="cz" style="left:16%;top:72%">lan1</div>
+            <div class="cz" style="left:64%;top:72%">docker0</div>
+          </div>
+        </div>
+        <div>
+          <div class="z" style="min-height:150px"><b>C 选中读数</b>对象名 ＋ 3–5 个读数 ＋ 1 个动作；跟着选中节点走
+            <div class="rows"><div class="ln l"></div><div class="ln m"></div><div class="ln m"></div><div class="ln s"></div></div>
+            <div style="margin-top:8px"><span class="bt2">打开这个对象</span></div>
+          </div>
+          <div class="z" style="margin-top:10px;min-height:76px"><b>D 空态</b>画布内一行说明 ＋ 刷新；不画插图</div>
+        </div>
+      </div>
+      <div class="legend"><span><i style="background:#15803d"></i>在用</span><span><i style="background:#a5620a"></i>待命</span><span><i style="background:#c8ccd3"></i>离线</span></div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>可视化的主体是图，画布必须先占 60% 以上，不能缩成一张卡塞在列表下面；读数与动作跟着选中对象走，图本身就是操作面，而不是"看图 + 去别页改"。</div>
+</section>
+
+<!-- T7 -->
+<section class="wf" id="wf-t7">
+  <div class="wfh"><span class="cls">T7</span><b>时序日志</b><span>9 页 · 告警中心 / 切换记录 / 连接历史 ×3 / 实时指标 ×4 / DNS 指标</span></div>
+  <div class="frame">
+    <div class="rail">
+      <div class="rb">OSS 侧栏</div>
+      <div class="ri" on>总览</div><div class="ri">网络</div><div class="ri">通行</div>
+      <div class="ri">防护</div><div class="ri">应用与服务</div><div class="ri">系统</div>
+    </div>
+    <div class="main">
+      <div class="ph"><div><div class="tt">告警中心</div><div class="sb">按严重度排，先看上面</div></div><span class="sp"></span><div class="bt2">全部标记已读</div></div>
+
+      <div class="z"><b>A 时间窗与筛选</b>近 1h / 24h / 7d ＋ 类型筛选 ＋ 搜索 ＋ 总数
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+          <div class="tabs"><div class="tb">近 1h</div><div class="tb" on>24h</div><div class="tb">7d</div></div>
+          <span class="chip">全部 12</span><span class="chip">严重 2</span><span class="chip">提示 7</span>
+        </div>
+      </div>
+
+      <div class="z" style="margin-top:10px"><b>B 事件行</b>时间（等宽 40）＋ 类型色条 ＋ 一句 ＋ 影响面 ＋ 一个出口；每行高 52
+        <div class="rows">
+          <div style="display:grid;grid-template-columns:44px 3px 1fr 150px 84px;gap:8px;align-items:center">
+            <div class="ln s"></div><div style="height:24px;background:#b91c1c;border-radius:2px"></div><div class="ln l"></div><div class="ln m"></div><div class="ln s"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:44px 3px 1fr 150px 84px;gap:8px;align-items:center">
+            <div class="ln s"></div><div style="height:24px;background:#a5620a;border-radius:2px"></div><div class="ln l"></div><div class="ln m"></div><div class="ln s"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:44px 3px 1fr 150px 84px;gap:8px;align-items:center">
+            <div class="ln s"></div><div style="height:24px;background:#a5620a;border-radius:2px"></div><div class="ln l"></div><div class="ln m"></div><div class="ln s"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div class="z"><b>C 分页</b>「加载更多」或页码；写清总数与已显示</div>
+        <div class="z"><b>D 空态</b>「这段时间没有记录」＋ 放宽时间窗；不画插图</div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>日志靠时间锚点扫读，时间必须最左且等宽；每行都要带"影响面"一句，否则只知道出事、不知道影响谁；出口跟着行，不设全局批量按钮（除了标记已读）。</div>
+</section>
+
+<!-- T8 -->
+<section class="wf" id="wf-t8">
+  <div class="wfh"><span class="cls">T8</span><b>系统页</b><span>4 页 · 登录 / 不可用 / 404 / 关于</span></div>
+  <div class="frame">
+    <div class="main" style="padding:20px">
+      <div class="split">
+        <div class="z" style="padding:14px"><b>登录</b>居中卡 360 宽（标题 ＋ 一个输入 ＋ 主按钮 ＋ 错误位）；无侧栏
+          <div class="wcard" style="margin-top:12px">
+            Ostium
+            <div class="inp"></div>
+            <div class="btn2">进入</div>
+          </div>
+        </div>
+        <div class="z" style="padding:14px"><b>不可用 / 404</b>居中说明 ＋ 原因 ＋ 一个出口
+          <div class="wcard" style="margin-top:12px;text-align:left">
+            这个页面在当前构建里没有<br>
+            <span style="color:#8b93a1">可能没启用，或版本不含它</span>
+            <div style="margin-top:10px"><span class="bt2">回总览</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="z" style="margin-top:10px"><b>关于</b>读数表（版本 / 构建 / 内核 / 许可）＋ 一个出口；不做成"设置页"
+        <div class="fld"><span>版本</span><div class="ctl"></div><span class="d">26.14.3</span></div>
+        <div class="fld"><span>构建</span><div class="ctl"></div><span class="d">git 1e95ba7e</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>为什么这样排：</b>这四页只有一个动作，所以居中、单一出口，不设侧栏与多按钮；关于页用读数表而不是表单，避免被当成可改的设置。</div>
+</section>
+
+</body>
+</html>
