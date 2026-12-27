@@ -25,6 +25,7 @@ export default {
     enabled: "Enabled",
     disabled: "Disabled",
     owner_app: "App-managed · {app}",
+    drawer_owner: "Owner app",
     go_app: "Open app",
     view: "View",
     more: "More",

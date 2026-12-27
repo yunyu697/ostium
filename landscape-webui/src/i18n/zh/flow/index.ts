@@ -25,6 +25,7 @@ export default {
     enabled: "已启用",
     disabled: "已停用",
     owner_app: "应用托管 · {app}",
+  drawer_owner: "归属应用",
     go_app: "在应用管理",
     view: "查看",
     more: "更多",

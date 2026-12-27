@@ -675,3 +675,265 @@ html[data-skin="hig"] .pg-page.dm-page .dm-flow-lines {
       minmax(0, 1.1fr) minmax(0, 0.95fr) 148px;
   }
 }
+/* ── 分流策略清单（T2 排法第二个落地页）────────────────────────────────
+ * 与设备页同形态：表头 36 / 行 118 / 白砖内无外框 / 选中左 3px 主色条，
+ * 选中即出右侧抽屉（挤压），未选中不占位。 */
+html[data-skin="hig"] .pg-page.flow-page .flow-shell {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+}
+html[data-skin="hig"] .pg-page.flow-page .flow-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-head,
+html[data-skin="hig"] .pg-page.flow-page .fl-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 2.15fr) minmax(0, 0.7fr) minmax(0, 1.95fr)
+    minmax(0, 0.85fr) minmax(0, 1fr) 168px;
+  align-items: center;
+  gap: 16px;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-table { padding: 0 6px; }
+html[data-skin="hig"] .pg-page.flow-page .fl-head {
+  height: var(--v0-thead);
+  color: var(--v0-faint);
+  font-size: var(--v0-fs-th);
+  font-weight: 500;
+  border-bottom: 1px solid var(--v0-line);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-head-ops {
+  text-align: right;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-row {
+  position: relative;
+  min-height: var(--v0-row-list);
+  border-bottom: 1px solid var(--v0-line2);
+  cursor: pointer;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-row:last-child {
+  border-bottom: none;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 2px;
+  background: transparent;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-row:hover {
+  background: var(--v0-line2);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-row.is-sel {
+  background: var(--v0-acc-soft);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-row.is-sel::before {
+  background: var(--v0-acc);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-row:focus-visible {
+  outline: 2px solid var(--v0-acc);
+  outline-offset: -2px;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-cell {
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-flow__title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-name {
+  font-size: var(--v0-fs-h);
+  font-weight: 600;
+  color: var(--v0-txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-id {
+  flex: none;
+  font-size: var(--v0-fs-badge);
+  color: var(--v0-faint);
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-owners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-num {
+  font-size: var(--v0-fs-item);
+  font-weight: 600;
+  color: var(--v0-txt);
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-muted {
+  color: var(--v0-faint);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-update {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-mut);
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-ops {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+/* 抽屉：与设备页同一形态，宽档 420、窄档 360。 */
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer {
+  flex: 0 0 420px;
+  width: 420px;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - var(--v0-topbar-h) - 44px);
+  background: var(--v0-panel);
+  border: 1px solid var(--v0-line);
+  border-radius: var(--v0-r-brick);
+  overflow: hidden;
+}
+@media (max-width: 1519.98px) {
+  html[data-skin="hig"] .pg-page.flow-page .fl-drawer {
+    flex-basis: 360px;
+    width: 360px;
+  }
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__head {
+  flex: 0 0 auto;
+  height: var(--v0-panel-head-h);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--v0-line);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__tt {
+  flex: 1;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__title {
+  font-size: var(--v0-fs-h);
+  font-weight: 600;
+  color: var(--v0-txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__sub {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--v0-idle);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-dot[data-on="true"] {
+  background: var(--v0-ok);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__x {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--v0-line);
+  border-radius: var(--v0-r-btn);
+  background: transparent;
+  color: var(--v0-mut);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__x:hover {
+  background: var(--v0-line2);
+  color: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--v0-brick-pad-x);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-kv {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--v0-line2);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-kv:last-child {
+  border-bottom: none;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-kv .k {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-kv .v {
+  font-size: var(--v0-fs-body);
+  color: var(--v0-txt);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-drawer__foot {
+  flex: 0 0 auto;
+  height: var(--v0-panel-foot-h);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--v0-line);
+}
+/* 窄档（<1520）：左侧默认卡与列表上下排，别让 4 列网格把卡片标题挤成竖排；
+ * 列宽同步收紧，表头与时间读数一律不断行。 */
+html[data-skin="hig"] .pg-page.flow-page .fl-update,
+html[data-skin="hig"] .pg-page.flow-page .fl-head > span {
+  white-space: nowrap;
+}
+@media (max-width: 1519.98px) {
+  html[data-skin="hig"] .pg-page.flow-page .flow-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-skin="hig"] .pg-page.flow-page .flow-list {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  /* 窄档先给列表（对象本身在第一屏），默认 Flow 卡排到下方。 */
+  html[data-skin="hig"] .pg-page.flow-page .flow-aside {
+    grid-column: 1 / -1;
+    order: 2;
+  }
+  html[data-skin="hig"] .pg-page.flow-page .fl-head,
+  html[data-skin="hig"] .pg-page.flow-page .fl-row {
+    grid-template-columns:
+      minmax(0, 1.7fr) minmax(0, 0.85fr) minmax(0, 1.5fr)
+      minmax(0, 0.9fr) minmax(0, 1.2fr) 130px;
+    gap: 12px;
+  }
+}
