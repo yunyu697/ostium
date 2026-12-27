@@ -2,6 +2,15 @@ export default {
   title: "Egress & Failover",
   subtitle:
     "App wirings, primary/standby egress and switch history for mihomo and sing-box. Members are matched by the client's source address.",
+  lede_live:
+    "{active} in service · standby {standby} · {n} switch(es) in 1h · last {at}",
+  nav_aria: "Section navigation",
+  nav_now: "Now",
+  nav_path: "Path",
+  nav_scope: "Scopes & wirings",
+  nav_latency: "Latency",
+  nav_events: "Takeovers",
+  scope_counts: "{s} scopes · {w} wirings",
   loading: "Reading wiring state",
   empty: "No app wirings or egress scopes yet.",
   error: "Failed to read failover state",

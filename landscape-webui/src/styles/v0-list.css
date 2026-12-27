@@ -141,6 +141,32 @@ html[data-skin="hig"] .pg-page .app-bare > .pg-sec--list {
   flex: 0 0 auto;
 }
 
+/* 非清单段（对象块 / 图形 / 记录流）：段头 44 + 段体一块面板。
+ * 与 .pg-sec--list 的区别只有段体形态——清单段体是行表，这里段体是自定义内容；
+ * 两者的段头同档，页面不再各自套 n-card（砖套砖）。按内容高，不参与分高。 */
+html[data-skin="hig"] .pg-page .pg-sec--panel {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__head {
+  min-height: 44px;
+  align-items: center;
+}
+html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__head > .pg-sec__act {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__body {
+  min-width: 0;
+  padding: 16px;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 16px;
+}
+
 /* 行内状态：色点 + 文本，不用胶囊。胶囊一多整张表就是一片色块。 */
 .list-st {
   display: inline-flex;

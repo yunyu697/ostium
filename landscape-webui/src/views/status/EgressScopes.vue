@@ -80,10 +80,14 @@ onMounted(() => {
   load();
   // 只读页没有操作入口，靠轮询跟上面板里的切换；静默刷新，不闪 spinner。
   timer = window.setInterval(() => load(true), 15000);
+  scroller = document.querySelector(".pg-page") as HTMLElement | null;
+  scroller?.addEventListener("scroll", syncActive, { passive: true });
 });
 
 onBeforeUnmount(() => {
   if (timer) window.clearInterval(timer);
+  scroller?.removeEventListener("scroll", syncActive);
+  scroller = null;
 });
 
 const firstScope = computed<EgressScope | null>(() => scopes.value[0] ?? null);
@@ -205,8 +209,15 @@ function flowTone(state?: string | null): TagType {
 }
 
 function stateTone(state?: string | null): TagType {
-  if (state === "normal") return "success";
-  if (state === "standby_active" || state === "flapping") return "warning";
+  if (state === "normal" || state === "active") return "success";
+  // degraded 是「主出口还在但备位缺/探测失败」，属于要处理的异常，不是中性；
+  // 掉到 default 灰会让页头最重要的那枚 chip 看不出问题（C9 颜色只承担状态）。
+  if (
+    state === "degraded" ||
+    state === "standby_active" ||
+    state === "flapping"
+  )
+    return "warning";
   if (state === "both_down") return "error";
   if (state === "manual_hold") return "info";
   return "default";
@@ -449,9 +460,69 @@ function openWiringDetail(wiring: AppWiring) {
   detailWiring.value = wiring;
 }
 
+// T3 家页 A 项「分区导航」：5 段固定顺序，点谁滚到谁；滚动时高亮跟着位置走，
+// 让「接管记录在页面下部」这件事从「滚两屏才知道」变成一次点击。
+const secNow = ref<HTMLElement | null>(null);
+const secPath = ref<HTMLElement | null>(null);
+const secScope = ref<HTMLElement | null>(null);
+const secLatency = ref<HTMLElement | null>(null);
+const secEvents = ref<HTMLElement | null>(null);
+
+const SEC_IDS = ["now", "path", "scope", "latency", "events"] as const;
+type SecId = (typeof SEC_IDS)[number];
+
+const activeSec = ref<SecId>("now");
+
+const navItems = computed<{ id: SecId; label: string }[]>(() => [
+  { id: "now", label: t("wiring.nav_now") },
+  { id: "path", label: t("wiring.nav_path") },
+  { id: "scope", label: t("wiring.nav_scope") },
+  { id: "latency", label: t("wiring.nav_latency") },
+  { id: "events", label: t("wiring.nav_events") },
+]);
+
+function secEl(id: SecId): HTMLElement | null {
+  if (id === "now") return secNow.value;
+  if (id === "path") return secPath.value;
+  if (id === "scope") return secScope.value;
+  if (id === "latency") return secLatency.value;
+  return secEvents.value;
+}
+
+let scroller: HTMLElement | null = null;
+
+function syncActive() {
+  if (!scroller) return;
+  // 锚点取滚动容器顶下 120：段头刚滚进视野算「到了这一段」。
+  const anchor = scroller.getBoundingClientRect().top + 120;
+  let cur: SecId = "now";
+  for (const id of SEC_IDS) {
+    const el = secEl(id);
+    if (el && el.getBoundingClientRect().top <= anchor) cur = id;
+  }
+  activeSec.value = cur;
+}
+
+function jumpTo(id: SecId) {
+  activeSec.value = id;
+  secEl(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 const updatedText = computed(() =>
   updatedAt.value ? new Date(updatedAt.value).toLocaleTimeString() : "",
 );
+
+// 页头一句话必须是现状，不是页面自述（T3「对象是目录、状态是首屏」）。
+const ledeText = computed(() => {
+  const scope = firstScope.value;
+  if (!scope) return t("wiring.subtitle");
+  return t("wiring.lede_live", {
+    active: egressLabel(scope.active_egress),
+    standby: standbyLabel(scope),
+    n: scope.switch_count_1h,
+    at: formatTime(scope.last_switch_at),
+  });
+});
 </script>
 
 <template>
@@ -460,6 +531,12 @@ const updatedText = computed(() =>
       <div>
         <h1 class="pg-title">
           {{ t("wiring.title") }}
+          <span
+            v-if="firstScope"
+            class="eg-chip"
+            :data-tone="stateTone(firstScope.state)"
+            >{{ stateLabel(firstScope.state) }}</span
+          >
           <n-tag
             v-if="membership === 'source_cidr'"
             size="small"
@@ -469,7 +546,7 @@ const updatedText = computed(() =>
             >{{ t("wiring.membership_source_cidr") }}</n-tag
           >
         </h1>
-        <div class="pg-lede">{{ t("wiring.subtitle") }}</div>
+        <div class="pg-lede">{{ ledeText }}</div>
       </div>
       <span class="pg-sp" />
       <PageFresh @refresh="load" />
@@ -489,8 +566,24 @@ const updatedText = computed(() =>
         class="egress-empty"
       />
 
-      <n-flex v-else vertical :size="16">
-        <div class="pg-stats">
+      <div v-else class="eg-body">
+        <!-- A 分区导航：5 项；点谁滚到谁，高亮跟着滚动位置走（状态，不是装饰） -->
+        <nav class="eg-nav" :aria-label="t('wiring.nav_aria')">
+          <button
+            v-for="item in navItems"
+            :key="item.id"
+            type="button"
+            class="eg-nav__item"
+            :class="{ 'is-on': activeSec === item.id }"
+            :aria-current="activeSec === item.id ? 'true' : undefined"
+            @click="jumpTo(item.id)"
+          >
+            {{ item.label }}
+          </button>
+        </nav>
+
+        <!-- B 现状：4 个读数 + 最近一次切换（读数条与清单页同档 44） -->
+        <div ref="secNow" class="pg-stats">
           <div class="pg-stat">
             <div class="tp">
               <span class="ico" data-tone="prim">
@@ -560,42 +653,52 @@ const updatedText = computed(() =>
           </div>
         </div>
 
-        <n-card class="m3-detail-card egress-card">
-          <template #header>
-            <div class="section-title">
-              <strong>{{ t("wiring.topology") }}</strong>
-            </div>
-          </template>
+        <!-- C 路径：拓扑 -->
+        <section ref="secPath" class="pg-sec pg-sec--panel">
+          <div class="pg-sec__head">
+            <span>{{ t("wiring.topology") }}</span>
+            <span class="pg-note">{{ t("wiring.topology_hint") }}</span>
+          </div>
+          <div class="pg-sec__body">
+            <n-empty
+              v-if="scopes.length === 0"
+              :description="t('wiring.empty')"
+              class="section-empty"
+            />
+            <ScopeTopology
+              v-else
+              :scope="firstScope"
+              :wirings="wirings"
+              :apps="apps"
+            />
+          </div>
+        </section>
 
-          <n-empty
-            v-if="scopes.length === 0"
-            :description="t('wiring.empty')"
-            class="section-empty"
-          />
-          <ScopeTopology
-            v-else
-            :scope="firstScope"
-            :wirings="wirings"
-            :apps="apps"
-          />
-        </n-card>
-
-        <n-grid cols="1 980:2" x-gap="16" y-gap="16">
-          <n-grid-item>
-            <n-card class="m3-detail-card egress-card">
-              <template #header>
-                <div class="section-title">
-                  <strong>{{ t("wiring.scopes") }}</strong>
-                  <span class="section-hint">{{ scopes.length }}</span>
-                </div>
-              </template>
-
+        <!-- D 作用域与接线：一个段两列，左作用域右接线 -->
+        <section ref="secScope" class="pg-sec pg-sec--panel">
+          <div class="pg-sec__head">
+            <span>{{ t("wiring.scope") }}</span>
+            <span class="pg-note">
+              {{
+                t("wiring.scope_counts", {
+                  s: scopes.length,
+                  w: wirings.length,
+                })
+              }}
+            </span>
+          </div>
+          <div class="pg-sec__body eg-cols">
+            <div class="eg-col">
+              <div class="eg-col__t">
+                <span>{{ t("wiring.scopes") }}</span>
+                <i>{{ scopes.length }}</i>
+              </div>
               <n-empty
                 v-if="scopes.length === 0"
                 :description="t('wiring.empty')"
                 class="section-empty"
               />
-              <template v-else>
+              <div v-else class="eg-col__body">
                 <div
                   v-for="scope in scopes"
                   :key="scope.scope_id"
@@ -739,25 +842,20 @@ const updatedText = computed(() =>
                     {{ scope.system_flow.last_error }}
                   </div>
                 </div>
-              </template>
-            </n-card>
-          </n-grid-item>
+              </div>
+            </div>
 
-          <n-grid-item>
-            <n-card class="m3-detail-card egress-card">
-              <template #header>
-                <div class="section-title">
-                  <strong>{{ t("wiring.wirings") }}</strong>
-                  <span class="section-hint">{{ wirings.length }}</span>
-                </div>
-              </template>
-
+            <div class="eg-col">
+              <div class="eg-col__t">
+                <span>{{ t("wiring.wirings") }}</span>
+                <i>{{ wirings.length }}</i>
+              </div>
               <n-empty
                 v-if="wirings.length === 0"
                 :description="t('wiring.empty')"
                 class="section-empty"
               />
-              <template v-else>
+              <div v-else class="eg-col__body">
                 <div
                   v-for="wiring in wirings"
                   :key="wiring.wiring_id"
@@ -817,180 +915,184 @@ const updatedText = computed(() =>
                     {{ t("wiring.idle_note") }}
                   </div>
                 </div>
-              </template>
-            </n-card>
-          </n-grid-item>
-        </n-grid>
-
-        <n-card class="m3-detail-card egress-card latency-card">
-          <template #header>
-            <div class="section-title">
-              <strong>{{ t("wiring.latency_title") }}</strong>
+              </div>
             </div>
-          </template>
+          </div>
+        </section>
 
-          <n-empty
-            v-if="wirings.length === 0"
-            :description="t('wiring.empty')"
-            class="section-empty"
-          />
-          <div v-else class="lat-bars">
-            <div
-              v-for="wiring in wirings"
-              :key="wiring.wiring_id"
-              class="lat-row"
-            >
-              <div class="lat-head">
-                <b>{{ wiring.app_id }}</b>
-                <span class="lat-sp" />
-                <i v-if="latencyItem(wiring)?.available">
-                  {{ latencyItem(wiring)?.p95_ms }} ms · p95
-                </i>
-                <i v-else class="lat-muted">{{ latencyEmptyLabel(wiring) }}</i>
-              </div>
-
+        <!-- E 延迟：分位条 -->
+        <section ref="secLatency" class="pg-sec pg-sec--panel">
+          <div class="pg-sec__head">
+            <span>{{ t("wiring.latency_title") }}</span>
+            <span class="pg-note">{{ t("wiring.latency_hint") }}</span>
+          </div>
+          <div class="pg-sec__body">
+            <n-empty
+              v-if="wirings.length === 0"
+              :description="t('wiring.empty')"
+              class="section-empty"
+            />
+            <div v-else class="lat-bars">
               <div
-                v-if="latencyItem(wiring)?.available"
-                class="lat-track"
-                role="img"
-                :aria-label="`${wiring.app_id} p50 ${latencyItem(wiring)?.p50_ms} ms, p95 ${latencyItem(wiring)?.p95_ms} ms, max ${latencyItem(wiring)?.max_ms} ms`"
+                v-for="wiring in wirings"
+                :key="wiring.wiring_id"
+                class="lat-row"
               >
-                <i
-                  class="a"
-                  :style="{ width: latencyPct(latencyItem(wiring)?.p50_ms) }"
-                ></i>
-                <i
-                  class="b"
-                  :style="{
-                    left: latencyPct(latencyItem(wiring)?.p50_ms),
-                    width: latencyBand(
-                      latencyItem(wiring)?.p50_ms,
-                      latencyItem(wiring)?.p95_ms,
-                    ),
-                  }"
-                ></i>
-                <i
-                  class="c"
-                  :style="{
-                    left: latencyPct(latencyItem(wiring)?.p95_ms),
-                    width: latencyBand(
-                      latencyItem(wiring)?.p95_ms,
-                      latencyItem(wiring)?.max_ms,
-                    ),
-                  }"
-                ></i>
-              </div>
+                <div class="lat-head">
+                  <b>{{ wiring.app_id }}</b>
+                  <span class="lat-sp" />
+                  <i v-if="latencyItem(wiring)?.available">
+                    {{ latencyItem(wiring)?.p95_ms }} ms · p95
+                  </i>
+                  <i v-else class="lat-muted">{{ latencyEmptyLabel(wiring) }}</i>
+                </div>
 
-              <div v-if="latencyItem(wiring)?.available" class="lat-foot">
-                <span>p50 {{ latencyItem(wiring)?.p50_ms }} ms</span>
-                <span>p95 {{ latencyItem(wiring)?.p95_ms }} ms</span>
-                <span>max {{ latencyItem(wiring)?.max_ms }} ms</span>
-                <span class="lat-sp" />
-                <span class="lat-muted">
-                  {{
-                    t("wiring.latency_samples", {
-                      n: latencyItem(wiring)?.samples ?? 0,
-                    })
-                  }}
-                  <template v-if="latencyItem(wiring)?.failures">
-                    ·
+                <div
+                  v-if="latencyItem(wiring)?.available"
+                  class="lat-track"
+                  role="img"
+                  :aria-label="`${wiring.app_id} p50 ${latencyItem(wiring)?.p50_ms} ms, p95 ${latencyItem(wiring)?.p95_ms} ms, max ${latencyItem(wiring)?.max_ms} ms`"
+                >
+                  <i
+                    class="a"
+                    :style="{ width: latencyPct(latencyItem(wiring)?.p50_ms) }"
+                  ></i>
+                  <i
+                    class="b"
+                    :style="{
+                      left: latencyPct(latencyItem(wiring)?.p50_ms),
+                      width: latencyBand(
+                        latencyItem(wiring)?.p50_ms,
+                        latencyItem(wiring)?.p95_ms,
+                      ),
+                    }"
+                  ></i>
+                  <i
+                    class="c"
+                    :style="{
+                      left: latencyPct(latencyItem(wiring)?.p95_ms),
+                      width: latencyBand(
+                        latencyItem(wiring)?.p95_ms,
+                        latencyItem(wiring)?.max_ms,
+                      ),
+                    }"
+                  ></i>
+                </div>
+
+                <div v-if="latencyItem(wiring)?.available" class="lat-foot">
+                  <span>p50 {{ latencyItem(wiring)?.p50_ms }} ms</span>
+                  <span>p95 {{ latencyItem(wiring)?.p95_ms }} ms</span>
+                  <span>max {{ latencyItem(wiring)?.max_ms }} ms</span>
+                  <span class="lat-sp" />
+                  <span class="lat-muted">
                     {{
-                      t("wiring.latency_failures", {
-                        n: latencyItem(wiring)?.failures,
+                      t("wiring.latency_samples", {
+                        n: latencyItem(wiring)?.samples ?? 0,
                       })
                     }}
-                  </template>
-                </span>
+                    <template v-if="latencyItem(wiring)?.failures">
+                      ·
+                      {{
+                        t("wiring.latency_failures", {
+                          n: latencyItem(wiring)?.failures,
+                        })
+                      }}
+                    </template>
+                  </span>
+                </div>
+                <div v-else class="lat-track lat-track-empty"></div>
               </div>
-              <div v-else class="lat-track lat-track-empty"></div>
-            </div>
 
-            <div class="lat-legend">
-              <span
-                ><i class="solid"></i>{{ t("wiring.latency_legend_p50") }}</span
-              >
-              <span
-                ><i class="band"></i>{{ t("wiring.latency_legend_band") }}</span
-              >
-              <span
-                ><i class="tail"></i>{{ t("wiring.latency_legend_tail") }}</span
-              >
-            </div>
-            <div class="lat-scale" aria-hidden="true">
-              <span>0 ms</span>
-              <span>{{ latencyScale }} ms</span>
-            </div>
-            <div class="lat-cap">
-              <span>{{ t("wiring.latency_probe") }}</span>
-              <span class="lat-sp" />
-              <span>{{ t("wiring.latency_window") }}</span>
-            </div>
-          </div>
-        </n-card>
-
-        <n-card class="m3-detail-card egress-card">
-          <template #header>
-            <div class="section-title">
-              <strong>{{ t("wiring.events") }}</strong>
-              <div class="section-actions">
-                <span class="section-hint">
-                  {{ t("wiring.events_note", { n: recentEvents.length }) }}
-                </span>
-                <n-button
-                  size="tiny"
-                  quaternary
-                  :disabled="events.length === 0"
-                  @click="openEventList"
+              <div class="lat-legend">
+                <span
+                  ><i class="solid"></i
+                  >{{ t("wiring.latency_legend_p50") }}</span
                 >
-                  {{ t("wiring.events_all") }}
-                </n-button>
+                <span
+                  ><i class="band"></i
+                  >{{ t("wiring.latency_legend_band") }}</span
+                >
+                <span
+                  ><i class="tail"></i
+                  >{{ t("wiring.latency_legend_tail") }}</span
+                >
               </div>
-            </div>
-          </template>
-
-          <n-empty
-            v-if="recentEvents.length === 0"
-            :description="t('wiring.event_empty')"
-            class="section-empty"
-          />
-          <div v-else class="event-list">
-            <div
-              v-for="event in recentEvents"
-              :key="event.event_id"
-              class="event-row"
-            >
-              <div class="event-time">{{ formatTime(event.occurred_at) }}</div>
-              <div class="event-body">
-                <div class="event-head">
-                  <n-tag
-                    :type="eventTone(event)"
-                    :bordered="false"
-                    size="small"
-                  >
-                    {{ eventLabel(event.event_type) }}
-                  </n-tag>
-                  <span class="event-reason">{{
-                    reasonLabel(event.reason)
-                  }}</span>
-                  <n-tag
-                    v-if="event.result !== 'success'"
-                    type="error"
-                    size="tiny"
-                  >
-                    {{ t("wiring.result_failure") }}
-                  </n-tag>
-                </div>
-                <div class="event-path">
-                  <span>{{ egressLabel(event.from_egress) }}</span>
-                  <span class="event-sep" aria-hidden="true"></span>
-                  <span>{{ egressLabel(event.to_egress) }}</span>
-                </div>
+              <div class="lat-scale" aria-hidden="true">
+                <span>0 ms</span>
+                <span>{{ latencyScale }} ms</span>
               </div>
-              <div class="event-actor">{{ actorLabel(event.actor) }}</div>
+              <div class="lat-cap">
+                <span>{{ t("wiring.latency_probe") }}</span>
+                <span class="lat-sp" />
+                <span>{{ t("wiring.latency_window") }}</span>
+              </div>
             </div>
           </div>
-        </n-card>
-      </n-flex>
+        </section>
+
+        <!-- F 接管记录：最近 6 条 + 全部（分页） -->
+        <section ref="secEvents" class="pg-sec pg-sec--panel">
+          <div class="pg-sec__head">
+            <span>{{ t("wiring.events") }}</span>
+            <span class="pg-note">
+              {{ t("wiring.events_note", { n: recentEvents.length }) }}
+            </span>
+            <span class="pg-sec__act">
+              <button
+                type="button"
+                class="list-act"
+                :disabled="events.length === 0"
+                @click="openEventList"
+              >
+                {{ t("wiring.events_all") }}
+              </button>
+            </span>
+          </div>
+          <div class="pg-sec__body">
+            <n-empty
+              v-if="recentEvents.length === 0"
+              :description="t('wiring.event_empty')"
+              class="section-empty"
+            />
+            <div v-else class="event-list">
+              <div
+                v-for="event in recentEvents"
+                :key="event.event_id"
+                class="event-row"
+              >
+                <div class="event-time">{{ formatTime(event.occurred_at) }}</div>
+                <div class="event-body">
+                  <div class="event-head">
+                    <n-tag
+                      :type="eventTone(event)"
+                      :bordered="false"
+                      size="small"
+                    >
+                      {{ eventLabel(event.event_type) }}
+                    </n-tag>
+                    <span class="event-reason">{{
+                      reasonLabel(event.reason)
+                    }}</span>
+                    <n-tag
+                      v-if="event.result !== 'success'"
+                      type="error"
+                      size="tiny"
+                    >
+                      {{ t("wiring.result_failure") }}
+                    </n-tag>
+                  </div>
+                  <div class="event-path">
+                    <span>{{ egressLabel(event.from_egress) }}</span>
+                    <span class="event-sep" aria-hidden="true"></span>
+                    <span>{{ egressLabel(event.to_egress) }}</span>
+                  </div>
+                </div>
+                <div class="event-actor">{{ actorLabel(event.actor) }}</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </n-spin>
 
     <n-modal
@@ -1210,22 +1312,6 @@ const updatedText = computed(() =>
   padding: 56px 0;
 }
 
-.egress-card {
-  height: 100%;
-}
-
-.section-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
-.section-title strong {
-  font-size: 16px;
-  font-weight: 600;
-}
 
 .section-hint {
   color: var(--n-text-color-3);
@@ -1233,13 +1319,6 @@ const updatedText = computed(() =>
   text-align: right;
 }
 
-.section-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
 
 /* 出口延迟：p50 实心、p50–p95 淡填、p95–max 斜纹；所有行共用一个横轴。 */
 .lat-bars {
@@ -1397,24 +1476,6 @@ const updatedText = computed(() =>
   color: var(--hig-text3);
 }
 
-.latency-card .section-title {
-  flex-wrap: wrap;
-}
-
-.latency-card .section-title strong {
-  white-space: nowrap;
-}
-
-@media (max-width: 640px) {
-  .latency-card .section-title {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .latency-card .section-hint {
-    text-align: left;
-  }
-}
 
 /* 行内次级动作：显式按钮，热区不低于 32px（DPP 可点击行口径）。 */
 .detail-btn {
@@ -1760,5 +1821,123 @@ const updatedText = computed(() =>
   min-height: 0;
   overflow-y: auto;
   padding-bottom: 8px;
+}
+
+/* T3 家页外壳：分区导航 / 页头状态胶囊 / 段内两列。
+ * 这些只在对象家页出现，放本页 scoped；段头 44 与段体面板是跨页共用的，
+ * 定义在 v0-list.css 的 .pg-sec--panel 里。 */
+.eg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.eg-nav {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.eg-nav__item {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--v0-mut, #6a7480);
+  cursor: pointer;
+}
+
+.eg-nav__item:hover {
+  background: var(--v0-line2, #f1f4f8);
+  color: var(--v0-txt, #161b23);
+}
+
+.eg-nav__item.is-on {
+  background: var(--v0-acc-soft, #e5edfd);
+  color: var(--v0-acc, #2563eb);
+  font-weight: 600;
+}
+
+.eg-nav__item:focus-visible {
+  outline: 2px solid var(--v0-acc, #2563eb);
+  outline-offset: 2px;
+}
+
+/* 页头状态胶囊 22：与 AppDetail 的对象 chip 同档，页头不出现第二种高度。 */
+.eg-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  margin-left: 10px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--v0-mut, #6a7480);
+  background: var(--v0-line2, #f1f4f8);
+}
+
+.eg-chip[data-tone="success"] {
+  color: var(--v0-ok, #15803d);
+  background: color-mix(in srgb, var(--v0-ok, #15803d) 10%, transparent);
+}
+
+.eg-chip[data-tone="warning"] {
+  color: var(--v0-warn, #b45309);
+  background: color-mix(in srgb, var(--v0-warn, #b45309) 12%, transparent);
+}
+
+.eg-chip[data-tone="error"] {
+  color: var(--v0-bad, #b91c1c);
+  background: color-mix(in srgb, var(--v0-bad, #b91c1c) 10%, transparent);
+}
+
+.eg-chip[data-tone="info"] {
+  color: var(--v0-acc, #2563eb);
+  background: var(--v0-acc-soft, #e5edfd);
+}
+
+.eg-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.eg-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.eg-col__t {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.eg-col__t i {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--v0-mut, #6a7480);
+}
+
+.eg-col__body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 两列各 380 时 8 项 facts 会被挤成两行；窄于 1160 落单列。 */
+@media (max-width: 1160px) {
+  .eg-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>
