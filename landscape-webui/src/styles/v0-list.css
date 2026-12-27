@@ -509,3 +509,20 @@ html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill {
 .pg-list-body > .list-table {
   min-width: 0;
 }
+/* N20：应用门户 = 表单卡（按内容高）+ 清单段（吃满剩余页高）。
+ * 直接写在页内的选择器过不了 hig.css 的 `html[data-skin="hig"] .pg-page > * { flex:0 0 auto }`，
+ * 必须同前缀才盖得住（N18b 已踩过一次）。 */
+html[data-skin="hig"] .pg-page.pg-portal > .pg-card {
+  flex: 0 0 auto;
+}
+
+html[data-skin="hig"] .pg-page.pg-portal > .pg-sec--list {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* N20：DNS 上游同构 —— 读数条 + 清单段吃满。 */
+html[data-skin="hig"] .pg-page.pg-dnsup > .pg-sec--list {
+  flex: 1 1 auto;
+  min-height: 0;
+}

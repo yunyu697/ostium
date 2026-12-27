@@ -192,6 +192,10 @@ export default {
   upstream_stat_check_note: "开启响应地址校验",
   upstream_stat_bind: "源地址绑定",
   upstream_stat_bind_note: "指定出站源地址",
+  upstream_on: "已开启",
+  upstream_off: "未开启",
+  upstream_sec_addr: "上游地址",
+  upstream_sec_policy: "策略",
   redirect_page_title: "DNS 与拦截",
   redirect_page_lede:
     "按域名把解析改写到指定流或上游，也可以直接返回空结果来拦广告域名。",

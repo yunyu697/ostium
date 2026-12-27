@@ -198,6 +198,10 @@ export default {
   upstream_stat_check_note: "Verify response addresses",
   upstream_stat_bind: "Source binding",
   upstream_stat_bind_note: "Pinned outbound source",
+  upstream_on: "On",
+  upstream_off: "Off",
+  upstream_sec_addr: "Upstream",
+  upstream_sec_policy: "Policy",
   redirect_page_title: "DNS & Blocking",
   redirect_page_lede:
     "Rewrite a domain to a flow or upstream, or answer empty to block ad domains.",

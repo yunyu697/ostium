@@ -38,6 +38,7 @@ export default {
   col_mode: "模式",
   col_state: "状态",
   col_actions: "操作",
+  path_label: "门户地址",
   state_up: "运行中",
   state_down: "未运行",
   state_disabled: "已停用",

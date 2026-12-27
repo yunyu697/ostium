@@ -9,7 +9,7 @@ import {
   type PortalApp,
   type PortalAppInput,
 } from "@/api/portal";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import {
   NButton,
   NInput,
@@ -20,6 +20,9 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import ListTable from "@/components/common/ListTable.vue";
+import DetailDrawer from "@/components/common/DetailDrawer.vue";
+import type { ListColumn } from "@/components/common/listTable";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -102,7 +105,12 @@ async function refresh(silent = false) {
   }
 }
 
-onMounted(() => refresh());
+onMounted(() => {
+  on_resize();
+  window.addEventListener("resize", on_resize);
+  refresh();
+});
+onUnmounted(() => window.removeEventListener("resize", on_resize));
 
 async function save() {
   if (!canSave.value) {
@@ -192,10 +200,92 @@ function stateClass(app: PortalApp): string {
 function canOpen(app: PortalApp): boolean {
   return app.enabled && app.upstream_open;
 }
+
+/* N20：T2 清单形态（段头状态 chip + 选中即出 420 抽屉）。
+ * 原先这页是手写 <table>（行高 40、字号 13、12px 内边距），与同族清单页不是一套行；
+ * 换 ListTable row100：名称（+ID 副行）/ 说明 / 端口 / 模式 / 状态 / 操作。 */
+type StatusKey = "all" | "proxy" | "direct" | "down";
+const status_filter = ref<StatusKey>("all");
+
+const status_chips = computed<{ key: StatusKey; label: string; n: number }[]>(() => {
+  const count = (key: string) => {
+    if (key === "proxy") return apps.value.filter((a) => a.mode === "proxy").length;
+    if (key === "direct") return apps.value.filter((a) => a.mode === "direct").length;
+    return apps.value.filter((a) => !canOpen(a)).length;
+  };
+  return [
+    { key: "all", label: t("common.all"), n: apps.value.length },
+    { key: "proxy", label: t("portal.mode_proxy"), n: count("proxy") },
+    { key: "direct", label: t("portal.mode_direct"), n: count("direct") },
+    { key: "down", label: t("portal.state_down"), n: count("down") },
+  ];
+});
+
+const filtered_apps = computed(() => {
+  const f = status_filter.value;
+  if (f === "all") return apps.value;
+  if (f === "proxy") return apps.value.filter((a) => a.mode === "proxy");
+  if (f === "direct") return apps.value.filter((a) => a.mode === "direct");
+  return apps.value.filter((a) => !canOpen(a));
+});
+
+/* 窄档（<1520 即 1440 屏）六列装不下：按 T2「窄档收列」口径先收掉可进抽屉的列。 */
+const narrow = ref(window.innerWidth < 1520);
+function on_resize() {
+  narrow.value = window.innerWidth < 1520;
+}
+
+const list_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("portal.col_name"), w: "minmax(0,1.1fr)" },
+  { key: "summary", label: t("portal.col_summary"), w: "minmax(0,1.6fr)" },
+  {
+    key: "port",
+    label: t("portal.col_port"),
+    w: "88px",
+    align: "right" as const,
+  },
+  ...(selected_id.value || narrow.value
+    ? []
+    : [{ key: "mode", label: t("portal.col_mode"), w: "104px" }]),
+  { key: "state", label: t("portal.col_state"), w: "110px" },
+  {
+    key: "ops",
+    label: t("portal.col_actions"),
+    w: "190px",
+    align: "right" as const,
+  },
+]);
+
+const selected_id = ref<string | null>(null);
+const selected_row = computed(
+  () => apps.value.find((a) => a.id === selected_id.value) ?? null,
+);
+
+function toggle_select(key: string) {
+  selected_id.value = selected_id.value === key ? null : key;
+}
+
+/** 状态点的色档：停用灰、上游不通橙、可用默认（蓝）。 */
+function stateTone(app: PortalApp): string {
+  if (!app.enabled) return "is-off";
+  return app.upstream_open ? "" : "is-warn";
+}
+
+function tone_of(app: PortalApp): "ok" | "warn" | "bad" | "off" {
+  if (!app.enabled) return "off";
+  return app.upstream_open ? "ok" : "warn";
+}
+
+/** 门户入口地址：/portal/<id><base_path>。抽屉给的是「点进去落在哪个路径」，
+ * 不是 app.port 原文 —— 端口只在代理模式下才等于入口。 */
+function portal_path(app: PortalApp): string {
+  const base = app.base_path || "/";
+  return `/portal/${app.id}${base}`;
+}
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page pg-portal">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("portal.title") }}</h1>
@@ -301,90 +391,166 @@ function canOpen(app: PortalApp): boolean {
       <div class="portal-hint">{{ t("portal.form_hint") }}</div>
     </section>
 
-    <section class="pg-card portal-list-card">
-      <div class="portal-card-head">
-        <div>
-          <strong>{{ t("portal.list_title") }}</strong>
-          <span class="portal-sub">{{ t("portal.list_desc") }}</span>
-        </div>
-        <span class="portal-count">{{
-          t("portal.count", { n: apps.length })
+    <section class="pg-sec pg-sec--list portal-list">
+      <div class="pg-sec__head">
+        {{ t("portal.list_title") }}
+        <span class="pg-note">{{
+          t("portal.count", { n: filtered_apps.length })
         }}</span>
+        <div class="list-chips" role="tablist">
+          <button
+            v-for="c in status_chips"
+            :key="c.key"
+            class="list-chip"
+            :class="{ 'is-on': status_filter === c.key }"
+            role="tab"
+            :aria-selected="status_filter === c.key"
+            @click="status_filter = c.key"
+          >
+            {{ c.label }}<span class="list-chip__n">{{ c.n }}</span>
+          </button>
+        </div>
       </div>
 
-      <div class="portal-table-wrap">
-        <table class="portal-table">
-          <thead>
-            <tr>
-              <th>{{ t("portal.col_name") }}</th>
-              <th>{{ t("portal.col_summary") }}</th>
-              <th class="num">{{ t("portal.col_port") }}</th>
-              <th>{{ t("portal.col_mode") }}</th>
-              <th>{{ t("portal.col_state") }}</th>
-              <th class="act">{{ t("portal.col_actions") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="app in apps" :key="app.id">
-              <td class="name">
-                <div class="name-line">
-                  <strong>{{ app.name }}</strong>
-                  <span class="id">{{ app.id }}</span>
-                </div>
-              </td>
-              <td class="summary" :title="app.summary">
-                {{ app.summary || "—" }}
-              </td>
-              <td class="num mono">{{ app.port }}</td>
-              <td>
-                <span class="portal-mode" :class="`is-${app.mode}`">{{
-                  app.mode === "proxy"
-                    ? t("portal.mode_proxy")
-                    : t("portal.mode_direct")
-                }}</span>
-              </td>
-              <td>
-                <span class="portal-state" :class="stateClass(app)">
-                  <i></i>{{ stateText(app) }}
-                </span>
-              </td>
-              <td class="act">
-                <div class="portal-actions">
-                  <n-button
-                    text
-                    size="tiny"
-                    type="primary"
-                    :loading="openingId === app.id"
-                    :disabled="!canOpen(app)"
-                    @click="openApp(app)"
-                    >{{ t("portal.open") }}</n-button
-                  >
-                  <n-button text size="tiny" @click="editApp(app)">{{
-                    t("portal.edit")
-                  }}</n-button>
-                  <n-popconfirm @positive-click="remove(app)">
-                    <template #trigger>
-                      <n-button text size="tiny" type="error">{{
-                        t("common.delete")
-                      }}</n-button>
-                    </template>
-                    {{ t("portal.delete_confirm", { name: app.name }) }}
-                  </n-popconfirm>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="loading">
-              <td colspan="6">
-                <div class="portal-empty">{{ t("common.loading") }}</div>
-              </td>
-            </tr>
-            <tr v-else-if="apps.length === 0">
-              <td colspan="6">
-                <div class="portal-empty">{{ t("portal.empty") }}</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="pg-list-body">
+        <ListTable
+          class="list-grow"
+          :cols="list_cols"
+          :rows="filtered_apps"
+          density="row100"
+          :selected="selected_id"
+          :row-key="(row: PortalApp) => row.id"
+          :loading="loading"
+          :empty-title="t('portal.empty')"
+          :empty-hint="t('portal.list_desc')"
+          @select="toggle_select"
+        >
+          <template #cell-name="{ row }">
+            <div class="portal-name">
+              <strong :title="row.name">{{ row.name }}</strong>
+              <span class="id">{{ row.id }}</span>
+            </div>
+          </template>
+
+          <template #cell-summary="{ row }">
+            <span class="portal-sum" :title="row.summary">{{
+              row.summary || "—"
+            }}</span>
+          </template>
+
+          <template #cell-port="{ row }">
+            <span class="portal-num">{{ row.port }}</span>
+          </template>
+
+          <template #cell-mode="{ row }">
+            <span class="portal-mode" :class="`is-${row.mode}`">{{
+              row.mode === "proxy"
+                ? t("portal.mode_proxy")
+                : t("portal.mode_direct")
+            }}</span>
+          </template>
+
+          <template #cell-state="{ row }">
+            <span class="list-st" :class="stateTone(row)">{{
+              stateText(row)
+            }}</span>
+          </template>
+
+          <template #cell-ops="{ row }">
+            <div class="portal-row-acts">
+              <button
+                class="list-act"
+                :disabled="!canOpen(row) || openingId === row.id"
+                @click.stop="openApp(row)"
+              >
+                {{ t("portal.open") }}
+              </button>
+              <button class="list-act is-muted" @click.stop="editApp(row)">
+                {{ t("portal.edit") }}
+              </button>
+              <n-popconfirm @positive-click="remove(row)">
+                <template #trigger>
+                  <button class="list-act is-danger" @click.stop>
+                    {{ t("common.delete") }}
+                  </button>
+                </template>
+                {{ t("portal.delete_confirm", { name: row.name }) }}
+              </n-popconfirm>
+            </div>
+          </template>
+        </ListTable>
+
+        <!-- N20：选中行的上下文抽屉（C23）。栏头 56 / 中段自滚 / 底栏 60。 -->
+        <DetailDrawer
+          v-if="selected_row"
+          open
+          :title="selected_row.name"
+          :sub="selected_row.id"
+          :tone="tone_of(selected_row)"
+          :state="stateText(selected_row)"
+          @close="selected_id = null"
+        >
+          <div class="list-drawer__sec">
+            <div class="list-drawer__sec__t">{{ t("common.sec_ident") }}</div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("portal.field_summary") }}</span>
+              <span class="list-drawer__v">{{
+                selected_row.summary || t("common.not_configured")
+              }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("portal.field_base_path") }}</span>
+              <span class="list-drawer__v portal-mono">{{
+                selected_row.base_path || "/"
+              }}</span>
+            </div>
+          </div>
+
+          <div class="list-drawer__sec">
+            <div class="list-drawer__sec__t">{{ t("common.sec_runtime") }}</div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("portal.field_port") }}</span>
+              <span class="list-drawer__v portal-mono">{{
+                selected_row.port
+              }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("portal.col_mode") }}</span>
+              <span class="list-drawer__v">{{
+                selected_row.mode === "proxy"
+                  ? t("portal.mode_proxy")
+                  : t("portal.mode_direct")
+              }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("portal.field_enabled") }}</span>
+              <span class="list-drawer__v">{{
+                selected_row.enabled
+                  ? t("portal.enabled_on")
+                  : t("portal.enabled_off")
+              }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("portal.path_label") }}</span>
+              <span class="list-drawer__v portal-mono">{{
+                portal_path(selected_row)
+              }}</span>
+            </div>
+          </div>
+
+          <template #footer>
+            <button
+              class="list-act"
+              :disabled="!canOpen(selected_row) || openingId === selected_row.id"
+              @click="openApp(selected_row)"
+            >
+              {{ t("portal.open") }}
+            </button>
+            <button class="list-act is-muted" @click="editApp(selected_row)">
+              {{ t("portal.edit") }}
+            </button>
+          </template>
+        </DetailDrawer>
       </div>
     </section>
   </div>
@@ -403,8 +569,7 @@ function canOpen(app: PortalApp): boolean {
   line-height: 18px;
 }
 
-.portal-form-card,
-.portal-list-card {
+.portal-form-card {
   margin-bottom: 20px;
   min-width: 0;
 }
@@ -518,182 +683,84 @@ function canOpen(app: PortalApp): boolean {
   color: var(--hig-text3);
 }
 
-.portal-table-wrap {
-  overflow-x: auto;
+.portal-list {
+  min-height: 0;
 }
 
-.portal-table {
-  width: 100%;
-  min-width: 760px;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 13px;
-  line-height: 20px;
+/* 列间呼吸：ListTable 的列轨道没有 gap，右对齐数字会与下一列文字贴死 */
+:deep(.list-head),
+:deep(.list-row) {
+  column-gap: 12px;
 }
 
-.portal-table th {
-  height: 36px;
-  padding: 0 12px;
-  box-sizing: border-box;
-  background: var(--hig-field);
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text3);
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.portal-table th:first-child,
-.portal-table td:first-child {
-  padding-left: 0;
-}
-
-.portal-table th:last-child,
-.portal-table td:last-child {
-  padding-right: 0;
-}
-
-.portal-table td {
-  height: 40px;
-  padding: 0 12px;
-  box-sizing: border-box;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text2);
-  vertical-align: middle;
-}
-
-.portal-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.portal-table th:nth-child(1) {
-  width: 22%;
-}
-.portal-table th:nth-child(2) {
-  width: 26%;
-}
-.portal-table th:nth-child(3) {
-  width: 10%;
-}
-.portal-table th:nth-child(4) {
-  width: 10%;
-}
-.portal-table th:nth-child(5) {
-  width: 13%;
-}
-.portal-table th:nth-child(6) {
-  width: 19%;
-}
-
-.portal-table .num {
-  text-align: right;
-}
-
-.portal-table .act {
-  text-align: right;
-}
-
-.portal-table .name-line {
+.portal-name {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  padding-right: 12px;
 }
 
-.portal-table .name-line strong {
+.portal-name strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
-  color: var(--hig-text);
+  color: var(--v0-txt);
 }
 
-.portal-table .name-line .id {
-  flex: none;
+.portal-name .id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--hig-font-mono, ui-monospace, monospace);
   font-size: 11px;
-  color: var(--hig-text3);
+  color: var(--v0-faint);
 }
 
-.portal-table .summary {
+.portal-sum {
+  display: block;
   overflow: hidden;
+  padding-right: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--hig-text3);
+  color: var(--v0-mut);
 }
 
-.portal-table .mono {
+.portal-num {
   font-family: var(--hig-font-mono, ui-monospace, monospace);
   font-size: 12px;
+  color: var(--v0-txt);
+}
+
+.portal-mono {
+  font-family: var(--hig-font-mono, ui-monospace, monospace);
 }
 
 .portal-mode {
   display: inline-flex;
   align-items: center;
-  height: 20px;
+  height: 22px;
   padding: 0 8px;
-  border: 1px solid var(--hig-separator);
+  border: 1px solid var(--v0-line);
   border-radius: 8px;
-  color: var(--hig-text2);
-  font-size: 11px;
+  color: var(--v0-mut);
+  font-size: 11.5px;
   line-height: 16px;
 }
 
 .portal-mode.is-proxy {
-  border-color: color-mix(in srgb, var(--hig-tint) 35%, var(--hig-separator));
-  color: var(--hig-tint);
+  border-color: color-mix(in srgb, var(--v0-acc) 35%, var(--v0-line));
+  color: var(--v0-acc);
 }
 
-.portal-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-size: 12px;
-}
-
-.portal-state i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--hig-text3);
-}
-
-.portal-state.is-on {
-  color: var(--hig-success);
-}
-.portal-state.is-on i {
-  background: var(--hig-success);
-}
-.portal-state.is-down {
-  color: var(--hig-warn);
-}
-.portal-state.is-down i {
-  background: var(--hig-warn);
-}
-.portal-state.is-off {
-  color: var(--hig-text3);
-}
-
-.portal-actions {
+.portal-row-acts {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
 }
-
-.portal-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 72px;
-  color: var(--hig-text3);
-  font-size: 12px;
-}
-
 @media (max-width: 900px) {
   .portal-form {
     grid-template-columns: minmax(0, 1fr);

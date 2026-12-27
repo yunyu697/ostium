@@ -43,6 +43,7 @@ export default {
   col_mode: "Mode",
   col_state: "State",
   col_actions: "Actions",
+  path_label: "Portal path",
   state_up: "Running",
   state_down: "Not running",
   state_disabled: "Disabled",
