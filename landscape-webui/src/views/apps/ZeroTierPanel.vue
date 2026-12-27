@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, h } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import type { ZerotierNetwork, ZerotierPeer, ZerotierStatus } from "@/api/apps";
 
 const props = withDefaults(
@@ -126,105 +127,23 @@ function pathText(p: ZerotierPeer) {
   return p.tunneled ? t("apps.zt.tunneled") : "—";
 }
 
-const networkColumns = computed(() => [
-  {
-    title: t("apps.zt.col_network"),
-    key: "nwid",
-    minWidth: 190,
-    ellipsis: { tooltip: true },
-    render: (row: ZerotierNetwork) =>
-      h("div", { class: "zt-net" }, [
-        h("span", { class: "zt-net__name" }, nameOf(row)),
-        row.name && row.name !== row.nwid
-          ? h("span", { class: "zt-net__id mono" }, row.nwid)
-          : null,
-      ]),
-  },
-  {
-    title: t("apps.zt.col_status"),
-    key: "status",
-    width: 132,
-    render: (row: ZerotierNetwork) =>
-      h(
-        "span",
-        { class: "ov-chip", "data-tone": statusTone(row.status) },
-        statusText(row.status),
-      ),
-  },
-  {
-    title: t("apps.zt.col_assigned"),
-    key: "assigned",
-    minWidth: 170,
-    ellipsis: { tooltip: true },
-    render: (row: ZerotierNetwork) => assignedText(row),
-  },
-  {
-    title: t("apps.zt.col_device"),
-    key: "device",
-    minWidth: 96,
-    render: (row: ZerotierNetwork) => row.device || "—",
-  },
-  {
-    title: "MTU",
-    key: "mtu",
-    width: 78,
-    render: (row: ZerotierNetwork) => (row.mtu == null ? "—" : String(row.mtu)),
-  },
-  {
-    title: t("apps.zt.col_dhcp"),
-    key: "dhcp",
-    width: 88,
-    render: (row: ZerotierNetwork) =>
-      row.dhcp ? t("apps.zt.yes") : t("apps.zt.no"),
-  },
+const netCols = computed<ListColumn[]>(() => [
+  { key: "network", label: t("apps.zt.col_network"), w: "minmax(0,1.5fr)" },
+  { key: "status", label: t("apps.zt.col_status"), w: "132px" },
+  { key: "assigned", label: t("apps.zt.col_assigned"), w: "minmax(0,1.4fr)" },
+  { key: "device", label: t("apps.zt.col_device"), w: "108px" },
+  { key: "mtu", label: "MTU", w: "78px", align: "right" },
+  { key: "dhcp", label: t("apps.zt.col_dhcp"), w: "88px" },
 ]);
 
-const peerColumns = computed(() => [
-  {
-    title: t("apps.zt.col_peer"),
-    key: "address",
-    minWidth: 170,
-    render: (row: ZerotierPeer) =>
-      h("span", { class: "mono" }, row.address || "—"),
-  },
-  {
-    title: t("apps.zt.col_role"),
-    key: "role",
-    width: 92,
-    render: (row: ZerotierPeer) => roleText(row.role),
-  },
-  {
-    title: t("apps.zt.version"),
-    key: "version",
-    width: 92,
-    render: (row: ZerotierPeer) => row.version || "—",
-  },
-  {
-    title: t("apps.zt.col_latency"),
-    key: "latency",
-    width: 96,
-    render: (row: ZerotierPeer) => latencyText(row),
-  },
-  {
-    title: t("apps.zt.col_path"),
-    key: "path",
-    minWidth: 160,
-    ellipsis: { tooltip: true },
-    render: (row: ZerotierPeer) => pathText(row),
-  },
-  {
-    title: t("apps.zt.col_direct"),
-    key: "direct",
-    width: 88,
-    render: (row: ZerotierPeer) =>
-      h(
-        "span",
-        { class: "ov-chip", "data-tone": row.direct ? "mint" : "" },
-        row.direct ? t("apps.zt.yes") : t("apps.zt.no"),
-      ),
-  },
-]);
-</script>
+const peerCols = computed<ListColumn[]>(() => [
+  { key: "address", label: t("apps.zt.col_peer"), w: "minmax(0,1.2fr)" },
+  { key: "role", label: t("apps.zt.col_role"), w: "92px" },
+  { key: "version", label: t("apps.zt.version"), w: "92px" },
+  { key: "latency", label: t("apps.zt.col_latency"), w: "96px", align: "right" },
+  { key: "path", label: t("apps.zt.col_path"), w: "minmax(0,1.5fr)" },
+  { key: "direct", label: t("apps.zt.col_direct"), w: "88px" },
+]);</script>
 
 <template>
   <div v-if="!zt" class="zt-empty">
@@ -304,57 +223,107 @@ const peerColumns = computed(() => [
     </section>
   </div>
 
-  <n-card
+  <section
     v-else-if="pane === 'networks'"
-    class="pg-card app-card"
-    :bordered="false"
+    class="pg-sec pg-sec--list zt-networks"
   >
-    <template #header>
-      <div class="zt-table-head">
-        <span class="zt-table-title">{{ t("apps.zt.networks_title") }}</span>
-        <span class="zt-table-sub">{{ authorizedLabel }}</span>
-      </div>
-    </template>
-    <template #header-extra>
-      <n-button size="small" :loading="loading" @click="emit('refresh')">
+    <div class="pg-sec__head">
+      {{ t("apps.zt.networks_title") }}
+      <span class="pg-note">{{ authorizedLabel }}</span>
+      <n-button
+        class="pg-sec__act"
+        size="small"
+        :loading="loading"
+        @click="emit('refresh')"
+      >
         {{ t("apps.zt.refresh") }}
       </n-button>
-    </template>
-    <div class="table-scroll">
-      <ResponsiveDataTable
-        :columns="networkColumns"
-        :data="networks"
-        row-key="nwid"
-        :loading="loading"
-        :count-label="networkCountLabel"
-        :empty-description="t('apps.zt.networks_empty')"
-      />
     </div>
-  </n-card>
+    <div class="pg-list-body">
+      <ListTable
+        :cols="netCols"
+        :rows="networks"
+        density="row100"
+        :row-key="(row: ZerotierNetwork) => String(row.nwid)"
+        :loading="loading"
+        :empty-title="t('apps.zt.networks_empty')"
+      >
+        <template #cell-network="{ row }">
+          <div class="zt-name">
+            <strong :title="nameOf(row)">{{ nameOf(row) }}</strong>
+            <span
+              v-if="row.name && row.name !== row.nwid"
+              class="sub mono"
+              >{{ row.nwid }}</span
+            >
+          </div>
+        </template>
 
-  <n-card v-else class="pg-card app-card" :bordered="false">
-    <template #header>
-      <div class="zt-table-head">
-        <span class="zt-table-title">{{ t("apps.zt.peer_table_title") }}</span>
-        <span class="zt-table-sub">{{ peerCountLabel }}</span>
-      </div>
-    </template>
-    <template #header-extra>
-      <n-button size="small" :loading="loading" @click="emit('refresh')">
+        <template #cell-status="{ row }">
+          <span class="ov-chip" :data-tone="statusTone(row.status)">{{
+            statusText(row.status)
+          }}</span>
+        </template>
+
+        <template #cell-assigned="{ row }">{{
+          assignedText(row)
+        }}</template>
+
+        <template #cell-device="{ row }">{{ row.device || "—" }}</template>
+
+        <template #cell-mtu="{ row }">{{
+          row.mtu == null ? "—" : String(row.mtu)
+        }}</template>
+
+        <template #cell-dhcp="{ row }">{{
+          row.dhcp ? t("apps.zt.yes") : t("apps.zt.no")
+        }}</template>
+      </ListTable>
+    </div>
+  </section>
+
+  <section v-else class="pg-sec pg-sec--list zt-peers">
+    <div class="pg-sec__head">
+      {{ t("apps.zt.peer_table_title") }}
+      <span class="pg-note">{{ peerCountLabel }}</span>
+      <n-button
+        class="pg-sec__act"
+        size="small"
+        :loading="loading"
+        @click="emit('refresh')"
+      >
         {{ t("apps.zt.refresh") }}
       </n-button>
-    </template>
-    <div class="table-scroll">
-      <ResponsiveDataTable
-        :columns="peerColumns"
-        :data="peers"
-        row-key="address"
-        :loading="loading"
-        :count-label="peerCountLabel"
-        :empty-description="t('apps.zt.peers_empty')"
-      />
     </div>
-  </n-card>
+    <div class="pg-list-body">
+      <ListTable
+        :cols="peerCols"
+        :rows="peers"
+        density="row100"
+        :row-key="(row: ZerotierPeer) => String(row.address)"
+        :loading="loading"
+        :empty-title="t('apps.zt.peers_empty')"
+      >
+        <template #cell-address="{ row }">
+          <span class="mono">{{ row.address || "—" }}</span>
+        </template>
+
+        <template #cell-role="{ row }">{{ roleText(row.role) }}</template>
+
+        <template #cell-version="{ row }">{{ row.version || "—" }}</template>
+
+        <template #cell-latency="{ row }">{{ latencyText(row) }}</template>
+
+        <template #cell-path="{ row }">{{ pathText(row) }}</template>
+
+        <template #cell-direct="{ row }">
+          <span class="ov-chip" :data-tone="row.direct ? 'mint' : ''">{{
+            row.direct ? t("apps.zt.yes") : t("apps.zt.no")
+          }}</span>
+        </template>
+      </ListTable>
+    </div>
+  </section>
 </template>
 
 <style scoped>
@@ -484,38 +453,28 @@ const peerColumns = computed(() => [
   color: var(--hig-warn);
 }
 
-.zt-net {
-  display: grid;
+/* 网络行：网名在上、nwid 在下（与节点行同一套两行名）。 */
+.zt-name {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
   min-width: 0;
+  padding-right: 12px;
 }
-.zt-net__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.zt-net__id {
-  font-size: 11px;
-  color: var(--hig-text3);
-}
-.zt-table-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-}
-.zt-table-title {
-  font-size: 16px;
-  line-height: 20px;
+.zt-name strong {
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--hig-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.zt-table-sub {
-  font-size: 12px;
-  line-height: 16px;
+.zt-name .sub {
+  font-size: 11.5px;
   color: var(--hig-text3);
-}
-.table-scroll {
-  border-top: 1px solid var(--hig-separator);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {

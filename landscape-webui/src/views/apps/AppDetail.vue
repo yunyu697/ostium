@@ -154,6 +154,46 @@ const binName = computed(() => {
 });
 const listenAddr = computed(() => status.value?.listen || "—");
 
+/**
+ * T3 家页页头：对象栏。页面回答「这个对象现在是什么状态」，
+ * 所以状态用一枚 chip + 一句现状，而不是把状态散在四张读数里。
+ */
+const stateChip = computed(() => {
+  switch (phase.value) {
+    case "running":
+      return { key: "apps.state_running", tone: "is-running" };
+    case "enabled":
+      return { key: "apps.state_enabled", tone: "is-enabled" };
+    case "stopped":
+      return { key: "apps.state_stopped", tone: "" };
+    case "residual":
+      return { key: "apps.state_residual", tone: "is-residual" };
+    default:
+      return { key: "apps.state_absent", tone: "" };
+  }
+});
+
+/** 现状一句：说清「跑没跑 · 端口开不开」，缺字段时只说确定的那半句。 */
+const lede = computed(() => {
+  switch (phase.value) {
+    case "running":
+      // 组网类没有监听端口这回事，别拿「没报监听地址」当状态句（§3-11）
+      if (props.kind === "tailscale" || props.kind === "zerotier")
+        return t("apps.lede_running_mesh");
+      return listenAddr.value !== "—"
+        ? t("apps.lede_running", { listen: listenAddr.value })
+        : t("apps.lede_running_noport");
+    case "enabled":
+      return t("apps.lede_enabled");
+    case "stopped":
+      return t("apps.lede_stopped");
+    case "residual":
+      return t("apps.lede_residual");
+    default:
+      return t("apps.lede_absent");
+  }
+});
+
 /** Tailscale 的运行态不是「端口在不在」：登录到哪个 tailnet、本机 IP、在线节点。 */
 const ts = computed<TailscaleStatus | null>(
   () => status.value?.tailscale ?? null,
@@ -825,7 +865,14 @@ statusTimer = setInterval(pollStatus, 5000);
           <h1 class="pg-title">
             {{ t(`routes.app-${kind === "sing-box" ? "singbox" : kind}`) }}
           </h1>
+          <span class="app-head__chip" :class="stateChip.tone">{{
+            t(stateChip.key)
+          }}</span>
+          <span v-if="verShort !== '—'" class="app-head__ver mono">{{
+            verShort
+          }}</span>
         </div>
+        <div class="pg-lede">{{ lede }}</div>
       </div>
       <div class="app-head__tools">
         <PageFresh />
@@ -1713,6 +1760,12 @@ statusTimer = setInterval(pollStatus, 5000);
 }
 .app-head__chip.is-residual {
   box-shadow: inset 0 0 0 1px var(--hig-border);
+}
+/* 版本号跟标题同一行、贴 chip 右侧：等宽字、中性色，不抢状态。 */
+.app-head__ver {
+  font-size: 12px;
+  color: var(--hig-text3);
+  letter-spacing: 0.01em;
 }
 .app-card__t {
   font-size: 16px;

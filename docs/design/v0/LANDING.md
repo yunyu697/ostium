@@ -150,9 +150,15 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 1. **列表解包不是 `data`**：`get_portal_apps()` 读的是 `body.apps ?? body.data.apps`，取证 mock 按别页习惯包 `{ data: [...] }` → 页面静默成 0 行空态，chip 计数全是 0、选中/抽屉都无从触发。取证前先读该页 `api/*.ts` 的解包路径，别按"别的页都这样"套。
 2. **`align` 在 spread 数组里被推断成 `string`**：`computed<ListColumn[]>(() => [ { … }, ...(cond ? [] : [{ align: "right" }]) ])` 报 TS2769（`string` 不可赋给 `"left" | "right"`），写 `as const` 才收住。
 3. **store 只 import 没实例化**：`useFrontEndStore` 引进来忘了 `const frontEndStore = useFrontEndStore()`，模板里用 `frontEndStore.MASK_INFO` 时报 TS2304，静态检查能拦住但要记得跑 `vue-tsc`。
-4. **列轨道没有 `column-gap`**：右对齐的端口 `3000` 直贴状态色点，读成 `3000●`，表头读成「端口状态」；两页各自 `:deep(.list-head)/(.list-row)` 加 12px 才对。列宽要在加 gap 后重算。
+4. **列轨道没有 `column-gap`**：右对齐的端口 `3000` 直贴状态色点，读成 `3000●`，表头读成「端口状态」；两页各自 `:deep(.list-head)/(.list-row)` 加 12px 才对。列宽要在加 gap 后重算。（N21 起 12px 已提到 `v0-list.css` 基础层，页面不必再声明，见 §3-15）
 5. **名字与副行同行会溢出**：Portal 应用名 + id 同一行，1440 档名字列只剩 119px，id 挤进说明列；改列内两行（名一行、副行一行、副行省略）。DNS 上游同病变了形态：主名用 `remark` 兜底时副行又印同一句，「临时测试上游」出现两遍 —— 副行只在 `name` 存在时渲染。
 6. **不收列就会崩到 74px 列宽**：1440 未选中态 6/7 列实测每列只剩 74px 级，名字「AdGuard…」、chip 串被裁半截贴到下一列。按 `window.innerWidth < 1520` 收掉「抽屉里有全量」的列（方式 / 端口 / 绑定），宽档只收选中态那几列（见 §3-14）。
+### §6.8 落地实测到的三个坑（N21）
+
+1. **表在 flex 行容器里没有宽**：`ListTable` 自身只是 `display:flex` 的块，页里放进 `.pg-list-body`（`display:flex` 的行容器）后按 `max-content` 收窄——2560 档实测表只有 735 宽、右侧 865 一片白，1440 也一起窄。基础层补 `.pg-list-body > .list-table { min-width: 0; flex: 1 1 auto }`：独占拿满 1600，与 420 抽屉并排拿剩余 1168。
+2. **组网类应用不该报监听端口**：`lede` 只按 `phase` 分岔，`tailscale`/`zerotier` 运行中就落到「状态接口没报监听地址」——把「本来就没有的东西」当成异常念给用户（§3-11 同一毛病的另一面）。按 `kind` 先分岔到 `lede_running_mesh`。
+3. **here-string 插入 i18n 会粘行**：`@'…'@` 的最后一行不带换行，直接拼进去会把下一行（`cap_proxy: "代理",`）粘到插入块末行，键值合行后编译期不报、运行时缺 key。插入后必须用 `(?m)^(\s+键: .*?,)\s+(\S.*)$` 一类正则拆行复核。
+
 ## §7 禁止项
 
 1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。

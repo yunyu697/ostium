@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useAttrs } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ListColumn } from "./listTable";
 import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
@@ -48,6 +48,11 @@ const props = withDefaults(
 
 const emit = defineEmits<{ (e: "select", key: string): void }>();
 const { t } = useI18n({ useScope: "global" });
+const attrs = useAttrs();
+
+/* 只读表（没有页面接 @select）不该可点：点了没反应的行按缺陷算。
+ * 用 attrs 判监听，页面无需多写一个开关。 */
+const clickable = computed(() => typeof (attrs as any).onSelect === "function");
 
 /* 列轨道由 cols 决定：表头与每行共用同一份 --list-cols，宽度才不会错行。 */
 const colsStyle = computed(() =>
@@ -66,7 +71,7 @@ function keyOf(row: any, i: number): string {
 <template>
   <div
     class="list-table"
-    :class="`is-${density}`"
+    :class="[`is-${density}`, { 'is-static': !clickable }]"
     :style="{ '--list-cols': colsStyle }"
   >
     <div class="list-head" role="row">
@@ -100,9 +105,9 @@ function keyOf(row: any, i: number): string {
         class="list-row"
         :class="{ 'is-sel': selected !== null && selected === keyOf(row, i) }"
         role="row"
-        tabindex="0"
-        @click="emit('select', keyOf(row, i))"
-        @keydown.enter="emit('select', keyOf(row, i))"
+        :tabindex="clickable ? 0 : undefined"
+        @click="clickable && emit('select', keyOf(row, i))"
+        @keydown.enter="clickable && emit('select', keyOf(row, i))"
       >
         <div
           v-for="c in cols"

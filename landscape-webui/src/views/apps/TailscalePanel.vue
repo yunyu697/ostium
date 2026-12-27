@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, h } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDialog, useMessage } from "naive-ui";
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import type { TailscalePeer, TailscaleStatus } from "@/api/apps";
 
 const props = withDefaults(
@@ -173,66 +174,14 @@ function primaryIp(ips?: string[]) {
   return ips?.find((ip) => !ip.includes(":")) || ips?.[0] || "—";
 }
 
-const columns = computed(() => [
-  {
-    title: t("apps.ts.col_device"),
-    key: "hostname",
-    minWidth: 180,
-    ellipsis: { tooltip: true },
-  },
-  {
-    title: t("apps.ts.col_online"),
-    key: "online",
-    width: 92,
-    render: (row: TailscalePeer) =>
-      h(
-        "span",
-        {
-          class: "ov-chip",
-          "data-tone": row.online ? "mint" : "",
-        },
-        row.online ? t("apps.ts.online") : t("apps.ts.offline"),
-      ),
-  },
-  {
-    title: t("apps.ts.col_ip"),
-    key: "ips",
-    minWidth: 150,
-    ellipsis: { tooltip: true },
-    render: (row: TailscalePeer) => primaryIp(row.ips),
-  },
-  {
-    title: t("apps.ts.col_os"),
-    key: "os",
-    width: 96,
-    render: (row: TailscalePeer) => row.os || "—",
-  },
-  {
-    title: t("apps.ts.col_path"),
-    key: "path",
-    minWidth: 170,
-    ellipsis: { tooltip: true },
-    render: (row: TailscalePeer) =>
-      row.cur_addr ||
-      (row.relay ? t("apps.ts.via_relay", { relay: row.relay }) : "—"),
-  },
-  {
-    title: t("apps.ts.col_exit"),
-    key: "exit",
-    width: 116,
-    render: (row: TailscalePeer) =>
-      row.exit_node
-        ? h(
-            "span",
-            { class: "ov-chip", "data-tone": "amber" },
-            t("apps.ts.exit_now"),
-          )
-        : row.exit_node_option
-          ? h("span", { class: "ov-chip" }, t("apps.ts.exit_option"))
-          : "—",
-  },
-]);
-</script>
+const peerCols = computed<ListColumn[]>(() => [
+  { key: "hostname", label: t("apps.ts.col_device"), w: "minmax(0,1.6fr)" },
+  { key: "online", label: t("apps.ts.col_online"), w: "92px" },
+  { key: "ip", label: t("apps.ts.col_ip"), w: "minmax(0,1.3fr)" },
+  { key: "os", label: t("apps.ts.col_os"), w: "96px" },
+  { key: "path", label: t("apps.ts.col_path"), w: "minmax(0,1.5fr)" },
+  { key: "exit", label: t("apps.ts.col_exit"), w: "116px" },
+]);</script>
 
 <template>
   <div v-if="!ts" class="ts-empty">
@@ -353,29 +302,68 @@ const columns = computed(() => [
     </section>
   </div>
 
-  <n-card v-else class="pg-card app-card" :bordered="false">
-    <template #header>
-      <div class="ts-table-head">
-        <span class="ts-table-title">{{ t("apps.ts.nodes_title") }}</span>
-        <span class="ts-table-sub">{{ peerCountLabel }}</span>
-      </div>
-    </template>
-    <template #header-extra>
-      <n-button size="small" :loading="loading" @click="emit('refresh')">
+  <section v-else class="pg-sec pg-sec--list ts-nodes">
+    <div class="pg-sec__head">
+      {{ t("apps.ts.nodes_title") }}
+      <span class="pg-note">{{ peerCountLabel }}</span>
+      <n-button
+        class="pg-sec__act"
+        size="small"
+        :loading="loading"
+        @click="emit('refresh')"
+      >
         {{ t("apps.ts.refresh") }}
       </n-button>
-    </template>
-    <div class="table-scroll">
-      <ResponsiveDataTable
-        :columns="columns"
-        :data="ts.peers"
-        row-key="id"
-        :loading="loading"
-        :count-label="peerCountLabel"
-        :empty-description="emptyText"
-      />
     </div>
-  </n-card>
+    <div class="pg-list-body">
+      <ListTable
+        :cols="peerCols"
+        :rows="ts.peers"
+        density="row100"
+        :row-key="(row: TailscalePeer) => String(row.id)"
+        :loading="loading"
+        :empty-title="emptyText"
+      >
+        <template #cell-hostname="{ row }">
+          <div class="ts-name">
+            <strong :title="row.hostname">{{ row.hostname || "—" }}</strong>
+            <span v-if="row.dns_name" class="sub mono">{{
+              row.dns_name
+            }}</span>
+          </div>
+        </template>
+
+        <template #cell-online="{ row }">
+          <span class="ov-chip" :data-tone="row.online ? 'mint' : ''">
+            {{ row.online ? t("apps.ts.online") : t("apps.ts.offline") }}
+          </span>
+        </template>
+
+        <template #cell-ip="{ row }">
+          <span class="mono">{{ primaryIp(row.ips) }}</span>
+        </template>
+
+        <template #cell-os="{ row }">{{ row.os || "—" }}</template>
+
+        <template #cell-path="{ row }">
+          {{
+            row.cur_addr ||
+            (row.relay ? t("apps.ts.via_relay", { relay: row.relay }) : "—")
+          }}
+        </template>
+
+        <template #cell-exit="{ row }">
+          <span v-if="row.exit_node" class="ov-chip" data-tone="amber">{{
+            t("apps.ts.exit_now")
+          }}</span>
+          <span v-else-if="row.exit_node_option" class="ov-chip">{{
+            t("apps.ts.exit_option")
+          }}</span>
+          <span v-else>—</span>
+        </template>
+      </ListTable>
+    </div>
+  </section>
 </template>
 
 <style scoped>
@@ -562,28 +550,28 @@ const columns = computed(() => [
   color: var(--hig-text3);
 }
 
-.ts-table-head {
+/* 节点行：主机名在上、DNS 名在下；副行只占一行高，不把行抬成两段。 */
+.ts-name {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  padding-right: 12px;
 }
-.ts-table-title {
-  font-size: 16px;
-  line-height: 20px;
+.ts-name strong {
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--hig-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ts-table-sub {
-  font-size: 12px;
-  line-height: 16px;
+.ts-name .sub {
+  font-size: 11.5px;
   color: var(--hig-text3);
-}
-.ts-table-head {
-  min-width: 0;
-}
-.table-scroll {
-  border-top: 1px solid var(--hig-separator);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {

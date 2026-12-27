@@ -32,6 +32,8 @@
   flex: 0 0 var(--list-head-h);
   height: var(--list-head-h);
   padding: 0 16px;
+  /* §3-15：列间留 12 呼吸，右对齐列不至于贴到下一列的字 */
+  column-gap: 12px;
   background: var(--v0-line2, #f1f4f8);
   border-bottom: 1px solid var(--v0-line, #e2e7ee);
 }
@@ -60,6 +62,7 @@
   align-items: center;
   min-height: var(--list-row-h);
   padding: 0 16px;
+  column-gap: 12px;
   border-bottom: 1px solid var(--v0-line2, #f1f4f8);
   cursor: pointer;
   outline: none;
@@ -69,6 +72,13 @@
 }
 .list-row:hover {
   background: #f8fafc;
+}
+/* 没有页面监听 @select 时行是只读的：可点却点不出结果的控件按缺陷算。 */
+.list-table.is-static .list-row {
+  cursor: default;
+}
+.list-table.is-static .list-row:hover {
+  background: transparent;
 }
 .list-row.is-sel {
   background: var(--v0-acc-soft, #e5edfd);
@@ -118,6 +128,17 @@ html[data-skin="hig"] .pg-page .pg-sec--list > .list-grow {
 html[data-skin="hig"] .pg-page .pg-sec--list > .pg-sec__head {
   min-height: 44px;
   align-items: center;
+}
+/* 段头右端轻动作（刷新这类）：标题与计数靠左，动作推右端。
+ * 每页各写一份 :deep(margin-left:auto) 会让段头动作散成多处口径。 */
+html[data-skin="hig"] .pg-page .pg-sec--list > .pg-sec__head > .pg-sec__act {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+/* 应用详情页的分区主体（.app-bare）是 block，不是 flex：段在这里按内容高，
+ * 行多时整页滚，不把段拉到视口高造成页内双层滚动。 */
+html[data-skin="hig"] .pg-page .app-bare > .pg-sec--list {
+  flex: 0 0 auto;
 }
 
 /* 行内状态：色点 + 文本，不用胶囊。胶囊一多整张表就是一片色块。 */
@@ -505,9 +526,12 @@ html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill {
   opacity: 0.7;
 }
 
-/* 抽屉出现时主区让宽：表必须能跟着收，不能被列宽撑破。 */
+/* 抽屉出现时主区让宽：表必须能跟着收，不能被列宽撑破。
+ * N21：list-body 是 flex 行容器，表本身没有宽，必须显式 flex 才吃满（否则收成 max-content，
+ * 2560 档只剩 735 宽、右侧一片空）。独占时它拿全部，与 420 抽屉并排时拿剩余（1600-420-12）。 */
 .pg-list-body > .list-table {
   min-width: 0;
+  flex: 1 1 auto;
 }
 /* N20：应用门户 = 表单卡（按内容高）+ 清单段（吃满剩余页高）。
  * 直接写在页内的选择器过不了 hig.css 的 `html[data-skin="hig"] .pg-page > * { flex:0 0 auto }`，
