@@ -394,6 +394,18 @@ body{
 .tbl .act{font-size:12px;color:var(--primary);cursor:pointer;font-weight:500}
 .tbl .act:hover{text-decoration:underline}
 .tbl .nm{font-weight:600}
+/* 手机档表格转逐行卡：默认不出，≤640 才替换，桌面仍是表。
+   类名一律 rc- 前缀：稿里 .rt / .rh 已被别处占用（.rt 是滑条 10px 轨道），撞名会把标题裁成一条线 */
+.rcards{display:none}
+.rcard{padding:12px 0;border-bottom:1px solid var(--line)}
+.rcard:last-child{border-bottom:0}
+.rc-h{display:flex;align-items:center;gap:8px;min-width:0}
+.rc-t{flex:1 1 auto;font-size:13px;line-height:20px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+/* 表里 .sub 靠 .tbl td 才成行；逐行卡不在表里，得自己给成行规则，否则「mosquittoMQTT 消息」会连在一起 */
+.rc-t .sub{display:block;margin-top:2px;font-size:11.5px;line-height:16px;font-weight:400;color:var(--text3)}
+.rc-kv{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px var(--pad);margin-top:8px}
+.rc-k{font-size:11.5px;line-height:16px;color:var(--text3)}
+.rc-v{font-size:12.5px;line-height:18px;min-width:0;overflow-wrap:anywhere}
 /* 表单（只读展示） */
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin-top:12px}
 .fld .lb{font-size:12px;color:var(--text2);margin-bottom:5px;display:flex;align-items:center;gap:6px}
@@ -679,7 +691,9 @@ body{
   .kvlist{grid-template-columns:minmax(0,1fr)!important}
   .form{grid-template-columns:1fr}
   .cb{overflow-x:auto}
-  .tbl{min-width:720px}
+  /* 720 是「表格再窄就读不清」的下限；但窄窗里卡内宽可能只有 680，
+     一上来就 720 会把最右列（结论 / 操作）裁掉。这里按容器让位，真正放不下才滚。 */
+  .tbl{min-width:min(720px,100%)}
   .ifacts .btn,.facts .btn{flex:1 1 auto;white-space:nowrap}
 } @media (max-width:1180px){
   .secgrid .card.io{grid-column:1/-1}
@@ -695,6 +709,10 @@ body{
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .spk{display:none}
   .ifsrv{grid-template-columns:1fr}
+  /* 手机上不再让位：多列表格挤进 310 会一行一个字，改为逐行卡（.rcards），表格本体收起 */
+  .tbl{min-width:720px}
+  .tbl.sm-hide{display:none}
+  .rcards{display:block}
   .kvlist{grid-template-columns:minmax(0,1fr)!important}
   .grid3{grid-template-columns:1fr}
   .phead .h1{font-size:20px}
@@ -1620,7 +1638,7 @@ P.internet = {
     { t:'上网链路', n:'点任一节进入对应设置 · 保存后回读当前值', kind:'topo' },
     { t:'这一页管什么', n:'改这里会断网，所以默认面只放判断与一步操作', kind:'kv', span:1,
       items:[
-        ['会断网','改连接方式、改网段、重启 DHCP 会中断 5–15 秒','amber'],
+        ['会断网','改连接方式、改网段、重启 DHCP 会中断最长 15 秒','amber'],
         ['不会断网','改 DNS 上游、加端口映射、改 MTU 探测结果','mint'],
         ['回滚','每次保存留上一个值，页内一键回滚','gray']
       ] },
@@ -1968,27 +1986,73 @@ P.docker = { t:'Docker 管理', demo:1, lede:'容器清单与端口占用。',
     rows:[['<span class="nm">dns-sinkhole</span>','<span class="mono">adguard:latest</span>',{chip:'运行 3d',tone:'mint'},{a:'日志'}],
           ['<span class="nm">speedtest</span>','<span class="mono">ookla:latest</span>',{chip:'运行 1d',tone:'mint'},{a:'日志'}]] }] };
 
-/* 应用管理：页头右侧三个口径（已启用/运行中/默认策略），下面是两列应用大卡，不设 4 指标行 */
-P.apps = { t:'应用管理', demo:1, lede:'可接入的应用出口与自定义应用。',
-  metrics:[['已启用','2'],['运行中','2'],['默认策略','全部关闭']],
-  sec:[{ t:'应用', kind:'appcards', cards:[
-    { n:'mihomo', av:'M', as:'应用', chip:'运行中', tone:'mint',
-      d:'接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。',
-      ver:'v1.19.34', tags:['出口可用 127.0.0.1:7891','出口位置','国内域名直连','境外域名走代理'],
-      acts:['停用','详情'], del:'卸载' },
-    { n:'sing-box', av:'S', as:'应用', chip:'运行中', tone:'mint',
-      d:'接管需要走代理的流量。Ostium 负责把流量送进来，你只需要给它一个出口。',
-      ver:'1.14.8', tags:['出口可用 127.0.0.1:7892','出口位置','国内域名直连','境外域名走代理'],
-      acts:['停用','详情'], del:'卸载' },
-    { n:'Tailscale', av:'T', as:'应用', chip:'未安装', tone:'gray',
-      d:'把设备连成一张私有网，不需要公网 IP，也不需要配端口映射。',
-      ver:'默认关闭', tags:['是否已登录','在线设备数','能否连通一个对端'],
-      acts:['启用'] },
-    { n:'自定义应用', av:'自', as:'应用', chip:'未启用', tone:'gray',
-      d:'自定义接入的应用出口，接线完成后才参与分流。',
-      ver:'等待接线', tags:['出口位置','域名规则'],
-      acts:['接线','详情'] }
-  ] }] };
+/* 应用管理：从「组件清单」改成「出口与接入」——
+ * 一页只答三问：谁在替你转发 / 谁能从外面进来 / 装之前会不会撞车。
+ * 代理内核与组网各是一个角色、两个实现，不做四张等权卡：同角色并列排在页面上，
+ * 等于让用户在两个「都能开」的开关里选，冲突只能等出事才发现。
+ * 系统服务包与端口占用降到「装之前要看的检查」，不与出口同级。 */
+P.apps = () => ({ t:'应用管理', demo:1,
+  lede:'这些是可选组件，不装也能上网。这一页只答三件事：谁在替你转发、谁能从外面进来、装之前会不会撞车。',
+  metrics:[['已装','4'],['运行中','1'],['被引用','2']],
+  stats:[
+    { k:'出口接管', v:'mihomo', ic:'exit', tone:'mint', f:'TUN 198.18.0.1/30 · 备选 sing-box 未启用' },
+    { k:'被引用', v:'2 <span class="u">个</span>', ic:'plug', tone:'prim', f:'3 条分流 · 2 条目的 IP · 1 条映射' },
+    { k:'远程接入', v:'未启用', ic:'network', tone:'gray', f:'Tailscale / ZeroTier 都没装' },
+    { k:'冲突', v:'0', ic:'firewall', tone:'mint', f:'4 条判据全过 · 端口冲突 0' }
+  ],
+  sec:[
+    { kind:'objs', items:[
+      { ic:'exit', t:'出口', chip:'mihomo 接管', tone:'mint',
+        rows:[['接管','mihomo · TUN 198.18.0.1/30'],['监听','7890 · 仅本机'],
+              ['引用','3 分流 · 2 目的 IP · 1 映射'],['备选','sing-box · 未启用']],
+        acts:[{ label:'换接管', d:'egress' },{ label:'查看引用', href:'wiring' }] },
+      { ic:'network', t:'接入', chip:'未启用', tone:'gray',
+        rows:[['Tailscale','未安装'],['ZeroTier','未安装'],['面板','6443 · 仅局域网']],
+        acts:[{ label:'启用接入', d:'access' }] },
+      { ic:'apps', t:'其他入口', chip:'3 项', tone:'prim',
+        rows:[['应用门户','1 个入口 · 未公开'],['Docker','3 个容器'],['平台服务','6 个包 · 3 个在跑']],
+        acts:[{ label:'应用门户', href:'portal' },{ label:'Docker 管理', href:'docker' }] }
+    ] },
+    { t:'出口与接入', n:'点节点就地改 · 虚线＝已接线未启用 · 不画线＝没接线', kind:'apppath',
+      cap:'<span class="dot gray"></span>节点上的读数是后端回读值，不是前端推算；没装的对象不画线，只在节点上留状态。' },
+    { t:'冲突检查', n:'4 条判据按当前数据算 · 每条都能手工构造反例', kind:'table', stack:true,
+      cols:['判据','当前','依据','结论'],
+      rows:[
+        ['出口双接管','只有 mihomo 在跑','apps summary.running × 2 · 出口 TUN 1 个',{chip:'通过',tone:'mint'}],
+        ['远端接入绕过分流','两个组网都没装','capabilities.mesh · enabled 且 running',{chip:'通过',tone:'mint'}],
+        ['端口冲突','0 条','get_port_owners · state=conflict',{chip:'通过',tone:'mint'}],
+        ['服务端口与预留不符','0 条','expected ≠ 实际监听',{chip:'通过',tone:'mint'}]
+      ],
+      cap:'反例怎么造：同时启用 mihomo 与 sing-box 并各开 TUN，第一条转琥珀；停掉占 6443 的面板再起一个要 6443 的服务，第三条转琥珀。' },
+    { t:'这一页管什么', n:'会断网的动作都在抽屉里先写代价', kind:'kv',
+      items:[
+        ['会断网','换出口接管、卸载正在跑的内核，会中断正在转发的连接，最长 15 秒','amber'],
+        ['不会断网','装一个新的组网、看引用清单、查端口占用','mint'],
+        ['回滚','停用保留配置，启用即恢复；卸载不可恢复，弹窗三段写明','gray']
+      ] },
+    { t:'平台服务', n:'系统包 · 按钮按状态派生，一态一个主动作',
+      kind:'table', stack:true, cols:['服务','端口','状态','操作'],
+      rows:[
+        ['<span class="nm">mosquitto</span><span class="sub">MQTT 消息</span>','<span class="mono">1883</span>',{chip:'运行中',tone:'mint'},
+          '<span class="act">停止</span> <span class="act" style="color:var(--text2)">日志</span> <span class="act" style="color:var(--text3)">卸载</span>'],
+        ['<span class="nm">adguard</span><span class="sub">DNS 拦截</span>','<span class="mono">53 · 3000</span>',{chip:'运行中',tone:'mint'},
+          '<span class="act">停止</span> <span class="act" style="color:var(--text2)">日志</span> <span class="act" style="color:var(--text3)">卸载</span>'],
+        ['<span class="nm">wireguard</span><span class="sub">点对点隧道</span>','<span class="mono">51820</span>',{chip:'未安装',tone:'gray'},
+          '<span class="act">安装</span> <span class="act" style="color:var(--text2)">日志</span>']
+      ],
+      cap:'每行只留一态一个主动作；日志与卸载在行尾文字入口，不并排成五个按钮。' },
+    { t:'端口占用', n:'装服务之前看 · 只列已占用与冲突',
+      kind:'table', stack:true, cols:['端口','预留用途','状态','谁在听'],
+      rows:[
+        ['<span class="mono">443</span>','面板 HTTPS',{chip:'占用',tone:'gray'},'<span class="mono">ostium</span>'],
+        ['<span class="mono">6443</span>','面板 API',{chip:'占用',tone:'gray'},'<span class="mono">ostium</span>'],
+        ['<span class="mono">53</span>','DNS',{chip:'占用',tone:'gray'},'<span class="mono">adguard</span>'],
+        ['<span class="mono">1883</span>','MQTT',{chip:'占用',tone:'gray'},'<span class="mono">mosquitto</span>']
+      ],
+      cap:'空闲项折叠；state=conflict 的会同时进上面的冲突检查，不在这里列第二遍。' },
+    { kind:'adv', items:[ {id:'mosquitto', ic:'server', label:'Mosquitto'}, {id:'gateway', ic:'gateway', label:'服务网关'},
+                          {id:'geoip', ic:'layers', label:'Geo 数据'}, {id:'topology2', ic:'network', label:'网络拓扑'} ] }
+  ] });
 
 /* 系统设置 / 关于：实机保留的工具页。原型原先没列这两个入口，2026-12-11 补入，
  * 页面内容按实机能力描述（外观、访问、数据、网络四组 + 版本信息），不编造数值。 */
@@ -2140,6 +2204,39 @@ function renderTopo() {
     <span style="font-size:12px;color:var(--text3)">两出口都不可用时：直连　·　IPv6 跟随默认作用域直连，不做切片</span>
   </div>
   <div style="margin-top:10px">${linkLegend('', false, TOPO.edges)}</div>`;
+}
+
+/* —— 出口与接入路径（应用管理页的样板）——
+ * 与「上网链路」同一套视觉：节点＝对象，点节点开右侧抽屉就地改。
+ * 只画成立的关系：没装、没启用、没有 TUN 的对象一律不连线，
+ * 因为「装了但没出口」画成一条通往外网的路，等于替它编一个能力。 */
+const APPN = [
+  { x:16,  y:104, w:200, h:88, k:'内网', ic:'devices', v:'9 台设备', s:'br-lan · 192.168.1.0/24', tone:'gray' },
+  { x:256, y:104, w:200, h:88, k:'分流', ic:'split', v:'3 条指向出口', s:'Flow 默认作用域', tone:'prim', hi:1 },
+  { x:520, y:16,  w:260, h:100, k:'出口 · 当前接管', ic:'exit', v:'mihomo', s:'TUN 198.18.0.1/30 · 7890 仅本机', tone:'mint', drw:'egress' },
+  { x:520, y:132, w:260, h:100, k:'出口 · 备选', ic:'plug', v:'sing-box · 未启用', s:'订阅无节点 · 没有 TUN 就不画线', tone:'gray', drw:'egress' },
+  { x:840, y:104, w:200, h:88, k:'外网', ic:'gateway', v:'在线', s:'203.0.113.12 / 24', tone:'mint' },
+  { x:256, y:252, w:260, h:88, k:'接入 · 组网', ic:'network', v:'Tailscale / ZeroTier', s:'都没装 · 装了才接管远端接入', tone:'gray', drw:'access' },
+  { x:840, y:252, w:200, h:88, k:'面板', ic:'settings', v:'6443', s:'仅局域网可达', tone:'prim' }
+];
+const APPE = [
+  { from:[216,148], c1:[230,148], c2:[244,148], to:[256,148], st:'live' },
+  { from:[456,138], c1:[476,138], c2:[494,72],  to:[516,72],  st:'live' },
+  { from:[780,66],  c1:[800,66],  c2:[818,118], to:[836,140], st:'live' },
+  { from:[456,158], c1:[476,158], c2:[494,182], to:[516,182], st:'disabled' }
+];
+function renderAppPath() {
+  const nodes = APPN.map(n => `<div class="tnode${n.hi ? ' hi' : ''}"${n.drw ? ` data-drw="${n.drw}"` : ''}
+      style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">
+      <div class="k"><span class="bx" style="background:var(--${n.tone}-soft);color:var(--${n.tone})">${sv(n.ic)}</span>${n.k}</div>
+      <div class="v">${n.v}</div><div class="s">${n.s}</div></div>`).join('');
+  const { defs, body } = linkEdges(APPE, 'a');
+  const flow = APPE.filter(e => e.st === 'live').map((e, i) =>
+    `<i class="fdot" style="offset-path:path('${pe(e)}');animation-delay:${i * 1.2}s"></i>`).join('');
+  return `<div class="topoWrap" data-w="1080" data-h="340"><div class="topo" style="height:340px">
+    <svg viewBox="0 0 1080 340" width="1080" height="340" style="height:340px">${defs}${body}</svg>
+    ${nodes}${flow}</div></div>
+  <div style="margin-top:10px">${linkLegend('', false, APPE)}</div>`;
 }
 
 /* —— 网络拓扑（接口拓扑，真实产品的核心页：接口设置全在这里） —— */
@@ -3330,8 +3427,20 @@ function sectionCard(s) {
         ${c.del ? `<span class="del">${c.del}</span>` : ''}</div></div>`).join('')}</div>`;
   } else if (s.kind === 'table') {
     const colgroup = s.widths ? `<colgroup>${s.widths.map(w => `<col style="width:${w}px">`).join('')}</colgroup>` : '';
-    body = `<table class="tbl"${s.widths ? ' style="table-layout:fixed;width:100%;min-width:720px"' : ''}>${colgroup}<thead><tr>${s.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    body = `<table class="tbl${s.stack ? ' sm-hide' : ''}"${s.widths ? ' style="table-layout:fixed;width:100%;min-width:720px"' : ''}>${colgroup}<thead><tr>${s.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
       <tbody>${s.rows.map(r => `<tr>${r.map(c => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    /* 手机档：表格横向滑动会把「结论 / 操作」推到屏外，改为一行一卡，标签取自表头 */
+    if (s.stack) {
+      const labels = s.cols.slice(1);
+      body += `<div class="rcards">${s.rows.map((r, ri) => {
+        const last = r[r.length - 1];
+        const head = (last && typeof last === 'object' && last.chip)
+          ? `<span class="chip ${last.tone || ''}">${last.chip}</span>` : '';
+        const mid = r.slice(1, head ? -1 : undefined);
+        return `<div class="rcard"><div class="rc-h"><span class="rc-t">${r[0]}</span>${head}</div>
+          <div class="rc-kv">${mid.map((c, i) => `<div class="rc-k">${labels[i]}</div><div class="rc-v">${cell(c)}</div>`).join('')}</div></div>`;
+      }).join('')}</div>`;
+    }
   } else if (s.kind === 'form') {
     body = `<div class="form">${s.fields.map(([lb, v, w]) => `
       <div class="fld ${w === 'w' ? 'wide' : ''}"><div class="lb">${lb}</div>
@@ -3350,6 +3459,8 @@ function sectionCard(s) {
   } else if (s.kind === 'grid3') {
     body = `<div class="grid3">${s.items.map(it => `<div class="mini"><div class="t">${it.t}</div>
       <div class="s">${it.s}</div><div class="f"><span class="chip ${it.tone}"><span class="dot ${it.tone}"></span>${it.chip}</span></div></div>`).join('')}</div>`;
+  } else if (s.kind === 'apppath') {
+    body = renderAppPath();
   } else if (s.kind === 'topo') {
     body = renderTopo();
   } else if (s.kind === 'iftopo') {
@@ -3384,7 +3495,7 @@ const DRW = {
     rows:[['连接方式','PPPoE 自动重拨'],['账号','已保存（不回显）'],['地址','203.0.113.12 / 24'],
           ['网关','203.0.113.1'],['MTU','1492'],['连续在线','2 小时 14 分']],
     fields:[['连接方式','PPPoE ▾'],['MTU','1492'],['DNS 获取','跟随运营商 ▾']],
-    warn:'保存会重拨这条线，断网约 5–15 秒；当前 3 台设备正在下载，会被中断。上一个值会保留，可一键回滚。' },
+    warn:'保存会重拨这条线，断网最长 15 秒；当前 3 台设备正在下载，会被中断。上一个值会保留，可一键回滚。' },
   lan:{ ic:'ip', t:'局域网 · br-lan', chip:'可用', tone:'mint', src:'来源 /api/v1/net/settings 与 DHCP 租约表',
     rows:[['网桥','br-lan · 5 个端口'],['网关','192.168.1.1'],['网段','192.168.1.0 / 24'],
           ['DHCP','开启 · 已租 9 / 64'],['租约','24 小时']],
@@ -3399,7 +3510,20 @@ const DRW = {
     rows:[['MAC','a4:5e:60:2c:11:9f'],['首次出现','今天 07:02'],['申报名','（空）'],
           ['当前策略','允许上网']],
     fields:[['名称','（未命名）'],['固定 IP','不固定 ▾'],['上网策略','允许 ▾']],
-    warn:'选「阻断」会立即使这台设备断网；它下次连上仍会被拦，直到改回。' }
+    warn:'选「阻断」会立即使这台设备断网；它下次连上仍会被拦，直到改回。' },
+  /* 应用管理的两个对象：出口（角色）与接入（角色）。
+   * 抽屉三段固定：带来源的读数 → 可以改 → 代价与回滚。 */
+  egress:{ ic:'exit', t:'出口 · 谁在替你转发', chip:'mihomo 接管', tone:'mint',
+    src:'来源 /api/v1/apps/*（summary · impacts）',
+    rows:[['接管','mihomo · mihomo-tun'],['TUN 地址','198.18.0.1/30'],['监听','7890 · 仅本机'],
+          ['引用','3 条分流 · 2 条目的 IP · 1 条映射'],['备选','sing-box 未启用（订阅无节点）']],
+    fields:[['接管内核','mihomo ▾'],['TUN 网段','198.18.0.1/30'],['引用处理','全部随切换迁移 ▾']],
+    warn:'换接管会让正在走代理的连接中断，最长 15 秒；6 条引用会随切换指向新内核，原内核配置保留，可切回。' },
+  access:{ ic:'network', t:'接入 · 谁能从外面进来', chip:'未启用', tone:'gray',
+    src:'来源 /api/v1/apps/* 与 /api/v1/net/settings',
+    rows:[['Tailscale','未安装'],['ZeroTier','未安装'],['面板','6443 · 仅局域网可达'],['公网映射','0 条指向面板']],
+    fields:[['启用组网','Tailscale ▾'],['登录方式','设备码 ▾'],['面板是否放行','否 ▾']],
+    warn:'启用后这张网是第二条入口：远端设备能到内网，但仍受防火墙与登录防护约束；关掉立即断开，配置保留。' }
 };
 function drwOpen(k) {
   const d = DRW[k];
@@ -3408,9 +3532,9 @@ function drwOpen(k) {
   $('#drwh').innerHTML = `<span class="ic">${sv(d.ic)}</span><b>${d.t}</b>
     <button class="x" id="drwx"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
   $('#drwb').innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
       <span class="chip ${d.tone}"><span class="dot ${d.tone}"></span>${d.chip}</span>
-      <span style="font-size:11px;color:var(--text3)">${d.src}</span></div>
+      <span style="font-size:11px;color:var(--text3);min-width:0;line-height:1.45">${d.src}</span></div>
     <div class="kvlist" style="grid-template-columns:repeat(2,minmax(0,1fr))">${d.rows.map(([k, v]) => `<div class="kv"><div class="k">${k}</div>
       <div class="v">${/^[0-9a-z:/._!-]+$/i.test(v) ? `<span class="mono">${v}</span>` : v}</div></div>`).join('')}</div>
     <div style="margin-top:18px;font-size:13px;font-weight:600">可以改</div>
