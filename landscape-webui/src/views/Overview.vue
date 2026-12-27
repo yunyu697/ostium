@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <n-flex vertical :wrap="false" class="pg-page">
+  <n-flex vertical :wrap="false" class="pg-page pg-overview">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("routes.dashboard") }}</h1>
