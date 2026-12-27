@@ -61,3 +61,8 @@
  *
  * --v0-rail-live: var(--v0-rail-w);
  */
+
+/* N15 换壳：打开左树宽度开关（256 -> 288）；顶栏 68 由 hig.css 那处 var(--v0-topbar-h) 取 */
+:root {
+  --v0-rail-live: var(--v0-rail-w);
+}

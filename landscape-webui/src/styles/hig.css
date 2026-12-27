@@ -6,7 +6,7 @@
 
 html[data-skin="hig"] {
   /* 形体取样稿 d 档（docs/design/proposals/ostium-ia.html）：rail 248 / 顶栏 56 / 行 32 */
-  --hig-rail-expanded: 248px;
+  --hig-rail-expanded: var(--v0-rail-w, 248px);
   /* 2026-12-14 产品拍板：1024 中间态用 96px 图标轨（设计稿为 76，按用户决定放宽，
      见 design/DEVIATIONS.md D-2026-12-14-01）。 */
   --hig-rail-collapsed: 96px;
@@ -25,7 +25,7 @@ html[data-skin="hig"] {
   --hig-r-7: 7px;
   --hig-r-8: 8px;
   /* 样稿 --r-card / --r-ctl / --pad */
-  --hig-r-card: 14px;
+  --hig-r-card: var(--v0-r-brick, 14px);
   --hig-r-ctl: 10px;
   --hig-gutter: 20px;
   --hig-ts-10: 10px;
@@ -480,7 +480,7 @@ html[data-skin="hig"] .m3-rail .rail-child__dot {
  * （实测 1440 下 computed=56，加 !important 才是 52），这里按合同值强制。
  */
 html[data-skin="hig"] .app-header {
-  height: var(--hig-head-h) !important;
+  height: var(--v0-topbar-h, var(--hig-head-h)) !important;
   /* 外壳（rail + 顶栏）是纯白，内容场才是灰：页面四边留白，中间一块有层次的灰场，
      卡片、表格都是纯白，三者靠明度差分开而不是靠灰雾。 */
   background: var(--hig-window);
@@ -678,10 +678,10 @@ html[data-skin="hig"] .n-button--circle {
   border-radius: 50%;
 }
 html[data-skin="hig"] .app-header .n-button.header-action {
-  /* base.css:410 用 !important 挂了 28/28/6，样稿 .ib 是 32/32/10，必须同权重压 */
-  width: 32px !important;
-  min-width: 32px;
-  height: 32px !important;
+  /* base.css:410 用 !important 挂了 28/28/6；v0 稿顶条内按钮是 38（--v0-ctrl-sm），同权重压 */
+  width: var(--v0-ctrl-sm, 32px) !important;
+  min-width: var(--v0-ctrl-sm, 32px);
+  height: var(--v0-ctrl-sm, 32px) !important;
   padding: 0;
   border-radius: var(--hig-r-ctl) !important;
   /* 样稿 .ib：实底 + 1px 描边，顶栏图标是一颗颗独立方钮 */

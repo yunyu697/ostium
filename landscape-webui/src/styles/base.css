@@ -21,7 +21,7 @@
   --m3-rail-expanded: var(--v0-rail-live, 256px);
   --m3-page-inset: 24px;
   --m3-header-inset: 16px;
-  --m3-card-radius: var(--hig-r-card, 14px);
+  --m3-card-radius: var(--v0-r-brick, var(--hig-r-card, 14px));
   /* 圆角只有四档：控件 10 / 卡片 14 / 浮层 14 / 标签胶囊 999。
      低于 10px 的方角在这里一律不出现。 */
   --m3-radius-control: var(--hig-r-ctl, 10px);

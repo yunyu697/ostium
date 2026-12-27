@@ -189,7 +189,7 @@ function focusRegion(id: string) {
 }
 .workspace {
   position: absolute;
-  inset: 56px 0 0 0;
+  inset: var(--v0-topbar-h, 56px) 0 0 0;
   display: flex;
   flex-direction: row-reverse;
   gap: 8px;
@@ -198,7 +198,7 @@ function focusRegion(id: string) {
   flex-direction: column-reverse;
 }
 .workspace.has-safe-banner {
-  inset: calc(56px + var(--safe-banner-height, 56px)) 0 0 0;
+  inset: calc(var(--v0-topbar-h, 56px) + var(--safe-banner-height, 56px)) 0 0 0;
 }
 .layout-content {
   flex: 1;
@@ -213,10 +213,10 @@ function focusRegion(id: string) {
     padding: 0 8px;
   }
   .workspace {
-    inset: 56px 0 0 0;
+    inset: var(--v0-topbar-h, 56px) 0 0 0;
   }
   .workspace.has-safe-banner {
-    inset: calc(56px + var(--safe-banner-height, 88px)) 0 0 0;
+    inset: calc(var(--v0-topbar-h, 56px) + var(--safe-banner-height, 88px)) 0 0 0;
   }
   .layout-content {
     padding: 0 16px;

@@ -57,3 +57,8 @@
  * 打开后 base.css 的 --ostium-accent 从现网 #3568d8 切到稿值 #2563eb。
  * --v0-accent-live: var(--v0-acc);
  */
+
+/* N15 换壳：打开 accent 开关（#3568d8 -> 稿值 #2563eb） */
+:root {
+  --v0-accent-live: var(--v0-acc);
+}
