@@ -537,9 +537,23 @@ function addressSource(device: LanDeviceView): string {
   return sorted[0]?.source ?? "";
 }
 
+/** 地址来源文案：接口给的是 `dhcp`，词表里那一项叫 `source_lease`；
+ *  没对齐就会把 key 原样印在界面上（`lan_device.source_dhcp`）。 */
+const SOURCE_KEY: Record<string, string> = {
+  dhcp: "lease",
+  static: "static",
+  static_suffix: "static_suffix",
+  arp: "arp",
+  dhcpv6: "dhcpv6",
+  slaac: "slaac",
+  link_local: "link_local",
+};
+
 function sourceLabel(device: LanDeviceView): string {
   const source = addressSource(device);
-  return source ? t(`lan_device.source_${source}`) : "";
+  if (!source) return "";
+  const key = SOURCE_KEY[source];
+  return key ? t(`lan_device.source_${key}`) : source;
 }
 
 function deviceSubline(device: LanDeviceView): string {
@@ -572,6 +586,19 @@ const sortedDevices = computed(() => {
     return (b.last_active ?? 0) - (a.last_active ?? 0);
   });
 });
+
+/** 当选中的设备消失（刷新后下线/被移出清单）时，抽屉自动收起，不留一个空壳。 */
+const selectedDevice = computed<LanDeviceView | null>(() => {
+  if (!selectedId.value) return null;
+  return (
+    sortedDevices.value.find(
+      (device) => String(device.entry_id) === selectedId.value,
+    ) ?? null
+  );
+});
+
+/** 抽屉正文只在 v-if 命中时渲染；这里给模板一个非空视图，省掉满屏的 ! 断言。 */
+const dv = computed(() => selectedDevice.value as LanDeviceView);
 
 const stats = computed(() => {
   const list = lanDeviceStore.devices;
@@ -738,8 +765,12 @@ async function saveManagementAccess() {
       @close="guard_notice = ''"
     />
 
-    <n-spin :show="loading" :description="t('device_mgmt.loading')">
-      <n-flex vertical :size="16">
+    <!-- 清单页的上下文抽屉走「挤压」不走「覆盖」：选中一行，主区让出 540，
+         不选时 0 宽不占位。 -->
+    <div class="dm-body">
+      <div class="dm-main">
+        <n-spin :show="loading" :description="t('device_mgmt.loading')">
+          <n-flex vertical :size="16">
         <div class="pg-stats">
           <div class="pg-stat">
             <div class="tp">
@@ -1101,8 +1132,99 @@ async function saveManagementAccess() {
             </div>
           </div>
         </n-card>
-      </n-flex>
-    </n-spin>
+          </n-flex>
+        </n-spin>
+      </div>
+
+      <aside
+        v-if="selectedDevice"
+        class="dm-drawer"
+        role="complementary"
+        :aria-label="t('device_mgmt.drawer_scope')"
+      >
+        <div class="dm-drawer__head">
+          <span class="dm-dot" :data-online="dv.online"></span>
+          <div class="dm-drawer__tt">
+            <div class="dm-drawer__title">
+              {{ deviceName(dv) || t("device_mgmt.unnamed") }}
+            </div>
+            <div class="dm-drawer__sub">{{ addressText(dv) }}</div>
+          </div>
+          <button
+            class="dm-drawer__x"
+            type="button"
+            :aria-label="t('device_mgmt.drawer_close')"
+            @click="selectedId = null"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="dm-drawer__body">
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_addr") }}</span>
+            <span class="v">
+              {{ addressText(dv) }}
+              <em v-if="sourceLabel(dv)">
+                · {{ sourceLabel(dv) }}
+              </em>
+            </span>
+          </div>
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_mac") }}</span>
+            <span class="v mono">{{
+              frontEndStore.MASK_INFO(dv.mac) || "—"
+            }}</span>
+          </div>
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_iface") }}</span>
+            <span class="v">{{ dv.iface_name || "—" }}</span>
+          </div>
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_scope") }}</span>
+            <span class="v">{{ scope_label(dv) }}</span>
+          </div>
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_seen") }}</span>
+            <span class="v" :data-online="dv.online">
+              {{ seenText(dv) }}
+            </span>
+          </div>
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_traffic") }}</span>
+            <span class="v dm-flow-lines">
+              <span>24h {{ trafficText(dv, "24h") }}</span>
+              <span>7d {{ trafficText(dv, "7d") }}</span>
+            </span>
+          </div>
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_lease") }}</span>
+            <span class="v">{{
+              dv.dhcp_lease
+                ? t("device_mgmt.drawer_lease_yes")
+                : t("device_mgmt.drawer_lease_none")
+            }}</span>
+          </div>
+          <div class="dm-kv">
+            <span class="k">{{ t("device_mgmt.drawer_guard") }}</span>
+            <span class="v">{{
+              guardFor(dv)
+                ? guardLabel(dv)
+                : t("device_mgmt.drawer_guard_none")
+            }}</span>
+          </div>
+        </div>
+
+        <div class="dm-drawer__foot">
+          <n-button size="small" @click="openDetail(dv)">
+            {{ t("device_mgmt.drawer_more") }}
+          </n-button>
+          <n-button size="small" quaternary @click="openRuleChain(dv)">
+            {{ t("device_mgmt.drawer_rule_chain") }}
+          </n-button>
+        </div>
+      </aside>
+    </div>
 
     <n-modal
       v-model:show="show_isolate_modal"

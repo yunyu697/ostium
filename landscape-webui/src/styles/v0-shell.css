@@ -503,7 +503,7 @@ html[data-skin="hig"] .pg-page.dm-page .dm-row:focus-visible {
 html[data-skin="hig"] .pg-page.dm-page .n-flex:has(> .pg-stats) {
   width: 100%;
 }
-html[data-skin="hig"] .pg-page.dm-page .pg-stats {
+html[data-skin="hig"] .pg-page:is(.dm-page, .flow-page) .pg-stats {
   display: flex;
   align-items: stretch;
   width: 100%;
@@ -515,7 +515,7 @@ html[data-skin="hig"] .pg-page.dm-page .pg-stats {
   box-shadow: none;
   overflow: hidden;
 }
-html[data-skin="hig"] .pg-page.dm-page .pg-stats > .pg-stat {
+html[data-skin="hig"] .pg-page:is(.dm-page, .flow-page) .pg-stats > .pg-stat {
   flex: 1 1 0;
   min-width: 0;
   padding: 12px var(--v0-brick-pad-x);
@@ -524,6 +524,154 @@ html[data-skin="hig"] .pg-page.dm-page .pg-stats > .pg-stat {
   border-radius: 0;
   box-shadow: none;
 }
-html[data-skin="hig"] .pg-page.dm-page .pg-stats > .pg-stat + .pg-stat {
+html[data-skin="hig"] .pg-page:is(.dm-page, .flow-page) .pg-stats > .pg-stat + .pg-stat {
   border-left: 1px solid var(--v0-line2);
+}
+/* ── 清单页上下文抽屉（稿 f-t2 的 540 抽屉）──────────────────────────────
+ * 形态：选中才出现、未选中 0 宽不占位；挤压式（主区让出），不是浮层覆盖。
+ * 栏头 56 / 中段读数 / 底栏 60 三段，底栏放固定出口。 */
+html[data-skin="hig"] .pg-page.dm-page .dm-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer {
+  flex: 0 0 var(--v0-drawer-w);
+  width: var(--v0-drawer-w);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - var(--v0-topbar-h) - 44px);
+  background: var(--v0-panel);
+  border: 1px solid var(--v0-line);
+  border-radius: var(--v0-r-brick);
+  overflow: hidden;
+}
+@media (max-width: 1919.98px) {
+  html[data-skin="hig"] .pg-page.dm-page .dm-drawer {
+    flex-basis: 420px;
+    width: 420px;
+  }
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__head {
+  flex: 0 0 auto;
+  height: var(--v0-panel-head-h);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--v0-line);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__tt {
+  flex: 1;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__title {
+  font-size: var(--v0-fs-h);
+  font-weight: 600;
+  color: var(--v0-txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__sub {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-mut);
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__x {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--v0-line);
+  border-radius: var(--v0-r-btn);
+  background: transparent;
+  color: var(--v0-mut);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__x:hover {
+  background: var(--v0-line2);
+  color: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--v0-brick-pad-x);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-kv {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--v0-line2);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-kv:last-child {
+  border-bottom: none;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-kv .k {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-kv .v {
+  font-size: var(--v0-fs-body);
+  color: var(--v0-txt);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-kv .v em {
+  font-style: normal;
+  color: var(--v0-faint);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-drawer__foot {
+  flex: 0 0 auto;
+  height: var(--v0-panel-foot-h);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--v0-line);
+}
+/* 挤压后清单列会变窄：读数一律不换行，宁可缩字号也不让一行读数断成两行。 */
+html[data-skin="hig"] .pg-page.dm-page .dm-traffic-v {
+  white-space: nowrap;
+  font-size: var(--v0-fs-cap);
+}
+/* <1520 档：抽屉从 540 收到 360，主区多让出 60，清单列重新分配。 */
+@media (max-width: 1519.98px) {
+  html[data-skin="hig"] .pg-page.dm-page .dm-drawer {
+    flex-basis: 360px;
+    width: 360px;
+  }
+  html[data-skin="hig"] .pg-page.dm-page .dm-head,
+  html[data-skin="hig"] .pg-page.dm-page .dm-row {
+    grid-template-columns:
+      minmax(0, 1.55fr) minmax(0, 1.35fr) minmax(0, 1.5fr)
+      minmax(0, 1.05fr) minmax(0, 0.95fr) 132px;
+    gap: 12px;
+  }
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-flow-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* 流量列在挤压后会被文字撑爆：给这一列多分一点，别让读数被裁。 */
+@media (min-width: 1520px) {
+  html[data-skin="hig"] .pg-page.dm-page .dm-head,
+  html[data-skin="hig"] .pg-page.dm-page .dm-row {
+    grid-template-columns:
+      minmax(0, 1.95fr) minmax(0, 1.5fr) minmax(0, 1.95fr)
+      minmax(0, 1.1fr) minmax(0, 0.95fr) 148px;
+  }
 }
