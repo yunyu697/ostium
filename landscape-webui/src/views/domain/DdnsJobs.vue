@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import { get_current_ip_prefix_info } from "@/api/services/ipv6pd";
 import {
   cancel_ddns_job_sync,
@@ -23,17 +24,10 @@ import type {
   DnsProviderProfile,
   IpFamily,
 } from "@landscape-router/types/api/schemas";
+/* sourceTags() 用 h() 造标签，仍是 VNode；NButton/NInput/NPopconfirm/NTooltip 只出现在
+ * 已删除的 columns render 与模板里，模板走全局组件，故不再显式 import。 */
 import { computed, h, onMounted, onUnmounted, ref, watch } from "vue";
-import {
-  NButton,
-  NFlex,
-  NInput,
-  NPopconfirm,
-  NTag,
-  NTooltip,
-  useMessage,
-  type DataTableColumns,
-} from "naive-ui";
+import { NFlex, NTag, useMessage } from "naive-ui";
 import ConfigModal from "@/components/common/ConfigModal.vue";
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
@@ -728,166 +722,46 @@ function openDetailDrawer(job: DdnsJob) {
   showDetailDrawer.value = true;
 }
 
-const columns = computed<DataTableColumns<RecordRow>>(() => [
-  {
-    title: t("ddns.domain"),
-    key: "domain",
-    width: 240,
-    render: (row) =>
-      h("span", { class: "ddns-mono" }, frontEndStore.MASK_INFO(row.domain)),
-  },
-  {
-    title: t("ddns.record_type"),
-    key: "type",
-    width: 80,
-    render: (row) =>
-      h(
-        "span",
-        { class: "ddns-mono ddns-type" },
-        row.family === "ipv4" ? "A" : "AAAA",
-      ),
-  },
-  {
-    title: t("ddns.current_value"),
-    key: "current_value",
-    width: 160,
-    render: (row) => {
-      const ips = row.runtime?.last_published_ips ?? [];
-      return h(
-        "span",
-        { class: "ddns-mono" },
-        ips.length > 0
-          ? ips.map((ip) => frontEndStore.MASK_INFO(ip)).join(", ")
-          : "—",
-      );
-    },
-  },
-  {
-    title: t("ddns.last_update"),
-    key: "last_update",
-    width: 118,
-    render: (row) => formatShortTimestamp(rowLastSync(row)),
-  },
-  {
-    title: t("ddns.record_status"),
-    key: "status",
-    width: 100,
-    render: (row) => {
-      const status = rowStatus(row);
-      const detail =
-        row.runtime?.last_error ??
-        row.runtime?.message ??
-        runtimeReasonLabel(row.runtime?.reason);
-      const tag = h(
-        NTag,
-        { size: "small", type: status.type, bordered: false },
-        () => status.label,
-      );
-      if (!detail || detail === "-") return tag;
-      return h(
-        NTooltip,
-        { trigger: "hover" },
-        {
-          trigger: () => tag,
-          default: () => detail,
-        },
-      );
-    },
-  },
-  {
-    title: t("common.actions"),
-    key: "actions",
-    width: 162,
-    render: (row) => {
-      const buttons: any[] = [];
-      const task = taskProgress.value.get(row.job.id ?? "");
-      if (task) {
-        buttons.push(
-          h(
-            NPopconfirm,
-            { onPositiveClick: () => cancelSync(row.job.id!) },
-            {
-              trigger: () =>
-                h(
-                  NButton,
-                  {
-                    size: "tiny",
-                    text: true,
-                    type: "warning",
-                    loading: syncingIds.value.has(row.job.id ?? ""),
-                  },
-                  () => t("ddns.cancel_sync"),
-                ),
-              default: () => t("ddns.confirm_cancel_sync"),
-            },
-          ),
-        );
-      } else {
-        buttons.push(
-          h(
-            NButton,
-            {
-              size: "tiny",
-              text: true,
-              type: "primary",
-              loading: row.job.id ? syncingIds.value.has(row.job.id) : false,
-              disabled: row.job.enable === false,
-              onClick: () => row.job.id && syncNow(row.job.id),
-            },
-            () => t("ddns.sync_short"),
-          ),
-        );
-      }
-      const actions = [
-        { label: t("common.details"), run: () => openDetailDrawer(row.job) },
-        {
-          label: t("common.edit"),
-          run: () => {
-            resetForm(row.job);
-            showModal.value = true;
-          },
-        },
-      ];
-      for (const action of actions) {
-        buttons.push(
-          h(
-            NButton,
-            {
-              size: "tiny",
-              text: true,
-              style: "margin-left: 10px",
-              onClick: action.run,
-            },
-            () => action.label,
-          ),
-        );
-      }
-      buttons.push(
-        h(
-          NPopconfirm,
-          { onPositiveClick: () => remove(row.job.id!) },
-          {
-            trigger: () =>
-              h(
-                NButton,
-                {
-                  size: "tiny",
-                  text: true,
-                  type: "error",
-                  style: "margin-left: 10px",
-                },
-                () => t("common.delete"),
-              ),
-            default: () => t("common.confirm_delete"),
-          },
-        ),
-      );
-      return h(NFlex, { size: 0, wrap: false }, () => buttons);
-    },
-  },
-]);
+/* 当前值：多 IP 用逗号拼；列里省略，悬停给全量 */
+function value_text(record: RecordRow): string {
+  const ips = record.runtime?.last_published_ips ?? [];
+  return ips.length > 0
+    ? ips.map((ip) => frontEndStore.MASK_INFO(ip)).join(", ")
+    : "—";
+}
 
-onMounted(async () => {
+function value_title(record: RecordRow): string {
+  const text = value_text(record);
+  return text === "—" ? "" : text;
+}
+
+function status_detail(record: RecordRow): string {
+  const detail =
+    record.runtime?.last_error ??
+    record.runtime?.message ??
+    runtimeReasonLabel(record.runtime?.reason);
+  if (!detail || detail === "-") return "";
+  return detail;
+}/* 状态色：naive 的 type 映射到行内色点（C9 只三档 ok/warn/bad，info 归灰） */
+function status_class(record: RecordRow): string {
+  const type = rowStatus(record).type;
+  if (type === "error") return "is-bad";
+  if (type === "warning") return "is-warn";
+  if (type === "success") return "";
+  return "is-off";
+}
+
+/* T2 清单（N18c）：DDNS 任务 6 列单行档。一行 = 一个（域名 × 协议族）记录。
+ * 行内动作从 4 个按钮收成「同步 / 详情 / 更多」：原列 162 装 4 个 tin y 按钮，
+ * 一列文字链比一排小按钮更好扫；编辑与删除进「更多」下拉。 */
+const list_cols = computed<ListColumn[]>(() => [
+  { key: "domain", label: t("ddns.domain"), w: "minmax(0,1.3fr)" },
+  { key: "type", label: t("ddns.record_type"), w: "76px" },
+  { key: "value", label: t("ddns.current_value"), w: "minmax(0,1.5fr)" },
+  { key: "updated", label: t("ddns.last_update"), w: "132px" },
+  { key: "status", label: t("ddns.record_status"), w: "112px" },
+  { key: "ops", label: t("common.actions"), w: "268px", align: "right" },
+]);onMounted(async () => {
   await Promise.all([refresh(), enrolledDeviceStore.UPDATE_INFO()]);
   if (!form.value.provider_profile_id && providerProfiles.value.length > 0) {
     form.value.provider_profile_id = providerProfiles.value[0].id!;
@@ -983,52 +857,116 @@ onMounted(async () => {
       </div>
     </div>
 
-    <n-card class="pg-card">
-      <template #header>
-        <span>
-          {{ t("ddns.section_jobs") }}
-          <span class="pg-note">{{
-            t("ddns.count_note", { n: filtered.length })
-          }}</span>
-        </span>
-      </template>
-      <template #header-extra>
+    <div class="pg-sec pg-sec--list">
+      <div class="pg-sec__head">
+        {{ t("ddns.section_jobs") }}
+        <span class="pg-note">{{
+          t("ddns.count_note", { n: filtered.length })
+        }}</span>
         <n-input
           v-model:value="query"
           size="small"
           clearable
-          class="pg-search"
+          class="pg-search ddns-sec-search"
           :placeholder="t('ddns.search_ph')"
         />
-      </template>
-
-      <div class="table-scroll">
-        <n-spin :show="loading" :description="t('common.loading')">
-          <div v-if="load_error" class="list-loading-placeholder">
-            <n-empty :description="t('common.load_error')" />
-          </div>
-          <ResponsiveDataTable
-            v-else-if="!loading || filtered.length > 0"
-            :columns="columns"
-            :data="filtered"
-            :bordered="false"
-            :single-line="true"
-            :scroll-x="860"
-          >
-            <template #empty>
-              <n-empty
-                size="small"
-                class="table-empty"
-                :description="t('ddns.job_empty')"
-              />
-            </template>
-          </ResponsiveDataTable>
-          <div v-else class="list-loading-placeholder" />
-        </n-spin>
       </div>
-    </n-card>
 
-    <n-drawer
+      <ListTable
+        class="list-grow"
+        :cols="list_cols"
+        :rows="filtered"
+        density="line"
+        :row-key="(row: RecordRow) => `${row.job.id}-${row.family}`"
+        :loading="loading"
+        :empty-title="t('ddns.job_empty')"
+      >
+        <template #cell-domain="{ row }">
+          <span class="ddns-mono ddns-ellipsis">{{
+            frontEndStore.MASK_INFO(row.domain)
+          }}</span>
+        </template>
+
+        <template #cell-type="{ row }">
+          <span class="ddns-mono ddns-type">{{
+            row.family === "ipv4" ? "A" : "AAAA"
+          }}</span>
+        </template>
+
+        <template #cell-value="{ row }">
+          <span class="ddns-mono ddns-ellipsis" :title="value_title(row)">{{
+            value_text(row)
+          }}</span>
+        </template>
+
+        <template #cell-updated="{ row }">
+          {{ formatShortTimestamp(rowLastSync(row)) }}
+        </template>
+
+        <template #cell-status="{ row }">
+          <n-tooltip v-if="status_detail(row)" trigger="hover">
+            <template #trigger>
+              <span class="list-st" :class="status_class(row)">{{
+                rowStatus(row).label
+              }}</span>
+            </template>
+            {{ status_detail(row) }}
+          </n-tooltip>
+          <span v-else class="list-st" :class="status_class(row)">{{
+            rowStatus(row).label
+          }}</span>
+        </template>
+
+        <template #cell-ops="{ row }">
+          <div class="ddns-row-acts">
+            <n-popconfirm
+              v-if="taskProgress.get(row.job.id ?? '')"
+              @positive-click="cancelSync(row.job.id!)"
+            >
+              <template #trigger>
+                <button
+                  class="list-act is-warn"
+                  :disabled="syncingIds.has(row.job.id ?? '')"
+                >
+                  {{ t("ddns.cancel_sync") }}
+                </button>
+              </template>
+              {{ t("ddns.confirm_cancel_sync") }}
+            </n-popconfirm>
+            <button
+              v-else
+              class="list-act"
+              :disabled="
+                row.job.enable === false || syncingIds.has(row.job.id ?? '')
+              "
+              @click.stop="row.job.id && syncNow(row.job.id)"
+            >
+              {{ t("ddns.sync_short") }}
+            </button>
+            <button
+              class="list-act is-muted"
+              @click.stop="openDetailDrawer(row.job)"
+            >
+              {{ t("common.details") }}
+            </button>
+            <button
+              class="list-act is-muted"
+              @click.stop="resetForm(row.job), (showModal = true)"
+            >
+              {{ t("common.edit") }}
+            </button>
+            <n-popconfirm @positive-click="remove(row.job.id!)">
+              <template #trigger>
+                <button class="list-act is-danger">
+                  {{ t("common.delete") }}
+                </button>
+              </template>
+              {{ t("common.confirm_delete") }}
+            </n-popconfirm>
+          </div>
+        </template>
+      </ListTable>
+    </div>    <n-drawer
       v-model:show="showDetailDrawer"
       placement="right"
       :width="detailDrawerWidth"
@@ -1301,5 +1239,30 @@ onMounted(async () => {
 
 .ddns-detail-table th {
   font-weight: 600;
+}
+
+/* N18c：清单段。搜索框留在段头右端（段头高 56 由 v0-list 给），
+ * 行内动作改一列文字链，右对齐，不换行。 */
+/* 段头是 flex 行，n-input 默认不锁宽，会被压到 ~130；搜索框固定 220（C 口径控件宽档） */
+.ddns-sec-search {
+  margin-left: auto;
+  flex: 0 0 220px;
+  width: 220px;
+}
+
+.ddns-ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ddns-row-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  white-space: nowrap;
 }
 </style>

@@ -124,13 +124,20 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 2. **段头动作不要用主按钮**：CONTROLS C3 是每页 ≤1 主色。WireGuard 段头「新增对端」和卡底「保存配置」同为 `type="primary"`；Frp 更重 —— 更新按钮在 `hasUpdate && notify` 时升 primary，同屏出现 3 个主色（更新 + 启停 + 保存）。改法：段头轻动作一律 `.list-act` 文字链（新增对端 / 新增代理），更新按钮固定为次按钮，主色只留给「配置保存」与「服务启停」各一个。
 3. **文字链要单独写禁用态**：`.list-act` 常态是主色蓝，只加 `disabled` 属性不改颜色 —— WireGuard 里 `exportable=false` 的行「配置」仍像可点。补 `.list-act:disabled { color: var(--v0-faint); cursor: not-allowed }`，实测 `rgb(152,161,173)` + `not-allowed`；行内动作该灰的必须灰，否则等于骗人点。
 
+### §6.4 落地实测到的五个坑（N18c）
+
+1. **读数条子项不能写死父高度**：`.pg-stats` 是 `height:44px` + `box-sizing:border-box` + 1px 边框，内容区只有 42；子项 `.pg-stat` 却写死 `height:44px`，探针直接报 `overflow ['pg-stats', 44, 42]`（每页都有，一直没被注意）。改法：子项 `align-self: stretch`，让高度由父给，改后 `overflow 0`。
+2. **段头高度曾是两态**：带搜索框的段头内容高 28（`size="small"` 输入），纯文字段头 36，同一页里两条带高不一致，也和 44 读数条对不上。统一 `html[data-skin="hig"] .pg-page .pg-sec--list > .pg-sec__head { min-height: 44px; align-items: center }`，实测段头 44。**写这条规则时踩了老坑**：PowerShell here-string 里把 `"hig"` 写成 `\"hig\"`，CSS 里成了无效选择器被整条丢弃，探针显示 `minHeight: auto` 但 `matches()` 为 true —— 选择器命中不代表规则生效，改完必须读 computed 值。
+3. **n-input 在 flex 段头里会被压窄**：`.pg-search` 给了 `width:220px`，但段头是 flex 行、输入默认 `flex-shrink:1`，实测被压到约 130。要写 `flex: 0 0 220px` 锁住。
+4. **页面 `refresh()` 里搭车的接口漏 mock 会伪装成「没有数据」**：`DdnsJobs` 的 `refresh()` 用 `Promise.all` 一次取 jobs / 状态 / 服务商 / WAN 链路 / PD 前缀（`/api/v1/services/ipv6pd/infos`）/ 任务。取证脚本只 mock 了前五个，PD 前缀打到真后端失败 → 整个 `Promise.all` 进 catch → `items=[]` + `load_error`，页面看起来是「空态 0 行」。查因路径：先打印页面实际发出的 `/api` 请求清单，再对每个请求补 mock，别先怀疑组件。
+5. **空态文案的 i18n key 必须先查存在**：`ListTable` 的 `empty-hint` 传了 `ddns.job_empty_hint`，而 zh/en 里只有 `job_empty`，界面把 key 原样印在空态里（§7-6 的老坑换了入口）。
+
 ## §7 禁止项
 
 1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。
 2. 用示例值/占位符冒充读数（历史上已出过这个错）。
 3. 稿改了不回写变量、或变量手改不回写稿——`parity.mjs` 会拦住这一类。
 4. 换壳与改数值同批做——两类改动必须分开批次，否则出问题无法定位。
-5. 清单表外面再包一层 
--card（砖套砖、表宽被吃掉 42、多两道边）。
-6. 用 	() 印一个 zh/en 里不存在的 key（界面会显示 key 原文）。
+5. 清单表外面再包一层 n-card（砖套砖、表宽被吃掉 42、多两道边）。
+6. 用 t() 印一个 zh/en 里不存在的 key（界面会显示 key 原文）。
 7. 段头 / 行内轻动作使用 `type="primary"` 按钮（一页出现第 2 个主色，C3 直接破）。

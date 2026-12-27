@@ -113,6 +113,12 @@ html[data-skin="hig"] .pg-page .pg-sec--list > .list-grow {
   flex: 1 1 auto;
   min-height: 0;
 }
+/* 清单段头统一 44：段头原先是内容高，带搜索框的 28、纯文字的 36，一页里两条带高不一致。
+ * 44 与读数条同档，轻动作与搜索框都在这一行里居中。 */
+html[data-skin="hig"] .pg-page .pg-sec--list > .pg-sec__head {
+  min-height: 44px;
+  align-items: center;
+}
 
 /* 行内状态：色点 + 文本，不用胶囊。胶囊一多整张表就是一片色块。 */
 .list-st {
@@ -161,6 +167,17 @@ html[data-skin="hig"] .pg-page .pg-sec--list > .list-grow {
   color: var(--v0-mut, #6a7480);
 }
 .list-act.is-muted:hover {
+  color: var(--v0-bad, #b91c1c);
+}
+/* 语义色：暂停/取消这类「打断当前动作」的链接用 warn，删除这类破坏性动作用 danger。
+ * 默认蓝是「可执行」的意思，一列里全是蓝就分不出轻重。 */
+.list-act.is-warn {
+  color: var(--v0-warn, #b45309);
+}
+.list-act.is-danger {
+  color: var(--v0-mut, #6a7480);
+}
+.list-act.is-danger:hover {
   color: var(--v0-bad, #b91c1c);
 }
 /* 文字链也会被禁用（接口未起、未安装、该行不导出）：禁用态只降为 faint，

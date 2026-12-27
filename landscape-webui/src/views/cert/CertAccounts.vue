@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import {
   deactivate_cert_account_api,
   delete_cert_account,
@@ -8,16 +9,8 @@ import {
   verify_cert_account,
 } from "@/api/cert/account";
 import type { CertAccountConfig } from "@landscape-router/types/api/schemas";
-import { computed, h, onMounted, ref } from "vue";
-import {
-  NTag,
-  NButton,
-  NDropdown,
-  NTooltip,
-  useDialog,
-  useMessage,
-  type DataTableColumns,
-} from "naive-ui";
+import { computed, onMounted, ref } from "vue";
+import { useDialog, useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -222,133 +215,15 @@ function on_action_select(key: string, row: CertAccountConfig) {
   else if (key === "delete") confirm_delete(row);
 }
 
-const columns = computed<DataTableColumns<CertAccountConfig>>(() => [
-  {
-    title: t("cert.account_table_name"),
-    key: "name",
-    width: 185,
-    render: (row) =>
-      h("span", { class: "account-name" }, frontEndStore.MASK_INFO(row.name)),
-  },
-  {
-    title: t("cert.account_table_email"),
-    key: "email",
-    width: 165,
-    render: (row) =>
-      h(
-        "span",
-        { class: "account-sub" },
-        frontEndStore.MASK_INFO(row.email) || "—",
-      ),
-  },
-  {
-    title: t("cert.account_table_directory"),
-    key: "directory",
-    width: 145,
-    render: (row) => {
-      const label = h("span", null, directory_label(row));
-      if (!row.use_staging) return label;
-      return h("div", { class: "account-directory" }, [
-        label,
-        h(NTag, { size: "tiny", type: "warning", bordered: false }, () =>
-          t("cert.account_staging_tag"),
-        ),
-      ]);
-    },
-  },
-  {
-    title: t("cert.account_table_key"),
-    key: "key",
-    width: 120,
-    render: (row) =>
-      h(
-        "span",
-        { class: "account-key" },
-        row.status === "registered" ? t("cert.key_ecdsa_p256") : "—",
-      ),
-  },
-  {
-    title: t("cert.account_table_status"),
-    key: "status",
-    width: 100,
-    render: (row) => {
-      const tag = h(
-        NTag,
-        { size: "small", type: status_type(row.status), bordered: false },
-        () => status_label(row.status),
-      );
-      if (!row.status_message) return tag;
-      return h(
-        NTooltip,
-        { trigger: "hover" },
-        {
-          trigger: () => tag,
-          default: () => row.status_message,
-        },
-      );
-    },
-  },
-  {
-    title: t("common.actions"),
-    key: "actions",
-    width: 145,
-    render: (row) => {
-      const buttons: any[] = [];
-      if (row.status === "unregistered" || row.status === "error") {
-        buttons.push(
-          h(
-            NButton,
-            {
-              size: "tiny",
-              text: true,
-              type: "primary",
-              loading: is_busy(row.id),
-              onClick: () => run_row_action(row, "register"),
-            },
-            () => t("cert.action_register"),
-          ),
-        );
-      } else if (row.status === "registered") {
-        buttons.push(
-          h(
-            NButton,
-            {
-              size: "tiny",
-              text: true,
-              type: "primary",
-              loading: is_busy(row.id),
-              onClick: () => run_row_action(row, "verify"),
-            },
-            () => t("cert.action_verify"),
-          ),
-        );
-      }
-      buttons.push(
-        h(
-          NDropdown,
-          {
-            trigger: "click",
-            options: action_options(row),
-            disabled: is_busy(row.id),
-            onSelect: (key: string) => on_action_select(key, row),
-          },
-          {
-            default: () =>
-              h(
-                NButton,
-                {
-                  size: "tiny",
-                  text: true,
-                  style: buttons.length > 0 ? "margin-left: 10px" : "",
-                },
-                () => t("cert.account_more"),
-              ),
-          },
-        ),
-      );
-      return h("div", { class: "account-actions" }, buttons);
-    },
-  },
+/* T2 清单（N18c）：账号 5 列、行高档 100 —— 每行两层（账号名 + 邮箱），
+ * 邮箱并进账号列当副行，不再单占一列（原 6 列里 email 独占 165 只装一个地址）。
+ * 状态从胶囊换成色点 + 文字：一列胶囊会让整张表变成一片色块。 */
+const list_cols = computed<ListColumn[]>(() => [
+  { key: "account", label: t("cert.account_table_name"), w: "minmax(0,1.9fr)" },
+  { key: "directory", label: t("cert.account_table_directory"), w: "220px" },
+  { key: "key", label: t("cert.account_table_key"), w: "132px" },
+  { key: "status", label: t("cert.account_table_status"), w: "112px" },
+  { key: "ops", label: t("common.actions"), w: "180px", align: "right" },
 ]);
 
 onMounted(async () => {
@@ -437,47 +312,112 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="pg-sec">
+    <div class="pg-sec pg-sec--list">
       <div class="pg-sec__head">
         {{ t("cert.account_section") }}
         <span class="pg-note">{{
           t("cert.account_count_note", { n: items.length })
         }}</span>
       </div>
-      <div class="table-scroll">
-        <n-spin :show="loading" :description="t('common.loading')">
-          <div v-if="load_error && !loading" class="list-loading-placeholder">
-            <n-empty :description="t('common.load_error')" />
-          </div>
-          <ResponsiveDataTable
-            v-else-if="!loading || items.length > 0"
-            :columns="columns"
-            :data="items"
-            :bordered="false"
-            :single-line="true"
-            size="small"
-            :scroll-x="860"
-          >
-            <template #empty>
-              <n-empty
-                size="small"
-                class="table-empty"
-                :description="t('cert.no_accounts')"
-              >
-                <template #extra>
-                  <div class="hig-empty-hint">
-                    {{ t("cert.no_accounts_hint") }}
-                  </div>
-                </template>
-              </n-empty>
-            </template>
-          </ResponsiveDataTable>
-          <div v-else class="list-loading-placeholder" />
-        </n-spin>
-      </div>
-    </div>
 
-    <CertAccountEditModal
+      <ListTable
+        class="list-grow"
+        :cols="list_cols"
+        :rows="items"
+        density="row100"
+        :row-key="(row: CertAccountConfig) => String(row.id)"
+        :loading="loading"
+        :empty-title="t('cert.no_accounts')"
+        :empty-hint="t('cert.no_accounts_hint')"
+      >
+        <template #cell-account="{ row }">
+          <div class="account-cell">
+            <span class="account-name">{{
+              frontEndStore.MASK_INFO(row.name)
+            }}</span>
+            <span class="account-sub">{{
+              frontEndStore.MASK_INFO(row.email) || "—"
+            }}</span>
+          </div>
+        </template>
+
+        <template #cell-directory="{ row }">
+          <span class="account-dir">{{ directory_label(row) }}</span>
+          <n-tag
+            v-if="row.use_staging"
+            size="tiny"
+            type="warning"
+            :bordered="false"
+            class="account-staging"
+            >{{ t("cert.account_staging_tag") }}</n-tag
+          >
+        </template>
+
+        <template #cell-key="{ row }">
+          <span class="account-key">{{
+            row.status === "registered" ? t("cert.key_ecdsa_p256") : "—"
+          }}</span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <n-tooltip v-if="row.status_message" trigger="hover">
+            <template #trigger>
+              <span
+                class="list-st"
+                :class="{
+                  'is-off': row.status === 'unregistered',
+                  'is-warn': row.status === 'registering',
+                  'is-bad': row.status === 'error',
+                }"
+                >{{ status_label(row.status) }}</span
+              >
+            </template>
+            {{ row.status_message }}
+          </n-tooltip>
+          <span
+            v-else
+            class="list-st"
+            :class="{
+              'is-off': row.status === 'unregistered',
+              'is-warn': row.status === 'registering',
+              'is-bad': row.status === 'error',
+            }"
+            >{{ status_label(row.status) }}</span
+          >
+        </template>
+
+        <template #cell-ops="{ row }">
+          <div class="account-ops">
+            <button
+              v-if="row.status === 'unregistered' || row.status === 'error'"
+              class="list-act"
+              :disabled="is_busy(row.id)"
+              @click.stop="run_row_action(row, 'register')"
+            >
+              {{ t("cert.action_register") }}
+            </button>
+            <button
+              v-else-if="row.status === 'registered'"
+              class="list-act"
+              :disabled="is_busy(row.id)"
+              @click.stop="run_row_action(row, 'verify')"
+            >
+              {{ t("cert.action_verify") }}
+            </button>
+            <n-dropdown
+              trigger="click"
+              :options="action_options(row)"
+              :disabled="is_busy(row.id)"
+              @select="(key: string) => on_action_select(key, row)"
+            >
+              <button class="list-act is-muted">
+                {{ t("cert.account_more") }}
+              </button>
+            </n-dropdown>
+          </div>
+        </template>
+      </ListTable>
+    </div>    <CertAccountEditModal
       :rule_id="editing_id"
       @refresh="refresh"
       v-model:show="show_edit_modal"
@@ -530,10 +470,36 @@ onMounted(async () => {
   }
 }
 
-:deep(.account-actions) {
+/* T2 清单行内（这些类写在模板里，不走 :deep()） */
+.account-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.account-cell .account-name,
+.account-cell .account-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-dir {
+  display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.account-ops {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 16px;
 }
 </style>
