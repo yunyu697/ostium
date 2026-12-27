@@ -2010,8 +2010,34 @@ P.docker = { t:'Docker 管理', demo:1, lede:'容器清单与端口占用。',
  * 用户点进来第一眼要看到「装了哪些、开着没」，不是角色抽象、不是拓扑、不是判据表。
  * 分区按用户直觉分三档：在用 / 装了没开 / 可以装；互斥写在对象卡上（同一个出口槽只能开一个），
  * 不另开「冲突检查」表；端口与引用在卡上一句 + 详情抽屉里。示例数据（demo）。 */
+/* 应用设置页（样张：mihomo）：从应用管理卡上的「设置」进来，未安装的卡不给这个入口。
+ * 分区顺序照真身 AppDetail 的口径：先设置、再规则、再配置文件，只读读数放最前。
+ * 这一页只管「怎么配」，开关还在应用管理页；改完必须保存并回读。 */
+P.appset = { t:'mihomo · 设置', demo:1,
+  lede:'从「应用管理」的 mihomo 卡点「设置」到这里；开关留在上一页，这一页改配置。',
+  metrics:[['状态','运行中'],['版本','1.19.2'],['接管','全部出口']],
+  sec:[
+    { t:'现在在跑什么', n:'读自设备 · 只读', kind:'kv', cols:3, items:[
+      ['出口模式','TUN · 198.18.0.1/30','mono'],
+      ['DNS','劫持到 adguard（53）','mono'],
+      ['最近生效','09:41 · 回读一致','mint'] ] },
+    { t:'设置', n:'改完保存，保存后自动回读一次', kind:'form',
+      fields:[['出口模式','TUN（推荐）'],['DNS 模式','劫持到本机 DNS'],
+              ['内核日志级别','info'],['配置来源','订阅 · 09:41 更新'],
+              ['订阅地址','https://example.com/sub/clash.yaml','w']],
+      acts:['保存并回读','恢复上一份配置'] },
+    { t:'分流规则', n:'3 条在用 · 行内可改，不用另开页', kind:'table',
+      cols:['规则','去向','命中','状态',''],
+      rows:[['常驻直连','DIRECT · 内网与国内','1 842 / 日',{chip:'在用',tone:'mint'},'改'],
+            ['代理出口','节点组 · 自动选择','736 / 日',{chip:'在用',tone:'mint'},'改'],
+            ['流媒体','节点组 · 流媒体','41 / 日',{chip:'在用',tone:'mint'},'改']] },
+    { t:'配置文件', n:'这一份就是正在跑的文件', kind:'kv', cols:3, items:[
+      ['文件','mihomo.yaml','mono'],['大小','3.4 KB','mono'],
+      ['最近校验','09:41 通过','mint'],['备份','08:12 · 保留 3 份','mono'],
+      ['日志','打开最近 200 行','act'],['回滚','恢复到 08:12','act'] ] } ] };
+
 P.apps = () => ({ t:'应用管理', demo:1,
-  lede:'装了什么、开着没，一屏看完；每张卡只有一个动作。',
+  lede:'装了什么、开着没，一屏看完；开关在卡上，配置进「设置」。',
   metrics:[['已装','5'],['正在跑','3'],['冲突','0']],
   sec:[
     { kind:'filter', a:'全部 8 个', b:'按用途分组', ph:'搜应用名或端口，例如 adguard、53', act:'搜索' },
@@ -2021,17 +2047,17 @@ P.apps = () => ({ t:'应用管理', demo:1,
           as:'代理内核 · 按分流规则把流量导到代理',
           d:'正在接管全部出口：3 条分流、2 条目的 IP 规则在用它。',
           ver:'1.19.2', tags:['出口','与 sing-box 二选一'],
-          acts:[{t:'详情', d:'egress'}, '查看引用', '停用'] },
+          acts:[{t:'设置', go:'appset'}, '查看引用', '停用'] },
         { ic:'block', tone:'mint', chipTone:'mint', n:'adguard', chip:'运行中',
           as:'DNS 拦截 · 过滤广告与跟踪域名',
           d:'正在接管 DNS：53 与 3000 端口在用，今日拦截 1 284 次。',
           ver:'0.107.54', tags:['服务','接管 DNS'],
-          acts:['详情','日志','停用'] },
+          acts:[{t:'设置', go:'adguard'}, '停用'] },
         { ic:'server', tone:'mint', chipTone:'mint', n:'mosquitto', chip:'运行中',
           as:'MQTT 消息 · 给智能家居设备传消息',
           d:'正在监听 1883，2 个设备已连上。',
           ver:'2.0.18', tags:['服务'],
-          acts:['详情','日志','停用'] }
+          acts:[{t:'设置', go:'mosquitto'}, '停用'] }
       ] },
     { kind:'appcards', t:'装了没开', n:'2 个 · 配置还在；开起来会先断一下网',
       cards:[
@@ -2039,12 +2065,12 @@ P.apps = () => ({ t:'应用管理', demo:1,
           as:'代理内核 · 与 mihomo 抢同一个出口，只能开一个',
           d:'被 mihomo 替代，配置保留。要它接管，原内核会停，连接中断最长 15 秒。',
           ver:'1.12.9', tags:['出口','与 mihomo 二选一'],
-          acts:['详情','切过来接管'], del:'清除配置' },
+          acts:[{t:'设置', go:'appset'}, '切过来接管'], del:'清除配置' },
         { ic:'docker', tone:'gray', chipTone:'gray', n:'Docker', chip:'已停',
           as:'容器运行环境 · 跑你自己装的服务',
           d:'停着，容器不会跟着启动；开启后才能管理那 3 个容器（nginx / homeassistant / mqtt 桥）。',
           ver:'27.3.1', tags:['其他入口'],
-          acts:['详情','启动'] }
+          acts:[{t:'设置', go:'docker'}, '启动'] }
       ] },
     { kind:'appcards', t:'可以装', n:'3 个 · 装之前先看它要占哪个端口',
       cards:[
@@ -3433,7 +3459,7 @@ function sectionCard(s) {
       const tone = c.tone || 'prim', ct = c.chipTone || 'gray';
       const acts = (c.acts || []).map(x => {
         const a = typeof x === 'string' ? { t: x } : x;
-        return `<button class="btn${a.pri ? ' pri' : ''}"${a.d ? ` data-drw="${a.d}"` : ''}>${a.t}</button>`;
+        return `<button class="btn${a.pri ? ' pri' : ''}"${a.d ? ` data-drw="${a.d}"` : ''}${a.go ? ` onclick="location.hash='#/${a.go}'"` : ''}>${a.t}</button>`;
       }).join('');
       return `<div class="acard">
       <div class="ah"><span class="av" style="background:var(--${tone}-soft);color:var(--${tone})">${sv(c.ic || 'apps')}</span>
@@ -3467,7 +3493,8 @@ function sectionCard(s) {
       ${s.acts ? `<div class="facts">${s.acts.map((a, i) => `<button class="btn ${i === 0 ? 'pri' : ''}">${a}</button>`).join('')}</div>` : ''}`;
   } else if (s.kind === 'kv') {
     body = `<div class="kvlist"${s.cols ? ` style="grid-template-columns:repeat(${s.cols},minmax(0,1fr))"` : ''}>${s.items.map(([k, v, tone]) => `<div class="kv"><div class="k">${k}</div>
-      <div class="v">${tone === 'mono' ? `<span class="mono">${v}</span>` : (tone ? `<span class="dot ${tone}"></span>${v}` : v)}</div></div>`).join('')}</div>`;
+      <div class="v">${tone === 'act' ? `<button class="btn">${v}</button>`
+        : (tone === 'mono' ? `<span class="mono">${v}</span>` : (tone ? `<span class="dot ${tone}"></span>${v}` : v))}</div></div>`).join('')}</div>`;
   } else if (s.kind === 'flowdefault') {
     body = `<div class="fempty"><div class="fico">${sv('gateway')}</div>
       <div class="ft">${s.line1}</div><div class="fs">${s.line2}</div>
@@ -3577,14 +3604,18 @@ function render(id) {
   const lede = ifd ? `这个口的归属、地址与服务。${ifd.app ? '由应用托管，整页只读。' : '常用项直接在页内改，弹窗只留给真正破坏性的操作。'}` : p.lede;
   /* 竖屏进拓扑页先给列表：1080 宽的桌面画布缩到 390 只能缩到 55%，节点字读不出来 */
   if (id === 'topology' && !IFMODEMAN && window.matchMedia('(max-width:560px)').matches) IFMODE = 'list';
-  const it = ALL.find(x => x.id === id) || { group: ZONE_OF[id] || '—', label: ZONE_OF[id] || p.t };
+  const it = ALL.find(x => x.id === id)
+    || (id === 'appset' ? { group:'应用', label:'mihomo 设置', parent:{ id:'apps', label:'应用管理' } }
+                        : { group: ZONE_OF[id] || '—', label: ZONE_OF[id] || p.t });
   /* 面包屑的页名取导航条目：demo 页没有 P. 定义时会兜底到概览正文，
      但面包屑仍应显示该入口自己的名字，不能显示成「系统概览」。 */
   const crumb = ifd
     ? `<span>网络</span><span>›</span><a href="#/netset" style="color:inherit;text-decoration:none">内外网设置</a><span>›</span><b>${ifd.nm} · 接口设置</b>`
-    : (it.label === it.group
-      ? `<b>${it.label}</b>`
-      : `<span>${it.group}</span><span>›</span><b>${it.label || p.t}</b>`);
+    : (it.parent
+      ? `<span>${it.group}</span><span>›</span><a href="#/${it.parent.id}" style="color:inherit;text-decoration:none">${it.parent.label}</a><span>›</span><b>${it.label}</b>`
+      : (it.label === it.group
+        ? `<b>${it.label}</b>`
+        : `<span>${it.group}</span><span>›</span><b>${it.label || p.t}</b>`));
   $('#crumb').innerHTML = crumb;
 
   const stats = p.stats ? `<div class="stats">${p.stats.map(s => `
