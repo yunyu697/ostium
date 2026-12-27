@@ -150,6 +150,51 @@ const state_type = computed<
 });
 const state_text = computed(() => state_label(snapshot.value.state));
 const active_count = computed(() => snapshot.value.links.length);
+// 改动 n 项：与线上生效值逐字段比，只有真的不同才算一项（dirty 布尔只表示"动过"，
+// 改回原值后按钮仍亮会让"改动 1 项"变成假读数）。
+const changed_keys = computed<string[]>(() => {
+  const s = snapshot.value;
+  const keys: string[] = [];
+  if (draft.enabled !== s.enabled) keys.push("enabled");
+  if ((draft.primary_link_id ?? null) !== (s.primary_link_id ?? null))
+    keys.push("primary");
+  const a = [...(draft.standby_link_ids ?? [])].sort().join(",");
+  const b = [...(s.standby_link_ids ?? [])].sort().join(",");
+  if (a !== b) keys.push("standby");
+  if (draft.check_interval_secs !== s.check_interval_secs) keys.push("interval");
+  if (draft.failure_rounds !== s.failure_rounds) keys.push("failure");
+  if (draft.recovery_rounds !== s.recovery_rounds) keys.push("recovery");
+  if (draft.failback_hold_secs !== s.failback_hold_secs) keys.push("failback");
+  if (draft.sticky_idle_secs !== s.sticky_idle_secs) keys.push("sticky");
+  if (draft.max_loss_pct !== s.max_loss_pct) keys.push("loss");
+  if (draft.max_rtt_ms !== s.max_rtt_ms) keys.push("rtt");
+  if ((draft.probe_host ?? "").trim() !== (s.probe_host ?? "").trim())
+    keys.push("host");
+  return keys;
+});
+const changed_count = computed(() => changed_keys.value.length);
+const state_tone = computed(() => {
+  switch (snapshot.value.state) {
+    case "normal":
+      return "ok";
+    case "failover":
+    case "waiting_primary":
+    case "waiting_idle":
+      return "warn";
+    case "degraded":
+    case "both_down":
+    case "error":
+      return "err";
+    case "disabled":
+      return "idle";
+    default:
+      return "prim";
+  }
+});
+const state_ico_tone = computed(() => {
+  const tone = state_tone.value;
+  return tone === "ok" || tone === "warn" || tone === "err" ? tone : "prim";
+});
 const current_export = computed(() => {
   if (!active_link.value) return "—";
   return (
@@ -204,6 +249,14 @@ async function load(silent = false) {
   } finally {
     if (!silent) loading.value = false;
   }
+}
+
+// 放弃改动 = 回到线上生效值。快照无 revision / 上次保存时间字段，
+// 所以"回滚点"只能是当前生效值本身，不能写版本号或时间。
+function discard() {
+  if (!changed_count.value) return;
+  apply_draft(snapshot.value);
+  formError.value = "";
 }
 
 function apply_draft(data: WanFailoverSnapshot) {
@@ -438,14 +491,30 @@ function event_flow(event: {
         <n-button quaternary :disabled="loading || probing" @click="load()">
           {{ t("wan_failover.refresh") }}
         </n-button>
-        <n-button
-          type="primary"
-          :loading="probing"
-          :disabled="!can_probe"
-          @click="probe"
-        >
-          {{ probing ? t("wan_failover.probing") : t("wan_failover.probe") }}
-        </n-button>
+        <div class="save-line" :data-on="String(changed_count > 0)">
+          <span class="save-line__t">{{
+            changed_count
+              ? t("wan_failover.dirty_n", { n: changed_count })
+              : t("wan_failover.saved_none")
+          }}</span>
+          <n-button
+            quaternary
+            :disabled="saving || changed_count === 0"
+            @click="discard"
+          >
+            {{ t("wan_failover.discard") }}
+          </n-button>
+          <n-button
+            type="primary"
+            :loading="saving"
+            :disabled="changed_count === 0"
+            @click="save"
+          >
+            {{
+              saving ? t("wan_failover.saving") : t("wan_failover.save_apply")
+            }}
+          </n-button>
+        </div>
       </div>
     </div>
 
@@ -456,307 +525,402 @@ function event_flow(event: {
       {{ t("wan_failover.ping_off") }}
     </n-alert>
 
-    <div class="wf-summary">
-      <div class="wf-stat">
-        <span class="wf-label">{{ t("wan_failover.current_export") }}</span>
-        <strong>{{ current_export }}</strong>
-      </div>
-      <div class="wf-stat">
-        <span class="wf-label">{{ t("wan_failover.state") }}</span>
-        <div class="wf-state">
-          <n-tag size="small" :bordered="false" :type="state_type">
-            {{ state_text }}
-          </n-tag>
-          <span v-if="snapshot.state_reason" class="wf-reason">
-            {{ snapshot.state_reason }}
+    <div class="pg-stats">
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="prim">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h11" />
+              <path d="M11 6l6 6-6 6" />
+              <path d="M20 5v14" />
+            </svg>
           </span>
+          <span class="k">{{ t("wan_failover.current_export") }}</span>
         </div>
+        <div class="v wf-ell">{{ current_export }}</div>
       </div>
-      <div class="wf-stat">
-        <span class="wf-label">{{ t("wan_failover.active_sessions") }}</span>
-        <strong>
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" :data-tone="state_ico_tone">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 4l8 14H4z" />
+              <path d="M12 11v4M12 17v.5" />
+            </svg>
+          </span>
+          <span class="k">{{ t("wan_failover.state") }}</span>
+        </div>
+        <div class="v wf-tone" :data-tone="state_tone">{{ state_text }}</div>
+      </div>
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="ok">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h10v10H4z" />
+              <path d="M14 10h6v4h-6z" />
+            </svg>
+          </span>
+          <span class="k">{{ t("wan_failover.active_sessions") }}</span>
+        </div>
+        <div class="v">
           {{
             snapshot.active_sessions === null
               ? t("wan_failover.unknown")
               : snapshot.active_sessions
           }}
-        </strong>
+        </div>
       </div>
-      <div class="wf-stat">
-        <span class="wf-label">{{ t("wan_failover.last_switch") }}</span>
-        <strong>{{ format_time(snapshot.last_switch_ts) }}</strong>
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico" data-tone="prim">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span class="k">{{ t("wan_failover.last_switch") }}</span>
+        </div>
+        <div class="v">{{ format_time(snapshot.last_switch_ts) }}</div>
       </div>
     </div>
 
-    <n-card class="wf-card" :bordered="false">
-      <div class="wf-card-head">
-        <span class="wf-card-title">{{ t("wan_failover.policy") }}</span>
-        <div class="wf-head-actions">
-          <n-button
+    <section class="pg-sec pg-sec--panel">
+      <div class="pg-sec__head">
+        {{ t("wan_failover.policy") }}
+        <span class="pg-note">{{ t("wan_failover.policy_note") }}</span>
+        <div class="pg-sec__act">
+          <span v-if="changed_count" class="list-chip is-on" data-tone="dirty">
+            {{ t("wan_failover.dirty_n", { n: changed_count }) }}
+          </span>
+        </div>
+      </div>
+      <div class="pg-sec__body">
+        <div class="form-grid">
+          <div class="form-row is-span-2">
+            <span class="form-label">{{ t("wan_failover.enabled") }}</span>
+            <div class="form-ctl">
+              <n-switch v-model:value="draft.enabled" />
+            </div>
+            <span class="form-hint">{{ t("wan_failover.enabled_hint") }}</span>
+          </div>
+
+          <div v-if="!link_options.length" class="form-row is-span-2">
+            <span class="form-label">{{ t("wan_failover.no_links") }}</span>
+            <div class="form-ctl is-auto">
+              <span class="form-hint">{{ t("wan_failover.no_links_hint") }}</span>
+            </div>
+          </div>
+
+          <template v-else>
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.primary") }}</span>
+              <div class="form-ctl">
+                <n-select
+                  v-model:value="draft.primary_link_id"
+                  :options="primary_options"
+                  :placeholder="t('wan_failover.primary_ph')"
+                  clearable
+                />
+              </div>
+              <span class="form-hint">{{ t("wan_failover.primary_hint") }}</span>
+            </div>
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.max_loss") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="draft.max_loss_pct"
+                  :min="0"
+                  :max="100"
+                  :show-button="false"
+                >
+                  <template #suffix>%</template>
+                </n-input-number>
+              </div>
+              <span class="form-hint">{{ t("wan_failover.max_loss_hint") }}</span>
+            </div>
+
+            <div class="form-row is-span-2 is-multi">
+              <span class="form-label">{{ t("wan_failover.standby") }}</span>
+              <div class="form-ctl">
+                <n-select
+                  v-model:value="draft.standby_link_ids"
+                  :options="standby_options"
+                  :placeholder="t('wan_failover.standby_ph')"
+                  multiple
+                />
+              </div>
+              <span class="form-hint">{{ t("wan_failover.standby_hint") }}</span>
+            </div>
+
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.interval") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="draft.check_interval_secs"
+                  :min="5"
+                  :max="60"
+                  :show-button="false"
+                >
+                  <template #suffix>{{
+                    t("wan_failover.interval_unit")
+                  }}</template>
+                </n-input-number>
+              </div>
+              <span class="form-hint">{{ t("wan_failover.interval_hint") }}</span>
+            </div>
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.max_rtt") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="draft.max_rtt_ms"
+                  :min="0"
+                  :max="5000"
+                  :show-button="false"
+                >
+                  <template #suffix>{{ t("wan_failover.ms") }}</template>
+                </n-input-number>
+              </div>
+              <span class="form-hint">{{ t("wan_failover.max_rtt_hint") }}</span>
+            </div>
+
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.failure_rounds") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="draft.failure_rounds"
+                  :min="1"
+                  :max="10"
+                  :show-button="false"
+                />
+              </div>
+              <span class="form-hint">{{
+                t("wan_failover.failure_rounds_hint")
+              }}</span>
+            </div>
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.recovery_rounds") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="draft.recovery_rounds"
+                  :min="1"
+                  :max="10"
+                  :show-button="false"
+                />
+              </div>
+              <span class="form-hint">{{
+                t("wan_failover.recovery_rounds_hint")
+              }}</span>
+            </div>
+
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.failback_hold") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="draft.failback_hold_secs"
+                  :min="30"
+                  :max="3600"
+                  :show-button="false"
+                >
+                  <template #suffix>{{
+                    t("wan_failover.interval_unit")
+                  }}</template>
+                </n-input-number>
+              </div>
+              <span class="form-hint">{{
+                t("wan_failover.failback_hold_hint")
+              }}</span>
+            </div>
+            <div class="form-row">
+              <span class="form-label">{{ t("wan_failover.sticky") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="draft.sticky_idle_secs"
+                  :min="0"
+                  :max="600"
+                  :show-button="false"
+                >
+                  <template #suffix>{{
+                    t("wan_failover.interval_unit")
+                  }}</template>
+                </n-input-number>
+              </div>
+              <span class="form-hint">{{ t("wan_failover.sticky_hint") }}</span>
+            </div>
+
+            <div class="form-row is-span-2">
+              <span class="form-label">{{ t("wan_failover.probe_host") }}</span>
+              <div class="form-ctl">
+                <n-input v-model:value="draft.probe_host" maxlength="253" />
+              </div>
+              <span class="form-hint">{{
+                t("wan_failover.probe_host_hint")
+              }}</span>
+            </div>
+          </template>
+        </div>
+
+        <n-alert v-if="formError" type="error" class="wf-form-error">
+          {{ formError }}
+        </n-alert>
+      </div>
+    </section>
+
+    <section class="pg-sec pg-sec--panel">
+      <div class="pg-sec__head">
+        {{ t("wan_failover.links") }}
+        <span v-if="snapshot.state_reason" class="pg-note">{{
+          snapshot.state_reason
+        }}</span>
+        <span v-else class="pg-note">{{
+          t("wan_failover.links_note", { n: active_count })
+        }}</span>
+        <div class="pg-sec__act">
+          <button
+            class="list-act"
+            :disabled="!can_probe || probing"
+            @click="probe"
+          >
+            {{ probing ? t("wan_failover.probing") : t("wan_failover.probe") }}
+          </button>
+          <button
             v-if="can_force_failback"
-            quaternary
-            type="warning"
-            :loading="forcing"
+            class="list-act is-warn"
+            :disabled="forcing"
             @click="force_failback"
           >
             {{ t("wan_failover.force_failback") }}
-          </n-button>
-          <n-button type="primary" :loading="saving" @click="save">
-            {{ saving ? t("wan_failover.saving") : t("wan_failover.save") }}
-          </n-button>
+          </button>
         </div>
       </div>
+      <div class="pg-sec__body">
+        <n-spin :show="loading">
+          <div v-if="snapshot.links.length" class="wf-grid">
+            <div
+              v-for="item in snapshot.links"
+              :key="item.link_id"
+              class="wf-link-card"
+            >
+              <div class="wf-link-head">
+                <div class="wf-link-title">
+                  <strong>{{ link_name(item) }}</strong>
+                  <span class="wf-iface">{{ item.iface }}</span>
+                </div>
+                <div class="wf-tags">
+                  <n-tag size="small" :bordered="false">
+                    {{
+                      item.role === "primary"
+                        ? t("wan_failover.primary")
+                        : t("wan_failover.standby")
+                    }}
+                  </n-tag>
+                  <n-tag
+                    v-if="item.link_id === snapshot.active_link_id"
+                    size="small"
+                    :bordered="false"
+                    type="info"
+                  >
+                    {{ t("wan_failover.active") }}
+                  </n-tag>
+                  <n-tag size="small" :bordered="false" :type="health_type(item)">
+                    {{ health_label(item) }}
+                  </n-tag>
+                </div>
+              </div>
 
-      <div class="wf-switch-row">
-        <div>
-          <div class="wf-row-title">{{ t("wan_failover.enabled") }}</div>
-          <div class="wf-hint">{{ t("wan_failover.enabled_hint") }}</div>
-        </div>
-        <n-switch v-model:value="draft.enabled" />
-      </div>
+              <div class="wf-kpis">
+                <div class="wf-kpi">
+                  <span class="wf-label">{{ t("wan_failover.loss") }}</span>
+                  <strong>{{ format_loss(item.loss_pct) }}</strong>
+                </div>
+                <div class="wf-kpi">
+                  <span class="wf-label">{{ t("wan_failover.latency") }}</span>
+                  <strong>{{ format_ms(item.rtt_avg_ms) }}</strong>
+                </div>
+                <div class="wf-kpi">
+                  <span class="wf-label">{{ t("wan_failover.jitter") }}</span>
+                  <strong>{{ format_ms(item.jitter_ms) }}</strong>
+                </div>
+              </div>
 
-      <div v-if="!link_options.length" class="wf-inline-empty">
-        <div class="wf-row-title">{{ t("wan_failover.no_links") }}</div>
-        <div class="wf-hint">{{ t("wan_failover.no_links_hint") }}</div>
-      </div>
+              <div class="wf-meta">
+                <span
+                  >{{ t("wan_failover.consecutive") }} ·
+                  {{ item.consecutive_failures }} /
+                  {{ item.consecutive_successes }}</span
+                >
+                <span
+                  >{{ t("wan_failover.last_probe") }} ·
+                  {{ format_time(item.last_probe_ts) }}</span
+                >
+              </div>
 
-      <div v-else class="wf-form-grid">
-        <div class="wf-field">
-          <span>{{ t("wan_failover.primary") }}</span>
-          <n-select
-            v-model:value="draft.primary_link_id"
-            :options="primary_options"
-            :placeholder="t('wan_failover.primary_ph')"
-            clearable
-          />
-        </div>
-        <div class="wf-field wf-span-2">
-          <span>{{ t("wan_failover.standby") }}</span>
-          <n-select
-            v-model:value="draft.standby_link_ids"
-            :options="standby_options"
-            :placeholder="t('wan_failover.standby_ph')"
-            multiple
-          />
-        </div>
-
-        <div class="wf-field">
-          <span>{{ t("wan_failover.interval") }}</span>
-          <n-input-number
-            v-model:value="draft.check_interval_secs"
-            :min="5"
-            :max="60"
-            :show-button="false"
-          >
-            <template #suffix>{{ t("wan_failover.interval_unit") }}</template>
-          </n-input-number>
-        </div>
-        <div class="wf-field">
-          <span>{{ t("wan_failover.failure_rounds") }}</span>
-          <n-input-number
-            v-model:value="draft.failure_rounds"
-            :min="1"
-            :max="10"
-            :show-button="false"
-          />
-          <div class="wf-hint">{{ t("wan_failover.failure_rounds_hint") }}</div>
-        </div>
-        <div class="wf-field">
-          <span>{{ t("wan_failover.recovery_rounds") }}</span>
-          <n-input-number
-            v-model:value="draft.recovery_rounds"
-            :min="1"
-            :max="10"
-            :show-button="false"
-          />
-          <div class="wf-hint">
-            {{ t("wan_failover.recovery_rounds_hint") }}
-          </div>
-        </div>
-        <div class="wf-field">
-          <span>{{ t("wan_failover.failback_hold") }}</span>
-          <n-input-number
-            v-model:value="draft.failback_hold_secs"
-            :min="30"
-            :max="3600"
-            :show-button="false"
-          >
-            <template #suffix>{{ t("wan_failover.interval_unit") }}</template>
-          </n-input-number>
-          <div class="wf-hint">{{ t("wan_failover.failback_hold_hint") }}</div>
-        </div>
-        <div class="wf-field">
-          <span>{{ t("wan_failover.sticky") }}</span>
-          <n-input-number
-            v-model:value="draft.sticky_idle_secs"
-            :min="0"
-            :max="600"
-            :show-button="false"
-          >
-            <template #suffix>{{ t("wan_failover.interval_unit") }}</template>
-          </n-input-number>
-          <div class="wf-hint">{{ t("wan_failover.sticky_hint") }}</div>
-        </div>
-        <div class="wf-field">
-          <span>{{ t("wan_failover.max_loss") }}</span>
-          <n-input-number
-            v-model:value="draft.max_loss_pct"
-            :min="0"
-            :max="100"
-            :show-button="false"
-          >
-            <template #suffix>%</template>
-          </n-input-number>
-          <div class="wf-hint">{{ t("wan_failover.max_loss_hint") }}</div>
-        </div>
-        <div class="wf-field">
-          <span>{{ t("wan_failover.max_rtt") }}</span>
-          <n-input-number
-            v-model:value="draft.max_rtt_ms"
-            :min="0"
-            :max="5000"
-            :show-button="false"
-          >
-            <template #suffix>{{ t("wan_failover.ms") }}</template>
-          </n-input-number>
-          <div class="wf-hint">{{ t("wan_failover.max_rtt_hint") }}</div>
-        </div>
-        <div class="wf-field">
-          <span>{{ t("wan_failover.probe_host") }}</span>
-          <n-input v-model:value="draft.probe_host" maxlength="253" />
-          <div class="wf-hint">{{ t("wan_failover.probe_host_hint") }}</div>
-        </div>
-      </div>
-
-      <n-alert v-if="formError" type="error" class="wf-form-error">
-        {{ formError }}
-      </n-alert>
-    </n-card>
-
-    <n-spin :show="loading">
-      <div v-if="snapshot.links.length" class="wf-grid">
-        <n-card
-          v-for="item in snapshot.links"
-          :key="item.link_id"
-          class="wf-card wf-link-card"
-          :bordered="false"
-        >
-          <div class="wf-link-head">
-            <div class="wf-link-title">
-              <strong>{{ link_name(item) }}</strong>
-              <span class="wf-iface">{{ item.iface }}</span>
+              <div v-if="item.last_error" class="wf-link-error">
+                {{ t("wan_failover.link_error") }} · {{ item.last_error }}
+              </div>
             </div>
-            <div class="wf-tags">
-              <n-tag size="small" :bordered="false">
-                {{
-                  item.role === "primary"
-                    ? t("wan_failover.primary")
-                    : t("wan_failover.standby")
-                }}
-              </n-tag>
-              <n-tag
-                v-if="item.link_id === snapshot.active_link_id"
-                size="small"
-                :bordered="false"
-                type="info"
+          </div>
+          <div v-else-if="!loading" class="wf-empty">
+            <div class="wf-row-title">{{ t("wan_failover.no_links") }}</div>
+            <div class="wf-hint">{{ t("wan_failover.no_links_hint") }}</div>
+          </div>
+        </n-spin>
+      </div>
+    </section>
+
+    <section class="pg-sec pg-sec--panel">
+      <div class="pg-sec__head">
+        {{ t("wan_failover.events") }}
+        <span class="pg-note">{{
+          t("wan_failover.events_note", { n: snapshot.events.length })
+        }}</span>
+      </div>
+      <div class="pg-sec__body">
+        <div v-if="snapshot.events.length" class="wf-table-wrap">
+          <table class="wf-table">
+            <thead>
+              <tr>
+                <th>{{ t("wan_failover.time") }}</th>
+                <th>{{ t("wan_failover.type") }}</th>
+                <th>{{ t("wan_failover.from_to") }}</th>
+                <th>{{ t("wan_failover.reason") }}</th>
+                <th>{{ t("wan_failover.result") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="event in snapshot.events"
+                :key="`${event.ts}-${event.event_type}`"
               >
-                {{ t("wan_failover.active") }}
-              </n-tag>
-              <n-tag size="small" :bordered="false" :type="health_type(item)">
-                {{ health_label(item) }}
-              </n-tag>
+                <td>{{ format_time(event.ts) }}</td>
+                <td>{{ event.event_type }}</td>
+                <td>{{ event_flow(event) }}</td>
+                <td class="wf-cell-detail">{{ event.detail || event.reason }}</td>
+                <td>{{ event.result }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="snapshot.events.length" class="wf-event-list">
+          <div
+            v-for="event in snapshot.events"
+            :key="`${event.ts}-${event.event_type}-m`"
+            class="wf-event-item"
+          >
+            <div class="wf-event-head">
+              <strong>{{ event.event_type }}</strong>
+              <span class="wf-label">{{ format_time(event.ts) }}</span>
             </div>
-          </div>
-
-          <div class="wf-kpis">
-            <div class="wf-kpi">
-              <span class="wf-label">{{ t("wan_failover.loss") }}</span>
-              <strong>{{ format_loss(item.loss_pct) }}</strong>
+            <div class="wf-meta">
+              <span>{{ event_flow(event) }}</span>
+              <span>{{ event.result }}</span>
             </div>
-            <div class="wf-kpi">
-              <span class="wf-label">{{ t("wan_failover.latency") }}</span>
-              <strong>{{ format_ms(item.rtt_avg_ms) }}</strong>
-            </div>
-            <div class="wf-kpi">
-              <span class="wf-label">{{ t("wan_failover.jitter") }}</span>
-              <strong>{{ format_ms(item.jitter_ms) }}</strong>
-            </div>
+            <div class="wf-hint">{{ event.detail || event.reason }}</div>
           </div>
-
-          <div class="wf-meta">
-            <span
-              >{{ t("wan_failover.consecutive") }} ·
-              {{ item.consecutive_failures }} /
-              {{ item.consecutive_successes }}</span
-            >
-            <span
-              >{{ t("wan_failover.last_probe") }} ·
-              {{ format_time(item.last_probe_ts) }}</span
-            >
-          </div>
-
-          <n-alert v-if="item.last_error" type="error" class="wf-link-error">
-            {{ t("wan_failover.link_error") }} · {{ item.last_error }}
-          </n-alert>
-        </n-card>
-      </div>
-      <div v-else-if="!loading" class="wf-empty">
-        <div class="wf-row-title">{{ t("wan_failover.no_links") }}</div>
-        <div class="wf-hint">{{ t("wan_failover.no_links_hint") }}</div>
-      </div>
-    </n-spin>
-
-    <n-card class="wf-card" :bordered="false">
-      <div class="wf-card-head">
-        <span class="wf-card-title">{{ t("wan_failover.events") }}</span>
-        <span class="wf-label">{{ snapshot.events.length }}</span>
-      </div>
-      <div v-if="snapshot.events.length" class="wf-table-wrap">
-        <table class="wf-table">
-          <thead>
-            <tr>
-              <th>{{ t("wan_failover.time") }}</th>
-              <th>{{ t("wan_failover.type") }}</th>
-              <th>{{ t("wan_failover.from_to") }}</th>
-              <th>{{ t("wan_failover.reason") }}</th>
-              <th>{{ t("wan_failover.result") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="event in snapshot.events"
-              :key="`${event.ts}-${event.event_type}`"
-            >
-              <td>{{ format_time(event.ts) }}</td>
-              <td>{{ event.event_type }}</td>
-              <td>{{ event_flow(event) }}</td>
-              <td class="wf-cell-detail">{{ event.detail || event.reason }}</td>
-              <td>{{ event.result }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-if="snapshot.events.length" class="wf-event-list">
-        <div
-          v-for="event in snapshot.events"
-          :key="`${event.ts}-${event.event_type}-m`"
-          class="wf-event-item"
-        >
-          <div class="wf-event-head">
-            <strong>{{ event.event_type }}</strong>
-            <span class="wf-label">{{ format_time(event.ts) }}</span>
-          </div>
-          <div class="wf-meta">
-            <span>{{ event_flow(event) }}</span>
-            <span>{{ event.result }}</span>
-          </div>
-          <div class="wf-hint">{{ event.detail || event.reason }}</div>
+        </div>
+        <div v-if="!snapshot.events.length" class="wf-hint">
+          {{ t("wan_failover.events_empty") }}
         </div>
       </div>
-      <div v-if="!snapshot.events.length" class="wf-hint">
-        {{ t("wan_failover.events_empty") }}
-      </div>
-    </n-card>
+    </section>
   </div>
 </template>
 
@@ -764,7 +928,17 @@ function event_flow(event: {
 .wf-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
+}
+
+/* 页头动作按稿顶条按钮档（38 高 / 圆角 9 / 13.5px / 左右 16）：
+ * naive 中号是 32 高 13px，五字按钮"保存并生效"在 65px 字区里挤成一串。 */
+.pg-head .pg-actions .n-button {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  letter-spacing: 0.5px;
 }
 
 .wf-page > * {
@@ -775,82 +949,44 @@ function event_flow(event: {
   margin: 0;
 }
 
-.wf-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 16px;
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.16));
-  border-radius: 10px;
-}
-
-.wf-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* 读数条内的长值（出口名可能带运营商与速率）按容器省略，不把条撑破。 */
+.wf-ell {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.wf-stat strong {
-  font-size: 13px;
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
+/* 状态值用色承担状态（C9）：只用 v0 状态三色，其余落中性。 */
+.wf-tone[data-tone="ok"] {
+  color: var(--v0-ok, #15803d);
+}
+.wf-tone[data-tone="warn"] {
+  color: var(--v0-warn, #b45309);
+}
+.wf-tone[data-tone="err"] {
+  color: var(--v0-bad, #b91c1c);
+}
+.wf-tone[data-tone="idle"] {
+  color: var(--v0-faint, #98a1ad);
+}
+
+/* 段头「已改动 n 项」：琥珀承载"未保存"这一状态（稿 f-t4 段头 chip 就是 #b45309）。 */
+.list-chip[data-tone="dirty"] {
+  background: #fdf3e6;
+  color: var(--v0-warn, #b45309);
 }
 
 .wf-label {
   font-size: 12px;
   line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
+  color: var(--v0-mut, #6a7480);
 }
 
-.wf-state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-height: 24px;
-}
-
-.wf-reason {
+.wf-hint {
   font-size: 12px;
   line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-  max-width: 420px;
-}
-
-.wf-card {
-  height: auto;
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.16));
-  border-radius: 14px;
-}
-
-.wf-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.wf-card-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.wf-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.wf-switch-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.12));
+  color: var(--v0-faint, #98a1ad);
 }
 
 .wf-row-title {
@@ -859,58 +995,26 @@ function event_flow(event: {
   font-weight: 500;
 }
 
-.wf-hint {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-}
-
-.wf-inline-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 0 0;
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.12));
-}
-
-.wf-form-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.12));
-}
-
-.wf-span-2 {
-  grid-column: span 2;
-}
-
-.wf-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.wf-field > span {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-}
-
 .wf-form-error {
   margin: 12px 0 0;
 }
 
+/* 链路卡：段体已是白面板，卡不再叠白底（避免砖套砖），用浅底 + 细线合成块。 */
 .wf-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
 }
 
 .wf-link-card {
-  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 12px;
+  background: var(--v0-line2, #f1f4f8);
 }
 
 .wf-link-head {
@@ -928,15 +1032,15 @@ function event_flow(event: {
 }
 
 .wf-link-title strong {
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 14px;
+  line-height: 20px;
   word-break: break-all;
 }
 
 .wf-iface {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--v0-faint, #98a1ad);
   font-variant-numeric: tabular-nums;
 }
 
@@ -951,7 +1055,7 @@ function event_flow(event: {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .wf-kpi {
@@ -962,32 +1066,36 @@ function event_flow(event: {
 }
 
 .wf-kpi strong {
-  font-size: 20px;
-  line-height: 26px;
+  font-size: 18px;
+  line-height: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  color: var(--v0-txt, #161b23);
 }
 
 .wf-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  margin-top: 12px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--v0-faint, #98a1ad);
 }
 
 .wf-link-error {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--v0-bad, #b91c1c);
 }
 
 .wf-empty {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 40px 0;
+  padding: 32px 0;
 }
 
 .wf-table-wrap {
@@ -1010,15 +1118,15 @@ function event_flow(event: {
   line-height: 18px;
   font-weight: 500;
   text-align: left;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.16));
+  color: var(--v0-mut, #6a7480);
+  border-bottom: 1px solid var(--v0-line, #e2e7ee);
   white-space: nowrap;
 }
 
 .wf-table td {
   height: 40px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.08));
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
   white-space: nowrap;
 }
 
@@ -1044,7 +1152,7 @@ function event_flow(event: {
 
 .wf-event-item {
   padding: 10px 0;
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.08));
+  border-top: 1px solid var(--v0-line2, #f1f4f8);
 }
 
 .wf-event-item:first-child {
@@ -1059,13 +1167,9 @@ function event_flow(event: {
   margin-bottom: 4px;
 }
 
-@media (max-width: 1100px) {
-  .wf-form-grid {
+@media (max-width: 1160px) {
+  .wf-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .wf-span-2 {
-    grid-column: 1 / -1;
   }
 }
 
@@ -1078,63 +1182,13 @@ function event_flow(event: {
     display: block;
   }
 
-  .wf-summary {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .wf-stat {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .wf-card-head {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .wf-head-actions {
-    width: 100%;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-  }
-
-  .wf-switch-row {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .wf-switch-row > .n-switch {
-    align-self: flex-start;
-    flex: 0 0 auto;
-    width: 40px;
-    min-width: 40px;
-  }
-
-  .wf-form-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .wf-span-2 {
-    grid-column: auto;
-  }
-
   .wf-grid {
     grid-template-columns: 1fr;
   }
 
   .wf-kpis {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .wf-kpi {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
   }
 }
 </style>
