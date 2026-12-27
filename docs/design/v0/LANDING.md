@@ -1,170 +1,170 @@
-# 落地对齐契约（第三步 → 实现）
-
-本文件回答一个问题：**设计稿怎么落成代码而不走样**。稿是真身：`docs/design/v0/screens.html` + `v0.css`。
-
-## §1 三条已拍板
-
-| # | 事项 | 结论 |
-|---|---|---|
-| 1 | 视觉基线 | `screens.html`（八屏）为唯一视觉基线；`refocus-2026-12-27.html`、`ostium-ia.html` 降为历史，不再作为形态依据 |
-| 2 | chip 尺寸 | 保留 **30**（不并入 32）；理由：筛选条与表头同栏时需有视觉重量差 |
-| 3 | 家页粒度 | **一对象一页**（5 个对象各一页）；「对象是谁」由 420 面板承载，家页不再按族合并 |
-
-## §2 变量落地（本批只定义，不接入）
-
-| 文件 | 内容 | 来源 |
-|---|---|---|
-| `landscape-webui/src/styles/v0-tokens.css` | 14 个色令牌 + 4 档圆角 + 12 档字阶 + 字体栈（`--v0-*`） | `v0.css` 的 `:root` |
-| `landscape-webui/src/styles/v0-metrics.css` | 外壳三件套、面板/抽屉宽、控件四档、行高阶梯、图形件尺寸、砖内边距 | `v0.css` + `CONTROLS.md` |
-
-**本批未接入 `main.ts`**：两个文件只定义变量，现有 `base.css` / `hig.css` / `theme/hig.ts` 一行未改，页面外观不变。
-
-桥接顺序（下一批做，一次只动一处）：
-1. 值替换：`--m3-rail-expanded: 256px` → `var(--v0-rail-w)`；`--m3-card-radius: 14px` → `var(--v0-r-brick)`；`--ostium-accent: #3568d8` → `var(--v0-acc)`；
-2. 行高替换：清单行统一到 `--v0-row-list`，砖内表行统一到 `--v0-row-table`，设置字段行统一到 `--v0-row-field`；
-3. 最后才换布局骨架（树 288 + 顶条 68 + 砖墙 grid），因为前两步只改数值、不改结构，出问题可单独回退。
-
-## §3 稿码一致性闸
-
-```
-node docs/design/v0/tools/parity.mjs      # 退出码 0 = 全一致，1 = 有不一致
-```
-
-覆盖 28 项：14 个颜色 + 14 个关键尺寸（左树宽、树牌高、砖圆角、chip 高、树条目高、次/主按钮高、抽屉宽、面板宽、面板栏头/底栏、砖内表头、微柱区、比例条）。
-
-- 值比对前统一展开 `#fff` → `#ffffff`（同一颜色的不同写法不算偏差）。
-- **已证伪**：把 `--v0-rail-w` 临时改成 300px，闸输出「左树宽 288px / 300px 不一致」并退出 1；改回后 28 项全绿。
-- 后续扩到测量层：起 dev server 后用 puppeteer 读实际渲染的树宽/行高/圆角/字号档，与稿侧同口径比对（本批只做静态文件比对，因为还没换壳）。
-
-## §4 八屏 → 现有落点（候选，需在换壳批次逐个确认）
-
-| 屏 | 落点（现有文件） | 说明 |
-|---|---|---|
-| T1 总览 | `views/Overview.vue` | 现有 overview 组件组复用，砖墙按 8 块重排 |
-| T2 清单（19 页） | `views/Apps.vue`、`views/DeviceManagement.vue`、`views/EnrolledDevice.vue`、`views/Flow.vue`、`views/Alerts.vue`、`views/Config.vue`、`views/RuleChain.vue` 等 | 共用一套清单行 + 540 挤压式抽屉；这是复用收益最大的一批 |
-| T3 对象家页（5 页） | `views/Gateway.vue`、`views/Wiring.vue`、`views/DeviceManagement.vue`（单设备）、`views/Apps.vue`（单应用）、`views/Adguard.vue`/`views/Mosquitto.vue`（单服务） | 读数带 150 + 拓扑/健康 330 + 表砖 + 420 面板 |
-| T4 设置表单（4 页） | `views/NetSettings.vue`、`views/WanFailover.vue`、`views/Sqm`（如有）、`views/MdnsReflect`（如有） | 字段行 70；危险区必带影响面 |
-| T5 单功能（7 页） | `views/WanQuality.vue`、`views/Speedtest.vue`、`views/PowerHealth.vue`、`views/WireGuard.vue`、`views/Frp.vue`、`views/WakeOnLan.vue`、`views/Capture.vue` | 读数 150 + 三线图 356 + 分段统计 |
-| T6 可视化（7 页） | `views/Topology.vue`、`views/Wiring.vue`、`views/FlowDetail.vue` | 项目已带 `@vue-flow/core` + `@dagrejs/dagre`，把稿里的百分比坐标落成固定布局，不用力导向 |
-| T7 时序（9 页） | `views/SwitchLog.vue`、`views/Alerts.vue`、`views/Capture.vue`、`views/FlowDetail.vue` | 三泳道 24h 落点图 + 事件行 |
-| T8 系统（4 页） | `views/Login.vue`、`views/error/*`、`views/About.vue`、`views/Config.vue` | 不带左树，居中单列 |
-
-## §5 数据可得性核对（2026-12-27 已核，证据：`src/api/*.ts` 与 `openapi.json`）
-
-> 规则：**没有字段的读数不上线，不用示例值充数**。缺的要么补接口，要么在稿上降级为「暂无」。
-
-| 稿上读数 | 结论 | 证据 |
-|---|---|---|
-| 出口带宽曲线（60 分钟 25 个聚合点） | 有 | `metric.ts` / `iface.ts` |
-| CPU/内存环、温度/负载/上次重启 | 有 | `self_monitor.ts`、`sys.ts` |
-| 应用 8 格（占用/状态） | 有 | `apps.ts` |
-| 分流环（代理/直连/阻断） | 有 | `flow_hits.ts`（`entries[]` 带 kind/hits） |
-| 接入设备 Top5 | 有 | `lan_device.ts`（`getLanDeviceTraffic` 带 24h/7d 窗口） |
-| 待处理 5 条 | 有 | `systemAlerts.ts` |
-| 24h 链路微柱（T2 末列） | **有（前端聚合）** | `ConnectHistoryStatus` 带 `last_report_time` + `ifindex` + `total_ingress/egress_bytes` → 按 ifindex 分桶即得 24 根柱；`get_connect_metric_info` 可取单连接时序。此前判定「无」是错判，已在此更正 |
-| **端口转发命中** | **无** | `static_nat_mapping.ts` 只有配置 CRUD（端口/目标/协议/冲突检查），**没有命中计数**；`flow_hits` 按 flow_id 的 rule index 计数，与 NAT 规则不是同一体系 |
-| 端口转发表 6 行（端口/目标/状态） | 有（命中列除外） | `static_nat_mapping.ts`、`upnp.ts`、`portal.ts` |
-| 拓扑三节点与全图 9 节点 8 连线 | 有 | `wiring.ts`、`systemLldp.ts` |
-| **T4 受影响组 6 行**（基础设施/个人终端/IoT/远程/容器/访客） | **无** | `LanDeviceView` 字段只有 device_id/display_name/hostname/ipv4/ipv6_addrs/mac/online/iface_name/dhcp_lease/last_active/arp_presence，**没有分组或类别字段** |
-| T4 回滚 3 版快照 | 有 | `systemConfigRevision.ts` |
-| **T5 分段「最差 2 分钟」** | 有（前端算） | `systemWanQuality.ts` 的 `WanQualitySample` 有 `ts / rtt_max_ms / loss_pct / jitter_ms`，`samples[]` 可取段内极值；后端不直接给结论 |
-| T5 最近 12 条记录 | 有 | `systemWanQuality.ts`（样本）+ `systemAlerts.ts`（事件） |
-| T7 全天 12 条事件 + 三泳道分级 | 有 | `systemAlerts.ts` |
-| **T8 最近 3 次登录** | **无** | `web_access.ts` 只有端口配置；`auth.ts` 只有登录/改密/TOTP，无登录历史 |
-| T8 健康检查 6 项 | 有 | `platform.ts` + `components/health_check` |
-
-### §5.1 需要降级或补接口的 4 处（N14 已改稿 1–4，见状态列）
-
-| # | 稿上 | 处置建议 | 理由 |
-|---|---|---|---|
-| 1 | T3 端口表「24h 命中」微柱 | **已改**：末列改为「占本链路命中 69%」占比条，排序说明写「按累计命中排序 · 自规则生效起」；T2 末列微柱保留（时序有字段） | 微柱表达分布，`flow_hits` 只有累计 `hits`、无 ts |
-| 2 | T3「命中」列 + T2 抽屉「7 条转发」命中 | **已改**：表头写「命中（累计）」，抽屉写「累计命中 1240」；后端给 NAT 规则绑 eBPF 计数作为挂账 | NAT 与 flow 两套计数体系，不能互冒 |
-| 3 | T4「受影响组」6 行 | **已改**：按接入方式 5 面（有线 21 / 无线 8 / 未识别 5 / 远程 2 / 容器 3），稿上写明「没有设备类别字段，要按语义分需后端补字段」 | 现字段推不出基础设施 / 个人终端 / IoT |
-| 4 | T8「最近 3 次登录」 | **已改**：「最近 3 次敏感操作」（来源 `systemAlerts`），并注明没有登录审计表 | `web_access` / `auth` 只有配置与口令 |
-
-**N14 已执行 1–4 的改稿**（`screens.html`）：T3 表头与 6 行、T2 抽屉 4 行、T4 表 6 行→5 面、T8 卡一处；重渲染后 D5 8/8、D7 0 问题。真正要后端补的只剩三条挂账：NAT 命中时序、设备类别字段、登录审计。
-
-## §6 落地批次
-
-| 批次 | 内容 | 出口判据 |
-|---|---|---|
-| N11（已完成） | 令牌 + 度量常量 + 契约表 + 一致性闸 | `parity.mjs` 28 项全绿且已证伪会红；现有页面外观零变化 |
-| N12（已完成） | 接线：`base.css` 的 rail / 强调色改为引用 `--v0-*-live` 开关，`main.ts` 引入两个 v0 css | 开关未开时实测 `--m3-rail-expanded` = 256px、`--ostium-accent` = #3568d8（与原值一致）；`--v0-rail-w` 已为 288px 待切换；parity 仍 28/28 绿 |
-| N12b（挂账） | 打开 `--v0-rail-live` / `--v0-accent-live` 真正切值 | 必须与 N14 换壳同批，附真机三档截图（rail +32px 属布局级变更，不许只靠 CSS 比对验收） |
-| N13（已完成） | 字段核对：逐项读 `src/api/*.ts` 与 `openapi.json` | §5 15 项全部给出「有 / 无」结论；4 处标为需降级或补接口，见 §5.1 |
-| N14（已完成） | 改稿降级 4 处读数（§5.1） | 稿与码两侧读数口径一致；四处都写明来源，无示例值充数 |
-| N15（待验收） | 外壳换壳：打开 `--v0-rail-live` / `--v0-accent-live`，顶条 68、树 288、砖圆角 16、顶条按钮 38 | 真机实测四读数 288 / 68 / 38 / #2563eb / 16px，三档 2560·1920·1440 无横溢（dev 站实测；后端未起，画面为退化数据态） |
-| N15b（已完成） | 树宽三档断点（B：<1200 图标轨 96 / 1200–1919 用 248 / ≥1920 用稿值 288），由 `--v0-rail-w-live` 承载 | 实测 2560·1920 = 288、1600·1440 = 248、1100 = 96；`--v0-rail-w` 仍是稿值 288，parity 28/28 |
-| N16（待开工） | 结构换壳：主区砖墙 grid（`--v0-wall-inset:12` / `--v0-wall-gap:12`）、树条目 44、T2 清单模式 19 页共用行 + 540 挤压抽屉；并收 1440 档树占比（288 = 20% 偏宽，需断点规则） | 三屏（T1/T2/T3）与稿逐项对得上；1440 档树占比规则有明文 |
-| N17a（已完成） | T2 清单页第一批：共用行表壳 ListTable（cols/rows/density）+ 0-list.css；NAT v4/v6、UPnP 映射/审计、防火墙接口/规则六张表接入 | 表头 36 / 行高档位实测一致；.pg-sec--list 吃满页；
-pm run build 通过、parity 28/28 |
-| N17b（已完成） | T2 口径收口：行高档位按内容选（line 56 / ow100 100 / obj 118）、段高两态（吃满 / .is-fixed）、空态词条补齐 | CONTROLS C13b/C13c/§3-8 已写；两页 2560 实测无横溢、无内滚残留（行数少于表砖容量时砖内留白） |
-| N18 | 剩 13 页清单（LanDevices 需先裁 10→7 列、Apps 应用墙、GuestNetwork 网络卡、EgressScopes、WireGuard、Frp、DDNS、证书三页、DNS provider、Docker、Portal、Geo、Alerts） | 每页给出「原形态 → 换表 or 保留卡」的判定与理由，不一刀切 |
-| N17+ | 按 T3 → T1 → T5/T7 → T4 → T6 → T8 依次换 | 每批只出一屏一族，与稿一一对应 |
-
-### §6.1 落地实测到的四个坑（N17a/N17b）
-
-1. **清单表不要再套 
--card**：
--card 自带 padding 与边框，把 ListTable（本身是白底 + 1px 线 + 16 圆角）包进去就是砖套砖，表宽从 1600 掉到 1558，四条边各多一道线。清单段一律 pg-sec--list + 段头 + ListTable。
-2. **
--spin 是两层壳**：.n-spin-container > .n-spin-content。只给 container 传 lex:1 时 content 仍是 auto，下面 --list 的 lex:1 落不到实处 —— 表现为两段各按内容高，加起来 1460 溢出 1372 被裁。两层都要传高度（0-list.css 里已按 .fw-page/.up-page 限定，不动全站）。
-3. **pg-stats 会被下面吃满的段挤扁**：lex:1 的段多了以后读数条从 44 掉到 36。读数条是定高条，必须 lex:0 0 auto。
-4. **空态文案要先查词条存在**：	("firewall.fw_iface_empty") 原先没有这个 key，界面会把 key 原样印出来。凡新加空态，zh/en 两处词条必须同批写。
-
-另有两条界面语义修正（不是排版）：①「不适用」的单元格不再带状态点（绿点配一条破折号自相矛盾）；② 一个规则多个来源必须每条一行，原先多个 
-owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址。
-### §6.2 落地实测到的两个坑（N18a）
-
-1. **改页面之前先核「路由真身」**：`src/views/status/LanDevices.vue`（741 行）在 `src/router/*.ts` 里没有任何引用，是旧版遗留的孤儿文件；`/network/lan-devices` 的真身是 `IpAllocation.vue`（DHCP 与地址）。判定只看 `src/router/*.ts` 的 `component:`，`src/views/` 里有没有同名文件不作数，改错页会白做一轮。
-2. **点分掩码不能直接拼进地址列**：DHCP 配置存 `network_mask`（`255.255.255.0`），`serverAddress` 拼成 `10.0.0.1/255.255.255.0`，24 个字符把地址列占满。地址列用 `hostCidr`（只折算前缀、不动主机位，`10.0.0.1/24`）；`cidrText` 是网段语义（会把主机位抹成网段起点），只用于「继承自 br0 的网段」那种文案。
-### §6.3 落地实测到的三个坑（N18b）
-
-1. **页面里的网格容器会被 `.pg-page > *` 压回**：`hig.css` 有 `html[data-skin="hig"] .pg-page > * { flex: 0 0 auto }`。把 `wg-grid` / `frp-grid` 从「12 列 grid 但三块都 `span 12`」改成 flex 列时，只写 `.wg-grid { flex: 1 1 auto }` 会被这条压回 auto —— 清单段只长到内容高（2560 实测 414，下面留约 500 空白）。必须写同前缀同特异性：`html[data-skin="hig"] .pg-page > .wg-grid { flex: 1 1 auto; min-height: 0 }`，改后段 883 / 941 吃满页高。这是 `pg-sec--list` 那个坑的第二形态：那一条是「后代规则被 `.pg-sec` 的 grid 压」，这一条是「子项 flex 被 `> *` 压」。
-2. **段头动作不要用主按钮**：CONTROLS C3 是每页 ≤1 主色。WireGuard 段头「新增对端」和卡底「保存配置」同为 `type="primary"`；Frp 更重 —— 更新按钮在 `hasUpdate && notify` 时升 primary，同屏出现 3 个主色（更新 + 启停 + 保存）。改法：段头轻动作一律 `.list-act` 文字链（新增对端 / 新增代理），更新按钮固定为次按钮，主色只留给「配置保存」与「服务启停」各一个。
-3. **文字链要单独写禁用态**：`.list-act` 常态是主色蓝，只加 `disabled` 属性不改颜色 —— WireGuard 里 `exportable=false` 的行「配置」仍像可点。补 `.list-act:disabled { color: var(--v0-faint); cursor: not-allowed }`，实测 `rgb(152,161,173)` + `not-allowed`；行内动作该灰的必须灰，否则等于骗人点。
-
-### §6.4 落地实测到的五个坑（N18c）
-
-1. **读数条子项不能写死父高度**：`.pg-stats` 是 `height:44px` + `box-sizing:border-box` + 1px 边框，内容区只有 42；子项 `.pg-stat` 却写死 `height:44px`，探针直接报 `overflow ['pg-stats', 44, 42]`（每页都有，一直没被注意）。改法：子项 `align-self: stretch`，让高度由父给，改后 `overflow 0`。
-2. **段头高度曾是两态**：带搜索框的段头内容高 28（`size="small"` 输入），纯文字段头 36，同一页里两条带高不一致，也和 44 读数条对不上。统一 `html[data-skin="hig"] .pg-page .pg-sec--list > .pg-sec__head { min-height: 44px; align-items: center }`，实测段头 44。**写这条规则时踩了老坑**：PowerShell here-string 里把 `"hig"` 写成 `\"hig\"`，CSS 里成了无效选择器被整条丢弃，探针显示 `minHeight: auto` 但 `matches()` 为 true —— 选择器命中不代表规则生效，改完必须读 computed 值。
-3. **n-input 在 flex 段头里会被压窄**：`.pg-search` 给了 `width:220px`，但段头是 flex 行、输入默认 `flex-shrink:1`，实测被压到约 130。要写 `flex: 0 0 220px` 锁住。
-4. **页面 `refresh()` 里搭车的接口漏 mock 会伪装成「没有数据」**：`DdnsJobs` 的 `refresh()` 用 `Promise.all` 一次取 jobs / 状态 / 服务商 / WAN 链路 / PD 前缀（`/api/v1/services/ipv6pd/infos`）/ 任务。取证脚本只 mock 了前五个，PD 前缀打到真后端失败 → 整个 `Promise.all` 进 catch → `items=[]` + `load_error`，页面看起来是「空态 0 行」。查因路径：先打印页面实际发出的 `/api` 请求清单，再对每个请求补 mock，别先怀疑组件。
-5. **空态文案的 i18n key 必须先查存在**：`ListTable` 的 `empty-hint` 传了 `ddns.job_empty_hint`，而 zh/en 里只有 `job_empty`，界面把 key 原样印在空态里（§7-6 的老坑换了入口）。
-
-### §6.5 落地实测到的四个坑（N18d）
-
-1. **换表时连 `onMounted(refresh)` 一起被切掉**：`DnsProviderProfiles` 三页替换后页面永远停在「正在加载…」，探针 `diag-prov.mjs` 打出 `rows:0` 且**一条 `/api/v1/dns/provider_profiles` 都没发出**（只有 console 502）。同一刀还把 `]);</script>` 粘成一行。判据：换表后先看请求有没有发，再看数据形状，别先怀疑组件。
-2. **高度链断在 `n-spin` 的两层中转**：`pg-flex-fill` 只写了 `flex:1`，探针打祖先链是 `pg-page 1372 → n-spin-container 861(flex) → n-spin-content 266(block) → n-flex 266 → 段 206 → 表 150`。修法两处：`.pg-flex-fill` 自己补 `display:flex; flex-direction:column`；再补 `html[data-skin="hig"] .pg-page .pg-flex-fill .n-spin-content { display:flex; flex-direction:column; flex:1 1 auto; min-height:0 }`。复探 `861/861/861 → 段 801 → 表 745`。
-3. **清单段 `is-fixed` 后 1440 档仍会被中转层压缩**：`Docker` 四块（宿主席 / 读数条 / 容器清单 / Compose）里清单段吃满时 Compose 被推出首屏；改 `is-fixed` 后 2560 正常，但 1440 的 `n-spin-container` 只剩 321，9 行表溢出压到下方 Compose 卡上（看图像浮层）。修法：页面根加 `pg-docker`，`html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill { flex: 0 0 auto }`，四块按内容高排、页面整体滚（1440 内容 1149 / 视口 832）。见 C13f。
-4. **`PublicPort: null` 会原样印到端口列**：`dockerPortText` 只判 `undefined`，未发布映射回 `null` 时界面出 `0.0.0.0:null → 5432/tcp`。改为 `undefined || null` 都跳过，并补单测锁住；口径写进 §3-11。
-### §6.6 落地实测到的四个坑（N19）
-
-1. **抽屉拉满表高，下半截是纯白**：第一版 `.list-drawer` 与列表同高（`align-items:stretch` 的默认结果），证书页内容只 400 却撑到 1136，读起来像「还没填完的栏」。改成 `align-self: flex-start; max-height: 100%`，抽屉取内容高、顶对齐表头（实测 571）。
-2. **段标题比键列右缩一格**：`.list-drawer__body` 已有 `padding: 2px 16px 8px`，段标题再写 `padding: 0 16px` 就多缩一格，与下面的行名不对齐；同病的还有寿命条的 `margin: 4px 16px`。两处都改成 0（寿命条 `4px 0 10px`），并给 `Math.max(pct, 1.5)` 保最小可见宽度——过期时 `pct=0` 只剩一条灰底，看不出这是根条。
-3. **1440 档抽屉 360 把 6 列域名挤成两行**：抽屉在时表只剩 780，「ostium.example」被截成「ostium.examp-」加 `+2` 掉第二行。选中态由 `list_cols` 收起「签发 / 到期」两列（抽屉里已有同样的读数），既让域名完整，也避免列表与抽屉重复报同一读数（见 C23⑥）。
-4. **段标题与段内行名撞车**：服务商页出现「服务商」段标题紧接「服务商」行名、「凭据」段标题紧接「凭据」行名，同一块里两行一模一样的小标题。把段标题统一收进 `common.sec_*`（标识 / 有效期 / 续期 / 配置 / 凭据 / 运行），行名留业务域；撞车处删段标题、由分隔线承担分组（见 §3-12）。
-
-### §6.7 落地实测到的六个坑（N20）
-
-1. **列表解包不是 `data`**：`get_portal_apps()` 读的是 `body.apps ?? body.data.apps`，取证 mock 按别页习惯包 `{ data: [...] }` → 页面静默成 0 行空态，chip 计数全是 0、选中/抽屉都无从触发。取证前先读该页 `api/*.ts` 的解包路径，别按"别的页都这样"套。
-2. **`align` 在 spread 数组里被推断成 `string`**：`computed<ListColumn[]>(() => [ { … }, ...(cond ? [] : [{ align: "right" }]) ])` 报 TS2769（`string` 不可赋给 `"left" | "right"`），写 `as const` 才收住。
-3. **store 只 import 没实例化**：`useFrontEndStore` 引进来忘了 `const frontEndStore = useFrontEndStore()`，模板里用 `frontEndStore.MASK_INFO` 时报 TS2304，静态检查能拦住但要记得跑 `vue-tsc`。
-4. **列轨道没有 `column-gap`**：右对齐的端口 `3000` 直贴状态色点，读成 `3000●`，表头读成「端口状态」；两页各自 `:deep(.list-head)/(.list-row)` 加 12px 才对。列宽要在加 gap 后重算。（N21 起 12px 已提到 `v0-list.css` 基础层，页面不必再声明，见 §3-15）
-5. **名字与副行同行会溢出**：Portal 应用名 + id 同一行，1440 档名字列只剩 119px，id 挤进说明列；改列内两行（名一行、副行一行、副行省略）。DNS 上游同病变了形态：主名用 `remark` 兜底时副行又印同一句，「临时测试上游」出现两遍 —— 副行只在 `name` 存在时渲染。
-6. **不收列就会崩到 74px 列宽**：1440 未选中态 6/7 列实测每列只剩 74px 级，名字「AdGuard…」、chip 串被裁半截贴到下一列。按 `window.innerWidth < 1520` 收掉「抽屉里有全量」的列（方式 / 端口 / 绑定），宽档只收选中态那几列（见 §3-14）。
-### §6.8 落地实测到的三个坑（N21）
-
-1. **表在 flex 行容器里没有宽**：`ListTable` 自身只是 `display:flex` 的块，页里放进 `.pg-list-body`（`display:flex` 的行容器）后按 `max-content` 收窄——2560 档实测表只有 735 宽、右侧 865 一片白，1440 也一起窄。基础层补 `.pg-list-body > .list-table { min-width: 0; flex: 1 1 auto }`：独占拿满 1600，与 420 抽屉并排拿剩余 1168。
-2. **组网类应用不该报监听端口**：`lede` 只按 `phase` 分岔，`tailscale`/`zerotier` 运行中就落到「状态接口没报监听地址」——把「本来就没有的东西」当成异常念给用户（§3-11 同一毛病的另一面）。按 `kind` 先分岔到 `lede_running_mesh`。
-3. **here-string 插入 i18n 会粘行**：`@'…'@` 的最后一行不带换行，直接拼进去会把下一行（`cap_proxy: "代理",`）粘到插入块末行，键值合行后编译期不报、运行时缺 key。插入后必须用 `(?m)^(\s+键: .*?,)\s+(\S.*)$` 一类正则拆行复核。
-
-### §6.9 落地实测到的三个坑（N22）
-
-1. **状态值没登进 tone 映射，页头最重的那枚 chip 落成灰**：`stateTone` 只登记了 normal / standby_active / flapping / both_down / manual_hold，`degraded`（主出口在、备位缺）落到 default 灰，页头第一眼读成「没事」——§3-4 说颜色只承担状态，映射缺一档就等于丢一档状态。做法：状态枚举每增一个值先给档位，未登记的显式走 `unknown`，不靠 default 兜。
-2. **`n-card` 的 header 压不到 44 段头档**：五张卡改四段时先按原壳改，header 实测 60（组件内 padding + 32 行高），与清单页 44 段头同页并存就是两种段头高度；换自绘 `pg-sec--panel` 后四段头实测均 44。结论：家页分区块不用 `n-card` 承载。
-3. **分段化会把页高抬起来，这是形态代价不是回归**：同页改前 1837 / 改后 2119（+282），来源是每段一条 44 段头 + 12 gap + 面板 16 padding 取代原来的 60 卡头；段数越多页越长。T3 的验收按「首屏能看到现状 + 路径、远端段一键可达」判，不按总页高判。
-
+# 落地对齐契约（第三步 → 实现）
+
+本文件回答一个问题：**设计稿怎么落成代码而不走样**。稿是真身：`docs/design/v0/screens.html` + `v0.css`。
+
+## §1 三条已拍板
+
+| # | 事项 | 结论 |
+|---|---|---|
+| 1 | 视觉基线 | `screens.html`（八屏）为唯一视觉基线；`refocus-2026-12-27.html`、`ostium-ia.html` 降为历史，不再作为形态依据 |
+| 2 | chip 尺寸 | 保留 **30**（不并入 32）；理由：筛选条与表头同栏时需有视觉重量差 |
+| 3 | 家页粒度 | **一对象一页**（5 个对象各一页）；「对象是谁」由 420 面板承载，家页不再按族合并 |
+
+## §2 变量落地（本批只定义，不接入）
+
+| 文件 | 内容 | 来源 |
+|---|---|---|
+| `landscape-webui/src/styles/v0-tokens.css` | 14 个色令牌 + 4 档圆角 + 12 档字阶 + 字体栈（`--v0-*`） | `v0.css` 的 `:root` |
+| `landscape-webui/src/styles/v0-metrics.css` | 外壳三件套、面板/抽屉宽、控件四档、行高阶梯、图形件尺寸、砖内边距 | `v0.css` + `CONTROLS.md` |
+
+**本批未接入 `main.ts`**：两个文件只定义变量，现有 `base.css` / `hig.css` / `theme/hig.ts` 一行未改，页面外观不变。
+
+桥接顺序（下一批做，一次只动一处）：
+1. 值替换：`--m3-rail-expanded: 256px` → `var(--v0-rail-w)`；`--m3-card-radius: 14px` → `var(--v0-r-brick)`；`--ostium-accent: #3568d8` → `var(--v0-acc)`；
+2. 行高替换：清单行统一到 `--v0-row-list`，砖内表行统一到 `--v0-row-table`，设置字段行统一到 `--v0-row-field`；
+3. 最后才换布局骨架（树 288 + 顶条 68 + 砖墙 grid），因为前两步只改数值、不改结构，出问题可单独回退。
+
+## §3 稿码一致性闸
+
+```
+node docs/design/v0/tools/parity.mjs      # 退出码 0 = 全一致，1 = 有不一致
+```
+
+覆盖 28 项：14 个颜色 + 14 个关键尺寸（左树宽、树牌高、砖圆角、chip 高、树条目高、次/主按钮高、抽屉宽、面板宽、面板栏头/底栏、砖内表头、微柱区、比例条）。
+
+- 值比对前统一展开 `#fff` → `#ffffff`（同一颜色的不同写法不算偏差）。
+- **已证伪**：把 `--v0-rail-w` 临时改成 300px，闸输出「左树宽 288px / 300px 不一致」并退出 1；改回后 28 项全绿。
+- 后续扩到测量层：起 dev server 后用 puppeteer 读实际渲染的树宽/行高/圆角/字号档，与稿侧同口径比对（本批只做静态文件比对，因为还没换壳）。
+
+## §4 八屏 → 现有落点（候选，需在换壳批次逐个确认）
+
+| 屏 | 落点（现有文件） | 说明 |
+|---|---|---|
+| T1 总览 | `views/Overview.vue` | 现有 overview 组件组复用，砖墙按 8 块重排 |
+| T2 清单（19 页） | `views/Apps.vue`、`views/DeviceManagement.vue`、`views/EnrolledDevice.vue`、`views/Flow.vue`、`views/Alerts.vue`、`views/Config.vue`、`views/RuleChain.vue` 等 | 共用一套清单行 + 540 挤压式抽屉；这是复用收益最大的一批 |
+| T3 对象家页（5 页） | `views/Gateway.vue`、`views/Wiring.vue`、`views/DeviceManagement.vue`（单设备）、`views/Apps.vue`（单应用）、`views/Adguard.vue`/`views/Mosquitto.vue`（单服务） | 读数带 150 + 拓扑/健康 330 + 表砖 + 420 面板 |
+| T4 设置表单（4 页） | `views/NetSettings.vue`、`views/WanFailover.vue`、`views/Sqm`（如有）、`views/MdnsReflect`（如有） | 字段行 70；危险区必带影响面 |
+| T5 单功能（7 页） | `views/WanQuality.vue`、`views/Speedtest.vue`、`views/PowerHealth.vue`、`views/WireGuard.vue`、`views/Frp.vue`、`views/WakeOnLan.vue`、`views/Capture.vue` | 读数 150 + 三线图 356 + 分段统计 |
+| T6 可视化（7 页） | `views/Topology.vue`、`views/Wiring.vue`、`views/FlowDetail.vue` | 项目已带 `@vue-flow/core` + `@dagrejs/dagre`，把稿里的百分比坐标落成固定布局，不用力导向 |
+| T7 时序（9 页） | `views/SwitchLog.vue`、`views/Alerts.vue`、`views/Capture.vue`、`views/FlowDetail.vue` | 三泳道 24h 落点图 + 事件行 |
+| T8 系统（4 页） | `views/Login.vue`、`views/error/*`、`views/About.vue`、`views/Config.vue` | 不带左树，居中单列 |
+
+## §5 数据可得性核对（2026-12-27 已核，证据：`src/api/*.ts` 与 `openapi.json`）
+
+> 规则：**没有字段的读数不上线，不用示例值充数**。缺的要么补接口，要么在稿上降级为「暂无」。
+
+| 稿上读数 | 结论 | 证据 |
+|---|---|---|
+| 出口带宽曲线（60 分钟 25 个聚合点） | 有 | `metric.ts` / `iface.ts` |
+| CPU/内存环、温度/负载/上次重启 | 有 | `self_monitor.ts`、`sys.ts` |
+| 应用 8 格（占用/状态） | 有 | `apps.ts` |
+| 分流环（代理/直连/阻断） | 有 | `flow_hits.ts`（`entries[]` 带 kind/hits） |
+| 接入设备 Top5 | 有 | `lan_device.ts`（`getLanDeviceTraffic` 带 24h/7d 窗口） |
+| 待处理 5 条 | 有 | `systemAlerts.ts` |
+| 24h 链路微柱（T2 末列） | **有（前端聚合）** | `ConnectHistoryStatus` 带 `last_report_time` + `ifindex` + `total_ingress/egress_bytes` → 按 ifindex 分桶即得 24 根柱；`get_connect_metric_info` 可取单连接时序。此前判定「无」是错判，已在此更正 |
+| **端口转发命中** | **无** | `static_nat_mapping.ts` 只有配置 CRUD（端口/目标/协议/冲突检查），**没有命中计数**；`flow_hits` 按 flow_id 的 rule index 计数，与 NAT 规则不是同一体系 |
+| 端口转发表 6 行（端口/目标/状态） | 有（命中列除外） | `static_nat_mapping.ts`、`upnp.ts`、`portal.ts` |
+| 拓扑三节点与全图 9 节点 8 连线 | 有 | `wiring.ts`、`systemLldp.ts` |
+| **T4 受影响组 6 行**（基础设施/个人终端/IoT/远程/容器/访客） | **无** | `LanDeviceView` 字段只有 device_id/display_name/hostname/ipv4/ipv6_addrs/mac/online/iface_name/dhcp_lease/last_active/arp_presence，**没有分组或类别字段** |
+| T4 回滚 3 版快照 | 有 | `systemConfigRevision.ts` |
+| **T5 分段「最差 2 分钟」** | 有（前端算） | `systemWanQuality.ts` 的 `WanQualitySample` 有 `ts / rtt_max_ms / loss_pct / jitter_ms`，`samples[]` 可取段内极值；后端不直接给结论 |
+| T5 最近 12 条记录 | 有 | `systemWanQuality.ts`（样本）+ `systemAlerts.ts`（事件） |
+| T7 全天 12 条事件 + 三泳道分级 | 有 | `systemAlerts.ts` |
+| **T8 最近 3 次登录** | **无** | `web_access.ts` 只有端口配置；`auth.ts` 只有登录/改密/TOTP，无登录历史 |
+| T8 健康检查 6 项 | 有 | `platform.ts` + `components/health_check` |
+
+### §5.1 需要降级或补接口的 4 处（N14 已改稿 1–4，见状态列）
+
+| # | 稿上 | 处置建议 | 理由 |
+|---|---|---|---|
+| 1 | T3 端口表「24h 命中」微柱 | **已改**：末列改为「占本链路命中 69%」占比条，排序说明写「按累计命中排序 · 自规则生效起」；T2 末列微柱保留（时序有字段） | 微柱表达分布，`flow_hits` 只有累计 `hits`、无 ts |
+| 2 | T3「命中」列 + T2 抽屉「7 条转发」命中 | **已改**：表头写「命中（累计）」，抽屉写「累计命中 1240」；后端给 NAT 规则绑 eBPF 计数作为挂账 | NAT 与 flow 两套计数体系，不能互冒 |
+| 3 | T4「受影响组」6 行 | **已改**：按接入方式 5 面（有线 21 / 无线 8 / 未识别 5 / 远程 2 / 容器 3），稿上写明「没有设备类别字段，要按语义分需后端补字段」 | 现字段推不出基础设施 / 个人终端 / IoT |
+| 4 | T8「最近 3 次登录」 | **已改**：「最近 3 次敏感操作」（来源 `systemAlerts`），并注明没有登录审计表 | `web_access` / `auth` 只有配置与口令 |
+
+**N14 已执行 1–4 的改稿**（`screens.html`）：T3 表头与 6 行、T2 抽屉 4 行、T4 表 6 行→5 面、T8 卡一处；重渲染后 D5 8/8、D7 0 问题。真正要后端补的只剩三条挂账：NAT 命中时序、设备类别字段、登录审计。
+
+## §6 落地批次
+
+| 批次 | 内容 | 出口判据 |
+|---|---|---|
+| N11（已完成） | 令牌 + 度量常量 + 契约表 + 一致性闸 | `parity.mjs` 28 项全绿且已证伪会红；现有页面外观零变化 |
+| N12（已完成） | 接线：`base.css` 的 rail / 强调色改为引用 `--v0-*-live` 开关，`main.ts` 引入两个 v0 css | 开关未开时实测 `--m3-rail-expanded` = 256px、`--ostium-accent` = #3568d8（与原值一致）；`--v0-rail-w` 已为 288px 待切换；parity 仍 28/28 绿 |
+| N12b（挂账） | 打开 `--v0-rail-live` / `--v0-accent-live` 真正切值 | 必须与 N14 换壳同批，附真机三档截图（rail +32px 属布局级变更，不许只靠 CSS 比对验收） |
+| N13（已完成） | 字段核对：逐项读 `src/api/*.ts` 与 `openapi.json` | §5 15 项全部给出「有 / 无」结论；4 处标为需降级或补接口，见 §5.1 |
+| N14（已完成） | 改稿降级 4 处读数（§5.1） | 稿与码两侧读数口径一致；四处都写明来源，无示例值充数 |
+| N15（待验收） | 外壳换壳：打开 `--v0-rail-live` / `--v0-accent-live`，顶条 68、树 288、砖圆角 16、顶条按钮 38 | 真机实测四读数 288 / 68 / 38 / #2563eb / 16px，三档 2560·1920·1440 无横溢（dev 站实测；后端未起，画面为退化数据态） |
+| N15b（已完成） | 树宽三档断点（B：<1200 图标轨 96 / 1200–1919 用 248 / ≥1920 用稿值 288），由 `--v0-rail-w-live` 承载 | 实测 2560·1920 = 288、1600·1440 = 248、1100 = 96；`--v0-rail-w` 仍是稿值 288，parity 28/28 |
+| N16（待开工） | 结构换壳：主区砖墙 grid（`--v0-wall-inset:12` / `--v0-wall-gap:12`）、树条目 44、T2 清单模式 19 页共用行 + 540 挤压抽屉；并收 1440 档树占比（288 = 20% 偏宽，需断点规则） | 三屏（T1/T2/T3）与稿逐项对得上；1440 档树占比规则有明文 |
+| N17a（已完成） | T2 清单页第一批：共用行表壳 ListTable（cols/rows/density）+ 0-list.css；NAT v4/v6、UPnP 映射/审计、防火墙接口/规则六张表接入 | 表头 36 / 行高档位实测一致；.pg-sec--list 吃满页；
+pm run build 通过、parity 28/28 |
+| N17b（已完成） | T2 口径收口：行高档位按内容选（line 56 / ow100 100 / obj 118）、段高两态（吃满 / .is-fixed）、空态词条补齐 | CONTROLS C13b/C13c/§3-8 已写；两页 2560 实测无横溢、无内滚残留（行数少于表砖容量时砖内留白） |
+| N18 | 剩 13 页清单（LanDevices 需先裁 10→7 列、Apps 应用墙、GuestNetwork 网络卡、EgressScopes、WireGuard、Frp、DDNS、证书三页、DNS provider、Docker、Portal、Geo、Alerts） | 每页给出「原形态 → 换表 or 保留卡」的判定与理由，不一刀切 |
+| N17+ | 按 T3 → T1 → T5/T7 → T4 → T6 → T8 依次换 | 每批只出一屏一族，与稿一一对应 |
+
+### §6.1 落地实测到的四个坑（N17a/N17b）
+
+1. **清单表不要再套 
+-card**：
+-card 自带 padding 与边框，把 ListTable（本身是白底 + 1px 线 + 16 圆角）包进去就是砖套砖，表宽从 1600 掉到 1558，四条边各多一道线。清单段一律 pg-sec--list + 段头 + ListTable。
+2. **
+-spin 是两层壳**：.n-spin-container > .n-spin-content。只给 container 传 lex:1 时 content 仍是 auto，下面 --list 的 lex:1 落不到实处 —— 表现为两段各按内容高，加起来 1460 溢出 1372 被裁。两层都要传高度（0-list.css 里已按 .fw-page/.up-page 限定，不动全站）。
+3. **pg-stats 会被下面吃满的段挤扁**：lex:1 的段多了以后读数条从 44 掉到 36。读数条是定高条，必须 lex:0 0 auto。
+4. **空态文案要先查词条存在**：	("firewall.fw_iface_empty") 原先没有这个 key，界面会把 key 原样印出来。凡新加空态，zh/en 两处词条必须同批写。
+
+另有两条界面语义修正（不是排版）：①「不适用」的单元格不再带状态点（绿点配一条破折号自相矛盾）；② 一个规则多个来源必须每条一行，原先多个 
+owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址。
+### §6.2 落地实测到的两个坑（N18a）
+
+1. **改页面之前先核「路由真身」**：`src/views/status/LanDevices.vue`（741 行）在 `src/router/*.ts` 里没有任何引用，是旧版遗留的孤儿文件；`/network/lan-devices` 的真身是 `IpAllocation.vue`（DHCP 与地址）。判定只看 `src/router/*.ts` 的 `component:`，`src/views/` 里有没有同名文件不作数，改错页会白做一轮。
+2. **点分掩码不能直接拼进地址列**：DHCP 配置存 `network_mask`（`255.255.255.0`），`serverAddress` 拼成 `10.0.0.1/255.255.255.0`，24 个字符把地址列占满。地址列用 `hostCidr`（只折算前缀、不动主机位，`10.0.0.1/24`）；`cidrText` 是网段语义（会把主机位抹成网段起点），只用于「继承自 br0 的网段」那种文案。
+### §6.3 落地实测到的三个坑（N18b）
+
+1. **页面里的网格容器会被 `.pg-page > *` 压回**：`hig.css` 有 `html[data-skin="hig"] .pg-page > * { flex: 0 0 auto }`。把 `wg-grid` / `frp-grid` 从「12 列 grid 但三块都 `span 12`」改成 flex 列时，只写 `.wg-grid { flex: 1 1 auto }` 会被这条压回 auto —— 清单段只长到内容高（2560 实测 414，下面留约 500 空白）。必须写同前缀同特异性：`html[data-skin="hig"] .pg-page > .wg-grid { flex: 1 1 auto; min-height: 0 }`，改后段 883 / 941 吃满页高。这是 `pg-sec--list` 那个坑的第二形态：那一条是「后代规则被 `.pg-sec` 的 grid 压」，这一条是「子项 flex 被 `> *` 压」。
+2. **段头动作不要用主按钮**：CONTROLS C3 是每页 ≤1 主色。WireGuard 段头「新增对端」和卡底「保存配置」同为 `type="primary"`；Frp 更重 —— 更新按钮在 `hasUpdate && notify` 时升 primary，同屏出现 3 个主色（更新 + 启停 + 保存）。改法：段头轻动作一律 `.list-act` 文字链（新增对端 / 新增代理），更新按钮固定为次按钮，主色只留给「配置保存」与「服务启停」各一个。
+3. **文字链要单独写禁用态**：`.list-act` 常态是主色蓝，只加 `disabled` 属性不改颜色 —— WireGuard 里 `exportable=false` 的行「配置」仍像可点。补 `.list-act:disabled { color: var(--v0-faint); cursor: not-allowed }`，实测 `rgb(152,161,173)` + `not-allowed`；行内动作该灰的必须灰，否则等于骗人点。
+
+### §6.4 落地实测到的五个坑（N18c）
+
+1. **读数条子项不能写死父高度**：`.pg-stats` 是 `height:44px` + `box-sizing:border-box` + 1px 边框，内容区只有 42；子项 `.pg-stat` 却写死 `height:44px`，探针直接报 `overflow ['pg-stats', 44, 42]`（每页都有，一直没被注意）。改法：子项 `align-self: stretch`，让高度由父给，改后 `overflow 0`。
+2. **段头高度曾是两态**：带搜索框的段头内容高 28（`size="small"` 输入），纯文字段头 36，同一页里两条带高不一致，也和 44 读数条对不上。统一 `html[data-skin="hig"] .pg-page .pg-sec--list > .pg-sec__head { min-height: 44px; align-items: center }`，实测段头 44。**写这条规则时踩了老坑**：PowerShell here-string 里把 `"hig"` 写成 `\"hig\"`，CSS 里成了无效选择器被整条丢弃，探针显示 `minHeight: auto` 但 `matches()` 为 true —— 选择器命中不代表规则生效，改完必须读 computed 值。
+3. **n-input 在 flex 段头里会被压窄**：`.pg-search` 给了 `width:220px`，但段头是 flex 行、输入默认 `flex-shrink:1`，实测被压到约 130。要写 `flex: 0 0 220px` 锁住。
+4. **页面 `refresh()` 里搭车的接口漏 mock 会伪装成「没有数据」**：`DdnsJobs` 的 `refresh()` 用 `Promise.all` 一次取 jobs / 状态 / 服务商 / WAN 链路 / PD 前缀（`/api/v1/services/ipv6pd/infos`）/ 任务。取证脚本只 mock 了前五个，PD 前缀打到真后端失败 → 整个 `Promise.all` 进 catch → `items=[]` + `load_error`，页面看起来是「空态 0 行」。查因路径：先打印页面实际发出的 `/api` 请求清单，再对每个请求补 mock，别先怀疑组件。
+5. **空态文案的 i18n key 必须先查存在**：`ListTable` 的 `empty-hint` 传了 `ddns.job_empty_hint`，而 zh/en 里只有 `job_empty`，界面把 key 原样印在空态里（§7-6 的老坑换了入口）。
+
+### §6.5 落地实测到的四个坑（N18d）
+
+1. **换表时连 `onMounted(refresh)` 一起被切掉**：`DnsProviderProfiles` 三页替换后页面永远停在「正在加载…」，探针 `diag-prov.mjs` 打出 `rows:0` 且**一条 `/api/v1/dns/provider_profiles` 都没发出**（只有 console 502）。同一刀还把 `]);</script>` 粘成一行。判据：换表后先看请求有没有发，再看数据形状，别先怀疑组件。
+2. **高度链断在 `n-spin` 的两层中转**：`pg-flex-fill` 只写了 `flex:1`，探针打祖先链是 `pg-page 1372 → n-spin-container 861(flex) → n-spin-content 266(block) → n-flex 266 → 段 206 → 表 150`。修法两处：`.pg-flex-fill` 自己补 `display:flex; flex-direction:column`；再补 `html[data-skin="hig"] .pg-page .pg-flex-fill .n-spin-content { display:flex; flex-direction:column; flex:1 1 auto; min-height:0 }`。复探 `861/861/861 → 段 801 → 表 745`。
+3. **清单段 `is-fixed` 后 1440 档仍会被中转层压缩**：`Docker` 四块（宿主席 / 读数条 / 容器清单 / Compose）里清单段吃满时 Compose 被推出首屏；改 `is-fixed` 后 2560 正常，但 1440 的 `n-spin-container` 只剩 321，9 行表溢出压到下方 Compose 卡上（看图像浮层）。修法：页面根加 `pg-docker`，`html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill { flex: 0 0 auto }`，四块按内容高排、页面整体滚（1440 内容 1149 / 视口 832）。见 C13f。
+4. **`PublicPort: null` 会原样印到端口列**：`dockerPortText` 只判 `undefined`，未发布映射回 `null` 时界面出 `0.0.0.0:null → 5432/tcp`。改为 `undefined || null` 都跳过，并补单测锁住；口径写进 §3-11。
+### §6.6 落地实测到的四个坑（N19）
+
+1. **抽屉拉满表高，下半截是纯白**：第一版 `.list-drawer` 与列表同高（`align-items:stretch` 的默认结果），证书页内容只 400 却撑到 1136，读起来像「还没填完的栏」。改成 `align-self: flex-start; max-height: 100%`，抽屉取内容高、顶对齐表头（实测 571）。
+2. **段标题比键列右缩一格**：`.list-drawer__body` 已有 `padding: 2px 16px 8px`，段标题再写 `padding: 0 16px` 就多缩一格，与下面的行名不对齐；同病的还有寿命条的 `margin: 4px 16px`。两处都改成 0（寿命条 `4px 0 10px`），并给 `Math.max(pct, 1.5)` 保最小可见宽度——过期时 `pct=0` 只剩一条灰底，看不出这是根条。
+3. **1440 档抽屉 360 把 6 列域名挤成两行**：抽屉在时表只剩 780，「ostium.example」被截成「ostium.examp-」加 `+2` 掉第二行。选中态由 `list_cols` 收起「签发 / 到期」两列（抽屉里已有同样的读数），既让域名完整，也避免列表与抽屉重复报同一读数（见 C23⑥）。
+4. **段标题与段内行名撞车**：服务商页出现「服务商」段标题紧接「服务商」行名、「凭据」段标题紧接「凭据」行名，同一块里两行一模一样的小标题。把段标题统一收进 `common.sec_*`（标识 / 有效期 / 续期 / 配置 / 凭据 / 运行），行名留业务域；撞车处删段标题、由分隔线承担分组（见 §3-12）。
+
+### §6.7 落地实测到的六个坑（N20）
+
+1. **列表解包不是 `data`**：`get_portal_apps()` 读的是 `body.apps ?? body.data.apps`，取证 mock 按别页习惯包 `{ data: [...] }` → 页面静默成 0 行空态，chip 计数全是 0、选中/抽屉都无从触发。取证前先读该页 `api/*.ts` 的解包路径，别按"别的页都这样"套。
+2. **`align` 在 spread 数组里被推断成 `string`**：`computed<ListColumn[]>(() => [ { … }, ...(cond ? [] : [{ align: "right" }]) ])` 报 TS2769（`string` 不可赋给 `"left" | "right"`），写 `as const` 才收住。
+3. **store 只 import 没实例化**：`useFrontEndStore` 引进来忘了 `const frontEndStore = useFrontEndStore()`，模板里用 `frontEndStore.MASK_INFO` 时报 TS2304，静态检查能拦住但要记得跑 `vue-tsc`。
+4. **列轨道没有 `column-gap`**：右对齐的端口 `3000` 直贴状态色点，读成 `3000●`，表头读成「端口状态」；两页各自 `:deep(.list-head)/(.list-row)` 加 12px 才对。列宽要在加 gap 后重算。（N21 起 12px 已提到 `v0-list.css` 基础层，页面不必再声明，见 §3-15）
+5. **名字与副行同行会溢出**：Portal 应用名 + id 同一行，1440 档名字列只剩 119px，id 挤进说明列；改列内两行（名一行、副行一行、副行省略）。DNS 上游同病变了形态：主名用 `remark` 兜底时副行又印同一句，「临时测试上游」出现两遍 —— 副行只在 `name` 存在时渲染。
+6. **不收列就会崩到 74px 列宽**：1440 未选中态 6/7 列实测每列只剩 74px 级，名字「AdGuard…」、chip 串被裁半截贴到下一列。按 `window.innerWidth < 1520` 收掉「抽屉里有全量」的列（方式 / 端口 / 绑定），宽档只收选中态那几列（见 §3-14）。
+### §6.8 落地实测到的三个坑（N21）
+
+1. **表在 flex 行容器里没有宽**：`ListTable` 自身只是 `display:flex` 的块，页里放进 `.pg-list-body`（`display:flex` 的行容器）后按 `max-content` 收窄——2560 档实测表只有 735 宽、右侧 865 一片白，1440 也一起窄。基础层补 `.pg-list-body > .list-table { min-width: 0; flex: 1 1 auto }`：独占拿满 1600，与 420 抽屉并排拿剩余 1168。
+2. **组网类应用不该报监听端口**：`lede` 只按 `phase` 分岔，`tailscale`/`zerotier` 运行中就落到「状态接口没报监听地址」——把「本来就没有的东西」当成异常念给用户（§3-11 同一毛病的另一面）。按 `kind` 先分岔到 `lede_running_mesh`。
+3. **here-string 插入 i18n 会粘行**：`@'…'@` 的最后一行不带换行，直接拼进去会把下一行（`cap_proxy: "代理",`）粘到插入块末行，键值合行后编译期不报、运行时缺 key。插入后必须用 `(?m)^(\s+键: .*?,)\s+(\S.*)$` 一类正则拆行复核。
+
+### §6.9 落地实测到的三个坑（N22）
+
+1. **状态值没登进 tone 映射，页头最重的那枚 chip 落成灰**：`stateTone` 只登记了 normal / standby_active / flapping / both_down / manual_hold，`degraded`（主出口在、备位缺）落到 default 灰，页头第一眼读成「没事」——§3-4 说颜色只承担状态，映射缺一档就等于丢一档状态。做法：状态枚举每增一个值先给档位，未登记的显式走 `unknown`，不靠 default 兜。
+2. **`n-card` 的 header 压不到 44 段头档**：五张卡改四段时先按原壳改，header 实测 60（组件内 padding + 32 行高），与清单页 44 段头同页并存就是两种段头高度；换自绘 `pg-sec--panel` 后四段头实测均 44。结论：家页分区块不用 `n-card` 承载。
+3. **分段化会把页高抬起来，这是形态代价不是回归**：同页改前 1837 / 改后 2119（+282），来源是每段一条 44 段头 + 12 gap + 面板 16 padding 取代原来的 60 卡头；段数越多页越长。T3 的验收按「首屏能看到现状 + 路径、远端段一键可达」判，不按总页高判。
+
 ### §6.10 落地实测到的三个坑（N23）
 
 1. **naive 中号按钮装不下五个中文字**：`.n-button` 中号是 32 高 / 13px / 左右 14，五字「保存并生效」实测宽 93、字区只有 65px（5×13），截图里看着像叠字。页头动作按稿 `.btn` 档改成 38 高 / 圆角 9 / 13.5px / 左右 16 + 字距 0.5，重拍宽 102。四字以上的按钮先量字区再定 padding，别信"内容自适应"。
@@ -178,12 +178,18 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 1. **别用 `includes("/api/")` 判接口**：Vite 开发态会把 `src/api/index.ts` 当源码模块请求（URL 形如 `/src/api/index.ts`），含 `/api/` 字样；拦截器把它当接口 respond JSON，模块加载失败整页崩、所有请求跟着断。判据要用 `url.startsWith("https://localhost:5173/api/")`，把源码请求与接口请求分开。
 2. **列表接口的 mock 要给 `{ data: [...] }` 而不是裸数组**：axios 拦截器按 `res.data.data` 解包，裸数组解出来是 `undefined`，页面第一行 `redirect_rules.filter` 直接 TypeError（`Cannot read properties of undefined (reading 'filter')`），表现为「正在加载…」永不结束——看着像接口没 mock 上，其实是解包层级错了。对象接口同理：要么 `{ data: {...} }`，要么与后端裸对象形态一致，两者不能混。
 
-## §7 禁止项
-
-1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。
-2. 用示例值/占位符冒充读数（历史上已出过这个错）。
-3. 稿改了不回写变量、或变量手改不回写稿——`parity.mjs` 会拦住这一类。
-4. 换壳与改数值同批做——两类改动必须分开批次，否则出问题无法定位。
-5. 清单表外面再包一层 n-card（砖套砖、表宽被吃掉 42、多两道边）。
-6. 用 t() 印一个 zh/en 里不存在的 key（界面会显示 key 原文）。
-7. 段头 / 行内轻动作使用 `type="primary"` 按钮（一页出现第 2 个主色，C3 直接破）。
+### §6.12 落地实测到的三个坑（N25）
+
+1. **`hig.css` 的 `html[data-skin="hig"]` 前缀会压过页内普通选择器**：`.cfg-page .n-card-header { min-height:44px }` 写在页内也压不动组件的 60/48 卡头——页内覆盖 naive 组件属性一律带 `!important`（`n-card` 的 padding/border/background/box-shadow 同理，实测 `ncardBorder 0px`、`ncardBg rgba(0,0,0,0)` 只有加 `!important` 才成立）。
+2. **naive `n-card-header` 不保证 `__extra` 靠右**：只把 `__main` 设为 `flex:1` 时保存键夹在段头中间，实测距段头右缘 300+（数据组「保存局域网主机名配置」落在 944、段头右缘 1102 之外的相对位置看起来像居中）。段头右缘动作必须显式 `__extra { margin-left:auto }`，判据取 `gapRight = headRight - extraRight` 必须为 0。
+3. **中文标签折行由 `__text` 决定，容器 `nowrap` 挡不住**：`.n-form-item-label` 设了 `white-space:nowrap` 后「AdGuard Home 过滤」仍在 120 列里折成两行（内层 `.n-form-item-label__text` 自己带 `white-space`）。两条选择器一起 nowrap，列宽用 `minmax(120px, max-content)` 让超长标签自己伸（实测「启用局域网主机名解析」伸到 137 仍单行）。另：`overflow` 探针在 naive 页面会稳定报 6 条 `n-input__suffix` / `n-button--default-type`，那是绝对定位后缀与按钮内容区，不属真实横溢。
+
+## §7 禁止项
+
+1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。
+2. 用示例值/占位符冒充读数（历史上已出过这个错）。
+3. 稿改了不回写变量、或变量手改不回写稿——`parity.mjs` 会拦住这一类。
+4. 换壳与改数值同批做——两类改动必须分开批次，否则出问题无法定位。
+5. 清单表外面再包一层 n-card（砖套砖、表宽被吃掉 42、多两道边）。
+6. 用 t() 印一个 zh/en 里不存在的 key（界面会显示 key 原文）。
+7. 段头 / 行内轻动作使用 `type="primary"` 按钮（一页出现第 2 个主色，C3 直接破）。

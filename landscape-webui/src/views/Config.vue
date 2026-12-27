@@ -225,82 +225,106 @@ onMounted(reload);
 }
 
 /*
- * 12 栏网格：卡片跨度按内容定，不按「一半」硬切。
- * 只放两个短字段的卡用 5 栏，带表单/说明/操作组的卡用 7 栏，
- * 背景、时间同步、自监控这类横向内容多的卡整行。
+ * 两列：每段一张卡，跨度只按「半 / 整行」两档，不再按 5/7 栏硬切。
+ * 稿侧 T4 是「分组导航 → 分节表单」，节与节等宽并排才对齐；窄档落一列。
  */
 .cfg-grid {
-  --cfg-label-w: 160px;
+  --cfg-label-w: 120px;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-flow: row dense;
-  gap: 20px;
+  gap: 24px 12px;
   /* 卡片高度由内容决定：同一行顶部对齐、不互相拉伸，避免短卡里出现大片空白。 */
   align-items: start;
 }
-.cfg-5 {
-  grid-column: span 5;
-}
-.cfg-6 {
-  grid-column: span 6;
-}
+.cfg-5,
+.cfg-6,
 .cfg-7 {
-  grid-column: span 7;
+  grid-column: span 1;
 }
 .cfg-12 {
   grid-column: 1 / -1;
 }
-/* 品牌图/动态需要整行；纯色只有 8 个色块和取色器，缩到 7 栏，
+/* 品牌图/动态需要整行；纯色只有 8 个色块和取色器，缩到半栏，
    与上方主题卡同宽，不再用全宽把半张卡留白。 */
 .cfg-grid > :deep(.cfg-backdrop:has(.bd-solid)) {
-  grid-column: span 7;
-}
-
-/* 卡片外壳只定义一次：标题行 48、正文 16/20/20、圆角 14、无阴影。 */
-.cfg-grid > :deep(.n-card) {
-  height: auto;
-  border-radius: var(--hig-r-card);
-  box-shadow: none;
-}
-.cfg-page :deep(.n-card-header) {
-  box-sizing: border-box;
-  min-height: 48px;
-  padding: 16px 20px 0;
-  align-items: flex-start;
-}
-.cfg-page :deep(.n-card-header__main) {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-}
-.cfg-page :deep(.n-card-content) {
-  padding: 16px 20px 20px;
+  grid-column: span 1;
 }
 
 /*
- * 表单行只占「32 控件 + 反馈」两行。Naive 默认给空反馈也留 24px，
- * 两行字段就凭空多出 48px，这是设置页显得又散又空的直接原因。
+ * 段壳：卡头 44 只放段名与右缘保存线，卡内容自己就是面板（白底 + 1px + 圆角 16）。
+ * `n-card` 自带的边框与底色全去掉，否则会变成「砖套砖」（CONTROLS §3-16/§3-17）。
+ */
+.cfg-grid > :deep(.n-card) {
+  height: auto;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.cfg-page :deep(.n-card-header) {
+  box-sizing: border-box;
+  min-height: 44px !important;
+  padding: 0 !important;
+  align-items: center !important;
+}
+.cfg-page :deep(.n-card-header__extra) {
+  /* 保存线贴段头右缘：naive 的 header 不保证 extra 靠右 */
+  margin-left: auto;
+}
+.cfg-page :deep(.n-card-header__main) {
+  /* 段名吃满剩余宽度，保存线才会真正贴到段头右缘 */
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.cfg-page :deep(.n-card-content) {
+  padding: 16px;
+  background: var(--v0-panel, #fff);
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: var(--v0-r-brick, 16px);
+}
+/*
+ * 段头右缘的保存键沿用 naive primary（旧 hig 蓝 #3568d8），
+ * 与 v0 令牌 --v0-acc(#2563eb) 不一致：这是全站按钮令牌统一的事，
+ * 不在本页单独改色，否则同页与邻页会出现两种蓝（先挂账）。
+ */
+
+/*
+ * 字段行按稿取值：行 70（上留 18 + 控件 34 + 下留 18）、行底 1px 分隔、
+ * 标签 120 左对齐 12.5 淡色、控件 300。Naive 默认给空反馈也留 24，且行距 12、
+ * 标签 160 右对齐，三处一起让设置页显得又散又对不齐。
  */
 .cfg-page :deep(.n-form-item) {
-  grid-template-columns: var(--cfg-label-w) minmax(0, 1fr) !important;
-  grid-template-rows: 32px auto !important;
-  margin-bottom: 12px;
+  grid-template-columns: minmax(var(--cfg-label-w), max-content) minmax(0, 1fr) !important;
+  grid-template-rows: 34px auto !important;
+  margin-bottom: 0;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
 }
 .cfg-page :deep(.n-form-item:last-child) {
-  margin-bottom: 0;
+  border-bottom: none;
+}
+.cfg-page :deep(.n-form-item-label),
+.cfg-page :deep(.n-form-item-label .n-form-item-label__text) {
+  white-space: nowrap;
 }
 .cfg-page :deep(.n-form-item-label) {
   grid-column: 1;
-  width: var(--cfg-label-w) !important;
+  /* 标签 120 起、超长中文按内容伸（"启用局域网主机名解析"在 120 里会被折成两行） */
+  width: auto !important;
   padding: 0 12px 0 0;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 20px;
-  color: var(--hig-text2);
-  text-align: right;
+  color: var(--v0-mut, #6a7480);
+  text-align: left;
 }
 .cfg-page :deep(.n-form-item-blank) {
   grid-column: 2;
-  min-height: 32px;
+  min-height: 34px;
 }
 .cfg-page :deep(.n-form-item-feedback-wrapper) {
   min-height: 0;
@@ -314,17 +338,17 @@ onMounted(reload);
   color: var(--hig-text3);
 }
 
-/* 控件宽度按类型固定：数值 160、选择 360、文本 520、文本域 640。 */
+/* 控件宽度按类型固定：数值 160、选择 300、文本 320、文本域 640。 */
 .cfg-page :deep(.n-input-number) {
   width: 160px !important;
 }
 .cfg-page :deep(.n-select) {
   width: 100%;
-  max-width: 360px !important;
+  max-width: 300px !important;
 }
 .cfg-page :deep(.n-input:not(.n-input--textarea)) {
   width: 100% !important;
-  max-width: 520px !important;
+  max-width: 320px !important;
 }
 .cfg-page :deep(.n-input--textarea) {
   width: 100% !important;
@@ -372,7 +396,8 @@ onMounted(reload);
   color: var(--hig-text3);
 }
 
-@media (max-width: 999px) {
+/* 窄档落一列（门限与 v0-form.css 的 <1520 同口径）。 */
+@media (max-width: 1519px) {
   .cfg-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
