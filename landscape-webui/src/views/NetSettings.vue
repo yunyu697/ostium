@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMessage } from "naive-ui";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 
 import PageFresh from "@/components/layout/PageFresh.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import IfaceSettingsForm from "@/components/iface/IfaceSettingsForm.vue";
 import {
   add_controller,
@@ -222,6 +224,61 @@ const summary = computed(() => ({
   unassigned: groups.value.find((g) => g.key === "free")?.rows.length ?? 0,
   app: groups.value.find((g) => g.key === "app")?.rows.length ?? 0,
 }));
+
+/* ---------------- 清单（T2 行表） ----------------
+ * 四组（WAN / LAN / 未分配 / 应用占用）合成一张表，组落「区域」列并保留分组计数 chip。
+ * 原实现用表内分组行（colspan 6 的 grp 行），一旦某组只有 1 行，读者要多扫两行才知道它属于哪组；
+ * 落成列之后同一行的区域与状态在同一横线上。 */
+const detailRef = ref<HTMLElement | null>(null);
+const zone_filter = ref<string>("all");
+
+const zone_chips = computed(() => [
+  { key: "all", label: t("netset.chip_all"), n: devs.value.length },
+  ...groups.value.map((g) => ({
+    key: g.key,
+    label: t(g.label),
+    n: g.rows.length,
+  })),
+]);
+
+const list_rows = computed(() =>
+  groups.value
+    .filter((g) => zone_filter.value === "all" || g.key === zone_filter.value)
+    .flatMap((g) => g.rows.map((dev) => ({ dev, g }))),
+);
+
+const list_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("netset.col_iface"), w: "minmax(0, 1.1fr)" },
+  { key: "zone", label: t("netset.col_zone"), w: "132px" },
+  { key: "type", label: t("netset.col_type"), w: "minmax(0, 1fr)" },
+  { key: "attach", label: t("netset.col_attach"), w: "minmax(0, 1.2fr)" },
+  { key: "status", label: t("netset.col_status"), w: "132px" },
+  { key: "act", label: t("netset.col_action"), w: "88px" },
+]);
+
+/** ListTable 只回 key（这里是接口名），选中态要回查对象。
+ *  窄档（<1520）设置段在清单下方，点行后把设置段滚进视野，否则点了看不出变化。 */
+function onSelectRow(name: string) {
+  const dev = devs.value.find((d) => d.name === name);
+  if (!dev) return;
+  selectNode(dev);
+  if (window.innerWidth < 1520) {
+    nextTick(() => {
+      detailRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+}
+
+/* SQM 两链路状态表：只读，没有 @select 时 ListTable 自动进 is-static（行不可点、无 hover）。 */
+const sqm_cols = computed<ListColumn[]>(() => [
+  { key: "role", label: t("netset.sqm_col_role"), w: "72px" },
+  { key: "iface", label: t("netset.sqm_col_iface"), w: "minmax(0, 1fr)" },
+  { key: "rate", label: t("netset.sqm_col_rate"), w: "120px", align: "right" },
+  { key: "qdisc", label: t("netset.sqm_col_qdisc"), w: "minmax(0, 1.4fr)" },
+  { key: "state", label: t("netset.sqm_col_state"), w: "132px" },
+]);
+
+const sqm_rows = computed(() => sqm.value?.links ?? []);
 
 function zoneLabel(zone: IfaceZoneType) {
   if (zone === IfaceZoneType.wan) return "WAN";
@@ -587,186 +644,160 @@ onBeforeUnmount(clearSqmTimer);
       <span class="pg-sp" />
     </div>
 
-    <section class="pg-card netset-list">
-      <div class="netset-list__head">
-        <strong>{{ t("netset.title") }}</strong>
-        <span class="netset-list__sum">
-          {{
-            t("netset.summary", {
-              total: summary.total,
-              configured: summary.configured,
-              unassigned: summary.unassigned,
-              app: summary.app,
-            })
-          }}
-        </span>
-        <span class="pg-sp" />
-        <router-link class="netset-topology" to="/topology">
-          <AppIcon role="network" :size="13" />
-          {{ t("netset.topology_link") }}
-        </router-link>
-        <n-button size="small" type="primary" @click="openAdd">
-          {{ t("netset.add_interface") }}
-        </n-button>
-      </div>
-
-      <div class="netset-table-wrap">
-        <table class="netset-table">
-          <thead>
-            <tr>
-              <th>{{ t("netset.col_iface") }}</th>
-              <th>{{ t("netset.col_zone") }}</th>
-              <th>{{ t("netset.col_type") }}</th>
-              <th>{{ t("netset.col_attach") }}</th>
-              <th>{{ t("netset.col_status") }}</th>
-              <th class="act">{{ t("netset.col_action") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="group in groups" :key="group.key">
-              <tr class="grp">
-                <td colspan="6">
-                  <b>{{ t(group.label) }}</b>
-                  <em>{{ group.rows.length }} · {{ t(group.desc) }}</em>
-                </td>
-              </tr>
-              <tr
-                v-for="dev in group.rows"
-                :key="dev.name"
-                :class="{
-                  sel: dev.name === selectedName,
-                  approw: appMap.has(dev.name),
-                }"
-                @click="selectNode(dev)"
-              >
-                <td>
-                  <span class="nm">
-                    {{ dev.name }}
-                  </span>
-                </td>
-                <td>
-                  <span class="chip" :data-tone="zoneTone(dev.zone_type)">
-                    <i class="dot" />{{ zoneLabel(dev.zone_type) }}
-                  </span>
-                </td>
-                <td>{{ typeLabel(dev) }}</td>
-                <td class="dim">{{ attachLabel(dev) }}</td>
-                <td>
-                  <span
-                    class="chip"
-                    :data-tone="dev.dev_status.t === 'up' ? 'mint' : 'gray'"
-                  >
-                    <i class="dot" />{{ statusLabel(dev) }}
-                  </span>
-                </td>
-                <td class="act">
-                  <span class="lnk">{{
-                    appMap.has(dev.name)
-                      ? t("netset.action_view")
-                      : t("netset.action_set")
-                  }}</span>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-        <!-- 移动端：同一份 groups 渲染成卡片，身份、状态、动作同一屏可见，不再横向滚动六列。 -->
-        <div class="netset-cards">
-          <section
-            v-for="group in groups"
-            :key="group.key"
-            class="netset-cgroup"
-          >
-            <div class="netset-cgroup-head">
-              <b>{{ t(group.label) }}</b>
-              <em>{{ group.rows.length }} · {{ t(group.desc) }}</em>
-            </div>
+    <div class="netset-body">
+      <div class="netset-main">
+      <div class="pg-sec pg-sec--list netset-list">
+        <div class="pg-sec__head">
+          {{ t("netset.title") }}
+          <span class="pg-note">
+            {{
+              t("netset.summary", {
+                total: summary.total,
+                configured: summary.configured,
+                unassigned: summary.unassigned,
+                app: summary.app,
+              })
+            }}
+          </span>
+          <div class="list-chips" role="tablist">
             <button
-              v-for="dev in group.rows"
-              :key="dev.name"
-              type="button"
-              class="netset-card"
-              :class="{
-                sel: dev.name === selectedName,
-                approw: appMap.has(dev.name),
-              }"
-              @click="selectNode(dev)"
+              v-for="c in zone_chips"
+              :key="c.key"
+              class="list-chip"
+              :class="{ 'is-on': zone_filter === c.key }"
+              role="tab"
+              :aria-selected="zone_filter === c.key"
+              @click="zone_filter = c.key"
             >
-              <span class="netset-card__top">
-                <span class="nm">{{ dev.name }}</span>
-                <span
-                  class="chip"
-                  :data-tone="dev.dev_status.t === 'up' ? 'mint' : 'gray'"
-                >
-                  <i class="dot" />{{ statusLabel(dev) }}
-                </span>
-              </span>
-              <span class="sub">
-                {{
-                  appMap.has(dev.name)
-                    ? t("netset.app_managed")
-                    : typeLabel(dev)
-                }}
-              </span>
-              <span class="netset-card__meta">
-                <span class="chip" :data-tone="zoneTone(dev.zone_type)">
-                  <i class="dot" />{{ zoneLabel(dev.zone_type) }}
-                </span>
-                <span>{{ attachLabel(dev) }}</span>
-              </span>
-              <span class="netset-card__foot">
-                <span class="lnk">{{
-                  appMap.has(dev.name)
-                    ? t("netset.action_view")
-                    : t("netset.action_set")
-                }}</span>
-              </span>
+              {{ c.label }}<span class="list-chip__n">{{ c.n }}</span>
             </button>
-          </section>
+          </div>
+          <span class="pg-sec__act">
+            <router-link class="list-act is-muted" to="/topology">
+              {{ t("netset.topology_link") }}
+            </router-link>
+            <button class="list-act" @click="openAdd">
+              {{ t("netset.add_interface") }}
+            </button>
+          </span>
         </div>
-        <div v-if="!devs.length" class="netset-empty">
-          {{ t("netset.empty") }}
+
+        <div class="pg-list-body">
+          <ListTable
+            class="list-grow"
+            :cols="list_cols"
+            :rows="list_rows"
+            density="line"
+            :selected="selectedName"
+            :row-key="(row: any) => row.dev.name"
+            :empty-title="t('netset.empty')"
+            :empty-hint="t('netset.page_lede')"
+            @select="onSelectRow"
+          >
+            <template #cell-name="{ row }">
+              <div class="ns-name">
+                <strong class="mono">{{ row.dev.name }}</strong>
+                <span class="ns-sub" :title="t(row.g.desc)">{{
+                  t(row.g.label)
+                }}</span>
+              </div>
+            </template>
+            <template #cell-zone="{ row }">
+              <span
+                class="list-st"
+                :class="row.dev.zone_type === IfaceZoneType.undefined ? 'is-off' : ''"
+                >{{ memberRole(row.dev) }}</span
+              >
+            </template>
+            <template #cell-type="{ row }">{{ typeLabel(row.dev) }}</template>
+            <template #cell-attach="{ row }">{{ attachLabel(row.dev) }}</template>
+            <template #cell-status="{ row }">
+              <span
+                class="list-st"
+                :class="row.dev.dev_status.t === 'up' ? '' : 'is-off'"
+                >{{ statusLabel(row.dev) }}</span
+              >
+            </template>
+            <template #cell-act="{ row }">
+              <span class="list-act is-muted">{{
+                appMap.has(row.dev.name)
+                  ? t("netset.action_view")
+                  : t("netset.action_set")
+              }}</span>
+            </template>
+          </ListTable>
         </div>
       </div>
-    </section>
 
-    <section class="pg-card netset-sqm">
-      <div class="netset-sqm__head">
-        <div>
-          <strong>{{ t("netset.sqm_title") }}</strong>
-          <span class="meta">{{ t("netset.sqm_desc") }}</span>
+      <div class="pg-sec pg-sec--panel netset-sqm">
+        <div class="pg-sec__head">
+          {{ t("netset.sqm_title") }}
+          <span class="pg-note">{{ t("netset.sqm_desc") }}</span>
+          <span class="pg-sec__act">
+            <span class="list-st" :class="sqm?.config.enabled ? '' : 'is-off'">{{
+              sqmStateLabel
+            }}</span>
+            <button
+              class="list-act is-warn"
+              :disabled="sqmBusy || (!sqm?.config.enabled && !sqm?.pending)"
+              @click="stopSqm"
+            >
+              {{ t("netset.sqm_disable") }}
+            </button>
+            <n-button
+              size="small"
+              type="primary"
+              :loading="sqmBusy"
+              :disabled="!sqmCanApply"
+              @click="submitSqm"
+            >
+              {{ t("netset.sqm_apply") }}
+            </n-button>
+          </span>
         </div>
-        <span class="pg-sp" />
-        <span class="chip" :data-tone="sqmStateTone">
-          <i class="dot" />{{ sqmStateLabel }}
-        </span>
-      </div>
 
-      <div class="netset-sqm__body">
-        <div v-if="sqm && !sqm.supported" class="sqm-warn">
-          {{ t("netset.sqm_unsupported") }}
-        </div>
-        <div v-if="sqm?.config.last_error" class="sqm-warn">
-          {{ t("netset.sqm_last_error", { message: sqm.config.last_error }) }}
-        </div>
+        <div class="pg-sec__body">
+          <div v-if="sqm && !sqm.supported" class="sqm-warn">
+            {{ t("netset.sqm_unsupported") }}
+          </div>
+          <div v-if="sqm?.config.last_error" class="sqm-warn">
+            {{ t("netset.sqm_last_error", { message: sqm.config.last_error }) }}
+          </div>
 
-        <div class="sqm-grid">
-          <div class="sqm-side">
-            <div class="sqm-side__head">
-              <b>{{ t("netset.sqm_wan") }}</b>
-              <span>{{ t("netset.sqm_wan_desc") }}</span>
+          <div class="form-grid">
+            <div class="form-row">
+              <span class="form-label"
+                >{{ t("netset.sqm_lab_up_port") }}</span
+              >
+              <div class="form-ctl">
+                <n-select
+                  v-model:value="sqmWan"
+                  :options="sqmWanOptions"
+                  :placeholder="t('netset.sqm_iface_ph')"
+                />
+              </div>
+              <span class="form-hint">{{ t("netset.sqm_wan_desc") }}</span>
             </div>
-            <label class="sqm-field">
-              <span>{{ t("netset.sqm_iface") }}</span>
-              <n-select
-                v-model:value="sqmWan"
-                :options="sqmWanOptions"
-                :placeholder="t('netset.sqm_iface_ph')"
-              />
-            </label>
-            <label class="sqm-field">
-              <span>{{ t("netset.sqm_rate") }}</span>
-              <div class="sqm-rate">
+
+            <div class="form-row">
+              <span class="form-label"
+                >{{ t("netset.sqm_lab_down_port") }}</span
+              >
+              <div class="form-ctl">
+                <n-select
+                  v-model:value="sqmLan"
+                  :options="sqmLanOptions"
+                  :placeholder="t('netset.sqm_iface_ph')"
+                />
+              </div>
+              <span class="form-hint">{{ t("netset.sqm_lan_desc") }}</span>
+            </div>
+
+            <div class="form-row">
+              <span class="form-label"
+                >{{ t("netset.sqm_lab_up_rate") }}</span
+              >
+              <div class="form-ctl">
                 <n-input-number
                   v-model:value="sqmUpload"
                   :min="1"
@@ -775,27 +806,15 @@ onBeforeUnmount(clearSqmTimer);
                   :show-button="false"
                   :placeholder="t('netset.sqm_rate_ph')"
                 />
-                <em>kbit/s</em>
               </div>
-            </label>
-          </div>
-
-          <div class="sqm-side">
-            <div class="sqm-side__head">
-              <b>{{ t("netset.sqm_lan") }}</b>
-              <span>{{ t("netset.sqm_lan_desc") }}</span>
+              <span class="form-hint">kbit/s</span>
             </div>
-            <label class="sqm-field">
-              <span>{{ t("netset.sqm_iface") }}</span>
-              <n-select
-                v-model:value="sqmLan"
-                :options="sqmLanOptions"
-                :placeholder="t('netset.sqm_iface_ph')"
-              />
-            </label>
-            <label class="sqm-field">
-              <span>{{ t("netset.sqm_rate") }}</span>
-              <div class="sqm-rate">
+
+            <div class="form-row">
+              <span class="form-label"
+                >{{ t("netset.sqm_lab_down_rate") }}</span
+              >
+              <div class="form-ctl">
                 <n-input-number
                   v-model:value="sqmDownload"
                   :min="1"
@@ -804,133 +823,109 @@ onBeforeUnmount(clearSqmTimer);
                   :show-button="false"
                   :placeholder="t('netset.sqm_rate_ph')"
                 />
-                <em>kbit/s</em>
               </div>
-            </label>
-          </div>
-        </div>
-
-        <div class="sqm-extra">
-          <label class="sqm-field sqm-field--inline">
-            <span>{{ t("netset.sqm_overhead") }}</span>
-            <div class="sqm-rate">
-              <n-input-number
-                v-model:value="sqmOverhead"
-                :min="0"
-                :max="100"
-                :show-button="false"
-              />
-              <em>byte</em>
+              <span class="form-hint">kbit/s</span>
             </div>
-          </label>
-          <span class="sqm-extra__hint">{{
-            t("netset.sqm_overhead_hint")
-          }}</span>
-          <span class="pg-sp" />
-          <div class="sqm-fixed">
-            <span>{{ t("netset.sqm_fixed") }}</span>
-            <b>{{ t("netset.sqm_fixed_value") }}</b>
+
+            <div class="form-row">
+              <span class="form-label">{{ t("netset.sqm_overhead") }}</span>
+              <div class="form-ctl">
+                <n-input-number
+                  v-model:value="sqmOverhead"
+                  :min="0"
+                  :max="100"
+                  :show-button="false"
+                />
+              </div>
+              <span class="form-hint">{{ t("netset.sqm_overhead_hint") }}</span>
+            </div>
+
+            <div class="form-row">
+              <span class="form-label">{{ t("netset.sqm_fixed") }}</span>
+              <div class="form-ctl is-auto">
+                <b class="sqm-fixed-v">{{ t("netset.sqm_fixed_value") }}</b>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div class="sqm-status">
-          <table class="sqm-table">
-            <thead>
-              <tr>
-                <th>{{ t("netset.sqm_col_role") }}</th>
-                <th>{{ t("netset.sqm_col_iface") }}</th>
-                <th class="num">{{ t("netset.sqm_col_rate") }}</th>
-                <th>{{ t("netset.sqm_col_qdisc") }}</th>
-                <th class="act">{{ t("netset.sqm_col_state") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="link in sqm?.links ?? []" :key="link.role">
-                <td>{{ link.role === "wan" ? "WAN" : "LAN" }}</td>
-                <td class="mono">{{ link.iface || "—" }}</td>
-                <td class="num">{{ formatSqmRate(link.configured_kbps) }}</td>
-                <td class="qdisc" :title="link.qdisc">{{ link.qdisc }}</td>
-                <td class="act">
-                  <span
-                    class="chip"
-                    :data-tone="link.applied ? 'mint' : 'gray'"
-                  >
-                    <i class="dot" />{{
-                      link.applied
-                        ? t("netset.sqm_applied")
-                        : t("netset.sqm_not_applied")
-                    }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div v-if="sqm?.pending" class="sqm-pending">
-          <div>
-            <b>{{ t("netset.sqm_pending_title") }}</b>
-            <p>
-              {{
-                t("netset.sqm_pending_desc", {
-                  seconds: sqmCountdown,
-                })
-              }}
-            </p>
+          <div class="ns-subsec">
+            <div class="ns-subsec__t">{{ t("netset.sqm_col_state") }}</div>
+            <ListTable :cols="sqm_cols" :rows="sqm_rows" density="line">
+              <template #cell-role="{ row }">{{
+                row.role === "wan" ? "WAN" : "LAN"
+              }}</template>
+              <template #cell-iface="{ row }">
+                <span class="mono">{{ row.iface || "—" }}</span>
+              </template>
+              <template #cell-rate="{ row }">{{
+                formatSqmRate(row.configured_kbps)
+              }}</template>
+              <template #cell-qdisc="{ row }">
+                <span :title="row.qdisc">{{ row.qdisc }}</span>
+              </template>
+              <template #cell-state="{ row }">
+                <span class="list-st" :class="row.applied ? '' : 'is-off'">{{
+                  row.applied
+                    ? t("netset.sqm_applied")
+                    : t("netset.sqm_not_applied")
+                }}</span>
+              </template>
+            </ListTable>
           </div>
-          <n-button type="primary" :loading="sqmBusy" @click="confirmSqm">
-            {{ t("netset.sqm_confirm", { seconds: sqmCountdown }) }}
-          </n-button>
-        </div>
 
-        <div v-if="sqmError" class="add-err">{{ sqmError }}</div>
+          <div v-if="sqm?.pending" class="sqm-pending">
+            <div>
+              <b>{{ t("netset.sqm_pending_title") }}</b>
+              <p>
+                {{
+                  t("netset.sqm_pending_desc", {
+                    seconds: sqmCountdown,
+                  })
+                }}
+              </p>
+            </div>
+            <n-button type="primary" :loading="sqmBusy" @click="confirmSqm">
+              {{ t("netset.sqm_confirm", { seconds: sqmCountdown }) }}
+            </n-button>
+          </div>
 
-        <div class="netset-sqm__foot">
-          <n-button
-            :disabled="sqmBusy || (!sqm?.config.enabled && !sqm?.pending)"
-            @click="stopSqm"
-          >
-            {{ t("netset.sqm_disable") }}
-          </n-button>
-          <n-button
-            type="primary"
-            :loading="sqmBusy"
-            :disabled="!sqmCanApply"
-            @click="submitSqm"
-          >
-            {{ t("netset.sqm_apply") }}
-          </n-button>
+          <div v-if="sqmError" class="add-err">{{ sqmError }}</div>
         </div>
       </div>
-    </section>
 
-    <section v-if="selected" class="pg-card netset-detail">
-      <div class="netset-detail__head">
-        <div>
-          <strong>{{ selected.name }} · {{ t("netset.detail_title") }}</strong>
-          <span class="meta">
+      </div>
+      <div class="netset-side">
+      <div ref="detailRef" class="pg-sec pg-sec--panel netset-detail">
+        <div class="pg-sec__head">
+          {{ selected?.name }} · {{ t("netset.detail_title") }}
+          <span v-if="selected" class="pg-note">
             {{ zoneLabel(selected.zone_type) }} · {{ typeLabel(selected) }} ·
             {{ statusLabel(selected) }}
           </span>
+          <span class="pg-sec__act">
+            <span v-if="selectedIsApp" class="list-chip is-on">
+              {{ t("netset.readonly_app") }}
+            </span>
+          </span>
         </div>
-        <span class="pg-sp" />
-        <span v-if="selectedIsApp" class="chip mint">
-          <i class="dot" />{{ t("netset.readonly_app") }}
-        </span>
+        <div class="pg-sec__body">
+          <IfaceSettingsForm
+            v-if="selected"
+            :key="selected.index"
+            :node="selected"
+            :devs="devs"
+            :app-map="appMap"
+            :readonly="selectedIsApp"
+            @refresh="refreshAll"
+            @select="selectNode"
+          />
+          <div v-else class="list-empty">
+            <b>{{ t("netset.detail_empty") }}</b>
+          </div>
+        </div>
       </div>
-
-      <div class="netset-detail__body">
-        <IfaceSettingsForm
-          :key="selected.index"
-          :node="selected"
-          :devs="devs"
-          :app-map="appMap"
-          :readonly="selectedIsApp"
-          @refresh="refreshAll"
-          @select="selectNode"
-        />
       </div>
-    </section>
+    </div>
     <n-modal v-model:show="showAdd" :mask-closable="!creating">
       <n-card
         class="add-card"
@@ -1123,226 +1118,108 @@ onBeforeUnmount(clearSqmTimer);
 .netset-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
-.netset-list {
-  /* 页面是固定高的纵向 flex，列表不能让详情卡挤扁，否则表尾会被 overflow:hidden 裁掉 */
-  flex: 0 0 auto;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-card);
-  background: var(--hig-card);
+/* 三段分工：清单 + SQM 在主栏，接口设置在右栏。
+ * 三段都参与分高会把清单压死——1440 实测清单段高 0、段头与 SQM 段头叠在一行；
+ * 2560 也只露 1 行。主栏吃剩余高度、两段按内容高、主栏自滚，右栏固定 620 自滚。 */
+/* 必须带 `.netset-page` 前缀：hig.css 的 `html[data-skin="hig"] .pg-page > *`（0,2,1）
+ * 会把单类的 `.netset-body`（0,2,0）压成 flex:0 0 auto，body 就不吃剩余高度了。 */
+.netset-page > .netset-body {
+  display: flex;
+  gap: 12px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+/* 右栏自己滚：不让设置段的内容高把 body 行撑破（实测 1802 高、右栏 620 宽时整页被裁）。 */
+.netset-body > .netset-side {
+  height: 100%;
+  max-height: 100%;
+}
+.netset-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.netset-side {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 620px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* 主栏两段分工：清单按内容高但可压缩（`0 1 auto` + `min-height:0`，行多时在段内滚），
+ * SQM 按内容高常驻。写成 `1 1 auto` 会让筛选后只剩 3 行的清单也占满 752，下方留一片空白。 */
+.netset-page .netset-list {
+  flex: 0 1 auto !important;
+  min-height: 0;
+  max-height: 100%;
+}
+/* 右栏设置段吃满右栏高度、段体自滚：面板只到内容高（555）时右栏下半截留空，
+ * 看着像没加载完；吃满 + 段体滚动后右栏只有一层滚动条。 */
+.netset-page .netset-detail {
+  flex: 1 1 auto !important;
+  min-height: 0;
+  max-height: 100%;
   overflow: hidden;
 }
-.netset-list__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--hig-separator);
+.netset-page .netset-detail > .pg-sec__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
-.netset-list__head strong {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--hig-text);
-}
-.netset-list__sum {
-  font-size: 11.5px;
-  color: var(--hig-text3);
-}
-.netset-topology {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-ctl);
-  color: var(--hig-text2);
-  font-size: 11.5px;
-  text-decoration: none;
-}
-.netset-topology:hover {
-  border-color: var(--hig-accent);
-  color: var(--hig-text);
-}
-.netset-table-wrap {
-  overflow-x: auto;
-}
-.netset-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.netset-table th {
-  height: 36px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  background: var(--hig-field);
-  color: var(--hig-text3);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-.netset-table td {
-  height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text2);
-  font-size: 13px;
-  line-height: 20px;
-}
-.netset-table tr.grp td {
-  height: 36px;
-  padding: 0 12px;
-  background: var(--hig-field);
-  color: var(--hig-text3);
-  font-size: 12px;
-}
-.netset-table tr.grp b {
-  color: var(--hig-text2);
-  font-size: 12px;
-}
-.netset-table tr.grp em {
-  margin-left: 8px;
-  font-style: normal;
-  color: var(--hig-text3);
-}
-.netset-table tbody tr:not(.grp) {
-  cursor: pointer;
-}
-.netset-table tbody tr:not(.grp):hover td {
-  background: var(--hig-field);
-}
-.netset-table tbody tr.sel td {
-  background: color-mix(in srgb, var(--hig-accent) 7%, var(--hig-card));
-}
-.netset-table tbody tr.approw td {
-  background: color-mix(in srgb, var(--hig-accent) 4%, var(--hig-card));
-}
-.netset-table .nm {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--hig-text);
-  font-weight: 600;
-  line-height: 20px;
-}
-.netset-table .dim {
-  color: var(--hig-text3);
-}
-.netset-table .act {
-  text-align: right;
-  white-space: nowrap;
-}
-.netset-table .lnk {
-  color: var(--hig-accent);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-.netset-table .chip,
-.netset-card .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-.netset-table .chip[data-tone="prim"],
-.netset-card .chip[data-tone="prim"] {
-  background: color-mix(in srgb, var(--hig-accent) 12%, transparent);
-  color: var(--hig-accent);
-}
-.netset-table .chip[data-tone="mint"],
-.netset-card .chip[data-tone="mint"] {
-  background: color-mix(in srgb, var(--hig-mint, #2bb673) 14%, transparent);
-  color: var(--hig-mint, #2bb673);
-}
-.netset-table .chip[data-tone="gray"],
-.netset-card .chip[data-tone="gray"] {
-  background: var(--hig-field);
-  color: var(--hig-text3);
-}
-.netset-table .dot,
-.netset-card .dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.netset-list__foot {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  padding: 10px 14px;
-  color: var(--hig-text3);
-  font-size: 11px;
-  line-height: 1.55;
-}
-.netset-list__foot .dot {
-  width: 5px;
-  height: 5px;
-  margin-top: 6px;
-  border-radius: 50%;
-  background: var(--hig-text3);
-}
-.netset-empty {
-  padding: 24px;
-  color: var(--hig-text3);
-  text-align: center;
-  font-size: 12px;
-}
-
-.netset-detail {
-  flex: 0 0 auto;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-card);
-  background: var(--hig-card);
-  overflow: hidden;
-}
-.netset-detail__head {
+/* 段头右端两枚轻动作之间要留缝，贴在一起会看成一条链接。 */
+.netset-page .pg-sec__head .pg-sec__act {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--hig-separator);
-}
-.netset-detail__head strong {
-  display: block;
-  color: var(--hig-text);
-  font-size: 15px;
-  font-weight: 600;
-}
-.netset-detail__head .meta {
-  display: block;
-  margin-top: 3px;
-  color: var(--hig-text3);
-  font-size: 11.5px;
-}
-.netset-detail__head .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--hig-mint, #2bb673) 14%, transparent);
-  color: var(--hig-mint, #2bb673);
-  font-size: 11px;
-}
-.netset-detail__head .dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.netset-detail__body {
-  padding: 12px 20px 20px;
 }
 
+/* 宽档：页面高度取自外壳，主栏与右栏在一屏内各滚。
+ * 窄档不取 100%——单列内容高 2000+，页面要按内容撑开交给外层滚，固定 100% 会被裁掉。 */
+@media (min-width: 1520px) {
+  .pg-page.netset-page {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+/* 窄档（<1520，与全站窄档同档）：右栏放不下表单两列，改单列整页滚。
+ * 单列时页面不再限高（.pg-page 默认 flex:1 会被外壳压成一屏），按内容撑开交给外层滚。 */
+@media (max-width: 1519px) {
+  .pg-page.netset-page {
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .netset-page > .netset-body {
+    flex: 0 0 auto;
+    flex-direction: column;
+  }
+  .netset-main,
+  .netset-side {
+    flex: 0 0 auto;
+    overflow-y: visible;
+  }
+  .netset-page > .netset-body > .netset-side {
+    height: auto;
+    max-height: none;
+  }
+  /* 单列时设置段回落内容高，否则 flex:1 会把它拉成整屏。 */
+  .netset-page .netset-detail {
+    flex: 0 0 auto !important;
+    max-height: none;
+  }
+  .netset-page .netset-detail > .pg-sec__body {
+    overflow-y: visible;
+  }
+}
 .add-desc {
   color: var(--hig-text3);
   font-size: 11.5px;
@@ -1485,11 +1362,6 @@ onBeforeUnmount(clearSqmTimer);
 .netset-cards {
   display: none;
 }
-.netset-cgroup {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 14px;
-}
 .netset-cgroup-head {
   display: flex;
   align-items: baseline;
@@ -1506,177 +1378,6 @@ onBeforeUnmount(clearSqmTimer);
   color: var(--hig-text3);
   font-style: normal;
 }
-.netset-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--hig-separator);
-  border-radius: 12px;
-  background: var(--hig-surface);
-  color: var(--hig-text2);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.netset-card.sel,
-.netset-card:hover {
-  border-color: color-mix(in srgb, var(--hig-accent) 35%, var(--hig-separator));
-  background: color-mix(in srgb, var(--hig-accent) 5%, var(--hig-surface));
-}
-.netset-card.approw {
-  background: var(--hig-field);
-}
-.netset-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-.netset-card__top .nm {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--hig-text);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.netset-card__top .chip {
-  flex: 0 0 auto;
-}
-.netset-card .sub {
-  color: var(--hig-text3);
-  font-size: 11px;
-  line-height: 16px;
-}
-.netset-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--hig-text2);
-  font-size: 11.5px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-.netset-card__foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding-top: 6px;
-  border-top: 1px solid var(--hig-separator);
-}
-.netset-card__foot .lnk {
-  color: var(--hig-accent);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.netset-sqm {
-  flex: 0 0 auto;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-card);
-  background: var(--hig-card);
-  overflow: hidden;
-}
-.netset-sqm__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--hig-separator);
-}
-.netset-sqm__head strong {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--hig-text);
-}
-.netset-sqm__head .meta {
-  margin-left: 8px;
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-}
-.netset-sqm__body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px 20px 20px;
-}
-.sqm-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(280px, 1fr));
-  gap: 24px;
-}
-.sqm-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px 14px 14px;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-ctl);
-}
-.sqm-side__head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-.sqm-side__head b {
-  color: var(--hig-text);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.sqm-side__head span {
-  min-width: 0;
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-}
-.sqm-field {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
-.sqm-field > span {
-  color: var(--hig-text2);
-  font-size: 13px;
-  line-height: 20px;
-}
-.sqm-field :deep(.n-select),
-.sqm-field :deep(.n-input-number) {
-  width: 100%;
-}
-.sqm-rate {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.sqm-rate :deep(.n-input-number) {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.sqm-rate em {
-  flex: 0 0 auto;
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-  font-style: normal;
-}
-.sqm-extra {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 .sqm-field--inline {
   display: flex;
   align-items: center;
@@ -1688,109 +1389,9 @@ onBeforeUnmount(clearSqmTimer);
 .sqm-field--inline :deep(.n-input-number) {
   width: 120px;
 }
-.sqm-extra__hint {
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-}
-.sqm-fixed {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-}
 .sqm-fixed b {
   color: var(--hig-text2);
   font-weight: 600;
-}
-.sqm-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 13px;
-  line-height: 20px;
-}
-.sqm-table th:nth-child(1),
-.sqm-table td:nth-child(1) {
-  width: 54px;
-}
-.sqm-table th:nth-child(2),
-.sqm-table td:nth-child(2) {
-  width: 88px;
-}
-.sqm-table th:nth-child(3),
-.sqm-table td:nth-child(3) {
-  width: 104px;
-}
-.sqm-table th:nth-child(5),
-.sqm-table td:nth-child(5) {
-  width: 92px;
-}
-.sqm-table th {
-  height: 36px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 600;
-  text-align: left;
-}
-.sqm-table td {
-  height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text);
-}
-.sqm-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-.sqm-table .num,
-.sqm-table .act {
-  text-align: right;
-}
-.sqm-table .num {
-  white-space: nowrap;
-}
-.sqm-table .mono {
-  color: var(--hig-text2);
-  font-family: var(--hig-font-mono, ui-monospace, monospace);
-}
-.sqm-table .qdisc {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--hig-text3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sqm-table .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--hig-field);
-  color: var(--hig-text3);
-  font-size: 11px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-.sqm-table .chip .dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.sqm-table .chip[data-tone="mint"] {
-  background: color-mix(in srgb, var(--hig-mint, #2bb673) 14%, transparent);
-  color: var(--hig-mint, #2bb673);
-}
-.sqm-table .chip[data-tone="gray"] {
-  background: var(--hig-field);
-  color: var(--hig-text3);
 }
 .sqm-pending {
   display: flex;
@@ -1823,104 +1424,66 @@ onBeforeUnmount(clearSqmTimer);
   font-size: 12px;
   line-height: 18px;
 }
-.netset-sqm__foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
 
 @media (max-width: 900px) {
   .netset-table-wrap .netset-table {
     display: none;
-  }
-  .netset-cards {
-    display: block;
-  }
-  .netset-cgroup {
-    gap: 0;
-    margin-bottom: 8px;
   }
   .netset-cgroup-head {
     padding: 8px 12px;
     border-radius: 8px;
     background: var(--hig-field);
   }
-  .netset-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "top top"
-      "meta foot";
-    gap: 4px 10px;
-    padding: 10px 12px;
-    border: 0;
-    border-bottom: 1px solid var(--hig-separator);
-    border-radius: 0;
-    background: transparent;
-  }
-  .netset-card__top {
-    grid-area: top;
-  }
-  .netset-card__meta {
-    grid-area: meta;
-    align-self: center;
-  }
-  .netset-card .sub {
-    display: none;
-  }
-  .netset-card.approw,
-  .netset-card.sel,
-  .netset-card:hover {
-    background: transparent;
-  }
-  .netset-card__foot {
-    grid-area: foot;
-    align-self: center;
-    padding-top: 0;
-    border-top: 0;
-  }
-  .netset-list__head {
-    flex-wrap: wrap;
-  }
-  .netset-list__sum {
-    width: 100%;
-  }
-  .netset-detail__body :deep(.service-list) {
-    grid-template-columns: 1fr;
-  }
-  .sqm-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .netset-sqm__body {
-    padding: 16px;
-  }
   .add-types {
     grid-template-columns: 1fr;
   }
 }
 
+
 @media (max-width: 640px) {
-  .sqm-field {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
   .sqm-field--inline {
     align-items: flex-start;
     flex-direction: column;
-  }
-  .netset-sqm__head .meta {
-    display: none;
   }
   .sqm-pending {
     align-items: flex-start;
     flex-direction: column;
   }
-  .netset-sqm__foot {
-    justify-content: stretch;
-  }
-  .netset-sqm__foot :deep(.n-button) {
-    flex: 1 1 0;
-  }
+}
+
+/* ── N26：/net-settings 页专属件（段壳、行表、字段行统一走 v0 标准件）───────
+ * 清单段 .pg-sec--list、设置段 / SQM 段 .pg-sec--panel、SQM 字段行 .form-row，
+ * 本页只留两类自有件：行表里的「接口名 + 组名」双行，与 SQM 的固定值一行。 */
+.ns-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ns-name strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--v0-txt, #161b23);
+  letter-spacing: 0;
+}
+.ns-sub {
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--v0-faint, #98a1ad);
+}
+.ns-subsec {
+  margin-top: 16px;
+}
+.ns-subsec__t {
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--v0-mut, #6a7480);
+}
+.sqm-fixed-v {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--v0-txt, #161b23);
 }
 </style>

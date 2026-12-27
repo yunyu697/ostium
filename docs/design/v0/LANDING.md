@@ -184,6 +184,13 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 2. **naive `n-card-header` 不保证 `__extra` 靠右**：只把 `__main` 设为 `flex:1` 时保存键夹在段头中间，实测距段头右缘 300+（数据组「保存局域网主机名配置」落在 944、段头右缘 1102 之外的相对位置看起来像居中）。段头右缘动作必须显式 `__extra { margin-left:auto }`，判据取 `gapRight = headRight - extraRight` 必须为 0。
 3. **中文标签折行由 `__text` 决定，容器 `nowrap` 挡不住**：`.n-form-item-label` 设了 `white-space:nowrap` 后「AdGuard Home 过滤」仍在 120 列里折成两行（内层 `.n-form-item-label__text` 自己带 `white-space`）。两条选择器一起 nowrap，列宽用 `minmax(120px, max-content)` 让超长标签自己伸（实测「启用局域网主机名解析」伸到 137 仍单行）。另：`overflow` 探针在 naive 页面会稳定报 6 条 `n-input__suffix` / `n-button--default-type`，那是绝对定位后缀与按钮内容区，不属真实横溢。
 
+### §6.13 落地实测到的四个坑（N26）
+
+1. **`hig.css` 的页级 `> *` 规则会把页内单类容器压成 `flex:0 0 auto`**：`html[data-skin="hig"] .pg-page > * { flex: 0 0 auto }`（0,2,1）压过 scoped 单类 `.netset-body[data-v]`（0,2,0）。症状是整页高度分配全乱而 build/控制台都没有任何提示：`.netset-detail` 用 `flex:1` 却没 `min-height:0` 时段高 1802 撑破右栏；`.netset-body` 加 `max-height:100%`/`height:100%` 全无效。用 puppeteer 读 computed `flex` 才看到它实际是 `0 0 auto`。修法：页内覆盖写成 `.netset-page > .netset-body`（带 `[data-v]` 后 0,4,0），窄档回落也要用同一前缀重写 `flex`，否则基础规则的 `flex: 1 1 0` 仍在生效。
+2. **三段都参与纵向分高，会把清单压成 0 高并把两个段头叠成一行**：2560 清单段只剩 169（只露 1 行）、1440 清单段 0 高。这不是调参能救的，是骨架错——改成左右分栏（主栏清单 + 常驻操作区，右栏选中表单）。
+3. **清单段 `flex` 三档只有 `0 1 auto` 两头都对**：`1 1 auto` 时筛到 3 行也占满整列、下方留白 400+；`0 0 auto` 时 12 行内容高把 SQM 顶出主栏滚动区、一屏看不到。`0 1 auto` + `min-height:0` 才能既按内容高、又在行多时段内滚。
+4. **旧组件按视口做响应式，进窄栏后不生效**：`IfaceSettingsForm` 的 `@media (max-width:1100px)` 在 620 右栏里不会触发（视口仍 2560），两列照旧并排、事实块与控件错位，`InterfaceServices` 的 `.service-label` 直接横向溢出。改成 `container-type: inline-size` + `@container (max-width:980px/720px)`；组件内沿用 `--hig-*` 时在根上一次性把令牌别名到 `--v0-*`，变量会继承进子组件（地址卡一并换色），比逐处改色更稳。另：段头那枚孤立的 `WAN` 角色标签（`.ifsec-role`，`margin-left:auto` 顶到右缘）与页头 chip、清单「归属」列三重重复，删。
+
 ## §7 禁止项
 
 1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。

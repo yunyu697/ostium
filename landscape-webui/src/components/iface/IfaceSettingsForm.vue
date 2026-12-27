@@ -353,7 +353,6 @@ async function removeMember(port: NetDev) {
         <div>
           <h4>{{ t("netset.section_wiring") }}</h4>
         </div>
-        <span class="ifsec-role">{{ zoneLabel(node.zone_type) }}</span>
       </div>
 
       <div v-if="isBridge" class="member-block">
@@ -546,10 +545,24 @@ async function removeMember(port: NetDev) {
 </template>
 
 <style scoped>
+/* 本组件原先按视口宽度做响应式（1100/900），但它在 /net-settings 右栏只拿到 620 宽，
+ * 视口 2560 时两列仍旧并排，身份事实与控件全被压成错位。改为容器响应：
+ * 以自身内容盒宽度判断档位，码放位置换宿主不再重演。 */
 .ifsettings {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  container-type: inline-size;
+  /* 组件内仍写 hig 令牌名，值统一到 v0 口径（继承进子组件，地址卡一并换色）。 */
+  --hig-text: var(--v0-txt);
+  --hig-text2: var(--v0-mut);
+  --hig-text3: var(--v0-faint);
+  --hig-separator: var(--v0-line);
+  --hig-field: var(--v0-line2);
+  --hig-card: var(--v0-panel);
+  --hig-accent: var(--v0-acc);
+  --hig-r-ctl: 10px;
+  --hig-r-card: 16px;
 }
 .ifsettings-banner {
   display: flex;
@@ -594,18 +607,13 @@ async function removeMember(port: NetDev) {
   color: var(--hig-text3);
   font-size: 11px;
 }
-.ifsec-role {
-  margin-left: auto;
-  color: var(--hig-text3);
-  font-size: 10.5px;
-}
 .ifsec-del {
   margin-left: auto;
 }
 .id-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
+  gap: 10px 12px;
 }
 .id-facts div {
   display: flex;
@@ -615,12 +623,12 @@ async function removeMember(port: NetDev) {
 }
 .id-facts span {
   color: var(--hig-text3);
-  font-size: 10px;
+  font-size: 11.5px;
 }
 .id-facts b {
   overflow: hidden;
   color: var(--hig-text);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -641,7 +649,7 @@ async function removeMember(port: NetDev) {
 }
 .id-controls label > span {
   color: var(--hig-text2);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .id-controls .id-switch {
   flex-direction: row;
@@ -767,17 +775,28 @@ async function removeMember(port: NetDev) {
 .ifsec--services :deep(.service-row .n-icon) {
   display: none;
 }
-@media (max-width: 1100px) {
+/* 容器档位：≤980 单列（右栏 620 落在这里），≤720 值区再压字号与列数。 */
+@container (max-width: 980px) {
   .ifsettings-grid {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 900px) {
-  .ifsec--services :deep(.service-list) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .id-controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .id-controls label:first-child {
+    grid-column: 1 / -1;
+  }
+  .ifsec--services :deep(.service-list) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 720px) {
+  .ifsec--services :deep(.service-list) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .id-controls {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

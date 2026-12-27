@@ -11,9 +11,9 @@
 | 类 | 骨架名 | 一句话 | 页数 | 骨架公式（页头之后的顺序） |
 |---|---|---|---|---|
 | T1 | 总览 | 系统现在怎么样 | 1 | 读数带 → 异常 → 对象速览 |
-| T2 | 清单 | 一类对象全在这，要比较与操作 | 22 | 筛选条 → 行表 → 空态 |
+| T2 | 清单 | 一类对象全在这，要比较与操作 | 23 | 筛选条 → 行表 → 空态 |
 | T3 | 对象家页 | 一个对象的所有事 | 5 | 页头对象栏 → 分区导航 → 现状 → 配置 → 规则 → 日志 → 危险区 |
-| T4 | 设置表单 | 一组参数改完生效 | 3 | 分组导航 → 分节表单 → 保存条 |
+| T4 | 设置表单 | 一组参数改完生效 | 2 | 分组导航 → 分节表单 → 保存条 |
 | T5 | 单功能页 | 一页一件事：看现场 + 改一处 | 7 | 现场读数 → 配置卡 → 动作区 → 最近记录 |
 | T6 | 可视化 | 结构或流向图上说话 | 7 | 工具条 → 画布 → 选中读数 → 图例 |
 | T7 | 时序日志 | 按时间发生了什么 | 9 | 时间窗与筛选 → 事件行 → 分页 |
@@ -23,12 +23,12 @@
 
 **T1 总览（1）**：`/`
 
-**T2 清单（22）**：`/apps/manage`、`/network/lan-devices`、`/mac-binding`、`/network/guest-networks`、`/firewall-nat/nat/v4`、`/firewall-nat/nat/v6`、`/firewall-nat/upnp`、`/firewall-nat/firewall`、`/network/routes`、`/network/egress`、`/wireguard`、`/frp`、`/domains/ddns`、`/domains/certs`、`/domains/cert-accounts`、`/domains/dns-providers`、`/dns/upstream`、`/dns/redirect`、`/docker`、`/portal`、`/geo/domain`、`/geo/ip`
+**T2 清单（23）**：`/net-settings`、`/apps/manage`、`/network/lan-devices`、`/mac-binding`、`/network/guest-networks`、`/firewall-nat/nat/v4`、`/firewall-nat/nat/v6`、`/firewall-nat/upnp`、`/firewall-nat/firewall`、`/network/routes`、`/network/egress`、`/wireguard`、`/frp`、`/domains/ddns`、`/domains/certs`、`/domains/cert-accounts`、`/domains/dns-providers`、`/dns/upstream`、`/dns/redirect`、`/docker`、`/portal`、`/geo/domain`、`/geo/ip`
 （其中 `/apps/manage`、`/network/lan-devices`、`/portal` 用"行卡"变体：有图标与一句用途；`/dns/redirect` 用"卡片墙"变体（见 §4 归型修正）；其余用"纯表"变体。）
 
 **T3 对象家页（5）**：`/apps/mihomo`、`/apps/sing-box`、`/apps/tailscale`、`/apps/zerotier`（同一组件 `AppDetail`，只换数据）、`/flow/:flow_id`
 
-**T4 设置表单（3）**：`/net-settings`、`/config`、`/network/wan-failover`
+**T4 设置表单（2）**：`/config`、`/network/wan-failover`
 
 **T5 单功能页（7）**：`/network/wan-quality`、`/network/ipv6-pd`、`/system/power-health`、`/network/wifi-guest-ap`、`/adguard`、`/mosquitto`、`/guard`、`/self-monitor/memory`
 （`/adguard`、`/mosquitto`、`/guard` 是"装上之后的服务页"：现场读数 + 开关 + 一处配置，同 T5 骨架。）
@@ -125,6 +125,8 @@ D 空态           "这段时间没有记录" + 放宽时间窗
 ## 4 跨类统一规则（可在渲染稿上逐条量）
 > **归型修正（N24）**：`/dns/redirect` 原登记为 T4 设置表单，与真身不符——该页没有「改完一提交」的动作，内容是一组重定向规则的增删改（每张卡自带编辑与删除），按 §3-13 属**卡片型清单**，故并回 T2、T4 记 3 页。判卡片型而非行表的依据：每条规则的字段里带两段结构（匹配规则列表、应答 IP 列表），压成行表会把这两段退化成单元格里的逗号串；对象之间字段数差异大（有一条 1 条匹配、有一条 2 条 + 备注），行表会出现大量空格。落地见 `DnsRedirectCard.vue` 的 `.dsr-card`。
 
+> **归型修正（N26）**：`/net-settings` 原登记为 T4 设置表单，落地按骨架公式实测不成立——该页主体是「接口清单」（12 个接口、字段全是短值、点一行看它的设置），设置只是选中对象之后的附随区。按 §3-13 三条判据（短值 / 同构 / 点开后剩余信息能进一块面板）归 **T2 行表**：WAN / LAN / 未分配 / 应用托管四组合成一张表，用「归属」列 + 区域 chip 筛选代替表内 `colspan` 分组行；页内仍有 `pg-sec--panel` 的 T4 段（SQM 一组参数 + 应用/回滚，保留 60 秒 pending 确认）与选中对象的设置段（右栏 620），故 T2 记 23 页、T4 记 2 页。混排骨架由 `CONTROLS.md §3-20` 定：主栏列表 + 常驻操作区、右栏选中表单，`<1520` 落单列。
+
 
 1. 页头三段固定：标题（22/28）、一句范围（13，灰色）、右侧主动作（≤1 个，32 高）。八类页同高同位置，内容起点 y 一致。
 2. 动作只允许出现在两处：页头主动作、行内动作（每行 ≤2，右对齐）。不设浮动按钮、不设第二个页头按钮。
@@ -138,9 +140,9 @@ D 空态           "这段时间没有记录" + 放宽时间窗
 
 ## 5 落地复用规则
 
-- T2 的"行表"一套组件同时供 19 页使用，差异只在列定义与行渲染器（行卡 / 纯表）。
+- T2 的"行表"一套组件同时供 20 页使用，差异只在列定义与行渲染器（行卡 / 纯表）。
 - T3 的五个家页共用一个骨架组件，`AppDetail` 的四个应用只换数据源与分区内容。
-- T4 的三个页面共用"分节表单 + 保存条"；`/net-settings` 与 `/config` 只差分组数量，`/network/wan-failover` 是单组参数（N23 已落成标准件）。
+- T4 的两个页面共用"分节表单 + 保存条"；`/config` 是多组设置、`/network/wan-failover` 是单组参数（N23 已落成标准件）。
 - T5 的七个页面共用"现场读数 + 配置卡 + 动作区 + 最近记录"四段，区块顺序不可调。
 - T6 共用工具条与"选中读数"面板；画布各自实现。
 - T7 共用事件行与时间窗组件，指标页与日志页只差"行内是数值还是事件"。
