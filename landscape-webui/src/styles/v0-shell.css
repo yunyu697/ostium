@@ -450,3 +450,80 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-device .ov-card-b {
   max-width: 760px;
   margin-inline: auto;
 }
+/* T2 清单模式（稿 f-t2 骨架）：表头 36 / 行 118 / 白砖内无外框 / 选中左 3px 主色条。
+ * 只做「同一套排法」里能被 CSS 承接的部分：行高、表头、选中态。
+ * 抽屉（540 挤压）需要页面级状态，单独一批接。 */
+html[data-skin="hig"] .pg-page.dm-page .dm-table {
+  border-top: none;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-head {
+  height: var(--v0-thead);
+  padding: 0 var(--v0-brick-pad-x);
+  color: var(--v0-faint);
+  font-size: var(--v0-fs-th);
+  font-weight: 500;
+  border-bottom: 1px solid var(--v0-line);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-row {
+  position: relative;
+  min-height: var(--v0-row-list);
+  padding: 0 var(--v0-brick-pad-x);
+  border-bottom: 1px solid var(--v0-line2);
+  cursor: pointer;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-row:last-child {
+  border-bottom: none;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 2px;
+  background: transparent;
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-row:hover {
+  background: var(--v0-line2);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-row.is-sel {
+  background: var(--v0-acc-soft);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-row.is-sel::before {
+  background: var(--v0-acc);
+}
+html[data-skin="hig"] .pg-page.dm-page .dm-row:focus-visible {
+  outline: 2px solid var(--v0-acc);
+  outline-offset: -2px;
+}
+
+/* 四张读数卡合成一条读数条：同一型号页不该一会儿是四张卡、一会儿是一条条。 */
+/* n-flex 是 inline-flex，宽度由内容定；不撑开父级，读数条就只有半屏宽。 */
+html[data-skin="hig"] .pg-page.dm-page .n-flex:has(> .pg-stats) {
+  width: 100%;
+}
+html[data-skin="hig"] .pg-page.dm-page .pg-stats {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 0;
+  background: var(--v0-panel);
+  border: 1px solid var(--v0-line);
+  border-radius: var(--v0-r-brick);
+  box-shadow: none;
+  overflow: hidden;
+}
+html[data-skin="hig"] .pg-page.dm-page .pg-stats > .pg-stat {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 12px var(--v0-brick-pad-x);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-skin="hig"] .pg-page.dm-page .pg-stats > .pg-stat + .pg-stat {
+  border-left: 1px solid var(--v0-line2);
+}

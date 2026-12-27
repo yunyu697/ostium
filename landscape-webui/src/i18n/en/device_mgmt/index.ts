@@ -18,6 +18,7 @@ export default {
     "Traffic from connection history · aggregated by current address",
   traffic_loading: "Aggregating device traffic",
   traffic_unavailable: "Traffic history unavailable: {reason}",
+    traffic_reason_empty: "the API returned no reason",
   traffic_pair: "↑ {up} · ↓ {down}",
   col_device: "Device",
   col_addr: "Address",

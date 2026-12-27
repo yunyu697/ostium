@@ -37,6 +37,8 @@ const lanDeviceStore = useLanDeviceStore();
 const frontEndStore = useFrontEndStore();
 
 const loading = ref(false);
+/** 清单里当前选中的设备（T2 清单模式：选中才出上下文，未选中不占位）。 */
+const selectedId = ref<string | null>(null);
 const error = ref("");
 const updatedAt = ref(0);
 const scopes = ref<EgressScope[]>([]);
@@ -599,7 +601,7 @@ const trafficHint = computed(() => {
   }
   if (!trafficAvailable.value) {
     return t("device_mgmt.traffic_unavailable", {
-      reason: trafficReason.value,
+      reason: trafficReason.value || t("device_mgmt.traffic_reason_empty"),
     });
   }
   return t("device_mgmt.traffic_hint");
@@ -685,7 +687,7 @@ async function saveManagementAccess() {
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page dm-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("device_mgmt.title") }}</h1>
@@ -854,7 +856,11 @@ async function saveManagementAccess() {
               v-for="device in sortedDevices"
               :key="device.entry_id"
               class="dm-row"
+              :class="{ 'is-sel': selectedId === String(device.entry_id) }"
               role="row"
+              tabindex="0"
+              @click="selectedId = String(device.entry_id)"
+              @keydown.enter="selectedId = String(device.entry_id)"
             >
               <div class="dm-cell dm-device" role="cell">
                 <div class="dm-device-name">
