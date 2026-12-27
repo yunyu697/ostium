@@ -273,3 +273,60 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-strip .hint {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* ---------------- T1 hero 砖：读数放大 + 峰值标在曲线上 + 窗口脚注 ---------------- */
+
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-legend b {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-legend .ov-unit {
+  font-size: var(--v0-fs-cap, 11.5px);
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-lc-meta {
+  font-size: var(--v0-fs-cap, 11.5px);
+  color: var(--v0-faint);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-lc-meta b {
+  font-weight: 600;
+  color: var(--v0-mut);
+}
+
+/* 峰值：虚线 + 白心点（点线在 svg 里，文字在 svg 外，避免被横拉变形） */
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-peak line {
+  stroke: var(--v0-acc);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-peak circle {
+  fill: var(--v0-panel);
+  stroke: var(--v0-acc);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-peak-tag {
+  position: absolute;
+  transform: translate(-50%, -160%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--v0-panel);
+  border: 1px solid var(--v0-line);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--v0-acc);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 窗口脚注：曲线读数的口径都写在这一行，不散在别处 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-foot {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--v0-line2);
+  font-size: var(--v0-fs-cap, 11.5px);
+  color: var(--v0-faint);
+}

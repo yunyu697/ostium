@@ -75,6 +75,9 @@ export default {
     last_samples: "Last {n} samples",
     usage_rate: "Usage",
     no_samples: "Waiting for metric samples",
+    peak_at: "Peak {v} at {time}",
+    band_scope:
+      "Window last 60s · one sample per second · peak is the window maximum · source /api/v1/connections/iface_stats · drops fall outside it, see the link page 24h",
     top: "Bandwidth · top 5",
     top_note: "Last {sec} s mean · by destination IP · down and up separate",
     other_target: "Other targets",

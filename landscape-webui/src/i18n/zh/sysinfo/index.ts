@@ -74,6 +74,9 @@ export default {
     last_samples: "近 {n} 个采样",
     usage_rate: "使用率",
     no_samples: "等待 metric 采样",
+    peak_at: "峰值 {v} · {time}",
+    band_scope:
+      "窗口 近 60 秒 · 每秒 1 个采样 · 峰值取窗口内最高 · 来源 /api/v1/connections/iface_stats · 断线不进这个窗口，见链路页 24 小时",
     top: "带宽占用 · 前 5 位",
     top_note: "近 {sec} 秒均值 · 按目标 IP 归集 · 下行与上行分开统计",
     other_target: "其他目标",

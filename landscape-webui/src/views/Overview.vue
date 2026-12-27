@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
       <CpuUsageCard class="ov-span-1" />
       <MemoryUsageCard class="ov-span-1" />
 
-      <section class="ov-card ov-span-2">
+      <section class="ov-card ov-span-2 ov-hero">
         <div class="ov-card-h">
           <div class="t">{{ t("sysinfo.overview.bandwidth") }}</div>
           <span class="n">{{ t("sysinfo.overview.bandwidth_note") }}</span>
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
           <BandwidthChart :samples="samples" />
           <div class="ov-cap">
             <span class="ov-dot is-mint"></span>
-            {{ t("sysinfo.overview.source_iface") }}
+            {{ t("sysinfo.overview.band_scope") }}
           </div>
         </div>
       </section>

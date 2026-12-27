@@ -79,6 +79,18 @@ const peakText = computed(() =>
 const meanText = computed(() =>
   count.value ? formatRate(meanDown.value, scale.value) : "--",
 );
+/** 窗口内最高点：hero 要在曲线上标出来，而不是只在头上给一个数。 */
+const peakPoint = computed(() => {
+  if (!count.value) return null;
+  let best = 0;
+  props.samples.forEach((s, i) => {
+    const cur = Math.max(s.down, s.up);
+    const top = Math.max(props.samples[best].down, props.samples[best].up);
+    if (cur > top) best = i;
+  });
+  return points.value[best] ?? null;
+});
+
 const spanText = computed(() =>
   count.value < 60
     ? t("sysinfo.overview.sampling", { n: count.value, total: 60 })
@@ -191,6 +203,10 @@ function onMove(event: MouseEvent) {
             class="ov-lc-line is-up"
             :d="path('up')"
           />
+          <g v-if="peakPoint" class="ov-lc-peak">
+            <line :x1="peakPoint.x" y1="0" :x2="peakPoint.x" y2="200" />
+            <circle :cx="peakPoint.x" :cy="peakPoint.down" r="4.5" />
+          </g>
           <circle
             v-if="points.length"
             class="ov-lc-dot is-down"
@@ -206,6 +222,21 @@ function onMove(event: MouseEvent) {
             r="3.6"
           />
         </svg>
+        <div
+          v-if="peakPoint"
+          class="ov-lc-peak-tag"
+          :style="{
+            left: `${(peakPoint.x / 1000) * 100}%`,
+            top: `${(peakPoint.down / 200) * 100}%`,
+          }"
+        >
+          {{
+            t("sysinfo.overview.peak_at", {
+              v: peakText,
+              time: timeOf(peakPoint.at),
+            })
+          }}
+        </div>
         <div v-if="tip" class="ov-lc-tip" :style="{ left: tip.left }">
           <span>{{ tip.time }}</span>
           <b>{{ t("sysinfo.overview.down") }} {{ tip.down }}</b>
