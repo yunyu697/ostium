@@ -118,6 +118,12 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 
 1. **改页面之前先核「路由真身」**：`src/views/status/LanDevices.vue`（741 行）在 `src/router/*.ts` 里没有任何引用，是旧版遗留的孤儿文件；`/network/lan-devices` 的真身是 `IpAllocation.vue`（DHCP 与地址）。判定只看 `src/router/*.ts` 的 `component:`，`src/views/` 里有没有同名文件不作数，改错页会白做一轮。
 2. **点分掩码不能直接拼进地址列**：DHCP 配置存 `network_mask`（`255.255.255.0`），`serverAddress` 拼成 `10.0.0.1/255.255.255.0`，24 个字符把地址列占满。地址列用 `hostCidr`（只折算前缀、不动主机位，`10.0.0.1/24`）；`cidrText` 是网段语义（会把主机位抹成网段起点），只用于「继承自 br0 的网段」那种文案。
+### §6.3 落地实测到的三个坑（N18b）
+
+1. **页面里的网格容器会被 `.pg-page > *` 压回**：`hig.css` 有 `html[data-skin="hig"] .pg-page > * { flex: 0 0 auto }`。把 `wg-grid` / `frp-grid` 从「12 列 grid 但三块都 `span 12`」改成 flex 列时，只写 `.wg-grid { flex: 1 1 auto }` 会被这条压回 auto —— 清单段只长到内容高（2560 实测 414，下面留约 500 空白）。必须写同前缀同特异性：`html[data-skin="hig"] .pg-page > .wg-grid { flex: 1 1 auto; min-height: 0 }`，改后段 883 / 941 吃满页高。这是 `pg-sec--list` 那个坑的第二形态：那一条是「后代规则被 `.pg-sec` 的 grid 压」，这一条是「子项 flex 被 `> *` 压」。
+2. **段头动作不要用主按钮**：CONTROLS C3 是每页 ≤1 主色。WireGuard 段头「新增对端」和卡底「保存配置」同为 `type="primary"`；Frp 更重 —— 更新按钮在 `hasUpdate && notify` 时升 primary，同屏出现 3 个主色（更新 + 启停 + 保存）。改法：段头轻动作一律 `.list-act` 文字链（新增对端 / 新增代理），更新按钮固定为次按钮，主色只留给「配置保存」与「服务启停」各一个。
+3. **文字链要单独写禁用态**：`.list-act` 常态是主色蓝，只加 `disabled` 属性不改颜色 —— WireGuard 里 `exportable=false` 的行「配置」仍像可点。补 `.list-act:disabled { color: var(--v0-faint); cursor: not-allowed }`，实测 `rgb(152,161,173)` + `not-allowed`；行内动作该灰的必须灰，否则等于骗人点。
+
 ## §7 禁止项
 
 1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。
@@ -127,3 +133,4 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 5. 清单表外面再包一层 
 -card（砖套砖、表宽被吃掉 42、多两道边）。
 6. 用 	() 印一个 zh/en 里不存在的 key（界面会显示 key 原文）。
+7. 段头 / 行内轻动作使用 `type="primary"` 按钮（一页出现第 2 个主色，C3 直接破）。

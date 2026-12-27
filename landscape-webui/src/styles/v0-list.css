@@ -163,6 +163,17 @@ html[data-skin="hig"] .pg-page .pg-sec--list > .list-grow {
 .list-act.is-muted:hover {
   color: var(--v0-bad, #b91c1c);
 }
+/* 文字链也会被禁用（接口未起、未安装、该行不导出）：禁用态只降为 faint，
+ * 仍留在原位不消失，用户能看到"这里有个动作但当前不可用"。 */
+.list-act:disabled {
+  color: var(--v0-faint, #98a1ad);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+.list-act:disabled:hover {
+  text-decoration: none;
+}
+
 .list-act:focus-visible {
   outline: 2px solid var(--v0-acc, #2563eb);
   outline-offset: 2px;

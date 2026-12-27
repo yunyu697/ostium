@@ -25,6 +25,8 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -52,6 +54,16 @@ const emptyStatus = (): WireGuardStatus => ({
 });
 
 const snapshot = ref<WireGuardStatus>(emptyStatus());
+
+/* T2 清单（N18b）：peer 表 5 列 —— 公钥 44 字符不进列（悬停才有全量），
+ * 在线状态与名字同一行给色点，行高按单行档 56，10 个 peer 也不需要滚。 */
+const peer_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("wireguard.col_name"), w: "minmax(0,1.6fr)" },
+  { key: "ip", label: t("wireguard.col_ip"), w: "minmax(0,1fr)" },
+  { key: "handshake", label: t("wireguard.col_handshake"), w: "132px" },
+  { key: "traffic", label: t("wireguard.col_traffic"), w: "190px", align: "right" },
+  { key: "ops", label: t("wireguard.col_actions"), w: "136px", align: "right" },
+]);
 const loading = ref(true);
 const loadError = ref("");
 const busy = ref("");
@@ -257,7 +269,7 @@ onMounted(refresh);
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page wg-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("wireguard.title") }}</h1>
@@ -405,88 +417,71 @@ onMounted(refresh);
         </div>
       </section>
 
-      <section class="pg-card wg-peers">
-        <div class="wg-card-head wg-peers-head">
-          <div>
-            <strong>{{ t("wireguard.peers_title") }}</strong>
-            <span class="wg-sub">
-              {{ t("wireguard.peers_desc", { n: snapshot.peers.length }) }}
-            </span>
-          </div>
-          <NButton
-            type="primary"
-            size="small"
-            :disabled="!snapshot.up || !snapshot.installed"
-            :loading="busy === 'peer'"
+      <div class="pg-sec pg-sec--list">
+        <div class="pg-sec__head">
+          {{ t("wireguard.peers_title") }}
+          <span class="pg-note">{{
+            t("wireguard.peers_desc", { n: snapshot.peers.length })
+          }}</span>
+          <button
+            class="list-act wg-sec-act"
+            :disabled="!snapshot.up || !snapshot.installed || busy === 'peer'"
             @click="openAddPeer"
           >
             {{ t("wireguard.add_peer") }}
-          </NButton>
+          </button>
         </div>
 
-        <div class="wg-table-wrap">
-          <table class="wg-table">
-            <thead>
-              <tr>
-                <th>{{ t("wireguard.col_name") }}</th>
-                <th>{{ t("wireguard.col_ip") }}</th>
-                <th>{{ t("wireguard.col_key") }}</th>
-                <th>{{ t("wireguard.col_handshake") }}</th>
-                <th class="num">{{ t("wireguard.col_traffic") }}</th>
-                <th class="wg-col-actions">
-                  {{ t("wireguard.col_actions") }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="peer in snapshot.peers" :key="peer.id">
-                <td>
-                  <span class="wg-peer-name">{{ peer.name }}</span>
-                  <span class="wg-peer-state" :class="{ on: peer.online }">
-                    {{
-                      peer.online
-                        ? t("wireguard.online")
-                        : t("wireguard.offline")
-                    }}
-                  </span>
-                </td>
-                <td class="mono">{{ peer.tunnel_ip }}</td>
-                <td class="mono wg-key" :title="peer.public_key">
-                  {{ peer.public_key }}
-                </td>
-                <td class="time">{{ formatHandshake(peer.handshake_secs) }}</td>
-                <td class="num">
-                  ↓{{ formatBytes(peer.rx_bytes) }} / ↑{{
-                    formatBytes(peer.tx_bytes)
-                  }}
-                </td>
-                <td class="wg-col-actions">
-                  <NButton
-                    text
-                    type="primary"
-                    :disabled="!peer.exportable"
-                    @click="showPeerConfig(peer)"
-                  >
-                    {{ t("wireguard.config") }}
-                  </NButton>
-                  <NButton text type="error" @click="removePeer(peer)">
-                    {{ t("wireguard.delete") }}
-                  </NButton>
-                </td>
-              </tr>
-              <tr v-if="snapshot.peers.length === 0">
-                <td colspan="6" class="wg-empty">
-                  {{
-                    snapshot.up
-                      ? t("wireguard.empty")
-                      : t("wireguard.empty_down")
-                  }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <ListTable
+          class="list-grow"
+          :cols="peer_cols"
+          :rows="snapshot.peers"
+          density="line"
+          :row-key="(peer: { id: string }) => peer.id"
+          :empty-title="
+            snapshot.up ? t('wireguard.empty') : t('wireguard.empty_down')
+          "
+        >
+          <template #cell-name="{ row }">
+            <div class="wg-peer-cell">
+              <span class="wg-peer-name">{{ row.name }}</span>
+              <span class="list-st" :class="{ 'is-off': !row.online }">{{
+                row.online ? t("wireguard.online") : t("wireguard.offline")
+              }}</span>
+            </div>
+          </template>
+          <template #cell-ip="{ row }">
+            <span class="wg-mono">{{ row.tunnel_ip }}</span>
+          </template>
+          <template #cell-handshake="{ row }">
+            {{ formatHandshake(row.handshake_secs) }}
+          </template>
+          <template #cell-traffic="{ row }">
+            <span class="wg-mono"
+              >↓{{ formatBytes(row.rx_bytes) }} / ↑{{
+                formatBytes(row.tx_bytes)
+              }}</span
+            >
+          </template>
+          <template #cell-ops="{ row }">
+            <div class="wg-row-acts">
+              <button
+                class="list-act"
+                :disabled="!row.exportable"
+                @click.stop="showPeerConfig(row)"
+              >
+                {{ t("wireguard.config") }}
+              </button>
+              <button
+                class="list-act is-muted"
+                @click.stop="removePeer(row)"
+              >
+                {{ t("wireguard.delete") }}
+              </button>
+            </div>
+          </template>
+        </ListTable>
+      </div>
     </div>
 
     <NModal
@@ -540,16 +535,55 @@ onMounted(refresh);
   line-height: 20px;
 }
 
+/* 三段原本都占满 12 列（纵向堆叠），改成 flex 列：状态卡与服务端卡按内容高，
+ * peer 清单吃掉剩余页高，行表才有底边（grid 里 flex:1 不生效）。 */
+/* 高度链：hig.css 有 `.pg-page > * { flex: 0 0 auto }`，只写 .wg-grid 的 flex 会被压回，
+ * 清单段就只能按内容收（2560 实测剩 500 空白）。否定值必须同前缀同特异性。 */
+html[data-skin="hig"] .pg-page > .wg-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .wg-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .wg-status,
-.wg-server,
-.wg-peers {
-  grid-column: span 12;
+.wg-server {
+  flex: 0 0 auto;
+}
+
+.wg-sec-act {
+  margin-left: auto;
+}
+
+.wg-peer-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wg-peer-cell .wg-peer-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wg-mono {
+  font-family: ui-monospace, "Fira Code", "SFMono-Regular", monospace;
+  font-size: 12.5px;
+}
+
+.wg-row-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
 }
 
 .wg-status {

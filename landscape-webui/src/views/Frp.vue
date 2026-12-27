@@ -25,6 +25,8 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -71,6 +73,16 @@ const configForm = reactive({
   login_fail_exit: false,
 });
 const proxies = ref<FrpProxyView[]>([]);
+
+/* T2 清单（N18b）：代理 5 列单行档 —— 名称/类型/本地/远端/操作。
+ * 远端后面还有面板地址那种长串，列里省略、悬停给全量，不横向撑表。 */
+const proxy_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("frp.col_name"), w: "minmax(0,1.3fr)" },
+  { key: "type", label: t("frp.col_type"), w: "120px" },
+  { key: "local", label: t("frp.col_local"), w: "minmax(0,1.4fr)" },
+  { key: "remote", label: t("frp.col_remote"), w: "minmax(0,1.4fr)" },
+  { key: "ops", label: t("frp.col_actions"), w: "132px", align: "right" },
+]);
 const panelHint = ref("");
 
 const notify = ref(localStorage.getItem(NOTIFY_KEY) !== "0");
@@ -453,7 +465,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page frp-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("frp.title") }}</h1>
@@ -503,8 +515,9 @@ onMounted(async () => {
             >
               {{ snapshot.running ? t("frp.stop") : t("frp.start") }}
             </NButton>
+            <!-- 更新是"顺手看一眼"的动作，有新版只在文字上体现（检验更新 v0.63.0），
+                 不升成主色：页里主按钮只留服务启停与配置保存各一个（C3）。 -->
             <NButton
-              :type="hasUpdate && notify ? 'primary' : 'default'"
               :loading="updateBusy"
               @click="openUpdatePanel"
             >
@@ -610,71 +623,63 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section class="pg-card frp-proxies">
-        <div class="frp-card-head frp-proxies-head">
-          <div>
-            <strong>{{ t("frp.proxies_title") }}</strong>
-            <span class="frp-sub">
-              {{ t("frp.proxies_desc", { n: proxies.length }) }}
-            </span>
-          </div>
-          <NButton
-            type="primary"
-            size="small"
+      <div class="pg-sec pg-sec--list">
+        <div class="pg-sec__head">
+          {{ t("frp.proxies_title") }}
+          <span class="pg-note">{{
+            t("frp.proxies_desc", { n: proxies.length })
+          }}</span>
+          <button
+            class="list-act frp-sec-act"
             :disabled="!snapshot.installed"
             @click="openProxy()"
           >
             {{ t("frp.add_proxy") }}
-          </NButton>
+          </button>
         </div>
 
-        <div class="frp-table-wrap">
-          <table class="frp-table">
-            <thead>
-              <tr>
-                <th>{{ t("frp.col_name") }}</th>
-                <th>{{ t("frp.col_type") }}</th>
-                <th>{{ t("frp.col_local") }}</th>
-                <th>{{ t("frp.col_remote") }}</th>
-                <th class="frp-col-actions">{{ t("frp.col_actions") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(proxy, index) in proxies" :key="proxy.name">
-                <td>
-                  <span class="frp-proxy-name">{{ proxy.name }}</span>
-                </td>
-                <td>
-                  <span class="frp-type">{{ proxy.type }}</span>
-                </td>
-                <td class="mono">{{ proxyTarget(proxy) }}</td>
-                <td class="mono frp-remote" :title="proxyRemote(proxy)">
-                  {{ proxyRemote(proxy) }}
-                </td>
-                <td class="frp-col-actions">
-                  <NButton text type="primary" @click="openProxy(index)">
-                    {{ t("frp.edit") }}
-                  </NButton>
-                  <NButton text type="error" @click="removeProxy(index)">
-                    {{ t("frp.delete") }}
-                  </NButton>
-                </td>
-              </tr>
-              <tr v-if="proxies.length === 0">
-                <td colspan="5" class="frp-empty">
-                  {{
-                    snapshot.installed
-                      ? t("frp.proxy_empty")
-                      : t("frp.proxy_empty_uninstalled")
-                  }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-if="panelHint" class="frp-hint-bar">{{ panelHint }}</div>
-      </section>
-    </div>
+        <ListTable
+          class="list-grow"
+          :cols="proxy_cols"
+          :rows="proxies"
+          density="line"
+          :row-key="(proxy: FrpProxyView) => proxy.name"
+          :empty-title="
+            snapshot.installed
+              ? t('frp.proxy_empty')
+              : t('frp.proxy_empty_uninstalled')
+          "
+        >
+          <template #cell-name="{ row }">
+            <span class="frp-proxy-name">{{ row.name }}</span>
+          </template>
+          <template #cell-type="{ row }">
+            <span class="frp-type">{{ row.type }}</span>
+          </template>
+          <template #cell-local="{ row }">
+            <span class="frp-mono">{{ proxyTarget(row) }}</span>
+          </template>
+          <template #cell-remote="{ row }">
+            <span class="frp-mono frp-ellipsis" :title="proxyRemote(row)">{{
+              proxyRemote(row)
+            }}</span>
+          </template>
+          <template #cell-ops="{ row, index }">
+            <div class="frp-row-acts">
+              <button class="list-act" @click.stop="openProxy(index)">
+                {{ t("frp.edit") }}
+              </button>
+              <button
+                class="list-act is-muted"
+                @click.stop="removeProxy(index)"
+              >
+                {{ t("frp.delete") }}
+              </button>
+            </div>
+          </template>
+        </ListTable>
+      </div>
+      <div v-if="panelHint" class="frp-hint-bar">{{ panelHint }}</div>    </div>
 
     <NModal
       v-model:show="updateOpen"
@@ -855,10 +860,43 @@ onMounted(async () => {
   line-height: 20px;
 }
 
+/* 三段原都占满 12 列（纵向堆叠），改 flex 列：配置卡按内容高、代理清单吃满剩余页高。 */
+/* 高度链：hig.css 有 `.pg-page > * { flex: 0 0 auto }`，只写 .frp-grid 的 flex 会被压回，
+ * 清单段就只能按内容收（2560 实测剩 500 空白）。否定值必须同前缀同特异性。 */
+html[data-skin="hig"] .pg-page > .frp-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .frp-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.frp-sec-act {
+  margin-left: auto;
+}
+
+.frp-mono {
+  font-family: ui-monospace, "Fira Code", "SFMono-Regular", monospace;
+  font-size: 12.5px;
+}
+
+.frp-ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frp-row-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
 }
 
 .frp-status,
