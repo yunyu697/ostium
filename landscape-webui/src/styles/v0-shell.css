@@ -32,6 +32,13 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-span-2 {
 html[data-skin="hig"] .pg-page.pg-overview .ov-io-card {
   grid-column: span 3;
 }
+/* 设备砖占 1/3（2 列），hero 曲线占 2/3（4 列），两块铺满一行。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-span-device {
+  grid-column: span 2;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-span-hero {
+  grid-column: span 4;
+}
 
 @media (max-width: 1919.98px) {
   html[data-skin="hig"] .pg-page.pg-overview .ov-grid {
@@ -41,6 +48,8 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-io-card {
     grid-column: span 1;
   }
   html[data-skin="hig"] .pg-page.pg-overview .ov-span-2,
+  html[data-skin="hig"] .pg-page.pg-overview .ov-span-hero,
+  html[data-skin="hig"] .pg-page.pg-overview .ov-span-device,
   html[data-skin="hig"] .pg-page.pg-overview .ov-io-card {
     grid-column: 1 / -1;
   }
@@ -51,6 +60,8 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-io-card {
   }
   html[data-skin="hig"] .pg-page.pg-overview .ov-span-1,
   html[data-skin="hig"] .pg-page.pg-overview .ov-span-2,
+  html[data-skin="hig"] .pg-page.pg-overview .ov-span-hero,
+  html[data-skin="hig"] .pg-page.pg-overview .ov-span-device,
   html[data-skin="hig"] .pg-page.pg-overview .ov-io-card {
     grid-column: 1 / -1;
   }
@@ -329,4 +340,113 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-foot {
   border-top: 1px solid var(--v0-line2);
   font-size: var(--v0-fs-cap, 11.5px);
   color: var(--v0-faint);
+}
+/* 设备砖：两个 136 环 + 六格读数（稿 f-t1 第 2 砖；稿环 138，取令牌 136 的 2px 差）
+ * 环用 svg 手绘而不是图表库：两个环要的是「一眼看比例」，不需要坐标轴与交互。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-device .ov-card-b {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-dev-rings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ring {
+  width: var(--v0-ring-md);
+  height: var(--v0-ring-md);
+  flex: none;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ring-base {
+  fill: none;
+  stroke: var(--v0-line2);
+  stroke-width: 15;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ring-arc {
+  fill: none;
+  stroke-width: 15;
+  stroke-linecap: round;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ring-arc.is-cpu {
+  stroke: var(--v0-acc);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ring-arc.is-mem {
+  stroke: var(--v0-ok);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ring-v {
+  font-family: var(--v0-font);
+  font-size: 25px;
+  font-weight: 700;
+  fill: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ring-sub {
+  font-family: var(--v0-font);
+  font-size: 10.5px;
+  fill: var(--v0-faint);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 10px;
+  border-top: 1px solid var(--v0-line2);
+  padding-top: 9px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv .kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11.5px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv .k {
+  color: var(--v0-mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv .v {
+  color: var(--v0-txt);
+  font-weight: 650;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv .u {
+  margin-left: 1px;
+  color: var(--v0-mut);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-dev-note {
+  margin-left: 4px;
+  color: var(--v0-faint);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+/* hero 砖要让曲线吃掉砖高：与设备砖同一行时两块等高，曲线不撑满就会留一片空白。
+ * 只在 ≥1920 生效——窄屏两块各自整行，按内容高度走，撑满会把事件与服务挤出首屏。 */
+@media (min-width: 1920px) {
+  html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-card-b {
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-plate {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+/* 设备砖内容限宽：窄屏它整行时不能把两个环和三列读数摊到整屏，否则一眼看不出是一块。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-device .ov-card-b {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
 }

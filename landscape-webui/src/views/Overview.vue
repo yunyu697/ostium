@@ -14,8 +14,7 @@ import type { PowerHealthSnapshot } from "@/api/systemPowerHealth";
 import type { TrafficSample } from "@/lib/overview";
 
 import OverviewStats from "@/components/overview/OverviewStats.vue";
-import CpuUsageCard from "@/components/overview/CpuUsageCard.vue";
-import MemoryUsageCard from "@/components/overview/MemoryUsageCard.vue";
+import DeviceVitalsCard from "@/components/overview/DeviceVitalsCard.vue";
 import PowerHealthSummary from "@/components/overview/PowerHealthSummary.vue";
 import BandwidthChart from "@/components/overview/BandwidthChart.vue";
 import ScopeTopology from "@/components/overview/ScopeTopology.vue";
@@ -31,6 +30,7 @@ import {
 } from "@/api/wiring";
 import { get_iface_stats, get_metric_status } from "@/api/metric";
 import { get_power_health } from "@/api/systemPowerHealth";
+import { get_lan_devices } from "@/api/lan_device";
 import { list_alerts } from "@/api/systemAlerts";
 import { getWebAccessConfig } from "@/api/web_access";
 import { appendSample, sumIfaceStats, wiringHealthy } from "@/lib/overview";
@@ -50,6 +50,7 @@ const samples = ref<TrafficSample[]>([]);
 const degraded = ref(false);
 const powerHealth = ref<PowerHealthSnapshot | null>(null);
 const powerAlerts = ref(0);
+const onlineDevices = ref<number | null>(null);
 
 const defaultScope = computed(
   () =>
@@ -136,6 +137,17 @@ async function load_static() {
     /* 应用目录不可用时只显示面板行 */
   }
   await load_events();
+  await load_devices();
+}
+
+/** 在线设备数只随静态刷新取一次，不跟着 1 秒采样跑。 */
+async function load_devices() {
+  try {
+    const list = await get_lan_devices();
+    onlineDevices.value = list.filter((d) => d.online).length;
+  } catch {
+    /* 取不到就留 null，格子里显示 --，不拿 0 冒充 */
+  }
 }
 
 async function load_status() {
@@ -255,10 +267,7 @@ onBeforeUnmount(() => {
     />
 
     <div class="ov-grid">
-      <CpuUsageCard class="ov-span-1" />
-      <MemoryUsageCard class="ov-span-1" />
-
-      <section class="ov-card ov-span-2 ov-hero">
+      <section class="ov-card ov-span-hero ov-hero">
         <div class="ov-card-h">
           <div class="t">{{ t("sysinfo.overview.bandwidth") }}</div>
           <span class="n">{{ t("sysinfo.overview.bandwidth_note") }}</span>
@@ -272,6 +281,8 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </section>
+
+      <DeviceVitalsCard :power="powerHealth" :online-count="onlineDevices" />
 
       <section class="ov-card ov-span-1 ov-io-card">
         <div class="ov-card-h">
