@@ -4,14 +4,29 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type {
+  IfaceRealtimeStat,
   LandscapeSystemInfo,
+  LanDeviceTrafficView,
+  LanDeviceView,
   ServiceStatus,
 } from "@landscape-router/types/api/schemas";
 import type { LandscapeUnitState, LandscapeVersionInfo } from "@/api/sys";
-import type { AppSummary } from "@/api/apps";
+import type { AppInsight, AppSummary } from "@/api/apps";
 import type { AppWiring, EgressScope, FailoverEvent } from "@/api/wiring";
 import type { PowerHealthSnapshot } from "@/api/systemPowerHealth";
+import type { WanQualitySample } from "@/api/systemWanQuality";
+import type { ConfigRevisionMeta } from "@/api/systemConfigRevision";
+import type { AlertEvent } from "@/api/systemAlerts";
+import type { AdguardStatus } from "@/api/platformAdguard";
+import type { MosquittoStatus } from "@/api/platformMosquitto";
+import type { DockerHostStatus } from "@/api/docker";
 import type { TrafficSample } from "@/lib/overview";
+
+import type { EgressRow } from "@/components/overview/OverviewEgressCard.vue";
+import type { ClientRow } from "@/components/overview/OverviewClientsCard.vue";
+import type { AppCell } from "@/components/overview/OverviewAppsCard.vue";
+import type { SplitSeg } from "@/components/overview/OverviewSplitCard.vue";
+import type { ChangeRow } from "@/components/overview/OverviewChangesCard.vue";
 
 import OverviewStats from "@/components/overview/OverviewStats.vue";
 import DeviceVitalsCard from "@/components/overview/DeviceVitalsCard.vue";
@@ -20,9 +35,15 @@ import BandwidthChart from "@/components/overview/BandwidthChart.vue";
 import ScopeTopology from "@/components/overview/ScopeTopology.vue";
 import ServicesHealth from "@/components/overview/ServicesHealth.vue";
 import RecentEvents from "@/components/overview/RecentEvents.vue";
+import OverviewEgressCard from "@/components/overview/OverviewEgressCard.vue";
+import OverviewClientsCard from "@/components/overview/OverviewClientsCard.vue";
+import OverviewAppsCard from "@/components/overview/OverviewAppsCard.vue";
+import OverviewIssuesCard from "@/components/overview/OverviewIssuesCard.vue";
+import OverviewSplitCard from "@/components/overview/OverviewSplitCard.vue";
+import OverviewChangesCard from "@/components/overview/OverviewChangesCard.vue";
 
 import { get_sysinfo, get_version_info, get_service_state } from "@/api/sys";
-import { list_apps } from "@/api/apps";
+import { list_apps, get_insight } from "@/api/apps";
 import {
   get_app_wirings,
   get_scope_snapshot,
@@ -30,10 +51,21 @@ import {
 } from "@/api/wiring";
 import { get_iface_stats, get_metric_status } from "@/api/metric";
 import { get_power_health } from "@/api/systemPowerHealth";
-import { get_lan_devices } from "@/api/lan_device";
+import { get_lan_devices, get_lan_device_traffic } from "@/api/lan_device";
 import { list_alerts } from "@/api/systemAlerts";
+import { get_wan_quality } from "@/api/systemWanQuality";
+import { list_config_revisions } from "@/api/systemConfigRevision";
+import { get_adguard } from "@/api/platformAdguard";
+import { get_mosquitto } from "@/api/platformMosquitto";
+import { get_docker_host } from "@/api/docker";
 import { getWebAccessConfig } from "@/api/web_access";
-import { appendSample, sumIfaceStats, wiringHealthy } from "@/lib/overview";
+import {
+  appendSample,
+  formatRate,
+  pickRateScale,
+  sumIfaceStats,
+  wiringHealthy,
+} from "@/lib/overview";
 
 const { t } = useI18n({ useScope: "global" });
 
@@ -52,6 +84,24 @@ const powerHealth = ref<PowerHealthSnapshot | null>(null);
 const powerAlerts = ref(0);
 const onlineDevices = ref<number | null>(null);
 
+/** 出口的当前速率直接取 iface_stats 的瞬时 bps，不靠前后两帧相减。 */
+const ifaceStats = ref<IfaceRealtimeStat[]>([]);
+/** 设备清单（名字）与 24h 流量（字节）分两个接口，按 entry_id 归并。 */
+const lanDevices = ref<LanDeviceView[]>([]);
+const lanTraffic = ref<LanDeviceTrafficView[]>([]);
+/** 待处理：告警中心未确认项；接口失败时只报「读不到」，不说「没有」。 */
+const alerts = ref<AlertEvent[]>([]);
+const alertTotals = ref({ total: 0, unacked: 0, critical: 0 });
+const alertsDegraded = ref(false);
+/** 分流：代理内核自己的规则命中，按 target 归类成代理 / 直连 / 阻断。 */
+const insight = ref<AppInsight | null>(null);
+const revisions = ref<ConfigRevisionMeta[]>([]);
+const revisionMax = ref(0);
+const wanQuality = ref<WanQualitySample | null>(null);
+const adguard = ref<AdguardStatus | null>(null);
+const mosquitto = ref<MosquittoStatus | null>(null);
+const dockerHost = ref<DockerHostStatus | null>(null);
+
 const defaultScope = computed(
   () =>
     scopes.value.find((s) => s.scope_kind === "default_lan") ||
@@ -64,11 +114,17 @@ function appName(kind?: string | null) {
   return apps.value.find((a) => a.kind === kind)?.name || kind;
 }
 
+/**
+ * 出口身份：scope 快照里记的是 wiring_id，但有的部署写的是接口名。
+ * 两种都认，避免把「正在出去的那条」判成「其他」。
+ */
+function wiringMatches(w: AppWiring, key?: string | null) {
+  if (!key) return false;
+  return w.wiring_id === key || (w.iface_name || "") === key;
+}
+
 const activeWiring = computed(
-  () =>
-    wirings.value.find(
-      (w) => w.wiring_id === defaultScope.value?.active_egress,
-    ) || null,
+  () => wirings.value.find((w) => wiringMatches(w, defaultScope.value?.active_egress)) || null,
 );
 
 const exitName = computed(() => {
@@ -91,17 +147,260 @@ const exitActive = computed(
 
 const panelRunning = computed(() => service.value?.active === "active");
 
-/**
- * 卡片宽度不是写死的 1/2 栏：按实际内容决定。
- * - CPU / 内存固定半栏，两张曲线卡并排；
- * - 带宽、拓扑需要 1080 画布 / 长轴，固定整栏；
- * - 最近事件与服务健康各半栏；
- * - 目标流量排行不在概览重复展示，入口指向连接指标的「目的 IP」页。
- */
-let tick: ReturnType<typeof setInterval> | undefined;
-let statusTick: ReturnType<typeof setInterval> | undefined;
-let eventTick: ReturnType<typeof setInterval> | undefined;
-let powerTick: ReturnType<typeof setInterval> | undefined;
+// ───────────────────────────────────────────── T1 hero 的五格读数
+
+/** 最近一个采样点的实时速率（bps），没有采样就给 null，不写 0。 */
+const liveNow = computed(() => {
+  const last = samples.value[samples.value.length - 1];
+  if (!last) return { down: null as number | null, up: null as number | null };
+  return { down: last.down, up: last.up };
+});
+
+const heroScale = computed(() =>
+  pickRateScale(Math.max(liveNow.value.down ?? 0, liveNow.value.up ?? 0)),
+);
+
+const heroDown = computed(() =>
+  liveNow.value.down === null
+    ? "—"
+    : formatRate(liveNow.value.down, heroScale.value),
+);
+const heroUp = computed(() =>
+  liveNow.value.up === null
+    ? "—"
+    : formatRate(liveNow.value.up, heroScale.value),
+);
+const heroUnit = computed(() => heroScale.value.unit);
+
+const heroRtt = computed(() => {
+  const v = wanQuality.value?.rtt_avg_ms;
+  return v === null || v === undefined ? "—" : v.toFixed(1);
+});
+const heroLoss = computed(() => {
+  const v = wanQuality.value?.loss_pct;
+  return v === null || v === undefined ? "—" : v.toFixed(1);
+});
+const heroExit = computed(() => activeWiring.value?.iface_name || "—");
+
+// ───────────────────────────────────────────── 出口砖
+
+const ifaceBps = computed(() => {
+  const map = new Map<number, number>();
+  for (const item of ifaceStats.value) {
+    const stats = item.stats;
+    if (!stats) continue;
+    const total =
+      (Number(stats.ingress_bps) || 0) + (Number(stats.egress_bps) || 0);
+    map.set(Number(item.ifindex), total);
+  }
+  return map;
+});
+
+const egressRows = computed<EgressRow[]>(() => {
+  const active = defaultScope.value?.active_egress;
+  const standby = defaultScope.value?.standby_egress;
+  return wirings.value.map((w) => {
+    const ifindex = w.last_ifindex ?? w.health_json?.ifindex ?? null;
+    const alive = w.health_json?.process_alive;
+    return {
+      id: w.wiring_id,
+      name: appName(w.app_id),
+      iface: w.iface_name || "—",
+      role: wiringMatches(w, active)
+        ? "active"
+        : wiringMatches(w, standby)
+          ? "standby"
+          : "other",
+      health: alive === true ? "alive" : alive === false ? "down" : "unknown",
+      bps: ifindex === null ? null : (ifaceBps.value.get(ifindex) ?? null),
+    } as EgressRow;
+  });
+});
+
+// ───────────────────────────────────────────── 接入设备砖（24h 字节 Top5）
+
+const clientRows = computed<ClientRow[]>(() => {
+  const nameOf = new Map<string, string>();
+  for (const d of lanDevices.value) {
+    nameOf.set(d.entry_id, d.display_name || d.hostname || "");
+  }
+  const list = lanTraffic.value
+    .map((item) => {
+      const stat = item.traffic_24h;
+      const bytes = stat
+        ? (Number(stat.ingress_bytes) || 0) + (Number(stat.egress_bytes) || 0)
+        : null;
+      return {
+        key: item.entry_id,
+        name: nameOf.get(item.entry_id) || item.ipv4 || item.mac || "",
+        ip: item.ipv4 || item.mac || "",
+        bytes,
+      };
+    })
+    .filter((row) => row.bytes !== null && row.bytes > 0)
+    .sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0));
+
+  const peak = list[0]?.bytes ?? 0;
+  const pct = (bytes: number | null) =>
+    peak > 0 ? Math.max(bytes && bytes > 0 ? 3 : 0, Math.round(((bytes ?? 0) / peak) * 100)) : 0;
+
+  const rows: ClientRow[] = list.slice(0, 5).map((row) => ({
+    ...row,
+    pct: pct(row.bytes),
+  }));
+  const rest = list.slice(5);
+  if (rest.length) {
+    const sum = rest.reduce((n, row) => n + (row.bytes ?? 0), 0);
+    rows.push({
+      key: "__other",
+      name: t("overview_ext.clients_other", { n: rest.length }),
+      ip: "",
+      bytes: sum,
+      pct: pct(sum),
+      other: true,
+    });
+  }
+  return rows;
+});
+
+const trafficTotal = computed(() =>
+  lanTraffic.value.length ? lanTraffic.value.length : null,
+);
+
+// ───────────────────────────────────────────── 应用砖
+
+const appCells = computed<AppCell[]>(() => {
+  const cells: AppCell[] = [];
+  const badge: Record<string, string> = {
+    mihomo: "mi",
+    "sing-box": "sb",
+    tailscale: "ts",
+    zerotier: "zt",
+  };
+  for (const app of apps.value) {
+    const mb = app.resource?.memory_bytes;
+    cells.push({
+      key: app.kind,
+      name: app.name,
+      badge: badge[app.kind] ?? app.kind.slice(0, 2),
+      summary: app.running
+        ? mb
+          ? `${Math.round(mb / 1048576)} MB`
+          : t("overview_ext.app_running")
+        : app.enabled
+          ? t("overview_ext.app_stopped")
+          : t("overview_ext.app_off"),
+      tone: app.running ? "ok" : app.enabled ? "idle" : "off",
+    });
+  }
+  if (adguard.value) {
+    cells.push({
+      key: "adguard",
+      name: "AdGuard Home",
+      badge: "ag",
+      summary: adguard.value.running
+        ? `v${adguard.value.current_version} · :${adguard.value.dns_port}`
+        : adguard.value.installed
+          ? t("overview_ext.app_stopped")
+          : t("overview_ext.app_off"),
+      tone: adguard.value.running
+        ? "ok"
+        : adguard.value.installed
+          ? "idle"
+          : "off",
+    });
+  }
+  if (mosquitto.value) {
+    cells.push({
+      key: "mosquitto",
+      name: "Mosquitto",
+      badge: "mo",
+      summary: mosquitto.value.running
+        ? t("overview_ext.mqtt_users", { n: mosquitto.value.users?.length ?? 0 })
+        : mosquitto.value.installed
+          ? t("overview_ext.app_stopped")
+          : t("overview_ext.app_off"),
+      tone: mosquitto.value.running
+        ? "ok"
+        : mosquitto.value.installed
+          ? "idle"
+          : "off",
+    });
+  }
+  if (dockerHost.value) {
+    cells.push({
+      key: "docker",
+      name: "Docker",
+      badge: "do",
+      summary: dockerHost.value.active
+        ? t("overview_ext.app_running")
+        : dockerHost.value.installed
+          ? t("overview_ext.app_stopped")
+          : t("overview_ext.app_off"),
+      tone: dockerHost.value.active
+        ? "ok"
+        : dockerHost.value.installed
+          ? "idle"
+          : "off",
+    });
+  }
+  return cells;
+});
+
+const appRunning = computed(
+  () => appCells.value.filter((cell) => cell.tone === "ok").length,
+);
+
+// ───────────────────────────────────────────── 分流 / 阻断砖
+
+const splitSegs = computed<SplitSeg[]>(() => {
+  const rules = insight.value?.rules ?? [];
+  if (!insight.value?.active || !rules.length) return [];
+  let proxy = 0;
+  let direct = 0;
+  let block = 0;
+  for (const rule of rules) {
+    const target = (rule.target || "").toUpperCase();
+    const hits = Number(rule.hits) || 0;
+    if (target === "DIRECT") direct += hits;
+    else if (target.startsWith("REJECT") || target === "BLOCK") block += hits;
+    else proxy += hits;
+  }
+  const total = proxy + direct + block;
+  if (total <= 0) return [];
+  const pct = (n: number) => Math.round((n / total) * 100);
+  return [
+    { key: "proxy", label: t("overview_ext.split_proxy"), pct: pct(proxy), color: "#2563eb" },
+    { key: "direct", label: t("overview_ext.split_direct"), pct: pct(direct), color: "#16a34a" },
+    { key: "block", label: t("overview_ext.split_block"), pct: pct(block), color: "#dc2626" },
+  ];
+});
+
+const splitAvailable = computed(() => splitSegs.value.length > 0);
+const splitReason = computed(() => {
+  if (splitAvailable.value) return "";
+  if (!insight.value) return t("overview_ext.split_unread");
+  if (!insight.value.active) {
+    return insight.value.reason || t("overview_ext.split_kernel_off");
+  }
+  return t("overview_ext.split_no_hits");
+});
+const splitHits = computed(() => {
+  const rules = insight.value?.rules ?? [];
+  if (!rules.length) return null;
+  return rules.reduce((n, rule) => n + (Number(rule.hits) || 0), 0);
+});
+
+// ───────────────────────────────────────────── 最近变更砖
+
+const changeRows = computed<ChangeRow[]>(() =>
+  revisions.value.slice(0, 8).map((rev) => ({
+    id: rev.id,
+    at: Number(rev.created_at) || 0,
+    reason: rev.reason || t("overview_ext.change_anonymous"),
+    current: rev.current,
+  })),
+);
 
 async function load_static() {
   try {
@@ -140,14 +439,58 @@ async function load_static() {
   await load_devices();
 }
 
-/** 在线设备数只随静态刷新取一次，不跟着 1 秒采样跑。 */
+/** 在线设备数与 24h 流量只随静态刷新取，不跟着 1 秒采样跑。 */
 async function load_devices() {
-  try {
-    const list = await get_lan_devices();
+  const [list, traffic] = await Promise.all([
+    get_lan_devices().catch(() => null),
+    get_lan_device_traffic().catch(() => null),
+  ]);
+  if (list) {
+    lanDevices.value = list;
     onlineDevices.value = list.filter((d) => d.online).length;
-  } catch {
-    /* 取不到就留 null，格子里显示 --，不拿 0 冒充 */
   }
+  if (traffic) {
+    lanTraffic.value = traffic.items ?? [];
+  }
+}
+
+/** 概览上这几块不必跟秒级节拍：30 s 够看，别把四个接口拖成轮询源。 */
+async function load_panels() {
+  const [alertList, revisionList, quality, ag, mq, docker, insightSnap] =
+    await Promise.all([
+      list_alerts({ unacked: true, limit: 5 }).catch(() => null),
+      list_config_revisions().catch(() => null),
+      get_wan_quality().catch(() => null),
+      get_adguard().catch(() => null),
+      get_mosquitto().catch(() => null),
+      get_docker_host().catch(() => null),
+      get_insight("mihomo").catch(() => null),
+    ]);
+
+  alertsDegraded.value = alertList === null;
+  if (alertList) {
+    alerts.value = alertList.events ?? [];
+    alertTotals.value = {
+      total: alertList.total ?? alerts.value.length,
+      unacked: alertList.unacked ?? alerts.value.length,
+      critical: alertList.critical_unacked ?? 0,
+    };
+  }
+
+  if (revisionList) {
+    revisions.value = revisionList.revisions ?? [];
+    revisionMax.value = revisionList.max_revisions ?? 0;
+  }
+
+  if (quality) {
+    const target = quality.targets?.find((item) => item.latest) ?? null;
+    wanQuality.value = target?.latest ?? null;
+  }
+
+  adguard.value = ag;
+  mosquitto.value = mq;
+  dockerHost.value = docker;
+  insight.value = insightSnap;
 }
 
 async function load_status() {
@@ -175,28 +518,29 @@ async function load_events() {
  * 与电源页的原始事件分开表达——一个是「发生过什么」，一个是「还需不需要人处理」。
  */
 async function load_power() {
-  const [snapshot, alerts] = await Promise.all([
+  const [snapshot, alertsResp] = await Promise.all([
     get_power_health().catch(() => null),
     list_alerts({ source: "power", unacked: true, limit: 1 }).catch(() => null),
   ]);
   if (snapshot) powerHealth.value = snapshot;
-  if (alerts) powerAlerts.value = alerts.unacked;
+  if (alertsResp) powerAlerts.value = alertsResp.unacked;
 }
 
 async function load_live() {
   let failed = false;
-  const ifaceStats = await get_iface_stats().catch(() => {
+  const stats = await get_iface_stats().catch(() => {
     failed = true;
     return null;
   });
   degraded.value = failed;
-  if (!ifaceStats || !ifaceStats.length) return;
+  if (!stats || !stats.length) return;
+  ifaceStats.value = stats;
 
   const raw = Math.max(
-    ...ifaceStats.map((item) => Number(item.last_report_time) || 0),
+    ...stats.map((item) => Number(item.last_report_time) || 0),
   );
   const at = raw > 0 ? (raw > 1e12 ? raw : raw * 1000) : Date.now();
-  const sum = sumIfaceStats(ifaceStats);
+  const sum = sumIfaceStats(stats);
   samples.value = appendSample(
     samples.value,
     {
@@ -215,13 +559,21 @@ async function refresh() {
   await load_status();
   await load_live();
   await load_power();
+  await load_panels();
 }
+
+let tick: ReturnType<typeof setInterval> | undefined;
+let statusTick: ReturnType<typeof setInterval> | undefined;
+let eventTick: ReturnType<typeof setInterval> | undefined;
+let powerTick: ReturnType<typeof setInterval> | undefined;
+let panelTick: ReturnType<typeof setInterval> | undefined;
 
 onMounted(async () => {
   await refresh();
   tick = window.setInterval(load_live, 1000);
   statusTick = window.setInterval(load_status, 10_000);
   eventTick = window.setInterval(load_events, 30_000);
+  panelTick = window.setInterval(load_panels, 30_000);
   // 电源采集间隔最短 30 秒，概览按 60 秒读一次足够，别把 NUT/smartctl 拖成轮询源。
   powerTick = window.setInterval(load_power, 60_000);
 });
@@ -231,18 +583,16 @@ onBeforeUnmount(() => {
   if (statusTick) window.clearInterval(statusTick);
   if (eventTick) window.clearInterval(eventTick);
   if (powerTick) window.clearInterval(powerTick);
+  if (panelTick) window.clearInterval(panelTick);
 });
 </script>
 
 <template>
   <n-flex vertical :wrap="false" class="pg-page pg-overview">
-    <div class="pg-head">
-      <div>
-        <h1 class="pg-title">{{ t("routes.dashboard") }}</h1>
-        <div class="pg-lede">{{ t("sysinfo.overview_lede") }}</div>
-      </div>
-      <PageFresh />
-      <span class="pg-sp" />
+    <div class="ov-bar">
+      <h1 class="ov-bar-t">{{ t("routes.dashboard") }}</h1>
+      <span class="ov-bar-lede">{{ t("sysinfo.overview_lede") }}</span>
+      <span class="sp" />
       <RouterLink
         class="ov-target-link"
         :to="{ name: 'routes.connect-dst' }"
@@ -253,19 +603,8 @@ onBeforeUnmount(() => {
           {{ t("sysinfo.overview.open_targets") }}
         </n-button>
       </RouterLink>
+      <PageFresh />
     </div>
-
-    <OverviewStats
-      :info="info"
-      :service="service"
-      :version-info="versionInfo"
-      :metric-state="metricState"
-      :degraded="degraded"
-      :exit-name="exitName"
-      :exit-subtitle="exitSubtitle"
-      :exit-active="exitActive"
-    />
-
     <div class="ov-grid">
       <section class="ov-card ov-span-hero ov-hero">
         <div class="ov-card-h">
@@ -274,6 +613,30 @@ onBeforeUnmount(() => {
           <span class="sp"></span>
         </div>
         <div class="ov-card-b">
+          <div class="ov-hero-kv">
+            <div class="kv">
+              <span class="k">{{ t("sysinfo.overview.down") }}</span>
+              <span class="v big"
+                >{{ heroDown }}<em>{{ heroUnit }}</em></span
+              >
+            </div>
+            <div class="kv">
+              <span class="k">{{ t("sysinfo.overview.up") }}</span>
+              <span class="v big">{{ heroUp }}<em>{{ heroUnit }}</em></span>
+            </div>
+            <div class="kv">
+              <span class="k">{{ t("overview_ext.hero_rtt") }}</span>
+              <span class="v mid">{{ heroRtt }}<em>ms</em></span>
+            </div>
+            <div class="kv">
+              <span class="k">{{ t("overview_ext.hero_loss") }}</span>
+              <span class="v mid">{{ heroLoss }}<em>%</em></span>
+            </div>
+            <div class="kv">
+              <span class="k">{{ t("overview_ext.hero_exit") }}</span>
+              <span class="v mid is-text">{{ heroExit }}</span>
+            </div>
+          </div>
           <BandwidthChart :samples="samples" />
           <div class="ov-cap">
             <span class="ov-dot is-mint"></span>
@@ -284,53 +647,100 @@ onBeforeUnmount(() => {
 
       <DeviceVitalsCard :power="powerHealth" :online-count="onlineDevices" />
 
-      <section class="ov-card ov-span-1 ov-io-card">
-        <div class="ov-card-h">
-          <div class="t">{{ t("sysinfo.overview.events") }}</div>
-          <span class="n">{{ t("sysinfo.overview.events_note") }}</span>
-          <span class="sp"></span>
-        </div>
-        <div class="ov-card-b">
-          <RecentEvents :events="events" :wirings="wirings" :limit="3" />
-        </div>
-      </section>
+      <OverviewEgressCard :rows="egressRows" />
 
-      <section class="ov-card ov-span-1 ov-io-card">
-        <div class="ov-card-h">
-          <div class="t">{{ t("sysinfo.overview.services") }}</div>
-          <span class="n">{{ t("sysinfo.overview.services_note") }}</span>
-          <span class="sp"></span>
-        </div>
-        <div class="ov-card-b">
-          <ServicesHealth
-            :wirings="wirings"
-            :apps="apps"
-            :panel-running="panelRunning"
-            :panel-port="panelPort"
-          />
-        </div>
-      </section>
-
-      <PowerHealthSummary
-        class="ov-span-2"
-        :snapshot="powerHealth"
-        :power-alerts="powerAlerts"
+      <OverviewClientsCard
+        :rows="clientRows"
+        :online="onlineDevices"
+        :total="trafficTotal"
       />
 
-      <section class="ov-card ov-span-2">
-        <div class="ov-card-h">
-          <div class="t">{{ t("sysinfo.overview.topology") }}</div>
-          <span class="n">{{ t("sysinfo.overview.topology_note") }}</span>
-          <span class="sp"></span>
-        </div>
-        <div class="ov-card-b">
-          <ScopeTopology
-            :scope="defaultScope"
-            :wirings="wirings"
-            :apps="apps"
-          />
-        </div>
-      </section>
+      <OverviewAppsCard
+        :cells="appCells"
+        :running="appRunning"
+        :known="appCells.length"
+      />
+
+      <OverviewIssuesCard
+        :alerts="alerts"
+        :unacked="alertTotals.unacked"
+        :total="alertTotals.total"
+        :critical="alertTotals.critical"
+        :degraded="alertsDegraded"
+      />
+
+      <OverviewSplitCard
+        :available="splitAvailable"
+        :reason="splitReason"
+        :segs="splitSegs"
+        :hits="splitHits"
+        :conns="insight?.totals?.connections ?? null"
+        :rules="insight?.rules?.length ?? 0"
+      />
+
+      <OverviewChangesCard :rows="changeRows" :max="revisionMax" />
+    </div>
+
+    <div class="ov-more">
+      <div class="ov-more-h">{{ t("overview_ext.more_title") }}</div>
+    <OverviewStats
+      :info="info"
+      :service="service"
+      :version-info="versionInfo"
+      :metric-state="metricState"
+      :degraded="degraded"
+      :exit-name="exitName"
+      :exit-subtitle="exitSubtitle"
+      :exit-active="exitActive"
+    />      <div class="ov-grid">
+        <section class="ov-card ov-io-card">
+          <div class="ov-card-h">
+            <div class="t">{{ t("sysinfo.overview.events") }}</div>
+            <span class="n">{{ t("sysinfo.overview.events_note") }}</span>
+            <span class="sp"></span>
+          </div>
+          <div class="ov-card-b">
+            <RecentEvents :events="events" :wirings="wirings" :limit="3" />
+          </div>
+        </section>
+
+        <section class="ov-card ov-io-card">
+          <div class="ov-card-h">
+            <div class="t">{{ t("sysinfo.overview.services") }}</div>
+            <span class="n">{{ t("sysinfo.overview.services_note") }}</span>
+            <span class="sp"></span>
+          </div>
+          <div class="ov-card-b">
+            <ServicesHealth
+              :wirings="wirings"
+              :apps="apps"
+              :panel-running="panelRunning"
+              :panel-port="panelPort"
+            />
+          </div>
+        </section>
+
+        <PowerHealthSummary
+          class="ov-span-1"
+          :snapshot="powerHealth"
+          :power-alerts="powerAlerts"
+        />
+
+        <section class="ov-card ov-span-1">
+          <div class="ov-card-h">
+            <div class="t">{{ t("sysinfo.overview.topology") }}</div>
+            <span class="n">{{ t("sysinfo.overview.topology_note") }}</span>
+            <span class="sp"></span>
+          </div>
+          <div class="ov-card-b">
+            <ScopeTopology
+              :scope="defaultScope"
+              :wirings="wirings"
+              :apps="apps"
+            />
+          </div>
+        </section>
+      </div>
     </div>
   </n-flex>
 </template>

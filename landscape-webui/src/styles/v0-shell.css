@@ -937,3 +937,498 @@ html[data-skin="hig"] .pg-page.flow-page .fl-head > span {
     gap: 12px;
   }
 }
+/* ── T1 首屏八砖（稿 f-t1）：hero + 这台设备 / 出口 + 接入 + 应用 / 待处理 + 分流 + 变更 ──
+ * 六块各占 1/3（6 列栅格 span 2）；1919 档 2 列时各占 1 列，1199 档整行。
+ * 行高由行内最高的那块决定（grid 默认 stretch），砖与砖同高，不用固定行高硬撑。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-span-third {
+  grid-column: span 2;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-card {
+  display: flex;
+  flex-direction: column;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-card-b {
+  flex: 1;
+  min-height: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-egress .ov-card-b,
+html[data-skin="hig"] .pg-page.pg-overview .ov-clients .ov-card-b,
+html[data-skin="hig"] .pg-page.pg-overview .ov-apps .ov-card-b,
+html[data-skin="hig"] .pg-page.pg-overview .ov-issues .ov-card-b,
+html[data-skin="hig"] .pg-page.pg-overview .ov-split .ov-card-b,
+html[data-skin="hig"] .pg-page.pg-overview .ov-change .ov-card-b {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* 栏头右侧出口：只作导航，不占读数位。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-card-r a {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-acc);
+  text-decoration: none;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-card-h .sp {
+  flex: 1;
+}
+
+@media (max-width: 1919.98px) {
+  html[data-skin="hig"] .pg-page.pg-overview .ov-span-third {
+    grid-column: span 1;
+  }
+}
+@media (max-width: 1199.98px) {
+  html[data-skin="hig"] .pg-page.pg-overview .ov-span-third {
+    grid-column: 1 / -1;
+  }
+}
+
+/* hero 五格读数：下行 / 上行 / 延迟 / 丢包 / 出口名。数值只在有来源时出现，读不到写破折号。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv {
+  display: flex;
+  gap: 36px;
+  align-items: flex-end;
+  padding: 2px 0 10px;
+  flex-wrap: wrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .k {
+  font-size: 11px;
+  color: var(--v0-faint);
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--v0-txt);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v.big {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v.is-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v em {
+  font-size: 12px;
+  font-weight: 500;
+  font-style: normal;
+  color: var(--v0-mut);
+  margin-left: 5px;
+}
+
+/* 出口：一条一行 36 高，进度条按全场最大那条归一。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-list,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .dt,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .dt {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--v0-idle);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .dt[data-tone="ok"] {
+  background: var(--v0-ok);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .dt[data-tone="bad"] {
+  background: var(--v0-bad);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .nm,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .nm {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 116px;
+  flex: 0 0 116px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .nm b,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .nm b {
+  font-weight: 600;
+  color: var(--v0-txt);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .nm i,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .nm i {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--v0-faint);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .tr,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .tr {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--v0-line2);
+  overflow: hidden;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .tr i,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .tr i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--v0-acc);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .tr i {
+  background: #60a5fa;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .v,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .v {
+  flex: 0 0 64px;
+  width: 64px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row.is-other .nm b,
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row.is-other .v {
+  color: var(--v0-faint);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row.is-other .tr i {
+  background: #c3cbd7;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-open {
+  align-self: flex-start;
+  /* 出口条数少时把出口链放在砖底，别让空白堆在链接下面。 */
+  margin-top: auto;
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-acc);
+  text-decoration: none;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-cl-foot {
+  display: flex;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--v0-faint);
+  border-top: 1px solid var(--v0-line2);
+  padding-top: 8px;
+  margin-top: auto;
+}
+
+/* 应用：2 列小格，格内两字缩写 + 名称 + 摘要；「没装」「装了没跑」与「在跑」用不同明度。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--v0-line2);
+  font-size: 12px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell .ic {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--v0-panel);
+  color: #5c6675;
+  font-size: 10px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-transform: uppercase;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell .nm {
+  flex: 1;
+  min-width: 0;
+  color: var(--v0-txt);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell .v {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--v0-mut);
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell[data-tone="ok"] .ic {
+  color: var(--v0-ok);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell[data-tone="off"],
+html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell[data-tone="unknown"] {
+  opacity: 0.65;
+}
+
+/* 待处理：一条一行，标题一行 + 详情一行；尾列时间与重复次数。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--v0-line2);
+  font-size: 12.5px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row:last-child {
+  border-bottom: none;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .dt {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--v0-acc);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .dt[data-tone="bad"] {
+  background: var(--v0-bad);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .dt[data-tone="warn"] {
+  background: var(--v0-warn);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .tx b {
+  font-weight: 600;
+  color: var(--v0-txt);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .tx i {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--v0-faint);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .at {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  color: var(--v0-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .at em {
+  font-style: normal;
+  margin-left: 4px;
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-is-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--v0-faint);
+  border-top: 1px solid var(--v0-line2);
+  padding-top: 8px;
+  margin-top: auto;
+}
+
+/* 分流：176 环 + 三行图例，环心只报最大那段占比。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-body {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-ring {
+  flex: 0 0 176px;
+  width: 176px;
+  height: 176px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-ring .ov-sp-big {
+  font-size: 20px;
+  font-weight: 700;
+  fill: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-ring .ov-sp-sub {
+  font-size: 10px;
+  fill: var(--v0-faint);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-row .dt {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-row .nm {
+  width: 48px;
+  flex: 0 0 48px;
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-row .v {
+  font-weight: 600;
+  color: var(--v0-txt);
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-sp-foot {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--v0-faint);
+  border-top: 1px solid var(--v0-line2);
+  padding-top: 6px;
+  margin-top: auto;
+}
+
+/* 最近变更：一条一行 32 高，时间定宽，右侧「当前」/「历史」。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-ch-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  font-size: 12.5px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  border-bottom: 1px solid var(--v0-line2);
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ch-row:last-child {
+  border-bottom: none;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ch-row .at {
+  flex: 0 0 92px;
+  width: 92px;
+  font-size: 11px;
+  color: var(--v0-faint);
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ch-row .tx {
+  flex: 1;
+  min-width: 0;
+  color: var(--v0-txt);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ch-row .tag {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--v0-faint);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-ch-row .tag[data-cur="true"] {
+  color: var(--v0-acc);
+}
+
+/* 砖内空态：只有一句为什么空，不做假图表。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-eg-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--v0-line2);
+  color: var(--v0-mut);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* 首屏之后的深入区：与首屏同一套砖，不另起皮。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-more {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-more-h {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--v0-faint);
+  text-transform: uppercase;
+}
+/* 页条：标题 + 一句说明 + 数据新鲜度，一行 44。稿 f-t1 顶部没有整块页头，
+ * 概览这一屏要把垂直空间让给砖，所以标题压成一行，读数条下沉到「继续看」。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* 高度显式给定：作为 .pg-page 的第一个 flex 子项，靠内容撑高时会被算成 2px 级，
+   * 加上 overflow:hidden 就把标题裁成半行（N16-9 首跑实测 h=6）。 */
+  height: 44px;
+  flex: 0 0 44px;
+  overflow: visible;
+  /* .pg-page 里行高被压到 1，19px 标题会被上下裁掉半个字，这里显式给行高。 */
+  line-height: 1.4;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-bar-t {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--v0-txt);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-bar-lede {
+  font-size: 12.5px;
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-bar .sp {
+  flex: 1;
+}

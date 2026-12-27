@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { PowerHealthSnapshot } from "@/api/systemPowerHealth";
+import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
 import { useSysInfo } from "@/stores/systeminfo";
 
 /**
@@ -24,6 +25,8 @@ const RING_C = 2 * Math.PI * 58;
 const hasSample = computed(() => sysinfo.lastSampleAt !== undefined);
 
 const cpuPct = computed(() => {
+  // 没有采样时 store 里是 0，直接渲染成 0% 就是拿 0 冒充读数，给破折号。
+  if (!hasSample.value) return null;
   const raw = Number(sysinfo.router_status.global_cpu_info ?? NaN);
   if (!Number.isFinite(raw)) return null;
   return Math.max(0, Math.min(100, raw));
@@ -124,6 +127,14 @@ const startedAt = computed(() => {
       <span class="sp"></span>
     </div>
     <div class="ov-card-b">
+      <OverviewEmpty
+        v-if="!hasSample"
+        :title="t('overview_ext.device_empty_title')"
+        :hint="t('overview_ext.device_empty')"
+        to="/about"
+        :label="t('overview_ext.device_empty_to')"
+      />
+      <template v-else>
       <div class="ov-dev-rings">
         <svg class="ov-ring" viewBox="0 0 150 150" role="img" :aria-label="cpuText">
           <circle class="ov-ring-base" cx="75" cy="75" r="58" />
@@ -190,6 +201,7 @@ const startedAt = computed(() => {
           <span class="v">{{ startedAt ?? "--" }}</span>
         </div>
       </div>
+      </template>
     </div>
   </section>
 </template>

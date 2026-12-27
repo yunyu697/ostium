@@ -134,20 +134,15 @@ function onMove(event: MouseEvent) {
 <template>
   <div class="ov-lc">
     <div class="ov-lc-head">
+      <!-- 上下行的当前值已在砖顶五格里给了，这里只留「哪条线是谁」的色标，不重复第二个读数。 -->
       <span class="ov-legend">
         <i class="is-down"></i>{{ t("sysinfo.overview.down") }}
-        <b>{{ currentDown }}</b>
-        <span class="ov-unit">{{ scale.unit }}</span>
       </span>
       <span class="ov-legend">
         <i class="is-up"></i>{{ t("sysinfo.overview.up") }}
-        <b>{{ currentUp }}</b>
-        <span class="ov-unit">{{ scale.unit }}</span>
       </span>
+      <!-- 峰值已在曲线上的标注点给出，这里不再重复第二个「峰值」。 -->
       <div class="ov-lc-meta">
-        <span
-          >{{ t("sysinfo.overview.peak") }} <b>{{ peakText }}</b></span
-        >
         <span
           >{{ t("sysinfo.overview.mean") }} <b>{{ meanText }}</b></span
         >
@@ -226,7 +221,9 @@ function onMove(event: MouseEvent) {
           v-if="peakPoint"
           class="ov-lc-peak-tag"
           :style="{
-            left: `${(peakPoint.x / 1000) * 100}%`,
+            /* 峰值常落在最近一点（x≈1000），标签再居中就会越出砖右边界被裁；
+             * 位置夹到 88%，竖虚线仍指真实峰点。 */
+            left: `${Math.min(88, (peakPoint.x / 1000) * 100)}%`,
             top: `${(peakPoint.down / 200) * 100}%`,
           }"
         >

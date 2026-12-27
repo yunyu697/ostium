@@ -55,6 +55,7 @@ import ipv6StatusUi from "./ipv6_status/index";
 import routingForwardUi from "./routing_forward/index";
 import routeStatusUi from "./route_status/index";
 import sysinfoUi from "./sysinfo/index";
+import overviewExtUi from "./overview_ext/index";
 import terminalUi from "./terminal/index";
 import topologyUi from "./topology/index";
 import wifiUi from "./wifi/index";
@@ -118,6 +119,7 @@ export default {
   routing_forward: routingForwardUi,
   route_status: routeStatusUi,
   sysinfo: sysinfoUi,
+  overview_ext: overviewExtUi,
   terminal: terminalUi,
   topology: topologyUi,
   wifi: wifiUi,
