@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Ostium 骨架定稿 · 八类页 2560×1440</title>
+<style>
+:root{--bg:#f2f4f8;--panel:#fff;--line:#e2e7ee;--line2:#f1f4f8;--txt:#161b23;--mut:#6a7480;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d8dde6;font-family:"Inter","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;color:var(--txt);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.screen{width:2560px;height:1440px;overflow:hidden;background:var(--bg);display:flex;position:relative;margin:0 auto 36px}
+/* ---------- 左：对象树 288 ---------- */
+.tree{width:288px;flex:0 0 288px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.brand{height:68px;flex:0 0 68px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line2);font-size:19px;font-weight:700}
+.brand i{width:22px;height:22px;border-radius:6px;background:var(--acc)}
+.chips{display:flex;gap:6px;padding:14px 16px 8px}
+.chip{font-size:11.5px;color:var(--mut);background:var(--line2);border-radius:999px;padding:5px 11px}
+.chip.on{background:#e5edfd;color:var(--acc)}
+.grp{font-size:11px;color:#98a1ad;letter-spacing:.05em;padding:16px 20px 6px}
+.obj{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;font-size:13px;color:#37414e}
+.obj .ic{width:24px;height:24px;flex:0 0 24px;border-radius:6px;background:#eef1f6;font-size:10.5px;color:#5c6675;display:flex;align-items:center;justify-content:center;font-weight:600}
+.obj .nm{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.obj .v{font-size:11.5px;color:var(--mut)}
+.obj.on{background:#f1f6ff;color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.tree-foot{margin-top:auto;padding:14px 20px;border-top:1px solid var(--line2);font-size:11.5px;color:#98a1ad;line-height:1.6}
+/* ---------- 右：主区 ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:68px;flex:0 0 68px;display:flex;align-items:center;gap:26px;padding:0 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+.crumb{font-size:12px;color:var(--mut)}
+.crumb b{font-size:16px;color:var(--txt);font-weight:650;margin-left:8px}
+.top .sp{flex:1}
+.mini{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.mini b{font-size:15px;color:var(--txt);font-weight:650}
+.btn{font-size:12px;color:#3d4753;background:var(--line2);border-radius:8px;padding:7px 13px}
+.btn.p{background:#e5edfd;color:var(--acc)}
+/* 砖墙 */
+.wall{flex:1;min-height:0;display:grid;grid-template-columns:1.55fr 1fr 1fr;grid-template-rows:1.12fr 1fr 1fr;gap:12px;padding:12px}
+.brick{background:var(--panel);border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.bh{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.bh .t{font-size:13px;font-weight:650;color:#2b3440}
+.bh .s{font-size:11.5px;color:#98a1ad}
+.bh .r{margin-left:auto;font-size:11.5px;color:var(--acc)}
+.big{font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.unit{font-size:12px;color:var(--mut);margin-left:4px}
+.kv{display:flex;flex-direction:column;gap:2px}
+.kv .k{font-size:11.5px;color:#98a1ad}
+.kv .v{font-size:19px;font-weight:650}
+.dot{width:7px;height:7px;border-radius:999px;display:inline-block;vertical-align:middle}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.g{background:#b9c2ce}
+.rowbar{display:flex;align-items:center;gap:10px;font-size:12.5px;height:50px}
+.rowbar .nm{width:96px;color:#4a545f}
+.rowbar .tr{flex:1;height:8px;background:var(--line2);border-radius:999px;overflow:hidden}
+.rowbar .tr i{display:block;height:100%;background:var(--acc);border-radius:999px}
+.rowbar .tr i.g2{background:#60a5fa}
+.rowbar .tr i.w{background:#fbbf24}
+.rowbar .v{width:74px;text-align:right;font-weight:600}
+.grid8{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cell{display:flex;align-items:center;gap:8px;background:var(--line2);border-radius:10px;padding:8px 10px;font-size:12px}
+.cell .ic{width:22px;height:22px;border-radius:5px;background:#fff;font-size:10px;color:#5c6675;display:flex;align-items:center;justify-content:center;font-weight:600}
+.cell .nm{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cell .v{font-size:11px;color:var(--mut)}
+.issue{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:12.5px}
+.issue .lv{width:6px;height:6px;border-radius:999px;margin-top:6px;flex:0 0 6px}
+.issue .tx{flex:1;line-height:1.45}
+.issue .tx .sub{font-size:11px;color:#98a1ad}
+.issue .go{font-size:11.5px;color:var(--acc)}</style>
+</head>
+<body>
+
+<!-- ============ T1 总览：树 + 顶读数 + 8 砖 ============ -->
+<section class="screen" id="s-t1">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj on"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="obj"><span class="ic">BR</span><span class="nm">br-lan 桥接</span><span class="v">4 口</span></div>
+    <div class="grp">接口 · 物理</div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth0 · 2.5G</span><span class="v">1G</span></div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth1 · 2.5G</span><span class="v">807M</span></div>
+    <div class="obj"><span class="ic">wf</span><span class="nm">wlan0 · 5G</span><span class="v">21 台</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62%</span></div>
+    <div class="obj"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12 订阅</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="obj"><span class="ic">BL</span><span class="nm">阻断规则</span><span class="v">760</span></div>
+    <div class="tree-foot">对象就是目录：点谁，进谁的家页。</div>
+  </aside>
+  <div class="main">
+    <div class="top">
+      <span class="crumb"><b>总览</b></span>
+      <span class="sp"></span>
+      <div class="mini"><span class="dot ok"></span>网通 <b>862</b> ↓ <b>42.6</b> ↑ Mbps</div>
+      <div class="mini">CPU <b>12%</b></div>
+      <div class="mini">内存 <b>38%</b></div>
+      <div class="mini"><span class="dot warn"></span>待处理 <b>4</b></div>
+      <div class="mini" style="color:#98a1ad">3 秒前刷新</div>
+      <span class="btn p">全部展开</span>
+    </div>
+    <div class="wall">
+      <!-- 1 WAN1 hero -->
+      <div class="brick" data-col="a-main" style="grid-column:span 2">
+        <div class="bh"><span class="t">WAN1 电信 1000M</span><span class="s">PPPoE · 拨号方式</span><span class="r">这条链路 →</span></div>
+        <div style="display:flex;gap:52px;align-items:flex-end">
+          <div class="kv"><span class="k">下行</span><span class="big">862<span class="unit">Mbps</span></span></div>
+          <div class="kv"><span class="k">上行</span><span class="big">42.6<span class="unit">Mbps</span></span></div>
+          <div class="kv"><span class="k">延迟 / 丢包</span><span class="v">9.4<span class="unit">ms</span> · 0.0<span class="unit">%</span></span></div>
+          <div class="kv"><span class="k">本次连接</span><span class="v">26 <span class="unit">天</span></span></div>
+          <div class="kv"><span class="k">单包大小</span><span class="v">1492 <span class="unit">探测过</span></span></div>
+          <div class="kv"><span class="k">经它出去</span><span class="v">34 <span class="unit">台</span></span></div>
+        </div>
+        <svg viewBox="0 0 1560 190" style="width:100%;flex:1;min-height:0;margin-top:10px">
+          <g stroke="#eef1f6"><line x1="0" y1="34" x2="1560" y2="34"/><line x1="0" y1="88" x2="1560" y2="88"/><line x1="0" y1="142" x2="1560" y2="142"/></g>
+          <polyline fill="none" stroke="#2563eb" stroke-width="3" points="0,138 60,116 120,124 180,92 240,100 300,80 360,88 420,104 480,86 540,94 600,74 660,82 720,100 780,114 840,92 900,82 960,68 1020,26 1080,58 1140,68 1200,52 1260,60 1320,76 1380,62 1440,54 1500,46 1560,42"/>
+          <polyline fill="none" stroke="#e8a33d" stroke-width="3" points="0,164 60,158 120,162 180,154 240,156 300,152 360,156 420,160 480,154 540,152 600,150 660,154 720,158 780,162 840,156 900,152 960,148 1020,152 1080,156 1140,154 1200,150 1260,152 1320,156 1380,154 1440,150 1500,148 1560,146"/>
+          <g fill="#98a1ad" font-size="11"><text x="0" y="182">30 分钟前</text><text x="700" y="182">15 分钟</text><text x="1476" y="182">现在</text></g>
+          <g font-size="11" fill="#6a7480"><text x="1490" y="56">下行</text><text x="1490" y="160">上行</text></g>
+        </svg>
+        <div style="display:flex;gap:28px;font-size:11.5px;color:#98a1ad;border-top:1px solid var(--line2);padding-top:9px">
+          <span><span class="dot bad"></span> 昨夜断开 3 次：02:14 / 02:18 / 03:30</span>
+          <span>最久 38 秒</span><span>切到 WAN2 累计 2m12s</span>
+        </div>
+      </div>
+      <!-- 2 系统 -->
+      <div class="brick" data-col="a-ring">
+        <div class="bh"><span class="t">这台设备</span><span class="s">运行 26 天</span></div>
+        <div style="display:flex;gap:20px;align-items:center;justify-content:center;flex:1">
+          <svg viewBox="0 0 150 150" style="width:138px;height:138px">
+            <circle cx="75" cy="75" r="58" fill="none" stroke="#eef1f6" stroke-width="15"/>
+            <circle cx="75" cy="75" r="58" fill="none" stroke="#2563eb" stroke-width="15" stroke-dasharray="44 321" transform="rotate(-90 75 75)" stroke-linecap="round"/>
+            <text x="75" y="73" text-anchor="middle" font-size="25" font-weight="700" fill="#161b23">12%</text>
+            <text x="75" y="92" text-anchor="middle" font-size="10.5" fill="#98a1ad">CPU</text>
+          </svg>
+          <svg viewBox="0 0 150 150" style="width:138px;height:138px">
+            <circle cx="75" cy="75" r="58" fill="none" stroke="#eef1f6" stroke-width="15"/>
+            <circle cx="75" cy="75" r="58" fill="none" stroke="#15803d" stroke-width="15" stroke-dasharray="139 226" transform="rotate(-90 75 75)" stroke-linecap="round"/>
+            <text x="75" y="73" text-anchor="middle" font-size="25" font-weight="700" fill="#161b23">38%</text>
+            <text x="75" y="92" text-anchor="middle" font-size="10.5" fill="#98a1ad">内存</text>
+          </svg>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 6px;border-top:1px solid var(--line2);padding-top:10px">
+          <div class="kv"><span class="k">温度</span><span class="v">52<span class="unit">°C</span></span></div>
+          <div class="kv"><span class="k">磁盘</span><span class="v">41<span class="unit">%</span></span></div>
+          <div class="kv"><span class="k">在线设备</span><span class="v">34</span></div>
+          <div class="kv"><span class="k">负载 1 分钟</span><span class="v">0.42</span></div>
+          <div class="kv"><span class="k">连续运行</span><span class="v">26 天</span></div>
+          <div class="kv"><span class="k">上次重启</span><span class="v">12-01</span></div>
+        </div>
+      </div>
+      <!-- 3 出口 -->
+      <div class="brick" data-col="a-exit">
+        <div class="bh"><span class="t">出口</span><span class="s">6 条 · 在用 5</span></div>
+        <div class="rowbar"><span class="nm">WAN1</span><span class="tr"><i style="width:86%"></i></span><span class="v">862M</span></div>
+        <div class="rowbar"><span class="nm">WAN2</span><span class="tr"><i class="g2" style="width:0%"></i></span><span class="v">0M</span></div>
+        <div class="rowbar"><span class="nm">Tailscale</span><span class="tr"><i class="g2" style="width:5%"></i></span><span class="v">48M</span></div>
+        <div class="rowbar"><span class="nm">Docker 网桥</span><span class="tr"><i class="g2" style="width:2%"></i></span><span class="v">12M</span></div>
+        <div class="rowbar"><span class="nm">AP 上行</span><span class="tr"><i class="w" style="width:31%"></i></span><span class="v">312M</span></div>
+        <div class="rowbar"><span class="nm">直连规则</span><span class="tr"><i class="w" style="width:22%"></i></span><span class="v">3 条</span></div>
+        <div style="margin-top:auto;font-size:11.5px;color:#98a1ad;line-height:1.55;border-top:1px solid var(--line2);padding-top:9px">WAN2 待机：主链路断时 38 秒自动切；切回要手动。WAN3 已停用（硬件移除）。</div>
+      </div>
+      <!-- 4 接入设备 -->
+      <div class="brick" data-col="a-dev">
+        <div class="bh"><span class="t">接入设备</span><span class="s">34 台在线</span><span class="r">按带宽 Top5</span></div>
+        <div class="rowbar"><span class="nm">NAS-4bay</span><span class="tr"><i style="width:96%"></i></span><span class="v">412M</span></div>
+        <div class="rowbar"><span class="nm">MacBook</span><span class="tr"><i style="width:66%"></i></span><span class="v">286M</span></div>
+        <div class="rowbar"><span class="nm">客厅电视</span><span class="tr"><i style="width:25%"></i></span><span class="v">109M</span></div>
+        <div class="rowbar"><span class="nm">台式机</span><span class="tr"><i class="g2" style="width:15%"></i></span><span class="v">64M</span></div>
+        <div class="rowbar"><span class="nm">iPhone</span><span class="tr"><i class="g2" style="width:5%"></i></span><span class="v">22M</span></div>
+        <div class="rowbar"><span class="nm" style="color:#98a1ad">其他 29 台</span><span class="tr"><i class="g2" style="width:26%"></i></span><span class="v">118M</span></div>
+        <div style="margin-top:auto;display:flex;gap:12px;font-size:11.5px;color:#98a1ad;border-top:1px solid var(--line2);padding-top:9px"><span>在线 34</span><span>今日新增 2</span><span>被控 1</span><span>未识别 0</span></div>
+      </div>
+      <!-- 5 应用 -->
+      <div class="brick" data-col="a-app">
+        <div class="bh"><span class="t">应用</span><span class="s">8 个 · 5 运行</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+          <div class="cell"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86M</span></div>
+          <div class="cell"><span class="ic">ag</span><span class="nm">AdGuard</span><span class="v">62%</span></div>
+          <div class="cell"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12</span></div>
+          <div class="cell"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+          <div class="cell"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+          <div class="cell"><span class="ic">sb</span><span class="nm">sing-box</span><span class="v">已停 3 天</span></div>
+          <div class="cell"><span class="ic">zt</span><span class="nm">ZeroTier</span><span class="v">未启用</span></div>
+          <div class="cell"><span class="ic">wg</span><span class="nm">WireGuard</span><span class="v">未启用</span></div>
+        </div>
+        <div style="margin-top:auto;border-top:1px solid var(--line2);padding-top:8px">
+          <div class="rowbar" style="height:30px"><span class="nm" style="width:92px;color:#98a1ad">占用 Top3</span><span style="flex:1;font-size:12px">Docker</span><b>210M</b></div>
+          <div class="rowbar" style="height:30px"><span class="nm" style="width:92px"></span><span style="flex:1;font-size:12px">mihomo</span><b>86M</b></div>
+          <div class="rowbar" style="height:30px"><span class="nm" style="width:92px"></span><span style="flex:1;font-size:12px">AdGuard</span><b>62M</b></div>
+          <div style="font-size:11.5px;color:#98a1ad;margin-top:4px">3 个未启用：点开看"启用后会占什么"</div>
+        </div>
+      </div>
+      <!-- 6 待处理 -->
+      <div class="brick" data-col="a-issue">
+        <div class="bh"><span class="t">待处理</span><span class="s">5 条 · 最久 3 天</span></div>
+        <div class="issue"><span class="lv" style="background:#b91c1c"></span><span class="tx"><div>WAN1 昨夜断开 3 次</div><div class="sub">02:14 起，每次约 38 秒，切 WAN2 累计 2m12s</div></span><span class="go">看曲线 →</span></div>
+        <div class="issue"><span class="lv" style="background:#b45309"></span><span class="tx"><div>WAN2 待机未做健康探测</div><div class="sub">切过去时可能才发现它也不通</div></span><span class="go">开启 →</span></div>
+        <div class="issue"><span class="lv" style="background:#b45309"></span><span class="tx"><div>配置备份 3 天未做</div><div class="sub">上次 12-24 03:10，保留 3 版</div></span><span class="go">立即备份 →</span></div>
+        <div class="issue"><span class="lv" style="background:#2563eb"></span><span class="tx"><div>端口转发 5 条待复核</div><div class="sub">22（SSH）已停用但仍在表内</div></span><span class="go">去复核 →</span></div>
+        <div class="issue" style="border-bottom:none"><span class="lv" style="background:#b45309"></span><span class="tx"><div>DNS 上游 1 台超时 12 次</div><div class="sub">223.5.5.5 近 1 小时 12 次 &gt;100ms</div></span><span class="go">换上游 →</span></div>
+        <div style="margin-top:auto;display:flex;gap:14px;font-size:11.5px;color:#98a1ad;border-top:1px solid var(--line2);padding-top:9px"><span>已处理今日 3</span><span>忽略 1</span></div>
+      </div>
+      <!-- 7 分流 -->
+      <div class="brick" data-col="a-flow">
+        <div class="bh"><span class="t">分流 / 阻断</span><span class="s">今日 1.2M 次判定</span></div>
+        <div style="display:flex;gap:16px;align-items:center;flex:1">
+          <svg viewBox="0 0 150 150" style="width:176px;height:176px">
+            <circle cx="75" cy="75" r="57" fill="none" stroke="#2563eb" stroke-width="17" stroke-dasharray="175 183" transform="rotate(-90 75 75)"/>
+            <circle cx="75" cy="75" r="57" fill="none" stroke="#16a34a" stroke-width="17" stroke-dasharray="106 252" transform="rotate(114 75 75)"/>
+            <circle cx="75" cy="75" r="57" fill="none" stroke="#dc2626" stroke-width="17" stroke-dasharray="42 316" transform="rotate(198 75 75)"/>
+            <text x="75" y="72" text-anchor="middle" font-size="20" font-weight="700" fill="#161b23">62%</text>
+            <text x="75" y="90" text-anchor="middle" font-size="10" fill="#98a1ad">代理占比</text>
+          </svg>
+          <div style="flex:1;font-size:12px">
+            <div class="rowbar" style="height:34px"><span class="dot" style="background:#2563eb"></span><span class="nm" style="width:52px">代理</span><b>62%</b></div>
+            <div class="rowbar" style="height:34px"><span class="dot" style="background:#16a34a"></span><span class="nm" style="width:52px">直连</span><b>31%</b></div>
+            <div class="rowbar" style="height:34px"><span class="dot" style="background:#dc2626"></span><span class="nm" style="width:52px">阻断</span><b>7%</b></div>
+            <div style="border-top:1px solid var(--line2);margin-top:4px;padding-top:4px">
+              <div class="rowbar" style="height:34px"><span class="nm" style="width:92px;color:#98a1ad">广告域名</span><b>4120</b></div>
+              <div class="rowbar" style="height:34px"><span class="nm" style="width:92px;color:#98a1ad">追踪域名</span><b>780</b></div>
+              <div class="rowbar" style="height:34px"><span class="nm" style="width:92px;color:#98a1ad">规则总数</span><b>4120</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 8 变更 -->
+      <div class="brick" data-col="a-chg">
+        <div class="bh"><span class="t">最近变更</span><span class="s">8 条</span><span class="r">全部 →</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;font-size:12.5px">
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">16:04</span><span style="flex:1">规则集更新 4120 条</span><span style="color:#2563eb;font-size:11.5px">可撤回</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">11:32</span><span style="flex:1">内存阈值 回滚</span><span style="color:#98a1ad;font-size:11.5px">已回滚</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">11:30</span><span style="flex:1">单包大小 1500→1492</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">08:41</span><span style="flex:1">拦截名单 1.2M</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">03:10</span><span style="flex:1">容器路径调整</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">12-26</span><span style="flex:1">新增端口转发 5 条</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">12-25</span><span style="flex:1">WAN2 加入备用</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0"><span style="width:50px;color:#98a1ad">12-24</span><span style="flex:1">DNS 上游 1 台改 223.5.5.5</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="width:50px;color:#98a1ad">12-23</span><span style="flex:1">Tailscale 新增节点 1</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+          <div class="rowbar" style="height:auto;padding:7px 0"><span style="width:50px;color:#98a1ad">12-22</span><span style="flex:1">WAN3 停用（硬件移除）</span><span style="color:#98a1ad;font-size:11.5px">已生效</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ T2 清单：树 + 8 行 + 浮层 ============ -->
+<section class="screen" id="s-t2">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj on"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="obj"><span class="ic">BR</span><span class="nm">br-lan 桥接</span><span class="v">4 口</span></div>
+    <div class="grp">接口 · 物理</div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth0 · 2.5G</span><span class="v">1G</span></div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth1 · 2.5G</span><span class="v">807M</span></div>
+    <div class="obj"><span class="ic">wf</span><span class="nm">wlan0 · 5G</span><span class="v">21 台</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62%</span></div>
+    <div class="obj"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12 订阅</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="obj"><span class="ic">BL</span><span class="nm">阻断规则</span><span class="v">760</span></div>
+    <div class="tree-foot">清单页不改结构：同一套树，只换主区。</div>
+  </aside>
+  <div class="main" style="position:relative">
+    <div class="top">
+      <span class="crumb"><b>链路</b> · 3 条</span>
+      <span class="sp"></span>
+      <span class="btn">按带宽排序</span>
+      <span class="btn">只看在用的</span>
+      <span class="btn p">新增链路</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)">
+      <span class="chip on">在用 3</span><span class="chip">待机 1</span><span class="chip">停用 2</span>
+      <span style="flex:1"></span>
+      <span style="font-size:12px;color:#98a1ad">行内就能改；点行看详情</span>
+    </div>
+    <div style="display:flex;align-items:center;height:44px;padding:0 24px;font-size:11.5px;color:#98a1ad;background:var(--panel);border-bottom:1px solid var(--line2)">
+      <span style="width:340px">名称 / 类型</span><span style="width:150px">状态</span><span style="width:230px">下行 / 上行</span><span style="width:240px">延迟 / 丢包</span><span style="width:180px">在线时长</span><span style="width:380px">经它出去的</span><span style="flex:1">最近变更</span>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column">
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2);background:#f6f9ff;box-shadow:inset 3px 0 0 #2563eb">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650">WAN1 电信 1000M</div><div style="font-size:11.5px;color:#98a1ad">PPPoE · 拨号方式 · eth0</div></div>
+        <div style="width:150px"><span class="dot ok"></span> 在用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">862 / 42.6 <span style="font-size:11px;color:#98a1ad">Mbps</span></div>
+        <div style="width:240px">9.4ms · 0.0%</div>
+        <div style="width:180px">26 天</div>
+        <div style="width:380px;font-size:12px">默认路由 1 · 端口转发 5 · 设备 34</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">11:30 单包大小 1500→1492</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2)">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650">WAN2 联通 300M</div><div style="font-size:11.5px;color:#98a1ad">DHCP · 自动获取 · eth1</div></div>
+        <div style="width:150px"><span class="dot warn"></span> 待机</div>
+        <div style="width:230px;font-size:15px;font-weight:600">0 / 0 <span style="font-size:11px;color:#98a1ad">Mbps</span></div>
+        <div style="width:240px">— 未探测</div>
+        <div style="width:180px">3 天</div>
+        <div style="width:380px;font-size:12px">备用路由 1 · 切过 3 次</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">12-25 加入备用</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2)">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650">LAN 192.168.10.1</div><div style="font-size:11.5px;color:#98a1ad">静态 · br-lan · 网关</div></div>
+        <div style="width:150px"><span class="dot ok"></span> 在用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">1G / 807M <span style="font-size:11px;color:#98a1ad">Mbps</span></div>
+        <div style="width:240px">0.4ms · 0.0%</div>
+        <div style="width:180px">26 天</div>
+        <div style="width:380px;font-size:12px">设备 34 · DHCP 租约 41</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">11-30 掩码调整</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2)">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650">br-lan 桥接</div><div style="font-size:11.5px;color:#98a1ad">桥接 · eth2 / eth3 / wlan0</div></div>
+        <div style="width:150px"><span class="dot ok"></span> 在用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">1G / 812M <span style="font-size:11px;color:#98a1ad">Mbps</span></div>
+        <div style="width:240px">0.2ms · 0.0%</div>
+        <div style="width:180px">26 天</div>
+        <div style="width:380px;font-size:12px">4 口 · 无线 21 台 · 有线 13 台</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">12-24 加入 4 口</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2)">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650">AP 上行 wlan0</div><div style="font-size:11.5px;color:#98a1ad">虚拟 · 21 台 · 5G</div></div>
+        <div style="width:150px"><span class="dot ok"></span> 在用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">312 / 96 <span style="font-size:11px;color:#98a1ad">Mbps</span></div>
+        <div style="width:240px">2.1ms · 0.2%</div>
+        <div style="width:180px">26 天</div>
+        <div style="width:380px;font-size:12px">无线 21 台 · 信道 149</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">12-24 加入 4 口</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2)">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650">Tailscale 出口</div><div style="font-size:11.5px;color:#98a1ad">虚拟 · 4 节点 · DERP 直连</div></div>
+        <div style="width:150px"><span class="dot ok"></span> 在用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">48 / 12 <span style="font-size:11px;color:#98a1ad">Mbps</span></div>
+        <div style="width:240px">8ms · 0.1%</div>
+        <div style="width:180px">4 天</div>
+        <div style="width:380px;font-size:12px">4 节点 · 子网路由 2</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">12-23 新增节点</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2)">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650">Docker 网桥</div><div style="font-size:11.5px;color:#98a1ad">虚拟 · 3 容器 · 172.17.0.0</div></div>
+        <div style="width:150px"><span class="dot ok"></span> 在用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">12 / 4 <span style="font-size:11px;color:#98a1ad">Mbps</span></div>
+        <div style="width:240px">0.1ms · 0.0%</div>
+        <div style="width:180px">26 天</div>
+        <div style="width:380px;font-size:12px">容器 3 · 映射 2</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">03:10 路径调整</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2);color:#8a929f">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650;color:#8a929f">WAN3 移动 500M</div><div style="font-size:11.5px;color:#98a1ad">PPPoE · 硬件已移除</div></div>
+        <div style="width:150px"><span class="dot g"></span> 停用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">—</div>
+        <div style="width:240px">—</div>
+        <div style="width:180px">—</div>
+        <div style="width:380px;font-size:12px">0 条归属</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">12-02 停用</div>
+      </div>
+      <div style="height:118px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line2);color:#8a929f">
+        <div style="width:340px"><div style="font-size:15px;font-weight:650;color:#8a929f">DMZ 隧道</div><div style="font-size:11.5px;color:#98a1ad">虚拟 · 未建立</div></div>
+        <div style="width:150px"><span class="dot g"></span> 停用</div>
+        <div style="width:230px;font-size:15px;font-weight:600">—</div>
+        <div style="width:240px">—</div>
+        <div style="width:180px">—</div>
+        <div style="width:380px;font-size:12px">0 条归属</div>
+        <div style="flex:1;color:#98a1ad;font-size:12px">11-08 停用</div>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;padding:0 24px;background:#f8fafc">
+        <div style="width:520px;color:#98a1ad;font-size:12.5px">想加第四条？先确认有物理口；停用的两条可以清理。</div>
+        <div style="flex:1"></div>
+        <div style="width:160px;text-align:right"><span class="dot g"></span> <span style="font-size:12px;color:#2563eb">清理停用 2</span></div>
+      </div>
+    </div>
+    <!-- 浮层详情 540 -->
+    <div data-col="a2-flow" data-name="浮层详情" style="position:absolute;right:0;top:68px;bottom:0;width:540px;background:var(--panel);box-shadow:-14px 0 40px rgba(22,27,35,.14);border-left:1px solid var(--line);display:flex;flex-direction:column">
+      <div style="padding:18px 22px;border-bottom:1px solid var(--line2)">
+        <div style="font-size:11.5px;color:#98a1ad">链路 / WAN1</div>
+        <div style="font-size:19px;font-weight:700;margin-top:4px">WAN1 电信 1000M</div>
+        <div style="font-size:12px;color:#98a1ad;margin-top:4px">浮在清单之上，不占栏宽；关掉就回到清单</div>
+      </div>
+      <div style="padding:16px 22px;display:flex;flex-direction:column;gap:14px;font-size:12.5px">
+        <div><div style="color:#98a1ad;font-size:11.5px">拨号方式</div><div style="font-weight:600;margin-top:2px">PPPoE · 账号 138****8821</div></div>
+        <div><div style="color:#98a1ad;font-size:11.5px">地址</div><div style="font-weight:600;margin-top:2px">112.94.18.6 / 223.5.5.5</div></div>
+        <div><div style="color:#98a1ad;font-size:11.5px">单包大小</div><div style="font-weight:600;margin-top:2px">1492 · 3 天前探测通过</div></div>
+        <div><div style="color:#98a1ad;font-size:11.5px">经它出去的</div><div style="font-weight:600;margin-top:2px">默认路由 1 · 策略路由 3 · 端口转发 5 · 设备 34</div></div>
+        <div style="border-top:1px solid var(--line2);padding-top:12px"><div style="color:#98a1ad;font-size:11.5px">这一项坏了会怎样</div><div style="margin-top:4px;line-height:1.6">所有走默认路由的设备断网；38 秒后切 WAN2；回滚保留 3 版。</div></div>
+      </div>
+      <div style="margin-top:auto;padding:16px 22px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:8px">
+        <span class="btn p" style="text-align:center;padding:11px">打开家页</span>
+        <span class="btn" style="text-align:center;padding:11px">就地改拨号</span>
+        <span class="btn" style="text-align:center;padding:11px;background:#fdeaea;color:#b91c1c">断开并切到 WAN2</span>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============ T3 对象家页：树 + 读数带 + 拓扑/健康 + 表 + 上下文 ============ -->
+<section class="screen" id="s-t3">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj on"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="obj"><span class="ic">BR</span><span class="nm">br-lan 桥接</span><span class="v">4 口</span></div>
+    <div class="grp">接口 · 物理</div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth0 · 2.5G</span><span class="v">1G</span></div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth1 · 2.5G</span><span class="v">807M</span></div>
+    <div class="obj"><span class="ic">wf</span><span class="nm">wlan0 · 5G</span><span class="v">21 台</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62%</span></div>
+    <div class="obj"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12 订阅</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="obj"><span class="ic">BL</span><span class="nm">阻断规则</span><span class="v">760</span></div>
+    <div class="tree-foot">同一个对象，只在一个地方有真身。</div>
+  </aside>  <div class="main">
+    <div class="top">
+      <span class="crumb">链路 / <b>WAN1 电信 1000M</b></span>
+      <span class="sp"></span>
+      <span class="btn">原地展开</span>
+      <span class="btn p">编辑</span>
+    </div>
+    <div style="flex:1;min-height:0;display:flex">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+        <div style="display:flex;gap:12px;padding:12px;flex:0 0 auto">
+          <div class="brick" style="flex:1;padding:14px 18px">
+            <div class="kv"><span class="k">下行 / 上行</span></div>
+            <div style="display:flex;align-items:flex-end;gap:8px;margin-top:2px"><span class="big" style="font-size:34px">862<span class="unit">/ 42.6</span></span><span class="unit">Mbps</span></div>
+            <div style="font-size:11.5px;color:#98a1ad;margin-top:4px">30 分钟曲线 → 下方</div>
+          </div>
+          <div class="brick" style="flex:1;padding:14px 18px">
+            <div class="kv"><span class="k">延迟 / 丢包</span></div>
+            <div style="font-size:26px;font-weight:650;margin-top:6px">9.4<span class="unit">ms</span></div>
+            <div style="font-size:11.5px;color:#98a1ad;margin-top:4px">丢包 0.0% · 抖动 1.2ms</div>
+          </div>
+          <div class="brick" style="flex:1;padding:14px 18px">
+            <div class="kv"><span class="k">本次连接</span></div>
+            <div style="font-size:26px;font-weight:650;margin-top:6px">26 <span class="unit">天</span></div>
+            <div style="font-size:11.5px;color:#98a1ad;margin-top:4px">断开 0 次 · 24 小时</div>
+          </div>
+          <div class="brick" style="flex:1.6;padding:14px 18px">
+            <div class="bh" style="margin:0"><span class="t">近 30 分钟</span><span class="s">下行 / 上行</span></div>
+            <svg viewBox="0 0 420 96" style="width:100%;flex:1;min-height:0">
+              <polyline fill="none" stroke="#2563eb" stroke-width="3" points="0,72 40,58 80,64 120,44 160,52 200,38 240,46 280,30 320,36 360,24 400,28 420,22"/>
+              <polyline fill="none" stroke="#e8a33d" stroke-width="3" points="0,88 40,84 80,86 120,80 160,82 200,78 240,80 280,76 320,80 360,74 400,78 420,76"/>
+            </svg>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;padding:0 12px;flex:0 0 360px">
+          <div class="brick" style="flex:1">
+            <div class="bh"><span class="t">这条链路走到哪</span><span class="s">点点节点就能改</span></div>
+            <div class="topo-box" style="position:relative;width:100%;flex:1;min-height:250px">
+              <svg viewBox="0 0 700 250" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%">
+                <line x1="146" y1="126" x2="318" y2="126" stroke="#2563eb" stroke-width="9"/>
+                <line x1="458" y1="126" x2="594" y2="82" stroke="#2563eb" stroke-width="5"/>
+                <line x1="458" y1="126" x2="594" y2="178" stroke="#c8d2e0" stroke-width="2" stroke-dasharray="6 4"/>
+                <rect x="50" y="102" width="96" height="48" rx="10" fill="#eef3fd" stroke="#cfdcf7"/>
+                <text x="98" y="130" text-anchor="middle" font-size="12" fill="#3d4753">eth1 2.5G</text>
+                <rect x="318" y="94" width="140" height="64" rx="12" fill="#2563eb"/>
+                <text x="388" y="122" text-anchor="middle" font-size="14" fill="#fff" font-weight="600">WAN1</text>
+                <text x="388" y="140" text-anchor="middle" font-size="10" fill="#cfe0ff">862M · 26 天</text>
+                <rect x="594" y="58" width="106" height="48" rx="10" fill="#eaf6ee" stroke="#c6e3cf"/>
+                <text x="647" y="88" text-anchor="middle" font-size="12" fill="#15803d">电信网关</text>
+                <rect x="594" y="154" width="106" height="44" rx="10" fill="#f6f7f9" stroke="#e2e7ee"/>
+                <text x="647" y="180" text-anchor="middle" font-size="11" fill="#98a1ad">WAN2 待机</text>
+                <text x="232" y="116" text-anchor="middle" font-size="10" fill="#6a7480">862 Mbps</text>
+                <text x="530" y="76" text-anchor="middle" font-size="10" fill="#6a7480">638 Mbps</text>
+                <text x="388" y="186" text-anchor="middle" font-size="10" fill="#98a1ad">线粗 = 流量；虚线 = 待机</text>
+              </svg>
+            </div>
+            <div style="display:flex;gap:26px;font-size:12px;border-top:1px solid var(--line2);padding-top:9px">
+              <span style="color:#6a7480">承载</span><b>862 / 1000 Mbps</b><span style="color:#6a7480">经此设备</span><b>34 台</b><span style="color:#6a7480">端口转发</span><b>5 条</b><span style="color:#6a7480">策略路由</span><b>3 条</b>
+            </div>
+          </div>
+          <div class="brick" style="flex:1">
+            <div class="bh"><span class="t">这条链路的健康</span><span class="s">近 30 分钟 · 每 10s</span><span class="r" style="color:#b91c1c">1 问题</span></div>
+            <div style="font-size:12.5px;line-height:1.7;flex:0 0 auto">
+              <div><span class="dot bad"></span> 昨夜 02:14 起断开 3 次 · 每次 38 秒 · 自动切 WAN2 累计 2m12s</div>
+              <div><span class="dot ok"></span> 单包大小 1492 已探测 · 3 天前通过</div>
+            </div>
+            <svg viewBox="0 0 700 110" preserveAspectRatio="none" style="width:100%;height:132px;flex:0 0 132px;margin-top:6px">
+              <g stroke="#eef1f6"><line x1="0" y1="24" x2="700" y2="24"/><line x1="0" y1="56" x2="700" y2="56"/><line x1="0" y1="88" x2="700" y2="88"/></g>
+              <polyline fill="none" stroke="#15803d" stroke-width="3" points="0,58 40,54 80,56 120,52 160,54 200,50 240,54 280,52 320,48 360,50 400,46 440,50 480,48 520,52 560,48 600,50 640,46 680,48 700,46"/>
+            </svg>
+            <div style="font-size:11.5px;color:#98a1ad;margin-top:6px">24 小时断开分布（每小时一格，红=有断开）</div>
+            <div style="display:flex;gap:3px;margin-top:5px;height:22px">
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#f0b8b8;border-radius:3px"></span><span style="flex:1;background:#f0b8b8;border-radius:3px"></span>
+              <span style="flex:1;background:#f0b8b8;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+              <span style="flex:1;background:#e9edf3;border-radius:3px"></span><span style="flex:1;background:#e9edf3;border-radius:3px"></span>
+            </div>
+            <div style="font-size:12px;display:flex;gap:20px;border-top:1px solid var(--line2);padding-top:8px"><span style="color:#6a7480">失败</span><b>0 次</b><span style="color:#6a7480">达标 9.0–9.8ms</span><b>100%</b><span style="color:#6a7480">24h 断开</span><b>3 次</b></div>
+          </div>
+        </div>
+          <div class="bh"><span class="t">经此链路的 7 条端口转发</span><span class="s">改完一条即时生效</span><span class="r">全部转发 →</span></div>
+          <div style="flex:1;display:flex;flex-direction:column;font-size:12.5px">
+            <div style="display:flex;height:32px;align-items:center;color:#98a1ad;font-size:11px"><span style="width:130px">外部端口</span><span style="width:190px">内部地址</span><span style="width:240px">用途</span><span style="width:110px">命中 / 24h</span><span style="width:210px">归属</span><span style="width:140px">最近改动</span><span style="flex:1">状态</span></div>
+            <div style="height:88px;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:130px;font-weight:600">8443</span><span style="width:190px">192.168.10.42:443</span><span style="width:240px"><div>NAS 管理</div><div style="font-size:11px;color:#98a1ad">上次命中 21:38</div></span><span style="width:110px">1 842 次</span><span style="width:210px;font-size:12px;color:#6a7480">默认路由</span><span style="width:140px;font-size:12px;color:#6a7480">12-26</span><span style="flex:1"><span class="dot ok"></span> 生效</span></div>
+            <div style="height:88px;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:130px;font-weight:600">8080</span><span style="width:190px">192.168.10.88:80</span><span style="width:240px"><div>开发调试</div><div style="font-size:11px;color:#98a1ad">上次命中 20:11</div></span><span style="width:110px">396 次</span><span style="width:210px;font-size:12px;color:#6a7480">默认路由</span><span style="width:140px;font-size:12px;color:#6a7480">12-26</span><span style="flex:1"><span class="dot ok"></span> 生效</span></div>
+            <div style="height:88px;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:130px;font-weight:600">9000</span><span style="width:190px">192.168.10.42:9000</span><span style="width:240px"><div>MinIO 对象存储</div><div style="font-size:11px;color:#98a1ad">上次命中 21:44</div></span><span style="width:110px">2 104 次</span><span style="width:210px;font-size:12px;color:#6a7480">默认路由</span><span style="width:140px;font-size:12px;color:#6a7480">12-26</span><span style="flex:1"><span class="dot ok"></span> 生效</span></div>
+            <div style="height:88px;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:130px;font-weight:600">1883</span><span style="width:190px">192.168.10.42:1883</span><span style="width:240px"><div>MQTT 外网接入</div><div style="font-size:11px;color:#98a1ad">上次命中 18:02</div></span><span style="width:110px">18 次</span><span style="width:210px;font-size:12px;color:#6a7480">默认路由</span><span style="width:140px;font-size:12px;color:#6a7480">12-26</span><span style="flex:1"><span class="dot ok"></span> 生效</span></div>
+            <div style="height:88px;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:130px;font-weight:600">443</span><span style="width:190px">192.168.10.42:443</span><span style="width:240px"><div>反代入口（同 8443）</div><div style="font-size:11px;color:#98a1ad">上次命中 21:38</div></span><span style="width:110px">2 018 次</span><span style="width:210px;font-size:12px;color:#6a7480">默认路由</span><span style="width:140px;font-size:12px;color:#6a7480">12-26</span><span style="flex:1"><span class="dot ok"></span> 生效</span></div>
+            <div style="height:88px;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:130px;font-weight:600">9090</span><span style="width:190px">192.168.1.1:9090</span><span style="width:240px"><div>面板兜底</div><div style="font-size:11px;color:#98a1ad">上次命中 09:12</div></span><span style="width:110px">4 次</span><span style="width:210px;font-size:12px;color:#6a7480">默认路由</span><span style="width:140px;font-size:12px;color:#6a7480">12-26</span><span style="flex:1"><span class="dot ok"></span> 生效</span></div>
+            <div style="height:88px;display:flex;align-items:center;border-top:1px solid var(--line2);color:#8a929f"><span style="width:130px;font-weight:600">22</span><span style="width:190px">192.168.10.42:22</span><span style="width:240px"><div>SSH 跳板</div><div style="font-size:11px;color:#98a1ad">上次命中 12-24</div></span><span style="width:110px">6 次</span><span style="width:210px;font-size:12px;color:#6a7480">默认路由</span><span style="width:140px;font-size:12px;color:#6a7480">12-26</span><span style="flex:1"><span class="dot g"></span> 已停用</span></div>
+            <div style="flex:0 0 40px;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12px;color:#98a1ad">6 条生效 · 1 条停用 · 今日新增命中 4 060 次</div>
+          </div>
+      </div>
+      <div data-col="b-ctx" data-name="上下文" style="width:420px;flex:0 0 420px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;padding:0">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--line2)">
+          <div style="font-size:11.5px;color:#98a1ad">上下文</div>
+          <div style="font-size:18px;font-weight:700;margin-top:3px">WAN1</div>
+        </div>
+        <div style="padding:8px 20px 0;flex:1;overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px"><span style="color:#6a7480">拨号方式</span><span style="font-weight:600;text-align:right">PPPoE · 138****8821</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px"><span style="color:#6a7480">地址</span><span style="font-weight:600;text-align:right">112.94.18.6 / 223.5.5.5</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px"><span style="color:#6a7480">单包大小</span><span style="font-weight:600;text-align:right">1492 · 已探测</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px"><span style="color:#6a7480">默认路由</span><span style="font-weight:600;text-align:right">1 条</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px"><span style="color:#6a7480">策略路由</span><span style="font-weight:600;text-align:right">3 条</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px"><span style="color:#6a7480">端口转发</span><span style="font-weight:600;text-align:right">5 条</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px"><span style="color:#6a7480">在链设备</span><span style="font-weight:600;text-align:right">34 台</span></div>
+          <div style="margin-top:14px;padding:12px;background:#fdf6ee;border-radius:10px;font-size:12px;line-height:1.65">
+            <b style="color:#b45309">这一项坏了会怎样</b><br>所有走默认路由的设备断网；38 秒后切 WAN2；回滚保留 3 版。
+          </div>
+          <div style="margin-top:12px;font-size:11.5px;color:#98a1ad">最近 3 次变更</div>
+          <div style="font-size:12px;line-height:1.9;color:#3d4753">11:30 单包大小 1500→1492<br>12-24 加入 4 口<br>12-02 WAN3 停用</div>
+        </div>
+        <div style="margin-top:auto;padding:14px 20px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:8px">
+          <span class="btn p" style="text-align:center;padding:11px">就地改拨号</span>
+          <span class="btn" style="text-align:center;padding:11px">看全部日志</span>
+          <span class="btn" style="text-align:center;padding:11px;background:#fdeaea;color:#b91c1c">断开并切到 WAN2</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============ T4 设置表单：树 + 分组表单 + 影响面 ============ -->
+<section class="screen" id="s-t4">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj on"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="obj"><span class="ic">BR</span><span class="nm">br-lan 桥接</span><span class="v">4 口</span></div>
+    <div class="grp">接口 · 物理</div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth0 · 2.5G</span><span class="v">1G</span></div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth1 · 2.5G</span><span class="v">807M</span></div>
+    <div class="obj"><span class="ic">wf</span><span class="nm">wlan0 · 5G</span><span class="v">21 台</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62%</span></div>
+    <div class="obj"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12 订阅</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="obj"><span class="ic">BL</span><span class="nm">阻断规则</span><span class="v">760</span></div>
+    <div class="tree-foot">同一个对象，只在一个地方有真身。</div>
+  </aside>  <div class="main">
+    <div class="top"><span class="crumb">链路 / <b>WAN1 · 编辑</b></span><span class="sp"></span><span class="btn">放弃改动</span><span class="btn p">保存并生效</span></div>
+    <div style="flex:1;min-height:0;display:flex">
+      <div style="flex:1;min-width:0;padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+        <div class="brick" style="padding:16px 22px">
+          <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px"><span style="font-size:15px;font-weight:650">拨号</span><span style="font-size:11.5px;color:#98a1ad">改了立刻断线重拨</span></div>
+          <div style="display:flex;gap:18px;padding:15px 0;border-bottom:1px solid var(--line2);align-items:flex-start">
+            <div style="width:170px;font-size:12.5px;color:#4a545f;padding-top:7px">拨号方式</div>
+            <div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">PPPoE<span style="color:#98a1ad">▾</span></div></div>
+            <div style="flex:1;font-size:11.5px;color:#98a1ad;padding-top:8px;line-height:1.5">换成 DHCP 需要重新填账号，切换期间断网约 20 秒</div>
+          </div>
+          <div style="display:flex;gap:18px;padding:15px 0;border-bottom:1px solid var(--line2);align-items:flex-start">
+            <div style="width:170px;font-size:12.5px;color:#4a545f;padding-top:7px">账号</div>
+            <div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">138****8821<span style="color:#98a1ad">▾</span></div></div>
+            <div style="flex:1;font-size:11.5px;color:#98a1ad;padding-top:8px;line-height:1.5">运营商账号，只显示尾号</div>
+          </div>
+          <div style="display:flex;gap:18px;padding:15px 0;border-bottom:1px solid var(--line2);align-items:flex-start">
+            <div style="width:170px;font-size:12.5px;color:#4a545f;padding-top:7px">密码</div>
+            <div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">••••••••<span style="color:#98a1ad">▾</span></div></div>
+            <div style="flex:1;font-size:11.5px;color:#98a1ad;padding-top:8px;line-height:1.5">保存后不可再读，只能重置</div>
+          </div>
+        </div>
+        <div class="brick" style="padding:16px 22px">
+          <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px"><span style="font-size:15px;font-weight:650">单包大小</span><span style="font-size:11.5px;color:#98a1ad">改错会大面积断网</span></div>
+          <div style="display:flex;gap:18px;padding:15px 0;border-bottom:1px solid var(--line2);align-items:flex-start">
+            <div style="width:170px;font-size:12.5px;color:#4a545f;padding-top:7px">单包大小</div>
+            <div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">1492（探测通过）<span style="color:#98a1ad">▾</span></div></div>
+            <div style="flex:1;font-size:11.5px;color:#98a1ad;padding-top:8px;line-height:1.5">探测过：1500 不通，1492 通；手工改小会降低吞吐</div>
+          </div>
+          <div style="display:flex;gap:18px;padding:15px 0;border-bottom:1px solid var(--line2);align-items:flex-start">
+            <div style="width:170px;font-size:12.5px;color:#4a545f;padding-top:7px">自动探测</div>
+            <div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">开启 · 每次拨号前<span style="color:#98a1ad">▾</span></div></div>
+            <div style="flex:1;font-size:11.5px;color:#98a1ad;padding-top:8px;line-height:1.5">关掉后只能用上次的结果</div>
+          </div>
+        </div>
+        <div class="brick" style="padding:16px 22px">
+          <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px"><span style="font-size:15px;font-weight:650">故障切换</span><span style="font-size:11.5px;color:#98a1ad">这条链路的备份关系</span></div>
+          <div style="display:flex;gap:18px;padding:15px 0;border-bottom:1px solid var(--line2);align-items:flex-start">
+            <div style="width:170px;font-size:12.5px;color:#4a545f;padding-top:7px">备用链路</div>
+            <div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">WAN2 联通 300M<span style="color:#98a1ad">▾</span></div></div>
+            <div style="flex:1;font-size:11.5px;color:#98a1ad;padding-top:8px;line-height:1.5">主链路断 38 秒后切换；切回要手动</div>
+          </div>
+          <div style="display:flex;gap:18px;padding:15px 0;border-bottom:1px solid var(--line2);align-items:flex-start">
+            <div style="width:170px;font-size:12.5px;color:#4a545f;padding-top:7px">健康探测</div>
+            <div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">每 10 秒 · 3 次失败判定<span style="color:#98a1ad">▾</span></div></div>
+            <div style="flex:1;font-size:11.5px;color:#98a1ad;padding-top:8px;line-height:1.5">WAN2 还没开探测，切过去可能也不通</div>
+          </div>
+        </div>
+        <div class="brick" style="padding:16px 22px;flex:1;min-height:0">
+          <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px"><span style="font-size:15px;font-weight:650">生效范围</span><span style="font-size:11.5px;color:#98a1ad">只有这些对象会受影响</span></div>
+          <div style="display:flex;gap:12px;font-size:12px">
+            <div style="flex:1;background:var(--line2);border-radius:10px;padding:12px"><div style="color:#98a1ad;font-size:11.5px">默认路由</div><b>1 条 · 全部设备</b></div>
+            <div style="flex:1;background:var(--line2);border-radius:10px;padding:12px"><div style="color:#98a1ad;font-size:11.5px">策略路由</div><b>3 条 · 9 台设备</b></div>
+            <div style="flex:1;background:var(--line2);border-radius:10px;padding:12px"><div style="color:#98a1ad;font-size:11.5px">端口转发</div><b>5 条 · 4 台内网</b></div>
+            <div style="flex:1;background:var(--line2);border-radius:10px;padding:12px"><div style="color:#98a1ad;font-size:11.5px">在线设备</div><b>34 台</b></div>
+          </div>
+          <div style="margin-top:14px;font-size:12.5px;flex:1;display:flex;flex-direction:column">
+            <div style="display:flex;height:30px;align-items:center;color:#98a1ad;font-size:11px"><span style="width:220px">对象</span><span style="width:340px">会变成什么</span><span style="flex:1">失败时</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:220px">默认路由 1 条</span><span style="width:340px">重新拨号后自动跟随</span><span style="flex:1;color:#6a7480">20 秒内自愈</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:220px">策略路由 3 条</span><span style="width:340px">9 台设备按新地址出网</span><span style="flex:1;color:#6a7480">需重连一次</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:220px">端口转发 5 条</span><span style="width:340px">外网地址不变</span><span style="flex:1;color:#6a7480">无需处理</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:220px">Tailscale 出口 1 条</span><span style="width:340px">走 WAN2 时自动改出口</span><span style="flex:1;color:#6a7480">手工确认</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:220px">在线设备 34 台</span><span style="width:340px">地址不变，链路重连</span><span style="flex:1;color:#6a7480">自动恢复</span></div>
+          </div>
+        </div>
+        <div class="brick" style="padding:16px 22px">
+          <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px"><span style="font-size:15px;font-weight:650">日志与诊断</span><span style="font-size:11.5px;color:#98a1ad">出问题先看这里</span></div>
+          <div style="display:flex;gap:18px;padding:14px 0;border-bottom:1px solid var(--line2);align-items:flex-start"><div style="width:170px;font-size:12.5px;color:#4a545f">记录级别</div><div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">信息（默认）<span style="color:#98a1ad">▾</span></div></div><div style="flex:1;font-size:11.5px;color:#98a1ad">调成调试每天多写 40MB</div></div>
+          <div style="display:flex;gap:18px;padding:14px 0;align-items:flex-start"><div style="width:170px;font-size:12.5px;color:#4a545f">保留天数</div><div style="width:420px"><div style="height:40px;border:1px solid #dbe1ea;border-radius:8px;display:flex;align-items:center;padding:0 11px;font-size:12.5px;justify-content:space-between">30 天<span style="color:#98a1ad">▾</span></div></div><div style="flex:1;font-size:11.5px;color:#98a1ad">当前占 41% 磁盘</div></div>
+        </div>
+      </div>
+      <div data-col="b-ctx" data-name="上下文" style="width:420px;flex:0 0 420px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;padding:0">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--line2)">
+          <div style="font-size:11.5px;color:#98a1ad">保存前检查</div>
+          <div style="font-size:15px;font-weight:650;margin-top:4px">3 项会变</div>
+        </div>
+        <div style="padding:12px 20px;flex:1">
+          <div style="font-size:12.5px;line-height:1.8">
+            <div><span class="dot warn"></span> 断开重拨 · 约 20 秒</div>
+            <div><span class="dot warn"></span> 34 台设备断网</div>
+            <div><span class="dot ok"></span> 端口转发自动跟随</div>
+          </div>
+          <div style="margin-top:16px;font-size:11.5px;color:#98a1ad">上次改动</div>
+          <div style="font-size:12px;line-height:1.8;color:#3d4753">11:30 单包大小 1500→1492（本人）<br>12-24 加入 4 口（本人）</div>
+          <div style="margin-top:16px;padding:12px;background:#f1f6ff;border-radius:10px;font-size:12px;line-height:1.6;color:#2563eb">改错了怎么办：保存时自动留一版，30 天内可一键回到这一版。</div>
+        </div>
+        <div style="margin-top:auto;padding:14px 20px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:8px">
+          <span class="btn p" style="text-align:center;padding:11px">保存并生效</span>
+          <span class="btn" style="text-align:center;padding:11px">只保存不生效</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============ T5 单功能：树 + 读数 + 探测图 + 记录 ============ -->
+<section class="screen" id="s-t5">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj on"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="obj"><span class="ic">BR</span><span class="nm">br-lan 桥接</span><span class="v">4 口</span></div>
+    <div class="grp">接口 · 物理</div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth0 · 2.5G</span><span class="v">1G</span></div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth1 · 2.5G</span><span class="v">807M</span></div>
+    <div class="obj"><span class="ic">wf</span><span class="nm">wlan0 · 5G</span><span class="v">21 台</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62%</span></div>
+    <div class="obj"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12 订阅</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="obj"><span class="ic">BL</span><span class="nm">阻断规则</span><span class="v">760</span></div>
+    <div class="tree-foot">同一个对象，只在一个地方有真身。</div>
+  </aside>  <div class="main">
+    <div class="top"><span class="crumb">监控 / <b>WAN1 质量</b></span><span class="sp"></span><span class="btn">近 24 小时</span><span class="btn p">导出</span></div>
+    <div style="flex:1;min-height:0;display:flex">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;padding:12px;gap:12px">
+        <div style="display:flex;gap:12px;flex:0 0 118px">
+          <div class="brick" style="flex:1;padding:12px 18px"><div class="kv"><span class="k">平均延迟</span></div><div style="font-size:26px;font-weight:650;margin-top:2px">9.4<span class="unit">ms</span></div><div style="font-size:11.5px;color:#98a1ad">基线 8.6ms · +0.8</div></div>
+          <div class="brick" style="flex:1;padding:12px 18px"><div class="kv"><span class="k">丢包</span></div><div style="font-size:26px;font-weight:650;margin-top:2px">0.0<span class="unit">%</span></div><div style="font-size:11.5px;color:#98a1ad">24h 内最高 0.4%</div></div>
+          <div class="brick" style="flex:1;padding:12px 18px"><div class="kv"><span class="k">抖动</span></div><div style="font-size:26px;font-weight:650;margin-top:2px">1.2<span class="unit">ms</span></div><div style="font-size:11.5px;color:#98a1ad">达标线 &lt; 3ms</div></div>
+          <div class="brick" style="flex:1;padding:12px 18px"><div class="kv"><span class="k">断开</span></div><div style="font-size:26px;font-weight:650;margin-top:2px">3 <span class="unit">次</span></div><div style="font-size:11.5px;color:#98a1ad">02:14 / 02:18 / 03:30</div></div>
+          <div class="brick" style="flex:1;padding:12px 18px"><div class="kv"><span class="k">探测</span></div><div style="font-size:26px;font-weight:650;margin-top:2px">8 640 <span class="unit">次</span></div><div style="font-size:11.5px;color:#98a1ad">每 10s · 失败 0</div></div>
+        </div>
+        <div class="brick" style="flex:0 0 356px">
+          <div class="bh"><span class="t">24 小时延迟 / 丢包</span><span class="s">每 10 秒一次</span><span class="r">阈值 12ms</span></div>
+          <svg viewBox="0 0 1500 230" preserveAspectRatio="none" style="width:100%;height:230px;flex:0 0 230px">
+            <g stroke="#eef1f6"><line x1="0" y1="46" x2="1500" y2="46"/><line x1="0" y1="92" x2="1500" y2="92"/><line x1="0" y1="138" x2="1500" y2="138"/><line x1="0" y1="184" x2="1500" y2="184"/></g>
+            <line x1="0" y1="50" x2="1500" y2="50" stroke="#f3b4b4" stroke-width="2"/>
+            <polyline fill="none" stroke="#15803d" stroke-width="3" points="0,100 60,92 120,98 180,84 240,90 300,96 360,88 420,100 480,92 540,98 600,90 660,96 720,100 780,84 840,92 900,96 960,88 1020,100 1080,92 1140,98 1200,90 1260,96 1320,92 1380,98 1440,90 1500,96"/>
+            <g fill="#c8d2e0"><rect x="1150" y="208" width="12" height="12"/><rect x="1186" y="208" width="12" height="12"/></g>
+            <g font-size="11" fill="#98a1ad"><text x="0" y="228">00:00</text><text x="360" y="228">06:00</text><text x="720" y="228">12:00</text><text x="1080" y="228">18:00</text><text x="1440" y="228">24:00</text></g>
+          </svg>
+        </div>
+        <div class="brick" style="flex:1;min-height:0">
+          <div class="bh"><span class="t">分段统计</span><span class="s">按 4 小时切</span><span class="r">看最差那段</span></div>
+          <div style="flex:1;display:flex;flex-direction:column;font-size:12.5px">
+            <div style="display:flex;height:30px;align-items:center;color:#98a1ad;font-size:11px"><span style="width:150px">时段</span><span style="width:170px">平均延迟</span><span style="width:150px">最高</span><span style="width:110px">丢包</span><span style="width:110px">断开</span><span style="flex:1">评价</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:150px">00–04</span><span style="width:170px;font-weight:600">9.8ms</span><span style="width:150px">14.2ms</span><span style="width:110px">0.2%</span><span style="width:110px">3 次</span><span style="flex:1;color:#b91c1c">最差 · 凌晨掉线</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:150px">04–08</span><span style="width:170px;font-weight:600">9.2ms</span><span style="width:150px">10.4ms</span><span style="width:110px">0.0%</span><span style="width:110px">0 次</span><span style="flex:1;color:#15803d">达标</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:150px">08–12</span><span style="width:170px;font-weight:600">9.1ms</span><span style="width:150px">9.9ms</span><span style="width:110px">0.0%</span><span style="width:110px">0 次</span><span style="flex:1;color:#15803d">达标</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:150px">12–16</span><span style="width:170px;font-weight:600">9.6ms</span><span style="width:150px">11.8ms</span><span style="width:110px">0.0%</span><span style="width:110px">0 次</span><span style="flex:1;color:#15803d">达标</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:150px">16–20</span><span style="width:170px;font-weight:600">9.5ms</span><span style="width:150px">10.6ms</span><span style="width:110px">0.0%</span><span style="width:110px">0 次</span><span style="flex:1;color:#15803d">达标</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2)"><span style="width:150px">20–24</span><span style="width:170px;font-weight:600">9.3ms</span><span style="width:150px">10.1ms</span><span style="width:110px">0.0%</span><span style="width:110px">0 次</span><span style="flex:1;color:#15803d">达标</span></div>
+          </div>
+        </div>
+        <div class="brick" style="flex:0 0 300px">
+          <div class="bh"><span class="t">最近记录</span><span class="s">阈值越界与断开</span><span class="r">全部 →</span></div>
+          <div style="flex:1;display:flex;flex-direction:column;font-size:12.5px">
+            <div style="flex:1;display:flex;align-items:center;gap:16px;border-top:1px solid var(--line2)"><span style="width:60px;color:#98a1ad;font-size:11.5px">03:30</span><span class="dot bad"></span><span style="flex:1">断开 38 秒 · 自动切 WAN2</span><span style="width:120px;color:#98a1ad">恢复 03:31</span></div>
+            <div style="flex:1;display:flex;align-items:center;gap:16px;border-top:1px solid var(--line2)"><span style="width:60px;color:#98a1ad;font-size:11.5px">02:18</span><span class="dot bad"></span><span style="flex:1">断开 36 秒 · 自动切 WAN2</span><span style="width:120px;color:#98a1ad">恢复 02:19</span></div>
+            <div style="flex:1;display:flex;align-items:center;gap:16px;border-top:1px solid var(--line2)"><span style="width:60px;color:#98a1ad;font-size:11.5px">02:14</span><span class="dot bad"></span><span style="flex:1">断开 38 秒 · 自动切 WAN2</span><span style="width:120px;color:#98a1ad">恢复 02:15</span></div>
+            <div style="flex:1;display:flex;align-items:center;gap:16px;border-top:1px solid var(--line2)"><span style="width:60px;color:#98a1ad;font-size:11.5px">01:52</span><span class="dot warn"></span><span style="flex:1">延迟越界 14.2ms · 1 次</span><span style="width:120px;color:#98a1ad">下一次 9.1ms</span></div>
+            <div style="flex:1;display:flex;align-items:center;gap:16px;border-top:1px solid var(--line2)"><span style="width:60px;color:#98a1ad;font-size:11.5px">12-26</span><span class="dot warn"></span><span style="flex:1">延迟越界 13.8ms · 2 次</span><span style="width:120px;color:#98a1ad">已恢复</span></div>
+          </div>
+        </div>
+      </div>
+      <div data-col="b-ctx" data-name="上下文" style="width:420px;flex:0 0 420px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;padding:0">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--line2)"><div style="font-size:11.5px;color:#98a1ad">相关入口</div><div style="font-size:15px;font-weight:650;margin-top:4px">不在这页改</div></div>
+        <div style="padding:12px 20px;flex:1;font-size:12.5px;line-height:2.1">
+          <div>· 改探测参数 → 设置 / 故障切换</div>
+          <div>· 看这条链路的全部对象 → 家页</div>
+          <div>· 换备用链路 → 链路清单</div>
+          <div style="margin-top:14px;font-size:11.5px;color:#98a1ad;line-height:1.7">这页只回答"这条链路质量好不好"，不做改配置的入口——改配置都在家页右栏。</div>
+        </div>
+        <div style="margin-top:auto;padding:14px 20px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:8px">
+          <span class="btn" style="text-align:center;padding:11px">回到链路家页</span>
+          <span class="btn" style="text-align:center;padding:11px">导出这 24 小时</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============ T6 可视化：树 + 全宽画布 + 上下文 ============ -->
+<section class="screen" id="s-t6">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj on"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="obj"><span class="ic">BR</span><span class="nm">br-lan 桥接</span><span class="v">4 口</span></div>
+    <div class="grp">接口 · 物理</div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth0 · 2.5G</span><span class="v">1G</span></div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth1 · 2.5G</span><span class="v">807M</span></div>
+    <div class="obj"><span class="ic">wf</span><span class="nm">wlan0 · 5G</span><span class="v">21 台</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62%</span></div>
+    <div class="obj"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12 订阅</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="obj"><span class="ic">BL</span><span class="nm">阻断规则</span><span class="v">760</span></div>
+    <div class="tree-foot">八个类型的页，只有三种栏结构。</div>
+  </aside>  <div class="main">
+    <div class="top"><span class="crumb">拓扑 / <b>物理与虚拟</b></span><span class="sp"></span><span class="btn">只看异常</span><span class="btn">按流量着色</span><span class="btn p">导出图纸</span></div>
+    <div style="flex:1;min-height:0;display:flex">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;padding:12px">
+        <div class="brick" style="flex:1;min-height:0;padding:0;position:relative;overflow:hidden;display:flex;flex-direction:column">
+          <div style="position:absolute;left:18px;top:14px;z-index:2;background:#fff;border-radius:10px;padding:9px 13px;font-size:11.5px;color:#6a7480;box-shadow:0 2px 10px rgba(22,27,35,.08)">线粗 = 当前流量 · 虚线 = 待机 · 单击节点即可改</div>
+          <svg viewBox="0 0 1800 1080" preserveAspectRatio="none" style="width:100%;height:100%;display:block;flex:1;min-height:0">
+            <rect x="0" y="0" width="1800" height="1080" fill="#fbfcfd"/>
+            <g stroke="#e9edf3" stroke-width="1"><path d="M0 180 H1800 M0 360 H1800 M0 540 H1800 M0 720 H1800 M0 900 H1800 M300 0 V1080 M600 0 V1080 M900 0 V1080 M1200 0 V1080 M1500 0 V1080"/></g>
+            <!-- Internet -->
+            <rect x="770" y="60" width="260" height="86" rx="14" fill="#f6f7f9" stroke="#e2e7ee"/>
+            <text x="900" y="98" text-anchor="middle" font-size="20" fill="#3d4753">Internet</text>
+            <text x="900" y="124" text-anchor="middle" font-size="13" fill="#98a1ad">862 / 42.6 Mbps</text>
+            <!-- WAN1 -->
+            <line x1="900" y1="146" x2="900" y2="250" stroke="#2563eb" stroke-width="14"/>
+            <rect x="740" y="250" width="320" height="104" rx="14" fill="#2563eb"/>
+            <text x="900" y="292" text-anchor="middle" font-size="22" fill="#fff" font-weight="600">Ostium 路由器</text>
+            <text x="900" y="322" text-anchor="middle" font-size="13" fill="#cfe0ff">8 应用运行 · 4 待处理 · CPU 12%</text>
+            <!-- 待机出口 -->
+            <line x1="1060" y1="302" x2="1340" y2="302" stroke="#c8d2e0" stroke-width="3" stroke-dasharray="10 6"/>
+            <rect x="1340" y="262" width="220" height="80" rx="12" fill="#f6f7f9" stroke="#e2e7ee"/>
+            <text x="1450" y="296" text-anchor="middle" font-size="16" fill="#8a929f">WAN2 待机</text>
+            <text x="1450" y="320" text-anchor="middle" font-size="12" fill="#98a1ad">0 Mbps · 未探测</text>
+            <!-- 交换机 -->
+            <line x1="900" y1="354" x2="900" y2="470" stroke="#2563eb" stroke-width="18"/>
+            <rect x="760" y="470" width="280" height="96" rx="14" fill="#eef3fd" stroke="#cfdcf7"/>
+            <text x="900" y="510" text-anchor="middle" font-size="20" fill="#25508f">br-lan 交换机</text>
+            <text x="900" y="538" text-anchor="middle" font-size="13" fill="#6a7480">4 口 · 812 Mbps · 34 台</text>
+            <!-- AP 三台 -->
+            <line x1="820" y1="566" x2="640" y2="700" stroke="#2563eb" stroke-width="9"/>
+            <line x1="900" y1="566" x2="900" y2="700" stroke="#2563eb" stroke-width="11"/>
+            <line x1="980" y1="566" x2="1160" y2="700" stroke="#2563eb" stroke-width="7"/>
+            <rect x="520" y="700" width="240" height="90" rx="12" fill="#fff" stroke="#e2e7ee"/>
+            <text x="640" y="736" text-anchor="middle" font-size="17" fill="#3d4753">AP 客厅</text>
+            <text x="640" y="760" text-anchor="middle" font-size="12" fill="#98a1ad">8 台 · 96 Mbps</text>
+            <rect x="780" y="700" width="240" height="90" rx="12" fill="#fff" stroke="#e2e7ee"/>
+            <text x="900" y="736" text-anchor="middle" font-size="17" fill="#3d4753">AP 书房</text>
+            <text x="900" y="760" text-anchor="middle" font-size="12" fill="#98a1ad">7 台 · 128 Mbps</text>
+            <rect x="1040" y="700" width="240" height="90" rx="12" fill="#fff" stroke="#e2e7ee"/>
+            <text x="1160" y="736" text-anchor="middle" font-size="17" fill="#3d4753">AP 卧室</text>
+            <text x="1160" y="760" text-anchor="middle" font-size="12" fill="#98a1ad">6 台 · 88 Mbps</text>
+            <!-- NAS -->
+            <line x1="1040" y1="530" x2="1300" y2="620" stroke="#2563eb" stroke-width="16"/>
+            <rect x="1300" y="600" width="250" height="94" rx="12" fill="#eaf6ee" stroke="#c6e3cf"/>
+            <text x="1425" y="638" text-anchor="middle" font-size="17" fill="#15803d">NAS-4bay</text>
+            <text x="1425" y="662" text-anchor="middle" font-size="12" fill="#6a7480">412 Mbps · 5 条转发</text>
+            <!-- 电视 / 手机 -->
+            <line x1="760" y1="530" x2="500" y2="620" stroke="#2563eb" stroke-width="5"/>
+            <rect x="290" y="600" width="210" height="94" rx="12" fill="#fff" stroke="#e2e7ee"/>
+            <text x="395" y="638" text-anchor="middle" font-size="17" fill="#3d4753">客厅电视</text>
+            <text x="395" y="662" text-anchor="middle" font-size="12" fill="#98a1ad">109 Mbps</text>
+            <!-- 无线终端 -->
+            <rect x="480" y="880" width="200" height="84" rx="12" fill="#fbfcfd" stroke="#eef1f6"/>
+            <text x="580" y="914" text-anchor="middle" font-size="16" fill="#6a7480">iPhone · 22M</text>
+            <text x="580" y="938" text-anchor="middle" font-size="12" fill="#98a1ad">经 AP 客厅</text>
+            <rect x="800" y="880" width="200" height="84" rx="12" fill="#fbfcfd" stroke="#eef1f6"/>
+            <text x="900" y="914" text-anchor="middle" font-size="16" fill="#6a7480">MacBook · 286M</text>
+            <text x="900" y="938" text-anchor="middle" font-size="12" fill="#98a1ad">经 AP 书房</text>
+            <rect x="1120" y="880" width="200" height="84" rx="12" fill="#fbfcfd" stroke="#eef1f6"/>
+            <text x="1220" y="914" text-anchor="middle" font-size="16" fill="#6a7480">台式机 · 64M</text>
+            <text x="1220" y="938" text-anchor="middle" font-size="12" fill="#98a1ad">有线</text>
+            <line x1="640" y1="790" x2="580" y2="880" stroke="#e2e7ee" stroke-width="3" stroke-dasharray="8 5"/>
+            <line x1="900" y1="790" x2="900" y2="880" stroke="#e2e7ee" stroke-width="3" stroke-dasharray="8 5"/>
+            <line x1="1160" y1="790" x2="1220" y2="880" stroke="#e2e7ee" stroke-width="3" stroke-dasharray="8 5"/>
+          </svg>
+          <div style="flex:0 0 168px;display:flex;align-items:stretch;border-top:1px solid var(--line2);font-size:12px">
+            <div style="flex:1;padding:12px 18px;border-right:1px solid var(--line2)"><div style="color:#98a1ad;font-size:11.5px">线宽怎么读</div><div style="margin-top:5px;line-height:1.7">14px ≈ 860M 满速<br>3px = 待机（0 Mbps）</div></div>
+            <div style="flex:1;padding:12px 18px;border-right:1px solid var(--line2)"><div style="color:#98a1ad;font-size:11.5px">颜色怎么读</div><div style="margin-top:5px;line-height:1.7">蓝 = 本机主路径<br>绿 = 有端口转发 · 灰 = 待机</div></div>
+            <div style="flex:1;padding:12px 18px;border-right:1px solid var(--line2)"><div style="color:#98a1ad;font-size:11.5px">这张图有多少</div><div style="margin-top:5px;line-height:1.7">9 节点 · 10 连线<br>34 台终端未展开</div></div>
+            <div style="flex:1;padding:12px 18px"><div style="color:#98a1ad;font-size:11.5px">最近一次变化</div><div style="margin-top:5px;line-height:1.7">12-26 16:04 NAS 增 2 条转发<br>12-24 11:30 WAN1 换到 bond 回滚</div></div>
+          </div>
+        </div>
+      </div>
+      <div data-col="b-ctx" data-name="上下文" style="width:420px;flex:0 0 420px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--line2)"><div style="font-size:11.5px;color:#98a1ad">选中</div><div style="font-size:18px;font-weight:700;margin-top:3px">NAS-4bay</div></div>
+        <div style="padding:10px 20px;flex:1;font-size:12.5px;line-height:1.9">
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line2);padding:9px 0"><span style="color:#6a7480">在线</span><b>6 天</b></div>
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line2);padding:9px 0"><span style="color:#6a7480">当前流量</span><b>412 Mbps</b></div>
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line2);padding:9px 0"><span style="color:#6a7480">上行 / 下行</span><b>186 / 412</b></div>
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line2);padding:9px 0"><span style="color:#6a7480">端口转发</span><b>5 条生效</b></div>
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line2);padding:9px 0"><span style="color:#6a7480">最近变更</span><b>12-26 新增 2 条</b></div>
+          <div style="margin-top:12px;padding:12px;background:#fdf6ee;border-radius:10px;line-height:1.65"><b style="color:#b45309">断开会怎样</b><br>5 条端口转发同时失效，外网访问中断；不影响其它设备。</div>
+          <div style="margin-top:12px;font-size:11.5px;color:#98a1ad">同层对象</div>
+          <div style="font-size:12px;line-height:1.9;color:#3d4753">MacBook 286M · 电视 109M<br>台式机 64M · iPhone 22M</div>
+        </div>
+        <div style="margin-top:auto;padding:14px 20px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:8px">
+          <span class="btn p" style="text-align:center;padding:11px">打开设备家页</span>
+          <span class="btn" style="text-align:center;padding:11px;background:#fdeaea;color:#b91c1c">断开这台设备</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============ T7 时序：树 + 密度图 + 事件表 + 筛选 ============ -->
+<section class="screen" id="s-t7">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj on"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="obj"><span class="ic">BR</span><span class="nm">br-lan 桥接</span><span class="v">4 口</span></div>
+    <div class="grp">接口 · 物理</div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth0 · 2.5G</span><span class="v">1G</span></div>
+    <div class="obj"><span class="ic">et</span><span class="nm">eth1 · 2.5G</span><span class="v">807M</span></div>
+    <div class="obj"><span class="ic">wf</span><span class="nm">wlan0 · 5G</span><span class="v">21 台</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62%</span></div>
+    <div class="obj"><span class="ic">mo</span><span class="nm">Mosquitto</span><span class="v">12 订阅</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="obj"><span class="ic">BL</span><span class="nm">阻断规则</span><span class="v">760</span></div>
+    <div class="tree-foot">八个类型的页，只有三种栏结构。</div>
+  </aside>  <div class="main">
+    <div class="top"><span class="crumb">事件 / <b>昨夜到现在</b></span><span class="sp"></span><span class="btn">只看异常</span><span class="btn">24 小时</span><span class="btn p">导出</span></div>
+    <div style="flex:1;min-height:0;display:flex">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;padding:12px;gap:12px">
+        <div class="brick" style="flex:0 0 300px">
+          <div class="bh"><span class="t">事件密度</span><span class="s">每小时 · 按严重度堆叠</span><span class="r">昨夜 02 点最密</span></div>
+          <svg viewBox="0 0 1500 150" preserveAspectRatio="none" style="width:100%;height:100%;flex:1;min-height:0">
+            <g stroke="#eef1f6"><line x1="0" y1="38" x2="1500" y2="38"/><line x1="0" y1="76" x2="1500" y2="76"/><line x1="0" y1="114" x2="1500" y2="114"/></g>
+            <g fill="#f0b8b8"><rect x="62" y="96" width="30" height="30"/><rect x="124" y="90" width="30" height="36"/><rect x="186" y="84" width="30" height="42"/></g>
+            <g fill="#fbd9a8"><rect x="62" y="74" width="30" height="22"/><rect x="124" y="66" width="30" height="24"/><rect x="186" y="72" width="30" height="12"/><rect x="560" y="80" width="30" height="16"/><rect x="1180" y="84" width="30" height="12"/></g>
+            <g fill="#cfe0ff"><rect x="0" y="118" width="30" height="8"/><rect x="248" y="116" width="30" height="10"/><rect x="310" y="120" width="30" height="6"/><rect x="372" y="114" width="30" height="12"/><rect x="434" y="118" width="30" height="8"/><rect x="496" y="116" width="30" height="10"/><rect x="622" y="120" width="30" height="6"/><rect x="684" y="116" width="30" height="10"/><rect x="746" y="118" width="30" height="8"/><rect x="808" y="114" width="30" height="12"/><rect x="870" y="118" width="30" height="8"/><rect x="932" y="120" width="30" height="6"/><rect x="994" y="116" width="30" height="10"/><rect x="1056" y="118" width="30" height="8"/><rect x="1118" y="120" width="30" height="6"/><rect x="1242" y="116" width="30" height="10"/><rect x="1304" y="118" width="30" height="8"/><rect x="1366" y="120" width="30" height="6"/><rect x="1428" y="116" width="30" height="10"/></g>
+            <g font-size="11" fill="#98a1ad"><text x="0" y="146">00</text><text x="180" y="146">03</text><text x="360" y="146">06</text><text x="540" y="146">09</text><text x="720" y="146">12</text><text x="900" y="146">15</text><text x="1080" y="146">18</text><text x="1260" y="146">21</text><text x="1440" y="146">24</text></g>
+          </svg>
+          <div style="display:flex;gap:20px;font-size:11.5px;color:#6a7480;margin-top:4px"><span><span class="dot bad"></span> 严重 3</span><span><span class="dot warn"></span> 警告 6</span><span><span class="dot" style="background:#cfe0ff"></span> 信息 19</span><span>共 28 条</span></div>
+        </div>
+        <div class="brick" style="flex:1;min-height:0">
+          <div class="bh"><span class="t">事件</span><span class="s">按时间倒序 · 一条一行</span><span class="r">28 条 →</span></div>
+          <div style="display:flex;height:28px;align-items:center;color:#98a1ad;font-size:11px"><span style="width:84px">时间</span><span style="width:202px">来源</span><span style="flex:1">事件</span><span style="width:320px">影响</span><span style="width:150px">能做什么</span></div>
+          <div style="flex:1;display:flex;flex-direction:column">
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">03:30</span><span style="width:10px;height:10px;border-radius:999px;background:#b91c1c;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">WAN1</span><span style="flex:1">断开 38 秒</span><span style="width:320px;color:#6a7480">34 台设备短暂断网</span><span style="width:150px;color:#2563eb">看曲线 →</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">03:12</span><span style="width:10px;height:10px;border-radius:999px;background:#2563eb;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">mihomo</span><span style="flex:1">规则集热更新 4120 条</span><span style="width:320px;color:#6a7480">无中断</span><span style="width:150px;color:#2563eb">可撤回</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">02:18</span><span style="width:10px;height:10px;border-radius:999px;background:#b91c1c;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">WAN1</span><span style="flex:1">断开 36 秒</span><span style="width:320px;color:#6a7480">34 台设备短暂断网</span><span style="width:150px;color:#2563eb">看曲线 →</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">02:14</span><span style="width:10px;height:10px;border-radius:999px;background:#b91c1c;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">WAN1</span><span style="flex:1">断开 38 秒（今日首断）</span><span style="width:320px;color:#6a7480">自动切 WAN2 38 秒</span><span style="width:150px;color:#2563eb">看曲线 →</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">01:52</span><span style="width:10px;height:10px;border-radius:999px;background:#b45309;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">WAN1</span><span style="flex:1">延迟越界 14.2ms</span><span style="width:320px;color:#6a7480">部分视频卡顿</span><span style="width:150px;color:#2563eb">下次 9.1ms</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">00:40</span><span style="width:10px;height:10px;border-radius:999px;background:#2563eb;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">AdGuard</span><span style="flex:1">名单更新 1.2M 条</span><span style="width:320px;color:#6a7480">拦截率 61→62%</span><span style="width:150px;color:#2563eb">可撤回</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">12-26 23:10</span><span style="width:10px;height:10px;border-radius:999px;background:#b45309;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">Docker</span><span style="flex:1">容器重启 1 次（内存 210M）</span><span style="width:320px;color:#6a7480">3 容器中断 12 秒</span><span style="width:150px;color:#2563eb">看日志</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">12-26 22:44</span><span style="width:10px;height:10px;border-radius:999px;background:#2563eb;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">Tailscale</span><span style="flex:1">新增节点 1 · 4 节点</span><span style="width:320px;color:#6a7480">子网路由 +1</span><span style="width:150px;color:#2563eb">看节点</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">12-26 21:38</span><span style="width:10px;height:10px;border-radius:999px;background:#2563eb;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">端口转发</span><span style="flex:1">8443 命中 1 842 次</span><span style="width:320px;color:#6a7480">NAS 外网访问正常</span><span style="width:150px;color:#2563eb">看转发</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">12-26 18:02</span><span style="width:10px;height:10px;border-radius:999px;background:#2563eb;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">端口转发</span><span style="flex:1">1883 首次命中</span><span style="width:320px;color:#6a7480">MQTT 外网接入打通</span><span style="width:150px;color:#2563eb">看转发</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">12-26 16:04</span><span style="width:10px;height:10px;border-radius:999px;background:#2563eb;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">规则</span><span style="flex:1">新增 5 条端口转发</span><span style="width:320px;color:#6a7480">外网入口 +5</span><span style="width:150px;color:#2563eb">可撤回</span></div>
+            <div style="flex:1;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px"><span style="width:84px;color:#98a1ad;font-size:11.5px">12-26 11:30</span><span style="width:10px;height:10px;border-radius:999px;background:#b45309;flex:0 0 10px"></span><span style="width:180px;margin-left:12px;color:#4a545f">WAN1</span><span style="flex:1">单包大小 1500→1492</span><span style="width:320px;color:#6a7480">若改错会大面积断网</span><span style="width:150px;color:#2563eb">已回滚可用</span></div>
+          </div>
+        </div>
+      </div>
+      <div data-col="b-ctx" data-name="上下文" style="width:420px;flex:0 0 420px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--line2)"><div style="font-size:11.5px;color:#98a1ad">筛选</div><div style="font-size:15px;font-weight:650;margin-top:3px">先看严重，再看来源</div></div>
+        <div style="padding:12px 20px;flex:1">
+          <div style="font-size:11.5px;color:#98a1ad">严重度</div>
+          <div style="display:flex;gap:8px;margin-top:6px"><span class="chip on">全部 28</span><span class="chip">严重 3</span><span class="chip">警告 6</span><span class="chip">信息 19</span></div>
+          <div style="font-size:11.5px;color:#98a1ad;margin-top:14px">来源</div>
+          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><span class="chip">WAN1 6</span><span class="chip">WAN2 1</span><span class="chip">mihomo 4</span><span class="chip">Docker 3</span><span class="chip">AdGuard 3</span><span class="chip">端口转发 3</span></div>
+          <div style="margin-top:16px;padding:12px;background:#f1f6ff;border-radius:10px;font-size:12px;line-height:1.65;color:#2563eb">28 条里 3 条需要动手：两次断开要查运营商，一次容器重启要查内存。</div>
+          <div style="margin-top:14px;font-size:11.5px;color:#98a1ad">昨夜最重要一条</div>
+          <div style="font-size:12.5px;line-height:1.7;color:#3d4753;margin-top:4px">02:14 起连续 3 次断开，每次 38 秒，全部自动切到 WAN2 —— 说明切换是好的，问题在 WAN1 线路本身。</div>
+        </div>
+        <div style="margin-top:auto;padding:14px 20px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:8px">
+          <span class="btn" style="text-align:center;padding:11px">只看要动手的 3 条</span>
+          <span class="btn" style="text-align:center;padding:11px">导出这段事件</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============ T8 系统页面族：登录 / 错误 / 关于（居中，无树） ============ -->
+<section class="screen" id="s-t8">
+  <div style="flex:1;display:flex;flex-direction:column">
+    <div style="height:68px;flex:0 0 68px;display:flex;align-items:center;gap:12px;padding:0 26px;border-bottom:1px solid var(--line);background:#fff"><span style="width:22px;height:22px;border-radius:6px;background:#2563eb"></span><span style="font-size:17px;font-weight:700">Ostium</span><span style="color:#98a1ad;font-size:12.5px">系统页族 3 页：登录 / 错误 / 关于 —— 同一套走中间、卡片宽度按内容定</span></div>
+    <div style="flex:1;min-height:0;display:flex">
+      <div style="flex:1;background:#eef1f6;display:flex;flex-direction:column;border-right:1px solid var(--line)">
+        <div style="height:44px;flex:0 0 44px;display:flex;align-items:center;padding:0 22px;font-size:11.5px;color:#7b8492;border-bottom:1px solid var(--line2);background:#fff">登录页 · 卡 460 居中 · 无左树无顶条</div>
+        <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:24px 38px">
+        <div class="brick" style="width:100%;max-width:460px;padding:32px 34px">
+          <div style="font-size:24px;font-weight:700">登录</div>
+          <div style="font-size:12.5px;color:#98a1ad;margin-top:6px">10.0.0.2 · 最近登录 12-27 09:12</div>
+          <div style="margin-top:22px;font-size:12px;color:#4a545f">账号</div>
+          <div style="height:46px;border:1px solid #dbe1ea;border-radius:10px;display:flex;align-items:center;padding:0 13px;font-size:13px;color:#8a929f;margin-top:6px">admin</div>
+          <div style="margin-top:14px;font-size:12px;color:#4a545f">密码</div>
+          <div style="height:46px;border:1px solid #dbe1ea;border-radius:10px;display:flex;align-items:center;padding:0 13px;font-size:13px;color:#8a929f;margin-top:6px">••••••••</div>
+          <div style="height:46px;border-radius:10px;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;margin-top:22px">进入</div>
+          <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--line2)">
+            <div style="font-size:11.5px;color:#98a1ad;margin-bottom:6px">同一张卡要能显示四种状态</div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0;color:#b91c1c"><span class="dot bad"></span> 密码错误 · 还剩 3 次</div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0;color:#b91c1c"><span class="dot bad"></span> 已锁定 · 还需 8 分钟</div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0;color:#b45309"><span class="dot warn"></span> 内核未就绪 · 约 20 秒</div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0;color:#6a7480"><span class="dot"></span> 会话超时 · 30 天可选</div>
+          </div>
+          <div style="margin-top:14px;font-size:11.5px;color:#98a1ad;line-height:1.8">5 次失败锁 10 分钟 · 失败会进事件（T7 可查）</div>
+        </div>
+        </div>
+        <div style="flex:0 0 96px;padding:0 22px;display:flex;align-items:center;font-size:11.5px;color:#7b8492;line-height:1.8;border-top:1px solid var(--line2);background:#fff">结构：一列居中卡，宽 460（由 2 个 46 高输入 + 1 个 46 高按钮决定）；上下留白属页面本身，不是没做完。<br>状态：4 种失败态全在同一张卡里，不另开页。</div>
+      </div>
+      <div style="flex:1;background:#fff;display:flex;flex-direction:column;border-right:1px solid var(--line)">
+        <div style="height:44px;flex:0 0 44px;display:flex;align-items:center;padding:0 22px;font-size:11.5px;color:#7b8492;border-bottom:1px solid var(--line2);background:#fff">错误页 · 大码左上 · 出口 2 个</div>
+        <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:24px 38px">
+        <div class="brick" style="width:100%;max-width:620px;padding:32px 34px">
+          <div style="font-size:42px;font-weight:700;letter-spacing:-.02em;color:#2563eb">404</div>
+          <div style="font-size:17px;font-weight:650;margin-top:8px">这个地址没有对应对象</div>
+          <div style="font-size:12.5px;color:#6a7480;margin-top:8px;line-height:1.75">/apps/nonexist 不在对象目录里。<br>可能是应用已卸载，或地址拼错。</div>
+          <div style="margin-top:16px;display:flex;gap:10px"><span class="btn p" style="padding:10px 16px">回到总览</span><span class="btn" style="padding:10px 16px">应用清单（8）</span></div>
+          <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--line2);font-size:11.5px;color:#98a1ad">系统页族共用这一种写法，只换码与解释；四种码一屏说清</div>
+          <div style="display:flex;flex-direction:column;margin-top:6px;font-size:12.5px">
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:62px;font-weight:700;color:#b91c1c">500</span><span style="flex:1">内核返回错误</span><span style="width:160px;color:#6a7480">看诊断包 · T7 事件</span></div>
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:62px;font-weight:700;color:#b45309">403</span><span style="flex:1">没有权限改这一项</span><span style="width:160px;color:#6a7480">需管理员登录</span></div>
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:62px;font-weight:700;color:#15803d">离线</span><span style="flex:1">路由器断网但本机可达</span><span style="width:160px;color:#6a7480">只显示本地缓存</span></div>
+            <div style="height:50px;display:flex;align-items:center"><span style="width:62px;font-weight:700;color:#6a7480">维护</span><span style="flex:1">升级中，页面停写</span><span style="width:160px;color:#6a7480">3 分钟后自动回</span></div>
+          </div>
+        </div>
+        </div>
+        <div style="flex:0 0 96px;padding:0 22px;display:flex;align-items:center;font-size:11.5px;color:#7b8492;line-height:1.8;border-top:1px solid var(--line2);background:#fff">结构：42px 码 + 一句解释 + 2 个出口 + 同族四码对照表（500/403/离线/维护）。<br>四码共用这一种写法，只换码与解释，不另设版式。</div>
+      </div>
+      <div style="flex:1;background:#eef1f6;display:flex;flex-direction:column;border-right:0">
+        <div style="height:44px;flex:0 0 44px;display:flex;align-items:center;padding:0 22px;font-size:11.5px;color:#7b8492;border-bottom:1px solid var(--line2);background:#fff">关于页 · 6 行读数 + 3 个出口</div>
+        <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:24px 38px">
+        <div class="brick" style="width:100%;max-width:700px;padding:32px 34px">
+          <div style="font-size:18px;font-weight:650">关于</div>
+          <div style="font-size:12.5px;color:#98a1ad;margin-top:5px">版本、许可、诊断出口、回滚都在这一页</div>
+          <div style="display:flex;flex-direction:column;margin-top:14px;font-size:12.5px">
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:150px;color:#6a7480">版本</span><b>26.14.0</b><span style="margin-left:auto;color:#15803d;font-size:11.5px">已是最新</span></div>
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:150px;color:#6a7480">内核</span><b>6.6.31 · mihomo v1.19.0</b></div>
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:150px;color:#6a7480">运行时长</span><b>26 天 04 小时</b></div>
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:150px;color:#6a7480">硬件</span><b>4 核 · 4GB · 磁盘 41%</b></div>
+            <div style="height:50px;display:flex;align-items:center;border-bottom:1px solid var(--line2)"><span style="width:150px;color:#6a7480">许可</span><b>GPL-3.0</b></div>
+            <div style="height:50px;display:flex;align-items:center"><span style="width:150px;color:#6a7480">配置版本</span><b>保留 3 版 · 最近 12-24</b></div>
+          </div>
+          <div style="margin-top:18px;padding:12px;background:#f1f6ff;border-radius:10px;font-size:12px;line-height:1.7;color:#2563eb">排障出口只有三个：导出诊断包 · 看 T7 事件 · 回滚上一版配置。三个都在本页底部。</div>
+          <div style="margin-top:16px;display:flex;gap:10px"><span class="btn p" style="padding:11px 16px">检查更新</span><span class="btn" style="padding:11px 16px">导出诊断包</span><span class="btn" style="padding:11px 16px">回滚配置</span></div>
+        </div>
+        </div>
+        <div style="flex:0 0 96px;padding:0 22px;display:flex;align-items:center;font-size:11.5px;color:#7b8492;line-height:1.8;border-top:1px solid var(--line2);background:#fff">结构：左标签 150 / 右读数，行高 50；底部固定 3 个排障出口。无左树的唯一读数页，宽 700 由标签 + 内核名长度决定。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
