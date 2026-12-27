@@ -91,15 +91,9 @@ export default {
   readonly_app: "应用托管 · 只读",
   zone_unassigned: "未分配",
   section_identity: "身份",
-  section_identity_desc:
-    "名称、类型与归属；改归属等于把这个网口划进 WAN 或 LAN。",
   section_address: "地址",
-  section_address_desc:
-    "按接口角色给出可用的地址模式，保存即写入该接口的地址配置。",
   section_wiring: "接线",
-  section_wiring_desc: "网桥成员与所属网桥都在这里可视化调整。",
   section_services: "服务",
-  section_services_desc: "这个接口上跑的服务；点开单项可以继续改参数。",
   fact_name: "名称",
   fact_type: "类型",
   fact_index: "接口索引",
@@ -107,6 +101,12 @@ export default {
   fact_zone: "归属",
   fact_boot: "开机启用",
   fact_admin: "管理状态",
+
+  fact_zone_hint: "改归属等于把这个网口划进 WAN 或 LAN，已建的链路与服务按新归属重新落位。",
+  fact_boot_hint: "开机时自动启用；不影响当前连接。",
+  fact_admin_hint: "立即上下线该接口，不写入启动配置，重启后回到开机启用状态。",
+  danger_hint: "删除后该接口连同它的地址、服务与持久化配置一并移除，不可恢复。",
+  address_enabled_hint: "关掉后这个接口不再取地址，已配置的地址保留。",
   fact_save_failed: "保存失败：{message}",
   readonly_app_hint: "应用托管的接口只读；要改接线或端口请到「应用管理」。",
   wiring_standalone: "独立网口，没有挂在网桥上。",

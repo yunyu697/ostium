@@ -99,17 +99,9 @@ export default {
   readonly_app: "App-managed · read-only",
   zone_unassigned: "Unassigned",
   section_identity: "Identity",
-  section_identity_desc:
-    "Name, type and zone. Changing the zone moves this port into WAN or LAN.",
   section_address: "Address",
-  section_address_desc:
-    "Address modes available for this role; saving writes this interface's address config.",
   section_wiring: "Wiring",
-  section_wiring_desc:
-    "Bridge members and the parent bridge are adjusted here visually.",
   section_services: "Services",
-  section_services_desc:
-    "Services running on this interface. Open one to edit its parameters.",
   fact_name: "Name",
   fact_type: "Type",
   fact_index: "Ifindex",
@@ -117,6 +109,12 @@ export default {
   fact_zone: "Zone",
   fact_boot: "Enable at boot",
   fact_admin: "Admin state",
+
+  fact_zone_hint: "Changing the zone moves this port into WAN or LAN; existing links and services follow the new zone.",
+  fact_boot_hint: "Bring the interface up at boot. Does not affect the current connection.",
+  fact_admin_hint: "Bring the interface up or down now; not written to the boot config, so a reboot restores the boot state.",
+  danger_hint: "Deleting removes this interface together with its addresses, services and persisted config. Irreversible.",
+  address_enabled_hint: "When off the interface stops acquiring an address; the saved address is kept.",
   fact_save_failed: "Save failed: {message}",
   readonly_app_hint:
     "App-managed interfaces are read-only. Change wiring or ports in Apps.",

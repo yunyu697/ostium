@@ -191,6 +191,16 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 3. **清单段 `flex` 三档只有 `0 1 auto` 两头都对**：`1 1 auto` 时筛到 3 行也占满整列、下方留白 400+；`0 0 auto` 时 12 行内容高把 SQM 顶出主栏滚动区、一屏看不到。`0 1 auto` + `min-height:0` 才能既按内容高、又在行多时段内滚。
 4. **旧组件按视口做响应式，进窄栏后不生效**：`IfaceSettingsForm` 的 `@media (max-width:1100px)` 在 620 右栏里不会触发（视口仍 2560），两列照旧并排、事实块与控件错位，`InterfaceServices` 的 `.service-label` 直接横向溢出。改成 `container-type: inline-size` + `@container (max-width:980px/720px)`；组件内沿用 `--hig-*` 时在根上一次性把令牌别名到 `--v0-*`，变量会继承进子组件（地址卡一并换色），比逐处改色更稳。另：段头那枚孤立的 `WAN` 角色标签（`.ifsec-role`，`margin-left:auto` 顶到右缘）与页头 chip、清单「归属」列三重重复，删。
 
+### §6.14 落地实测到的四个坑（N27）
+
+1. **`useAttrs()` 判不到 `defineEmits` 声明过的事件监听器**：`ListTable` 用 `typeof attrs.onSelect === "function"` 判「这页接没接 `@select`」，但 `select` 已在 `defineEmits` 里声明，Vue 3 会把已声明事件的监听器从 `$attrs` 里摘掉 —— `onSelect` 永远是 `undefined`，`clickable` 恒 false、整表挂 `is-static`，点行完全没反应。症状极安静：光标不变成手型、行有点击却什么都不发生，build 与控制台零提示，`/net-settings`「点一行看设置」这个核心交互实际是死的。改读 `getCurrentInstance().vnode.props.onSelect`（模板原始传入的监听器不受 emits 声明影响）。判据本身没错（§3-13「没有抽屉就没有选中对象」），错在判据读错了来源。
+
+2. **窄容器里说明不是「少显示一点」，是把控件挤瘦**：`form-hint`（`flex:1 1 auto`）与 `form-ctl`（`flex:0 1 300`）同行时按比例同缩，586 宽实测归属下拉 186、三个开关行 275 / 210 / 300。改容器查询让说明换行 + 控件锁 300；说明宽必须 `calc(100% - 131px)`（写 `100%` + `margin-left:131px` 实测横向溢出到 717）；跨组件（`IfaceAddressCard`）要 `:deep()`，否则父组件的 scoped 选择器匹配不到子组件字段行。
+
+3. **段壳内再套 `h4` 就是第三层段头**：`pg-sec--panel` 段头 44 → `section.ifsec` 的 13px `h4` → 字段行，同卡里三档标题高度，读者只认最上面那层。段内分组改用 32 组标题行，视觉从属靠字号与颜色（12px 600 `--v0-mut`），不靠再画一条标题。
+
+4. **`.mono` 类全站没有定义**：组件里 `<b class="mono">` 只是挂着名字，没有 `font-family` 规则，MAC / 接口名与普通正文同字形。新增 `.form-val.is-mono` 显式给等宽栈，别再假设旧类名有实现——接手旧组件时先 Grep 类名有没有定义处。
+
 ## §7 禁止项
 
 1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。

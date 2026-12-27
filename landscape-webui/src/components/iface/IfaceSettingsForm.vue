@@ -269,269 +269,226 @@ async function removeMember(port: NetDev) {
       <span>{{ t("netset.readonly_app_hint") }}</span>
     </div>
 
-    <div class="ifsettings-grid">
-      <section class="ifsec">
-        <div class="ifsec-head">
-          <div>
-            <h4>{{ t("netset.section_identity") }}</h4>
-          </div>
-          <n-button
-            v-if="canDelete"
-            class="ifsec-del"
-            size="tiny"
-            quaternary
-            type="error"
-            :loading="deleting"
-            @click="confirmDelete"
-            >{{ t("netset.delete") }}</n-button
-          >
-        </div>
-
-        <div class="id-facts">
-          <div>
-            <span>{{ t("netset.fact_name") }}</span>
-            <b class="mono">{{ node.name }}</b>
-          </div>
-          <div>
-            <span>{{ t("netset.fact_type") }}</span>
-            <b>{{ typeLabel() }}</b>
-          </div>
-          <div>
-            <span>{{ t("netset.fact_index") }}</span>
-            <b class="mono">{{ node.index }}</b>
-          </div>
-          <div>
-            <span>{{ t("netset.fact_mac") }}</span>
-            <b class="mono">{{ node.mac ?? "—" }}</b>
-          </div>
-        </div>
-
-        <div class="id-controls">
-          <label>
-            <span>{{ t("netset.fact_zone") }}</span>
-            <n-select
-              size="small"
-              :value="node.zone_type"
-              :options="zoneOptions"
-              :loading="zoneBusy"
-              :disabled="readonly"
-              @update:value="setZone"
-            />
-          </label>
-          <label class="id-switch">
-            <span>{{ t("netset.fact_boot") }}</span>
-            <n-switch
-              size="small"
-              :value="node.enable_in_boot"
-              :loading="bootBusy"
-              :disabled="readonly"
-              @update:value="setBoot"
-            />
-          </label>
-          <label class="id-switch">
-            <span>{{ t("netset.fact_admin") }}</span>
-            <n-switch
-              size="small"
-              :value="node.dev_status.t === 'up'"
-              :loading="statusBusy"
-              :disabled="readonly"
-              @update:value="setAdminUp"
-            />
-          </label>
-        </div>
-      </section>
-
-      <IfaceAddressCard
-        :node="node"
-        :readonly="readonly"
-        @refresh="emit('refresh')"
-      />
+    <div class="form-group">
+      {{ t("netset.section_identity") }}
+      <span v-if="readonly" class="form-group__act pg-note">{{
+        t("netset.readonly_app")
+      }}</span>
     </div>
 
-    <section class="ifsec">
-      <div class="ifsec-head">
-        <div>
-          <h4>{{ t("netset.section_wiring") }}</h4>
+    <div class="form-grid">
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.fact_name") }}</span>
+        <div class="form-ctl is-auto">
+          <span class="form-val is-mono">{{ node.name }}</span>
         </div>
       </div>
-
-      <div v-if="isBridge" class="member-block">
-        <div class="member-head">
-          <b>{{ t("netset.members_title") }}</b>
-          <span>{{ t("netset.members_desc") }}</span>
-        </div>
-        <div v-if="members.length" class="member-grid">
-          <div v-for="port in members" :key="port.name" class="member-port on">
-            <div class="member-port__id">
-              <span class="mono">{{ port.name }}</span>
-              <span class="member-port__chip">{{ portRole(port) }}</span>
-            </div>
-            <n-button
-              size="tiny"
-              secondary
-              :loading="memberBusy === port.name"
-              :disabled="readonly"
-              @click="removeMember(port)"
-              >{{ t("netset.remove_member") }}</n-button
-            >
-          </div>
-        </div>
-        <div v-else class="member-empty">{{ t("netset.members_empty") }}</div>
-
-        <div class="member-sub">{{ t("netset.available_ports") }}</div>
-        <div v-if="availablePorts.length" class="member-grid">
-          <div
-            v-for="port in availablePorts"
-            :key="port.name"
-            class="member-port"
-          >
-            <div class="member-port__id">
-              <span class="mono">{{ port.name }}</span>
-              <span class="member-port__chip">{{ portRole(port) }}</span>
-              <span v-if="port.controller_name" class="member-port__parent">
-                {{ port.controller_name }}
-              </span>
-            </div>
-            <n-button
-              size="tiny"
-              tertiary
-              :loading="memberBusy === port.name"
-              :disabled="readonly"
-              @click="addMember(port)"
-              >{{ t("netset.add_member") }}</n-button
-            >
-          </div>
-        </div>
-        <div v-else class="member-empty">
-          {{ t("netset.available_ports_empty") }}
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.fact_type") }}</span>
+        <div class="form-ctl is-auto">
+          <span class="form-val">{{ typeLabel() }}</span>
         </div>
       </div>
-
-      <div v-else-if="isMember" class="member-block">
-        <div class="member-head">
-          <b>{{ t("netset.parent_members_title") }}</b>
-          <span>{{ t("netset.parent_members_desc") }}</span>
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.fact_index") }}</span>
+        <div class="form-ctl is-auto">
+          <span class="form-val is-mono">{{ node.index }}</span>
         </div>
-        <div class="member-grid">
+      </div>
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.fact_mac") }}</span>
+        <div class="form-ctl is-auto">
+          <span class="form-val is-mono">{{ node.mac ?? "—" }}</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.fact_zone") }}</span>
+        <div class="form-ctl">
+          <n-select
+            :value="node.zone_type"
+            :options="zoneOptions"
+            :loading="zoneBusy"
+            :disabled="readonly"
+            @update:value="setZone"
+          />
+        </div>
+        <span class="form-hint">{{ t("netset.fact_zone_hint") }}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.fact_boot") }}</span>
+        <div class="form-ctl">
+          <n-switch
+            :value="node.enable_in_boot"
+            :loading="bootBusy"
+            :disabled="readonly"
+            @update:value="setBoot"
+          />
+        </div>
+        <span class="form-hint">{{ t("netset.fact_boot_hint") }}</span>
+      </div>
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.fact_admin") }}</span>
+        <div class="form-ctl">
+          <n-switch
+            :value="node.dev_status.t === 'up'"
+            :loading="statusBusy"
+            :disabled="readonly"
+            @update:value="setAdminUp"
+          />
+        </div>
+        <span class="form-hint">{{ t("netset.fact_admin_hint") }}</span>
+      </div>
+    </div>
+
+    <IfaceAddressCard
+      :node="node"
+      :readonly="readonly"
+      @refresh="emit('refresh')"
+    />
+
+    <div class="form-group">{{ t("netset.section_wiring") }}</div>
+
+    <div v-if="isBridge" class="ifc-wire">
+      <div class="ifc-wire__head">
+        <span>{{ t("netset.members_title") }}</span>
+        <span class="ifc-wire__desc">{{ t("netset.members_desc") }}</span>
+      </div>
+      <div v-if="members.length" class="ifc-ports">
+        <div v-for="port in members" :key="port.name" class="ifc-port">
+          <span class="ifc-port__n">{{ port.name }}</span>
+          <span class="list-chip">{{ portRole(port) }}</span>
           <button
-            v-if="parent"
             type="button"
-            class="member-port on"
+            class="list-act is-muted ifc-port__act"
+            :disabled="readonly || memberBusy === port.name"
+            @click="removeMember(port)"
+            >{{ t("netset.remove_member") }}</button
+          >
+        </div>
+      </div>
+      <div v-else class="ifc-wire__empty">{{ t("netset.members_empty") }}</div>
+
+      <div class="ifc-wire__head">
+        <span>{{ t("netset.available_ports") }}</span>
+      </div>
+      <div v-if="availablePorts.length" class="ifc-ports">
+        <div v-for="port in availablePorts" :key="port.name" class="ifc-port">
+          <span class="ifc-port__n">{{ port.name }}</span>
+          <span class="list-chip">{{ portRole(port) }}</span>
+          <span v-if="port.controller_name" class="ifc-port__p">
+            {{ port.controller_name }}
+          </span>
+          <button
+            type="button"
+            class="list-act ifc-port__act"
+            :disabled="readonly || memberBusy === port.name"
+            @click="addMember(port)"
+            >{{ t("netset.add_member") }}</button
+          >
+        </div>
+      </div>
+      <div v-else class="ifc-wire__empty">
+        {{ t("netset.available_ports_empty") }}
+      </div>
+    </div>
+
+    <div v-else-if="isMember" class="ifc-wire">
+      <div class="ifc-wire__head">
+        <span>{{ t("netset.parent_members_title") }}</span>
+        <span class="ifc-wire__desc">{{ t("netset.parent_members_desc") }}</span>
+      </div>
+      <div class="ifc-ports">
+        <div v-if="parent" class="ifc-port">
+          <span class="ifc-port__n">{{ parent.name }}</span>
+          <span class="list-chip">{{ portRole(parent) }}</span>
+          <span class="ifc-port__p">{{ t("netset.member_of_bridge") }}</span>
+          <button
+            type="button"
+            class="list-act ifc-port__act"
             @click="emit('select', parent)"
+            >{{ t("netset.open_bridge") }}</button
           >
-            <div class="member-port__id">
-              <span class="mono">{{ parent.name }}</span>
-              <span class="member-port__chip">{{ portRole(parent) }}</span>
-              <span class="member-port__parent">{{
-                t("netset.member_of_bridge")
-              }}</span>
-            </div>
-            <span class="member-arrow">{{ t("netset.open_bridge") }}</span>
-          </button>
+        </div>
+        <div v-for="port in siblings" :key="port.name" class="ifc-port">
+          <span class="ifc-port__n">{{ port.name }}</span>
+          <span class="list-chip">{{ portRole(port) }}</span>
+          <span class="ifc-port__p">{{ t("netset.sibling_member") }}</span>
           <button
-            v-for="port in siblings"
-            :key="port.name"
             type="button"
-            class="member-port"
+            class="list-act ifc-port__act"
             @click="emit('select', port)"
+            >{{ t("netset.open_port") }}</button
           >
-            <div class="member-port__id">
-              <span class="mono">{{ port.name }}</span>
-              <span class="member-port__chip">{{ portRole(port) }}</span>
-              <span class="member-port__parent">{{
-                t("netset.sibling_member")
-              }}</span>
-            </div>
-            <span class="member-arrow">{{ t("netset.open_port") }}</span>
-          </button>
         </div>
-        <div v-if="!siblings.length" class="member-empty">
-          {{ t("netset.no_siblings") }}
-        </div>
-        <div class="member-safety">{{ t("netset.member_edit_hint") }}</div>
       </div>
+      <div v-if="!siblings.length" class="ifc-wire__empty">
+        {{ t("netset.no_siblings") }}
+      </div>
+      <div class="ifc-wire__note">{{ t("netset.member_edit_hint") }}</div>
+    </div>
 
-      <div v-else-if="vlanParentName" class="member-block">
-        <div class="member-head">
-          <b>{{ t("netset.vlan_parent_title") }}</b>
-          <span>{{ t("netset.vlan_parent_desc") }}</span>
-        </div>
-        <div class="member-grid">
+    <div v-else-if="vlanParentName" class="ifc-wire">
+      <div class="ifc-wire__head">
+        <span>{{ t("netset.vlan_parent_title") }}</span>
+        <span class="ifc-wire__desc">{{ t("netset.vlan_parent_desc") }}</span>
+      </div>
+      <div class="ifc-ports">
+        <div v-if="vlanParent" class="ifc-port">
+          <span class="ifc-port__n">{{ vlanParent.name }}</span>
+          <span class="list-chip">{{ portRole(vlanParent) }}</span>
+          <span class="ifc-port__p">{{ t("netset.vlan_parent_chip") }}</span>
           <button
-            v-if="vlanParent"
             type="button"
-            class="member-port on"
+            class="list-act ifc-port__act"
             @click="emit('select', vlanParent)"
+            >{{ t("netset.open_port") }}</button
           >
-            <div class="member-port__id">
-              <span class="mono">{{ vlanParent.name }}</span>
-              <span class="member-port__chip">{{ portRole(vlanParent) }}</span>
-              <span class="member-port__parent">{{
-                t("netset.vlan_parent_chip")
-              }}</span>
-            </div>
-            <span class="member-arrow">{{ t("netset.open_port") }}</span>
-          </button>
+        </div>
+        <div v-for="port in vlanSiblings" :key="port.name" class="ifc-port">
+          <span class="ifc-port__n">{{ port.name }}</span>
+          <span class="list-chip">VLAN</span>
+          <span class="ifc-port__p">{{ t("netset.vlan_sibling_chip") }}</span>
           <button
-            v-for="port in vlanSiblings"
-            :key="port.name"
             type="button"
-            class="member-port"
+            class="list-act ifc-port__act"
             @click="emit('select', port)"
+            >{{ t("netset.open_port") }}</button
           >
-            <div class="member-port__id">
-              <span class="mono">{{ port.name }}</span>
-              <span class="member-port__chip">VLAN</span>
-              <span class="member-port__parent">{{
-                t("netset.vlan_sibling_chip")
-              }}</span>
-            </div>
-            <span class="member-arrow">{{ t("netset.open_port") }}</span>
-          </button>
         </div>
-        <div v-if="!vlanParent" class="member-empty">
-          {{ t("netset.vlan_parent_missing", { name: vlanParentName }) }}
-        </div>
-        <div class="member-safety">{{ t("netset.vlan_edit_hint") }}</div>
       </div>
+      <div v-if="!vlanParent" class="ifc-wire__empty">
+        {{ t("netset.vlan_parent_missing", { name: vlanParentName }) }}
+      </div>
+      <div class="ifc-wire__note">{{ t("netset.vlan_edit_hint") }}</div>
+    </div>
 
-      <div v-else-if="childVlans.length" class="member-block">
-        <div class="member-head">
-          <b>{{ t("netset.child_vlan_title") }}</b>
-          <span>{{ t("netset.child_vlan_desc") }}</span>
-        </div>
-        <div class="member-grid">
+    <div v-else-if="childVlans.length" class="ifc-wire">
+      <div class="ifc-wire__head">
+        <span>{{ t("netset.child_vlan_title") }}</span>
+        <span class="ifc-wire__desc">{{ t("netset.child_vlan_desc") }}</span>
+      </div>
+      <div class="ifc-ports">
+        <div v-for="port in childVlans" :key="port.name" class="ifc-port">
+          <span class="ifc-port__n">{{ port.name }}</span>
+          <span class="list-chip">VLAN</span>
+          <span class="ifc-port__p">{{ t("netset.child_vlan_chip") }}</span>
           <button
-            v-for="port in childVlans"
-            :key="port.name"
             type="button"
-            class="member-port"
+            class="list-act ifc-port__act"
             @click="emit('select', port)"
+            >{{ t("netset.open_port") }}</button
           >
-            <div class="member-port__id">
-              <span class="mono">{{ port.name }}</span>
-              <span class="member-port__chip">VLAN</span>
-              <span class="member-port__parent">{{
-                t("netset.child_vlan_chip")
-              }}</span>
-            </div>
-            <span class="member-arrow">{{ t("netset.open_port") }}</span>
-          </button>
-        </div>
-        <div class="member-safety">{{ t("netset.child_vlan_hint") }}</div>
-      </div>
-
-      <div v-else class="member-empty member-empty--standalone">
-        {{ t("netset.wiring_standalone") }}
-      </div>
-    </section>
-
-    <section class="ifsec ifsec--services">
-      <div class="ifsec-head">
-        <div>
-          <h4>{{ t("netset.section_services") }}</h4>
         </div>
       </div>
+      <div class="ifc-wire__note">{{ t("netset.child_vlan_hint") }}</div>
+    </div>
+
+    <div v-else class="ifc-wire__empty ifc-wire__empty--alone">
+      {{ t("netset.wiring_standalone") }}
+    </div>
+
+    <div class="form-group">{{ t("netset.section_services") }}</div>
+    <section class="ifsettings-services">
       <InterfaceServices
         :key="node.name"
         :node="node"
@@ -541,19 +498,29 @@ async function removeMember(port: NetDev) {
         @refresh="emit('refresh')"
       />
     </section>
+
+    <div v-if="canDelete" class="ifc-danger">
+      <span class="ifc-danger__t">{{ t("netset.danger_hint") }}</span>
+      <button
+        type="button"
+        class="list-act ifc-danger__act"
+        :disabled="deleting"
+        @click="confirmDelete"
+        >{{ t("netset.delete") }}</button
+      >
+    </div>
   </div>
 </template>
 
 <style scoped>
-/* 本组件原先按视口宽度做响应式（1100/900），但它在 /net-settings 右栏只拿到 620 宽，
- * 视口 2560 时两列仍旧并排，身份事实与控件全被压成错位。改为容器响应：
- * 以自身内容盒宽度判断档位，码放位置换宿主不再重演。 */
+/* 这个组件只被 `/net-settings` 右栏（620）引用一次，字段行因此恒为单列：
+ * v0-form.css 的两列是页级形态（`html[data-skin="hig"] .pg-page .form-grid`，0,3,1），
+ * 620 里放两列会把标签与值各压成 294，必须在这里压回一列。
+ * 组件内仍写 hig 令牌名，值统一到 v0 口径（继承进子组件，地址卡一并换色）。 */
 .ifsettings {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   container-type: inline-size;
-  /* 组件内仍写 hig 令牌名，值统一到 v0 口径（继承进子组件，地址卡一并换色）。 */
   --hig-text: var(--v0-txt);
   --hig-text2: var(--v0-mut);
   --hig-text3: var(--v0-faint);
@@ -563,6 +530,9 @@ async function removeMember(port: NetDev) {
   --hig-accent: var(--v0-acc);
   --hig-r-ctl: 10px;
   --hig-r-card: 16px;
+}
+.ifsettings .form-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
 }
 .ifsettings-banner {
   display: flex;
@@ -579,186 +549,91 @@ async function removeMember(port: NetDev) {
 .ifsettings-banner strong {
   color: var(--hig-text);
 }
-.ifsettings-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 20px 28px;
-}
-.ifsec {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.ifsec-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.ifsec-head h4 {
-  margin: 0;
-  color: var(--hig-text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.ifsec-head p {
-  margin: 3px 0 0;
-  color: var(--hig-text3);
-  font-size: 11px;
-}
-.ifsec-del {
-  margin-left: auto;
-}
-.id-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
-}
-.id-facts div {
+
+/* 接线：一个接口与其他端口的关系。端口名 + 角色 + 一句关系，右缘一个文字链。
+ * 原先是 190px 的卡网格，620 里每行三个卡、动作按钮各占一列，读起来像按钮墙。 */
+.ifc-wire {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
 }
-.id-facts span {
-  color: var(--hig-text3);
-  font-size: 11.5px;
-}
-.id-facts b {
-  overflow: hidden;
-  color: var(--hig-text);
-  font-size: 12.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.id-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--hig-separator);
-}
-.id-controls label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.id-controls label > span {
-  color: var(--hig-text2);
-  font-size: 11.5px;
-}
-.id-controls .id-switch {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-.member-block {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.member-head {
+.ifc-wire__head {
   display: flex;
   align-items: baseline;
   gap: 8px;
-}
-.member-head b {
-  color: var(--hig-text);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.member-head span {
-  color: var(--hig-text3);
-  font-size: 11px;
-}
-.member-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px;
-}
-.member-port {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-ctl);
-  background: var(--hig-field);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.member-port.on {
-  border-color: color-mix(in srgb, var(--hig-accent) 32%, var(--hig-separator));
-}
-.member-port__id {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-.member-port__id .mono {
-  color: var(--hig-text);
+  height: 28px;
+  color: var(--v0-mut);
   font-size: 12px;
   font-weight: 600;
 }
-.member-port__chip {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--hig-card);
-  color: var(--hig-text3);
-  font-size: 9.5px;
-}
-.member-port__parent {
-  color: var(--hig-text3);
-  font-size: 10px;
-}
-.member-arrow {
-  flex: none;
-  color: var(--hig-accent);
-  font-size: 10.5px;
-}
-.member-empty {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--hig-field);
-  color: var(--hig-text3);
-  font-size: 11.5px;
-}
-.member-empty--standalone {
-  margin-top: 2px;
-}
-.member-sub {
-  padding-top: 10px;
-  border-top: 1px dashed var(--hig-separator);
-  color: var(--hig-text2);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.member-safety {
-  color: var(--hig-text3);
+.ifc-wire__desc {
+  overflow: hidden;
+  color: var(--v0-faint);
   font-size: 11px;
-  line-height: 1.55;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ifsec--services :deep(.service-list) {
+.ifc-ports {
+  display: flex;
+  flex-direction: column;
+}
+.ifc-port {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+}
+.ifc-ports > .ifc-port:last-child {
+  border-bottom: 0;
+}
+.ifc-port__n {
+  flex: 0 0 auto;
+  color: var(--v0-txt);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.ifc-port__p {
+  overflow: hidden;
+  color: var(--v0-faint);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ifc-port__act {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.ifc-wire__empty {
+  padding: 12px 0 4px;
+  color: var(--v0-faint);
+  font-size: 11.5px;
+  line-height: 18px;
+}
+.ifc-wire__empty--alone {
+  padding: 4px 0 0;
+}
+.ifc-wire__note {
+  margin-top: 4px;
+  color: var(--v0-faint);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* 服务：沿用 §3-18 的 chip 卡。实测 586 内容宽落 2 列、1118（单列档）落 3 列，
+ * 由 `InterfaceServices` 自身按最小卡宽均分，这里只压掉卡壳厚度与图标。 */
+.ifsettings-services :deep(.service-list) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 0;
   border: 0;
 }
-.ifsec--services :deep(.service-list h4) {
+.ifsettings-services :deep(.service-list h4) {
   display: none;
 }
-.ifsec--services :deep(.service-row) {
+.ifsettings-services :deep(.service-row) {
   height: auto;
   flex-direction: column;
   align-items: flex-start;
@@ -769,34 +644,64 @@ async function removeMember(port: NetDev) {
   background: var(--hig-field);
   text-align: start;
 }
-.ifsec--services :deep(.service-row + .service-row) {
+.ifsettings-services :deep(.service-row + .service-row) {
   border-top: 1px solid var(--hig-separator);
 }
-.ifsec--services :deep(.service-row .n-icon) {
+.ifsettings-services :deep(.service-row .n-icon) {
   display: none;
 }
-/* 容器档位：≤980 单列（右栏 620 落在这里），≤720 值区再压字号与列数。 */
-@container (max-width: 980px) {
-  .ifsettings-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .id-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .id-controls label:first-child {
-    grid-column: 1 / -1;
-  }
-  .ifsec--services :deep(.service-list) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+
+/* 危险区：对象级删除收在最后一行，段头只留轻动作（§3-9）。
+ * 一屏只有这一处红（C5）；`.list-act.is-danger` 默认是 mut、悬停才红，
+ * 这里直接给红——删除是这一屏唯一的破坏性动作，藏在悬停里等于没有。 */
+.ifc-danger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--v0-line2, #f1f4f8);
+}
+.ifc-danger__t {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--v0-faint);
+  font-size: 11px;
+  line-height: 16px;
+}
+.ifc-danger__act {
+  flex: 0 0 auto;
+  color: var(--v0-bad, #b91c1c);
 }
 @container (max-width: 720px) {
-  .ifsec--services :deep(.service-list) {
+  .ifsettings-services :deep(.service-list) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .id-controls {
-    grid-template-columns: minmax(0, 1fr);
+
+  /* 窄容器（右栏 620、内容 586）放不下「标签 120 + 控件 300 + 说明」同一行：
+   * `form-hint` 是 flex:1 1 auto、`form-ctl` 是 flex:0 1 300，空间不足时两者按比例
+   * 一起收缩 —— 实测归属下拉被压到 186 宽（「未分配接口」这类值装不下），开关行
+   * 控件宽 275/210 各行不一。窄容器里把说明换到第二行、缩进到控件起点，控件锁 300。
+   * 宽档（单列 1440 的 1118 内容宽）不触发，仍是单行三段式。
+   * 必须用 `:deep()`：地址卡（`IfaceAddressCard.vue`）的字段行属于子组件，
+   * 不带本组件的 data-v 标记，普通 scoped 选择器匹配不到它。 */
+  .ifsettings :deep(.form-row:has(.form-hint)) {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .ifsettings :deep(.form-row:has(.form-hint) .form-label) {
+    line-height: 40px;
+  }
+  .ifsettings :deep(.form-row:has(.form-hint) .form-ctl) {
+    flex: 0 0 300px;
+  }
+  /* 说明宽度要扣掉缩进，否则 100% + 131 会横向溢出（实测 586 行溢出到 717）。 */
+  .ifsettings :deep(.form-row:has(.form-hint) .form-hint) {
+    flex: 0 0 calc(100% - 131px);
+    margin-left: 131px;
+    margin-top: 2px;
   }
 }
 </style>

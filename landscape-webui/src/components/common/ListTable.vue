@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useAttrs } from "vue";
+import { computed, getCurrentInstance } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ListColumn } from "./listTable";
 import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
@@ -48,11 +48,17 @@ const props = withDefaults(
 
 const emit = defineEmits<{ (e: "select", key: string): void }>();
 const { t } = useI18n({ useScope: "global" });
-const attrs = useAttrs();
+const inst = getCurrentInstance();
 
 /* 只读表（没有页面接 @select）不该可点：点了没反应的行按缺陷算。
- * 用 attrs 判监听，页面无需多写一个开关。 */
-const clickable = computed(() => typeof (attrs as any).onSelect === "function");
+ * 判据不能读 `useAttrs()`：`@select` 已在 `defineEmits` 里声明，Vue 3 会把已声明
+ * 事件的监听器从 attrs 里摘掉，于是 attrs 永远拿不到 onSelect、整表恒为 is-static
+ * （2026-12-28 N27 实测：点 /net-settings 的行完全没反应，段头仍停在默认对象）。
+ * 改读 vnode.props —— 它是模板原始传入的监听器，不受 emits 声明影响。 */
+const clickable = computed(() => {
+  const p = (inst?.vnode.props || {}) as Record<string, unknown>;
+  return typeof p.onSelect === "function";
+});
 
 /* 列轨道由 cols 决定：表头与每行共用同一份 --list-cols，宽度才不会错行。 */
 const colsStyle = computed(() =>

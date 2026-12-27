@@ -126,110 +126,137 @@ async function save() {
 </script>
 
 <template>
-  <section class="ifsec">
-    <div class="ifsec-head">
-      <div>
-        <h4>{{ t("netset.section_address") }}</h4>
-      </div>
-      <span v-if="readonly" class="ifsec-lock">{{
+  <section class="addrblock">
+    <div class="form-group">
+      {{ t("netset.section_address") }}
+      <span v-if="readonly" class="form-group__act pg-note">{{
         t("netset.readonly_app")
       }}</span>
     </div>
 
-    <div class="addr-grid">
-      <label class="addr-field">
-        <span>{{ t("netset.address_mode") }}</span>
-        <n-select
-          :value="form.ip_model.t"
-          :options="modes"
-          :disabled="readonly"
-          @update:value="selectMode"
-        />
-      </label>
-
-      <label class="addr-field">
-        <span>{{ t("netset.address_enabled") }}</span>
-        <n-switch v-model:value="form.enable" :disabled="readonly" />
-      </label>
-    </div>
-
-    <div v-if="modeHint" class="addr-hint">{{ modeHint }}</div>
-
-    <div
-      v-if="form.ip_model.t === 'static'"
-      class="addr-grid addr-grid--static"
-    >
-      <label class="addr-field addr-field--wide">
-        <span>{{ t("interface.static_ip") }}</span>
-        <IpEdit
-          v-model:ip="form.ip_model.ipv4"
-          v-model:mask="form.ip_model.ipv4_mask"
-        />
-      </label>
-      <template v-if="node.zone_type === 'wan'">
-        <label class="addr-field">
-          <span>{{ t("interface.set_default_route") }}</span>
-          <n-switch
-            v-model:value="form.ip_model.default_router"
+    <div class="form-grid">
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.address_mode") }}</span>
+        <div class="form-ctl addr-mode">
+          <n-select
+            :value="form.ip_model.t"
+            :options="modes"
             :disabled="readonly"
+            @update:value="selectMode"
           />
-        </label>
-        <label class="addr-field">
-          <span>{{ t("interface.route_ip") }}</span>
-          <IpEdit v-model:ip="form.ip_model.default_router_ip" />
-        </label>
+        </div>
+        <span v-if="modeHint" class="form-hint">{{ modeHint }}</span>
+      </div>
+
+      <div class="form-row">
+        <span class="form-label">{{ t("netset.address_enabled") }}</span>
+        <div class="form-ctl">
+          <n-switch v-model:value="form.enable" :disabled="readonly" />
+        </div>
+        <span class="form-hint">{{ t("netset.address_enabled_hint") }}</span>
+      </div>
+
+      <template v-if="form.ip_model.t === 'static'">
+        <div class="form-row">
+          <span class="form-label">{{ t("interface.static_ip") }}</span>
+          <div class="form-ctl is-auto">
+            <IpEdit
+              v-model:ip="form.ip_model.ipv4"
+              v-model:mask="form.ip_model.ipv4_mask"
+            />
+          </div>
+        </div>
+        <template v-if="node.zone_type === 'wan'">
+          <div class="form-row">
+            <span class="form-label">{{ t("interface.set_default_route") }}</span>
+            <div class="form-ctl">
+              <n-switch
+                v-model:value="form.ip_model.default_router"
+                :disabled="readonly"
+              />
+            </div>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("interface.route_ip") }}</span>
+            <div class="form-ctl is-auto">
+              <IpEdit v-model:ip="form.ip_model.default_router_ip" />
+            </div>
+          </div>
+        </template>
       </template>
-    </div>
 
-    <div v-else-if="form.ip_model.t === 'pppoe'" class="addr-grid">
-      <label class="addr-field">
-        <span>{{ t("interface.username") }}</span>
-        <n-input v-model:value="form.ip_model.username" :disabled="readonly" />
-      </label>
-      <label class="addr-field">
-        <span>{{ t("interface.password") }}</span>
-        <n-input
-          v-model:value="form.ip_model.password"
-          type="password"
-          show-password-on="click"
-          :disabled="readonly"
-        />
-      </label>
-      <label class="addr-field">
-        <span>{{ t("interface.set_default_route") }}</span>
-        <n-switch
-          v-model:value="form.ip_model.default_router"
-          :disabled="readonly"
-        />
-      </label>
-      <label class="addr-field">
-        <span>{{ t("interface.mtu") }}</span>
-        <n-input-number
-          v-model:value="form.ip_model.mtu"
-          :min="576"
-          :max="1492"
-          :disabled="readonly"
-          style="width: 100%"
-        />
-      </label>
-      <label class="addr-field addr-field--wide">
-        <span>{{ t("interface.ac_name") }}</span>
-        <n-input v-model:value="form.ip_model.ac_name" :disabled="readonly" />
-      </label>
-    </div>
+      <template v-else-if="form.ip_model.t === 'pppoe'">
+        <div class="form-row">
+          <span class="form-label">{{ t("interface.username") }}</span>
+          <div class="form-ctl">
+            <n-input
+              v-model:value="form.ip_model.username"
+              :disabled="readonly"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("interface.password") }}</span>
+          <div class="form-ctl">
+            <n-input
+              v-model:value="form.ip_model.password"
+              type="password"
+              show-password-on="click"
+              :disabled="readonly"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("interface.set_default_route") }}</span>
+          <div class="form-ctl">
+            <n-switch
+              v-model:value="form.ip_model.default_router"
+              :disabled="readonly"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("interface.mtu") }}</span>
+          <div class="form-ctl addr-num">
+            <n-input-number
+              v-model:value="form.ip_model.mtu"
+              :min="576"
+              :max="1492"
+              :disabled="readonly"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("interface.ac_name") }}</span>
+          <div class="form-ctl">
+            <n-input
+              v-model:value="form.ip_model.ac_name"
+              :disabled="readonly"
+            />
+          </div>
+        </div>
+      </template>
 
-    <div v-else-if="form.ip_model.t === 'dhcpclient'" class="addr-grid">
-      <label class="addr-field">
-        <span>{{ t("interface.set_default_route") }}</span>
-        <n-switch
-          v-model:value="form.ip_model.default_router"
-          :disabled="readonly"
-        />
-      </label>
-      <label class="addr-field">
-        <span>{{ t("netset.address_hostname") }}</span>
-        <n-input v-model:value="form.ip_model.hostname" :disabled="readonly" />
-      </label>
+      <template v-else-if="form.ip_model.t === 'dhcpclient'">
+        <div class="form-row">
+          <span class="form-label">{{ t("interface.set_default_route") }}</span>
+          <div class="form-ctl">
+            <n-switch
+              v-model:value="form.ip_model.default_router"
+              :disabled="readonly"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("netset.address_hostname") }}</span>
+          <div class="form-ctl">
+            <n-input
+              v-model:value="form.ip_model.hostname"
+              :disabled="readonly"
+            />
+          </div>
+        </div>
+      </template>
     </div>
 
     <div class="addr-foot">
@@ -238,12 +265,9 @@ async function save() {
           link ? t("netset.address_link_bound") : t("netset.address_link_new")
         }}
       </span>
-      <span class="pg-sp" />
       <span v-if="error" class="addr-err">{{ error }}</span>
       <n-button
         class="addr-save"
-        size="small"
-        type="primary"
         :loading="saving"
         :disabled="readonly || !loaded"
         @click="save"
@@ -254,90 +278,39 @@ async function save() {
 </template>
 
 <style scoped>
-.ifsec {
-  padding: 14px 16px;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-card);
-  background: var(--hig-card);
-}
-.ifsec-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.ifsec-head h4 {
-  margin: 0;
-  color: var(--hig-text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.ifsec-head p {
-  margin: 3px 0 0;
-  color: var(--hig-text3);
-  font-size: 11px;
-}
-.ifsec-lock {
-  margin-left: auto;
-  color: var(--hig-text3);
-  font-size: 10.5px;
-}
-.addr-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.addr-grid--static {
-  margin-top: 10px;
-}
-.addr-field {
+/* 地址段与「身份」组同形：组标题 + 单列字段行。原来两列 grid 是按视口断点排的，
+ * 进 620 右栏后每列只剩 294，IP 与掩码挤在一行；这里恒为单列（理由同 IfaceSettingsForm）。 */
+.addrblock {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 0;
 }
-
-.addr-field:has(.n-switch) {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
+.addrblock .form-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
 }
-.addr-field--wide {
-  grid-column: 1 / -1;
+.addr-num {
+  flex: 0 0 160px;
 }
-.addr-field > span {
-  color: var(--hig-text2);
-  font-size: 11px;
-}
-.addr-hint {
-  margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--hig-field);
-  color: var(--hig-text3);
-  font-size: 11px;
-  line-height: 1.55;
-}
+/* 存线：绑定状态在左、保存键在右。本页唯一主色是 SQM「应用并测试」，
+ * 这里的保存是次动作，用有轮廓的默认键（不是 primary）。 */
 .addr-foot {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 .addr-stat {
-  color: var(--hig-text3);
+  color: var(--v0-faint, #98a1ad);
   font-size: 11px;
-}
-.addr-save {
-  margin-left: auto;
 }
 .addr-err {
-  color: var(--hig-danger, #d64545);
+  overflow: hidden;
+  color: var(--v0-bad, #b91c1c);
   font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-@media (max-width: 900px) {
-  .addr-grid {
-    grid-template-columns: 1fr;
-  }
+.addr-save {
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 </style>

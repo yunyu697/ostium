@@ -104,6 +104,37 @@ html[data-skin="hig"] .pg-page .form-hint {
   }
 }
 
+/* ── 段内分组标题与只读值 ────────────────────────────────────────────────
+ * 段壳 `pg-sec__head` 只有一层，段内还要分组（属性 / 接线 / 服务 / 地址）时，
+ * 不能再用 13px 的 h4 段头——那会在段壳里长出一层段头（三次）。组标题是「字段行的
+ * 分组边界」：32 高、12px、mut 色、无分隔线，右侧可选一枚轻动作。
+ * 只读值（名称 / MAC / 索引这类事实）占字段行的控件位，等宽变体给标识符。 */
+html[data-skin="hig"] .pg-page .form-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--v0-mut, #6a7480);
+}
+html[data-skin="hig"] .pg-page .form-group__act {
+  margin-left: auto;
+  font-weight: 400;
+}
+html[data-skin="hig"] .pg-page .form-val {
+  overflow: hidden;
+  color: var(--v0-txt, #161b23);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page .form-val.is-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* ── 页头保存线：改动 n 项 + 放弃改动 + 保存并生效 ───────────────────────
  * 稿 f-t4 的保存动作在顶栏（不是贴底 sticky 条），未改动时显示「无未保存改动」灰字、
  * 有改动转琥珀色并把两个按钮点亮。全站设置页共用这一条。 */
