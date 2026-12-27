@@ -4,7 +4,7 @@ import type {
   EnrolledDevice,
   ServiceStatus,
 } from "@landscape-router/types/api/schemas";
-import { Renew, Settings } from "@vicons/carbon";
+import { Renew } from "@vicons/carbon";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -16,6 +16,8 @@ import {
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import type { WanLink } from "@/lib/wan/wan_link";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useIfaceNodeStore } from "@/stores/iface_node";
@@ -114,6 +116,38 @@ function poolSize(config: DHCPv4ServiceConfig | undefined): number {
   return end - start;
 }
 
+/* 点分掩码 → 前缀位数（"255.255.255.0" → 24）；已经是位数就原样校验。
+ * DHCP 配置与 WAN 静态地址都存点分掩码，直接拼进地址列会印成
+ * "10.0.0.1/255.255.255.0"（24 个字符），地址列被这一串挤满。 */
+function maskToBits(mask: string): number | null {
+  if (/^\d{1,2}$/.test(mask)) {
+    const bits = Number(mask);
+    return bits >= 0 && bits <= 32 ? bits : null;
+  }
+  const parts = mask.split(".");
+  if (parts.length !== 4) return null;
+  let raw = 0;
+  for (const part of parts) {
+    const octet = Number(part);
+    if (!Number.isInteger(octet) || octet < 0 || octet > 255) return null;
+    raw = (raw << 8) | octet;
+  }
+  const value = raw >>> 0;
+  const used = Math.clz32(~value >>> 0);
+  // 掩码必须是"左边连续 1"，有洞的点分掩码不是合法掩码
+  const expected = used === 0 ? 0xffffffff : (0xffffffff << (32 - used)) >>> 0;
+  return value === expected ? used : null;
+}
+
+/* 主机地址只折算掩码，不动主机位：10.0.0.1/255.255.255.0 → 10.0.0.1/24。
+ * （cidrText 是"网段"语义，会把主机位抹成网段起点，地址列不能用它。） */
+function hostCidr(address: string): string {
+  const [ip, maskText] = address.split("/");
+  if (!maskText) return address;
+  const bits = maskToBits(maskText);
+  return bits === null ? address : `${ip}/${bits}`;
+}
+
 function cidrText(address: string): string {
   const [ip, bitsText] = address.split("/");
   const bits = Number(bitsText);
@@ -164,10 +198,10 @@ function addressFor(dev: NetDev): string {
   const wiring = store.app_wiring_by_iface.get(dev.name);
   if (wiring?.subnet) return wiring.subnet;
 
-  const linkAddress = wanAddress(linkFor(dev));
+  const linkAddress = hostCidr(wanAddress(linkFor(dev)));
   if (linkAddress) return linkAddress;
 
-  const ownServer = serverAddress(dev.name);
+  const ownServer = hostCidr(serverAddress(dev.name));
   if (ownServer) return ownServer;
 
   const inherited = parentBridgeAddress(dev);
@@ -392,13 +426,28 @@ function bindingState(binding: EnrolledDevice): "active" | "waiting" {
     : "waiting";
 }
 
-function goDevices() {
-  router.push("/mac-binding");
-}
+/* T2 清单（N18）：一页两段同权 —— 接口表占主位（row100），静态绑定表随行数（line）。
+ * 列宽按内容给：扮演"谁在服务端、地址从哪来"的三列定宽，地址列吸余量。 */
+const iface_cols = computed<ListColumn[]>(() => [
+  { key: "iface", label: t("ip_alloc.col_iface"), w: "minmax(0,1.6fr)" },
+  { key: "address", label: t("ip_alloc.col_address"), w: "minmax(0,1.2fr)" },
+  { key: "role", label: t("ip_alloc.col_role"), w: "148px" },
+  { key: "lease", label: t("ip_alloc.col_lease"), w: "124px" },
+  { key: "state", label: t("ip_alloc.col_state"), w: "132px" },
+  { key: "ops", label: t("ip_alloc.col_ops"), w: "112px", align: "right" },
+]);
+
+const binding_cols = computed<ListColumn[]>(() => [
+  { key: "mac", label: t("ip_alloc.col_mac"), w: "minmax(0,1.3fr)" },
+  { key: "address", label: t("ip_alloc.col_address"), w: "minmax(0,1fr)" },
+  { key: "iface", label: t("ip_alloc.col_iface"), w: "148px" },
+  { key: "note", label: t("ip_alloc.col_note"), w: "minmax(0,1.4fr)" },
+  { key: "state", label: t("ip_alloc.col_state"), w: "116px" },
+]);
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page ip-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("ip_alloc.title") }}</h1>
@@ -418,7 +467,7 @@ function goDevices() {
     </n-alert>
 
     <n-spin :show="loading" :description="t('ip_alloc.loading')">
-      <n-flex vertical :size="16">
+      <n-flex vertical :size="12" class="pg-flex-fill">
         <div class="pg-stats">
           <div class="pg-stat">
             <div class="tp">
@@ -479,172 +528,100 @@ function goDevices() {
           </div>
         </div>
 
-        <n-card class="m3-detail-card ip-card">
-          <template #header>
-            <div class="ip-card-title">
-              <strong>{{ t("ip_alloc.card_ifaces") }}</strong>
-            </div>
-          </template>
-
-          <div
-            class="ip-table"
-            role="table"
-            :aria-label="t('ip_alloc.card_ifaces')"
+        <div class="pg-sec pg-sec--list is-split-a">
+          <div class="pg-sec__head">
+            {{ t("ip_alloc.card_ifaces") }}
+            <span class="pg-note">{{
+              t("ip_alloc.count_ifaces", { n: rows.length })
+            }}</span>
+          </div>
+          <ListTable
+            class="list-grow"
+            :cols="iface_cols"
+            :rows="rows"
+            density="row100"
+            :row-key="(r: IfaceRow) => r.name"
           >
-            <div class="ip-head" role="row">
-              <span role="columnheader">{{ t("ip_alloc.col_iface") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_address") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_role") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_lease") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_state") }}</span>
-              <span role="columnheader" class="ip-head-ops">{{
-                t("ip_alloc.col_ops")
-              }}</span>
-            </div>
-
-            <div v-for="row in rows" :key="row.name" class="ip-row" role="row">
-              <div class="ip-cell ip-name" role="cell">
+            <template #cell-iface="{ row }">
+              <div class="ip-name">
                 <span class="ip-mono ip-iface">{{ row.name }}</span>
                 <span class="ip-sub">{{ row.sub }}</span>
               </div>
-              <div
-                class="ip-cell ip-address"
-                role="cell"
-                :data-label="t('ip_alloc.col_address')"
-              >
-                <span class="ip-mono">{{ row.address }}</span>
-              </div>
-              <div
-                class="ip-cell ip-role"
-                role="cell"
-                :data-label="t('ip_alloc.col_role')"
-              >
-                <span class="ip-role-text">{{ roleLabel(row.role) }}</span>
-              </div>
-              <div
-                class="ip-cell ip-lease"
-                role="cell"
-                :data-label="t('ip_alloc.col_lease')"
-              >
-                <span class="ip-mono">{{ row.lease }}</span>
-              </div>
-              <div
-                class="ip-cell ip-state"
-                role="cell"
-                :data-label="t('ip_alloc.col_state')"
-              >
-                <span class="ip-status" :data-state="row.state">
-                  <span class="ip-status-dot"></span>
-                  {{ stateLabel(row.state) }}
-                </span>
-              </div>
-              <div class="ip-cell ip-ops" role="cell">
-                <n-button
-                  text
-                  type="primary"
-                  size="small"
-                  @click="openOps(row)"
-                >
-                  {{
-                    row.ops === "apps"
-                      ? t("ip_alloc.action_apps")
-                      : t("ip_alloc.action_iface")
-                  }}
-                </n-button>
-              </div>
-            </div>
-          </div>
-        </n-card>
-
-        <n-card class="m3-detail-card ip-card">
-          <template #header>
-            <div class="ip-card-title">
-              <strong>{{ t("ip_alloc.card_static") }}</strong>
-            </div>
-          </template>
-
-          <n-empty
-            v-if="!loading && sortedBindings.length === 0"
-            :description="t('ip_alloc.static_empty')"
-            class="ip-empty"
-          >
-            <template #extra>
-              <n-flex vertical align="center" :size="10">
-                <span class="ip-empty-hint">{{
-                  t("ip_alloc.static_empty_hint")
-                }}</span>
-                <n-button size="small" @click="goDevices">
-                  <template #icon>
-                    <n-icon><Settings /></n-icon>
-                  </template>
-                  {{ t("ip_alloc.action_devices") }}
-                </n-button>
-              </n-flex>
             </template>
-          </n-empty>
+            <template #cell-address="{ row }">
+              <span class="ip-mono">{{ row.address }}</span>
+            </template>
+            <template #cell-role="{ row }">
+              <span class="ip-role-text">{{ roleLabel(row.role) }}</span>
+            </template>
+            <template #cell-lease="{ row }">
+              <span class="ip-mono">{{ row.lease }}</span>
+            </template>
+            <template #cell-state="{ row }">
+              <span
+                class="list-st"
+                :class="{
+                  'is-warn': row.state === 'degraded',
+                  'is-off': row.state === 'down' || row.state === 'unknown',
+                }"
+                >{{ stateLabel(row.state) }}</span
+              >
+            </template>
+            <template #cell-ops="{ row }">
+              <button class="list-act" @click="openOps(row)">
+                {{
+                  row.ops === "apps"
+                    ? t("ip_alloc.action_apps")
+                    : t("ip_alloc.action_iface")
+                }}
+              </button>
+            </template>
+          </ListTable>
+        </div>
 
-          <div
-            v-else-if="sortedBindings.length > 0"
-            class="ip-table"
-            role="table"
-            :aria-label="t('ip_alloc.card_static')"
-          >
-            <div class="ip-head ip-static-grid" role="row">
-              <span role="columnheader">{{ t("ip_alloc.col_mac") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_address") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_iface") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_note") }}</span>
-              <span role="columnheader">{{ t("ip_alloc.col_state") }}</span>
-            </div>
-            <div
-              v-for="binding in sortedBindings"
-              :key="binding.id"
-              class="ip-row ip-static-grid"
-              role="row"
-            >
-              <span class="ip-cell ip-mono" role="cell">{{
-                frontEndStore.MASK_INFO(binding.mac)
-              }}</span>
-              <span
-                class="ip-cell ip-mono"
-                role="cell"
-                :data-label="t('ip_alloc.col_address')"
-                >{{ bindingAddress(binding) }}</span
-              >
-              <span
-                class="ip-cell ip-mono"
-                role="cell"
-                :data-label="t('ip_alloc.col_iface')"
-                >{{ binding.iface_name || t("ip_alloc.all_ifaces") }}</span
-              >
-              <span
-                class="ip-cell"
-                role="cell"
-                :data-label="t('ip_alloc.col_note')"
-                >{{ bindingName(binding) }}</span
-              >
-              <span
-                class="ip-cell"
-                role="cell"
-                :data-label="t('ip_alloc.col_state')"
-              >
-                <n-tag
-                  size="small"
-                  :type="
-                    bindingState(binding) === 'active' ? 'success' : 'warning'
-                  "
-                  :bordered="false"
-                >
-                  {{
-                    bindingState(binding) === "active"
-                      ? t("ip_alloc.binding_active")
-                      : t("ip_alloc.binding_waiting")
-                  }}
-                </n-tag>
-              </span>
-            </div>
+        <div class="pg-sec pg-sec--list is-split-b">
+          <div class="pg-sec__head">
+            {{ t("ip_alloc.card_static") }}
+            <span class="pg-note">{{
+              t("ip_alloc.count_bindings", { n: sortedBindings.length })
+            }}</span>
           </div>
-        </n-card>
+          <ListTable
+            class="list-grow"
+            :cols="binding_cols"
+            :rows="sortedBindings"
+            density="line"
+            :row-key="(b: EnrolledDevice, i: number) => b.id ?? b.mac ?? String(i)"
+            :empty-title="t('ip_alloc.static_empty')"
+            :empty-hint="t('ip_alloc.static_empty_hint')"
+            :empty-label="t('ip_alloc.action_devices')"
+            empty-to="/mac-binding"
+          >
+            <template #cell-mac="{ row }">
+              <span class="ip-mono">{{ frontEndStore.MASK_INFO(row.mac) }}</span>
+            </template>
+            <template #cell-address="{ row }">
+              <span class="ip-mono">{{ bindingAddress(row) }}</span>
+            </template>
+            <template #cell-iface="{ row }">
+              <span class="ip-mono">{{
+                row.iface_name || t("ip_alloc.all_ifaces")
+              }}</span>
+            </template>
+            <template #cell-note="{ row }">{{ bindingName(row) }}</template>
+            <template #cell-state="{ row }">
+              <span
+                class="list-st"
+                :class="{ 'is-off': bindingState(row) !== 'active' }"
+                >{{
+                  bindingState(row) === "active"
+                    ? t("ip_alloc.binding_active")
+                    : t("ip_alloc.binding_waiting")
+                }}</span
+              >
+            </template>
+          </ListTable>
+        </div>
       </n-flex>
     </n-spin>
   </div>

@@ -14,6 +14,8 @@ export default {
   running: "Running",
   stopped: "Not running",
   card_ifaces: "Interface addresses & DHCP",
+  count_ifaces: "{n} interfaces",
+  count_bindings: "{n} bindings",
   card_ifaces_hint: "Address source and role",
   col_iface: "Interface",
   col_address: "IPv4 address",

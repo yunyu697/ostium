@@ -14,6 +14,8 @@ export default {
   running: "运行中",
   stopped: "未运行",
   card_ifaces: "接口地址与 DHCP",
+  count_ifaces: "{n} 个接口",
+  count_bindings: "{n} 个绑定",
   card_ifaces_hint: "地址来源与角色",
   col_iface: "接口",
   col_address: "IPv4 地址",
