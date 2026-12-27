@@ -18,7 +18,7 @@
      N14 换壳批次把 --v0-rail-live / --v0-accent-live 打开（见 v0-metrics.css / v0-tokens.css 末尾），
      才真正切到稿值，并随那一批一起做真机三档截图。 */
   --m3-rail-width: 96px;
-  --m3-rail-expanded: var(--v0-rail-live, 256px);
+  --m3-rail-expanded: var(--v0-rail-w-live, 256px);
   --m3-page-inset: 24px;
   --m3-header-inset: 16px;
   --m3-card-radius: var(--v0-r-brick, var(--hig-r-card, 14px));

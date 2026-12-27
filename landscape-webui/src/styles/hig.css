@@ -6,7 +6,7 @@
 
 html[data-skin="hig"] {
   /* 形体取样稿 d 档（docs/design/proposals/ostium-ia.html）：rail 248 / 顶栏 56 / 行 32 */
-  --hig-rail-expanded: var(--v0-rail-w, 248px);
+  --hig-rail-expanded: var(--v0-rail-w-live, 248px);
   /* 2026-12-14 产品拍板：1024 中间态用 96px 图标轨（设计稿为 76，按用户决定放宽，
      见 design/DEVIATIONS.md D-2026-12-14-01）。 */
   --hig-rail-collapsed: 96px;

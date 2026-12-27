@@ -62,7 +62,13 @@
  * --v0-rail-live: var(--v0-rail-w);
  */
 
-/* N15 换壳：打开左树宽度开关（256 -> 288）；顶栏 68 由 hig.css 那处 var(--v0-topbar-h) 取 */
+/* N15/N16 换壳：左树宽度按断点取值（B 档：<1200 图标轨 96 / 1200–1919 用 248 / ≥1920 用稿值 288）。
+ * 折叠轨由 OstiumSiderBar 的 useMediaQuery(1200) 控制，这里只管展开态宽度。 */
 :root {
-  --v0-rail-live: var(--v0-rail-w);
+  --v0-rail-w-live: var(--v0-rail-w);
+}
+@media (max-width: 1919.98px) {
+  :root {
+    --v0-rail-w-live: 248px;
+  }
 }
