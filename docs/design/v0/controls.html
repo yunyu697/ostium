@@ -154,9 +154,15 @@ body{background:#dfe3ea;font-family:system-ui,"Segoe UI","PingFang SC","Microsof
       <div class="demo"><div class="pane" style="width:270px">540 宽<br>浮在列表上，不占栏宽</div></div>
       <div class="why">540 由"详情 ≤500 + 边距"反算，不挤掉清单列宽。</div></div>
 
-    <div class="cell"><div class="no">C23</div><div class="nm">上下文面板</div><div class="sz">宽 420 · padding 16–20</div>
-      <div class="demo"><div class="ctx">420 由"坏了会怎样"三行中文不折行反算</div></div>
-      <div class="why">上下文底部必须有出口（1–2 个按钮），不能只有读数。</div></div>
+    <div class="cell"><div class="no">C23</div><div class="nm">上下文面板（选中即出）</div><div class="sz">宽 420 · 栏头 56 · 底栏 60 · 未选中 0 宽</div>
+      <div class="demo" style="gap:14px;align-items:flex-start">
+        <div style="width:420px">
+          <div style="width:420px;height:56px;border-left:1px solid #e2e7ee;background:#fff;border-radius:0 10px 0 0;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid #f1f4f8"><span class="dot"></span><b style="font-size:14px">WAN1 电信 1000M</b><span style="margin-left:auto;color:#98a1ad;font-size:13px">×</span></div>
+          <div style="font-size:10.5px;color:#98a1ad;line-height:1.6;padding:6px 0 0 16px">↓ 现在 3 行读数 · 影响 1 块 · 底栏 60 固定出口</div>
+        </div>
+        <div style="width:64px;height:56px;border:1px dashed #cfd6e0;border-radius:8px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;color:#98a1ad;line-height:1.45">未选中<br>0 宽</div>
+      </div>
+      <div class="why">从"常驻右栏"改成"选中才出现"：没点任何行时主区吃满 2560−288，点了才让出 420（16.4%）。底栏 60 固定，滚动只发生在中段。</div></div>
 
     <div class="cell"><div class="no">C24</div><div class="nm">空态行</div><div class="sz">高 44 + 11.5 灰字居中</div>
       <div class="demo"><div class="empty">想加第四条？先确认有物理口；停用的两条可以清理</div></div>
