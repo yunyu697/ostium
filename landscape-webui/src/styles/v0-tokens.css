@@ -52,3 +52,8 @@
 
   --v0-font: "Inter", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
+
+/* 启用开关（N14 换壳批次解锁，本批保持注释状态 = 外观零变化）
+ * 打开后 base.css 的 --ostium-accent 从现网 #3568d8 切到稿值 #2563eb。
+ * --v0-accent-live: var(--v0-acc);
+ */

@@ -49,37 +49,50 @@ node docs/design/v0/tools/parity.mjs      # 退出码 0 = 全一致，1 = 有不
 | T7 时序（9 页） | `views/SwitchLog.vue`、`views/Alerts.vue`、`views/Capture.vue`、`views/FlowDetail.vue` | 三泳道 24h 落点图 + 事件行 |
 | T8 系统（4 页） | `views/Login.vue`、`views/error/*`、`views/About.vue`、`views/Config.vue` | 不带左树，居中单列 |
 
-## §5 数据可得性核对（本批只给候选，字段逐个核对在第 2 批）
+## §5 数据可得性核对（2026-12-27 已核，证据：`src/api/*.ts` 与 `openapi.json`）
 
 > 规则：**没有字段的读数不上线，不用示例值充数**。缺的要么补接口，要么在稿上降级为「暂无」。
 
-| 稿上读数 | 候选来源（`src/api/`） | 状态 |
+| 稿上读数 | 结论 | 证据 |
 |---|---|---|
-| 出口带宽曲线（60 分钟 25 个聚合点） | `metric.ts`、`iface.ts` | 有候选，需核聚合粒度是否为 2.4 分钟 |
-| CPU/内存环、温度/负载/上次重启 | `self_monitor.ts`、`sys.ts` | 有候选 |
-| 应用 8 格（占用/状态） | `apps.ts` | 有候选 |
-| 分流环（代理 62 / 直连 31 / 阻断 7） | `flow_hits.ts`、`apps.ts` | 需核是否按处置结果分类 |
-| 接入设备 Top5 | `lan_device.ts` | 有候选 |
-| 待处理 5 条 | `systemAlerts.ts` | 有候选 |
-| 24h 命中微柱、经它暴露的端口转发命中 | `flow_hits.ts` + `static_nat_mapping.ts` | **需核**：命中次数是否按时段聚合 |
-| 端口转发表 6 行（端口/目标/命中/状态） | `static_nat_mapping.ts`、`upnp.ts`、`portal.ts` | 有候选 |
-| 拓扑三节点与全图 9 节点 8 连线 | `wiring.ts`、`systemLldp.ts` | 有候选（LLDP 邻居已有） |
-| T4 受影响组 6 行（7 台/21 台/…） | `lan_device.ts`（分组）、`systemWireguard.ts`、`docker.ts` | **需核**：设备分组字段是否存在 |
-| T4 回滚 3 版快照 | `systemConfigRevision.ts` | 有候选 |
-| T5 分段统计「最差 2 分钟」 | `systemWanQuality.ts` | **需核**：是否保留原始采样点、能否取段内极值 |
-| T5 最近 12 条记录（断开/丢包/抖动） | `systemWanQuality.ts`、`systemAlerts.ts` | 有候选 |
-| T7 全天 12 条事件 + 三泳道分级 | `systemAlerts.ts` | 需核是否带 severity 与时间戳 |
-| T8 最近 3 次登录 | `web_access.ts`、`auth.ts` | 需核 |
-| T8 健康检查 6 项 | `platform.ts` + `components/health_check` | 有候选 |
+| 出口带宽曲线（60 分钟 25 个聚合点） | 有 | `metric.ts` / `iface.ts` |
+| CPU/内存环、温度/负载/上次重启 | 有 | `self_monitor.ts`、`sys.ts` |
+| 应用 8 格（占用/状态） | 有 | `apps.ts` |
+| 分流环（代理/直连/阻断） | 有 | `flow_hits.ts`（`entries[]` 带 kind/hits） |
+| 接入设备 Top5 | 有 | `lan_device.ts`（`getLanDeviceTraffic` 带 24h/7d 窗口） |
+| 待处理 5 条 | 有 | `systemAlerts.ts` |
+| **24h 命中微柱** | **无** | `flow_hits.ts` 只有 `hits`（自规则应用以来的累计计数，`FlowHitEntry` 无 ts 字段），没有时间序列 → 柱画不出来 |
+| **端口转发命中** | **无** | `static_nat_mapping.ts` 只有配置 CRUD（端口/目标/协议/冲突检查），**没有命中计数**；`flow_hits` 按 flow_id 的 rule index 计数，与 NAT 规则不是同一体系 |
+| 端口转发表 6 行（端口/目标/状态） | 有（命中列除外） | `static_nat_mapping.ts`、`upnp.ts`、`portal.ts` |
+| 拓扑三节点与全图 9 节点 8 连线 | 有 | `wiring.ts`、`systemLldp.ts` |
+| **T4 受影响组 6 行**（基础设施/个人终端/IoT/远程/容器/访客） | **无** | `LanDeviceView` 字段只有 device_id/display_name/hostname/ipv4/ipv6_addrs/mac/online/iface_name/dhcp_lease/last_active/arp_presence，**没有分组或类别字段** |
+| T4 回滚 3 版快照 | 有 | `systemConfigRevision.ts` |
+| **T5 分段「最差 2 分钟」** | 有（前端算） | `systemWanQuality.ts` 的 `WanQualitySample` 有 `ts / rtt_max_ms / loss_pct / jitter_ms`，`samples[]` 可取段内极值；后端不直接给结论 |
+| T5 最近 12 条记录 | 有 | `systemWanQuality.ts`（样本）+ `systemAlerts.ts`（事件） |
+| T7 全天 12 条事件 + 三泳道分级 | 有 | `systemAlerts.ts` |
+| **T8 最近 3 次登录** | **无** | `web_access.ts` 只有端口配置；`auth.ts` 只有登录/改密/TOTP，无登录历史 |
+| T8 健康检查 6 项 | 有 | `platform.ts` + `components/health_check` |
+
+### §5.1 需要降级或补接口的 3 处（下一批改稿一并处理）
+
+| # | 稿上 | 处置建议 | 理由 |
+|---|---|---|---|
+| 1 | T2 / T3 的「24h 命中微柱」 | **降级为累计值**：末列写「命中 1240（累计 · 自 12-01）」；补时序接口作为挂账 | 微柱表达的是分布，没有时序就只有假的分布 |
+| 2 | T3 端口表「命中」列 + T2 抽屉「7 条转发」命中 | 同 1；或后端给 NAT 规则绑 eBPF 计数 | NAT 规则与 flow 规则两套体系，不能拿 flow 命中冒充 |
+| 3 | T4「受影响组」表 6 行 | 二选一：后端补 device 分组字段；或稿改为按 `iface_name`/`dhcp_lease` 可推的 3 组（有线/无线/未识别） | 现字段推不出"基础设施/个人终端/IoT"这些语义组 |
+| 4 | T8「最近 3 次登录」 | 降级为「最近 3 次敏感操作」（来源 `systemAlerts.ts`），或不做 | 无登录审计表 |
+
+**不降级就要补后端**：1、2 需采样落盘 + 查询接口；3 需设备分组字段；4 需登录审计。这批只做判定，不动后端。
 
 ## §6 落地批次
 
 | 批次 | 内容 | 出口判据 |
 |---|---|---|
-| N11（本批） | 令牌 + 度量常量 + 契约表 + 一致性闸 | `parity.mjs` 28 项全绿且已证伪会红；现有页面外观零变化 |
-| N12 | 值替换桥接（树/圆角/强调色/行高），不动结构 | 8 个代表页截图与现网差异只在数值；回退只需 revert 一个文件 |
-| N13 | 字段核对：按 §5 逐项打「有字段 / 需新增接口 / 降级为暂无」 | 八屏读数 100% 有来源或已降级，无示例值 |
-| N14 | 换壳（树 288 + 顶条 68 + 砖墙 grid）+ T2 清单模式 | 19 个清单页共用一套行与抽屉 |
+| N11（已完成） | 令牌 + 度量常量 + 契约表 + 一致性闸 | `parity.mjs` 28 项全绿且已证伪会红；现有页面外观零变化 |
+| N12（已完成） | 接线：`base.css` 的 rail / 强调色改为引用 `--v0-*-live` 开关，`main.ts` 引入两个 v0 css | 开关未开时实测 `--m3-rail-expanded` = 256px、`--ostium-accent` = #3568d8（与原值一致）；`--v0-rail-w` 已为 288px 待切换；parity 仍 28/28 绿 |
+| N12b（挂账） | 打开 `--v0-rail-live` / `--v0-accent-live` 真正切值 | 必须与 N14 换壳同批，附真机三档截图（rail +32px 属布局级变更，不许只靠 CSS 比对验收） |
+| N13（已完成） | 字段核对：逐项读 `src/api/*.ts` 与 `openapi.json` | §5 15 项全部给出「有 / 无」结论；4 处标为需降级或补接口，见 §5.1 |
+| N14 | 改稿降级 4 处读数（§5.1）→ 换壳（树 288 + 顶条 68 + 砖墙 grid）+ T2 清单模式 | 稿与码两侧读数口径一致；19 个清单页共用一套行与抽屉 |
 | N15+ | 按 T3 → T1 → T5/T7 → T4 → T6 → T8 依次换 | 每批只出一屏一族，与稿一一对应 |
 
 ## §7 禁止项

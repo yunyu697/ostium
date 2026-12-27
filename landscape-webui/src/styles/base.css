@@ -13,8 +13,12 @@
   box-sizing: border-box;
 }
 :root {
+  /* v0 换壳第 1 步（2026-12-27）：接线完成，值未切换。
+     引用的是 *-live 开关变量；开关未定义时取原值，因此本批外观严格零变化。
+     N14 换壳批次把 --v0-rail-live / --v0-accent-live 打开（见 v0-metrics.css / v0-tokens.css 末尾），
+     才真正切到稿值，并随那一批一起做真机三档截图。 */
   --m3-rail-width: 96px;
-  --m3-rail-expanded: 256px;
+  --m3-rail-expanded: var(--v0-rail-live, 256px);
   --m3-page-inset: 24px;
   --m3-header-inset: 16px;
   --m3-card-radius: var(--hig-r-card, 14px);
@@ -26,7 +30,7 @@
   --m3-radius-chip: 999px;
   /* Ostium 品牌色（2026-12-12 改为黑白图形 + DashStack 蓝强调）。 */
   --ostium-deep: #202224;
-  --ostium-accent: #3568d8;
+  --ostium-accent: var(--v0-accent-live, #3568d8);
 }
 
 html[data-theme="light"] {
