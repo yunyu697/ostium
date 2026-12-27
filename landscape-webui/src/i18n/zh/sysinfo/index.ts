@@ -122,6 +122,8 @@ export default {
     power_card: "电源与磁盘",
     power_note: "来源 /api/v1/system/power-health 与告警中心",
     power_details: "打开电源与磁盘",
+    strip_hint_degraded:
+      "采集未就绪：实时曲线与左树读数暂不更新，数值读数为上一状态。",
     power_hint_tools:
       "装好 NUT 客户端（upsc）与 smartmontools 后，这里会显示 UPS 负载、剩余时间与磁盘 SMART 温度。",
     power_alerts: "{n} 条未确认",

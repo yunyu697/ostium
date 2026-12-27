@@ -123,6 +123,8 @@ export default {
     power_card: "Power and disks",
     power_note: "Source /api/v1/system/power-health and the alert center",
     power_details: "Open power and disks",
+    strip_hint_degraded:
+      "Collection not ready: live curves and tree readouts stay frozen at the last known values.",
     power_hint_tools:
       "Once the NUT client (upsc) and smartmontools are installed, UPS load, runtime and disk SMART temperatures show up here.",
     power_alerts: "{n} unacknowledged",

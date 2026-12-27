@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type {
@@ -58,15 +58,15 @@ const stateText = computed(() => {
 
 const stateChip = computed(() => {
   if (healthy.value)
-    return { text: t("sysinfo.overview.chip_ok"), tone: "mint" as const };
+    return { text: t("sysinfo.overview.chip_ok"), tone: "ok" as const };
   if (props.degraded)
     return {
       text: t("sysinfo.overview.chip_sampling"),
-      tone: "amber" as const,
+      tone: "warn" as const,
     };
   if (props.service?.active !== "active")
-    return { text: t("sysinfo.overview.chip_service"), tone: "coral" as const };
-  return { text: t("sysinfo.overview.chip_metric"), tone: "amber" as const };
+    return { text: t("sysinfo.overview.chip_service"), tone: "bad" as const };
+  return { text: t("sysinfo.overview.chip_metric"), tone: "warn" as const };
 });
 
 function clock(ts?: number | null) {
@@ -118,85 +118,51 @@ const versionFoot = computed(() => {
 </script>
 
 <template>
-  <div class="pg-stats ov-stats">
-    <div class="pg-stat">
-      <div class="tp">
-        <span class="ico" :data-tone="healthy ? 'ok' : 'warn'">
-          <svg viewBox="0 0 24 24">
-            <path
-              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
-            />
-          </svg>
-        </span>
-        <span class="k">{{ t("sysinfo.run_state") }}</span>
-      </div>
-      <div class="v">{{ stateText }}</div>
-      <div class="f">
-        <span class="ov-chip" :class="`is-${stateChip.tone}`">
-          <span class="ov-dot" :class="`is-${stateChip.tone}`"></span>
-          {{ stateChip.text }}
-        </span>
-        <span class="ov-foot">
-          {{
-            t("sysinfo.overview.service_started", { time: serviceStartedAt })
-          }}
-        </span>
-      </div>
-    </div>
-
-    <div class="pg-stat">
-      <div class="tp">
-        <span class="ico" data-tone="prim">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 6v6l4 2" />
-          </svg>
-        </span>
-        <span class="k">{{ t("sysinfo.uptime") }}</span>
-      </div>
-      <div class="v">
-        <template v-if="uptime">
-          {{ uptime.v }}<span class="u">{{ uptime.u }}</span>
-        </template>
-        <span v-else class="u">--</span>
-      </div>
-      <div class="f">{{ t("sysinfo.started_at") }} {{ startedAt }}</div>
-    </div>
-
-    <div class="pg-stat">
-      <div class="tp">
-        <span class="ico" data-tone="prim">
-          <svg viewBox="0 0 24 24">
-            <path
-              d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
-            />
-            <path
-              d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
-            />
-            <path
-              d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
-            />
-          </svg>
-        </span>
-        <span class="k">{{ t("sysinfo.version") }}</span>
-      </div>
-      <div class="v">{{ version }}</div>
-      <div class="f mono">{{ versionFoot }}</div>
-    </div>
-
-    <div class="pg-stat">
-      <div class="tp">
-        <span class="ico" :data-tone="exitActive ? 'ok' : 'gray'">
-          <svg viewBox="0 0 24 24">
-            <path d="M4 12h12" />
-            <path d="m12 7 5 5-5 5" />
-            <path d="M20 5v14" />
-          </svg>
-        </span>
-        <span class="k">{{ t("sysinfo.current_exit") }}</span>
-      </div>
-      <div class="v is-text">{{ exitName || t("sysinfo.exit_none") }}</div>
-      <div class="f mono">{{ exitSubtitle }}</div>
-    </div>
+  <!--
+    读数条，不是四张卡：稿 T1 顶部就一条「现在」，四项并排、点带阈值色。
+    卡会吃掉一整行高度、还把「这台设备」的读数拆成两处；条只占 44。
+  -->
+  <div class="ov-strip">
+    <span class="si">
+      <span class="ov-dot" :class="`is-${stateChip.tone}`"></span>
+      <span class="k">{{ t("sysinfo.run_state") }}</span>
+      <span class="v">{{ stateText }}</span>
+      <span
+        class="ov-chip"
+        :class="`is-${stateChip.tone}`"
+        :title="
+          t('sysinfo.overview.service_started', { time: serviceStartedAt })
+        "
+        >{{ stateChip.text }}</span
+      >
+    </span>
+    <span class="sep"></span>
+    <span class="si">
+      <span class="k">{{ t("sysinfo.uptime") }}</span>
+      <span class="v">
+        <template v-if="uptime"
+          >{{ uptime.v }}<i class="u">{{ uptime.u }}</i></template
+        >
+        <template v-else>--</template>
+      </span>
+      <span class="foot">{{ t("sysinfo.started_at") }} {{ startedAt }}</span>
+    </span>
+    <span class="sep"></span>
+    <span class="si">
+      <span class="k">{{ t("sysinfo.version") }}</span>
+      <span class="v">{{ version }}</span>
+      <span class="foot mono">{{ versionFoot }}</span>
+    </span>
+    <span class="sep"></span>
+    <span class="si">
+      <span class="ov-dot" :class="exitActive ? 'is-ok' : 'is-idle'"></span>
+      <span class="k">{{ t("sysinfo.current_exit") }}</span>
+      <span class="v">{{ exitName || t("sysinfo.exit_none") }}</span>
+      <span class="foot mono">{{ exitSubtitle }}</span>
+    </span>
+    <span v-if="!healthy" class="hint">
+      <span class="ov-dot is-warn"></span>
+      {{ t("sysinfo.overview.strip_hint_degraded") }}
+    </span>
   </div>
 </template>

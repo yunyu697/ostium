@@ -161,3 +161,115 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-cap-hint {
   margin-top: 4px;
   color: var(--v0-mut);
 }
+/* ---------------- T1 顶部读数条（不是四张卡） ---------------- */
+
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  padding: 0 4px;
+  overflow: hidden;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .si {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .k {
+  font-size: var(--v0-fs-cap, 11.5px);
+  color: var(--v0-faint);
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .v {
+  font-size: var(--v0-fs-item, 15px);
+  font-weight: 650;
+  color: var(--v0-txt);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .v .u {
+  margin-left: 3px;
+  font-size: var(--v0-fs-cap, 11.5px);
+  font-weight: 500;
+  font-style: normal;
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .foot {
+  font-size: var(--v0-fs-cap, 11.5px);
+  color: var(--v0-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .sep {
+  flex: 0 0 1px;
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  background: var(--v0-line);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .sp {
+  flex: 1;
+}
+/* 状态点的阈值色：绿=正常、橙=降级、红=服务不在、灰=未知 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--v0-idle);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-dot.is-ok {
+  background: var(--v0-ok);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-dot.is-warn {
+  background: var(--v0-warn);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-dot.is-bad {
+  background: var(--v0-bad);
+}
+/* chip 四色重定义，不再借用 hig 的 mint/amber/coral */
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-chip {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 20px;
+  background: var(--v0-line2);
+  color: var(--v0-mut);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-chip.is-ok {
+  background: #eaf5ec;
+  color: var(--v0-ok);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-chip.is-warn {
+  background: var(--v0-note);
+  color: var(--v0-warn);
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .ov-chip.is-bad {
+  background: #fdeceb;
+  color: var(--v0-bad);
+}
+@media (max-width: 1199.98px) {
+  html[data-skin="hig"] .pg-page.pg-overview .ov-strip {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 8px 14px;
+  }
+  html[data-skin="hig"] .pg-page.pg-overview .ov-strip .sep {
+    display: none;
+  }
+}
+/* 条尾降级提示：靠右落点，把「读数为什么停住」写在一处。 */
+html[data-skin="hig"] .pg-page.pg-overview .ov-strip .hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: var(--v0-fs-cap, 11.5px);
+  color: var(--v0-warn);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
