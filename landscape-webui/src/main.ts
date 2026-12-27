@@ -14,6 +14,7 @@ import "./styles/v0-metrics.css";
 import "./styles/base.css";
 import "./styles/hig.css";
 import "./styles/v0-shell.css";
+import "./styles/v0-list.css";
 
 import App from "./App.vue";
 import { useMessage } from "naive-ui";

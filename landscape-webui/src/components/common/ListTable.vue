@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import type { ListColumn } from "./listTable";
+import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
+
+/**
+ * T2 清单页共用行表。
+ *
+ * 为什么不用 n-data-table / ResponsiveDataTable：行高、表头高、选中条都由组件内部
+ * 决定，皮肤压不进去（Flow 页与设备页都是因此换成手写行的）。这里把那张表抽成
+ * 一个薄壳：列定义给顺序与宽度，单元格全交给 slot，行高只留三档。
+ *
+ * 四档行高（CONTROLS.md C-19 与端口表 C-16）：
+ *   obj     118  对象有身份（应用 / 设备 / 隧道）—— 两行文字 + 一句用途
+ *   row100  100  字段型宽表（端口转发 / NAT 映射）—— 每行一组短字段，行间要有呼吸
+ *   line     56  纯条目（规则 / 路由 / 账号）
+ *   compact  40  密集行（库版本 / 日志）
+ */
+const props = withDefaults(
+  defineProps<{
+    cols: ListColumn[];
+    // 行对象形状由页面决定，壳层不做类型约束（否则每页都要在模板里 as 一遍）。
+    rows: any[];
+    density?: "obj" | "row100" | "line" | "compact";
+    /** 当前选中对象的 key；为 null 时无选中行。 */
+    selected?: string | null;
+    /** 返回该行的 key；缺省读 row.id，再缺省用索引。 */
+    rowKey?: (row: any, i: number) => string;
+    /** 空态三段式：标题 / 说明 / 动作（动作可以是路径或点击）。 */
+    emptyTitle?: string;
+    emptyHint?: string;
+    emptyLabel?: string;
+    emptyTo?: string;
+    loading?: boolean;
+  }>(),
+  {
+    density: "line",
+    selected: null,
+    rowKey: undefined,
+    emptyTitle: "",
+    emptyHint: "",
+    emptyLabel: "",
+    emptyTo: "",
+    loading: false,
+  },
+);
+
+const emit = defineEmits<{ (e: "select", key: string): void }>();
+const { t } = useI18n({ useScope: "global" });
+
+/* 列轨道由 cols 决定：表头与每行共用同一份 --list-cols，宽度才不会错行。 */
+const colsStyle = computed(() =>
+  props.cols.map((c) => c.w || "minmax(0, 1fr)").join(" "),
+);
+
+function keyOf(row: any, i: number): string {
+  if (props.rowKey) return props.rowKey(row, i);
+  const r = row as { id?: unknown; key?: unknown };
+  if (r?.key != null) return String(r.key);
+  if (r?.id != null) return String(r.id);
+  return String(i);
+}
+</script>
+
+<template>
+  <div
+    class="list-table"
+    :class="`is-${density}`"
+    :style="{ '--list-cols': colsStyle }"
+  >
+    <div class="list-head" role="row">
+      <span
+        v-for="c in cols"
+        :key="c.key"
+        class="list-h"
+        :class="{ 'is-right': c.align === 'right' }"
+        role="columnheader"
+        >{{ c.label }}</span
+      >
+    </div>
+
+    <div v-if="loading" class="list-loading">
+      <n-spin :show="true" :description="t('common.loading')" />
+    </div>
+
+    <OverviewEmpty
+      v-else-if="rows.length === 0"
+      :title="emptyTitle"
+      :hint="emptyHint"
+      :label="emptyLabel"
+      :to="emptyTo || undefined"
+      class="list-empty"
+    />
+
+    <div v-else class="list-body" role="rowgroup">
+      <div
+        v-for="(row, i) in rows"
+        :key="keyOf(row, i)"
+        class="list-row"
+        :class="{ 'is-sel': selected !== null && selected === keyOf(row, i) }"
+        role="row"
+        tabindex="0"
+        @click="emit('select', keyOf(row, i))"
+        @keydown.enter="emit('select', keyOf(row, i))"
+      >
+        <div
+          v-for="c in cols"
+          :key="c.key"
+          class="list-cell"
+          :class="{ 'is-right': c.align === 'right' }"
+        >
+          <slot :name="`cell-${c.key}`" :row="row" :index="i" />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

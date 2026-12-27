@@ -1,0 +1,177 @@
+/* ---------------- T2 清单页共用行表（ListTable.vue） ----------------
+ * 行表是 19 个清单页共用的一套：表头 36、选中左 3px 主色条、行高只三档。
+ * 为什么不用 n-data-table：行高与表头由组件内部决定，皮肤压不进去。
+ * 这里只用栅格轨道 + 三档行高，单元格内容一律交给页面自己的 slot。
+ */
+
+.list-table {
+  --list-row-h: 56px;
+  --list-head-h: 36px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.list-table.is-obj {
+  --list-row-h: 118px;
+}
+.list-table.is-row100 {
+  --list-row-h: 100px;
+}
+.list-table.is-compact {
+  --list-row-h: 40px;
+}
+
+.list-head {
+  display: grid;
+  grid-template-columns: var(--list-cols);
+  align-items: center;
+  flex: 0 0 var(--list-head-h);
+  height: var(--list-head-h);
+  padding: 0 16px;
+  background: var(--v0-line2, #f1f4f8);
+  border-bottom: 1px solid var(--v0-line, #e2e7ee);
+}
+.list-h {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--v0-mut, #6a7480);
+  letter-spacing: 0.2px;
+}
+.list-h.is-right {
+  text-align: right;
+}
+
+.list-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.list-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--list-cols);
+  align-items: center;
+  min-height: var(--list-row-h);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+  cursor: pointer;
+  outline: none;
+}
+.list-row:last-child {
+  border-bottom: 0;
+}
+.list-row:hover {
+  background: #f8fafc;
+}
+.list-row.is-sel {
+  background: var(--v0-acc-soft, #e5edfd);
+}
+.list-row.is-sel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--v0-acc, #2563eb);
+}
+.list-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--v0-acc, #2563eb);
+}
+.list-cell {
+  min-width: 0;
+}
+.list-cell.is-right {
+  text-align: right;
+}
+
+/* 页面里给的行表容器：撑满剩余高度，行少时砖内留白而不是把行拉高 */
+.list-grow {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 清单页的列表段：段头 + 行表，段本身吃满页面剩余高度，行表才有底边。
+ * 不给这两条时行表按内容高度收，8 行只占 486，下面留 700 空白。
+ * 注意特异性：hig.css 里 `.pg-sec` 是 `html[data-skin="hig"] .pg-sec`（grid + flex:0 0 auto），
+ * 只写 `.pg-sec--list` 会被它压回去，这里必须带同样的前缀。 */
+html[data-skin="hig"] .pg-page .pg-sec--list {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+html[data-skin="hig"] .pg-page .pg-sec--list > .list-grow {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 行内状态：色点 + 文本，不用胶囊。胶囊一多整张表就是一片色块。 */
+.list-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--v0-txt, #161b23);
+}
+.list-st::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--v0-ok, #15803d);
+}
+.list-st.is-off {
+  color: var(--v0-mut, #6a7480);
+}
+.list-st.is-off::before {
+  background: var(--v0-idle, #b9c2ce);
+}
+
+/* 行内动作：文字，不是按钮。一列胶囊按钮会把表格最右变成色块，且行高被按钮撑到 28+ */
+.list-act {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--v0-acc, #2563eb);
+  cursor: pointer;
+}
+.list-act:hover {
+  text-decoration: underline;
+}
+.list-act.is-muted {
+  color: var(--v0-mut, #6a7480);
+}
+.list-act.is-muted:hover {
+  color: var(--v0-bad, #b91c1c);
+}
+.list-act:focus-visible {
+  outline: 2px solid var(--v0-acc, #2563eb);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.list-empty {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  padding: 56px 20px;
+}
+.list-loading {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  padding: 40px 20px;
+}

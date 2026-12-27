@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import PageSubnav from "@/components/layout/PageSubnav.vue";
 import {
@@ -7,8 +8,8 @@ import {
   get_static_nat_mappings_v6,
 } from "@/api/static_nat_mapping";
 import type { StaticNatMappingV6ConfigView as StaticNatMappingV6Config } from "@landscape-router/types/api/schemas";
-import { computed, h, onMounted, ref } from "vue";
-import { NButton, NPopconfirm, NTag, type DataTableColumns } from "naive-ui";
+import { computed, onMounted, ref } from "vue";
+
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useI18n } from "vue-i18n";
@@ -105,76 +106,21 @@ async function del(rule: StaticNatMappingV6Config) {
   await refresh_rules();
 }
 
-const columns = computed<DataTableColumns<StaticNatMappingV6Config>>(() => [
-  {
-    title: t("common.name"),
-    key: "name",
-    width: 170,
-    ellipsis: { tooltip: true },
-    render: (row) => frontEndStore.MASK_INFO(rule_name(row)),
-  },
-  {
-    title: t("common.ipv6_target"),
-    key: "target",
-    width: 360,
-    ellipsis: { tooltip: true },
-    render: (row) => h("span", { class: "mono" }, target_label(row)),
-  },
-  {
-    title: t("nat.mapping.port_config_label"),
-    key: "ports",
-    width: 250,
-    ellipsis: { tooltip: true },
-    render: (row) => h("span", { class: "mono" }, port_label(row)),
-  },
-  {
-    title: t("nat.mapping.protocol"),
-    key: "protocol",
-    width: 110,
-    render: (row) => protocol_text(row.l4_protocols),
-  },
-  {
-    title: t("common.status"),
-    key: "enable",
-    width: 90,
-    render: (row) =>
-      h(
-        NTag,
-        { size: "small", type: row.enable ? "success" : "default" },
-        () => (row.enable ? t("common.enable") : t("common.disable")),
-      ),
-  },
-  {
-    title: t("common.actions"),
-    key: "actions",
-    width: 170,
-    align: "right",
-    fixed: "right",
-    render: (row) =>
-      h("div", { class: "row-actions" }, [
-        h(
-          NButton,
-          { size: "small", secondary: true, onClick: () => open_edit(row) },
-          () => t("common.edit"),
-        ),
-        h(
-          NPopconfirm,
-          { onPositiveClick: () => del(row) },
-          {
-            trigger: () =>
-              h(
-                NButton,
-                { size: "small", secondary: true, type: "error" },
-                () => t("common.delete"),
-              ),
-            default: () => t("common.confirm_delete"),
-          },
-        ),
-      ]),
-  },
-]);
+/* 列顺序按 T2：对象 → 关键事实 → 状态 → 动作，动作在最右。 */
+const cols: ListColumn[] = [
+  { key: "name", label: t("common.name"), w: "minmax(0,1.2fr)" },
+  { key: "target", label: t("common.ipv6_target"), w: "minmax(0,1.9fr)" },
+  { key: "ports", label: t("nat.mapping.port_config_label"), w: "minmax(0,1.2fr)" },
+  { key: "protocol", label: t("nat.mapping.protocol"), w: "96px" },
+  { key: "enable", label: t("common.status"), w: "84px" },
+  { key: "actions", label: t("common.actions"), w: "180px", align: "right" },
+];
 
-onMounted(refresh_rules);
+/* 目标列要把 device_id / ipv6 换成设备名，设备表没加载时印的是 id 原文。 */
+onMounted(() => {
+  void enrolledDeviceStore.UPDATE_INFO();
+  refresh_rules();
+});
 </script>
 <template>
   <div class="pg-page">
@@ -253,39 +199,64 @@ onMounted(refresh_rules);
       </div>
     </div>
 
-    <n-card class="pg-card">
-      <template #header>
-        <span>
-          {{ t("firewall.nat_section") }}
-          <span class="pg-note">{{
-            t("firewall.nat_count_note", { n: mapping_rules.length })
-          }}</span>
-        </span>
-      </template>
-      <div class="table-scroll">
-        <n-spin :show="loading" :description="t('common.loading')">
-          <ResponsiveDataTable
-            :columns="columns"
-            :data="mapping_rules"
-            :bordered="false"
-            :single-line="true"
-            :scroll-x="1150"
-            size="small"
-          >
-            <template #empty>
-              <n-empty
-                class="table-empty"
-                :description="
-                  load_error
-                    ? t('common.load_error')
-                    : t('firewall.static_mapping_v6_empty')
-                "
-              />
-            </template>
-          </ResponsiveDataTable>
-        </n-spin>
+    <div class="pg-sec pg-sec--list">
+      <div class="pg-sec__head">
+        {{ t("firewall.nat_section") }}
+        <span class="pg-note">{{
+          t("firewall.nat_count_note", { n: mapping_rules.length })
+        }}</span>
       </div>
-    </n-card>
+
+      <!-- 行表换 T2 共用壳（ListTable）：表头 36 / 行 56 / 无横滚。 -->
+      <ListTable
+        class="list-grow"
+        :cols="cols"
+        :rows="mapping_rules"
+        density="row100"
+        :loading="loading"
+        :empty-title="
+          load_error
+            ? t('common.load_error')
+            : t('firewall.static_mapping_v6_empty_title')
+        "
+        :empty-hint="
+          load_error ? '' : t('firewall.static_mapping_v6_empty')
+        "
+      >
+        <template #cell-name="{ row }">
+          <span class="nat-name">{{ frontEndStore.MASK_INFO(rule_name(row)) }}</span>
+        </template>
+        <template #cell-target="{ row }">
+          <span class="mono">{{ target_label(row) }}</span>
+        </template>
+        <template #cell-ports="{ row }">
+          <span class="mono">{{ port_label(row) }}</span>
+        </template>
+        <template #cell-protocol="{ row }">
+          {{ protocol_text(row.l4_protocols) }}
+        </template>
+        <template #cell-enable="{ row }">
+          <span class="list-st" :class="{ 'is-off': !row.enable }">{{
+            row.enable ? t("common.enable") : t("common.disable")
+          }}</span>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="row-actions">
+            <button class="list-act" @click.stop="open_edit(row)">
+              {{ t("common.edit") }}
+            </button>
+            <n-popconfirm @positive-click="del(row)">
+              <template #trigger>
+                <button class="list-act is-muted" @click.stop>
+                  {{ t("common.delete") }}
+                </button>
+              </template>
+              {{ t("common.confirm_delete") }}
+            </n-popconfirm>
+          </div>
+        </template>
+      </ListTable>
+    </div>
 
     <MappingEditV6Modal
       :rule_id="edit_rule_id"

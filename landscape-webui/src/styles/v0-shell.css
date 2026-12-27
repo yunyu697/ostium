@@ -505,15 +505,17 @@ html[data-skin="hig"] .pg-page.dm-page .dm-row:focus-visible {
   outline-offset: -2px;
 }
 
-/* 四张读数卡合成一条读数条：同一型号页不该一会儿是四张卡、一会儿是一条条。 */
+/* 四张读数卡合成一条读数条：同一型号页不该一会儿是四张卡、一会儿是一条条。
+ * T2 起全站生效（不只 dm/flow 两页）：读数条是 44 高的条，不是四张卡。 */
 /* n-flex 是 inline-flex，宽度由内容定；不撑开父级，读数条就只有半屏宽。 */
-html[data-skin="hig"] .pg-page.dm-page .n-flex:has(> .pg-stats) {
+html[data-skin="hig"] .pg-page .n-flex:has(> .pg-stats) {
   width: 100%;
 }
-html[data-skin="hig"] .pg-page:is(.dm-page, .flow-page) .pg-stats {
+html[data-skin="hig"] .pg-page .pg-stats {
   display: flex;
   align-items: stretch;
   width: 100%;
+  height: 44px;
   box-sizing: border-box;
   gap: 0;
   background: var(--v0-panel);
@@ -522,17 +524,55 @@ html[data-skin="hig"] .pg-page:is(.dm-page, .flow-page) .pg-stats {
   box-shadow: none;
   overflow: hidden;
 }
-html[data-skin="hig"] .pg-page:is(.dm-page, .flow-page) .pg-stats > .pg-stat {
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat {
+  display: flex;
   flex: 1 1 0;
   min-width: 0;
-  padding: 12px var(--v0-brick-pad-x);
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 var(--v0-brick-pad-x);
   background: transparent;
   border: none;
   border-radius: 0;
   box-shadow: none;
 }
-html[data-skin="hig"] .pg-page:is(.dm-page, .flow-page) .pg-stats > .pg-stat + .pg-stat {
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat + .pg-stat {
   border-left: 1px solid var(--v0-line2);
+}
+/* 条内只留「键 + 值」：图标缩到 16、脚注不显示（脚注在稿里是第二行，44 条装不下）。 */
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .tp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .ico {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: transparent;
+}
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .ico svg {
+  width: 14px;
+  height: 14px;
+}
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .k {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--v0-mut);
+  margin: 0;
+}
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .v {
+  order: 2;
+  margin: 0 0 0 auto;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .f {
+  display: none;
 }
 /* ── 清单页上下文抽屉（稿 f-t2 的 540 抽屉）──────────────────────────────
  * 形态：选中才出现、未选中 0 宽不占位；挤压式（主区让出），不是浮层覆盖。

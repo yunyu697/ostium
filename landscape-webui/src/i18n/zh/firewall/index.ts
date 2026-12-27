@@ -80,8 +80,10 @@ export default {
   fw_hit_mins: "{n} 分钟前",
   fw_hit_hours: "{n} 小时前",
   fw_hit_days: "{n} 天前",
+  static_mapping_v4_empty_title: "还没有 IPv4 静态映射",
   static_mapping_v4_empty:
     "还没有 IPv4 静态映射。添加一条后，从外部访问某个端口会被转发到内网指定设备的端口。",
+  static_mapping_v6_empty_title: "还没有 IPv6 静态映射",
   static_mapping_v6_empty:
     "还没有 IPv6 静态映射。添加一条后，从外部访问某个端口会被转发到内网指定设备的端口。",
   nat_v4_page_title: "NAT 与映射",

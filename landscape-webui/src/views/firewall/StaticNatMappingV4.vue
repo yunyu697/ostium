@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import PageSubnav from "@/components/layout/PageSubnav.vue";
 import {
@@ -9,8 +10,8 @@ import {
 import type { StaticNatMappingV4ConfigView as StaticNatMappingV4Config } from "@landscape-router/types/api/schemas";
 
 type V4Rule = StaticNatMappingV4Config & { source_cidr?: string | null };
-import { computed, h, onMounted, ref } from "vue";
-import { NButton, NPopconfirm, NTag, type DataTableColumns } from "naive-ui";
+import { computed, onMounted, ref } from "vue";
+
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useI18n } from "vue-i18n";
@@ -128,91 +129,25 @@ async function del(rule: V4Rule) {
   await refresh_rules();
 }
 
-const columns = computed<DataTableColumns<NatRow>>(() => [
-  {
-    title: t("common.name"),
-    key: "name",
-    width: 140,
-    ellipsis: { tooltip: true },
-    render: (row) => frontEndStore.MASK_INFO(rule_name(row.rule)),
-  },
-  {
-    title: t("nat.mapping.wan_port"),
-    key: "wan_port",
-    width: 100,
-    render: (row) => h("span", { class: "mono" }, port_text(row.wan_port)),
-  },
-  {
-    title: t("common.ipv4_target"),
-    key: "target",
-    width: 230,
-    ellipsis: { tooltip: true },
-    render: (row) => h("span", { class: "mono" }, target_label(row.rule)),
-  },
-  {
-    title: t("nat.mapping.lan_port"),
-    key: "lan_port",
-    width: 100,
-    render: (row) => h("span", { class: "mono" }, port_text(row.lan_port)),
-  },
-  {
-    title: t("nat.mapping.protocol"),
-    key: "protocol",
-    width: 100,
-    render: (row) => protocol_text(row.rule.l4_protocols),
-  },
-  {
-    title: t("nat.mapping.source"),
-    key: "source",
-    width: 170,
-    render: (row) => h("span", { class: "mono" }, source_text(row.rule)),
-  },
-  {
-    title: t("common.status"),
-    key: "enable",
-    width: 80,
-    render: (row) =>
-      h(
-        NTag,
-        { size: "small", type: row.rule.enable ? "success" : "default" },
-        () => (row.rule.enable ? t("common.enable") : t("common.disable")),
-      ),
-  },
-  {
-    title: t("common.actions"),
-    key: "actions",
-    width: 220,
-    align: "right",
-    fixed: "right",
-    render: (row) =>
-      h("div", { class: "row-actions" }, [
-        h(
-          NButton,
-          {
-            size: "small",
-            secondary: true,
-            onClick: () => open_edit(row.rule),
-          },
-          () => t("common.edit"),
-        ),
-        h(
-          NPopconfirm,
-          { onPositiveClick: () => del(row.rule) },
-          {
-            trigger: () =>
-              h(
-                NButton,
-                { size: "small", secondary: true, type: "error" },
-                () => t("common.delete"),
-              ),
-            default: () => t("common.confirm_delete"),
-          },
-        ),
-      ]),
-  },
-]);
+/* 列顺序按 T2 固定成「对象 → 关键事实 → 状态 → 动作」，动作永远在最右；
+   单元格渲染交给模板 slot，不再用 render() 拼 VNode。 */
+const cols: ListColumn[] = [
+  { key: "name", label: t("common.name"), w: "minmax(0,1.3fr)" },
+  { key: "wan_port", label: t("nat.mapping.wan_port"), w: "104px" },
+  { key: "target", label: t("common.ipv4_target"), w: "minmax(0,1.5fr)" },
+  { key: "lan_port", label: t("nat.mapping.lan_port"), w: "104px" },
+  { key: "protocol", label: t("nat.mapping.protocol"), w: "92px" },
+  { key: "source", label: t("nat.mapping.source"), w: "minmax(0,1.1fr)" },
+  { key: "enable", label: t("common.status"), w: "84px" },
+  { key: "actions", label: t("common.actions"), w: "180px", align: "right" },
+];
 
-onMounted(refresh_rules);
+/* 目标列要把 device_id / ipv4 换成设备名，设备表没加载时印的是 id 原文。
+ * 只打开本页的人也看得到名字，所以这里自己拉一次（store 内幂等）。 */
+onMounted(() => {
+  void enrolledDeviceStore.UPDATE_INFO();
+  refresh_rules();
+});
 </script>
 <template>
   <div class="pg-page">
@@ -291,39 +226,73 @@ onMounted(refresh_rules);
       </div>
     </div>
 
-    <n-card class="pg-card">
-      <template #header>
-        <span>
-          {{ t("firewall.nat_section") }}
-          <span class="pg-note">{{
-            t("firewall.nat_count_note", { n: rows.length })
-          }}</span>
-        </span>
-      </template>
-      <div class="table-scroll">
-        <n-spin :show="loading" :description="t('common.loading')">
-          <ResponsiveDataTable
-            :columns="columns"
-            :data="rows"
-            :bordered="false"
-            :single-line="true"
-            :scroll-x="1140"
-            size="small"
-          >
-            <template #empty>
-              <n-empty
-                class="table-empty"
-                :description="
-                  load_error
-                    ? t('common.load_error')
-                    : t('firewall.static_mapping_v4_empty')
-                "
-              />
-            </template>
-          </ResponsiveDataTable>
-        </n-spin>
+    <div class="pg-sec pg-sec--list">
+      <div class="pg-sec__head">
+        {{ t("firewall.nat_section") }}
+        <span class="pg-note">{{
+          t("firewall.nat_count_note", { n: rows.length })
+        }}</span>
       </div>
-    </n-card>
+
+      <!-- 行表换 T2 共用壳（ListTable）：表头 36 / 行 56 / 无横滚。
+           不用 n-data-table 的原因与设备页、Flow 页相同——行高与表头由它内部决定。 -->
+      <ListTable
+        class="list-grow"
+        :cols="cols"
+        :rows="rows"
+        density="row100"
+        :loading="loading"
+        :empty-title="
+          load_error
+            ? t('common.load_error')
+            : t('firewall.static_mapping_v4_empty_title')
+        "
+        :empty-hint="
+          load_error ? '' : t('firewall.static_mapping_v4_empty')
+        "
+      >
+        <template #cell-name="{ row }">
+          <span class="nat-name">{{
+            frontEndStore.MASK_INFO(rule_name(row.rule))
+          }}</span>
+        </template>
+        <template #cell-wan_port="{ row }">
+          <span class="mono">{{ port_text(row.wan_port) }}</span>
+        </template>
+        <template #cell-target="{ row }">
+          <span class="mono">{{ target_label(row.rule) }}</span>
+        </template>
+        <template #cell-lan_port="{ row }">
+          <span class="mono">{{ port_text(row.lan_port) }}</span>
+        </template>
+        <template #cell-protocol="{ row }">
+          {{ protocol_text(row.rule.l4_protocols) }}
+        </template>
+        <template #cell-source="{ row }">
+          <span class="mono">{{ source_text(row.rule) }}</span>
+        </template>
+        <template #cell-enable="{ row }">
+          <span class="list-st" :class="{ 'is-off': !row.rule.enable }">{{
+            row.rule.enable ? t("common.enable") : t("common.disable")
+          }}</span>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="row-actions">
+            <button class="list-act" @click.stop="open_edit(row.rule)">
+              {{ t("common.edit") }}
+            </button>
+            <n-popconfirm @positive-click="del(row.rule)">
+              <template #trigger>
+                <button class="list-act is-muted" @click.stop>
+                  {{ t("common.delete") }}
+                </button>
+              </template>
+              {{ t("common.confirm_delete") }}
+            </n-popconfirm>
+          </div>
+        </template>
+      </ListTable>
+    </div>
 
     <MappingEditV4Modal
       :rule_id="edit_rule_id"

@@ -83,8 +83,10 @@ export default {
   fw_hit_mins: "{n}m ago",
   fw_hit_hours: "{n}h ago",
   fw_hit_days: "{n}d ago",
+  static_mapping_v4_empty_title: "No IPv4 static mappings yet",
   static_mapping_v4_empty:
     "No IPv4 static mappings yet. Add one to forward an external port to a port on a specific internal device.",
+  static_mapping_v6_empty_title: "No IPv6 static mappings yet",
   static_mapping_v6_empty:
     "No IPv6 static mappings yet. Add one to forward an external port to a port on a specific internal device.",
   nat_v4_page_title: "NAT & Mapping",
