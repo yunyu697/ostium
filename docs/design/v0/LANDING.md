@@ -132,6 +132,13 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 4. **页面 `refresh()` 里搭车的接口漏 mock 会伪装成「没有数据」**：`DdnsJobs` 的 `refresh()` 用 `Promise.all` 一次取 jobs / 状态 / 服务商 / WAN 链路 / PD 前缀（`/api/v1/services/ipv6pd/infos`）/ 任务。取证脚本只 mock 了前五个，PD 前缀打到真后端失败 → 整个 `Promise.all` 进 catch → `items=[]` + `load_error`，页面看起来是「空态 0 行」。查因路径：先打印页面实际发出的 `/api` 请求清单，再对每个请求补 mock，别先怀疑组件。
 5. **空态文案的 i18n key 必须先查存在**：`ListTable` 的 `empty-hint` 传了 `ddns.job_empty_hint`，而 zh/en 里只有 `job_empty`，界面把 key 原样印在空态里（§7-6 的老坑换了入口）。
 
+### §6.5 落地实测到的四个坑（N18d）
+
+1. **换表时连 `onMounted(refresh)` 一起被切掉**：`DnsProviderProfiles` 三页替换后页面永远停在「正在加载…」，探针 `diag-prov.mjs` 打出 `rows:0` 且**一条 `/api/v1/dns/provider_profiles` 都没发出**（只有 console 502）。同一刀还把 `]);</script>` 粘成一行。判据：换表后先看请求有没有发，再看数据形状，别先怀疑组件。
+2. **高度链断在 `n-spin` 的两层中转**：`pg-flex-fill` 只写了 `flex:1`，探针打祖先链是 `pg-page 1372 → n-spin-container 861(flex) → n-spin-content 266(block) → n-flex 266 → 段 206 → 表 150`。修法两处：`.pg-flex-fill` 自己补 `display:flex; flex-direction:column`；再补 `html[data-skin="hig"] .pg-page .pg-flex-fill .n-spin-content { display:flex; flex-direction:column; flex:1 1 auto; min-height:0 }`。复探 `861/861/861 → 段 801 → 表 745`。
+3. **清单段 `is-fixed` 后 1440 档仍会被中转层压缩**：`Docker` 四块（宿主席 / 读数条 / 容器清单 / Compose）里清单段吃满时 Compose 被推出首屏；改 `is-fixed` 后 2560 正常，但 1440 的 `n-spin-container` 只剩 321，9 行表溢出压到下方 Compose 卡上（看图像浮层）。修法：页面根加 `pg-docker`，`html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill { flex: 0 0 auto }`，四块按内容高排、页面整体滚（1440 内容 1149 / 视口 832）。见 C13f。
+4. **`PublicPort: null` 会原样印到端口列**：`dockerPortText` 只判 `undefined`，未发布映射回 `null` 时界面出 `0.0.0.0:null → 5432/tcp`。改为 `undefined || null` 都跳过，并补单测锁住；口径写进 §3-11。
+
 ## §7 禁止项
 
 1. 组件里出现稿上已有的裸 px（288/68/118/100/70/540/420/16/30/38/40）——一律引用 `--v0-*`。

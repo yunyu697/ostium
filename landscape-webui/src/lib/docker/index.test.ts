@@ -19,6 +19,14 @@ describe("docker ports", () => {
     expect(text).toBe("0.0.0.0:8080 → 80/tcp");
   });
 
+  it("skips mappings whose PublicPort comes back null", () => {
+    const text = dockerPortText([
+      { IP: "0.0.0.0", PublicPort: 9000, PrivatePort: 9000, Type: "tcp" },
+      { PrivatePort: 5432, PublicPort: null, Type: "tcp" },
+    ] as any);
+    expect(text).toBe("0.0.0.0:9000 → 9000/tcp");
+  });
+
   it("does not count duplicate mappings inside one container", () => {
     const one = container("adguard", [
       { PublicPort: 8080, PrivatePort: 80, Type: "tcp" },

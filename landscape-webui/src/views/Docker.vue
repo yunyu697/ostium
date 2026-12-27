@@ -4,6 +4,8 @@ import DockerImageDrawer from "@/components/docker/image/DockerImageDrawer.vue";
 import ComposeWorkloadsCard from "@/components/platform/ComposeWorkloadsCard.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import { useMessage, useThemeVars } from "naive-ui";
 
 import {
@@ -189,7 +191,22 @@ function stateLabel(container: DockerContainerSummary): string {
   );
 }
 
-function stateToneOf(container: DockerContainerSummary): string {
+/* 容器清单（N18d）：line 5 列。状态沿用统一色点，动作收成文字链（原来三个 text 按钮）。 */
+const dk_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("docker.col_name"), w: "minmax(0,1.15fr)" },
+  { key: "image", label: t("docker.col_image"), w: "minmax(0,1.6fr)" },
+  { key: "state", label: t("docker.col_state"), w: "116px" },
+  { key: "ports", label: t("docker.col_ports"), w: "minmax(0,1.1fr)" },
+  { key: "ops", label: t("docker.col_ops"), w: "230px", align: "right" },
+]);
+
+function dk_state_class(container: DockerContainerSummary): string {
+  const tone = stateToneOf(container);
+  if (tone === "on" || tone === "info") return "";
+  if (tone === "warn") return "is-warn";
+  if (tone === "err") return "is-bad";
+  return "is-off";
+}function stateToneOf(container: DockerContainerSummary): string {
   switch (stateOf(container)) {
     case "running":
       return "on";
@@ -314,7 +331,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="pg-page"
+    class="pg-page pg-docker"
     :style="{
       '--docker-ok': themeVars.successColor,
       '--docker-err': themeVars.errorColor,
@@ -510,10 +527,11 @@ onBeforeUnmount(() => {
     </n-alert>
 
     <n-spin
+      class="pg-flex-fill"
       :show="dockerStore.initial_loading"
       :description="t('common.loading')"
     >
-      <n-flex vertical :size="16">
+      <n-flex vertical :size="16" class="pg-flex-fill">
         <div class="pg-stats">
           <div class="pg-stat">
             <div class="tp">
@@ -588,120 +606,102 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <n-card class="m3-detail-card docker-card docker-containers-card">
-          <template #header>
-            <div class="docker-card-title">
-              <strong>{{ t("docker.container_title") }}</strong>
-              <n-button
-                size="small"
-                secondary
-                :disabled="!hostActive"
-                @click="show_image_drawer = true"
-              >
-                {{ t("common.image") }}
-              </n-button>
-            </div>
-          </template>
-
-          <div v-if="containers.length > 0" class="docker-table" role="table">
-            <div class="dk-head" role="row">
-              <div>{{ t("docker.col_name") }}</div>
-              <div>{{ t("docker.col_image") }}</div>
-              <div>{{ t("docker.col_state") }}</div>
-              <div>{{ t("docker.col_ports") }}</div>
-              <div class="dk-head-ops">{{ t("docker.col_ops") }}</div>
-            </div>
-
-            <div
-              v-for="container in containers"
-              :key="nameOf(container) || container.Image"
-              class="dk-row"
-              role="row"
+        <!-- is-fixed：宿主席 / 读数条 / 容器清单 / Compose 四块要在一屏内，段按内容高不抢页高 -->
+        <div class="pg-sec pg-sec--list is-fixed">
+          <div class="pg-sec__head">
+            {{ t("docker.container_title") }}
+            <span class="pg-note">{{ containers.length }}</span>
+            <n-button
+              size="small"
+              secondary
+              class="dk-sec-act"
+              :disabled="!hostActive"
+              @click="show_image_drawer = true"
             >
-              <div class="dk-cell dk-name">
-                <span class="dk-cname" :title="nameOf(container)">
-                  {{ nameOf(container) || t("common.unnamed") }}
-                </span>
-              </div>
-              <div class="dk-cell dk-image" :data-label="t('docker.col_image')">
-                <span class="dk-mono" :title="container.Image">
-                  {{ container.Image || t("common.unknown") }}
-                </span>
-              </div>
-              <div class="dk-cell dk-state" :data-label="t('docker.col_state')">
-                <span class="dk-status" :data-state="stateToneOf(container)">
-                  <span class="dk-status-dot" />
-                  {{ stateLabel(container) }}
-                </span>
-              </div>
-              <div class="dk-cell dk-ports" :data-label="t('docker.col_ports')">
-                <span class="dk-port" :title="portText(container)">
-                  {{ portText(container) }}
-                </span>
-              </div>
-              <div class="dk-cell dk-ops" :data-label="t('docker.col_ops')">
-                <n-button
-                  v-if="canStart(container)"
-                  text
-                  size="small"
-                  type="primary"
-                  :loading="actionBusy === nameOf(container)"
+              {{ t("common.image") }}
+            </n-button>
+          </div>
+
+          <ListTable
+            class="list-grow"
+            :cols="dk_cols"
+            :rows="containers"
+            density="line"
+            :row-key="(c: any) => String(nameOf(c) || c.Image || '')"
+            :empty-title="t('docker.list_empty')"
+            :empty-hint="
+              !installed
+                ? t('docker.list_not_installed_hint')
+                : !hostActive
+                  ? t('docker.list_not_running_hint')
+                  : dockerStore.container_error
+                    ? t('docker.client_alert_hint')
+                    : t('docker.list_empty_hint')
+            "
+          >
+            <template #cell-name="{ row }">
+              <span class="dk-cname" :title="nameOf(row)">{{
+                nameOf(row) || t("common.unnamed")
+              }}</span>
+            </template>
+
+            <template #cell-image="{ row }">
+              <span class="dk-mono" :title="row.Image">{{
+                row.Image || t("common.unknown")
+              }}</span>
+            </template>
+
+            <template #cell-state="{ row }">
+              <span class="list-st" :class="dk_state_class(row)">
+                {{ stateLabel(row) }}
+              </span>
+            </template>
+
+            <template #cell-ports="{ row }">
+              <span class="dk-port" :title="portText(row)">{{
+                portText(row)
+              }}</span>
+            </template>
+
+            <template #cell-ops="{ row }">
+              <div class="dk-row-acts">
+                <button
+                  v-if="canStart(row)"
+                  class="list-act"
                   :disabled="
-                    actionBusy !== null && actionBusy !== nameOf(container)
+                    actionBusy !== null && actionBusy !== nameOf(row)
                   "
-                  @click="startContainer(container)"
+                  @click.stop="startContainer(row)"
                 >
                   {{ t("docker.docker_container.start") }}
-                </n-button>
-                <n-button
-                  v-if="canStop(container)"
-                  text
-                  size="small"
-                  :loading="actionBusy === nameOf(container)"
+                </button>
+                <button
+                  v-if="canStop(row)"
+                  class="list-act is-warn"
                   :disabled="
-                    actionBusy !== null && actionBusy !== nameOf(container)
+                    actionBusy !== null && actionBusy !== nameOf(row)
                   "
-                  @click="stopContainer(container)"
+                  @click.stop="stopContainer(row)"
                 >
                   {{ t("docker.docker_container.stop") }}
-                </n-button>
-                <n-popconfirm @positive-click="removeContainer(container)">
+                </button>
+                <n-popconfirm @positive-click="() => removeContainer(row)">
                   <template #trigger>
-                    <n-button
-                      text
-                      size="small"
-                      type="error"
+                    <button
+                      class="list-act is-danger"
                       :disabled="
-                        actionBusy !== null && actionBusy !== nameOf(container)
+                        actionBusy !== null && actionBusy !== nameOf(row)
                       "
                     >
                       {{ t("common.delete") }}
-                    </n-button>
+                    </button>
                   </template>
                   {{ t("common.confirm_delete") }}
                 </n-popconfirm>
               </div>
-            </div>
-          </div>
-
-          <div v-else class="docker-empty">
-            <n-empty :description="t('docker.list_empty')">
-              <template #extra>
-                <span class="docker-empty-hint">
-                  {{
-                    !installed
-                      ? t("docker.list_not_installed_hint")
-                      : !hostActive
-                        ? t("docker.list_not_running_hint")
-                        : dockerStore.container_error
-                          ? t("docker.client_alert_hint")
-                          : t("docker.list_empty_hint")
-                  }}
-                </span>
-              </template>
-            </n-empty>
-          </div>
-        </n-card>
+            </template>
+          </ListTable>
+        </div>
       </n-flex>
     </n-spin>
 
@@ -711,7 +711,18 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-<style scoped>
+<style scoped>/* N18d：容器段（原 n-card 里的手写 role=table 已由 ListTable 接管） */
+.dk-sec-act {
+  margin-left: auto;
+}
+
+.dk-row-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  white-space: nowrap;
+}
 .docker-alert {
   margin-bottom: 16px;
 }

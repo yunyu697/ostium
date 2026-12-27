@@ -85,7 +85,8 @@ export function dockerPortText(ports?: DockerPort[]): string {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const port of ports) {
-    if (port.PublicPort === undefined) continue;
+    // 未发布到宿主机的映射，Docker 会省略 PublicPort；个别版本回 null，别把 null 印进界面
+    if (port.PublicPort === undefined || port.PublicPort === null) continue;
     const type = port.Type || "tcp";
     const host = port.IP || "0.0.0.0";
     const text = `${host}:${port.PublicPort} → ${port.PrivatePort ?? "-"}/${type}`;
@@ -105,7 +106,8 @@ export function dockerPortConflicts(
     const name =
       container.Names?.[0]?.replace(/^\/+/, "") ?? container.Image ?? "";
     for (const port of container.Ports ?? []) {
-      if (port.PublicPort === undefined) continue;
+      // 未发布到宿主机的映射，Docker 会省略 PublicPort；个别版本回 null，别把 null 印进界面
+    if (port.PublicPort === undefined || port.PublicPort === null) continue;
       const key = `${port.Type || "tcp"}:${port.PublicPort}`;
       const set = owners.get(key) ?? new Set<string>();
       set.add(name);

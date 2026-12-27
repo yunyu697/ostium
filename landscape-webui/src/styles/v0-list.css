@@ -223,6 +223,22 @@ html[data-skin="hig"] .pg-page .pg-flex-fill {
   min-height: 0;
 }
 
+/* n-spin 当高度中转站时，它的根 div 是 block：flex:1 落在 block 父里不生效，
+ * 子级（n-flex / 清单段）就只按内容高收（Docker 页实测段 206，页面 1372）。
+ * 中转层必须自己变成 flex column，余高才传得下去。 */
+html[data-skin="hig"] .pg-page .pg-flex-fill {
+  display: flex;
+  flex-direction: column;
+}
+/* naive 的 n-spin 在容器与内容之间还有一层 block 的 .n-spin-content，
+ * 它是最后一个断点：不把它也变成可拉伸的 flex column，段就永远按内容高收。 */
+html[data-skin="hig"] .pg-page .pg-flex-fill .n-spin-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 /* UPnP 页顶部四格：与全站 44 高读数条同口径（原先四个竖排小格 + wrap，占 88） */
 html[data-skin="hig"] .up-summary {
   flex-wrap: nowrap;
@@ -415,4 +431,9 @@ html[data-skin="hig"] .pg-page .pg-sec--list.is-split-a {
 html[data-skin="hig"] .pg-page .pg-sec--list.is-split-b {
   flex: 1 1 0;
   min-height: 0;
+}
+/* Docker 页：宿主席 / 读数条 / 容器清单 / Compose 四块按内容高排，页面整体滚动。
+   否则 1440 档把 n-spin 中转压到 321 高，9 行表格溢出压到下方 Compose 卡上。 */
+html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill {
+  flex: 0 0 auto;
 }

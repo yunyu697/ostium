@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import {
   delete_dns_provider_profile,
   get_dns_provider_profiles,
@@ -407,116 +408,24 @@ async function validateRowCredentials(row: DnsProviderProfile) {
   }
 }
 
-const columns = computed<DataTableColumns<DnsProviderProfile>>(() => [
-  {
-    title: t("dns_provider.table_name"),
-    key: "name",
-    minWidth: 180,
-    render: (row) =>
-      h("div", [
-        h("div", row.name),
-        row.remark ? h("span", { class: "pg-note" }, row.remark) : null,
-      ]),
-  },
-  {
-    title: t("dns_provider.table_type"),
-    key: "provider_config",
-    width: 150,
-    render: (row) => providerLabel(row.provider_config),
-  },
-  {
-    title: t("dns_provider.table_credential"),
-    key: "credential",
-    width: 150,
-    render: (row) =>
-      h(
-        "span",
-        {
-          style:
-            "font-family: var(--font-mono);font-size:12px;color:var(--hig-text2)",
-        },
-        credentialHint(row),
-      ),
-  },
-  {
-    title: t("dns_provider.table_status"),
-    key: "status",
-    width: 110,
-    render: (row) => {
-      const status = statusOf(row);
-      return h(
-        NTag,
-        {
-          size: "small",
-          bordered: false,
-          type: status.type,
-        },
-        () => [
-          h("span", {
-            style: `display:inline-block;width:5px;height:5px;border-radius:50%;background:${
-              status.type === "success"
-                ? "#18a058"
-                : status.type === "warning"
-                  ? "#f0a020"
-                  : "#909399"
-            };margin-right:6px;vertical-align:1px`,
-          }),
-          status.label,
-        ],
-      );
-    },
-  },
-  {
-    title: t("dns_provider.table_actions"),
-    key: "actions",
-    width: 230,
-    render: (row) => [
-      h(
-        NButton,
-        {
-          size: "small",
-          text: true,
-          type: "primary",
-          loading: row.id ? validatingIds.value.has(row.id) : false,
-          onClick: () => validateRowCredentials(row),
-        },
-        () => t("cert.action_verify"),
-      ),
-      h(
-        NButton,
-        {
-          size: "small",
-          text: true,
-          style: "margin-left: 12px",
-          onClick: () => {
-            resetForm(row);
-            showModal.value = true;
-          },
-        },
-        () => t("common.edit"),
-      ),
-      h(
-        NPopconfirm,
-        { onPositiveClick: () => remove(row.id!) },
-        {
-          trigger: () =>
-            h(
-              NButton,
-              {
-                size: "small",
-                text: true,
-                type: "error",
-                style: "margin-left: 12px",
-              },
-              () => t("common.delete"),
-            ),
-          default: () => t("common.confirm_delete"),
-        },
-      ),
-    ],
-  },
+/* T2 清单（N18d）：DNS 服务商 5 列 row100。名称带备注副行；
+ * 状态从「NTag 胶囊 + 自绘圆点」改回统一 `.list-st` 色点。 */
+function provider_status_class(row: DnsProviderProfile): string {
+  const type = statusOf(row).type;
+  if (type === "success") return "";
+  if (type === "warning") return "is-warn";
+  return "is-off";
+}
+
+const list_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("dns_provider.table_name"), w: "minmax(0,1.6fr)" },
+  { key: "type", label: t("dns_provider.table_type"), w: "150px" },
+  { key: "credential", label: t("dns_provider.table_credential"), w: "150px" },
+  { key: "status", label: t("dns_provider.table_status"), w: "110px" },
+  { key: "ops", label: t("dns_provider.table_actions"), w: "230px", align: "right" },
 ]);
 
+// 挂载点必须留在 script 里：换表时把这一段一起切掉，页面会永远停在「正在加载…」
 onMounted(refresh);
 </script>
 
@@ -609,53 +518,83 @@ onMounted(refresh);
       </div>
     </div>
 
-    <n-card class="pg-card">
-      <template #header>
-        <span>
-          {{ t("dns_provider.section_providers") }}
-          <span class="pg-note">{{
-            t("dns_provider.count_note", { n: filtered.length })
-          }}</span>
-        </span>
-      </template>
-      <template #header-extra>
+    <div class="pg-sec pg-sec--list">
+      <div class="pg-sec__head">
+        {{ t("dns_provider.section_providers") }}
+        <span class="pg-note">{{
+          t("dns_provider.count_note", { n: filtered.length })
+        }}</span>
         <n-input
           v-model:value="query"
           size="small"
           clearable
-          class="pg-search"
+          class="pg-search prov-sec-search"
           :placeholder="t('dns_provider.search_ph')"
         />
-      </template>
-
-      <div class="table-scroll">
-        <n-spin :show="loading" :description="t('common.loading')">
-          <div v-if="load_error" class="list-loading-placeholder">
-            <n-empty :description="t('common.load_error')" />
-          </div>
-          <ResponsiveDataTable
-            v-else-if="!loading || filtered.length > 0"
-            :columns="columns"
-            :data="filtered"
-            :bordered="false"
-            :single-line="true"
-            size="small"
-            :scroll-x="880"
-          >
-            <template #empty>
-              <n-empty
-                size="small"
-                class="table-empty"
-                :description="t('dns_provider.profile_empty')"
-              />
-            </template>
-          </ResponsiveDataTable>
-          <div v-else class="list-loading-placeholder" />
-        </n-spin>
       </div>
-    </n-card>
 
-    <n-modal
+      <ListTable
+        class="list-grow"
+        :cols="list_cols"
+        :rows="filtered"
+        density="row100"
+        :row-key="(row: DnsProviderProfile) => String(row.id)"
+        :loading="loading"
+        :empty-title="
+          load_error ? t('common.load_error') : t('dns_provider.profile_empty')
+        "
+      >
+        <template #cell-name="{ row }">
+          <div class="prov-name">
+            <span class="prov-name__main">{{ row.name }}</span>
+            <span v-if="row.remark" class="prov-name__sub">{{ row.remark }}</span>
+          </div>
+        </template>
+
+        <template #cell-type="{ row }">
+          {{ providerLabel(row.provider_config) }}
+        </template>
+
+        <template #cell-credential="{ row }">
+          <span class="prov-cred">{{ credentialHint(row) }}</span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <span class="list-st" :class="provider_status_class(row)">{{
+            statusOf(row).label
+          }}</span>
+        </template>
+
+        <template #cell-ops="{ row }">
+          <div class="prov-row-acts">
+            <button
+              class="list-act"
+              :disabled="row.id ? validatingIds.has(row.id) : false"
+              @click.stop="validateRowCredentials(row)"
+            >
+              {{ t("cert.action_verify") }}
+            </button>
+            <button
+              class="list-act is-muted"
+              @click.stop="
+                resetForm(row);
+                showModal = true;
+              "
+            >
+              {{ t("common.edit") }}
+            </button>
+            <n-popconfirm @positive-click="() => remove(row.id!)">
+              <template #trigger>
+                <button class="list-act is-danger">
+                  {{ t("common.delete") }}
+                </button>
+              </template>
+              {{ t("common.confirm_delete") }}
+            </n-popconfirm>
+          </div>
+        </template>
+      </ListTable>
+    </div>    <n-modal
       v-model:show="showModal"
       preset="card"
       style="width: min(640px, calc(100vw - 32px))"
@@ -812,7 +751,47 @@ onMounted(refresh);
   </div>
 </template>
 
-<style scoped>
+<style scoped>/* N18d：清单段。名称两行，动作列右对齐，搜索框锁 220 */
+.prov-sec-search {
+  margin-left: auto;
+  flex: 0 0 220px;
+  width: 220px;
+}
+
+.prov-name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.prov-name__main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prov-name__sub {
+  font-size: 11.5px;
+  color: var(--v0-faint, #98a1ad);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prov-cred {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--v0-mut, #6a7480);
+}
+
+.prov-row-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  white-space: nowrap;
+}
 .table-empty :deep(.n-empty__description) {
   max-width: 520px;
   margin: 0 auto;

@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import ResponsiveDataTable from "@/components/common/ResponsiveDataTable.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import {
   get_certs,
   get_cert_tasks,
@@ -13,17 +14,9 @@ import type {
   CertConfig,
   CertTaskProgress,
 } from "@landscape-router/types/api/schemas";
-import { h, ref, onMounted, onUnmounted, computed, watch } from "vue";
+import { ref, onMounted, onUnmounted, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  NButton,
-  NTag,
-  NInput,
-  NDropdown,
-  useDialog,
-  useMessage,
-  type DataTableColumns,
-} from "naive-ui";
+import { useDialog, useMessage } from "naive-ui";
 import CertOrderEditModal from "@/components/cert/order/CertOrderEditModal.vue";
 import CertInfoModal from "@/components/cert/order/CertInfoModal.vue";
 import { useFrontEndStore } from "@/stores/front_end_config";
@@ -374,124 +367,45 @@ const filtered = computed(() => {
   );
 });
 
-const columns = computed<DataTableColumns<CertConfig>>(() => [
-  {
-    title: t("cert.cert_domains"),
-    key: "domains",
-    minWidth: 250,
-    render(row) {
-      const domains = row.domains ?? [];
-      const all = domains.map((d: string) => frontEndStore.MASK_INFO(d));
-      const primary = all[0] ?? frontEndStore.MASK_INFO(row.name ?? "");
-      const children: any[] = [
-        h(
-          "span",
-          { class: "cert-domain-name", title: all.join("\n") },
-          primary,
-        ),
-      ];
-      if (all.length > 1) {
-        children.push(
-          h(
-            "span",
-            { class: "cert-domain-more" },
-            t("cert.cert_domains_more", { n: all.length - 1 }),
-          ),
-        );
-      }
-      return h("div", { class: "cert-domain" }, children);
-    },
-  },
-  {
-    title: t("cert.cert_issued_at"),
-    key: "issued_at",
-    width: 105,
-    render(row) {
-      return h("span", { class: "cert-date" }, format_date(row.issued_at));
-    },
-  },
-  {
-    title: t("cert.cert_expires"),
-    key: "expires_at",
-    width: 120,
-    render(row) {
-      return h("span", { class: "cert-date" }, format_date(row.expires_at));
-    },
-  },
-  {
-    title: t("cert.cert_remaining"),
-    key: "remaining",
-    width: 100,
-    render(row) {
-      return h(
-        NTag,
-        { size: "small", type: remaining_tag_type(row), bordered: false },
-        () => remaining_text(row),
-      );
-    },
-  },
-  {
-    title: t("cert.cert_status"),
-    key: "status",
-    width: 130,
-    render(row) {
-      const tag = h(
-        NTag,
-        { size: "small", type: status_type(row.status) },
-        () => t(`cert.status_${row.status}`),
-      );
-      const progress = task_progress.value.get(row.id!);
-      if (row.status !== "processing" || !progress) {
-        return tag;
-      }
-      return h("div", { class: "cert-status" }, [
-        tag,
-        h(
-          "span",
-          { class: "cert-progress", title: phase_label(progress) },
-          phase_label(progress),
-        ),
-      ]);
-    },
-  },
-  {
-    title: t("common.actions"),
-    key: "actions",
-    width: 150,
-    align: "right",
-    render(row) {
-      const id = row.id!;
-      const is_loading = loading_ids.value.has(id);
-      return h("div", { class: "cert-actions" }, [
-        h(
-          NButton,
-          {
-            size: "small",
-            secondary: true,
-            onClick: () => open_info(row),
-          },
-          () => t("cert.action_view"),
-        ),
-        h(
-          NDropdown,
-          {
-            options: action_options(row),
-            trigger: "click",
-            disabled: is_loading,
-            onSelect: (key: string) => on_action(row, key),
-          },
-          {
-            default: () =>
-              h(
-                NButton,
-                { size: "small", secondary: true, loading: is_loading },
-                () => t("cert.action_more"),
-              ),
-          },
-        ),
-      ]);
-    },
-  },
+/* 域名列：主域名一行 + 「+N 个域」，悬停给全量（悬停是唯一能看到全部域名的地方） */
+function domain_primary(row: CertConfig): string {
+  const list = (row.domains ?? []).map((d) => frontEndStore.MASK_INFO(d));
+  return list[0] ?? frontEndStore.MASK_INFO(row.name ?? "");
+}
+
+function domain_all(row: CertConfig): string {
+  const list = (row.domains ?? []).map((d) => frontEndStore.MASK_INFO(d));
+  return list.length ? list.join("\n") : frontEndStore.MASK_INFO(row.name ?? "");
+}
+
+function domain_more(row: CertConfig): number {
+  return Math.max(0, (row.domains ?? []).length - 1);
+}/* 状态与剩余都只用色点 + 文本（C9 颜色只承担状态），胶囊一个不放：
+ * 一页里两种胶囊（剩余天数 + 状态）会把右侧变成一片色块。 */
+function status_class(row: CertConfig): string {
+  const type = status_type(row.status);
+  if (type === "error") return "is-bad";
+  if (type === "warning") return "is-warn";
+  if (type === "success") return "";
+  return "is-off";
+}
+
+function remaining_class(row: CertConfig): string {
+  const kind = remaining_kind(row);
+  if (kind === "expired") return "is-bad";
+  if (kind === "days") return remaining_days(row) <= 14 ? "is-warn" : "";
+  return "is-off";
+}
+
+/* T2 清单（N18d）：证书 6 列 row100。主域名 + 「+N 个域」两行，
+ * 行内动作从两个 secondary 按钮收成「查看 / 更多」文字链。 */
+const list_cols = computed<ListColumn[]>(() => [
+  { key: "domains", label: t("cert.cert_domains"), w: "minmax(0,1.7fr)" },
+  { key: "issued", label: t("cert.cert_issued_at"), w: "126px" },
+  { key: "expires", label: t("cert.cert_expires"), w: "126px" },
+  { key: "remaining", label: t("cert.cert_remaining"), w: "116px" },
+  { key: "status", label: t("cert.cert_status"), w: "132px" },
+  { key: "ops", label: t("common.actions"), w: "160px", align: "right" },
 ]);
 </script>
 
@@ -621,55 +535,97 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
       </div>
     </div>
 
-    <n-card class="pg-card">
-      <template #header>
-        <span>
-          {{ t("cert.section_certs") }}
-          <span class="pg-note">{{
-            t("cert.count_note", { n: filtered.length })
-          }}</span>
-        </span>
-      </template>
-      <template #header-extra>
+    <div class="pg-sec pg-sec--list">
+      <div class="pg-sec__head">
+        {{ t("cert.section_certs") }}
+        <span class="pg-note">{{
+          t("cert.count_note", { n: filtered.length })
+        }}</span>
         <n-input
           v-model:value="query"
           size="small"
           clearable
-          class="pg-search"
+          class="pg-search cert-sec-search"
           :placeholder="t('cert.search_ph')"
         />
-      </template>
-
-      <div class="table-scroll">
-        <n-spin :show="loading" :description="t('common.loading')">
-          <div v-if="load_error" class="list-loading-placeholder">
-            <n-empty :description="t('common.load_error')" />
-          </div>
-          <ResponsiveDataTable
-            v-else
-            :columns="columns"
-            :data="filtered"
-            :bordered="false"
-            :single-line="true"
-            size="small"
-            :scroll-x="855"
-            style="min-width: 855px"
-          >
-            <template #empty>
-              <n-empty :description="t('cert.cert_empty')">
-                <template #extra>
-                  <div class="cert-empty-hint">
-                    {{ t("cert.cert_empty_hint") }}
-                  </div>
-                </template>
-              </n-empty>
-            </template>
-          </ResponsiveDataTable>
-        </n-spin>
       </div>
-    </n-card>
 
-    <CertOrderEditModal
+      <ListTable
+        class="list-grow"
+        :cols="list_cols"
+        :rows="filtered"
+        density="row100"
+        :row-key="(row: CertConfig) => String(row.id)"
+        :loading="loading"
+        :empty-title="
+          load_error ? t('common.load_error') : t('cert.cert_empty')
+        "
+        :empty-hint="load_error ? '' : t('cert.cert_empty_hint')"
+      >
+        <template #cell-domains="{ row }">
+          <div class="cert-domain">
+            <span class="cert-domain-name" :title="domain_all(row)">{{
+              domain_primary(row)
+            }}</span>
+            <span v-if="domain_more(row)" class="cert-domain-sub">{{
+              t("cert.cert_domains_more", { n: domain_more(row) })
+            }}</span>
+          </div>
+        </template>
+
+        <template #cell-issued="{ row }">
+          {{ format_date(row.issued_at) }}
+        </template>
+
+        <template #cell-expires="{ row }">
+          {{ format_date(row.expires_at) }}
+        </template>
+
+        <template #cell-remaining="{ row }">
+          <span class="list-st" :class="remaining_class(row)">{{
+            remaining_text(row)
+          }}</span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <n-tooltip
+            v-if="row.status === 'processing' && task_progress.get(row.id!)"
+            trigger="hover"
+          >
+            <template #trigger>
+              <span class="list-st" :class="status_class(row)">{{
+                t(`cert.status_${row.status}`)
+              }}</span>
+            </template>
+            {{ phase_label(task_progress.get(row.id!)!) }}
+          </n-tooltip>
+          <span v-else class="list-st" :class="status_class(row)">{{
+            t(`cert.status_${row.status}`)
+          }}</span>
+        </template>
+
+        <template #cell-ops="{ row }">
+          <div class="cert-row-acts">
+            <button class="list-act" @click.stop="open_info(row)">
+              {{ t("cert.action_view") }}
+            </button>
+            <n-dropdown
+              trigger="click"
+              :options="action_options(row)"
+              :disabled="loading_ids.has(row.id!)"
+              @select="(key: string) => on_action(row, key)"
+            >
+              <button
+                class="list-act is-muted"
+                :disabled="loading_ids.has(row.id!)"
+              >
+                {{ t("cert.action_more") }}
+              </button>
+            </n-dropdown>
+          </div>
+        </template>
+      </ListTable>
+    </div>    <CertOrderEditModal
       :rule_id="edit_id"
       @refresh="refresh"
       v-model:show="show_edit_modal"
@@ -681,10 +637,37 @@ const columns = computed<DataTableColumns<CertConfig>>(() => [
 <style scoped>
 /* 表格单元格由 render() 的 h() 生成，VNode 会挂上 CellRender 的 scope，
    本组件的 scoped 选择器匹配不到，必须走 :deep()。 */
-:deep(.cert-domain) {
+/* N18d：清单段。域名列两行，动作列右对齐；搜索框锁 220（flex 段头里会被压） */
+.cert-sec-search {
+  margin-left: auto;
+  flex: 0 0 220px;
+  width: 220px;
+}
+
+.cert-domain {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cert-domain-sub {
+  font-size: 11.5px;
+  color: var(--v0-faint, #98a1ad);
+}
+
+.cert-row-acts {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+:deep(.cert-domain) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 :deep(.cert-domain-name) {
