@@ -1,0 +1,54 @@
+/* Ostium v0 设计令牌
+ *
+ * 值真源：docs/design/v0/v0.css 的 :root（效果稿）。
+ * 规则：改任何一个值，先改稿（v0.css / screens.html），再回来同步本文件；
+ *      两侧不一致时 docs/design/v0/tools/parity.mjs 会红。
+ *
+ * 本批次只定义变量、不接入 main.ts，因此不影响现有 HIG 皮肤与任何页面。
+ * 后续换壳时，由 base.css / theme/hig.ts 的值桥接到这些 --v0-* 上，不再各自写死。
+ */
+:root {
+  /* 面与线 */
+  --v0-bg: #f2f4f8;
+  --v0-panel: #ffffff;
+  --v0-line: #e2e7ee;
+  --v0-line2: #f1f4f8;
+
+  /* 字 */
+  --v0-txt: #161b23;
+  --v0-mut: #6a7480;
+  --v0-faint: #98a1ad;
+
+  /* 强调与状态（颜色只表状态，不表装饰） */
+  --v0-acc: #2563eb;
+  --v0-acc-soft: #e5edfd;
+  --v0-ok: #15803d;
+  --v0-warn: #b45309;
+  --v0-bad: #b91c1c;
+  --v0-idle: #b9c2ce;
+
+  /* 提示块 */
+  --v0-note: #fdf6ee;
+
+  /* 圆角：只有四档，低于 8px 的方角不出现 */
+  --v0-r-brick: 16px;
+  --v0-r-cell: 10px;
+  --v0-r-btn: 8px;
+  --v0-r-pill: 999px;
+
+  /* 字阶（px）：40 大读数 / 26 中读数 / 19 次读数 / 15 砖标题 / 13.5 主按钮 / 13 树条目 / 12.5 行正文 / 12 辅助 / 11.5 说明 / 11 表头 / 10.5 轴标 / 10 角标 */
+  --v0-fs-xl: 40px;
+  --v0-fs-lg: 26px;
+  --v0-fs-md: 19px;
+  --v0-fs-h: 15px;
+  --v0-fs-btn: 13.5px;
+  --v0-fs-item: 13px;
+  --v0-fs-body: 12.5px;
+  --v0-fs-aux: 12px;
+  --v0-fs-cap: 11.5px;
+  --v0-fs-th: 11px;
+  --v0-fs-axis: 10.5px;
+  --v0-fs-badge: 10px;
+
+  --v0-font: "Inter", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
