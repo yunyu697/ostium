@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Ostium 控件样张 · 2560×1440</title>
+<style>
+:root{--bg:#f4f6f9;--panel:#fff;--ink:#161b23;--line:#e2e7ee;--line2:#f1f4f8;--mut:#6a7480;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--bad:#b91c1c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#dfe3ea;font-family:system-ui,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.screen{width:2560px;height:1440px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;margin:0 auto 36px}
+.hd{height:96px;flex:0 0 96px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 28px}
+.hd h1{font-size:20px;font-weight:700}
+.hd .sub{font-size:12.5px;color:var(--mut)}
+.ladder{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--mut)}
+.ladder i{display:inline-block;background:#eef3fd;border:1px solid #cfdcf7;border-radius:6px;color:#25508f;font-style:normal;font-size:11.5px;padding:3px 8px}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(6,1fr);gap:14px;padding:14px 28px 22px}
+.cell{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;overflow:hidden}
+.cell .no{font-size:10.5px;color:#98a1ad;letter-spacing:.04em}
+.cell .nm{font-size:14px;font-weight:650;margin-top:2px}
+.cell .sz{font-size:11px;color:var(--acc);margin-top:2px}
+.demo{flex:1;min-height:0;display:flex;align-items:center;gap:10px;margin:10px 0 8px;flex-wrap:wrap;align-content:center}
+.why{font-size:11px;color:var(--mut);line-height:1.55;border-top:1px solid var(--line2);padding-top:7px}
+.btn{height:40px;padding:0 18px;border-radius:10px;background:var(--acc);color:#fff;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center}
+.btn2{height:38px;padding:0 16px;border-radius:8px;background:#fff;border:1px solid #dbe1ea;color:#3d4753;font-size:12.5px;display:inline-flex;align-items:center}
+.btn3{height:40px;padding:0 16px;border-radius:8px;background:#fdeaea;color:#b91c1c;font-size:12.5px;display:inline-flex;align-items:center;border:1px solid #f6cfcf}
+.chip{height:30px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid #dbe1ea;font-size:11.5px;color:#4a545f;display:inline-flex;align-items:center}
+.chip.on{background:#eef3fd;border-color:#cfdcf7;color:#25508f;font-weight:600}
+.inp{height:40px;padding:0 11px;border:1px solid #dbe1ea;border-radius:8px;font-size:12.5px;color:#8a929f;display:inline-flex;align-items:center;justify-content:space-between;background:#fff}
+.inp.big{height:46px;padding:0 13px;border-radius:10px}
+.sw{width:44px;height:24px;border-radius:999px;background:var(--acc);position:relative;display:inline-block}
+.sw i{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:999px;background:#fff}
+.sw.off{background:#d6dbe4}
+.sw.off i{right:auto;left:3px}
+.dot{width:8px;height:8px;border-radius:999px;background:var(--ok);display:inline-block}
+.dot.w{background:var(--warn)}.dot.b{background:var(--bad)}.dot.g{background:#c8d2e0}
+.brick{background:#fff;border-radius:16px;padding:12px;border:1px solid #eef1f6;width:100%}
+.bh{display:flex;align-items:baseline;gap:9px}
+.bh .t{font-size:15px;font-weight:650}
+.bh .s{font-size:11.5px;color:#98a1ad}
+.obj{height:44px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:10px;background:#f1f5fb;font-size:13px;width:100%}
+.obj .ic{width:28px;height:22px;border-radius:6px;background:#dfe7f6;color:#25508f;font-size:10.5px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.obj .v{margin-left:auto;font-size:12px;color:#6a7480}
+.row118{height:118px;display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--line2);width:100%}
+.row100{height:100px;display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--line2);width:100%}
+.fi{height:70px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line2);width:100%}
+.ring{width:136px;height:136px;border-radius:999px;background:conic-gradient(#2563eb 0 62%,#e9edf3 62% 100%);display:flex;align-items:center;justify-content:center}
+.ring i{width:104px;height:104px;border-radius:999px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;font-style:normal}
+.bar{height:10px;border-radius:999px;background:#e9edf3;width:100%;overflow:hidden}
+.bar i{display:block;height:10px;width:62%;background:var(--acc)}
+.mini{display:flex;align-items:flex-end;gap:2px;height:34px;width:100%}
+.mini span{flex:1;background:#cfe0ff;border-radius:2px}
+.note{background:#fdf6ee;border-radius:10px;padding:12px;font-size:12px;line-height:1.65;width:100%}
+.pane{width:100%;height:100%;background:#f7f9fc;border:1px solid #e2e7ee;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:11.5px;color:#6a7480;text-align:center;line-height:1.7}
+.ctx{width:100%;background:#fff;border-left:3px solid #dfe7f6;border-radius:10px;padding:12px;font-size:12px;color:#4a545f}
+.topline{width:100%;height:38px;background:#fff;border:1px solid #e2e7ee;border-radius:8px;display:flex;align-items:center;padding:0 12px;font-size:11.5px;color:#6a7480;gap:8px}
+.crumb{font-size:12px;color:#6a7480}.crumb b{color:#161b23;font-size:13px}
+.empty{height:44px;display:flex;align-items:center;justify-content:center;font-size:11.5px;color:#98a1ad;width:100%}
+</style>
+</head>
+<body>
+<section class="screen" id="c-all">
+  <div class="hd">
+    <h1>Ostium 控件样张</h1>
+    <span class="sub">24 件 · 尺寸按逻辑 px（3840×2160 @200%）· 与 CONTROLS.md 一一对应</span>
+    <span class="ladder">四档高度：<i>30 chip</i><i>38 顶条次按钮</i><i>40 输入 / 主按钮</i><i>46 登录页</i></span>
+  </div>
+  <div class="grid">
+
+    <div class="cell"><div class="no">C1</div><div class="nm">顶条</div><div class="sz">高 68 · 左右 26</div>
+      <div class="demo"><div class="topline" style="height:68px"><span class="crumb"><b>链路</b> / WAN1</span><span style="flex:1"></span><span class="btn2">原地展开</span><span class="btn" style="height:38px">编辑</span></div></div>
+      <div class="why">68 = 38 + 15×2；顶条内按钮必须 38，否则 68 白定。</div></div>
+
+    <div class="cell"><div class="no">C2</div><div class="nm">面包屑</div><div class="sz">13px / 650</div>
+      <div class="demo"><span class="crumb"><b>链路</b> / WAN1 电信 1000M</span></div>
+      <div class="why">只写两段：对象 / 页名。三段说明信息架构有问题。</div></div>
+
+    <div class="cell"><div class="no">C3</div><div class="nm">主按钮</div><div class="sz">40 高 · pad 0 18 · 圆角 10</div>
+      <div class="demo"><span class="btn">保存并生效</span><span class="btn">进入</span></div>
+      <div class="why">一屏只准一个主动作；两个主按钮等于没有主按钮。</div></div>
+
+    <div class="cell"><div class="no">C4</div><div class="nm">次按钮</div><div class="sz">38（顶条）/ 40（表单内）· 圆角 8</div>
+      <div class="demo"><span class="btn2">按带宽排序</span><span class="btn2" style="height:40px">看全部日志</span></div>
+      <div class="why">高度跟容器走：容器 68 就用 38，容器在表单里就用 40。</div></div>
+
+    <div class="cell"><div class="no">C5</div><div class="nm">危险按钮</div><div class="sz">40 高 · 底 #fdeaea · 字 #b91c1c</div>
+      <div class="demo"><span class="btn3">断开并切到 WAN2</span></div>
+      <div class="why">浅红底而不是红底：红底会把页面重心吸走。一屏只出现一次。</div></div>
+
+    <div class="cell"><div class="no">C6</div><div class="nm">chip 筛选</div><div class="sz">高 30 · pad 0 12 · 圆角 999</div>
+      <div class="demo"><span class="chip on">在用 3</span><span class="chip">待机 1</span><span class="chip">停用 2</span></div>
+      <div class="why">带计数比纯标签省一次点击；999 圆角让它"可撤销"。</div></div>
+
+    <div class="cell"><div class="no">C7</div><div class="nm">输入 / 下拉</div><div class="sz">40 高 · pad 0 11 · 圆角 8</div>
+      <div class="demo"><span class="inp" style="width:100%">PPPoE<span>▾</span></span></div>
+      <div class="why">与"字段行 15+40+15=70"绑定；下拉右侧固定 ▾，不用图标字体。</div></div>
+
+    <div class="cell"><div class="no">C8</div><div class="nm">开关</div><div class="sz">44×24 · 圆点 18</div>
+      <div class="demo"><span class="sw"><i></i></span><span class="sw off"><i></i></span></div>
+      <div class="why">只用于二元项；继承/强制/禁用这类三元项改用下拉。</div></div>
+
+    <div class="cell"><div class="no">C9</div><div class="nm">状态点</div><div class="sz">直径 8 + 文字 12.5</div>
+      <div class="demo"><span style="font-size:12.5px"><span class="dot"></span> 在用　<span class="dot w"></span> 待机　<span class="dot b"></span> 断开　<span class="dot g"></span> 停用</span></div>
+      <div class="why">不看文字也知道有没有事；颜色只承担状态，不承担类型。</div></div>
+
+    <div class="cell"><div class="no">C10</div><div class="nm">卡片（砖）</div><div class="sz">圆角 16 · padding 12 · gap 12</div>
+      <div class="demo"><div class="brick"><div class="bh"><span class="t">卡片</span><span class="s">列表型砖 padding 0</span></div></div></div>
+      <div class="why">16 圆角 + 12 间距＝分得开但不散；列表型砖去掉 padding 让行吃满。</div></div>
+
+    <div class="cell"><div class="no">C11</div><div class="nm">分区标题</div><div class="sz">15px / 650 + 说明 11.5</div>
+      <div class="demo"><div class="bh" style="width:100%"><span class="t">这条链路走到哪</span><span class="s">点点节点就能改</span></div></div>
+      <div class="why">标题说"这是什么"，说明说"该看哪"，两句不许互换。</div></div>
+
+    <div class="cell"><div class="no">C12</div><div class="nm">树条目</div><div class="sz">高 44 · 图标 28×22</div>
+      <div class="demo"><div class="obj"><span class="ic">W1</span><span>WAN1 电信 1000M</span><span class="v">862↓</span></div></div>
+      <div class="why">12 组×44 + 分组标题 + 品牌区 = 528+180+96，落在 1440 内不滚动。</div></div>
+
+    <div class="cell"><div class="no">C13</div><div class="nm">清单行</div><div class="sz">高 118 · pad 0 24</div>
+      <div class="demo"><div style="width:100%"><div class="row118" style="border-top:0"><div><div style="font-size:15px;font-weight:650">WAN1 电信 1000M</div><div style="font-size:11.5px;color:#98a1ad">PPPoE · eth0</div></div><span style="margin-left:auto;font-size:15px;font-weight:600">862 / 42.6</span></div></div></div>
+      <div class="why">118 = 44 主 + 22 副 + 2×26；三层信息在同一行读完。</div></div>
+
+    <div class="cell"><div class="no">C14</div><div class="nm">端口表行</div><div class="sz">高 100 · 8 列 · 末列微柱</div>
+      <div class="demo"><div style="width:100%"><div class="row100" style="border-top:0"><b style="width:90px">8443</b><span style="width:150px;font-size:12px">192.168.10.42:443</span><span style="font-size:12.5px">NAS 管理</span><span style="margin-left:auto;font-size:12px;color:#6a7480">1 842 次</span></div></div></div>
+      <div class="why">比清单行矮 18：表有表头承担列名，行内只剩数据。</div></div>
+
+    <div class="cell"><div class="no">C15</div><div class="nm">事件行</div><div class="sz">等分 flex:1 · 最小 56</div>
+      <div class="demo"><div style="width:100%;display:flex;flex-direction:column"><div style="height:56px;display:flex;align-items:center;gap:12px;font-size:12.5px;border-bottom:1px solid #f1f4f8"><span style="width:64px;color:#98a1ad">03:30</span><span class="dot b"></span><span style="width:110px">WAN1</span><span style="flex:1">断开 38 秒</span></div><div style="height:56px;display:flex;align-items:center;gap:12px;font-size:12.5px"><span style="width:64px;color:#98a1ad">03:12</span><span class="dot" style="background:#2563eb"></span><span style="width:110px">mihomo</span><span style="flex:1">规则集热更新</span></div></div></div>
+      <div class="why">条数不固定，等分保证一屏能看到全部昨夜事件，不出现滚动。</div></div>
+
+    <div class="cell"><div class="no">C16</div><div class="nm">设置字段行</div><div class="sz">控件 40 + 上下 15 = 70</div>
+      <div class="demo"><div style="width:100%"><div class="fi" style="border-bottom:0"><span style="width:96px;font-size:12px;color:#4a545f">拨号方式</span><span class="inp" style="flex:1">PPPoE<span>▾</span></span></div></div></div>
+      <div class="why">字段行恒 70，表单砖高 = 70×N + 标题，砖高不用手算。</div></div>
+
+    <div class="cell"><div class="no">C17</div><div class="nm">环形图</div><div class="sz">176（T1）/ 136（T3）</div>
+      <div class="demo"><div class="ring"><i>62%</i></div></div>
+      <div class="why">176 是"中心字+外环+刻度"下限；136 只放环与百分比。</div></div>
+
+    <div class="cell"><div class="no">C18</div><div class="nm">曲线</div><div class="sz">110 / 132 / 230</div>
+      <div class="demo"><svg viewBox="0 0 300 60" preserveAspectRatio="none" style="width:100%;height:60px"><polyline fill="none" stroke="#15803d" stroke-width="2" points="0,40 30,36 60,42 90,30 120,34 150,26 180,30 210,22 240,28 270,20 300,26"/></svg></div>
+      <div class="why">三档对应三种用途：看形态 110、看阈值 132、看分段 230。</div></div>
+
+    <div class="cell"><div class="no">C19</div><div class="nm">微柱</div><div class="sz">24 条 · gap 2 · 高 ≤34</div>
+      <div class="demo"><div class="mini"><span style="height:12px"></span><span style="height:18px"></span><span style="height:24px"></span><span style="height:30px"></span><span style="height:26px"></span><span style="height:20px"></span><span style="height:14px"></span><span style="height:10px"></span><span style="height:16px"></span><span style="height:24px"></span><span style="height:32px"></span><span style="height:28px"></span><span style="height:22px"></span><span style="height:16px"></span><span style="height:12px"></span><span style="height:18px"></span><span style="height:26px"></span><span style="height:30px"></span><span style="height:24px"></span><span style="height:18px"></span><span style="height:14px"></span><span style="height:10px"></span><span style="height:8px"></span><span style="height:6px"></span></div></div>
+      <div class="why">一列小条表达"这一小时有没有命中"，比加一列数字省一半宽度。</div></div>
+
+    <div class="cell"><div class="no">C20</div><div class="nm">进度条</div><div class="sz">高 10 · 圆角 999</div>
+      <div class="demo"><div class="bar"><i></i></div></div>
+      <div class="why">只有一种进度（内核启动），不做百分比刻度。</div></div>
+
+    <div class="cell"><div class="no">C21</div><div class="nm">提示块（坏了会怎样）</div><div class="sz">底 #fdf6ee · padding 12 · 圆角 10</div>
+      <div class="demo"><div class="note"><b style="color:#b45309">这一项坏了会怎样</b><br>所有走默认路由的设备断网；38 秒后切 WAN2。</div></div>
+      <div class="why">与普通读数同尺寸只换底色：它是读数的一部分，不是横幅。</div></div>
+
+    <div class="cell"><div class="no">C22</div><div class="nm">浮层</div><div class="sz">宽 540 · 顶 68 · 底 0</div>
+      <div class="demo"><div class="pane" style="width:270px">540 宽<br>浮在列表上，不占栏宽</div></div>
+      <div class="why">540 由"详情 ≤500 + 边距"反算，不挤掉清单列宽。</div></div>
+
+    <div class="cell"><div class="no">C23</div><div class="nm">上下文面板</div><div class="sz">宽 420 · padding 16–20</div>
+      <div class="demo"><div class="ctx">420 由"坏了会怎样"三行中文不折行反算</div></div>
+      <div class="why">上下文底部必须有出口（1–2 个按钮），不能只有读数。</div></div>
+
+    <div class="cell"><div class="no">C24</div><div class="nm">空态行</div><div class="sz">高 44 + 11.5 灰字居中</div>
+      <div class="demo"><div class="empty">想加第四条？先确认有物理口；停用的两条可以清理</div></div>
+      <div class="why">空态不画插画：一行字 + 一个出口，避免空态比内容还重。</div></div>
+
+  </div>
+</section>
+</body>
+</html>
