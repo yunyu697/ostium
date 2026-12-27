@@ -37,6 +37,7 @@ export default {
   fw_hits_total: "{n} packets dropped",
   fw_iface_section: "Interface protection scope",
   fw_iface_note: "Attachment only; rules live in the table below",
+  fw_iface_empty: "No interfaces in scope",
   fw_iface_caption:
     "WAN ingress protection is enabled by the WAN link config; LAN, member ports and app TUN carry no separate firewall rules.",
   fw_col_iface: "Interface",

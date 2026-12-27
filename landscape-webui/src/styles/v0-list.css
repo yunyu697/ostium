@@ -136,6 +136,12 @@ html[data-skin="hig"] .pg-page .pg-sec--list > .list-grow {
 .list-st.is-off::before {
   background: var(--v0-idle, #b9c2ce);
 }
+.list-st.is-warn::before {
+  background: var(--v0-warn, #b45309);
+}
+.list-st.is-bad::before {
+  background: var(--v0-bad, #b91c1c);
+}
 
 /* 行内动作：文字，不是按钮。一列胶囊按钮会把表格最右变成色块，且行高被按钮撑到 28+ */
 .list-act {
@@ -174,4 +180,81 @@ html[data-skin="hig"] .pg-page .pg-sec--list > .list-grow {
   display: grid;
   place-items: center;
   padding: 40px 20px;
+}
+/* ---- 清单段的两种高度行为 ----
+ * 默认（--list）吃满页面剩余高度；.is-fixed 表示"次要面板"，按内容高，不参与分高。
+ * 审计/日志这类面板跟着表走，行多了让它自己滚，不跟主表抢页高。 */
+html[data-skin="hig"] .pg-page .pg-sec--list.is-fixed {
+  flex: 0 0 auto;
+}
+
+/* 页面里包一层 n-flex / n-spin 时必须把高度分配链传下去，
+ * 否则 --list 的 flex:1 落在一个不定高的父里，表砖仍按内容高收。 */
+html[data-skin="hig"] .pg-page .pg-flex-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* UPnP 页顶部四格：与全站 44 高读数条同口径（原先四个竖排小格 + wrap，占 88） */
+html[data-skin="hig"] .up-summary {
+  flex-wrap: nowrap;
+  gap: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--v0-panel, #ffffff);
+}
+html[data-skin="hig"] .up-summary .up-stat {
+  flex: 1 1 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-left: 1px solid var(--v0-line2, #f1f4f8);
+}
+html[data-skin="hig"] .up-summary .up-stat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+html[data-skin="hig"] .up-summary .up-label {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--v0-mut, #6a7480);
+}
+html[data-skin="hig"] .up-summary .up-stat > strong,
+html[data-skin="hig"] .up-summary .up-stat > .n-tag {
+  margin-left: auto;
+}
+html[data-skin="hig"] .up-summary .up-stat > strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* 设置 + 清单混排页：内容超过一屏时必须能滚（原先被 .main-body 裁掉底部）。 */
+html[data-skin="hig"] .pg-page.up-page {
+  overflow-y: auto;
+}
+/* n-spin 是两层壳（container → content），只给 container 传高度，
+ * content 仍然是 auto，下面 --list 的 flex:1 就落不到实处（页面溢出/砖按内容收）。
+ * 只对这两个"设置 + 多表"页生效，不动全站 n-spin。 */
+html[data-skin="hig"] .pg-page:is(.fw-page, .up-page) .n-spin-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html[data-skin="hig"] .pg-page:is(.fw-page, .up-page) .n-spin-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html[data-skin="hig"] .pg-page:is(.fw-page, .up-page) .n-spin-content > .n-flex {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* 读数条是定高条，不能被下面吃满的段挤扁（Firewall 两段分高时它被压到 36）。 */
+html[data-skin="hig"] .pg-page .pg-stats {
+  flex: 0 0 auto;
 }

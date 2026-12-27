@@ -36,6 +36,7 @@ export default {
   fw_hits_total: "累计命中 {n} 个包",
   fw_iface_section: "接口防护范围",
   fw_iface_note: "只标归属，规则在下方统一维护",
+  fw_iface_empty: "没有需要防护的接口",
   fw_iface_caption:
     "WAN 入口是否启用由 WAN 链路配置决定；LAN、成员口与应用 TUN 不单独挂防火墙规则。",
   fw_col_iface: "接口",

@@ -30,6 +30,8 @@ import {
 } from "@/api/upnp";
 import { link_label, wan_link_options } from "@/lib/wan/wan_link";
 import { useWanLinkStore } from "@/stores/wan_link";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -255,6 +257,25 @@ function outcome_type(outcome: string) {
 function on_target_input(value: string) {
   dmz_target.value = value.replace(/[^0-9.]/g, "");
 }
+
+/* 两张表都换 T2 共用行表壳（ListTable）：原先每张表都带一套桌面 <table> 与一套
+ * 窄档 up-list 行，两套 DOM + 两套 CSS 只为响应式；ListTable 三档同一张表。 */
+const mapping_cols = computed<ListColumn[]>(() => [
+  { key: "protocol", label: t("upnp.col_protocol"), w: "96px" },
+  { key: "port", label: t("upnp.col_external"), w: "180px" },
+  { key: "client", label: t("upnp.col_client"), w: "minmax(0,1.2fr)" },
+  { key: "lease", label: t("upnp.col_lease"), w: "minmax(0,1fr)" },
+  { key: "desc", label: t("upnp.col_desc"), w: "minmax(0,1.4fr)" },
+  { key: "actions", label: t("upnp.col_actions"), w: "96px", align: "right" },
+]);
+
+const audit_cols = computed<ListColumn[]>(() => [
+  { key: "time", label: t("upnp.col_time"), w: "132px" },
+  { key: "outcome", label: t("upnp.col_outcome"), w: "104px" },
+  { key: "client", label: t("upnp.col_client"), w: "minmax(0,1.2fr)" },
+  { key: "port", label: t("upnp.col_external"), w: "120px" },
+  { key: "detail", label: t("upnp.col_detail"), w: "minmax(0,2fr)" },
+]);
 </script>
 
 <template>
@@ -473,150 +494,82 @@ function on_target_input(value: string) {
         </n-card>
       </div>
 
-      <n-card class="up-card" :bordered="true">
-        <div class="up-card-head">
-          <span class="up-card-title">{{ t("upnp.mappings_title") }}</span>
-          <span class="up-hint">
-            {{ mappings.length }}
-          </span>
+      <div class="pg-sec pg-sec--list">
+        <div class="pg-sec__head">
+          {{ t("upnp.mappings_title") }}
+          <span class="pg-note">{{ mappings.length }}</span>
         </div>
         <p v-if="mappings.length === 0" class="up-hint">
           {{ t("upnp.mappings_empty") }}
         </p>
         <template v-else>
-          <table class="up-table">
-            <thead>
-              <tr>
-                <th class="up-col-proto">{{ t("upnp.col_protocol") }}</th>
-                <th class="up-col-port">{{ t("upnp.col_external") }}</th>
-                <th>{{ t("upnp.col_client") }}</th>
-                <th class="up-col-lease">{{ t("upnp.col_lease") }}</th>
-                <th>{{ t("upnp.col_desc") }}</th>
-                <th class="up-col-actions">{{ t("upnp.col_actions") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="mapping in mappings" :key="mapping.rule_id">
-                <td class="up-mono">{{ mapping.protocol.toUpperCase() }}</td>
-                <td class="up-mono">
-                  {{ mapping.external_port }}
-                  <span class="up-dim">→ {{ mapping.internal_port }}</span>
-                </td>
-                <td class="up-mono">{{ mapping.client_ip }}</td>
-                <td>{{ lease_text(mapping) }}</td>
-                <td class="up-cell-desc">{{ mapping.description || "—" }}</td>
-                <td>
-                  <n-button
-                    size="tiny"
-                    quaternary
-                    type="error"
-                    @click="remove_mapping(mapping.rule_id)"
-                  >
-                    {{ t("upnp.action_delete") }}
-                  </n-button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div class="up-list">
-            <div
-              v-for="mapping in mappings"
-              :key="`m-${mapping.rule_id}`"
-              class="up-list-row"
-            >
-              <div class="up-list-head">
-                <span class="up-mono">
-                  {{ mapping.protocol.toUpperCase() }} ·
-                  {{ mapping.external_port }}
-                </span>
-                <n-button
-                  size="tiny"
-                  quaternary
-                  type="error"
-                  @click="remove_mapping(mapping.rule_id)"
-                >
-                  {{ t("upnp.action_delete") }}
-                </n-button>
-              </div>
-              <div class="up-list-detail up-mono">
-                → {{ mapping.client_ip }}:{{ mapping.internal_port }}
-              </div>
-              <div class="up-list-meta">
-                {{ t("upnp.col_lease") }}: {{ lease_text(mapping) }}
-                <span v-if="mapping.description">
-                  · {{ mapping.description }}
-                </span>
-              </div>
-            </div>
-          </div>
+          <ListTable
+            class="list-grow"
+            :cols="mapping_cols"
+            :rows="mappings"
+            density="line"
+            :row-key="(m: UpnpMappingView) => m.rule_id"
+          >
+            <template #cell-protocol="{ row }">
+              <span class="up-mono">{{ row.protocol.toUpperCase() }}</span>
+            </template>
+            <template #cell-port="{ row }">
+              <span class="up-mono">
+                {{ row.external_port }}
+                <span class="up-dim">→ {{ row.internal_port }}</span>
+              </span>
+            </template>
+            <template #cell-client="{ row }">
+              <span class="up-mono">{{ row.client_ip }}</span>
+            </template>
+            <template #cell-lease="{ row }">{{ lease_text(row) }}</template>
+            <template #cell-desc="{ row }">{{ row.description || "—" }}</template>
+            <template #cell-actions="{ row }">
+              <button
+                class="list-act is-muted"
+                @click.stop="remove_mapping(row.rule_id)"
+              >
+                {{ t("upnp.action_delete") }}
+              </button>
+            </template>
+          </ListTable>
         </template>
-      </n-card>
+      </div>
 
-      <n-card class="up-card" :bordered="true">
-        <div class="up-card-head">
-          <span class="up-card-title">{{ t("upnp.audit_title") }}</span>
-          <span class="up-hint">{{ t("upnp.audit_hint") }}</span>
+      <div class="pg-sec pg-sec--list is-fixed">
+        <div class="pg-sec__head">
+          {{ t("upnp.audit_title") }}
+          <span class="pg-note">{{ t("upnp.audit_hint") }}</span>
         </div>
         <p v-if="audit.length === 0" class="up-hint">
           {{ t("upnp.audit_empty") }}
         </p>
         <template v-else>
-          <table class="up-table">
-            <thead>
-              <tr>
-                <th class="up-col-time">{{ t("upnp.col_time") }}</th>
-                <th class="up-col-outcome">{{ t("upnp.col_outcome") }}</th>
-                <th class="up-col-client">{{ t("upnp.col_client") }}</th>
-                <th class="up-col-port">{{ t("upnp.col_external") }}</th>
-                <th>{{ t("upnp.col_detail") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(entry, index) in audit" :key="`a-${index}`">
-                <td class="up-mono">{{ fmt_time(entry.ts) }}</td>
-                <td>
-                  <n-tag
-                    size="small"
-                    :bordered="false"
-                    :type="outcome_type(entry.outcome) as any"
-                  >
-                    {{ outcome_label(entry.outcome) }}
-                  </n-tag>
-                </td>
-                <td class="up-mono">{{ entry.client_ip || "—" }}</td>
-                <td class="up-mono">
-                  {{ entry.external_port ?? "—" }}
-                </td>
-                <td class="up-cell-desc">{{ entry.detail }}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div class="up-list">
-            <div
-              v-for="(entry, index) in audit"
-              :key="`al-${index}`"
-              class="up-list-row"
-            >
-              <div class="up-list-head">
-                <span class="up-mono">{{ fmt_time(entry.ts) }}</span>
-                <n-tag
-                  size="small"
-                  :bordered="false"
-                  :type="outcome_type(entry.outcome) as any"
-                >
-                  {{ outcome_label(entry.outcome) }}
-                </n-tag>
-              </div>
-              <div class="up-list-detail">{{ entry.detail }}</div>
-              <div class="up-list-meta up-mono">
-                {{ entry.client_ip || "—" }} : {{ entry.external_port ?? "—" }}
-              </div>
-            </div>
-          </div>
+          <ListTable :cols="audit_cols" :rows="audit" density="compact">
+            <template #cell-time="{ row }">
+              <span class="up-mono">{{ fmt_time(row.ts) }}</span>
+            </template>
+            <template #cell-outcome="{ row }">
+              <span
+                class="list-st"
+                :class="{
+                  'is-warn': row.outcome === 'rejected',
+                  'is-off':
+                    row.outcome !== 'accepted' && row.outcome !== 'rejected',
+                }"
+                >{{ outcome_label(row.outcome) }}</span
+              >
+            </template>
+            <template #cell-client="{ row }">
+              <span class="up-mono">{{ row.client_ip || "—" }}</span>
+            </template>
+            <template #cell-port="{ row }">
+              <span class="up-mono">{{ row.external_port ?? "—" }}</span>
+            </template>
+            <template #cell-detail="{ row }">{{ row.detail }}</template>
+          </ListTable>
         </template>
-      </n-card>
+      </div>
     </n-spin>
   </div>
 </template>

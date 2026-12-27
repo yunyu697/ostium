@@ -13,6 +13,8 @@ import {
   type FirewallBlacklistStat,
 } from "@/api/firewall_blacklist";
 import FirewallBlacklistEditModal from "@/components/firewall/FirewallBlacklistEditModal.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { useIfaceNodeStore } from "@/stores/iface_node";
@@ -308,10 +310,33 @@ onMounted(async () => {
 onUnmounted(() => {
   if (timer) window.clearInterval(timer);
 });
+
+/* 两张表都换 T2 共用行表壳：原先各带一套 `fw-table` 手写行 + 一套窄档 data-label
+ * 变体，与别的清单页两套壳并存。列顺序按 T2：对象 → 关键事实 → 状态 → 动作。 */
+// 列宽按内容给：角色/状态/防护三列都是四五个字的定性值，给 1fr 会在 1600 宽下摊到 250，
+// 名字列反被挤压。定性列用定宽，剩下的宽度全给名字与来源。
+const iface_cols = computed<ListColumn[]>(() => [
+  { key: "iface", label: t("firewall.fw_col_iface"), w: "minmax(0,1.4fr)" },
+  { key: "role", label: t("firewall.fw_col_role"), w: "176px" },
+  { key: "firewall", label: t("firewall.fw_col_firewall"), w: "184px" },
+  { key: "source", label: t("firewall.fw_col_source"), w: "minmax(0,1fr)" },
+  { key: "state", label: t("firewall.fw_col_state"), w: "152px" },
+  { key: "ops", label: t("firewall.fw_col_ops"), w: "132px", align: "right" },
+]);
+
+const rule_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("firewall.fw_col_name"), w: "minmax(0,1.2fr)" },
+  { key: "source", label: t("firewall.fw_col_source"), w: "minmax(0,1.5fr)" },
+  { key: "state", label: t("firewall.fw_col_state"), w: "104px" },
+  { key: "hits", label: t("firewall.fw_col_hits"), w: "120px" },
+  { key: "expiry", label: t("firewall.fw_col_expiry"), w: "136px" },
+  { key: "updated", label: t("firewall.fw_col_updated"), w: "136px" },
+  { key: "ops", label: t("firewall.fw_col_ops"), w: "148px", align: "right" },
+]);
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page fw-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("firewall.fw_page_title") }}</h1>
@@ -335,8 +360,8 @@ onUnmounted(() => {
       </n-flex>
     </n-alert>
 
-    <n-spin :show="loading" :description="t('common.loading')">
-      <n-flex vertical :size="16">
+    <n-spin :show="loading" :description="t('common.loading')" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+      <n-flex vertical :size="16" class="pg-flex-fill">
         <div class="pg-stats">
           <div class="pg-stat">
             <div class="tp">
@@ -400,200 +425,146 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <n-card class="m3-detail-card fw-card">
-          <template #header>
-            <div class="fw-card-title">
-              <strong>{{ t("firewall.fw_iface_section") }}</strong>
-            </div>
-          </template>
-
-          <div class="fw-table" role="table">
-            <div class="fw-head" role="row">
-              <div>{{ t("firewall.fw_col_iface") }}</div>
-              <div>{{ t("firewall.fw_col_role") }}</div>
-              <div>{{ t("firewall.fw_col_firewall") }}</div>
-              <div>{{ t("firewall.fw_col_source") }}</div>
-              <div>{{ t("firewall.fw_col_state") }}</div>
-              <div class="fw-head-ops">{{ t("firewall.fw_col_ops") }}</div>
-            </div>
-
-            <div v-for="row in rows" :key="row.name" class="fw-row" role="row">
-              <div class="fw-cell fw-name">
-                <span class="fw-iface">{{ row.name }}</span>
-              </div>
-              <div
-                class="fw-cell fw-role"
-                :data-label="t('firewall.fw_col_role')"
-              >
-                {{ row.role }}
-              </div>
-              <div
-                class="fw-cell fw-state-text"
-                :data-label="t('firewall.fw_col_firewall')"
-                :data-fw="row.firewall_state"
-              >
-                <span class="fw-status" :data-state="row.firewall_state">
-                  <span class="fw-status-dot" />
-                  {{ row.firewall }}
-                </span>
-              </div>
-              <div
-                class="fw-cell fw-source"
-                :data-label="t('firewall.fw_col_source')"
-              >
-                {{ row.source }}
-              </div>
-              <div
-                class="fw-cell fw-state"
-                :data-label="t('firewall.fw_col_state')"
-              >
-                <span class="fw-status" :data-state="row.state">
-                  <span class="fw-status-dot" />
-                  {{ stateLabel(row.state) }}
-                </span>
-              </div>
-              <div
-                v-if="row.ops !== 'none'"
-                class="fw-cell fw-ops"
-                :data-label="t('firewall.fw_col_ops')"
-              >
-                <n-button text size="small" @click="openOps(row)">
-                  {{
-                    row.ops === "apps"
-                      ? t("routing_forward.action_apps")
-                      : t("routing_forward.action_iface")
-                  }}
-                </n-button>
-              </div>
-            </div>
+        <div class="pg-sec pg-sec--list">
+          <div class="pg-sec__head">
+            {{ t("firewall.fw_iface_section") }}
+            <span class="pg-note">{{ t("firewall.fw_iface_note") }}</span>
           </div>
-        </n-card>
 
-        <n-card class="m3-detail-card fw-card">
-          <template #header>
-            <div class="fw-card-title">
-              <strong>
-                {{ t("firewall.fw_rules_section") }}
-                <span class="fw-count">{{ configs.length }}</span>
-              </strong>
-              <span class="fw-card-hint">{{
-                t("firewall.fw_rules_hint")
+          <ListTable
+            class="list-grow"
+            :cols="iface_cols"
+            :rows="rows"
+            density="line"
+            :row-key="(r: IfaceFwRow) => r.name"
+            :empty-title="t('firewall.fw_iface_empty')"
+          >
+            <template #cell-iface="{ row }">
+              <span class="fw-iface">{{ row.name }}</span>
+            </template>
+            <template #cell-role="{ row }">{{ row.role }}</template>
+            <template #cell-firewall="{ row }">
+              <!-- 不适用是"没有这件事"，不是"关着"，不带状态点：带绿点配一条破折号自相矛盾。 -->
+              <span v-if="row.firewall_state === 'on'" class="list-st">{{
+                row.firewall
               }}</span>
-            </div>
-          </template>
-
-          <div v-if="configs.length > 0" class="fw-table fw-rules" role="table">
-            <div class="fw-rules-head" role="row">
-              <div>{{ t("firewall.fw_col_name") }}</div>
-              <div>{{ t("firewall.fw_col_source") }}</div>
-              <div>{{ t("firewall.fw_col_state") }}</div>
-              <div>{{ t("firewall.fw_col_hits") }}</div>
-              <div>{{ t("firewall.fw_col_expiry") }}</div>
-              <div>{{ t("firewall.fw_col_updated") }}</div>
-              <div class="fw-head-ops">{{ t("firewall.fw_col_ops") }}</div>
-            </div>
-
-            <div
-              v-for="rule in configs"
-              :key="rule.id ?? ruleName(rule)"
-              class="fw-rules-row"
-              role="row"
-            >
-              <div
-                class="fw-cell fw-rule-name"
-                :data-label="t('firewall.fw_col_name')"
+              <span v-else class="fw-muted">{{ row.firewall }}</span>
+            </template>
+            <template #cell-source="{ row }">{{ row.source }}</template>
+            <template #cell-state="{ row }">
+              <span
+                class="list-st"
+                :class="{
+                  'is-off': row.state === 'down' || row.state === 'unknown',
+                  'is-bad': row.state === 'down',
+                  'is-warn': row.state === 'degraded',
+                }"
+                >{{ stateLabel(row.state) }}</span
               >
-                <span class="fw-iface">{{ ruleName(rule) }}</span>
-                <span v-if="ruleRemark(rule)" class="fw-sub">
-                  {{ ruleRemark(rule) }}
-                </span>
+            </template>
+            <template #cell-ops="{ row }">
+              <button
+                v-if="row.ops !== 'none'"
+                class="list-act"
+                @click.stop="openOps(row)"
+              >
+                {{
+                  row.ops === "apps"
+                    ? t("routing_forward.action_apps")
+                    : t("routing_forward.action_iface")
+                }}
+              </button>
+            </template>
+          </ListTable>
+        </div>
+
+        <div class="pg-sec pg-sec--list">
+          <div class="pg-sec__head">
+            {{ t("firewall.fw_rules_section") }}
+            <span class="fw-count">{{ configs.length }}</span>
+            <span class="pg-note">{{ t("firewall.fw_rules_hint") }}</span>
+          </div>
+
+          <ListTable
+            class="list-grow"
+            v-if="configs.length > 0"
+            :cols="rule_cols"
+            :rows="configs"
+            density="row100"
+            :row-key="(r: FirewallBlacklistRule) => r.id ?? ruleName(r)"
+          >
+            <template #cell-name="{ row }">
+              <div>
+                <span class="fw-iface">{{ ruleName(row) }}</span>
+                <span v-if="ruleRemark(row)" class="fw-sub">{{
+                  ruleRemark(row)
+                }}</span>
               </div>
-
-              <div
-                class="fw-cell fw-rule-sources"
-                :data-label="t('firewall.fw_col_source')"
-              >
+            </template>
+            <template #cell-source="{ row }">
+              <!-- 一个源一行：原先 each 一个 nowrap inline，多条直接粘成 203.0.113.0/24198.51.100.7/32，
+                  读不出是两个地址。行高 118 只容得下两行，多的收成 +N。 -->
+              <div class="fw-src">
                 <span
-                  v-for="(source, index) in ruleSources(rule)"
-                  :key="`${rule.id}-${index}`"
+                  v-for="(source, index) in ruleSources(row).slice(0, 2)"
+                  :key="`${row.id}-${index}`"
                   class="fw-mono fw-source-line"
+                  >{{ source }}</span
                 >
-                  {{ source }}
-                </span>
-                <span v-if="ruleSources(rule).length === 0" class="fw-muted">
-                  {{ t("firewall.fw_rule_na") }}
-                </span>
-              </div>
-
-              <div
-                class="fw-cell fw-rule-state"
-                :data-label="t('firewall.fw_col_state')"
-              >
                 <span
-                  class="fw-status"
-                  :data-state="
-                    isExpired(rule) ? 'off' : rule.enable ? 'on' : 'off'
-                  "
+                  v-if="ruleSources(row).length > 2"
+                  class="fw-muted fw-source-line"
+                  >+{{ ruleSources(row).length - 2 }}</span
                 >
-                  <span class="fw-status-dot" />
-                  {{
-                    isExpired(rule)
-                      ? t("firewall.fw_state_expired")
-                      : rule.enable
-                        ? t("firewall.fw_fw_on")
-                        : t("firewall.fw_fw_off")
-                  }}
-                </span>
+                <span v-if="ruleSources(row).length === 0" class="fw-muted">{{
+                  t("firewall.fw_rule_na")
+                }}</span>
               </div>
-
-              <div
-                class="fw-cell fw-rule-hits"
-                :data-label="t('firewall.fw_col_hits')"
+            </template>
+            <template #cell-state="{ row }">
+              <span
+                class="list-st"
+                :class="{ 'is-off': isExpired(row) || !row.enable }"
+                >{{
+                  isExpired(row)
+                    ? t("firewall.fw_state_expired")
+                    : row.enable
+                      ? t("firewall.fw_fw_on")
+                      : t("firewall.fw_fw_off")
+                }}</span
               >
-                <span class="fw-mono">{{ hitText(rule) }}</span>
-                <span class="fw-sub">{{ lastHitText(rule) }}</span>
+            </template>
+            <template #cell-hits="{ row }">
+              <div>
+                <span class="fw-mono">{{ hitText(row) }}</span>
+                <span class="fw-sub">{{ lastHitText(row) }}</span>
               </div>
-
-              <div
-                class="fw-cell fw-rule-time"
-                :data-label="t('firewall.fw_col_expiry')"
-              >
-                {{ expiryText(rule) }}
-              </div>
-
-              <div
-                class="fw-cell fw-rule-time"
-                :data-label="t('firewall.fw_col_updated')"
-              >
-                {{ saveTime(rule) }}
-              </div>
-
-              <div
-                class="fw-cell fw-rule-ops"
-                :data-label="t('firewall.fw_col_ops')"
-              >
-                <n-button text size="small" @click="openEdit(rule)">
+            </template>
+            <template #cell-expiry="{ row }">{{ expiryText(row) }}</template>
+            <template #cell-updated="{ row }">{{ saveTime(row) }}</template>
+            <template #cell-ops="{ row }">
+              <div class="row-actions">
+                <button class="list-act" @click.stop="openEdit(row)">
                   {{ t("common.edit") }}
-                </n-button>
+                </button>
                 <n-popconfirm
                   :positive-text="t('common.delete')"
                   :negative-text="t('common.cancel')"
-                  @positive-click="removeRule(rule)"
+                  @positive-click="removeRule(row)"
                 >
                   <template #trigger>
-                    <n-button text type="error" size="small">
+                    <button class="list-act is-muted" @click.stop>
                       {{ t("common.delete") }}
-                    </n-button>
+                    </button>
                   </template>
                   {{
-                    t("firewall.fw_delete_confirm", { name: ruleName(rule) })
+                    t("firewall.fw_delete_confirm", { name: ruleName(row) })
                   }}
                 </n-popconfirm>
               </div>
-            </div>
-          </div>
-
-          <div v-else class="fw-empty">
+            </template>
+          </ListTable>
+          <div v-else class="fw-empty list-grow">
             <n-empty :description="t('firewall.fw_rule_empty')">
               <template #extra>
                 <n-flex vertical align="center" :size="12">
@@ -607,7 +578,7 @@ onUnmounted(() => {
               </template>
             </n-empty>
           </div>
-        </n-card>
+        </div>
       </n-flex>
     </n-spin>
 
@@ -804,11 +775,24 @@ onUnmounted(() => {
   gap: 2px;
 }
 
+.fw-src {
+  min-width: 0;
+}
+
 .fw-source-line {
+  display: block;
   overflow: hidden;
   color: var(--n-text-color-2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 行内两个文字动作原先没有间距，"编辑删除"连成四个字 */
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
 }
 
 .fw-rule-time {
