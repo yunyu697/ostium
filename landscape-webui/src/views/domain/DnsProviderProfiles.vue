@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import ListTable from "@/components/common/ListTable.vue";
+import DetailDrawer from "@/components/common/DetailDrawer.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import {
   delete_dns_provider_profile,
@@ -274,13 +275,61 @@ async function remove(id: string) {
   }
 }
 
+/* N19：段头状态 chip + 选中即出的上下文抽屉。
+ * 分组只有三支，跟 statusOf 的三色一致：已配置（success）/ 需处理（warning）/ 手动（default）。 */
+type ProvGroup = "all" | "ok" | "warn" | "manual";
+const filter_status = ref<ProvGroup>("all");
+const selected_id = ref<string | null>(null);
+
+function prov_group(row: DnsProviderProfile): Exclude<ProvGroup, "all"> {
+  const type = statusOf(row).type;
+  if (type === "success") return "ok";
+  if (type === "warning") return "warn";
+  return "manual";
+}
+
+const status_chips = computed(() => {
+  const counts: Record<Exclude<ProvGroup, "all">, number> = {
+    ok: 0,
+    warn: 0,
+    manual: 0,
+  };
+  for (const row of items.value) counts[prov_group(row)] += 1;
+  return [
+    { key: "all" as ProvGroup, label: t("common.all"), n: items.value.length },
+    { key: "ok" as ProvGroup, label: t("dns_provider.status_configured"), n: counts.ok },
+    { key: "warn" as ProvGroup, label: t("dns_provider.chip_attention"), n: counts.warn },
+    { key: "manual" as ProvGroup, label: t("dns_provider.status_manual"), n: counts.manual },
+  ];
+});
+
+const selected_row = computed(
+  () => items.value.find((row) => String(row.id) === selected_id.value) ?? null,
+);
+
+function toggle_select(key: string) {
+  selected_id.value = selected_id.value === key ? null : key;
+}
+
+const sel_tone = computed<"ok" | "warn" | "off">(() => {
+  if (!selected_row.value) return "off";
+  const type = statusOf(selected_row.value).type;
+  if (type === "success") return "ok";
+  if (type === "warning") return "warn";
+  return "off";
+});
+
 const query = ref("");
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
+  const rows =
+    filter_status.value === "all"
+      ? items.value
+      : items.value.filter((row) => prov_group(row) === filter_status.value);
   if (!q) {
-    return items.value;
+    return rows;
   }
-  return items.value.filter((row) =>
+  return rows.filter((row) =>
     [
       row.name,
       row.remark,
@@ -420,8 +469,13 @@ function provider_status_class(row: DnsProviderProfile): string {
 const list_cols = computed<ListColumn[]>(() => [
   { key: "name", label: t("dns_provider.table_name"), w: "minmax(0,1.6fr)" },
   { key: "type", label: t("dns_provider.table_type"), w: "150px" },
-  { key: "credential", label: t("dns_provider.table_credential"), w: "150px" },
-  { key: "status", label: t("dns_provider.table_status"), w: "110px" },
+  // 抽屉一出表的可用宽掉一档：凭据与状态抽屉里都给了，选中态不再占列。
+  ...(selected_id.value
+    ? []
+    : [
+        { key: "credential", label: t("dns_provider.table_credential"), w: "150px" },
+        { key: "status", label: t("dns_provider.table_status"), w: "110px" },
+      ]),
   { key: "ops", label: t("dns_provider.table_actions"), w: "230px", align: "right" },
 ]);
 
@@ -524,6 +578,19 @@ onMounted(refresh);
         <span class="pg-note">{{
           t("dns_provider.count_note", { n: filtered.length })
         }}</span>
+        <div class="list-chips" role="tablist">
+          <button
+            v-for="c in status_chips"
+            :key="c.key"
+            class="list-chip"
+            :class="{ 'is-on': filter_status === c.key }"
+            role="tab"
+            :aria-selected="filter_status === c.key"
+            @click="filter_status = c.key"
+          >
+            {{ c.label }}<span class="list-chip__n">{{ c.n }}</span>
+          </button>
+        </div>
         <n-input
           v-model:value="query"
           size="small"
@@ -533,17 +600,20 @@ onMounted(refresh);
         />
       </div>
 
-      <ListTable
-        class="list-grow"
-        :cols="list_cols"
-        :rows="filtered"
-        density="row100"
-        :row-key="(row: DnsProviderProfile) => String(row.id)"
-        :loading="loading"
-        :empty-title="
-          load_error ? t('common.load_error') : t('dns_provider.profile_empty')
-        "
-      >
+      <div class="pg-list-body">
+        <ListTable
+          class="list-grow"
+          :cols="list_cols"
+          :rows="filtered"
+          :selected="selected_id"
+          density="row100"
+          :row-key="(row: DnsProviderProfile) => String(row.id)"
+          :loading="loading"
+          :empty-title="
+            load_error ? t('common.load_error') : t('dns_provider.profile_empty')
+          "
+          @select="toggle_select"
+        >
         <template #cell-name="{ row }">
           <div class="prov-name">
             <span class="prov-name__main">{{ row.name }}</span>
@@ -594,6 +664,72 @@ onMounted(refresh);
           </div>
         </template>
       </ListTable>
+
+        <!-- N19：选中行的上下文抽屉（C23）。三段读数 + 底栏两动作。 -->
+        <DetailDrawer
+          v-if="selected_row"
+          open
+          :title="selected_row.name"
+          :sub="providerLabel(selected_row.provider_config)"
+          :tone="sel_tone"
+          :state="statusOf(selected_row).label"
+          @close="selected_id = null"
+        >
+          <div class="list-drawer__sec">
+            <div class="list-drawer__sec__t">{{ t("common.sec_profile") }}</div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("common.name") }}</span>
+              <span class="list-drawer__v">{{ selected_row.name }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("dns_provider.provider") }}</span>
+              <span class="list-drawer__v">{{ providerLabel(selected_row.provider_config) }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("common.remark") }}</span>
+              <span class="list-drawer__v">{{ selected_row.remark || t("common.not_configured") }}</span>
+            </div>
+          </div>
+
+          <div class="list-drawer__sec">
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("dns_provider.table_credential") }}</span>
+              <span class="list-drawer__v prov-cred">{{ credentialHint(selected_row) }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("dns_provider.ddns_default_ttl") }}</span>
+              <span class="list-drawer__v">
+                {{ selected_row.ddns_default_ttl ?? "—" }}
+                <span v-if="selected_row.ddns_default_ttl" class="prov-unit">{{
+                  t("dns_provider.unit_second")
+                }}</span>
+              </span>
+            </div>
+          </div>
+
+          <template #footer>
+            <button
+              class="list-act"
+              :disabled="selected_row.id ? validatingIds.has(selected_row.id) : false"
+              @click="validateRowCredentials(selected_row)"
+            >
+              {{ t("cert.action_verify") }}
+            </button>
+            <button
+              class="list-act is-muted"
+              @click="
+                resetForm(selected_row);
+                showModal = true;
+              "
+            >
+              {{ t("common.edit") }}
+            </button>
+            <button class="list-act is-muted" @click="selected_id = null">
+              {{ t("common.close") }}
+            </button>
+          </template>
+        </DetailDrawer>
+      </div>
     </div>    <n-modal
       v-model:show="showModal"
       preset="card"

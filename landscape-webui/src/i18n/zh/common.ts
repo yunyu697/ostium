@@ -1,6 +1,13 @@
 export default {
   navigation: "导航",
   filters: "筛选",
+  all: "全部",
+  sec_ident: "标识",
+  sec_life: "有效期",
+  sec_renew: "续期",
+  sec_profile: "配置",
+  sec_credentials: "凭据",
+  sec_runtime: "运行",
   clear_filters: "清除筛选",
   show_details: "展开详情",
   hide_details: "收起详情",

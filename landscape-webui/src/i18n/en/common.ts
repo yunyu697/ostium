@@ -1,6 +1,13 @@
 export default {
   navigation: "Navigation",
   filters: "Filters",
+  all: "All",
+  sec_ident: "Identity",
+  sec_life: "Validity",
+  sec_renew: "Renewal",
+  sec_profile: "Profile",
+  sec_credentials: "Credentials",
+  sec_runtime: "Runtime",
   clear_filters: "Clear filters",
   show_details: "Show details",
   hide_details: "Hide details",

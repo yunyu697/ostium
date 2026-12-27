@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import ListTable from "@/components/common/ListTable.vue";
+import DetailDrawer from "@/components/common/DetailDrawer.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import {
   get_certs,
@@ -355,17 +356,70 @@ const stats = computed(() => {
 });
 
 const query = ref("");
+const status_filter = ref("all");
+
+/* N19：段头状态 chip（定稿 T2 段头形态）。计数取入库全量，不跟搜索走 ——
+ * 搜索是缩小范围，不是改口径；chip 上的数必须与页面外面看到的读数条自洽。 */
+const status_chips = computed(() => {
+  const n = (s: string) =>
+    items.value.filter((row) => (row.status ?? "") === s).length;
+  return [
+    { key: "all", label: t("common.all"), n: items.value.length },
+    { key: "valid", label: t("cert.status_valid"), n: n("valid") },
+    {
+      key: "processing",
+      label: t("cert.status_processing"),
+      n: n("processing"),
+    },
+    { key: "pending", label: t("cert.status_pending"), n: n("pending") },
+    { key: "expired", label: t("cert.status_expired"), n: n("expired") },
+    { key: "invalid", label: t("cert.status_invalid"), n: n("invalid") },
+  ];
+});
+
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
-  if (!q) return items.value;
-  return items.value.filter((row) =>
-    [row.name, ...(row.domains ?? [])]
+  return items.value.filter((row) => {
+    if (status_filter.value !== "all") {
+      if ((row.status ?? "") !== status_filter.value) return false;
+    }
+    if (!q) return true;
+    return [row.name, ...(row.domains ?? [])]
       .filter(Boolean)
       .join(" ")
       .toLowerCase()
-      .includes(q),
-  );
+      .includes(q);
+  });
 });
+
+/* N19：选中即出 420 抽屉（C23）。再点同一行收回；未选中时抽屉不渲染，
+ * 主区吃满，不占位。抽屉只读行内已有字段，不发额外请求。 */
+const selected_id = ref<string | null>(null);
+const selected_row = computed(
+  () => items.value.find((row) => String(row.id) === selected_id.value) ?? null,
+);
+function toggle_select(key: string) {
+  selected_id.value = selected_id.value === key ? null : key;
+}
+function tone_of(row: CertConfig): "ok" | "warn" | "bad" | "off" {
+  const cls = status_class(row);
+  if (cls === "is-bad") return "bad";
+  if (cls === "is-warn") return "warn";
+  if (cls === "is-off") return "off";
+  return "ok";
+}
+/* 证书类型：t 是判别字段，取值 acme / generated / manual（不是 self_signed）。 */
+function cert_type_label(row: CertConfig): string {
+  const kind = row.cert_type?.t;
+  if (kind === "acme") return t("cert.type_acme");
+  if (kind === "manual") return t("cert.type_manual");
+  if (kind === "generated") return t("cert.type_generated");
+  return t("common.unknown");
+}
+function acme_account_of(row: CertConfig): string {
+  const id = row.cert_type?.t === "acme" ? row.cert_type.account_id : "";
+  return frontEndStore.MASK_INFO(id ?? "") || t("common.not_configured");
+}
 
 /* 域名列：主域名一行 + 「+N 个域」，悬停给全量（悬停是唯一能看到全部域名的地方） */
 function domain_primary(row: CertConfig): string {
@@ -397,12 +451,47 @@ function remaining_class(row: CertConfig): string {
   return "is-off";
 }
 
+/* 剩余寿命条：只有签发与到期都是真实日期、且到期日在 2100 前才画。
+   自签兜底那种 1975→2126 的跨度画出来就是满格，没有信息量，直接不画。 */
+function life_span(row: CertConfig): { pct: number } | null {
+  const from = to_ms(row.issued_at);
+  const to = to_ms(row.expires_at);
+  if (!from || !to || to <= from) return null;
+  if (new Date(to).getFullYear() > 2100) return null;
+  const left = Math.max(0, to - now_ms.value);
+  return { pct: Math.max(0, Math.min(100, Math.round((left / (to - from)) * 100))) };
+}
+const sel_life = computed(() => (selected_row.value ? life_span(selected_row.value) : null));
+
+/* 状态文案：只有 zh/en 里真有的 key 才拼，其余落到「未知」（§7-6：不许印 key）。 */
+function status_label(row: CertConfig): string {
+  const known = [
+    "valid",
+    "invalid",
+    "expired",
+    "pending",
+    "processing",
+    "ready",
+    "revoked",
+    "cancelled",
+  ];
+  const s = row.status ?? "";
+  return known.includes(s) ? t(`cert.status_${s}`) : t("common.unknown");
+}
+
 /* T2 清单（N18d）：证书 6 列 row100。主域名 + 「+N 个域」两行，
  * 行内动作从两个 secondary 按钮收成「查看 / 更多」文字链。 */
 const list_cols = computed<ListColumn[]>(() => [
   { key: "domains", label: t("cert.cert_domains"), w: "minmax(0,1.7fr)" },
-  { key: "issued", label: t("cert.cert_issued_at"), w: "126px" },
-  { key: "expires", label: t("cert.cert_expires"), w: "126px" },
+  // 抽屉一出，表的可用宽从 1600 掉到 1168（1440 档只剩 780）：
+  // 签发与到期在抽屉里已经给全，表继续占两列只会把域名挤成「ostium.examp-」。
+  // 所以选中态只留判定列，让域名拿到它需要的宽。
+  ...(selected_id.value
+    ? []
+    : [
+        { key: "issued", label: t("cert.cert_issued_at"), w: "126px" },
+        { key: "expires", label: t("cert.cert_expires"), w: "126px" },
+      ]),
   { key: "remaining", label: t("cert.cert_remaining"), w: "116px" },
   { key: "status", label: t("cert.cert_status"), w: "132px" },
   { key: "ops", label: t("common.actions"), w: "160px", align: "right" },
@@ -541,6 +630,19 @@ const list_cols = computed<ListColumn[]>(() => [
         <span class="pg-note">{{
           t("cert.count_note", { n: filtered.length })
         }}</span>
+        <div class="list-chips" role="tablist">
+          <button
+            v-for="c in status_chips"
+            :key="c.key"
+            class="list-chip"
+            :class="{ 'is-on': status_filter === c.key }"
+            role="tab"
+            :aria-selected="status_filter === c.key"
+            @click="status_filter = c.key"
+          >
+            {{ c.label }}<span class="list-chip__n">{{ c.n }}</span>
+          </button>
+        </div>
         <n-input
           v-model:value="query"
           size="small"
@@ -550,17 +652,20 @@ const list_cols = computed<ListColumn[]>(() => [
         />
       </div>
 
-      <ListTable
-        class="list-grow"
-        :cols="list_cols"
-        :rows="filtered"
-        density="row100"
-        :row-key="(row: CertConfig) => String(row.id)"
-        :loading="loading"
-        :empty-title="
-          load_error ? t('common.load_error') : t('cert.cert_empty')
-        "
-        :empty-hint="load_error ? '' : t('cert.cert_empty_hint')"
+      <div class="pg-list-body">
+        <ListTable
+          class="list-grow"
+          :cols="list_cols"
+          :rows="filtered"
+          density="row100"
+          :selected="selected_id"
+          :row-key="(row: CertConfig) => String(row.id)"
+          :loading="loading"
+          :empty-title="
+            load_error ? t('common.load_error') : t('cert.cert_empty')
+          "
+          :empty-hint="load_error ? '' : t('cert.cert_empty_hint')"
+          @select="toggle_select"
       >
         <template #cell-domains="{ row }">
           <div class="cert-domain">
@@ -624,8 +729,77 @@ const list_cols = computed<ListColumn[]>(() => [
             </n-dropdown>
           </div>
         </template>
-      </ListTable>
-    </div>    <CertOrderEditModal
+        </ListTable>
+
+        <!-- N19：选中行的上下文抽屉（C23）。栏头 56 / 中段自滚 / 底栏 60。 -->
+        <DetailDrawer
+          v-if="selected_row"
+          open
+          :title="domain_primary(selected_row)"
+          :sub="cert_type_label(selected_row)"
+          :tone="tone_of(selected_row)"
+          :state="status_label(selected_row)"
+          @close="selected_id = null"
+        >
+          <div class="list-drawer__sec">
+            <div class="list-drawer__sec__t">{{ t("common.sec_ident") }}</div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.cert_domains") }}</span>
+              <span class="list-drawer__v cert-drawer-domains">{{ domain_all(selected_row) }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.cert_type") }}</span>
+              <span class="list-drawer__v">{{ cert_type_label(selected_row) }}</span>
+            </div>
+          </div>
+
+          <div class="list-drawer__sec">
+            <div class="list-drawer__sec__t">{{ t("common.sec_life") }}</div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.cert_issued_at") }}</span>
+              <span class="list-drawer__v">{{ format_date(selected_row.issued_at) }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.cert_expires") }}</span>
+              <span class="list-drawer__v">{{ format_date(selected_row.expires_at) }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.cert_remaining") }}</span>
+              <span class="list-drawer__v list-st" :class="remaining_class(selected_row)">{{ remaining_text(selected_row) }}</span>
+            </div>
+            <div v-if="sel_life" class="cert-dw-life" :class="remaining_class(selected_row)">
+              <i :style="{ width: Math.max(sel_life?.pct ?? 0, 1.5) + '%' }" />
+            </div>
+          </div>
+
+          <div v-if="is_acme(selected_row)" class="list-drawer__sec">
+            <div class="list-drawer__sec__t">{{ t("common.sec_renew") }}</div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.acme_account") }}</span>
+              <span class="list-drawer__v">{{ acme_account_of(selected_row) }}</span>
+            </div>
+            <div class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.acme_auto_renew") }}</span>
+              <span class="list-drawer__v">{{ is_auto_renew(selected_row) ? t("common.enable") : t("common.disabled") }}</span>
+            </div>
+            <div v-if="is_auto_renew(selected_row)" class="list-drawer__row">
+              <span class="list-drawer__k">{{ t("cert.acme_renew_before_days") }}</span>
+              <span class="list-drawer__v">{{ renew_before_days(selected_row) ?? "—" }}</span>
+            </div>
+          </div>
+
+          <template #footer>
+            <button class="list-act" @click="open_info(selected_row)">
+              {{ t("cert.cert_info_title") }}
+            </button>
+            <button class="list-act is-muted" @click="selected_id = null">
+              {{ t("common.close") }}
+            </button>
+          </template>
+        </DetailDrawer>
+      </div>
+    </div>
+    <CertOrderEditModal
       :rule_id="edit_id"
       @refresh="refresh"
       v-model:show="show_edit_modal"
@@ -638,6 +812,36 @@ const list_cols = computed<ListColumn[]>(() => [
 /* 表格单元格由 render() 的 h() 生成，VNode 会挂上 CellRender 的 scope，
    本组件的 scoped 选择器匹配不到，必须走 :deep()。 */
 /* N18d：清单段。域名列两行，动作列右对齐；搜索框锁 220（flex 段头里会被压） */
+/* N19：抽屉里的剩余寿命条。色跟剩余口径走（warn 橙 / bad 红 / off 灰）。 */
+
+/* 抽屉里的域名必须一行一个：多域折成「a / b / c」会断在中途，读起来像拼错。 */
+.cert-drawer-domains {
+  white-space: pre-line;
+}
+
+.cert-dw-life {
+  margin: 4px 0 10px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--v0-line2, #f1f4f8);
+  overflow: hidden;
+}
+.cert-dw-life > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--v0-acc, #2563eb);
+}
+.cert-dw-life.is-warn > i {
+  background: var(--v0-warn, #b45309);
+}
+.cert-dw-life.is-bad > i {
+  background: var(--v0-bad, #b91c1c);
+}
+.cert-dw-life.is-off > i {
+  background: var(--v0-idle, #b9c2ce);
+}
+
 .cert-sec-search {
   margin-left: auto;
   flex: 0 0 220px;

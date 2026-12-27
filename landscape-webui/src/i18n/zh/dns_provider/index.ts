@@ -38,6 +38,7 @@ export default {
   credential_empty: "未填写",
   credential_manual: "人工维护",
   status_configured: "已配置",
+  chip_attention: "需处理",
   status_verified: "验证通过",
   status_invalid: "验证失败",
   status_missing: "待补全",

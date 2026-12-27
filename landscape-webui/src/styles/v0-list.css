@@ -316,6 +316,10 @@ html[data-skin="hig"] .pg-page .pg-stats {
 .list-drawer {
   flex: 0 0 420px;
   width: 420px;
+  /* 检查器不是一堵墙：高度跟内容走、顶对齐表头，不满高不留大片空白；
+     内容超视口时才由 __body 自己滚。 */
+  align-self: flex-start;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -349,6 +353,12 @@ html[data-skin="hig"] .pg-page .pg-stats {
   font-weight: 650;
   color: var(--v0-txt, #161b23);
 }
+.list-drawer__sep {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+}
+
 .list-drawer__sub {
   flex: 1 1 auto;
   min-width: 0;
@@ -389,6 +399,27 @@ html[data-skin="hig"] .pg-page .pg-stats {
 }
 
 /* 抽屉里的读数行：键定宽、值自适应，值不折成多行堆叠 */
+.list-drawer__sec {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0 2px;
+}
+.list-drawer__sec:first-child {
+  padding-top: 2px;
+}
+.list-drawer__sec + .list-drawer__sec {
+  border-top: 1px solid var(--v0-line2, #f1f4f8);
+  margin-top: 6px;
+}
+.list-drawer__sec__t {
+  padding: 0; /* body 已有 16px 内边距，标题不再加缩进，否则比键列右缩一格 */
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--v0-faint, #98a1ad);
+}
+
 .list-drawer__row {
   display: flex;
   align-items: baseline;
@@ -436,4 +467,45 @@ html[data-skin="hig"] .pg-page .pg-sec--list.is-split-b {
    否则 1440 档把 n-spin 中转压到 321 高，9 行表格溢出压到下方 Compose 卡上。 */
 html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill {
   flex: 0 0 auto;
+}
+/* 段头状态 chip（N19）：高 30（CONTROLS 四档之一），选中用主色描边 + 主色淡底，
+   计数接在同一枚里。chip 只在段头出现，行内不放 —— 行内是动作，段头是口径。 */
+.list-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.list-chip {
+  height: 30px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 10px;
+  background: var(--v0-panel, #ffffff);
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--v0-mut, #6a7480);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.list-chip:hover {
+  border-color: var(--v0-idle, #b9c2ce);
+  color: var(--v0-txt, #161b23);
+}
+.list-chip.is-on {
+  border-color: var(--v0-acc, #2563eb);
+  background: var(--v0-acc-soft, #e5edfd);
+  color: var(--v0-acc, #2563eb);
+}
+.list-chip__n {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+/* 抽屉出现时主区让宽：表必须能跟着收，不能被列宽撑破。 */
+.pg-list-body > .list-table {
+  min-width: 0;
 }

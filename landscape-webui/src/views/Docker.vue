@@ -5,6 +5,7 @@ import ComposeWorkloadsCard from "@/components/platform/ComposeWorkloadsCard.vue
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ListTable from "@/components/common/ListTable.vue";
+import DetailDrawer from "@/components/common/DetailDrawer.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import { useMessage, useThemeVars } from "naive-ui";
 
@@ -191,12 +192,89 @@ function stateLabel(container: DockerContainerSummary): string {
   );
 }
 
+/* N19：段头状态 chip + 选中即出的上下文抽屉（容器清单页的标准件）。
+ * 分组三支：运行中 / 已停止 / 需处理（restarting·paused·dead）。 */
+type DkGroup = "all" | "running" | "stopped" | "attention";
+const filter_state = ref<DkGroup>("all");
+const selected_id = ref<string | null>(null);
+
+function dk_key(container: DockerContainerSummary): string {
+  return String(nameOf(container) || container.Image || "");
+}
+
+function dk_group(container: DockerContainerSummary): Exclude<DkGroup, "all"> {
+  const state = stateOf(container);
+  if (state === "running") return "running";
+  if (state === "restarting" || state === "paused" || state === "dead") {
+    return "attention";
+  }
+  return "stopped";
+}
+
+const status_chips = computed(() => {
+  const counts: Record<Exclude<DkGroup, "all">, number> = {
+    running: 0,
+    stopped: 0,
+    attention: 0,
+  };
+  for (const c of containers.value) counts[dk_group(c)] += 1;
+  return [
+    { key: "all" as DkGroup, label: t("common.all"), n: containers.value.length },
+    { key: "running" as DkGroup, label: t("docker.docker_container.state_running"), n: counts.running },
+    { key: "stopped" as DkGroup, label: t("docker.docker_container.state_exited"), n: counts.stopped },
+    { key: "attention" as DkGroup, label: t("docker.chip_attention"), n: counts.attention },
+  ];
+});
+
+const filtered_containers = computed(() =>
+  filter_state.value === "all"
+    ? containers.value
+    : containers.value.filter((c) => dk_group(c) === filter_state.value),
+);
+
+const selected_row = computed(
+  () => containers.value.find((c) => dk_key(c) === selected_id.value) ?? null,
+);
+
+function toggle_select(key: string) {
+  selected_id.value = selected_id.value === key ? null : key;
+}
+
+const sel_tone = computed<"ok" | "warn" | "off">(() => {
+  if (!selected_row.value) return "off";
+  const group = dk_group(selected_row.value);
+  if (group === "running") return "ok";
+  if (group === "attention") return "warn";
+  return "off";
+});
+
+function compose_of(container: DockerContainerSummary): string {
+  const project = container.Labels?.get("com.docker.compose.project");
+  const service = container.Labels?.get("com.docker.compose.service");
+  if (!project) return t("docker.not_compose");
+  return service ? `${project} / ${service}` : project;
+}
+
+function dk_created_text(container: DockerContainerSummary): string {
+  if (!container.Created) return t("common.unknown");
+  const date = new Date(container.Created * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /* 容器清单（N18d）：line 5 列。状态沿用统一色点，动作收成文字链（原来三个 text 按钮）。 */
 const dk_cols = computed<ListColumn[]>(() => [
   { key: "name", label: t("docker.col_name"), w: "minmax(0,1.15fr)" },
-  { key: "image", label: t("docker.col_image"), w: "minmax(0,1.6fr)" },
+  // 抽屉一出表的可用宽掉一档：镜像与端口抽屉里都给全了，选中态不再占列。
+  ...(selected_id.value
+    ? []
+    : [
+        { key: "image", label: t("docker.col_image"), w: "minmax(0,1.6fr)" },
+      ]),
   { key: "state", label: t("docker.col_state"), w: "116px" },
-  { key: "ports", label: t("docker.col_ports"), w: "minmax(0,1.1fr)" },
+  ...(selected_id.value
+    ? []
+    : [{ key: "ports", label: t("docker.col_ports"), w: "minmax(0,1.1fr)" }]),
   { key: "ops", label: t("docker.col_ops"), w: "230px", align: "right" },
 ]);
 
@@ -611,6 +689,19 @@ onBeforeUnmount(() => {
           <div class="pg-sec__head">
             {{ t("docker.container_title") }}
             <span class="pg-note">{{ containers.length }}</span>
+            <div class="list-chips" role="tablist">
+              <button
+                v-for="c in status_chips"
+                :key="c.key"
+                class="list-chip"
+                :class="{ 'is-on': filter_state === c.key }"
+                role="tab"
+                :aria-selected="filter_state === c.key"
+                @click="filter_state = c.key"
+              >
+                {{ c.label }}<span class="list-chip__n">{{ c.n }}</span>
+              </button>
+            </div>
             <n-button
               size="small"
               secondary
@@ -622,12 +713,15 @@ onBeforeUnmount(() => {
             </n-button>
           </div>
 
-          <ListTable
-            class="list-grow"
-            :cols="dk_cols"
-            :rows="containers"
-            density="line"
-            :row-key="(c: any) => String(nameOf(c) || c.Image || '')"
+          <div class="pg-list-body">
+            <ListTable
+              class="list-grow"
+              :cols="dk_cols"
+              :rows="filtered_containers"
+              :selected="selected_id"
+              density="line"
+              :row-key="(c: any) => dk_key(c)"
+              @select="toggle_select"
             :empty-title="t('docker.list_empty')"
             :empty-hint="
               !installed
@@ -700,7 +794,81 @@ onBeforeUnmount(() => {
                 </n-popconfirm>
               </div>
             </template>
-          </ListTable>
+            </ListTable>
+
+            <!-- N19：选中行的上下文抽屉（C23）。镜像与端口在表里已省略，这里给全。 -->
+            <DetailDrawer
+              v-if="selected_row"
+              open
+              :title="nameOf(selected_row) || t('common.unnamed')"
+              :sub="compose_of(selected_row)"
+              :tone="sel_tone"
+              :state="stateLabel(selected_row)"
+              @close="selected_id = null"
+            >
+              <div class="list-drawer__sec">
+                <div class="list-drawer__sec__t">{{ t("common.sec_ident") }}</div>
+                <div class="list-drawer__row">
+                  <span class="list-drawer__k">{{ t("docker.col_name") }}</span>
+                  <span class="list-drawer__v dk-drawer-mono">{{
+                    nameOf(selected_row) || t("common.unnamed")
+                  }}</span>
+                </div>
+                <div class="list-drawer__row">
+                  <span class="list-drawer__k">{{ t("docker.col_image") }}</span>
+                  <span class="list-drawer__v dk-drawer-mono">{{
+                    selected_row.Image || t("common.unknown")
+                  }}</span>
+                </div>
+                <div class="list-drawer__row">
+                  <span class="list-drawer__k">{{ t("docker.compose_from") }}</span>
+                  <span class="list-drawer__v">{{ compose_of(selected_row) }}</span>
+                </div>
+              </div>
+
+              <div class="list-drawer__sec">
+                <div class="list-drawer__sec__t">{{ t("common.sec_runtime") }}</div>
+                <div class="list-drawer__row">
+                  <span class="list-drawer__k">{{ t("docker.col_state") }}</span>
+                  <span class="list-drawer__v list-st" :class="dk_state_class(selected_row)">{{
+                    stateLabel(selected_row)
+                  }}</span>
+                </div>
+                <div class="list-drawer__row">
+                  <span class="list-drawer__k">{{ t("docker.col_ports") }}</span>
+                  <span class="list-drawer__v dk-drawer-mono">{{
+                    portText(selected_row)
+                  }}</span>
+                </div>
+                <div class="list-drawer__row">
+                  <span class="list-drawer__k">{{ t("docker.created_at") }}</span>
+                  <span class="list-drawer__v">{{ dk_created_text(selected_row) }}</span>
+                </div>
+              </div>
+
+              <template #footer>
+                <button
+                  v-if="canStart(selected_row)"
+                  class="list-act"
+                  :disabled="actionBusy !== null && actionBusy !== nameOf(selected_row)"
+                  @click="startContainer(selected_row)"
+                >
+                  {{ t("docker.docker_container.start") }}
+                </button>
+                <button
+                  v-if="canStop(selected_row)"
+                  class="list-act is-warn"
+                  :disabled="actionBusy !== null && actionBusy !== nameOf(selected_row)"
+                  @click="stopContainer(selected_row)"
+                >
+                  {{ t("docker.docker_container.stop") }}
+                </button>
+                <button class="list-act is-muted" @click="selected_id = null">
+                  {{ t("common.close") }}
+                </button>
+              </template>
+            </DetailDrawer>
+          </div>
         </div>
       </n-flex>
     </n-spin>

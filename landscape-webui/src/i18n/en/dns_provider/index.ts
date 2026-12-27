@@ -38,6 +38,7 @@ export default {
   credential_empty: "Not filled",
   credential_manual: "Manual",
   status_configured: "Configured",
+  chip_attention: "Attention",
   status_verified: "Verified",
   status_invalid: "Validation failed",
   status_missing: "Incomplete",

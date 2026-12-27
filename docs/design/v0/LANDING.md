@@ -138,6 +138,12 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 2. **高度链断在 `n-spin` 的两层中转**：`pg-flex-fill` 只写了 `flex:1`，探针打祖先链是 `pg-page 1372 → n-spin-container 861(flex) → n-spin-content 266(block) → n-flex 266 → 段 206 → 表 150`。修法两处：`.pg-flex-fill` 自己补 `display:flex; flex-direction:column`；再补 `html[data-skin="hig"] .pg-page .pg-flex-fill .n-spin-content { display:flex; flex-direction:column; flex:1 1 auto; min-height:0 }`。复探 `861/861/861 → 段 801 → 表 745`。
 3. **清单段 `is-fixed` 后 1440 档仍会被中转层压缩**：`Docker` 四块（宿主席 / 读数条 / 容器清单 / Compose）里清单段吃满时 Compose 被推出首屏；改 `is-fixed` 后 2560 正常，但 1440 的 `n-spin-container` 只剩 321，9 行表溢出压到下方 Compose 卡上（看图像浮层）。修法：页面根加 `pg-docker`，`html[data-skin="hig"] .pg-page.pg-docker .pg-flex-fill { flex: 0 0 auto }`，四块按内容高排、页面整体滚（1440 内容 1149 / 视口 832）。见 C13f。
 4. **`PublicPort: null` 会原样印到端口列**：`dockerPortText` 只判 `undefined`，未发布映射回 `null` 时界面出 `0.0.0.0:null → 5432/tcp`。改为 `undefined || null` 都跳过，并补单测锁住；口径写进 §3-11。
+### §6.6 落地实测到的四个坑（N19）
+
+1. **抽屉拉满表高，下半截是纯白**：第一版 `.list-drawer` 与列表同高（`align-items:stretch` 的默认结果），证书页内容只 400 却撑到 1136，读起来像「还没填完的栏」。改成 `align-self: flex-start; max-height: 100%`，抽屉取内容高、顶对齐表头（实测 571）。
+2. **段标题比键列右缩一格**：`.list-drawer__body` 已有 `padding: 2px 16px 8px`，段标题再写 `padding: 0 16px` 就多缩一格，与下面的行名不对齐；同病的还有寿命条的 `margin: 4px 16px`。两处都改成 0（寿命条 `4px 0 10px`），并给 `Math.max(pct, 1.5)` 保最小可见宽度——过期时 `pct=0` 只剩一条灰底，看不出这是根条。
+3. **1440 档抽屉 360 把 6 列域名挤成两行**：抽屉在时表只剩 780，「ostium.example」被截成「ostium.examp-」加 `+2` 掉第二行。选中态由 `list_cols` 收起「签发 / 到期」两列（抽屉里已有同样的读数），既让域名完整，也避免列表与抽屉重复报同一读数（见 C23⑥）。
+4. **段标题与段内行名撞车**：服务商页出现「服务商」段标题紧接「服务商」行名、「凭据」段标题紧接「凭据」行名，同一块里两行一模一样的小标题。把段标题统一收进 `common.sec_*`（标识 / 有效期 / 续期 / 配置 / 凭据 / 运行），行名留业务域；撞车处删段标题、由分隔线承担分组（见 §3-12）。
 
 ## §7 禁止项
 
