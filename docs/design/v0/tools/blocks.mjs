@@ -33,6 +33,7 @@ const rows = await p.evaluate(() => {
         if (c.classList.contains('top')) continue;
         if (c.classList.contains('brick')) continue;
         if (c.matches('[data-col]')) continue;
+        if (getComputedStyle(c).position === 'absolute') continue; // 浮层/抽屉本来就盖在主区上，不算裸块
         if (c.querySelector('.brick')) continue;
         const t = (c.textContent || '').trim().replace(/\s+/g, ' ');
         if (t.length === 0) continue;
