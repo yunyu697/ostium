@@ -464,10 +464,10 @@
         <div>
           <div class="psec">经它暴露的 7 条端口转发</div>
           <div style="display:flex;flex-direction:column;font-size:11.5px">
-            <div class="rowbar" style="height:30px"><span style="width:150px;color:#4a545f">8443 → NAS 管理</span><span style="flex:1;color:#98a1ad">24h 命中 1240</span><span style="width:64px;text-align:right;color:#15803d">在用</span></div>
-            <div class="rowbar" style="height:30px"><span style="width:150px;color:#4a545f">51820 → WireGuard</span><span style="flex:1;color:#98a1ad">24h 命中 0</span><span style="width:64px;text-align:right;color:#98a1ad">未用</span></div>
-            <div class="rowbar" style="height:30px"><span style="width:150px;color:#4a545f">22 → NAS SSH</span><span style="flex:1;color:#98a1ad">24h 命中 18</span><span style="width:64px;text-align:right;color:#15803d">在用</span></div>
-            <div class="rowbar" style="height:30px"><span style="width:150px;color:#98a1ad">其他 4 条</span><span style="flex:1;color:#98a1ad">合计 24h 命中 96</span><span style="width:64px;text-align:right;color:#98a1ad">—</span></div>
+            <div class="rowbar" style="height:30px"><span style="width:150px;color:#4a545f">8443 → NAS 管理</span><span style="flex:1;color:#98a1ad">累计命中 1240</span><span style="width:64px;text-align:right;color:#15803d">在用</span></div>
+            <div class="rowbar" style="height:30px"><span style="width:150px;color:#4a545f">51820 → WireGuard</span><span style="flex:1;color:#98a1ad">累计命中 0</span><span style="width:64px;text-align:right;color:#98a1ad">未用</span></div>
+            <div class="rowbar" style="height:30px"><span style="width:150px;color:#4a545f">22 → NAS SSH</span><span style="flex:1;color:#98a1ad">累计命中 18</span><span style="width:64px;text-align:right;color:#15803d">在用</span></div>
+            <div class="rowbar" style="height:30px"><span style="width:150px;color:#98a1ad">其他 4 条</span><span style="flex:1;color:#98a1ad">合计累计 96</span><span style="width:64px;text-align:right;color:#98a1ad">—</span></div>
           </div>
           <div style="margin-top:6px;font-size:11.5px;color:#b45309">切到 WAN2 后，这 7 条转发全部失效（它们绑的是 WAN1 的口）。</div>
         </div>
@@ -617,7 +617,7 @@
         <div class="brick flat" style="flex:1;min-height:0;display:flex;flex-direction:column">
           <div style="height:52px;flex:0 0 52px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line2)">
             <span style="font-size:15px;font-weight:650">经此链路的 8 条端口转发</span>
-            <span style="font-size:11.5px;color:#98a1ad">按 24h 命中排序 · 5 条待复核</span>
+            <span style="font-size:11.5px;color:#98a1ad">按累计命中排序 · 命中为累计口径（自规则生效起）· 5 条待复核</span>
             <span style="flex:1"></span>
             <span class="chip">入 1</span><span class="chip">出 7</span>
             <span class="btn" style="height:38px">新建转发</span>
@@ -626,11 +626,11 @@
             <span style="width:130px">外部端口</span>
             <span style="width:220px">内部地址</span>
             <span style="width:300px">用途</span>
-            <span style="width:140px;text-align:right">24h 命中</span>
+            <span style="width:140px;text-align:right">命中（累计）</span>
             <span style="width:180px">方向</span>
             <span style="width:150px">最近改动</span>
             <span style="width:120px">状态</span>
-            <span style="flex:1">24 小时</span>
+            <span style="flex:1">占本链路命中</span>
           </div>
           <div class="trow" style="height:100px;background:#f7f9fc;box-shadow:inset 3px 0 0 var(--acc)">
             <span style="width:130px;font-weight:650">8443</span>
@@ -640,7 +640,7 @@
             <span style="width:180px">入 · 外→内</span>
             <span style="width:150px;color:#98a1ad">12-26</span>
             <span style="width:120px"><span class="dot ok"></span> 生效</span>
-            <span style="flex:1"><span class="micro"><i style="height:10px"></i><i style="height:12px"></i><i style="height:9px"></i><i style="height:14px"></i><i style="height:16px"></i><i style="height:12px"></i><i style="height:10px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:12px"></i><i style="height:20px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:24px"></i><i style="height:20px"></i><i style="height:16px"></i><i style="height:12px"></i><i style="height:18px"></i><i style="height:22px"></i><i style="height:26px"></i><i style="height:20px"></i><i style="height:16px"></i></span></span>
+            <span style="flex:1;display:flex;align-items:center;gap:10px"><span style="flex:0 0 240px;height:8px;background:#f1f4f8;border-radius:999px;overflow:hidden"><i style="display:block;height:100%;width:69%;background:#cfe0ff"></i></span><span style="font-size:11.5px;color:#6a7480;padding:0;white-space:nowrap">占 69%</span></span>
           </div>
           <div class="trow" style="height:100px">
             <span style="width:130px;font-weight:650">1880</span>
@@ -650,7 +650,7 @@
             <span style="width:180px">入 · 外→内</span>
             <span style="width:150px;color:#98a1ad">12-26</span>
             <span style="width:120px"><span class="dot ok"></span> 生效</span>
-            <span style="flex:1"><span class="micro"><i style="height:18px"></i><i style="height:22px"></i><i style="height:16px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:26px"></i><i style="height:22px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:18px"></i><i style="height:22px"></i><i style="height:16px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:18px"></i></span></span>
+            <span style="flex:1;display:flex;align-items:center;gap:10px"><span style="flex:0 0 240px;height:8px;background:#f1f4f8;border-radius:999px;overflow:hidden"><i style="display:block;height:100%;width:24%;background:#cfe0ff"></i></span><span style="font-size:11.5px;color:#6a7480;padding:0;white-space:nowrap">占 24%</span></span>
           </div>
           <div class="trow" style="height:100px">
             <span style="width:130px;font-weight:650">25565</span>
@@ -660,7 +660,7 @@
             <span style="width:180px">入 · 外→内</span>
             <span style="width:150px;color:#98a1ad">12-25</span>
             <span style="width:120px"><span class="dot ok"></span> 生效</span>
-            <span style="flex:1"><span class="micro"><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:14px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:14px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:14px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:6px"></i><i style="height:10px"></i></span></span>
+            <span style="flex:1;display:flex;align-items:center;gap:10px"><span style="flex:0 0 240px;height:8px;background:#f1f4f8;border-radius:999px;overflow:hidden"><i style="display:block;height:100%;width:4%;background:#cfe0ff"></i></span><span style="font-size:11.5px;color:#6a7480;padding:0;white-space:nowrap">占 4%</span></span>
           </div>
           <div class="trow" style="height:100px">
             <span style="width:130px;font-weight:650">443</span>
@@ -670,7 +670,7 @@
             <span style="width:180px">入 · 外→内</span>
             <span style="width:150px;color:#98a1ad">12-24</span>
             <span style="width:120px"><span class="dot ok"></span> 生效</span>
-            <span style="flex:1"><span class="micro"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:6px"></i><i style="height:4px"></i><i style="height:8px"></i><i style="height:10px"></i><i style="height:6px"></i><i style="height:4px"></i><i style="height:8px"></i><i style="height:6px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i><i style="height:6px"></i><i style="height:4px"></i><i style="height:8px"></i><i style="height:6px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:4px"></i></span></span>
+            <span style="flex:1;display:flex;align-items:center;gap:10px"><span style="flex:0 0 240px;height:8px;background:#f1f4f8;border-radius:999px;overflow:hidden"><i style="display:block;height:100%;width:3%;background:#cfe0ff"></i></span><span style="font-size:11.5px;color:#6a7480;padding:0;white-space:nowrap">占 3%</span></span>
           </div>
           <div class="trow" style="height:100px">
             <span style="width:130px;font-weight:650">22</span>
@@ -690,7 +690,7 @@
             <span style="width:180px">入 · 外→内</span>
             <span style="width:150px;color:#98a1ad">11-20</span>
             <span style="width:120px"><span class="dot warn"></span> 待复核</span>
-            <span style="flex:1"><span class="micro"><i style="height:6px"></i><i style="height:4px"></i><i style="height:8px"></i><i style="height:6px"></i><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:4px"></i><i style="height:6px"></i></span></span>
+            <span style="flex:1;display:flex;align-items:center;gap:10px"><span style="flex:0 0 240px;height:8px;background:#f1f4f8;border-radius:999px;overflow:hidden"><i style="display:block;height:100%;width:1%;background:#cfe0ff"></i></span><span style="font-size:11.5px;color:#6a7480;padding:0;white-space:nowrap">占 1%</span></span>
           </div>
           <div style="height:96px;flex:0 0 96px;display:flex;align-items:center;gap:14px;padding:0 20px;border-top:1px solid var(--line2);background:#fbfcfe">
             <span style="font-size:12.5px;font-weight:650">还有 2 条待复核</span>
@@ -857,17 +857,17 @@
                 <div style="color:#98a1ad">· 静态 DNS、分流规则不动</div>
               </div>
               <div class="tblh" style="border-radius:8px;height:34px;margin-top:10px">
-                <span style="width:250px">受影响的组</span>
+              <span style="width:250px">受影响的面 · 按接入方式</span>
                 <span style="width:120px;text-align:right">数量</span>
                 <span style="width:160px">会怎样</span>
                 <span style="flex:1">最不适合动的时刻</span>
               </div>
-              <div class="trow" style="height:60px"><span style="width:250px">基础设施设备</span><span style="width:120px;text-align:right">7 台</span><span style="width:160px">断 38 秒</span><span style="flex:1;font-size:11.5px;color:#98a1ad">NAS 备份窗口 02:00–04:00</span></div>
-              <div class="trow" style="height:60px"><span style="width:250px">个人终端</span><span style="width:120px;text-align:right">21 台</span><span style="width:160px">断 38 秒</span><span style="flex:1;font-size:11.5px;color:#98a1ad">工作日 09:00–18:00</span></div>
-              <div class="trow" style="height:60px"><span style="width:250px">IoT / 摄像头</span><span style="width:120px;text-align:right">6 台</span><span style="width:160px">自动重连</span><span style="flex:1;font-size:11.5px;color:#98a1ad">无（重连约 40 秒）</span></div>
-              <div class="trow" style="height:60px"><span style="width:250px">远程接入（Tailscale）</span><span style="width:120px;text-align:right">2 台</span><span style="width:160px">走备用</span><span style="flex:1;font-size:11.5px;color:#98a1ad">你要远程操作时</span></div>
-              <div class="trow" style="height:60px"><span style="width:250px">容器（Docker 桥接）</span><span style="width:120px;text-align:right">3 个</span><span style="width:160px">不断（走 LAN）</span><span style="flex:1;font-size:11.5px;color:#98a1ad">无</span></div>
-              <div class="trow" style="height:60px"><span style="width:250px">访客 / 未识别设备</span><span style="width:120px;text-align:right">0 台</span><span style="width:160px">无</span><span style="flex:1;font-size:11.5px;color:#98a1ad">今天没有访客接入</span></div>
+            <div class="trow" style="height:72px"><span style="width:250px">有线接入（eth）</span><span style="width:120px;text-align:right">21 台</span><span style="width:160px">断 38 秒</span><span style="flex:1;font-size:11.5px;color:#98a1ad">工作日 09:00–18:00</span></div>
+            <div class="trow" style="height:72px"><span style="width:250px">无线接入（wlan0）</span><span style="width:120px;text-align:right">8 台</span><span style="width:160px">断 38 秒 · 重连约 40 秒</span><span style="flex:1;font-size:11.5px;color:#98a1ad">无</span></div>
+            <div class="trow" style="height:72px"><span style="width:250px">未识别（无租约、无 ARP）</span><span style="width:120px;text-align:right">5 台</span><span style="width:160px">不确定</span><span style="flex:1;font-size:11.5px;color:#98a1ad">先看清单页「未归类」</span></div>
+            <div class="trow" style="height:72px"><span style="width:250px">远程接入（Tailscale）</span><span style="width:120px;text-align:right">2 台</span><span style="width:160px">走备用</span><span style="flex:1;font-size:11.5px;color:#98a1ad">你要远程操作时</span></div>
+            <div class="trow" style="height:72px"><span style="width:250px">容器（Docker 桥接）</span><span style="width:120px;text-align:right">3 个</span><span style="width:160px">不断（走 LAN）</span><span style="flex:1;font-size:11.5px;color:#98a1ad">无</span></div>
+            <div style="margin-top:10px;font-size:11.5px;color:#98a1ad;line-height:1.7">为什么要按接入方式分：「LanDeviceView」 只有 device_id / hostname / ipv4 / iface_name / dhcp_lease / online，<b style="color:#b45309">没有设备类别字段</b>。要按「基础设施 / 个人终端 / IoT」分面，需要后端补分组字段；现在这三类只能从 iface 与租约推出来。</div>
             </div>
             <div class="note" style="flex:0 0 420px;align-self:flex-start"><b>要重拨时怎么办：</b>先确认 WAN2 能上网（它现在未探测），再保存；或者把「备用预探测」打开，让系统替你试。回滚不需要重启，保存后 3 次探测任一失败会自动退回旧参数。</div>
           </div>
@@ -1542,13 +1542,13 @@
       <div style="height:46px;margin-top:20px;border-radius:10px;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">登录</div>
       <div style="font-size:11px;color:#98a1ad;margin-top:14px;line-height:1.7">登录失败 3 次会锁 5 分钟。忘记密码要在设备上按住 reset 10 秒。</div>
       <div style="border-top:1px solid var(--line2);margin-top:20px;padding-top:14px">
-        <div class="psec">最近 3 次登录</div>
+          <div class="psec">最近 3 次敏感操作</div>
         <div style="font-size:11px;color:#4a545f;line-height:1.85;margin-top:6px">
-          <div>今天 08:12　192.168.10.42　<span style="color:#15803d">成功</span></div>
-          <div>12-26 21:40　192.168.10.42　<span style="color:#15803d">成功</span></div>
-          <div>12-25 09:03　10.0.0.2（Tailscale）　<span style="color:#15803d">成功</span></div>
+            <div>12-22 14:30　停用 WAN3　<span style="color:#15803d">已生效 · 影响 0 台</span></div>
+            <div>12-01 09:20　重启设备　<span style="color:#15803d">已生效 · 断网 94 秒</span></div>
+            <div>11-20 16:05　清除日志　<span style="color:#15803d">已生效 · 丢 3.1 万条</span></div>
         </div>
-        <div style="font-size:11px;color:#98a1ad;margin-top:6px">只有这几条能看见：更早的被轮转掉了。</div>
+          <div style="font-size:11px;color:#98a1ad;margin-top:6px">没有登录审计表，这里是最近 3 次敏感操作（来源告警中心）。</div>
       </div>
       <div style="display:flex;gap:10px;margin-top:18px;font-size:11px;color:#98a1ad"><span>26.14.0</span><span>·</span><span>设备 7B18</span><span>·</span><span>在线 26 天</span></div>
     </div>
