@@ -1,6 +1,6 @@
 export default {
-  title: "Alert Center",
-  lede: "In-app events, notification channels and maintenance windows. Events are always kept; turning a channel off only stops external delivery.",
+  title: "Alert settings",
+  lede: "Notification channels, scan thresholds and maintenance windows. In-app events live in the event log; turning a channel off only stops external delivery.",
   summary_total: "All events",
   summary_unacked: "Unread",
   summary_critical: "Critical unread",

@@ -813,3 +813,73 @@ N47 之后剩下的缺口不是页面，而是链路：帧 `screens.html` 里的
 悬停探针：鼠标移到图面 62% 处取到「15:50 · 延迟 9.6ms · 抖动 1.9ms · 丢包 0.0%」——帧「悬停看逐点数值」是实做的，不是文案。
 
 门禁：`npm run build`（vue-tsc 无错）、`npm run test` 27 文件 167 例、`frame:check`「帧一致性闸通过」、提交钩子 P0/P1/P2 全 0。
+## §6.39 T7 事件日志 `/alerts` 落地口径（2026-12-29，N57）
+
+帧 `screens.html` f-t7（L1325–L1522）。链路族（T2 清单 → T3 家页 → T4 设置 → T5 质量）之后的第一页「按时间看事」：一页看全天分布，一页看单链路走势，各管一面。
+
+### 帧元素 → 落点
+
+| 帧 | 落点 |
+| --- | --- |
+| L1345 crumb「事件日志」 | `routes.alerts` =「事件日志」，路由 `/alerts` |
+| L1359 mini「今天 12 条 · 最严重 2 条」 | `list_alerts` 当日集合：条数 + 最高严重度 |
+| L1361–1364 四枚 chip（全部 / 严重 / 警告 / 信息，各带条数） | `sevFilter`；chip 文案带 `counts` |
+| L1367 时间砖 300：三行散点 · 2 小时网格 · 52/104 两条分隔 · 当前小时蓝带 · 三个标注 · 右侧「03 点最密 · 4 条」· 底部图例 + 蓝带说明 | 三行落点 16% / 50% / 84%；蓝带 = `hour_sel`（`left 12.5% · width 4.17%`）；标注取 critical 前 2 + warning 首 1 |
+| L1403 明细砖 52 头条「03:00–04:00 中的 4 条」+ 两枚对象 chip | `hour_events`（当小时）+ `objFilter` |
+| 40 分段头「今天其余 8 条 · 新→旧」 | `rest_events` |
+| 行 74 时间 / dot / 130 对象 / flex 描述 / 78 备注 / 38 出口 | 时间取 `first_at`；对象按 `source`；描述取 `title`；备注由 `count / resolved / acknowledged / silenced_until` 派生；出口按 `source` 跳既有页 |
+| 44 底注「全天 12 条 · 本页显示 12 条」+ 右侧操作提示 | `counts.all` / 过滤后条数 |
+
+### 帧数 → 机侧读数（2560×1440，同一套探针）
+
+| 项 | 帧 | 机侧 |
+| --- | --- | --- |
+| 页宽 | 2232 | 2232 |
+| 时间砖高 / 图高 / 散点数 | 300 / 156 / 12 | 300 / 156 / 12 |
+| 网格 / 分隔线 / 蓝带 | 8 格 / 52·104 / 12.5%+4.17% | 8 格 / 52·104 / 12.5% + 4.17% |
+| 标注 | 3 | 3（critical 2 + warning 1） |
+| 明细砖头条 / 分段头 / 底注 | 52 / 40 / 44 | 52 / 40 / 44 |
+| 行内列 | 74 / 130 / 78 / dot 8 | 74 / 130 / 78 / 8 |
+| 行高 | 82（4 行撑开） | 76.5（4 行 · 306） |
+| 其余行区 | 536（8 行） | 536（8 行） |
+| chip / 选中 | 6 枚 / 全部 | 6 枚 / 全部 12 |
+| 横溢 / console | 0 / 0 | appOverflow 0 / 0 错 |
+| 整页 | 一屏读完 | `pageScroll 0`（2560）；1440 档 `370`（底部另出一张取证） |
+
+### 三处与帧不同（代码注释与本表同口径）
+
+1. **顶条多一枚「告警设置」**：帧里没有。webhook / 扫描阈值 / 维护窗口三块后端能力必须有入口，落到 `/alerts/settings`（原告警中心页），不留无入口的死能力。
+2. **两枚对象 chip**：从「只看 WAN1 / 只看应用」改为「只看链路 / 只看系统」——本系统事件源只有 `failover` 与 `system/disk/cert/power/observability`，按 WAN / 应用筛必空。
+3. **落点取 `first_at`**：告警是「同去重键合并、`count` 累加」的聚合体，后端没有单次事件流；「共 N 次 / 已恢复」由 `count` / `resolved` 派生，不编造单次时间。
+
+### 降级（后端判死，不照帧编数）
+
+1. **无单次事件流**：时间砖一个点 = 一条聚合告警，不是一次发生；点的横坐标是 `first_at`。
+2. **对象名**：`source` 只有 7 类枚举（system / disk / cert / failover / power / observability / test），行内显示来源类名（链路 / 本机 / syslog / 证书 / 电源 / 观测），不显示 WAN1 或应用名。
+3. **出口映射**：`failover → /switch-log`、`power|disk → /system/power-health`、`cert → /domains/certs`、`observability → /config`、`system → /about`、`test → 「—」`。
+4. **「导出」**：后端无导出接口 → 用当页已取到的 200 条在本地生成 CSV。
+
+### 落地时按机侧读数改掉的几处
+
+1. **chip 被顶到右缘**：`hig.css` 的 `.pg-head > :first-child{flex:1 1 320px}` 吃满宽，mini 与 chips 必须同容器（`.ev-head-left`），否则 chip 落到页头最右。
+2. **时间砖拿不到 300**：全站 `.pg-page > *{flex:0 0 auto}` 压掉 `.ev-time{flex:0 0 300px}`（实测 261.8）→ 同权重加 `!important`，回 300。
+3. **页内距被改写**：`html[data-skin="hig"] .pg-page` 的 `padding:16px 0` 特异度高于 `.ev-page{padding:12px}`（实测上下 16）→ 补 `!important` 回 12。
+4. **三行标签错位**：`space-between` 把「严重 / 警告 / 信息」推到砖顶与砖底 → 改 `grid: 3×1fr` + `align-items:center`，与 16/50/84 的点同一条中线。
+5. **图例悬在中间**：图 156 不拉伸，余量堆在 legend 之前 → `.ev-legend{margin-top:auto}` 贴砖底。
+6. **x 轴末档显示「00」**：`pad(h % 24)` 把 24 归零 → 末档单独写 `24`。
+
+### 告警中心拆分
+
+`/alerts` 原为 1251 行清单页（summary 三卡 + 事件表 + ack/silence + webhook + 扫描阈值 + 维护窗口）。按 f-t7 拆成两处：**`/alerts` = 事件日志**（本页，读 + 已读 + 静音 + 抽屉 + 导出）；**`/alerts/settings` = 告警设置**（通知渠道 / 扫描阈值 / 维护窗口三块，事件表段删除）。事件只在事件日志一处看，不做两套表。
+
+### 取证
+
+| 档 | 文件（本机取证目录，未入仓库） | 字节 |
+| --- | --- | --- |
+| 2560 一屏 | `refocus-2026-12-27\fin\n57-events-2560.png` | 179,207 |
+| 1440 顶部 | `refocus-2026-12-27\fin\n57-events-1440.png` | 124,561 |
+| 1440 底部 | `refocus-2026-12-27\fin\n57-events-1440-bottom.png` | 133,920 |
+| 2560 抽屉（点首行） | `refocus-2026-12-27\fin\n57-events-2560-drawer.png` | 165,518 |
+| 1440 抽屉 | `refocus-2026-12-27\fin\n57-events-1440-drawer.png` | 127,217 |
+
+门禁：`vue-tsc --noEmit` 0 错、`frame:check` 通过、提交钩子 P0/P1/P2 全 0。

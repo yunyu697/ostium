@@ -1,6 +1,6 @@
 export default {
-  title: "告警中心",
-  lede: "站内事件、通知渠道与维护窗口。站内事件始终保留，关闭渠道只影响外部推送。",
+  title: "告警设置",
+  lede: "通知渠道、扫描阈值与维护窗口。站内事件在「事件日志」里看，关闭渠道只影响外部推送。",
   summary_total: "全部事件",
   summary_unacked: "未读",
   summary_critical: "严重未读",

@@ -16,6 +16,7 @@ import Mosquitto from "@/views/Mosquitto.vue";
 import Guard from "@/views/Guard.vue";
 import Capture from "@/views/Capture.vue";
 import Alerts from "@/views/Alerts.vue";
+import EventLog from "@/views/EventLog.vue";
 import Portal from "@/views/Portal.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
@@ -271,6 +272,11 @@ const inner_zone: Array<RouteRecordRaw> = [
   {
     path: "/alerts",
     name: "routes.alerts",
+    component: EventLog,
+  },
+  {
+    path: "/alerts/settings",
+    name: "routes.alert-settings",
     component: Alerts,
   },
   {

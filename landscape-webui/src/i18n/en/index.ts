@@ -76,6 +76,7 @@ import mosquittoUi from "./mosquitto";
 import guardUi from "./guard";
 import safeModeUi from "./safe_mode";
 import alertsUi from "./alerts/index";
+import eventLogUi from "./event_log/index";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -144,6 +145,7 @@ export default {
   guard: guardUi,
   safe_mode: safeModeUi,
   alerts: alertsUi,
+event_log: eventLogUi,
   // "metric" is a cross-cutting concern for metrics display pages.
   // DNS metrics here display query analytics, not DNS feature configuration.
   metric: {
