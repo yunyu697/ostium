@@ -733,11 +733,11 @@ html[data-skin="hig"] .pg-page.flow-page .fl-row {
   display: grid;
   grid-template-columns:
     minmax(0, 2.15fr) minmax(0, 0.7fr) minmax(0, 1.95fr)
-    minmax(0, 0.85fr) minmax(0, 1fr) 168px;
+    minmax(0, 0.85fr) minmax(0, 1fr) var(--v0-col-ops);
   align-items: center;
-  gap: 16px;
+  gap: var(--v0-table-gap);
 }
-html[data-skin="hig"] .pg-page.flow-page .fl-table { padding: 0 6px; }
+html[data-skin="hig"] .pg-page.flow-page .fl-table { padding: 0; }
 html[data-skin="hig"] .pg-page.flow-page .fl-head {
   height: var(--v0-thead);
   color: var(--v0-faint);
@@ -756,8 +756,18 @@ html[data-skin="hig"] .pg-page.flow-page .fl-row {
 html[data-skin="hig"] .pg-page.flow-page .fl-row:last-child {
   border-bottom: none;
 }
-html[data-skin="hig"] .pg-page.flow-page .fl-cell {
+/* 帧 f-t2：表头单元格与行单元格同一内距（0 12），文字左边线因此对齐；
+ * 表头多缩进一点，机侧就会像 N47 之前那样表头比行右移。 */
+html[data-skin="hig"] .pg-page.flow-page .fl-cell,
+html[data-skin="hig"] .pg-page.flow-page .fl-head > span {
+  padding: 0 var(--v0-cell-pad);
   min-width: 0;
+}
+html[data-skin="hig"] .pg-page.flow-page .fl-head > span {
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 html[data-skin="hig"] .pg-page.flow-page .fl-flow {
   display: flex;
@@ -835,8 +845,8 @@ html[data-skin="hig"] .pg-page.flow-page .fl-head > span {
   html[data-skin="hig"] .pg-page.flow-page .fl-row {
     grid-template-columns:
       minmax(0, 1.7fr) minmax(0, 0.85fr) minmax(0, 1.5fr)
-      minmax(0, 0.9fr) minmax(0, 1.2fr) 130px;
-    gap: 12px;
+      minmax(0, 0.9fr) minmax(0, 1.2fr) var(--v0-col-ops);
+    gap: var(--v0-table-gap);
   }
 }
 /* ── T1 首屏八砖（稿 f-t1）：hero + 这台设备 / 出口 + 接入 + 应用 / 待处理 + 分流 + 变更 ──

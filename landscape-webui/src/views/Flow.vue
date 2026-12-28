@@ -126,6 +126,16 @@ const latestUpdate = computed(() =>
 const latestLabel = computed(() =>
   latestUpdate.value > 0 ? clock(latestUpdate.value) : "—",
 );
+/* A 段两组 chip：文案与计数在模板里 t()，这样切语言会跟着变 */
+const stateChips = computed(() => [
+  { value: "all" as const, labelKey: "flow.page.tools_chip_all", count: flows.value.length },
+  { value: "on" as const, labelKey: "flow.page.tools_chip_on", count: onCount.value },
+  { value: "off" as const, labelKey: "flow.page.tools_chip_off", count: flows.value.length - onCount.value },
+]);
+const ownerChips = computed(() => [
+  { value: "owned" as const, labelKey: "flow.page.tools_chip_managed", count: managedCount.value },
+  { value: "free" as const, labelKey: "flow.page.tools_chip_free", count: flows.value.length - managedCount.value },
+]);
 
 function clock(ts: number) {
   if (!ts) return "—";
@@ -256,58 +266,6 @@ async function removeFlow(flow: FlowConfig) {
       </div>
     </div>
 
-    <!-- T2 A 段：计数 + 搜索 + ≤2 个筛，读数不另立卡片 -->
-    <div class="pg-tools" data-testid="flow-tools">
-      <span class="pg-tools__count">
-        {{ t("flow.page.tools_count", { count: flows.length }) }}
-        · {{ t("flow.page.tools_on", { count: onCount }) }}
-        · {{ t("flow.page.tools_owned", { count: managedCount }) }}
-        <template v-if="isFiltered">
-          · {{ t("flow.page.tools_matched", { count: filteredFlows.length }) }}
-        </template>
-      </span>
-      <span class="pg-tools__gap"></span>
-      <n-input
-        v-model:value="q"
-        size="small"
-        clearable
-        class="pg-tools__search"
-        :placeholder="t('flow.page.tools_search')"
-        :aria-label="t('flow.page.tools_search')"
-      />
-      <n-select
-        v-model:value="stateFilter"
-        size="small"
-        class="pg-tools__sel"
-        :options="[
-          { label: t('flow.page.tools_state_all'), value: 'all' },
-          { label: t('flow.page.tools_state_on'), value: 'on' },
-          { label: t('flow.page.tools_state_off'), value: 'off' },
-        ]"
-      />
-      <n-select
-        v-model:value="ownerFilter"
-        size="small"
-        class="pg-tools__sel"
-        :options="[
-          { label: t('flow.page.tools_owner_all'), value: 'all' },
-          { label: t('flow.page.tools_owner_owned'), value: 'owned' },
-          { label: t('flow.page.tools_owner_free'), value: 'free' },
-        ]"
-      />
-      <button
-        v-if="isFiltered"
-        type="button"
-        class="pg-tools__clear"
-        @click="clearFilter"
-      >
-        {{ t("flow.page.tools_clear") }}
-      </button>
-      <span class="pg-tools__meta">{{
-        t("flow.page.tools_recent", { at: latestLabel })
-      }}</span>
-    </div>
-
     <div v-if="dangling.length" class="flow-audit" role="status">
       <span class="flow-audit__tag">{{ t("flow.page.audit_tag") }}</span>
       <span class="flow-audit__body">
@@ -330,11 +288,63 @@ async function removeFlow(flow: FlowConfig) {
 
     <div class="flow-shell">
       <div class="flow-body">
-        <n-card
-          class="pg-card flow-list"
-          size="small"
-          :title="t('flow.page.list_title')"
-        >
+        <n-card class="pg-card flow-list" size="small">
+          <!-- T2 A 段（帧 f-t2 砖头形态）：chip 分段筛选 + 240 搜索 + 右缘一句读数。
+               控件形态、高 58、chip 30 一律取帧；不再用下拉、不再另立独立工具条。 -->
+          <div class="pg-tools pg-tools--bar" data-testid="flow-tools">
+            <button
+              v-for="chip in stateChips"
+              :key="chip.value"
+              type="button"
+              class="pg-chip"
+              :class="{ 'is-on': stateFilter === chip.value }"
+              @click="
+                stateFilter =
+                  stateFilter === chip.value && chip.value !== 'all'
+                    ? 'all'
+                    : chip.value
+              "
+            >
+              {{ t(chip.labelKey, { count: chip.count }) }}
+            </button>
+            <span class="pg-tools__div"></span>
+            <button
+              v-for="chip in ownerChips"
+              :key="chip.value"
+              type="button"
+              class="pg-chip"
+              :class="{ 'is-on': ownerFilter === chip.value }"
+              @click="ownerFilter = ownerFilter === chip.value ? 'all' : chip.value"
+            >
+              {{ t(chip.labelKey, { count: chip.count }) }}
+            </button>
+            <n-input
+              v-model:value="q"
+              size="small"
+              clearable
+              class="pg-tools__search"
+              :placeholder="t('flow.page.tools_search')"
+              :aria-label="t('flow.page.tools_search')"
+            />
+            <button
+              v-if="isFiltered"
+              type="button"
+              class="pg-tools__clear"
+              @click="clearFilter"
+            >
+              {{ t("flow.page.tools_clear") }}
+            </button>
+            <span class="pg-tools__gap"></span>
+            <span class="pg-tools__meta">
+              {{
+                t("flow.page.tools_show", {
+                  shown: filteredFlows.length,
+                  total: flows.length,
+                })
+              }}
+              · {{ t("flow.page.tools_recent", { at: latestLabel }) }}
+            </span>
+          </div>
           <div v-if="loading" class="flow-empty">
             <n-spin :show="true" :description="t('common.loading')" />
           </div>
@@ -624,56 +634,6 @@ async function removeFlow(flow: FlowConfig) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* T2 A 段：一条筛选条（高度 = 控件中档 40），计数在左、筛在右，最近保存贴右缘 */
-.pg-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--v0-ctrl-md);
-  box-sizing: border-box;
-  padding: 0 12px;
-  border: 1px solid var(--v0-line);
-  border-radius: var(--v0-r-brick);
-  background: var(--v0-panel);
-  min-width: 0;
-}
-.pg-tools__count {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--hig-text2);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.pg-tools__gap {
-  flex: 1 1 auto;
-}
-.pg-tools__search {
-  width: 240px;
-  flex: 0 1 auto;
-}
-.pg-tools__sel {
-  width: 116px;
-  flex: 0 0 auto;
-}
-.pg-tools__clear {
-  flex: none;
-  border: 0;
-  padding: 0 2px;
-  background: none;
-  font: inherit;
-  font-size: 12px;
-  color: var(--hig-accent);
-  cursor: pointer;
-}
-.pg-tools__clear:hover {
-  text-decoration: underline;
-}
-.pg-tools__meta {
-  flex: none;
-  font-size: 11px;
-  color: var(--v0-faint);
-  white-space: nowrap;
 }
 .flow-empty {
   padding: 48px 20px;

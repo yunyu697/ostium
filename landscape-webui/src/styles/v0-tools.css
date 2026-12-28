@@ -1,0 +1,75 @@
+/* 清单页工具条与 chip 分段筛选（共享件）
+ *
+ * 形态取唯一视觉基线 screens.html 的 f-t2 砖头：
+ *   - 砖头高 58（--v0-bar-h），左 chip 行 + 右缘一句读数，border-bottom 1px --v0-line2
+ *   - chip 高 30（--v0-chip-h）、圆角 999、字号 11.5、未选 底 --v0-line2 / 字 --v0-mut
+ *   - 选中：底 --v0-acc-soft、字 --v0-acc、字重 600
+ * 页码级布局（宽度、顺序）留在各页 scoped；这里只持有形态。
+ */
+html[data-skin="hig"] .pg-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+html[data-skin="hig"] .pg-tools--bar {
+  height: var(--v0-tools-bar-h);
+  flex: 0 0 var(--v0-tools-bar-h);
+  box-sizing: border-box;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--v0-line2);
+}
+html[data-skin="hig"] .pg-tools__gap {
+  flex: 1 1 auto;
+}
+html[data-skin="hig"] .pg-tools__div {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--v0-line);
+  flex: 0 0 auto;
+}
+html[data-skin="hig"] .pg-tools__search {
+  width: 240px;
+  flex: 0 1 auto;
+}
+html[data-skin="hig"] .pg-tools__clear {
+  flex: none;
+  border: 0;
+  padding: 0 2px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--v0-acc);
+  cursor: pointer;
+}
+html[data-skin="hig"] .pg-tools__clear:hover {
+  text-decoration: underline;
+}
+html[data-skin="hig"] .pg-tools__meta {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--v0-faint);
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-chip {
+  height: var(--v0-chip-h);
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--v0-line2);
+  color: var(--v0-mut);
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+html[data-skin="hig"] .pg-chip.is-on {
+  background: var(--v0-acc-soft);
+  color: var(--v0-acc);
+  font-weight: 600;
+}

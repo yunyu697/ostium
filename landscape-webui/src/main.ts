@@ -15,6 +15,7 @@ import "./styles/base.css";
 import "./styles/hig.css";
 import "./styles/v0-shell.css";
 import "./styles/v0-list.css";
+import "./styles/v0-tools.css";
 import "./styles/v0-form.css";
 
 import App from "./App.vue";

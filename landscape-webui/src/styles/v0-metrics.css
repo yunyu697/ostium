@@ -35,6 +35,14 @@
   --v0-thead: 36px;       /* 清单表头 */
   --v0-thead-sm: 34px;    /* 砖内表头 */
 
+  /* 清单表内距与列尾（值取帧 f-t2 的 computed，别再手抄）
+     * 帧：.tblh / .trow 的 span 都是 padding 0 12、容器 padding 0、无 gap；
+     * 于是左内距 12、列间视觉 24（相邻各 12）；行尾操作列定宽、不参与缩列。 */
+  --v0-cell-pad: 12px;    /* 单元格内距 */
+  --v0-table-gap: 0px;    /* 表头/行栅格 gap（列间距由 cell 内距形成） */
+  --v0-col-ops: 168px;    /* 行尾操作列 */
+  --v0-tools-bar-h: 58px;  /* 清单砖头（chip 行）高；与「比例条」--v0-bar-h 8px 不是一件事 */
+
   /* 图形件 */
   --v0-ring-lg: 176px;    /* 分流环 */
   --v0-ring-md: 136px;    /* CPU/内存环 */
