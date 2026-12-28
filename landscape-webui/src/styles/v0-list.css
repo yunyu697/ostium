@@ -166,6 +166,13 @@ html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__body {
   border: 1px solid var(--v0-line, #e2e7ee);
   border-radius: 16px;
 }
+/* 段体里直接放行表（T5 单功能页的目标现状 / 最近记录）：段体自己就是那张框，
+ * 再给 16 内边距会让表头与段体内容错位、行表自带边框又变成砖套砖。
+ * `overflow:hidden` 负责把表头的方角裁到段体的 16 圆角里。 */
+html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__body.is-flush {
+  padding: 0;
+  overflow: hidden;
+}
 
 /* 行内状态：色点 + 文本，不用胶囊。胶囊一多整张表就是一片色块。 */
 .list-st {
