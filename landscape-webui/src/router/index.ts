@@ -4,6 +4,7 @@ import Overview from "@/views/Overview.vue";
 import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
 import Links from "@/views/Links.vue";
+import LinkDetail from "@/views/LinkDetail.vue";
 import WakeOnLan from "@/views/WakeOnLan.vue";
 import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
@@ -73,6 +74,13 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/links",
     name: "routes.links",
     component: Links,
+  },
+  {
+    // T3 对象家页「链路 · WAN1 电信 1000M」（帧 f-t3）：点清单行进来的单条链路家页
+    path: "/links/:id",
+    name: "routes.link",
+    component: LinkDetail,
+    meta: { activeMenu: "routes.links" },
   },
   {
     path: "/topology",

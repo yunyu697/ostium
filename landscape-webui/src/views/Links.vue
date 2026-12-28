@@ -46,7 +46,8 @@ interface LinkRow {
   quality: string | null;
   drops: string;
   hosts: string;
-  goTo: string;
+  /** 行点击落点：WAN 行进单条链路家页（帧 T3），其余进各自清单页 */
+  to: { name: string; params?: Record<string, string> };
 }
 
 const loading = ref(true);
@@ -152,7 +153,7 @@ const rows = computed<LinkRow[]>(() => {
         : null,
       // WAN 后面挂的是整张内网，按接口分不出「经它出去几台」；不编数
       hosts: "—",
-      goTo: "routes.net-settings",
+      to: { name: "routes.link", params: { id: link.id } },
     });
   }
 
@@ -182,7 +183,7 @@ const rows = computed<LinkRow[]>(() => {
       drops: drop ? t("links.drops", { n: drop.count, d: durationText(drop.secs) }) : "0",
       quality: null,
       hosts: hosts === undefined ? t("links.hosts_n", { n: 0 }) : t("links.hosts_n", { n: hosts }),
-      goTo: "routes.lan-devices",
+      to: { name: "routes.lan-devices" },
     });
   }
 
@@ -362,7 +363,7 @@ async function refresh() {
 function onSelect(key: string) {
   const row = rows.value.find((r) => r.key === key);
   if (!row) return;
-  router.push({ name: row.goTo });
+  router.push(row.to);
 }
 
 onMounted(refresh);

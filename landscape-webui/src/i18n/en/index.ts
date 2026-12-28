@@ -49,6 +49,7 @@ import natErr from "./nat/error";
 import networkUi from "./network/index";
 import netsetUi from "./netset/index";
 import linksUi from "./links/index";
+import linkDetailUi from "./link_detail/index";
 import notFoundUi from "./not_found/index";
 import unavailableUi from "./unavailable/index";
 import pppoeUi from "./pppoe/index";
@@ -114,6 +115,7 @@ export default {
   network: networkUi,
   netset: netsetUi,
   links: linksUi,
+  link_detail: linkDetailUi,
   not_found: notFoundUi,
   unavailable: unavailableUi,
   pppoe: pppoeUi,
