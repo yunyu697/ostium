@@ -747,9 +747,9 @@ N47 之后剩下的缺口不是页面，而是链路：帧 `screens.html` 里的
 
 | 档 | 文件（本机取证目录，未入仓库） | 字节 |
 | --- | --- | --- |
-| 2560 顶部 | `refocus-2026-12-27\fin\n55-settings-2560.png` | 233,443 |
-| 2560 底部 | `refocus-2026-12-27\fin\n55-settings-2560-bottom.png` | 239,819 |
-| 1440 顶部 | `refocus-2026-12-27\fin\n55-settings-1440.png` | 91,775 |
-| 1440 底部 | `refocus-2026-12-27\fin\n55-settings-1440-bottom.png` | 102,691 |
+| 2560 顶部 | `refocus-2026-12-27\fin\n55-settings-2560.png` | 233,408 |
+| 2560 底部 | `refocus-2026-12-27\fin\n55-settings-2560-bottom.png` | 239,839 |
+| 1440 顶部 | `refocus-2026-12-27\fin\n55-settings-1440.png` | 91,771 |
+| 1440 底部 | `refocus-2026-12-27\fin\n55-settings-1440-bottom.png` | 102,732 |
 
 门禁：`npm run build`（vue-tsc 无错）、`npm run test` 27 文件 167 例、`frame:check`「帧一致性闸通过」、提交钩子 P0/P1/P2 全 0、`check_doc_damage.py` 0。
