@@ -7,42 +7,30 @@ import { navigation, parentOf } from "@/router/navigation";
 const route = useRoute();
 const { t, te } = useI18n();
 
-/** 与侧栏同一口径：连接的子视图共用 activeMenu，标题栏也要按它归组，
- *  否则 /metrics/conn/{history,iface,src,dst} 会掉父级只显示一级标题。 */
+/** 与侧栏同一口径：连接的子视图共用 activeMenu，标题栏也要按它取标题。 */
 const activeMenu = computed(() => String(route.meta.activeMenu ?? route.name));
 
-/* 已启用应用的详情入口是侧栏运行时挂到「应用」组里的，静态导航表没有这一项，
-   只按 parentOf 查会掉成光秃秃一个「mihomo」。这里补上组归属，顶栏出「应用 › mihomo」。 */
-const currentGroup = computed(() => {
-  const parent = parentOf(activeMenu.value);
-  if (parent) return parent;
-  if (!activeMenu.value.startsWith("routes.app-")) return undefined;
-  return navigation.find((group) => group.name === "routes.group_apps");
-});
-
-const page_parent = computed(() => {
-  const group = currentGroup.value;
-  if (!group) return undefined;
-  return t(group.name);
-});
-
-/* t() returns the key itself when a translation is missing, so a route name
-   without a matching entry used to print the raw key in the title bar. */
+/* 帧口径（`screens.html` 7 处 `.crumb`）：
+ *   L46 总览 / L1168 拓扑全图 / L1360 事件日志 = 单级；
+ *   L258「链路 全部链路」/ L528「链路 WAN1 电信 1000M」/ L780「链路 WAN1 设置」/
+ *   L993「链路 · WAN1 质量」= 父级是**对象**，不是导航组。
+ * 帧里没有任何一处把组名当父级。对象家页（T2–T5）尚未落地（N3），
+ * 所以现在统一出单级：宁可比帧少一级，也不印一个帧里没有的组名。
+ * 等对象家页建好后，父级从「对象」取，不再回到组名。 */
 const page_title = computed(() => {
   const key = String(route.name);
   return te(key) ? t(key) : "Dashboard";
 });
+
+/* 仅供后续 N3 接对象父级时复用：组名只做内部查找，不上界面 */
+void navigation;
+void parentOf;
 </script>
 
 <template>
-  <!-- 原型顶栏只有一条面包屑（组 › 页），没有「系统概览 / 网络拓扑」页签条：
-       页签把同组页面变成横向 switch，跟左侧栏的操作模型是两套，已撤掉。 -->
+  <!-- 单级面包屑（帧 T1/T6/T7）；对象父级待 N3 家页落地后补 -->
   <div class="m3-tabs">
     <div class="page-location">
-      <span v-if="page_parent" class="page-location__parent">{{
-        page_parent
-      }}</span>
-      <span v-if="page_parent" class="page-location__sep">›</span>
       <span class="page-location__current">{{ page_title }}</span>
     </div>
   </div>
