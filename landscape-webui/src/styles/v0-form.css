@@ -11,6 +11,13 @@ html[data-skin="hig"] .pg-page .form-grid {
   width: 100%;
 }
 
+/* 只读值网格（N32 首次落地：/adguard 的 B/C 段）：一行一条。
+ * 值是路径、IP、端口这类长短不一的串，两列会把奇数条留空槽、右列标签被推到半屏外，
+ * 也读不出「一条参数一行」的顺序感。字段行本身（70/标签 120）仍与 T4 一致。 */
+html[data-skin="hig"] .pg-page .form-grid.is-single {
+  grid-template-columns: 1fr;
+}
+
 html[data-skin="hig"] .pg-page .form-row {
   display: flex;
   align-items: center;
