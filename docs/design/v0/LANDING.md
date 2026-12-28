@@ -96,9 +96,8 @@ node docs/design/v0/tools/parity.mjs      # 退出码 0 = 全一致，1 = 有不
 | N15（待验收） | 外壳换壳：打开 `--v0-rail-live` / `--v0-accent-live`，顶条 68、树 288、砖圆角 16、顶条按钮 38 | 真机实测四读数 288 / 68 / 38 / #2563eb / 16px，三档 2560·1920·1440 无横溢（dev 站实测；后端未起，画面为退化数据态） |
 | N15b（已完成） | 树宽三档断点（B：<1200 图标轨 96 / 1200–1919 用 248 / ≥1920 用稿值 288），由 `--v0-rail-w-live` 承载 | 实测 2560·1920 = 288、1600·1440 = 248、1100 = 96；`--v0-rail-w` 仍是稿值 288，parity 28/28 |
 | N16（待开工） | 结构换壳：主区砖墙 grid（`--v0-wall-inset:12` / `--v0-wall-gap:12`）、树条目 44、T2 清单模式 19 页共用行 + 540 挤压抽屉；并收 1440 档树占比（288 = 20% 偏宽，需断点规则） | 三屏（T1/T2/T3）与稿逐项对得上；1440 档树占比规则有明文 |
-| N17a（已完成） | T2 清单页第一批：共用行表壳 ListTable（cols/rows/density）+ 0-list.css；NAT v4/v6、UPnP 映射/审计、防火墙接口/规则六张表接入 | 表头 36 / 行高档位实测一致；.pg-sec--list 吃满页；
-pm run build 通过、parity 28/28 |
-| N17b（已完成） | T2 口径收口：行高档位按内容选（line 56 / ow100 100 / obj 118）、段高两态（吃满 / .is-fixed）、空态词条补齐 | CONTROLS C13b/C13c/§3-8 已写；两页 2560 实测无横溢、无内滚残留（行数少于表砖容量时砖内留白） |
+| N17a（已完成） | T2 清单页第一批：共用行表壳 ListTable（cols/rows/density）+ 0-list.css；NAT v4/v6、UPnP 映射/审计、防火墙接口/规则六张表接入 | 表头 36 / 行高档位实测一致；.pg-sec--list 吃满页；npm run build 通过、parity 28/28 |
+| N17b（已完成） | T2 口径收口：行高档位按内容选（line 56 / row100 100 / obj 118）、段高两态（吃满 / .is-fixed）、空态词条补齐 | CONTROLS C13b/C13c/§3-8 已写；两页 2560 实测无横溢、无内滚残留（行数少于表砖容量时砖内留白） |
 | N18 | 剩 13 页清单（LanDevices 需先裁 10→7 列、Apps 应用墙、GuestNetwork 网络卡、EgressScopes、WireGuard、Frp、DDNS、证书三页、DNS provider、Docker、Portal、Geo、Alerts） | 每页给出「原形态 → 换表 or 保留卡」的判定与理由，不一刀切 |
 | N17+ | 按 T3 → T1 → T5/T7 → T4 → T6 → T8 依次换 | 每批只出一屏一族，与稿一一对应 |
 

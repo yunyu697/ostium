@@ -4,7 +4,7 @@
 > 每轮首行给出「待办 N·进行中 n·待验收 n·已完成 n·挂账 n」；挂账单列，写清卡在哪。
 > 本文件是 Ostium 仓库的唯一清单，`docs/design/PROGRESS.md` 只写总进度与流水，不再承载待办表。
 
-**待办 67·进行中 0·待验收 10·已完成 44·挂账 12**
+**待办 68·进行中 0·待验收 10·已完成 44·挂账 12**
 
 ## M 线（专业项）
 
@@ -92,6 +92,7 @@
 | CL-2 | `docs/design/PROGRESS.md` / `PROGRESS.html` / `AGENTS.md §12` / 根 `TODO.md` 回填 | `render_progress.py --check` 输出「PROGRESS.html 与 md 同步」；提交 `08596940` | 已完成（2026-12-26） |
 | CL-3 | 本轮台账条目（`ci_local.sh` 不兜底 `CLANG`、取证选择器是页面事实、`npx` 在 WSL 落到 Windows 占位 exe、重启面板掐断 SSH、push 被 RST 先降 `protocol.version`） | `pitfall.ps1 verify` 报「verify OK：重号 0、层级统一、目录与正文一致、无覆盖」；`save.ps1` 报「未推送提交数：0」，新条目 DT-2364 / DT-2365 / WT-721 / WT-722 / WT-723 | 已完成（2026-12-26） |
 | CL-4 | 当轮临时件清理（`C:\Temp` 的 `m1_*` 脚本与日志、220 上夹具与 `/root/m1_*.sh`） | `C:\Temp` 无 `m1_*` / `chk_*` 残留；220 `link_residue=0 / netns_residue=0 / root_scripts=0 / bonding_json=0 / bonding_masters 空` | 已完成（2026-12-26） |
+| CL-5 | 文档切词损伤体检：历史编辑把反引号转义（`r` / `n`）当换行吞掉，在中文 md 里留下断词（本轮已修 LANDING 的 `npm` 丢 n、`row100` 丢 r、`v0-list` 丢 v；PROGRESS 2026-12-12 那条仍有 `node` 丢 n、`vue-tsc` 丢 v、`flow_match_rules` 丢 f、`enable`/`v-if` 丢首字母共 6 处） | 扫描脚本对 `docs/` 下全部中文 md 报 0 命中、`git diff` 只含文字还原（无结构改动）；`render_progress.py --check` 通过 | 待开工（2026-12-28 登记，N30 收口时发现） |
 
 ## 沿用的阻塞项（挂账）
 
