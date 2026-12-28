@@ -1,19 +1,17 @@
 <script lang="ts" setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   NAlert,
   NButton,
-  NCard,
   NInput,
-  NInputNumber,
   NSelect,
-  NSpin,
   NSwitch,
-  NTag,
   useMessage,
 } from "naive-ui";
 
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import {
   get_power_health,
   refresh_power_health,
@@ -90,13 +88,14 @@ const loading = ref(false);
 const checking = ref(false);
 const saving = ref(false);
 const loadError = ref("");
-const dirty = ref(false);
-const applying = ref(false);
+const formError = ref("");
 let timer: number | undefined;
 
 const ups = computed(() => snapshot.value.ups);
 const disk = computed(() => snapshot.value.disk);
 const events = computed(() => snapshot.value.events);
+/* A2 段当前选中对象：点一行即换对象，D 段记录跟着换（不另设第二次选择）。 */
+const picked = ref<"ups" | "disk">("ups");
 const toolsMissing = computed(
   () => !snapshot.value.upsc_present || !snapshot.value.smartctl_present,
 );
@@ -110,13 +109,156 @@ const deviceOptions = computed(() => {
   return [auto, ...items];
 });
 
-watch(
-  draft,
-  () => {
-    if (!applying.value) dirty.value = true;
-  },
-  { deep: true },
+/* 改动计数按字段与线上生效值逐个比（N23 口径）：改回原值必须归零，
+ * 不用 dirty 布尔——布尔会让「改完又改回来」永远停在脏态。 */
+const changed_count = computed(() => {
+  const base = snapshot.value.config;
+  let n = 0;
+  if (draft.enabled !== base.enabled) n += 1;
+  if ((draft.interval_secs ?? 0) !== base.interval_secs) n += 1;
+  if (draft.ups_enabled !== base.ups_enabled) n += 1;
+  if (draft.ups_name.trim() !== base.ups_name) n += 1;
+  if (draft.disk_enabled !== base.disk_enabled) n += 1;
+  if (draft.disk_device !== base.disk_device) n += 1;
+  if ((draft.smart_temp_max_c ?? 0) !== base.smart_temp_max_c) n += 1;
+  if ((draft.smart_reallocated_max ?? 0) !== base.smart_reallocated_max) n += 1;
+  if ((draft.smart_pending_max ?? 0) !== base.smart_pending_max) n += 1;
+  if ((draft.smart_uncorrectable_max ?? 0) !== base.smart_uncorrectable_max)
+    n += 1;
+  return n;
+});
+
+/* 动作区的可用条件：采样打开，且至少一个对象被采集、对应工具在位。
+ * 不具备时同一位置显式禁用并说明缺什么，不隐藏按钮（§3-22 c）。 */
+const can_check = computed(() => {
+  if (!draft.enabled) return false;
+  const want_ups = draft.ups_enabled && snapshot.value.upsc_present;
+  const want_disk = draft.disk_enabled && snapshot.value.smartctl_present;
+  return want_ups || want_disk;
+});
+
+/* 记录段数据：只留被选中对象（A2 段点行即换对象），按时间倒序取 5 条（T5 D 段 ≤5 条、时间在左）。 */
+/* 记录段数据：只留被选中对象（A2 段点行即换对象），按时间倒序取 5 条（T5 D 段 ≤5 条、时间在左）。 */
+const eventRows = computed(() =>
+  [...events.value]
+    .filter((row) => row.target === picked.value)
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, 5),
 );
+
+const pickedAvailable = computed(() =>
+  picked.value === "ups"
+    ? snapshot.value.ups.available
+    : snapshot.value.disk.available,
+);
+
+/* 记录段空态分两种大现场、再按对象分两种小现场：采样关掉（先去配置段开），
+ * 采样开着但这个对象还没有事件（状态变化时才记录）。 */
+const eventsEmptyTitle = computed(() => {
+  if (!snapshot.value.config.enabled) return t("power_health.events_off");
+  return t("power_health.empty_events");
+});
+const eventsEmptyHint = computed(() => {
+  if (!snapshot.value.config.enabled)
+    return t("power_health.events_off_hint");
+  if (!pickedAvailable.value)
+    return t("power_health.empty_events_offline");
+  return t("power_health.empty_events_hint");
+});
+
+/* 在用的采样对象数：配置里开了、且对应工具在位（工具不在位时采样会报错）。 */
+const targets_count = computed(() => {
+  let n = 0;
+  if (draft.ups_enabled && snapshot.value.upsc_present) n += 1;
+  if (draft.disk_enabled && snapshot.value.smartctl_present) n += 1;
+  return n;
+});
+
+/* 现场明细只两行（UPS / 磁盘）：T5 的 A 段是「一页一件事」的现状，不是清单页，
+ * 两个对象正好一行一个。 */
+function tone_class(state: string) {
+  if (state === "online" || state === "healthy") return "";
+  if (state === "on_battery" || state === "warn") return "is-warn";
+  if (state === "low_battery") return "is-bad";
+  return "is-off";
+}
+
+const nowRows = computed(() => {
+  const u = snapshot.value.ups;
+  const d = snapshot.value.disk;
+  return [
+    {
+      key: "ups",
+      name: t("power_health.target_ups"),
+      state: ups_state_text(),
+      tone: u.available ? tone_class(u.state) : "is-off",
+      main: u.available
+        ? `${charge_text()} · ${fmt_runtime(u.runtime_secs)}`
+        : "—",
+      extra: u.available
+        ? [
+            `${t("power_health.load")} ${fmt_pct(u.load_pct)}`,
+            fmt_volt(u.input_voltage),
+            u.status_text,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : "",
+      /* 「告警原因」列只写命中阈值的原因：OL CHRG 这类原始状态是读数，进「附加」列，
+       * 挂在告警列会让人以为正常供电是告警。 */
+      warn: u.available
+        ? u.low_battery
+          ? t("power_health.warn_low_battery")
+          : u.on_battery
+            ? t("power_health.warn_on_battery")
+            : t("power_health.no_warns")
+        : (u.reason ?? t("power_health.unavailable")),
+    },
+    {
+      key: "disk",
+      name: t("power_health.target_disk"),
+      state: disk_state_text(),
+      tone: d.available ? tone_class(d.state) : "is-off",
+      main: d.available
+        ? `${fmt_num(d.temperature_c, ` ${t("power_health.unit_deg")}`)} · ${
+            d.power_on_hours === null
+              ? "—"
+              : `${d.power_on_hours} ${t("power_health.unit_hours")}`
+          }`
+        : "—",
+      extra: d.available
+        ? [d.device, d.model, fmt_bytes(d.size_bytes)]
+            .filter(Boolean)
+            .join(" · ")
+        : "",
+      warn: d.available
+        ? d.warn_reasons.length
+          ? d.warn_reasons.join("；")
+          : t("power_health.no_warns")
+        : (d.reason ?? t("power_health.unavailable")),
+    },
+  ];
+});
+
+const now_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("power_health.col_target"), w: "96px" },
+  { key: "state", label: t("power_health.state"), w: "112px" },
+  { key: "main", label: t("power_health.col_main"), w: "minmax(0,0.9fr)" },
+  { key: "extra", label: t("power_health.col_extra"), w: "minmax(0,1.1fr)" },
+  { key: "warn", label: t("power_health.warns"), w: "minmax(0,1.4fr)" },
+]);
+
+function pick_target(key: string) {
+  if (key === "ups" || key === "disk") picked.value = key;
+}
+
+const event_cols = computed<ListColumn[]>(() => [
+  { key: "time", label: t("power_health.col_time"), w: "160px" },
+  { key: "target", label: t("power_health.col_target"), w: "84px" },
+  { key: "kind", label: t("power_health.col_kind"), w: "132px" },
+  { key: "level", label: t("power_health.col_level"), w: "88px" },
+  { key: "detail", label: t("power_health.col_detail"), w: "minmax(0,1fr)" },
+]);
 
 onMounted(() => {
   load();
@@ -130,7 +272,6 @@ onUnmounted(() => {
 });
 
 function apply_draft(config: PowerHealthConfig) {
-  applying.value = true;
   draft.enabled = config.enabled;
   draft.interval_secs = config.interval_secs;
   draft.ups_enabled = config.ups_enabled;
@@ -141,7 +282,6 @@ function apply_draft(config: PowerHealthConfig) {
   draft.smart_reallocated_max = config.smart_reallocated_max;
   draft.smart_pending_max = config.smart_pending_max;
   draft.smart_uncorrectable_max = config.smart_uncorrectable_max;
-  applying.value = false;
 }
 
 async function load(silent = false) {
@@ -150,27 +290,36 @@ async function load(silent = false) {
   try {
     const data = await get_power_health();
     snapshot.value = data;
-    if (!silent || !dirty.value) apply_draft(data.config);
-    if (!silent) dirty.value = false;
-  } catch (error: any) {
-    loadError.value =
-      error?.response?.data?.message ?? t("power_health.load_failed");
+    /* 有未保存改动时不拿轮询结果覆盖输入框（30 秒一次的轮询会把正在编辑的字吞掉）。 */
+    if (!silent || changed_count.value === 0) apply_draft(data.config);
+  } catch (err: any) {
+    if (!silent)
+      loadError.value = error_text(err) || t("power_health.load_failed");
   } finally {
-    loading.value = false;
+    if (!silent) loading.value = false;
   }
+}
+
+function error_text(err: any): string {
+  const data = err?.response?.data;
+  return data?.message || data?.msg || data?.error || err?.message || "";
+}
+
+function discard() {
+  apply_draft(snapshot.value.config);
+  formError.value = "";
 }
 
 async function check_now() {
   checking.value = true;
+  formError.value = "";
   try {
     const data = await refresh_power_health();
     snapshot.value = data;
-    apply_draft(data.config);
-    dirty.value = false;
-  } catch (error: any) {
-    message.error(
-      error?.response?.data?.message ?? t("power_health.load_failed"),
-    );
+    /* 采样不改配置，但服务端会回带 config；按深比结果决定是否回填，避免把未保存改动吞掉。 */
+    if (changed_count.value === 0) apply_draft(data.config);
+  } catch (err: any) {
+    formError.value = error_text(err) || t("power_health.load_failed");
   } finally {
     checking.value = false;
   }
@@ -178,16 +327,18 @@ async function check_now() {
 
 async function save() {
   saving.value = true;
+  formError.value = "";
   try {
-    const data = await save_power_health({ ...draft });
+    const data = await save_power_health({
+      ...draft,
+      ups_name: draft.ups_name.trim(),
+      disk_device: draft.disk_device,
+    });
     snapshot.value = data;
     apply_draft(data.config);
-    dirty.value = false;
     message.success(t("power_health.saved"));
-  } catch (error: any) {
-    message.error(
-      error?.response?.data?.message ?? t("power_health.save_failed"),
-    );
+  } catch (err: any) {
+    formError.value = error_text(err) || t("power_health.save_failed");
   } finally {
     saving.value = false;
   }
@@ -200,6 +351,13 @@ function fmt_num(value: number | null, unit = "", digits = 0) {
 
 function fmt_pct(value: number | null) {
   return fmt_num(value, t("power_health.unit_pct"), 0);
+}
+
+/* 数值字段统一用 n-input：n-input-number 只在 blur/回车才提交，用户改完直接点保存会吞值，
+ * 且同页与 /network/wan-quality 的字段行（n-input + 后缀）不同形。这里只取数字。 */
+function num_of(v: string | number): number {
+  const n = Number(String(v).replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
 }
 
 function fmt_runtime(seconds: number | null) {
@@ -226,7 +384,7 @@ function fmt_bytes(value: number | null) {
   return `${size.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
-function fmt_time(ts: number) {
+function fmt_time(ts: number | null) {
   if (!ts) return "—";
   const lang = locale.value.startsWith("zh") ? "zh-CN" : "en-US";
   return new Intl.DateTimeFormat(lang, {
@@ -239,17 +397,27 @@ function fmt_time(ts: number) {
   }).format(new Date(ts * 1000));
 }
 
-function state_type(state: string) {
-  if (state === "online" || state === "healthy") return "success";
-  if (state === "on_battery" || state === "warn") return "warning";
-  if (state === "low_battery") return "error";
-  return "default";
-}
-
 function state_label(state: string) {
   const key = `power_health.state_${state}`;
   const text = t(key);
   return text === key ? t("power_health.state_unknown") : text;
+}
+
+/* 读数条取不到值时的口径词：不可用写「未接入」，其余写「—」，一律不写 0。 */
+function ups_state_text() {
+  if (!ups.value.available) return t("power_health.offline");
+  return state_label(ups.value.state);
+}
+
+function disk_state_text() {
+  if (!disk.value.available) return t("power_health.offline");
+  return state_label(disk.value.state);
+}
+
+function charge_text() {
+  if (!ups.value.available) return t("power_health.offline");
+  if (ups.value.charge_pct === null) return "—";
+  return fmt_pct(ups.value.charge_pct);
 }
 
 function level_label(level: string) {
@@ -283,11 +451,28 @@ function target_label(target: string) {
         <n-button quaternary :disabled="loading || checking" @click="load()">
           {{ t("power_health.refresh") }}
         </n-button>
-        <n-button type="primary" :loading="checking" @click="check_now">
-          {{
-            checking ? t("power_health.checking") : t("power_health.check_now")
-          }}
-        </n-button>
+        <div class="save-line" :data-on="String(changed_count > 0)">
+          <span class="save-line__t">{{
+            changed_count
+              ? t("power_health.dirty_n", { n: changed_count })
+              : t("power_health.saved_none")
+          }}</span>
+          <n-button
+            quaternary
+            :disabled="saving || changed_count === 0"
+            @click="discard"
+          >
+            {{ t("power_health.discard") }}
+          </n-button>
+          <n-button
+            type="primary"
+            :loading="saving"
+            :disabled="changed_count === 0"
+            @click="save"
+          >
+            {{ saving ? t("power_health.saving") : t("power_health.save") }}
+          </n-button>
+        </div>
       </div>
     </div>
 
@@ -306,397 +491,286 @@ function target_label(target: string) {
       }}</span>
     </n-alert>
 
-    <div class="ph-summary">
-      <div class="ph-stat">
-        <span class="ph-label">{{ t("power_health.ups_card") }}</span>
-        <n-tag
-          size="small"
-          :bordered="false"
-          :type="state_type(ups.state) as any"
-        >
-          {{ state_label(ups.state) }}
-        </n-tag>
+    <!-- A 现场读数：四项，取不到写口径词不写 0 -->
+    <div class="pg-stats">
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h14v10H3z" />
+              <path d="M20 10v4" />
+              <path d="M6 10h6v4H6z" />
+            </svg>
+          </span>
+          <span class="k">{{ t("power_health.ups_card") }}</span>
+        </div>
+        <div class="v ph-ell">{{ ups_state_text() }}</div>
       </div>
-      <div class="ph-stat">
-        <span class="ph-label">{{ t("power_health.charge") }}</span>
-        <strong>{{ fmt_pct(ups.charge_pct) }}</strong>
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6" y="4" width="12" height="16" rx="2" />
+              <path d="M10 8h4v4h-4z" />
+            </svg>
+          </span>
+          <span class="k">{{ t("power_health.charge") }}</span>
+        </div>
+        <div class="v ph-ell">{{ charge_text() }}</div>
       </div>
-      <div class="ph-stat">
-        <span class="ph-label">{{ t("power_health.disk_card") }}</span>
-        <n-tag
-          size="small"
-          :bordered="false"
-          :type="state_type(disk.state) as any"
-        >
-          {{ state_label(disk.state) }}
-        </n-tag>
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M7 12h10" />
+              <circle cx="12" cy="12" r="2" />
+            </svg>
+          </span>
+          <span class="k">{{ t("power_health.disk_card") }}</span>
+        </div>
+        <div class="v ph-ell">{{ disk_state_text() }}</div>
       </div>
-      <div class="ph-stat">
-        <span class="ph-label">{{ t("power_health.updated") }}</span>
-        <strong>{{
-          snapshot.updated_at
-            ? fmt_time(snapshot.updated_at)
-            : t("power_health.never")
-        }}</strong>
-      </div>
-      <div class="ph-stat">
-        <span class="ph-label">{{ t("power_health.tools") }}</span>
-        <strong class="ph-tools">
-          {{ t("power_health.upsc") }}:
+      <div class="pg-stat">
+        <div class="tp">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span class="k">{{ t("power_health.updated") }}</span>
+        </div>
+        <div class="v ph-ell">
           {{
-            snapshot.upsc_present
-              ? t("power_health.present")
-              : t("power_health.absent")
+            snapshot.updated_at
+              ? fmt_time(snapshot.updated_at)
+              : t("power_health.never")
           }}
-          · {{ t("power_health.smartctl") }}:
-          {{
-            snapshot.smartctl_present
-              ? t("power_health.present")
-              : t("power_health.absent")
-          }}
-        </strong>
+        </div>
       </div>
     </div>
 
-    <n-spin :show="loading && !snapshot.updated_at">
-      <div class="ph-grid">
-        <n-card class="ph-card ph-card-ups" :bordered="false">
-          <div class="ph-card-head">
-            <span class="ph-card-title">{{ t("power_health.ups_card") }}</span>
-            <n-tag
-              size="small"
-              :bordered="false"
-              :type="state_type(ups.state) as any"
-            >
-              {{ state_label(ups.state) }}
-            </n-tag>
-          </div>
-
-          <div v-if="!ups.available" class="ph-empty">
-            <p class="ph-empty-text">
-              {{ ups.reason ?? t("power_health.unavailable") }}
-            </p>
-            <p class="ph-hint">{{ t("power_health.nas_hint") }}</p>
-          </div>
-
-          <div v-else class="ph-rows">
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.name") }}</span>
-              <span class="ph-value">{{ ups.name || "—" }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.model") }}</span>
-              <span class="ph-value">
-                {{
-                  [ups.manufacturer, ups.model].filter(Boolean).join(" ") || "—"
-                }}
-              </span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.charge") }}</span>
-              <span class="ph-value">{{ fmt_pct(ups.charge_pct) }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.runtime") }}</span>
-              <span class="ph-value">{{ fmt_runtime(ups.runtime_secs) }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.load") }}</span>
-              <span class="ph-value">{{ fmt_pct(ups.load_pct) }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{
-                t("power_health.input_voltage")
-              }}</span>
-              <span class="ph-value">{{ fmt_volt(ups.input_voltage) }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{
-                t("power_health.battery_voltage")
-              }}</span>
-              <span class="ph-value">{{ fmt_volt(ups.battery_voltage) }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.flags") }}</span>
-              <span class="ph-value ph-mono">{{ ups.status_text || "—" }}</span>
-            </div>
-          </div>
-        </n-card>
-
-        <n-card class="ph-card ph-card-disk" :bordered="false">
-          <div class="ph-card-head">
-            <span class="ph-card-title">{{ t("power_health.disk_card") }}</span>
-            <n-tag
-              size="small"
-              :bordered="false"
-              :type="state_type(disk.state) as any"
-            >
-              {{ state_label(disk.state) }}
-            </n-tag>
-          </div>
-
-          <div v-if="!disk.available" class="ph-empty">
-            <p class="ph-empty-text">
-              {{ disk.reason ?? t("power_health.unavailable") }}
-            </p>
-            <p class="ph-hint">{{ t("power_health.disk_hint") }}</p>
-          </div>
-
-          <div v-else class="ph-rows">
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.device") }}</span>
-              <span class="ph-value ph-mono">{{ disk.device || "—" }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.model") }}</span>
-              <span class="ph-value">{{ disk.model || "—" }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.serial") }}</span>
-              <span class="ph-value ph-mono">{{ disk.serial || "—" }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.size") }}</span>
-              <span class="ph-value">{{ fmt_bytes(disk.size_bytes) }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.health") }}</span>
-              <span class="ph-value">
-                {{
-                  disk.health_passed === null
-                    ? t("power_health.health_unknown")
-                    : disk.health_passed
-                      ? t("power_health.health_pass")
-                      : t("power_health.health_fail")
-                }}
-              </span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.temperature") }}</span>
-              <span class="ph-value">{{
-                fmt_num(disk.temperature_c, " ℃")
-              }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{
-                t("power_health.power_on_hours")
-              }}</span>
-              <span class="ph-value">{{
-                disk.power_on_hours === null
-                  ? "—"
-                  : `${disk.power_on_hours} ${t("power_health.unit_hours")}`
-              }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.reallocated") }}</span>
-              <span class="ph-value">{{
-                fmt_num(disk.reallocated_sectors)
-              }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{ t("power_health.pending") }}</span>
-              <span class="ph-value">{{ fmt_num(disk.pending_sectors) }}</span>
-            </div>
-            <div class="ph-row">
-              <span class="ph-label">{{
-                t("power_health.uncorrectable")
-              }}</span>
-              <span class="ph-value">{{
-                fmt_num(disk.uncorrectable_sectors)
-              }}</span>
-            </div>
-            <div class="ph-row ph-row-warn">
-              <span class="ph-label">{{ t("power_health.warns") }}</span>
-              <span class="ph-value">
-                <template v-if="disk.warn_reasons.length">
-                  <span
-                    v-for="reason in disk.warn_reasons"
-                    :key="reason"
-                    class="ph-warn"
-                  >
-                    {{ reason }}
-                  </span>
-                </template>
-                <template v-else>{{ t("power_health.no_warns") }}</template>
-              </span>
-            </div>
-          </div>
-        </n-card>
+    <!-- A2 现场明细：两对象各一行，点一行把它的最近记录带到下面（不设第二个选择入口） -->
+    <section class="pg-sec pg-sec--panel ph-now">
+      <div class="pg-sec__head">
+        {{ t("power_health.section_now") }}
+        <span class="pg-note">{{ t("power_health.now_note") }}</span>
       </div>
-    </n-spin>
-
-    <n-card class="ph-card ph-card-settings" :bordered="false">
-      <div class="ph-card-head">
-        <span class="ph-card-title">{{ t("power_health.settings_card") }}</span>
-        <n-button
-          type="primary"
-          :loading="saving"
-          :disabled="!dirty"
-          @click="save"
+      <div class="pg-sec__body is-flush">
+        <ListTable
+          :cols="now_cols"
+          :rows="nowRows"
+          density="line"
+          :selected="picked"
+          :loading="loading"
+          :row-key="(row: any) => row.key"
+          @select="pick_target"
         >
-          {{ saving ? t("power_health.saving") : t("power_health.save") }}
-        </n-button>
+          <template #cell-name="{ row }">
+            <span class="ph-name">{{ row.name }}</span>
+          </template>
+          <template #cell-state="{ row }">
+            <span class="list-st" :class="row.tone">{{ row.state }}</span>
+          </template>
+          <template #cell-main="{ row }">
+            <span class="ph-mono">{{ row.main }}</span>
+          </template>
+          <template #cell-extra="{ row }">
+            <span class="ph-dim">{{ row.extra }}</span>
+          </template>
+          <template #cell-warn="{ row }">
+            <span class="ph-dim ph-ell">{{ row.warn }}</span>
+          </template>
+        </ListTable>
       </div>
+    </section>
 
-      <div class="ph-form">
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.enable") }}</span>
-          <div class="ph-field-body">
-            <n-switch v-model:value="draft.enabled" />
-            <span class="ph-hint">{{ t("power_health.enable_hint") }}</span>
+    <!-- B 配置：一组参数改完才生效，唯一主色在页头保存线 -->
+    <section class="pg-sec pg-sec--panel ph-cfg">
+      <div class="pg-sec__head">
+        {{ t("power_health.section_cfg") }}
+        <span class="pg-note">{{ t("power_health.cfg_note") }}</span>
+        <div class="pg-sec__act">
+          <span v-if="changed_count" class="list-chip is-on" data-tone="dirty">
+            {{ t("power_health.dirty_n", { n: changed_count }) }}
+          </span>
+        </div>
+      </div>
+      <div class="pg-sec__body">
+        <div class="form-group">{{ t("power_health.group_sample") }}</div>
+        <div class="form-grid">
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.enable") }}</span>
+            <div class="form-ctl">
+              <n-switch v-model:value="draft.enabled" />
+            </div>
+            <span class="form-hint">{{ t("power_health.enable_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.interval") }}</span>
+            <div class="form-ctl">
+              <n-input
+                :value="String(draft.interval_secs ?? '')"
+                :suffix="t('power_health.unit_s')"
+                @update:value="(v: string) => (draft.interval_secs = num_of(v))"
+              />
+            </div>
+            <span class="form-hint">{{ t("power_health.interval_hint") }}</span>
           </div>
         </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.interval") }}</span>
-          <div class="ph-field-body">
-            <n-input-number
-              v-model:value="draft.interval_secs"
-              :min="30"
-              :max="3600"
-              :step="30"
-              style="width: 160px"
-            />
+
+        <div class="form-group">{{ t("power_health.group_ups") }}</div>
+        <div class="form-grid">
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.ups_enabled") }}</span>
+            <div class="form-ctl">
+              <n-switch v-model:value="draft.ups_enabled" />
+            </div>
+            <span class="form-hint">{{ t("power_health.ups_enabled_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.ups_name") }}</span>
+            <div class="form-ctl">
+              <n-input
+                v-model:value="draft.ups_name"
+                :placeholder="t('power_health.ups_name_hint')"
+                maxlength="64"
+              />
+            </div>
+            <span class="form-hint">{{ t("power_health.ups_name_note") }}</span>
           </div>
         </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.ups_enabled") }}</span>
-          <div class="ph-field-body">
-            <n-switch v-model:value="draft.ups_enabled" />
+
+        <div class="form-group">{{ t("power_health.group_disk") }}</div>
+        <div class="form-grid">
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.disk_enabled") }}</span>
+            <div class="form-ctl">
+              <n-switch v-model:value="draft.disk_enabled" />
+            </div>
+            <span class="form-hint">{{ t("power_health.disk_enabled_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.disk_device") }}</span>
+            <div class="form-ctl">
+              <n-select v-model:value="draft.disk_device" :options="deviceOptions" />
+            </div>
+            <span class="form-hint">{{ t("power_health.disk_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.temp_max") }}</span>
+            <div class="form-ctl">
+              <n-input
+                :value="String(draft.smart_temp_max_c ?? '')"
+                :suffix="t('power_health.unit_deg')"
+                @update:value="(v: string) => (draft.smart_temp_max_c = num_of(v))"
+              />
+            </div>
+            <span class="form-hint">{{ t("power_health.threshold_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.reallocated_max") }}</span>
+            <div class="form-ctl">
+              <n-input
+                :value="String(draft.smart_reallocated_max ?? '')"
+                @update:value="(v: string) => (draft.smart_reallocated_max = num_of(v))"
+              />
+            </div>
+            <span class="form-hint">{{ t("power_health.realloc_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.pending_max") }}</span>
+            <div class="form-ctl">
+              <n-input
+                :value="String(draft.smart_pending_max ?? '')"
+                @update:value="(v: string) => (draft.smart_pending_max = num_of(v))"
+              />
+            </div>
+            <span class="form-hint">{{ t("power_health.pending_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("power_health.uncorrectable_max") }}</span>
+            <div class="form-ctl">
+              <n-input
+                :value="String(draft.smart_uncorrectable_max ?? '')"
+                @update:value="(v: string) => (draft.smart_uncorrectable_max = num_of(v))"
+              />
+            </div>
+            <span class="form-hint">{{ t("power_health.uncorrect_hint") }}</span>
           </div>
         </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.ups_name") }}</span>
-          <div class="ph-field-body">
-            <n-input
-              v-model:value="draft.ups_name"
-              :placeholder="t('power_health.ups_name_hint')"
-              style="max-width: 320px"
-            />
-          </div>
+        <div v-if="formError" class="ph-msg">{{ formError }}</div>
+      </div>
+    </section>
+
+    <!-- C 动作区：一处出口 + 写明代价 -->
+    <section class="pg-sec pg-sec--panel ph-actsec">
+      <div class="pg-sec__head">
+        {{ t("power_health.section_probe") }}
+        <div class="pg-sec__act">
+          <button
+            type="button"
+            class="list-act"
+            :disabled="!can_check || checking"
+            @click="check_now"
+          >
+            {{ checking ? t("power_health.checking") : t("power_health.check_now") }}
+          </button>
         </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.disk_enabled") }}</span>
-          <div class="ph-field-body">
-            <n-switch v-model:value="draft.disk_enabled" />
-          </div>
-        </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.disk_device") }}</span>
-          <div class="ph-field-body">
-            <n-select
-              v-model:value="draft.disk_device"
-              :options="deviceOptions"
-              style="width: 320px"
-            />
-          </div>
-        </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.temp_max") }}</span>
-          <div class="ph-field-body">
-            <n-input-number
-              v-model:value="draft.smart_temp_max_c"
-              :min="30"
-              :max="90"
-              style="width: 160px"
-            />
-          </div>
-        </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.reallocated_max") }}</span>
-          <div class="ph-field-body">
-            <n-input-number
-              v-model:value="draft.smart_reallocated_max"
-              :min="0"
-              :max="1000"
-              style="width: 160px"
-            />
-          </div>
-        </div>
-        <div class="ph-field">
-          <span class="ph-label">{{ t("power_health.pending_max") }}</span>
-          <div class="ph-field-body">
-            <n-input-number
-              v-model:value="draft.smart_pending_max"
-              :min="0"
-              :max="1000"
-              style="width: 160px"
-            />
-          </div>
-        </div>
-        <div class="ph-field">
-          <span class="ph-label">{{
-            t("power_health.uncorrectable_max")
+      </div>
+      <div class="pg-sec__body">
+        <div class="ph-act">
+          <span class="ph-act__t">
+            {{
+              can_check
+                ? t("power_health.probe_note", { n: targets_count })
+                : t("power_health.probe_none")
+            }}
+          </span>
+          <span class="ph-dim ph-act__r">{{
+            t("power_health.tools_note")
           }}</span>
-          <div class="ph-field-body">
-            <n-input-number
-              v-model:value="draft.smart_uncorrectable_max"
-              :min="0"
-              :max="1000"
-              style="width: 160px"
-            />
-          </div>
         </div>
       </div>
-    </n-card>
+    </section>
 
-    <n-card class="ph-card" :bordered="false">
-      <div class="ph-card-head">
-        <span class="ph-card-title">{{ t("power_health.events_card") }}</span>
-        <span class="ph-hint">{{ events.length }}</span>
+    <!-- D 最近记录：≤5 条、时间在左 -->
+    <section class="pg-sec pg-sec--panel ph-hist">
+      <div class="pg-sec__head">
+        {{ t("power_health.section_events") }}
+        <span class="pg-note">{{ t("power_health.events_note") }}</span>
+        <div class="pg-sec__act">
+          <span class="list-chip">{{ eventRows.length }}</span>
+        </div>
       </div>
-
-      <p v-if="!events.length" class="ph-hint ph-empty-text">
-        {{ t("power_health.empty_events") }}
-      </p>
-
-      <table v-else class="ph-table">
-        <thead>
-          <tr>
-            <th class="ph-col-time">{{ t("power_health.col_time") }}</th>
-            <th class="ph-col-target">{{ t("power_health.col_target") }}</th>
-            <th class="ph-col-kind">{{ t("power_health.col_kind") }}</th>
-            <th class="ph-col-level">{{ t("power_health.col_level") }}</th>
-            <th>{{ t("power_health.col_detail") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(event, index) in events" :key="index">
-            <td class="ph-col-time">{{ fmt_time(event.ts) }}</td>
-            <td class="ph-col-target">{{ target_label(event.target) }}</td>
-            <td class="ph-col-kind ph-mono">{{ event.kind }}</td>
-            <td class="ph-col-level">
-              <n-tag
-                size="small"
-                :bordered="false"
-                :type="level_type(event.level) as any"
-              >
-                {{ level_label(event.level) }}
-              </n-tag>
-            </td>
-            <td class="ph-cell-detail">{{ event.detail }}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div v-if="events.length" class="ph-list">
-        <div v-for="(event, index) in events" :key="index" class="ph-list-row">
-          <div class="ph-list-head">
-            <span class="ph-list-kind ph-mono">{{ event.kind }}</span>
-            <n-tag
-              size="small"
-              :bordered="false"
-              :type="level_type(event.level) as any"
-            >
-              {{ level_label(event.level) }}
+      <div class="pg-sec__body is-flush">
+        <ListTable
+          :cols="event_cols"
+          :rows="eventRows"
+          density="compact"
+          :row-key="(row: any) => String(row.seq)"
+          :empty-title="eventsEmptyTitle"
+          :empty-hint="eventsEmptyHint"
+        >
+          <template #cell-time="{ row }">
+            <span class="ph-mono">{{ fmt_time(row.ts) }}</span>
+          </template>
+          <template #cell-target="{ row }">{{ target_label(row.target) }}</template>
+          <template #cell-kind="{ row }">
+            <span class="ph-mono">{{ row.kind }}</span>
+          </template>
+          <template #cell-level="{ row }">
+            <n-tag size="small" :bordered="false" :type="level_type(row.level) as any">
+              {{ level_label(row.level) }}
             </n-tag>
-          </div>
-          <div class="ph-list-detail">{{ event.detail }}</div>
-          <div class="ph-list-meta">
-            {{ fmt_time(event.ts) }} · {{ target_label(event.target) }}
-          </div>
-        </div>
+          </template>
+          <template #cell-detail="{ row }">
+            <span class="ph-dim ph-ell" :title="row.detail">{{ row.detail }}</span>
+          </template>
+        </ListTable>
       </div>
-    </n-card>
+    </section>
   </div>
 </template>
 
@@ -704,7 +778,8 @@ function target_label(target: string) {
 .ph-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
+  min-height: 0;
 }
 
 .ph-page > * {
@@ -715,282 +790,73 @@ function target_label(target: string) {
   margin: 0;
 }
 
-.ph-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 24px;
-  padding: 16px;
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.16));
-  border-radius: 10px;
+/* 说明长的行不压缩控件：T5 字段行控件固定 300（§3-22 b）。
+ * 不锁定时 `.form-ctl` 的 `flex:0 1 300` 会按说明长度收——磁盘设备那行实测收到 281，
+ * 同一段里出现 300 与 281 两种控件宽。 */
+.ph-cfg .form-row .form-ctl {
+  flex: 0 0 300px;
 }
 
-.ph-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+/* 段体 flush：段体内的行表不再自带边框圆角（砖套砖），框由段体自己给。 */
+.ph-page :deep(.list-table) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
-.ph-label {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-}
-
-.ph-stat strong {
-  font-size: 13px;
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ph-tools {
-  font-variant-numeric: normal;
-}
-
-.ph-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.ph-card-ups {
-  grid-column: span 7;
-}
-
-.ph-card-disk {
-  grid-column: span 5;
-}
-
-.ph-card {
-  height: auto;
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.16));
-  border-radius: 14px;
-}
-
-.ph-card-settings {
-  max-width: 760px;
-}
-
-.ph-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.ph-card-title {
-  font-size: 15px;
+.ph-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
   font-weight: 600;
-}
-
-.ph-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ph-row {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-}
-
-.ph-row .ph-label {
-  flex: 0 0 96px;
-}
-
-.ph-value {
-  font-size: 13px;
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
-  word-break: break-all;
+  color: var(--v0-txt, #161b23);
 }
 
 .ph-mono {
-  font-family: var(
-    --hig-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace
-  );
-  font-size: 12px;
-}
-
-.ph-warn {
-  display: block;
-  color: var(--hig-danger, #d03050);
-}
-
-.ph-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 0 8px;
-}
-
-.ph-empty-text {
-  margin: 0;
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.ph-hint {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-}
-
-.ph-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ph-field {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
-
-.ph-field-body {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.ph-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.ph-table th {
-  height: 36px;
-  padding: 0 12px;
-  text-align: left;
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 600;
-  color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.16));
-}
-
-.ph-table td {
-  height: 40px;
-  padding: 0 12px;
-  font-size: 13px;
-  line-height: 20px;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.08));
-}
-
-.ph-table th:first-child,
-.ph-table td:first-child {
-  padding-left: 0;
-}
-
-.ph-table th:last-child,
-.ph-table td:last-child {
-  padding-right: 0;
-}
-
-.ph-col-time {
-  width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
 }
 
-.ph-col-target {
-  width: 80px;
+.ph-dim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--v0-mut, #6a7480);
 }
 
-.ph-col-kind {
-  width: 200px;
+.ph-ell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.ph-col-level {
-  width: 96px;
+.ph-act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
 }
 
-.ph-cell-detail {
-  word-break: break-word;
+.ph-act__t {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--v0-mut, #6a7480);
 }
 
-.ph-list {
-  display: none;
+.ph-act__r {
+  margin-left: auto;
 }
 
-@media (max-width: 1000px) {
-  .ph-card-ups,
-  .ph-card-disk {
-    grid-column: span 12;
-  }
-}
-
-@media (max-width: 900px) {
-  .ph-grid {
-    gap: 16px;
-  }
-
-  .ph-table {
-    display: none;
-  }
-
-  .ph-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .ph-list-row {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.08));
-  }
-
-  .ph-list-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .ph-list-kind {
-    font-size: 12px;
-    line-height: 18px;
-  }
-
-  .ph-list-detail {
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .ph-list-meta {
-    font-size: 12px;
-    line-height: 18px;
-    color: var(--n-text-color-3, rgba(128, 128, 128, 0.9));
-  }
-}
-
-@media (max-width: 640px) {
-  .ph-field {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-
-  .ph-row {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .ph-row .ph-label {
-    flex: none;
-  }
+.ph-msg {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--v0-bad, #b91c1c);
 }
 </style>
