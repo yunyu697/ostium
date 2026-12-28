@@ -296,37 +296,39 @@ async function download(item: CaptureItem) {
                 <span class="cap-status" :class="`is-${item.status}`">
                   <i></i>{{ t(`capture.status_${item.status}`) }}
                 </span>
-                <span v-if="item.last_error" class="cap-error">{{
+                <span v-if="item.last_error" class="cap-error" :title="item.last_error">{{
                   item.last_error
                 }}</span>
               </td>
               <td class="act">
                 <div class="cap-actions">
-                  <n-button
+                  <button
                     v-if="item.running"
-                    text
-                    size="tiny"
-                    :loading="busyId === item.id"
+                    type="button"
+                    class="list-act is-muted"
+                    :disabled="busyId === item.id"
                     @click="stop(item)"
-                    >{{ t("capture.stop") }}</n-button
                   >
-                  <n-button
+                    {{ t("capture.stop") }}
+                  </button>
+                  <button
                     v-if="!item.running"
-                    text
-                    size="tiny"
+                    type="button"
+                    class="list-act is-muted"
                     :disabled="busyId === item.id"
                     @click="download(item)"
-                    >{{ t("capture.download") }}</n-button
                   >
+                    {{ t("capture.download") }}
+                  </button>
                   <n-popconfirm @positive-click="remove(item)">
                     <template #trigger>
-                      <n-button
-                        text
-                        size="tiny"
-                        type="error"
+                      <button
+                        type="button"
+                        class="list-act is-danger"
                         :disabled="busyId === item.id"
-                        >{{ t("common.delete") }}</n-button
                       >
+                        {{ t("common.delete") }}
+                      </button>
                     </template>
                     {{ t("capture.delete_confirm") }}
                   </n-popconfirm>

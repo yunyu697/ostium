@@ -235,13 +235,16 @@ html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__body.is-flush {
   color: var(--v0-bad, #b91c1c);
 }
 /* 文字链也会被禁用（接口未起、未安装、该行不导出）：禁用态只降为 faint，
- * 仍留在原位不消失，用户能看到"这里有个动作但当前不可用"。 */
-.list-act:disabled {
+ * 仍留在原位不消失，用户能看到"这里有个动作但当前不可用"。
+ * 语义色的 hover 规则比 :disabled 多一层类名，必须显式压回，否则「禁用 + 鼠标停留」
+ * 仍会照 hover 上红/上橙，等于告诉用户这个动作还能点。 */
+.list-act:disabled,
+.list-act:disabled:hover,
+.list-act.is-muted:disabled:hover,
+.list-act.is-warn:disabled:hover,
+.list-act.is-danger:disabled:hover {
   color: var(--v0-faint, #98a1ad);
   cursor: not-allowed;
-  text-decoration: none;
-}
-.list-act:disabled:hover {
   text-decoration: none;
 }
 

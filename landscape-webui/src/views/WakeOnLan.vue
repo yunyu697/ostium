@@ -221,21 +221,26 @@ function formatTime(seconds: number): string {
                 <td class="time">{{ formatTime(device.last_woken_at) }}</td>
                 <td class="act">
                   <div class="wol-actions">
-                    <n-button
-                      text
-                      size="tiny"
-                      :loading="wakingIds.has(device.id)"
+                    <button
+                      type="button"
+                      class="list-act is-muted"
+                      :disabled="wakingIds.has(device.id)"
                       @click="wake(device)"
-                      >{{ t("wol.wake") }}</n-button
                     >
-                    <n-button text size="tiny" @click="editDevice(device)">{{
-                      t("wol.edit")
-                    }}</n-button>
+                      {{ t("wol.wake") }}
+                    </button>
+                    <button
+                      type="button"
+                      class="list-act is-muted"
+                      @click="editDevice(device)"
+                    >
+                      {{ t("wol.edit") }}
+                    </button>
                     <n-popconfirm @positive-click="remove(device)">
                       <template #trigger>
-                        <n-button text size="tiny" type="error">{{
-                          t("common.delete")
-                        }}</n-button>
+                        <button type="button" class="list-act is-danger">
+                          {{ t("common.delete") }}
+                        </button>
                       </template>
                       {{ t("wol.delete_confirm", { name: device.name }) }}
                     </n-popconfirm>
