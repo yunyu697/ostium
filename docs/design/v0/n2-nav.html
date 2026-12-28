@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="hig">
+  <head>
+    <meta charset="utf-8" />
+    <title>N2/N3 左栏导航：单一结构 + 渐进披露（稿侧渲染）</title>
+    <!--
+      稿的定位：只换「结构 + 入口 + 命名」，不换样式。
+      样式直接引生产同一套源：base.css（M3 rail 骨架）+ hig.css（hig 皮肤）+ v0-metrics.css（--v0-rail-w-live 断点宽度）。
+      图标取 src/icons/lucide.gen.ts 的真实 path，避免稿里出现「另一种图标」。
+      状态：?open=<区域key> 展开该区域的「高级」；?focus=<入口key> 点亮当前页。
+    -->
+    <link rel="stylesheet" href="../../../landscape-webui/src/styles/base.css" />
+    <link rel="stylesheet" href="../../../landscape-webui/src/styles/hig.css" />
+    <link rel="stylesheet" href="../../../landscape-webui/src/styles/v0-metrics.css" />
+    <style>
+      body { margin: 0; overflow: hidden; background: var(--m3-surface, #f6f7f9); }
+      .stage { display: flex; height: 100vh; }
+      .main {
+        flex: 1; min-width: 0; padding: 24px 28px; overflow: auto;
+        background: var(--m3-surface, #f6f7f9); color: var(--m3-on-surface, #1b1f24);
+        font-family: var(--hig-font, "Inter", "Segoe UI", system-ui, sans-serif);
+      }
+      /* 「高级」是本稿唯一新增的结构件，但**不占一行**：第一版把它做成组内独立折叠行，
+         1440 档实测 26 行（7 组头 + 12 常驻 + 7 高级行）→ 内容 1021 > 可视 841，「设置」整组被挤到折叠线以下，
+         与「常驻可见 19」自相矛盾。改成组头右缘的计数 chip（n），常驻条目回到 19，1440 一屏放得下。
+         子项沿用 .rail-child 同一套尺寸（32 高 / 内距 10 / 13 号字），只是缩进一档。 */
+      .rail-headrow { display: flex; align-items: center; gap: 4px; }
+      .rail-headrow .rail-head-btn { flex: 1 1 auto; }
+      html[data-skin="hig"] .m3-rail .rail-adv {
+        width: 28px; height: 24px; flex: 0 0 28px; border: 0; border-radius: 8px;
+        background: transparent; color: var(--hig-text3, #98a1ad);
+        font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+        display: grid; place-items: center; cursor: pointer;
+        transition: background 0.14s ease, color 0.14s ease;
+      }
+      html[data-skin="hig"] .m3-rail .rail-adv:hover {
+        background: var(--hig-hover, #eef1f5); color: var(--hig-text2, #6b7280);
+      }
+      html[data-skin="hig"] .m3-rail .rail-adv.is-open {
+        background: var(--hig-selected, #e5edfd); color: var(--hig-accent, #2563eb);
+      }
+      html[data-skin="hig"] .m3-rail .rail-adv-body {
+        display: none; flex-direction: column; gap: 2px; padding-left: 8px;
+      }
+      html[data-skin="hig"] .m3-rail .rail-adv-body.is-open { display: flex; }
+
+      .note { max-width: 980px; }
+      .note h1 { margin: 0 0 6px; font-size: 20px; font-weight: 650; letter-spacing: -0.2px; }
+      .note p.sub { margin: 0 0 18px; font-size: 12.5px; color: #6b7280; }
+      .facts { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+      .fact {
+        border: 1px solid #e3e8ef; border-radius: 10px; background: #fff;
+        padding: 10px 14px; min-width: 118px;
+      }
+      .fact b { display: block; font-size: 22px; font-weight: 650; line-height: 1.1; }
+      .fact span { font-size: 11.5px; color: #6b7280; }
+      .fact.hot b { color: #2563eb; }
+      table.regions { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; overflow: hidden; }
+      table.regions th {
+        text-align: left; font-size: 11px; font-weight: 600; color: #6b7280;
+        padding: 9px 14px; border-bottom: 1px solid #eef1f5; background: #fafbfc;
+      }
+      table.regions td { padding: 10px 14px; font-size: 12.5px; border-bottom: 1px solid #f2f4f7; vertical-align: top; }
+      table.regions td b { font-weight: 650; }
+      table.regions td .dim { color: #98a1ad; }
+      table.regions tr:last-child td { border-bottom: 0; }
+      .rules { margin: 18px 0 0; padding: 14px 16px; background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; }
+      .rules h2 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+      .rules li { font-size: 12.5px; line-height: 1.85; color: #374151; }
+      .rules code { font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 11.5px; color: #2563eb; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <nav class="m3-rail is-expanded">
+        <div class="rail-head">
+          <div class="rail-logo" aria-hidden="true">
+            <svg class="ostium-mark" viewBox="6.5 6.5 37 37" fill="none">
+              <path fill="currentColor" fill-rule="evenodd"
+                d="M24 7.5A16.5 16.5 0 1 1 24 40.5A16.5 16.5 0 1 1 24 7.5Z M24 14.5A9.5 9.5 0 1 0 24 33.5A9.5 9.5 0 1 0 24 14.5Z M20 37H28V43H20Z" />
+            </svg>
+          </div>
+          <div class="rail-brand"><strong>Ostium</strong><span>Router Console</span></div>
+        </div>
+        <div class="rail-scroll" id="rail"></div>
+      </nav>
+
+      <div class="main">
+        <div class="note">
+          <h1>左栏导航：单一结构 + 渐进披露</h1>
+          <p class="sub">N2 / N3 稿 · 只改结构、入口与命名，不改样式（左栏仍是生产那套 base.css + hig.css + v0 令牌）</p>
+
+          <div class="facts">
+            <div class="fact hot"><b>7</b><span>一级区域</span></div>
+            <div class="fact"><b>19</b><span>常驻可见（含 7 个一级）</span></div>
+            <div class="fact"><b>31</b><span>进各自「高级」</span></div>
+            <div class="fact"><b>2</b><span>概览 → 任意页最多跳数</span></div>
+            <div class="fact"><b>0</b><span>「模式」开关</span></div>
+          </div>
+
+          <table class="regions">
+            <thead>
+              <tr><th style="width:96px">一级</th><th style="width:210px">常驻（点开一级就看见）</th><th>高级（点组头右缘的计数才展开）</th></tr>
+            </thead>
+            <tbody id="regions"></tbody>
+          </table>
+
+          <div class="rules">
+            <h2>结构判据（N2/N3 出口）</h2>
+            <ul>
+              <li>一级 <code>7</code>、常驻可见 <code>19</code>；四项计数与本稿一致才算落地。</li>
+              <li>43 个侧栏入口<b>各自归属唯一</b>，无重复、无遗漏（映射表由脚本对 <code>navigation.ts</code> 全量核对）。</li>
+              <li>概览 → 任意页 ≤ <code>2</code> 跳（一级展开即 1 跳，高级内 2 跳）；高级内不再嵌套第三层。</li>
+              <li>「高级」不占行：入口做成组头右缘一枚计数（n），常驻条目才回到 19；第一版把它做成独立折叠行时，1440 档 26 行溢出、设置整组掉到折叠线以下。</li>
+              <li>折叠态跟着区域走：换区保持、刷新保持、切页保持（旧实现是「换页全部回展开」）。</li>
+              <li>界面与文档不出现「模式」二字；旧路由全部仍返回 200（只换挂载点，不删路由）。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const ICONS = {
+        dashboard: `<path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" />`,
+        warning: `<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" />`,
+        metrics: `<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />`,
+        dns: `<circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" />`,
+        split: `<path d="M16 3h5v5" /><path d="M8 3H3v5" /><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" /><path d="m15 9 6-6" />`,
+        flow: `<path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" /><circle cx="18" cy="19" r="3" /><circle cx="6" cy="5" r="3" />`,
+        exit: `<path d="m16 17 5-5-5-5" /><path d="M21 12H9" /><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />`,
+        plug: `<path d="M12 22v-5" /><path d="M15 8V2" /><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /><path d="M9 8V2" />`,
+        clock: `<circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />`,
+        network: `<rect width="20" height="8" x="2" y="14" rx="2" /><path d="M6.01 18H6" /><path d="M10.01 18H10" /><path d="M15 10v4" /><path d="M17.84 7.17a4 4 0 0 0-5.66 0" /><path d="M20.66 4.34a8 8 0 0 0-11.31 0" />`,
+        devices: `<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" /><path d="M20.054 15.987H3.946" />`,
+        ip: `<path d="m10.586 5.414-5.172 5.172" /><path d="m18.586 13.414-5.172 5.172" /><path d="M6 12h12" /><circle cx="12" cy="20" r="2" /><circle cx="12" cy="4" r="2" /><circle cx="20" cy="12" r="2" /><circle cx="4" cy="12" r="2" />`,
+        monitor: `<rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" />`,
+        prefix: `<path d="M15 6a9 9 0 0 0-9 9V3" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" />`,
+        firewall: `<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />`,
+        nat: `<path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" />`,
+        apps: `<rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" />`,
+        server: `<rect width="20" height="8" x="2" y="2" rx="2" ry="2" /><rect width="20" height="8" x="2" y="14" rx="2" ry="2" /><line x1="6" x2="6.01" y1="6" y2="6" /><line x1="6" x2="6.01" y1="18" y2="18" />`,
+        layers: `<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />`,
+        docker: `<path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z" /><path d="M10 21.9V14L2.1 9.1" /><path d="m10 14 11.9-6.9" /><path d="M14 19.8v-8.1" /><path d="M18 17.5V9.4" />`,
+        gateway: `<rect x="16" y="16" width="6" height="6" rx="1" /><rect x="2" y="16" width="6" height="6" rx="1" /><rect x="9" y="2" width="6" height="6" rx="1" /><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /><path d="M12 12V8" />`,
+        settings: `<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" />`,
+        about: `<circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />`,
+        acme: `<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />`,
+        domains: `<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76" /><path d="m16 9-5.5 5.5L8 12" />`,
+        refresh: `<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" />`,
+        "chevron-right": `<path d="m9 18 6-6-6-6" />`,
+      };
+
+      const svg = (role, size = 16) =>
+        `<svg class="app-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[role] || ""}</svg>`;
+
+      const IA = [
+        {
+          key: "overview", label: "概览", icon: "dashboard",
+          main: [
+            ["dashboard", "系统概览", "dashboard"],
+            ["alerts", "告警中心", "warning"],
+            ["connect-live", "连接指标", "metrics"],
+          ],
+          adv: [["dns-metric", "DNS 指标", "dns"]],
+        },
+        {
+          key: "uplink", label: "上网", icon: "exit",
+          main: [
+            ["net-settings", "内外网设置", "plug"],
+            ["wan-quality", "WAN 质量", "metrics"],
+          ],
+          adv: [
+            ["wan-failover", "WAN 故障转移", "flow"],
+            ["ipv6-pd", "IPv6", "prefix"],
+            ["speedtest", "网络测速", "metrics"],
+            ["wireguard", "WireGuard", "network"],
+            ["frp", "frp 内网穿透", "exit"],
+          ],
+        },
+        {
+          key: "devices", label: "设备", icon: "network",
+          main: [
+            ["topology", "网络拓扑", "network"],
+            ["lan-devices", "DHCP 与地址", "ip"],
+          ],
+          adv: [
+            ["mac-binding", "MAC 绑定", "devices"],
+            ["guest-networks", "访客 / IoT 网络", "devices"],
+            ["wifi-guest-ap", "Wi-Fi 访客 AP", "network"],
+            ["wol", "网络唤醒", "monitor"],
+            ["capture", "抓包", "monitor"],
+          ],
+        },
+        {
+          key: "security", label: "安全", icon: "firewall",
+          main: [["firewall", "防火墙", "firewall"]],
+          adv: [
+            ["nat-v4", "NAT 与映射", "nat"],
+            ["upnp", "UPnP 与 DMZ", "plug"],
+            ["guard", "登录防护", "firewall"],
+          ],
+        },
+        {
+          key: "traffic", label: "流量", icon: "split",
+          main: [
+            ["flow", "分流策略", "split"],
+            ["rule-chain", "规则链解释", "flow"],
+          ],
+          adv: [
+            ["egress-scopes", "出口与双活", "exit"],
+            ["wiring", "应用接线", "plug"],
+            ["failover-events", "切换记录", "clock"],
+            ["routes", "路由与转发", "flow"],
+          ],
+        },
+        {
+          key: "apps", label: "应用", icon: "apps",
+          main: [["apps-manage", "应用管理", "apps"]],
+          adv: [
+            ["portal", "应用门户", "apps"],
+            ["adguard", "AdGuard Home", "firewall"],
+            ["mosquitto", "Mosquitto", "server"],
+            ["docker", "Docker 管理", "docker"],
+          ],
+        },
+        {
+          key: "settings", label: "设置", icon: "settings",
+          main: [["config", "系统设置", "settings"]],
+          adv: [
+            ["dns-upstream", "DNS 与拦截", "dns"],
+            ["dns-provider-profiles", "DNS 服务商", "server"],
+            ["ddns", "DDNS", "refresh"],
+            ["cert-accounts", "ACME 账户", "acme"],
+            ["certs", "证书管理", "domains"],
+            ["geo-ip", "Geo 数据", "layers"],
+            ["gateway", "服务网关", "gateway"],
+            ["power-health", "电源与磁盘", "monitor"],
+            ["about", "关于", "about"],
+          ],
+        },
+      ];
+
+      const q = new URLSearchParams(location.search);
+      const openKey = q.get("open") || "traffic";
+      const focusKey = q.get("focus") || "flow";
+
+      const child = ([key, label, icon]) =>
+        `<button class="rail-child${key === focusKey ? " on" : ""}" data-key="${key}">${svg(icon)}<span>${label}</span></button>`;
+
+      document.getElementById("rail").innerHTML = IA.map((r) => {
+        const isOpen = r.key === openKey;
+        const hot = r.main.some((m) => m[0] === focusKey) || r.adv.some((a) => a[0] === focusKey);
+        return `
+        <div class="rail-group rail-section${hot ? " is-active" : ""}" data-group="${r.key}">
+          <div class="rail-headrow">
+            <button class="rail-item rail-parent rail-head-btn${hot ? " is-open" : ""}" aria-expanded="true">
+              <span class="rail-caret">${svg("chevron-right", 11)}</span>
+              <span class="rail-label">${r.label}</span>
+            </button>
+            <button class="rail-adv${isOpen ? " is-open" : ""}" data-adv="${r.key}"
+              title="高级 · ${r.adv.length}" aria-expanded="${isOpen}">${r.adv.length}</button>
+          </div>
+          <div class="rail-children">
+            ${r.main.map(child).join("")}
+            <div class="rail-adv-body${isOpen ? " is-open" : ""}">${r.adv.map(child).join("")}</div>
+          </div>
+        </div>`;
+      }).join("");
+
+      document.getElementById("regions").innerHTML = IA.map((r) => `
+        <tr>
+          <td><b>${r.label}</b></td>
+          <td>${r.main.map((m) => m[1]).join(" · ")}</td>
+          <td class="dim">${r.adv.map((a) => a[1]).join(" · ")}</td>
+        </tr>`).join("");
+
+      document.querySelectorAll(".rail-adv").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const body = btn.parentElement.querySelector(".rail-adv-body");
+          btn.classList.toggle("is-open");
+          body.classList.toggle("is-open");
+        });
+      });
+    </script>
+  </body>
+</html>
