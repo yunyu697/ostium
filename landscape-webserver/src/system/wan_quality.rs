@@ -22,6 +22,7 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use crate::api::ApiQuery;
 use crate::apps::runtime::run_timeout;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 use crate::{LandscapeApp, api::LandscapeApiResp};
@@ -33,9 +34,27 @@ const VIEW_SAMPLES: usize = 120;
 const MAX_TARGETS: usize = 8;
 const DEFAULT_INTERVAL_SECS: u64 = 30;
 
+/// 24h 历史的落库粒度：5 分钟一桶 → 一天 288 桶/目标。原始样本环只用于「最近 n 笔」，
+/// 24h 曲线与分段统计一律从桶上算，避免按 5 秒间隔存 17280 条/目标。
+const BUCKET_SECS: u64 = 300;
+const WINDOW_SECS: u64 = 86_400;
+const SEGMENT_SECS: u64 = 14_400;
+const THRESH_RTT_MS: f32 = 20.0;
+const THRESH_LOSS_PCT: f32 = 1.0;
+const THRESH_JITTER_MS: f32 = 3.0;
+const BUCKET_FILE: &str = "wan_quality_buckets.json";
+
 static STORE: Lazy<Mutex<Store>> = Lazy::new(|| {
     let config = load_config();
     let histories = load_history();
+    let mut buckets = load_buckets();
+    let now = now_secs();
+    for list in buckets.values_mut() {
+        let floor = now.saturating_sub(WINDOW_SECS);
+        while list.first().map(|bucket| bucket.start + BUCKET_SECS <= floor).unwrap_or(false) {
+            list.remove(0);
+        }
+    }
     let mut runtimes = BTreeMap::new();
     let mut updated_at = None;
     for target in &config.targets {
@@ -49,7 +68,7 @@ static STORE: Lazy<Mutex<Store>> = Lazy::new(|| {
         }
         runtimes.insert(target.id.clone(), runtime);
     }
-    Mutex::new(Store { config, runtimes, updated_at })
+    Mutex::new(Store { config, runtimes, buckets, updated_at })
 });
 static PROBE_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
@@ -105,6 +124,89 @@ pub struct WanQualitySnapshot {
     pub probe_available: bool,
 }
 
+/// 一个 5 分钟桶的读数。缺样本时 `rtt_*` / `jitter_*` / `loss_pct` 保持 `None`，
+/// 不拿 0 顶替——100% 丢包的那一桶只有丢包率、没有延迟。
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WanQualityBucketView {
+    pub start: u64,
+    pub samples: u32,
+    pub rtt_avg_ms: Option<f32>,
+    pub rtt_max_ms: Option<f32>,
+    pub jitter_avg_ms: Option<f32>,
+    pub loss_pct: Option<f32>,
+    /// 桶内超阈样本数（延迟 > 20ms 或丢包 > 1% 或抖动 > 3ms，任一即计一次）。
+    pub over: u32,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WanQualityThresholds {
+    pub rtt_ms: f32,
+    pub loss_pct: f32,
+    pub jitter_ms: f32,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WanQualitySegmentView {
+    pub start: u64,
+    pub end: u64,
+    pub samples: u32,
+    pub rtt_avg_ms: Option<f32>,
+    pub rtt_max_ms: Option<f32>,
+    pub worst_at: Option<u64>,
+    pub jitter_avg_ms: Option<f32>,
+    pub loss_pct: Option<f32>,
+    pub over: u32,
+    /// 这一段是否走满；今日未走完的最后一段为 `false`。
+    pub complete: bool,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WanQualitySummaryView {
+    pub samples: u32,
+    pub rtt_avg_ms: Option<f32>,
+    pub rtt_max_ms: Option<f32>,
+    pub worst_at: Option<u64>,
+    pub jitter_avg_ms: Option<f32>,
+    pub loss_pct: Option<f32>,
+    pub over: u32,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WanQualityCoverageView {
+    /// 窗口内应有的桶数（24h / 5min = 288）。
+    pub expected_buckets: u32,
+    /// 真有样本的桶数；界面按它算覆盖率，缺数据的时段不画成 0。
+    pub covered_buckets: u32,
+    pub samples: u32,
+    pub from: Option<u64>,
+    pub to: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WanQualityHistoryView {
+    pub target: String,
+    pub label: String,
+    pub iface: String,
+    pub host: String,
+    pub window_secs: u64,
+    pub bucket_secs: u64,
+    pub segment_secs: u64,
+    pub thresholds: WanQualityThresholds,
+    pub summary: WanQualitySummaryView,
+    pub coverage: WanQualityCoverageView,
+    /// 三线（延迟均值 / 抖动均值 / 丢包）同一时间轴，按下标逐点对齐。
+    pub series: Vec<WanQualityBucketView>,
+    pub segments: Vec<WanQualitySegmentView>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+pub struct WanQualityHistoryQuery {
+    /// 不传时取第一个已启用目标；传了不存在的 id 回 404。
+    pub target: Option<String>,
+    /// 窗口秒数，只接受 3600–86400，缺省 86400。
+    pub window_secs: Option<u64>,
+}
+
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct WanQualityConfigInput {
     pub enabled: bool,
@@ -125,6 +227,7 @@ pub struct WanQualityTargetInput {
 struct Store {
     config: WanQualityConfig,
     runtimes: BTreeMap<String, TargetRuntime>,
+    buckets: BTreeMap<String, Vec<Bucket>>,
     updated_at: Option<u64>,
 }
 
@@ -138,6 +241,198 @@ struct TargetRuntime {
 #[derive(Default, Serialize, Deserialize)]
 struct HistoryFile {
     targets: BTreeMap<String, Vec<WanQualitySample>>,
+}
+
+/// 24h 历史的存储单元：5 分钟一桶，桶内只留聚合量，落库文件因此只有几十 KB。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct Bucket {
+    start: u64,
+    samples: u32,
+    rtt_sum: f64,
+    rtt_n: u32,
+    rtt_max: Option<f32>,
+    jitter_sum: f64,
+    jitter_n: u32,
+    loss_sum: f64,
+    loss_max: f32,
+    over: u32,
+}
+
+impl Bucket {
+    fn new(start: u64) -> Self {
+        Self { start, ..Default::default() }
+    }
+
+    fn add(&mut self, sample: &WanQualitySample) {
+        self.samples += 1;
+        self.loss_sum += sample.loss_pct as f64;
+        self.loss_max = self.loss_max.max(sample.loss_pct);
+        if let Some(rtt) = sample.rtt_avg_ms {
+            self.rtt_sum += rtt as f64;
+            self.rtt_n += 1;
+            self.rtt_max = Some(self.rtt_max.map_or(rtt, |value| value.max(rtt)));
+        }
+        if let Some(jitter) = sample.jitter_ms {
+            self.jitter_sum += jitter as f64;
+            self.jitter_n += 1;
+        }
+        let over_rtt = sample.rtt_avg_ms.map(|value| value > THRESH_RTT_MS).unwrap_or(false);
+        let over_jitter = sample.jitter_ms.map(|value| value > THRESH_JITTER_MS).unwrap_or(false);
+        if over_rtt || over_jitter || sample.loss_pct > THRESH_LOSS_PCT {
+            self.over += 1;
+        }
+    }
+
+    fn view(&self) -> WanQualityBucketView {
+        WanQualityBucketView {
+            start: self.start,
+            samples: self.samples,
+            rtt_avg_ms: mean(self.rtt_sum, self.rtt_n),
+            rtt_max_ms: self.rtt_max.map(round2),
+            jitter_avg_ms: mean(self.jitter_sum, self.jitter_n),
+            loss_pct: if self.samples == 0 {
+                None
+            } else {
+                Some(round2(self.loss_sum as f32 / self.samples as f32))
+            },
+            over: self.over,
+        }
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct BucketFile {
+    targets: BTreeMap<String, Vec<Bucket>>,
+}
+
+fn mean(sum: f64, count: u32) -> Option<f32> {
+    if count == 0 { None } else { Some(round2((sum / count as f64) as f32)) }
+}
+
+/// 把若干桶合成一段读数；没有样本的桶不参与均值，也不把丢包写成 0。
+fn aggregate(buckets: &[&Bucket]) -> WanQualitySummaryView {
+    let mut samples = 0u32;
+    let mut rtt_sum = 0f64;
+    let mut rtt_n = 0u32;
+    let mut rtt_max: Option<f32> = None;
+    let mut worst_at: Option<u64> = None;
+    let mut jitter_sum = 0f64;
+    let mut jitter_n = 0u32;
+    let mut loss_sum = 0f64;
+    let mut over = 0u32;
+    for bucket in buckets {
+        if bucket.samples == 0 {
+            continue;
+        }
+        samples += bucket.samples;
+        rtt_sum += bucket.rtt_sum;
+        rtt_n += bucket.rtt_n;
+        jitter_sum += bucket.jitter_sum;
+        jitter_n += bucket.jitter_n;
+        loss_sum += bucket.loss_sum;
+        over += bucket.over;
+        if let Some(value) = bucket.rtt_max
+            && rtt_max.map(|current| value > current).unwrap_or(true)
+        {
+            rtt_max = Some(value);
+            worst_at = Some(bucket.start);
+        }
+    }
+    WanQualitySummaryView {
+        samples,
+        rtt_avg_ms: mean(rtt_sum, rtt_n),
+        rtt_max_ms: rtt_max.map(round2),
+        worst_at,
+        jitter_avg_ms: mean(jitter_sum, jitter_n),
+        loss_pct: if samples == 0 {
+            None
+        } else {
+            Some(round2((loss_sum / samples as f64) as f32))
+        },
+        over,
+    }
+}
+
+/// 分段边界对齐本地整点（默认 4 小时一段），窗口起点与「今日未走完」会造成首尾两段不满。
+fn segment_starts(from: u64, now: u64, offset_secs: i64) -> Vec<u64> {
+    let local_from = from as i64 + offset_secs;
+    let anchored = local_from - local_from.rem_euclid(SEGMENT_SECS as i64);
+    let mut starts = Vec::new();
+    let mut cursor = anchored;
+    while cursor - offset_secs < now as i64 && starts.len() < 8 {
+        starts.push((cursor - offset_secs).max(0) as u64);
+        cursor += SEGMENT_SECS as i64;
+    }
+    starts
+}
+
+fn build_history(
+    target: &WanQualityTarget,
+    buckets: &[Bucket],
+    now: u64,
+    offset_secs: i64,
+    window_secs: u64,
+) -> WanQualityHistoryView {
+    let window_secs = window_secs.clamp(3600, WINDOW_SECS);
+    let from = now.saturating_sub(window_secs);
+    let selected: Vec<&Bucket> = buckets
+        .iter()
+        .filter(|bucket| bucket.start + BUCKET_SECS > from && bucket.start <= now)
+        .collect();
+    let series: Vec<WanQualityBucketView> = selected.iter().map(|bucket| bucket.view()).collect();
+    let summary = aggregate(&selected);
+    let covered = selected.iter().filter(|bucket| bucket.samples > 0).count() as u32;
+    let coverage = WanQualityCoverageView {
+        expected_buckets: (window_secs / BUCKET_SECS) as u32,
+        covered_buckets: covered,
+        samples: summary.samples,
+        from: selected.iter().find(|bucket| bucket.samples > 0).map(|bucket| bucket.start),
+        to: selected
+            .iter()
+            .rev()
+            .find(|bucket| bucket.samples > 0)
+            .map(|bucket| bucket.start + BUCKET_SECS),
+    };
+    let starts = segment_starts(from, now, offset_secs);
+    let mut segments = Vec::new();
+    for start in starts {
+        let in_segment: Vec<&Bucket> = selected
+            .iter()
+            .filter(|bucket| bucket.start >= start && bucket.start < start + SEGMENT_SECS)
+            .copied()
+            .collect();
+        let stats = aggregate(&in_segment);
+        segments.push(WanQualitySegmentView {
+            start,
+            end: start + SEGMENT_SECS,
+            samples: stats.samples,
+            rtt_avg_ms: stats.rtt_avg_ms,
+            rtt_max_ms: stats.rtt_max_ms,
+            worst_at: stats.worst_at,
+            jitter_avg_ms: stats.jitter_avg_ms,
+            loss_pct: stats.loss_pct,
+            over: stats.over,
+            complete: start >= from && start + SEGMENT_SECS <= now,
+        });
+    }
+    WanQualityHistoryView {
+        target: target.id.clone(),
+        label: target.label.clone(),
+        iface: target.iface.clone(),
+        host: target.host.clone(),
+        window_secs,
+        bucket_secs: BUCKET_SECS,
+        segment_secs: SEGMENT_SECS,
+        thresholds: WanQualityThresholds {
+            rtt_ms: THRESH_RTT_MS,
+            loss_pct: THRESH_LOSS_PCT,
+            jitter_ms: THRESH_JITTER_MS,
+        },
+        summary,
+        coverage,
+        series,
+        segments,
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -168,6 +463,35 @@ fn config_path() -> PathBuf {
 
 fn history_path() -> PathBuf {
     LAND_HOME_PATH.join(HISTORY_FILE)
+}
+
+fn bucket_path() -> PathBuf {
+    LAND_HOME_PATH.join(BUCKET_FILE)
+}
+
+fn load_buckets() -> BTreeMap<String, Vec<Bucket>> {
+    let path = bucket_path();
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return BTreeMap::new();
+    };
+    serde_json::from_str::<BucketFile>(&raw).map(|file| file.targets).unwrap_or_default()
+}
+
+/// 一条样本落进当前 5 分钟桶；跨桶时新开一个，超过 24h 的老桶从队头丢掉。
+fn push_bucket(list: &mut Vec<Bucket>, sample: &WanQualitySample, now: u64) {
+    let start = sample.ts - sample.ts % BUCKET_SECS;
+    match list.last_mut() {
+        Some(last) if last.start == start => last.add(sample),
+        _ => {
+            let mut bucket = Bucket::new(start);
+            bucket.add(sample);
+            list.push(bucket);
+        }
+    }
+    let floor = now.saturating_sub(WINDOW_SECS);
+    while list.first().map(|bucket| bucket.start + BUCKET_SECS <= floor).unwrap_or(false) {
+        list.remove(0);
+    }
 }
 
 fn now_secs() -> u64 {
@@ -512,30 +836,44 @@ async fn probe_cycle() -> Result<(), String> {
     }
     let now = now_secs();
     let mut history = HistoryFile::default();
+    let buckets_file: BucketFile;
     {
         let mut store = STORE.lock().await;
         for (id, result) in results {
-            let runtime = store.runtimes.entry(id).or_default();
-            match result {
+            let sample = match result {
                 Ok(Some(stats)) => {
                     let sample = sample_from_stats(stats);
+                    let runtime = store.runtimes.entry(id.clone()).or_default();
                     runtime.latest = Some(sample.clone());
-                    runtime.samples.push_back(sample);
+                    runtime.samples.push_back(sample.clone());
                     while runtime.samples.len() > HISTORY_MAX {
                         runtime.samples.pop_front();
                     }
                     runtime.last_error = None;
+                    Some(sample)
                 }
-                Ok(None) => runtime.last_error = Some("没有收到有效探测样本".into()),
-                Err(error) => runtime.last_error = Some(error),
+                Ok(None) => {
+                    store.runtimes.entry(id.clone()).or_default().last_error =
+                        Some("没有收到有效探测样本".into());
+                    None
+                }
+                Err(error) => {
+                    store.runtimes.entry(id.clone()).or_default().last_error = Some(error);
+                    None
+                }
+            };
+            if let Some(sample) = sample {
+                push_bucket(store.buckets.entry(id).or_default(), &sample, now);
             }
         }
         store.updated_at = Some(now);
         for (id, runtime) in &store.runtimes {
             history.targets.insert(id.clone(), runtime.samples.iter().cloned().collect());
         }
+        buckets_file = BucketFile { targets: store.buckets.clone() };
     }
-    persist_json(&history_path(), &history).await
+    persist_json(&history_path(), &history).await?;
+    persist_json(&bucket_path(), &buckets_file).await
 }
 
 fn snapshot_from(store: &Store) -> WanQualitySnapshot {
@@ -614,6 +952,7 @@ pub async fn save_wan_quality(
         let ids: std::collections::HashSet<&str> =
             config.targets.iter().map(|t| t.id.as_str()).collect();
         store.runtimes.retain(|id, _| ids.contains(id.as_str()));
+        store.buckets.retain(|id, _| ids.contains(id.as_str()));
         // 同一个 id 换了 WAN 或探测地址就不能沿用旧样本，否则历史会把两条路径混在一起。
         let changed: Vec<String> = config
             .targets
@@ -630,7 +969,8 @@ pub async fn save_wan_quality(
             .map(|target| target.id.clone())
             .collect();
         for id in changed {
-            store.runtimes.insert(id, TargetRuntime::default());
+            store.runtimes.insert(id.clone(), TargetRuntime::default());
+            store.buckets.remove(&id);
         }
         store.config = config;
         snapshot_from(&store)
@@ -660,9 +1000,48 @@ pub async fn probe_wan_quality(
     LandscapeApiResp::success(snapshot_from(&store))
 }
 
+#[utoipa::path(
+    get,
+    path = "/wan-quality/history",
+    tag = "System Config",
+    operation_id = "get_wan_quality_history",
+    params(
+        ("target" = Option<String>, Query, description = "探测目标 id；缺省取第一个已启用目标"),
+        ("window_secs" = Option<u64>, Query, description = "窗口秒数 3600–86400，缺省 86400")
+    ),
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<WanQualityHistoryView>)))
+)]
+pub async fn get_wan_quality_history(
+    ApiQuery(query): ApiQuery<WanQualityHistoryQuery>,
+) -> LandscapeApiResult<WanQualityHistoryView> {
+    ensure_default_targets().await;
+    let store = STORE.lock().await;
+    let wanted = query.target.as_deref().map(str::trim).filter(|id| !id.is_empty());
+    let target = match wanted {
+        Some(id) => {
+            store.config.targets.iter().find(|target| target.id == id).ok_or_else(|| {
+                LandscapeApiError::WanQualityNotFound(format!("目标 `{id}` 不存在"))
+            })?
+        }
+        None => store
+            .config
+            .targets
+            .iter()
+            .find(|target| target.enabled)
+            .or_else(|| store.config.targets.first())
+            .ok_or_else(|| LandscapeApiError::WanQualityNotFound("还没有配置探测目标".into()))?,
+    };
+    let buckets = store.buckets.get(&target.id).cloned().unwrap_or_default();
+    let now = now_secs();
+    let offset_secs = chrono::Local::now().offset().local_minus_utc() as i64;
+    let window_secs = query.window_secs.unwrap_or(WINDOW_SECS);
+    LandscapeApiResp::success(build_history(target, &buckets, now, offset_secs, window_secs))
+}
+
 pub fn get_wan_quality_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_wan_quality))
+        .routes(routes!(get_wan_quality_history))
         .routes(routes!(save_wan_quality))
         .routes(routes!(probe_wan_quality))
 }
@@ -772,5 +1151,119 @@ mod tests {
             ],
         };
         assert!(validate_config(input).is_err());
+    }
+
+    fn sample_at(ts: u64, rtt: Option<f32>, loss: f32, jitter: Option<f32>) -> WanQualitySample {
+        WanQualitySample {
+            ts,
+            sent: 4,
+            received: if rtt.is_some() { 4 } else { 0 },
+            loss_pct: loss,
+            rtt_avg_ms: rtt,
+            rtt_min_ms: rtt,
+            rtt_max_ms: rtt,
+            jitter_ms: jitter,
+        }
+    }
+
+    fn target_fixture() -> WanQualityTarget {
+        WanQualityTarget {
+            id: "public".into(),
+            label: "公网".into(),
+            iface: "eth0".into(),
+            host: "1.1.1.1".into(),
+            enabled: true,
+        }
+    }
+
+    #[test]
+    fn bucket_averages_and_counts_over_threshold_once_per_sample() {
+        let mut bucket = Bucket::new(0);
+        bucket.add(&sample_at(10, Some(10.0), 0.0, Some(1.0)));
+        bucket.add(&sample_at(20, Some(30.0), 2.0, Some(4.0)));
+        let view = bucket.view();
+        assert_eq!(view.samples, 2);
+        assert_eq!(view.rtt_avg_ms, Some(20.0));
+        assert_eq!(view.rtt_max_ms, Some(30.0));
+        assert_eq!(view.jitter_avg_ms, Some(2.5));
+        assert_eq!(view.loss_pct, Some(1.0));
+        assert_eq!(view.over, 1, "第二条三项全超阈仍只算一次超阈");
+    }
+
+    #[test]
+    fn loss_only_bucket_reports_no_latency() {
+        let mut bucket = Bucket::new(0);
+        bucket.add(&sample_at(1, None, 100.0, None));
+        let view = bucket.view();
+        assert_eq!(view.rtt_avg_ms, None);
+        assert_eq!(view.rtt_max_ms, None);
+        assert_eq!(view.jitter_avg_ms, None);
+        assert_eq!(view.loss_pct, Some(100.0));
+        assert_eq!(view.over, 1);
+    }
+
+    #[test]
+    fn push_bucket_aggregates_within_bucket_and_drops_beyond_window() {
+        let mut list = Vec::new();
+        push_bucket(&mut list, &sample_at(301, Some(9.0), 0.0, Some(0.5)), 301);
+        push_bucket(&mut list, &sample_at(302, Some(11.0), 0.0, Some(0.5)), 302);
+        assert_eq!(list.len(), 1, "同一 5 分钟桶应累加");
+        assert_eq!(list[0].samples, 2);
+        push_bucket(&mut list, &sample_at(601, Some(9.0), 0.0, Some(0.5)), 601);
+        assert_eq!(list.len(), 2);
+        let late = 601 + WINDOW_SECS;
+        push_bucket(&mut list, &sample_at(late, Some(9.0), 0.0, Some(0.5)), late);
+        assert_eq!(list.len(), 2, "超过 24h 的老桶从队头丢掉");
+        assert!(list[0].start >= 600);
+    }
+
+    #[test]
+    fn history_segments_snap_to_local_four_hour_boundaries() {
+        let now = 1_798_000_000u64;
+        let offset = 28_800i64;
+        let starts = segment_starts(now - WINDOW_SECS, now, offset);
+        assert!(starts.len() >= 6 && starts.len() <= 8, "24h 窗口应切出 6–8 段");
+        for start in &starts {
+            let local = *start as i64 + offset;
+            assert_eq!(local.rem_euclid(SEGMENT_SECS as i64), 0, "段边界必须落在本地整 4 小时");
+        }
+        let last = *starts.last().unwrap();
+        assert!(last <= now, "最后一段不能从未来开始");
+        assert!(last + SEGMENT_SECS > now, "最后一段是「今日未走完」的那段");
+    }
+
+    #[test]
+    fn history_reports_coverage_and_never_fills_gaps_with_zero() {
+        let now = 1_798_000_000u64;
+        let mut list = Vec::new();
+        for index in 0..12u64 {
+            let ts = now - 3600 + index * BUCKET_SECS;
+            push_bucket(&mut list, &sample_at(ts, Some(10.0), 0.0, Some(1.0)), ts);
+        }
+        let view = build_history(&target_fixture(), &list, now, 28_800, WINDOW_SECS);
+        assert_eq!(view.coverage.expected_buckets, 288);
+        assert_eq!(view.coverage.covered_buckets, 12);
+        assert_eq!(view.series.len(), 12, "只给有样本的桶，不给空桶补 0 点");
+        assert_eq!(view.summary.rtt_avg_ms, Some(10.0));
+        assert_eq!(view.summary.over, 0);
+        assert!(view.segments.iter().any(|segment| !segment.complete), "未走完的段必须标 false");
+        assert_eq!(view.segments.iter().map(|segment| segment.over).sum::<u32>(), 0);
+    }
+
+    #[test]
+    fn history_clamps_window_and_stays_empty_without_samples() {
+        let now = 1_798_000_000u64;
+        let list: Vec<Bucket> = Vec::new();
+        assert_eq!(build_history(&target_fixture(), &list, now, 0, 60).window_secs, 3600);
+        assert_eq!(
+            build_history(&target_fixture(), &list, now, 0, 999_999).window_secs,
+            WINDOW_SECS
+        );
+        let view = build_history(&target_fixture(), &list, now, 0, WINDOW_SECS);
+        assert!(view.series.is_empty());
+        assert_eq!(view.summary.rtt_avg_ms, None);
+        assert_eq!(view.summary.loss_pct, None);
+        assert_eq!(view.coverage.covered_buckets, 0);
+        assert!(view.segments.iter().all(|segment| segment.samples == 0));
     }
 }

@@ -49,6 +49,69 @@ export interface WanQualityConfigInput {
   targets: WanQualityTargetInput[];
 }
 
+/** 5 分钟一桶；缺样本的桶不会出现在 series 里，界面不得给空档补 0 点。 */
+export interface WanQualityBucketView {
+  start: number;
+  samples: number;
+  rtt_avg_ms: number | null;
+  rtt_max_ms: number | null;
+  jitter_avg_ms: number | null;
+  loss_pct: number | null;
+  over: number;
+}
+
+export interface WanQualityThresholds {
+  rtt_ms: number;
+  loss_pct: number;
+  jitter_ms: number;
+}
+
+export interface WanQualitySegmentView {
+  start: number;
+  end: number;
+  samples: number;
+  rtt_avg_ms: number | null;
+  rtt_max_ms: number | null;
+  worst_at: number | null;
+  jitter_avg_ms: number | null;
+  loss_pct: number | null;
+  over: number;
+  complete: boolean;
+}
+
+export interface WanQualitySummaryView {
+  samples: number;
+  rtt_avg_ms: number | null;
+  rtt_max_ms: number | null;
+  worst_at: number | null;
+  jitter_avg_ms: number | null;
+  loss_pct: number | null;
+  over: number;
+}
+
+export interface WanQualityCoverageView {
+  expected_buckets: number;
+  covered_buckets: number;
+  samples: number;
+  from: number | null;
+  to: number | null;
+}
+
+export interface WanQualityHistory {
+  target: string;
+  label: string;
+  iface: string;
+  host: string;
+  window_secs: number;
+  bucket_secs: number;
+  segment_secs: number;
+  thresholds: WanQualityThresholds;
+  summary: WanQualitySummaryView;
+  coverage: WanQualityCoverageView;
+  series: WanQualityBucketView[];
+  segments: WanQualitySegmentView[];
+}
+
 export async function get_wan_quality(): Promise<WanQualitySnapshot> {
   const body: any = await api.get("");
   return body?.data ?? body;
@@ -63,5 +126,16 @@ export async function save_wan_quality(
 
 export async function probe_wan_quality(): Promise<WanQualitySnapshot> {
   const body: any = await api.post("/probe");
+  return body?.data ?? body;
+}
+
+export async function get_wan_quality_history(
+  target?: string,
+  window_secs?: number,
+): Promise<WanQualityHistory> {
+  const params: Record<string, string | number> = {};
+  if (target) params.target = target;
+  if (window_secs) params.window_secs = window_secs;
+  const body: any = await api.get("/history", { params });
   return body?.data ?? body;
 }

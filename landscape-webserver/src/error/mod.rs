@@ -128,6 +128,8 @@ pub enum LandscapeApiError {
     WanQuality(String),
     #[error("wan quality apply failed: {0}")]
     WanQualityApply(String),
+    #[error("wan quality target not found: {0}")]
+    WanQualityNotFound(String),
     #[error("wan failover invalid: {0}")]
     WanFailover(String),
     #[error("wan failover apply failed: {0}")]
@@ -271,6 +273,7 @@ impl LandscapeApiError {
             Self::GuestNotFound(_) => "guest_network.not_found",
             Self::WanQuality(_) => "wan_quality.invalid",
             Self::WanQualityApply(_) => "wan_quality.apply_failed",
+            Self::WanQualityNotFound(_) => "wan_quality.not_found",
             Self::WanFailover(_) => "wan_failover.invalid",
             Self::WanFailoverApply(_) => "wan_failover.apply_failed",
             Self::PowerHealth(_) => "power_health.invalid",
@@ -366,6 +369,7 @@ impl LandscapeApiError {
             Self::GuestNotFound(_) => StatusCode::NOT_FOUND,
             Self::WanQuality(_) => StatusCode::BAD_REQUEST,
             Self::WanQualityApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::WanQualityNotFound(_) => StatusCode::NOT_FOUND,
             Self::WanFailover(_) => StatusCode::BAD_REQUEST,
             Self::WanFailoverApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::PowerHealth(_) => StatusCode::BAD_REQUEST,
@@ -459,6 +463,7 @@ impl LandscapeApiError {
             | Self::GuestNotFound(_)
             | Self::WanQuality(_)
             | Self::WanQualityApply(_)
+            | Self::WanQualityNotFound(_)
             | Self::WanFailover(_)
             | Self::WanFailoverApply(_)
             | Self::PowerHealth(_)
@@ -555,7 +560,9 @@ impl LandscapeApiError {
             Self::Guest(message) | Self::GuestConflict(message) | Self::GuestNotFound(message) => {
                 message.clone()
             }
-            Self::WanQuality(message) | Self::WanQualityApply(message) => message.clone(),
+            Self::WanQuality(message)
+            | Self::WanQualityApply(message)
+            | Self::WanQualityNotFound(message) => message.clone(),
             Self::WanFailover(message) | Self::WanFailoverApply(message) => message.clone(),
             Self::PowerHealth(message) | Self::PowerHealthApply(message) => message.clone(),
             Self::Observability(message) | Self::ObservabilityApply(message) => message.clone(),
