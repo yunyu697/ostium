@@ -373,7 +373,7 @@ function openH24() {
   router.push({ name: "routes.wan-quality" });
 }
 function openEdit() {
-  router.push({ name: "routes.net-settings" });
+  router.push({ name: "routes.link-settings", params: { id: link_id.value } });
 }
 function openNat() {
   router.push({ name: "routes.nat-v4" });

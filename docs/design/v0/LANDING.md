@@ -690,3 +690,66 @@ N47 之后剩下的缺口不是页面，而是链路：帧 `screens.html` 里的
 2. 行首与表头错开 6px：`.ld-trow` 是 `<button>`，全局 button 默认 `padding-left:6px` 吃掉了栅格起点（帧 `trow.paddingLeft=0`）→ 显式 `padding:0;border:0`，回到首格 12 内距、表头与行同为 309/321。
 3. 表头缺底色 → 补 `background: var(--v0-line2)`（帧 tblh 底色即 `--line2`）。
 4. 段容器与 26/650 数值类撞名（`.ld-mid` 同时当容器与数值）→ 容器改 `.ld-midband`；另修掉 `WanQualityHistoryView` 类型名、`OverviewEmpty.to` 传对象两处类型错。
+
+## §6.37 T4 链路 WAN 设置 `/links/:id/settings` 落地口径（2026-12-28，N55）
+
+帧 `#f-t4`（`screens.html` L745–L955）。本页是「一个对象一张设置页」：顶条保存线 + 左五节纵向 + 右 560 四砖，不是按功能分页签。
+
+### 帧元素 → 落点
+
+| 帧元素 | 帧行 | 落点 |
+| --- | --- | --- |
+| 顶条：对象 crumb「WAN1 设置」+ 状态点/mini + 改动计数 + 放弃 + 保存并生效（lg p） | L780–L785 | `.ls-head`（`.pg-head` 复用；`RouteTabs` 两级 crumb；`.save-line` 取 T4 标准件，`data-on` 由 `changeKeys.length` 驱动） |
+| 节 1 拨号（4 字段 70 行两列：拨号方式 / 账号 / 密码 / 服务名）+ 卡头「已改动 n 项」 | L791–L810 | `.ls-brick` + `.form-grid`（2 列 24）；`kind` 三型下拉映射 `ethernet / pppd / pppoe_native`；密码 `n-input` type 切换 + suffix「显示/隐藏」 |
+| 节 2 单包与探测（单包大小 = `mss.clamp_size`；探测频率 = `interval_secs` × `failure_threshold`）+ 底注 | L812–L825 | 单包 `n-input-number` 1200–1500 + suffix 写「已钳制 · 接口 MTU {mtu}」；探测两个数字框 + 单位后缀拼成「每 30 秒 · 3 次失败判定断开」 |
+| 节 3 故障切换（备用出口下拉 / 切换等待 / 切回方式 / 备用预探测） | L827–L847 | 备用出口写 `standby_link_ids[0]`（非 primary 时禁用）；后三格为只读派生（见降级 1–3），第三格带「探测一次」 |
+| 节 4 生效范围（四句 + 表 250/120/160/flex 五行 72 + 420 note） | L849–L874 | `.ls-s4`（左 `main` flex + 右 `.ls-note` 420）；行高 72、表头 34、首列 250 全部取帧 |
+| 节 5 回滚与备份（表 150/180/220/flex 三行 42 + 两按钮 + 脚注） | L875–L889 | `.ls-trow--42` 三行取 `config/revisions` 前 3；「回到上一版」走 `restore_config_revision` 二次确认；「导出配置」走 `download_config_revision` |
+| 右 560：保存后 5 步 / 最近改动 / 诊断四格 / 危险区 | L893–L951 | `.ls-right` 四砖；诊断四格 PI·MT·DN·TR；危险区「恢复」需输入链路名确认、「断开」置灰 + 出口文案 |
+
+### 帧数 → 机侧读数（两档同一套探针 `probe-linksettings.mjs`）
+
+| 项 | 帧（2560） | 机侧 2560 | 机侧 1440 |
+| --- | --- | --- | --- |
+| 页宽 / 左列 / 右列 | 2312 内容宽 / 左 flex / 560 | 2232 / 1660 / 560（`pg-wide`） | 1112 / 1112 堆叠 |
+| 字段行高 / 标签 / 控件高 | 70 / 120 / 40 | 70 / 120 / 40 | 70 / 96 / 40（控件 300） |
+| 节 4 表宽 / note | 表 flex / 420 | 1178 / 420 | 1070 / 420 |
+| 表头高 + 首格内距 | 34 / 12 | 34 / 12 | 34 / 12 |
+| 行高（节 4 / 节 5） | 72 / 42 | 72 / 42 | 72 / 42 |
+| 表头首列 left = 行首列 left | 同列 | 329 = 329 | 329 = 329 |
+| 首列宽 | 250 | 250 | 250 |
+| 页内滚动（内容高于视口） | 帧原稿同样溢出 | 183 | 2228 |
+| 页横溢 / 节 4 横溢 | 0 | 0 / 0 | 0 / 0 |
+| console 错 | — | 0 | 0 |
+
+### 按后端判死后本批的六条降级
+
+1. **切换等待**：帧写「38 秒（实测均值）」。`WanFailoverSnapshot` 只有 `check_interval_secs / failure_rounds`，没有实测切换耗时 → 写「30 秒（推算 10 秒 × 3 次判定）」，措辞标明是推算，不拿阈值冒充实测。
+2. **切回方式**：帧是「手动（推荐）」下拉。后端无该字段，只有 `recovery_rounds / failback_hold_secs` → 只读派生「连续 3 次通过 + 静默 300 秒后自动回切」。
+3. **备用预探测**：帧是开关。后端无「常开预探测」→ 只读「关闭」+「探测一次」（`POST /system/wan-failover/probe`），不画假开关。
+4. **断开并切到备用**：帧可点。后端只开放 `POST /system/wan-failover/failback`（回切主口），没有强制切到备用的动作 → 置灰 + 出口文案（`r4_cut_off`），不给点了没反应的按钮。
+5. **导出 yaml**：帧写「导出 yaml」。后端 `download_config_revision` 落盘是 `.toml` → 按钮写「导出配置」，格式注 `.toml`（`s5_fmt_toml`）。照帧写 yaml 等于说谎。
+6. **回滚耗时列**：帧三行有「38 秒 · 不用重启」。后端 `restore` 只回 `staged / restart_required`，历史回滚耗时不可得 → 该列保留（帧有），三行一律「—」，不编数字。
+
+另两处数据边界：节 4「远程接入 / 容器」后端无计数源 → 「—」；「单包大小」的 `WanLinkConfig` 无独立 MTU/MRU 字段（只有 `PppoeNative.requested_mru`），故本格是 `mss.clamp_size`，右侧小字取 `link_diagnostics.interfaces[].mtu`。
+
+### 落地时按机侧读数改掉的五处
+
+1. **页宽**：全站 `pg-page` 上限 1600，帧是左 1660 + 12 + 右 560 = 2232。1600 档下左列只剩 1028，节 4 表被压到 840、「会怎样」列全截。改 `pg-wide` 后与 T3 明细页同一口径。
+2. **控件宽**：帧字段控件是 `flex:1` 撑满列；T4 标准件 `.form-ctl` 默认 300。本页字段行改 `is-auto`，窄档 `<1520` 回到 300（窄档没有对应帧，依标准件）。
+3. **探测行被拉散**：`v0-form.css` 的 `.form-ctl.is-auto > *{flex:1 1 auto}` 与 `.form-ctl > *{width:100%}` 两条叠在一起，把「每 / 30 / 秒 / · / 3」五项各拉成 666 宽、只露第一项 → 该行 `flex / width` 双双覆盖回内容宽。
+4. **内容被裁**：本页内容高于视口 183（2560 档），父壳 `.main-body` 是 `overflow:hidden`，不加页内滚动则第 5 节与右栏底部整块看不见 → `.ls-page` 纵向自滚（与概览页同一口径）。
+5. **按钮形态**：节 5 与危险区原先用 naive `secondary`，机侧呈现一深一浅两套底色；帧 `.btn` 是白底 + 1px 线 + 38 高 → 改原生 `.ls-btn`（危险动作用 `.ls-btn--d` 红字红线，禁用灰）。
+
+### 取证
+
+两档各两张原图（顶部视口 + 滚到底），因为本页在原稿里就高于一屏：
+
+| 档 | 文件（本机取证目录，未入仓库） | 字节 |
+| --- | --- | --- |
+| 2560 顶部 | `refocus-2026-12-27\fin\n55-settings-2560.png` | 233,443 |
+| 2560 底部 | `refocus-2026-12-27\fin\n55-settings-2560-bottom.png` | 239,819 |
+| 1440 顶部 | `refocus-2026-12-27\fin\n55-settings-1440.png` | 91,775 |
+| 1440 底部 | `refocus-2026-12-27\fin\n55-settings-1440-bottom.png` | 102,691 |
+
+门禁：`npm run build`（vue-tsc 无错）、`npm run test` 27 文件 167 例、`frame:check`「帧一致性闸通过」、提交钩子 P0/P1/P2 全 0、`check_doc_damage.py` 0。

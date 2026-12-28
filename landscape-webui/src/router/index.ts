@@ -5,6 +5,7 @@ import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
 import Links from "@/views/Links.vue";
 import LinkDetail from "@/views/LinkDetail.vue";
+import LinkSettings from "@/views/LinkSettings.vue";
 import WakeOnLan from "@/views/WakeOnLan.vue";
 import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
@@ -80,6 +81,13 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/links/:id",
     name: "routes.link",
     component: LinkDetail,
+    meta: { activeMenu: "routes.links" },
+  },
+  {
+    // T4 设置页「链路 · WAN1 设置」（帧 f-t4）：一个对象一页，字段全在同一屏
+    path: "/links/:id/settings",
+    name: "routes.link-settings",
+    component: LinkSettings,
     meta: { activeMenu: "routes.links" },
   },
   {

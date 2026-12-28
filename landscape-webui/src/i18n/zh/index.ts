@@ -50,6 +50,7 @@ import networkUi from "./network/index";
 import netsetUi from "./netset/index";
 import linksUi from "./links/index";
 import linkDetailUi from "./link_detail/index";
+import linkSettingsUi from "./link_settings/index";
 import notFoundUi from "./not_found/index";
 import unavailableUi from "./unavailable/index";
 import pppoeUi from "./pppoe/index";
@@ -116,6 +117,7 @@ export default {
   netset: netsetUi,
   links: linksUi,
   link_detail: linkDetailUi,
+  link_settings: linkSettingsUi,
   not_found: notFoundUi,
   unavailable: unavailableUi,
   pppoe: pppoeUi,
