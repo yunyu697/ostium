@@ -10,7 +10,8 @@ import type { ApiFlowConfig as FlowConfig } from "@landscape-router/types/api/sc
 import { useRouter } from "vue-router";
 
 import FlowEditModal from "@/components/flow/FlowEditModal.vue";
-import DefaultFlowConfigCard from "@/components/flow/DefaultFlowConfigCard.vue";
+import RouteTraceDrawer from "@/components/flow/RouteTraceDrawer.vue";
+
 import DnsRuleDrawer from "@/components/dns/DnsRuleDrawer.vue";
 import WanIpRuleDrawer from "@/components/flow/wan/WanIpRuleDrawer.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
@@ -21,6 +22,8 @@ import { get_app_wirings, type AppWiring } from "@/api/wiring";
 import { list_apps } from "@/api/apps";
 import { flow_app_owners } from "@/lib/flow/owner";
 import { get_flow_audit, type FlowAudit } from "@/api/flow/audit";
+import { reset_cache } from "@/api/route/cache";
+
 import { useFrontEndStore } from "@/stores/front_end_config";
 
 const { t } = useI18n({ useScope: "global" });
@@ -86,6 +89,33 @@ const editId = ref<string | undefined>(undefined);
 const showDns = ref(false);
 const showIp = ref(false);
 const activeFlowId = ref(0);
+const showTrace = ref(false);
+
+/** 默认 Flow 的几个既有入口：收进行尾 ⋯，不单独立卡，也不另开面板。 */
+const defaultOps = computed(() => [
+  { label: t("flow.page.dns"), key: "dns" },
+  { label: t("flow.page.target_ip"), key: "ip" },
+  { label: t("flow.default_card.clear_route_cache"), key: "cache" },
+  { label: t("flow.default_card.trace"), key: "trace" },
+]);
+
+function openDetail0() {
+  router.push("/flow/0");
+}
+
+async function onDefaultOp(key: string | number) {
+  if (key === "dns") {
+    activeFlowId.value = 0;
+    showDns.value = true;
+  } else if (key === "ip") {
+    activeFlowId.value = 0;
+    showIp.value = true;
+  } else if (key === "cache") {
+    await reset_cache();
+  } else if (key === "trace") {
+    showTrace.value = true;
+  }
+}
 
 const managedCount = computed(
   () => flows.value.filter((f) => flowOwners(f).length > 0).length,
@@ -208,31 +238,11 @@ async function removeFlow(flow: FlowConfig) {
   }
 }
 
-/** 清单选中一个策略：右侧出抽屉，未选中不占位。 */
-const selectedId = ref<string | null>(null);
-const selectedFlow = computed<FlowConfig | null>(() => {
-  if (!selectedId.value) return null;
-  return (
-    flows.value.find((flow) => String(flow.flow_id) === selectedId.value) ??
-    null
-  );
-});
-/** 抽屉正文只在 v-if 命中时渲染，这里给模板一个非空视图。 */
-const sf = computed(() => selectedFlow.value as FlowConfig);
 
-/** 备注是自由文本，空就报破折号，不留半行空白。 */
-function remarkText(flow: FlowConfig): string {
-  return frontEndStore.MASK_INFO(flow.remark?.trim() || "") || "—";
-}
-
-/** 出口目标逐条文本，抽屉里一行一条。 */
-function targetsText(flow: FlowConfig): string[] {
-  return flow.flow_targets.map((target) => targetText(target));
-}
 </script>
 
 <template>
-  <div class="pg-page flow-page">
+  <div class="pg-page flow-page pg-wide">
     <div class="pg-head">
       <div class="flow-head__text">
         <h1 class="pg-title">{{ t("flow.page.title") }}</h1>
@@ -320,10 +330,6 @@ function targetsText(flow: FlowConfig): string[] {
 
     <div class="flow-shell">
       <div class="flow-body">
-        <aside class="flow-aside">
-          <DefaultFlowConfigCard />
-        </aside>
-
         <n-card
           class="pg-card flow-list"
           size="small"
@@ -333,10 +339,11 @@ function targetsText(flow: FlowConfig): string[] {
             <n-spin :show="true" :description="t('common.loading')" />
           </div>
 
-          <!-- 清单行与设备页同一套排法：表头 36 / 行 118 / 选中左 3px 主色条。
-               这里不用 n-data-table：它的行高与表头由组件内部决定，套不上皮肤。 -->
+          <!-- 清单行与设备页同一套排法：表头 36 / 行 118 / 白砖内无外框。
+               这里不用 n-data-table：它的行高与表头由组件内部决定，套不上皮肤。
+               表体恒在——默认 Flow 是页面固有对象，空态与筛空时它仍要在，五个入口不能随空态消失。 -->
           <div
-            v-else-if="filteredFlows.length > 0"
+            v-else
             class="fl-table"
             role="table"
             :aria-label="t('flow.page.list_title')"
@@ -352,15 +359,61 @@ function targetsText(flow: FlowConfig): string[] {
               }}</span>
             </div>
 
+            <!-- 默认 Flow 也是一个对象：按帧 f-t2「一行一个对象」压成首行，不再单独立卡、
+                 也不另开面板；几个既有入口收在行尾 ⋯，与其它行同形。 -->
+            <div class="fl-row fl-row--default" role="row">
+              <div class="fl-cell fl-flow">
+                <div class="fl-flow__title">
+                  <span class="fl-name">{{ t("flow.default_card.title") }}</span>
+                  <span class="fl-id">#0</span>
+                </div>
+                <div class="fl-flow__note">
+                  {{ t("flow.page.default_row_note") }}
+                </div>
+              </div>
+
+              <div class="fl-cell fl-rules">
+                <span class="fl-muted">—</span>
+              </div>
+
+              <div class="fl-cell fl-targets">
+                <span class="fl-muted">{{ t("flow.page.default_row_target") }}</span>
+              </div>
+
+              <div class="fl-cell">
+                <n-tag size="small" :bordered="false" type="success">
+                  {{ t("flow.page.default_row_state") }}
+                </n-tag>
+              </div>
+
+              <div class="fl-cell fl-update fl-muted">—</div>
+
+              <div class="fl-cell fl-ops">
+                <n-button text size="small" @click="openDetail0">
+                  {{ t("flow.page.enter") }}
+                </n-button>
+                <n-dropdown
+                  trigger="click"
+                  :options="defaultOps"
+                  @select="onDefaultOp"
+                >
+                  <n-button
+                    text
+                    size="small"
+                    :aria-label="t('flow.page.more')"
+                    :title="t('flow.page.more')"
+                  >
+                    ⋯
+                  </n-button>
+                </n-dropdown>
+              </div>
+            </div>
             <div
               v-for="flow in filteredFlows"
               :key="flow.flow_id"
               class="fl-row"
-              :class="{ 'is-sel': selectedId === String(flow.flow_id) }"
               role="row"
-              tabindex="0"
-              @click="selectedId = String(flow.flow_id)"
-              @keydown.enter="selectedId = String(flow.flow_id)"
+
             >
               <div class="fl-cell fl-flow">
                 <div class="fl-flow__title">
@@ -419,7 +472,7 @@ function targetsText(flow: FlowConfig): string[] {
               <!-- 行内按钮一律 .stop：点动作不该顺手把这一行选中。 -->
               <div class="fl-cell fl-ops">
                 <n-button text size="small" @click.stop="openDetail(flow)">
-                  {{ t("flow.page.view") }}
+                  {{ t("flow.page.enter") }}
                 </n-button>
                 <template v-if="flowOwners(flow).length">
                   <n-button
@@ -463,8 +516,9 @@ function targetsText(flow: FlowConfig): string[] {
             </div>
           </div>
 
-          <!-- 两种空态分开：没有数据 vs 筛掉了，后者给清除出口 -->
-          <div v-else-if="flows.length > 0" class="flow-empty">
+          <!-- 两种空态分开：没有数据 vs 筛掉了，后者给清除出口；
+               都在默认 Flow 那一行之下，行表结构不因空态改形。 -->
+          <div v-if="flows.length > 0 && filteredFlows.length === 0" class="flow-empty">
             <n-empty
               :description="t('flow.page.empty_filtered_title')"
               :show-icon="false"
@@ -480,7 +534,7 @@ function targetsText(flow: FlowConfig): string[] {
             </n-empty>
           </div>
 
-          <div v-else class="flow-empty">
+          <div v-if="flows.length === 0" class="flow-empty">
             <n-empty :description="t('flow.page.empty_title')" :show-icon="false">
               <template #extra>
                 <span class="flow-empty__hint">
@@ -493,85 +547,8 @@ function targetsText(flow: FlowConfig): string[] {
             </n-empty>
           </div>
         </n-card>
+
       </div>
-
-      <aside
-        v-if="selectedFlow"
-        class="fl-drawer"
-        role="complementary"
-        :aria-label="t('flow.page.list_title')"
-      >
-        <div class="fl-drawer__head">
-          <span class="fl-dot" :data-on="sf.enable"></span>
-          <div class="fl-drawer__tt">
-            <div class="fl-drawer__title">{{ flowName(sf) }}</div>
-            <div class="fl-drawer__sub">#{{ sf.flow_id }}</div>
-          </div>
-          <button
-            class="fl-drawer__x"
-            type="button"
-            :aria-label="t('common.close')"
-            @click="selectedId = null"
-          >
-            ×
-          </button>
-        </div>
-
-        <div class="fl-drawer__body">
-          <div class="fl-kv">
-            <span class="k">{{ t("flow.page.col_rules") }}</span>
-            <span class="v">{{ sf.flow_match_rules.length }}</span>
-          </div>
-          <div class="fl-kv">
-            <span class="k">{{ t("flow.page.col_targets") }}</span>
-            <span class="v fl-lines">
-              <span v-for="(line, i) in targetsText(sf)" :key="i">{{ line }}</span>
-              <span v-if="!targetsText(sf).length">—</span>
-            </span>
-          </div>
-          <div class="fl-kv">
-            <span class="k">{{ t("flow.page.drawer_owner") }}</span>
-            <span class="v fl-lines">
-              <span
-                v-for="owner in flowOwners(sf)"
-                :key="owner.app_id"
-                >{{ appName(owner.app_id) }}</span
-              >
-              <span v-if="!flowOwners(sf).length">—</span>
-            </span>
-          </div>
-          <div class="fl-kv">
-            <span class="k">{{ t("flow.page.col_state") }}</span>
-            <span class="v">
-              {{
-                sf.enable ? t("flow.page.enabled") : t("flow.page.disabled")
-              }}
-            </span>
-          </div>
-          <div class="fl-kv">
-            <span class="k">{{ t("flow.page.col_update") }}</span>
-            <span class="v">{{ clock(sf.update_at ?? 0) }}</span>
-          </div>
-          <div class="fl-kv">
-            <span class="k">{{ t("flow.edit.remark") }}</span>
-            <span class="v">{{ remarkText(sf) }}</span>
-          </div>
-        </div>
-
-        <div class="fl-drawer__foot">
-          <n-button size="small" @click="openDetail(sf)">
-            {{ t("flow.page.view") }}
-          </n-button>
-          <n-button
-            v-if="!flowOwners(sf).length"
-            size="small"
-            quaternary
-            @click="openEdit(sf)"
-          >
-            {{ t("common.edit") }}
-          </n-button>
-        </div>
-      </aside>
     </div>
 
     <FlowEditModal
@@ -580,7 +557,8 @@ function targetsText(flow: FlowConfig): string[] {
       @refresh="refresh"
     />
     <DnsRuleDrawer v-model:show="showDns" :flow_id="activeFlowId" />
-    <WanIpRuleDrawer v-model:show="showIp" :flow_id="activeFlowId" />
+    <WanIpRuleDrawer v-model:show="showIp" :flow_id="activeFlowId" />    <RouteTraceDrawer v-model:show="showTrace" />
+
   </div>
 </template>
 
@@ -627,25 +605,25 @@ function targetsText(flow: FlowConfig): string[] {
   color: var(--hig-text3);
 }
 .flow-body {
-  display: grid;
-  /* 与上方四张统计卡共用同一套网格：默认 Flow 占第 1 列，列表吃第 2–4 列。
-   * 固定 360px 的左栏会比统计卡窄 18px，两张卡的四边就对不齐。 */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  align-items: stretch;
-  min-width: 0;
-}
-.flow-aside {
+  /* 帧 f-t2 形态：单栏清单铺满，行尾「进入」进详情页；不设面板、不设抽屉、不占左栏。 */
   display: flex;
+  flex-direction: column;
   min-width: 0;
-  grid-column: 1;
-}
-.flow-aside :deep(.n-card) {
-  flex: 1;
 }
 .flow-list {
   min-width: 0;
-  grid-column: 2 / -1;
+}
+/* 默认 Flow 行：同一栅格、同一行高，只换底色与不可点语义 */
+.fl-row--default {
+  background: var(--v0-line2);
+  cursor: default;
+}
+.fl-flow__note {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* T2 A 段：一条筛选条（高度 = 控件中档 40），计数在左、筛在右，最近保存贴右缘 */
 .pg-tools {
@@ -708,13 +686,5 @@ function targetsText(flow: FlowConfig): string[] {
   color: var(--hig-text3);
 }
 
-@media (max-width: 1100px) {
-  .flow-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .flow-aside,
-  .flow-list {
-    grid-column: 1 / -1;
-  }
-}
+
 </style>
