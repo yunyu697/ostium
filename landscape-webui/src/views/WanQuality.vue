@@ -6,7 +6,6 @@ import {
   NButton,
   NInput,
   NInputNumber,
-  NSelect,
   NSwitch,
   useMessage,
 } from "naive-ui";
@@ -25,6 +24,7 @@ import {
   type WanQualityTargetInput,
   type WanQualityTargetView,
 } from "@/api/systemWanQuality";
+import { list_alerts, type AlertEvent } from "@/api/systemAlerts";
 
 interface TargetDraft {
   id: string;
@@ -67,28 +67,25 @@ const targets = computed(() => snapshot.value.targets);
 const enabledTargets = computed(() =>
   targets.value.filter((item) => item.enabled),
 );
+/* 目标由 A2 现状表选中（点一行 → historyId）；D 段不再按目标切，
+ * 所以原来段头的目标下拉在 N42 一起退场，选择入口只剩 A2 一处。 */
 const historyTarget = computed(
   () =>
     targets.value.find((item) => item.id === historyId.value) ??
     targets.value[0] ??
     null,
 );
-const historyOptions = computed(() =>
-  targets.value.map((item) => ({ label: item.label, value: item.id })),
-);
-/* T5 D 段：最近记录 ≤5 条、时间在左。样本是 3 分钟一笔的环，取尾部 5 条倒序。 */
-const historyRows = computed(() =>
-  (historyTarget.value?.samples ?? []).slice(-5).reverse(),
-);
-/* 记录段的空态分两种现场：一个目标都没有（先说没目标，指到上面配置段），
- * 和目标在但没有样本（说这个目标还没采到）。同一句话糊两种现场会指错地方。 */
-const historyEmptyTitle = computed(() =>
-  targets.value.length
-    ? t("wan_quality.history_empty")
-    : t("wan_quality.no_targets"),
-);
-const historyEmptyHint = computed(() =>
-  targets.value.length ? t("wan_quality.history_empty_hint") : "",
+/* T5 D 段（N42）：最近记录改由告警事件承载——稿写「只记异常与恢复」，
+ * 全站唯一有恢复语义的事件源是告警中心（`/system/alerts` 的 `events[].resolved`）。
+ * 告警按 dedupe_key 合并：合并只更新 `last_at`、不动它在库里的位置，
+ * 所以必须先按 `last_at` 重排再截 12 条，否则「5 分钟前又发生一次」会被埋在旧位置。 */
+const records = ref<AlertEvent[]>([]);
+const recordsLoading = ref(false);
+const recordsError = ref("");
+const recordRows = computed(() =>
+  [...records.value]
+    .sort((a, b) => (b.last_at ?? 0) - (a.last_at ?? 0))
+    .slice(0, 12),
 );
 const canProbe = computed(
   () => snapshot.value.probe_available && enabledTargets.value.length > 0,
@@ -184,22 +181,6 @@ const edit_cols = computed<ListColumn[]>(() => [
   },
 ]);
 
-const hist_cols = computed<ListColumn[]>(() => [
-  { key: "time", label: t("wan_quality.time"), w: "160px" },
-  { key: "sent", label: t("wan_quality.sent"), w: "80px", align: "right" },
-  {
-    key: "received",
-    label: t("wan_quality.received"),
-    w: "80px",
-    align: "right",
-  },
-  { key: "loss", label: t("wan_quality.loss"), w: "88px", align: "right" },
-  { key: "avg", label: t("wan_quality.avg"), w: "96px", align: "right" },
-  { key: "min", label: t("wan_quality.min"), w: "96px", align: "right" },
-  { key: "max", label: t("wan_quality.max"), w: "96px", align: "right" },
-  { key: "jitter", label: t("wan_quality.jitter"), w: "96px", align: "right" },
-]);
-
 onMounted(() => {
   sync_narrow();
   window.addEventListener("resize", sync_narrow);
@@ -232,6 +213,8 @@ async function load(silent = false) {
       historyId.value = data.targets[0]?.id ?? "";
     }
     if (historyId.value) void load_history(true);
+    /* 记录段与目标现状同一轮取：刷新键与 30 秒轮询都走这里，两个段不会一新一旧。 */
+    void load_records(silent);
   } catch (err: any) {
     if (!silent)
       loadError.value = error_text(err) || t("wan_quality.load_failed");
@@ -456,6 +439,54 @@ async function load_history(silent = false) {
 }
 
 watch(historyId, () => void load_history());
+
+/* ---- D 段记录：告警事件（异常与恢复） ---- */
+async function load_records(silent = false) {
+  if (!silent) recordsLoading.value = true;
+  recordsError.value = "";
+  try {
+    const data = await list_alerts({ limit: 12 });
+    records.value = data.events ?? [];
+  } catch (err: any) {
+    /* 取不到事件要把话说在段里：静默成空态会让「没有异常」和「读不到」变成同一句话。 */
+    recordsError.value = error_text(err) || t("wan_quality.records_error");
+  } finally {
+    if (!silent) recordsLoading.value = false;
+  }
+}
+
+/* 色点三档取告警语义：恢复=绿、critical=红、warning=琥珀、其余（info / 已静音）灰。
+ * 恢复优先于级别——同一条「主备出口同时不可用」恢复之后不再是红的。 */
+function record_dot(event: AlertEvent): string {
+  if (event.resolved) return "is-ok";
+  if (event.severity === "critical") return "is-bad";
+  if (event.severity === "warning") return "is-warn";
+  return "";
+}
+
+const RECORD_SOURCE: Record<string, string> = {
+  failover: "src_failover",
+  disk: "src_disk",
+  cert: "src_cert",
+  power: "src_power",
+  observability: "src_observability",
+  system: "src_system",
+  test: "src_test",
+};
+
+function record_source(event: AlertEvent): string {
+  const key = RECORD_SOURCE[event.source];
+  return key ? t(`wan_quality.${key}`) : event.source;
+}
+
+/* 次行只写「时间 · 细节」：细节来自告警后端拼好的 detail，前端不再加解读。
+ * 累计次数只在 >1 时出现——每条都写「累计 1 次」是给读者加噪声。 */
+function record_sub(event: AlertEvent): string {
+  const parts = [format_time(event.last_at)];
+  if (event.detail) parts.push(event.detail);
+  if (event.count > 1) parts.push(t("wan_quality.records_count", { n: event.count }));
+  return parts.join(" · ");
+}
 
 /* 绘图区高度 200 与稿 #f-t5 一致；丢包没有 ms 量纲，贴底用 0–阈值 的满量程单独缩放，
  * 图注写明这一点，避免把「丢包线贴着 0」读成「延迟 0」。 */
@@ -1156,45 +1187,57 @@ function signed(value: number | null): string {
       </div>
     </section>
 
-    <!-- D 最近记录：≤5 条、时间在左 -->
-    <section class="pg-sec pg-sec--panel wq-hist">
+    <!-- D 最近记录（N42）：事件流，只记异常与恢复；稿 12 条、时间在左 -->
+    <section class="pg-sec pg-sec--panel wq-rec">
       <div class="pg-sec__head">
-        {{ t("wan_quality.section_history") }}
-        <span class="pg-note">{{ t("wan_quality.history_note", {
-          secs: snapshot.interval_secs,
-        }) }}</span>
+        {{ t("wan_quality.section_records") }}
+        <span class="pg-note">{{ t("wan_quality.records_note") }}</span>
         <div class="pg-sec__act">
-          <n-select
-            v-if="historyOptions.length"
-            v-model:value="historyId"
-            :options="historyOptions"
-            :placeholder="t('wan_quality.history_target')"
-            class="wq-hist-pick"
-          />
+          <router-link class="list-act is-muted" to="/alerts">
+            {{ t("wan_quality.records_all") }} →
+          </router-link>
         </div>
       </div>
-      <div class="pg-sec__body is-flush">
-        <ListTable
-          :cols="hist_cols"
-          :rows="historyRows"
-          density="compact"
-          :row-key="(row: any) => String(row.ts)"
-          :empty-title="historyEmptyTitle"
-          :empty-hint="historyEmptyHint"
+      <div class="pg-sec__body">
+        <div v-if="recordsError" class="wq-msg">
+          {{ t("wan_quality.records_error") }} · {{ recordsError }}
+        </div>
+        <div
+          v-else-if="!recordRows.length"
+          class="wq-rec-empty"
         >
-          <template #cell-time="{ row }">
-            <span class="wq-mono">{{ format_time(row.ts) }}</span>
-          </template>
-          <template #cell-sent="{ row }">{{ row.sent }}</template>
-          <template #cell-received="{ row }">{{ row.received }}</template>
-          <template #cell-loss="{ row }">{{ format_loss(row.loss_pct) }}</template>
-          <template #cell-avg="{ row }">{{ format_ms(row.rtt_avg_ms) }}</template>
-          <template #cell-min="{ row }">{{ format_ms(row.rtt_min_ms) }}</template>
-          <template #cell-max="{ row }">{{ format_ms(row.rtt_max_ms) }}</template>
-          <template #cell-jitter="{ row }">
-            {{ format_ms(row.jitter_ms) }}
-          </template>
-        </ListTable>
+          <div class="t">
+            {{
+              recordsLoading
+                ? t("wan_quality.chart_loading")
+                : t("wan_quality.records_empty")
+            }}
+          </div>
+          <div v-if="!recordsLoading" class="h">
+            {{ t("wan_quality.records_empty_hint") }}
+          </div>
+        </div>
+        <div v-else class="wq-rec-list">
+          <div
+            v-for="ev in recordRows"
+            :key="ev.id"
+            class="wq-rec-row"
+          >
+            <span class="wq-rec-dot" :class="record_dot(ev)" />
+            <span class="wq-rec-tx">
+              <span class="wq-rec-t">{{ ev.title }}</span>
+              <span class="wq-rec-s" :title="record_sub(ev)">{{
+                record_sub(ev)
+              }}</span>
+            </span>
+            <span class="wq-rec-r">
+              <span v-if="ev.resolved" class="wq-rec-ok">{{
+                t("wan_quality.records_resolved")
+              }}</span>
+              <span class="wq-rec-src">{{ record_source(ev) }}</span>
+            </span>
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -1321,8 +1364,109 @@ function signed(value: number | null): string {
   color: var(--v0-bad, #b91c1c);
 }
 
-.wq-hist-pick {
-  width: 200px;
+/* 记录段（N42）：一行一条事件 = 色点 + 标题/次行 + 右缘（恢复徽标 + 来源）。
+ * 不做行表：事件没有列可比，套 7 列轨道只会把标题挤成半行；
+ * 行高按内容（标题 13 + 次行 11.5），12 条约 560，与稿的 3 行砖同量级。 */
+.wq-rec-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.wq-rec-row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+}
+
+.wq-rec-row:last-child {
+  border-bottom: 0;
+}
+
+.wq-rec-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--v0-idle, #b9c2ce);
+}
+
+.wq-rec-dot.is-ok {
+  background: var(--v0-ok, #15803d);
+}
+
+.wq-rec-dot.is-warn {
+  background: var(--v0-warn, #b45309);
+}
+
+.wq-rec-dot.is-bad {
+  background: var(--v0-bad, #b91c1c);
+}
+
+.wq-rec-tx {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wq-rec-t {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--v0-txt, #161b23);
+  /* 告警标题来自后端（含证书 id 等长串）：一行装不下就截，全文进 title。 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wq-rec-s {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--v0-mut, #6a7480);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wq-rec-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.wq-rec-ok {
+  color: var(--v0-ok, #15803d);
+}
+
+.wq-rec-src {
+  color: var(--v0-faint, #98a1ad);
+}
+
+.wq-rec-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 0;
+}
+
+.wq-rec-empty .t {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--v0-txt, #161b23);
+}
+
+.wq-rec-empty .h {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--v0-mut, #6a7480);
 }
 
 /* 24 小时段（N39b）：读数 → 三线图 → 分段统计，三段共用一张卡，内部用分隔线分组。

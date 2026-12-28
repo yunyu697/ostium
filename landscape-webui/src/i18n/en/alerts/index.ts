@@ -29,6 +29,7 @@ export default {
   col_actions: "Actions",
   status_unread: "Unread",
   status_read: "Read",
+  status_resolved: "Recovered",
   status_silenced: "Silenced",
   status_silenced_until: "Silenced until {time}",
   severity_info: "Info",

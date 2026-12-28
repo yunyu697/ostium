@@ -26,6 +26,7 @@ export default {
   col_actions: "操作",
   status_unread: "未读",
   status_read: "已读",
+  status_resolved: "已恢复",
   status_silenced: "静音中",
   status_silenced_until: "静音至 {time}",
   severity_info: "信息",

@@ -153,6 +153,9 @@ function isSilenced(event: AlertEvent): boolean {
 }
 
 function statusLabel(event: AlertEvent): string {
+  /* 恢复是系统自动确认的结果，和「人看过」不是一件事：只说已读会把
+   * 「问题好了」读成「有人点过」。恢复优先于静音与已读。 */
+  if (event.resolved) return t("alerts.status_resolved");
   if (isSilenced(event))
     return t("alerts.status_silenced_until", {
       time: formatDateTime(event.silenced_until),
@@ -163,6 +166,7 @@ function statusLabel(event: AlertEvent): string {
 }
 
 function statusClass(event: AlertEvent): string {
+  if (event.resolved) return "is-resolved";
   if (isSilenced(event)) return "is-silenced";
   return event.acknowledged ? "is-read" : "is-unread";
 }
@@ -979,6 +983,11 @@ onMounted(() => refresh());
 
 .al-status.is-silenced {
   color: var(--hig-warn);
+}
+
+/* 恢复是系统自动确认的结论，颜色要与「已读」分开：灰说「看过了」，绿说「问题没了」。 */
+.al-status.is-resolved {
+  color: var(--hig-ok);
 }
 
 .al-actions {

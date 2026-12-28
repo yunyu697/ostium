@@ -26,6 +26,8 @@ export interface AlertEvent {
   dedupe_key: string;
   count: number;
   acknowledged: boolean;
+  /** 只有「状态已恢复、由系统自动确认」才为 true；用户手工 ack 不算恢复。 */
+  resolved: boolean;
   silenced_until: number | null;
   delivery: AlertDelivery;
 }
