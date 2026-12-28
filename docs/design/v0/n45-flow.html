@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Ostium v0 · N45 稿：/flow 栏结构对齐 §7.3（2 栏 1fr / 560 常驻面板）</title>
+<link rel="stylesheet" href="v0.css">
+<style>
+/* N45 稿专用：只在 v0.css 之上补「页壳 + 2 栏 + 常驻面板」三段，不改 v0 令牌 */
+.screen.n45-1440{width:1440px;height:900px}
+.n45 .main{min-width:0}
+.n45 .top{gap:14px}
+/* 页壳：全宽（豁免全站 1600 上限），竖向内距 20，水平 0 */
+.n45 .pg{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:20px;padding:20px 0;min-width:0}
+.n45 .pg.narrow{gap:16px;padding:16px 0}
+.n45 .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.n45 .hd .tx{min-width:0}
+.n45 .hd h1{margin:0;font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.2px}
+.n45 .hd .lede{margin-top:6px;font-size:14px;line-height:1.5;color:var(--mut);max-width:760px}
+.n45 .hd .act{display:flex;gap:12px;flex:none}
+/* A 段筛选条：高 40，计数在左、筛在右 */
+.n45 .tools{display:flex;align-items:center;gap:8px;height:40px;flex:0 0 40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12px;color:var(--mut)}
+.n45 .tools .count{color:#4a545f;white-space:nowrap}
+.n45 .tools .grow{flex:1 1 auto}
+.n45 .tools .inp{width:240px;height:30px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;padding:0 10px;color:var(--faint);background:#fbfcfe;white-space:nowrap;overflow:hidden}
+.n45 .tools .sel{width:116px;height:30px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#fff;color:#4a545f;white-space:nowrap}
+.n45 .tools .meta{font-size:11px;color:var(--faint);white-space:nowrap}
+/* 出口审计条 */
+.n45 .audit{flex:0 0 auto;display:flex;align-items:baseline;gap:8px;padding:10px 12px;border:1px solid #f0d8bd;border-radius:10px;background:var(--note);font-size:12px;line-height:18px}
+.n45 .audit .tag{flex:none;font-weight:600;color:var(--warn)}
+.n45 .audit .body{display:flex;flex-wrap:wrap;gap:4px 12px;color:#5a6470;min-width:0}
+.n45 .audit .item{overflow-wrap:anywhere}
+.n45 .audit .tip{color:var(--faint)}
+/* 2 栏：1fr / 560（1440 档 1fr / 420） */
+.n45 .shell{display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:16px;min-width:0}
+.n45 .shell.narrow{grid-template-columns:minmax(0,1fr) 420px;gap:12px}
+/* B 段行表（行高 118，不加高） */
+.n45 .list{background:var(--panel);border-radius:16px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.n45 .list .lh{height:48px;flex:0 0 48px;display:flex;align-items:center;gap:9px;padding:0 20px;border-bottom:1px solid var(--line2)}
+.n45 .list .lh b{font-size:15px;font-weight:650;color:#222b36}
+.n45 .list .lh .s{font-size:11.5px;color:var(--faint)}
+.n45 .thead{height:36px;flex:0 0 36px;display:flex;align-items:center;background:var(--line2);font-size:11px;color:var(--faint)}
+.n45 .trow{height:118px;flex:0 0 118px;display:flex;align-items:center;border-top:1px solid var(--line2);font-size:12.5px;color:#37414e}
+.n45 .trow.sel{background:#f7f9fc;box-shadow:inset 3px 0 0 var(--acc)}
+.n45 .trow > *{padding:0 14px;min-width:0}
+.n45 .c1{width:520px;display:flex;flex-direction:column;gap:5px;justify-content:center}
+.n45 .c1 b{font-size:15px;font-weight:650;color:#1b222c}
+.n45 .c1 .sub{font-size:11.5px;color:var(--faint);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.n45 .c2{width:120px;text-align:right;font-weight:650;font-size:15px}
+.n45 .c3{width:420px;display:flex;flex-wrap:wrap;gap:6px}
+.n45 .c4{width:140px}
+.n45 .c5{width:200px;color:var(--mut)}
+.n45 .c6{width:236px;margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:14px;color:var(--acc)}
+.n45 .chip2{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:999px;background:var(--line2);font-size:11px;color:#4a545f;white-space:nowrap}
+.n45 .chip2.ok{background:#e7f4ec;color:var(--ok)}
+.n45 .chip2.idle{background:#f0f2f6;color:#7b8592}
+.n45 .narrow .c1{width:300px}
+.n45 .narrow .c2{width:64px;font-size:13px}
+.n45 .narrow .c3{width:186px}
+.n45 .narrow .c4{width:86px}
+.n45 .narrow .c5{width:118px;font-size:11.5px}
+.n45 .narrow .c6{width:120px;gap:10px;font-size:11.5px}
+.n45 .narrow .trow{height:118px;flex:0 0 118px}
+/* 右栏常驻面板：段一 默认策略 / 段二 选中 Flow / 段三 动作 */
+.n45 .side{background:var(--panel);border-radius:16px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.n45 .side .ph{height:52px;flex:0 0 52px;display:flex;align-items:center;gap:9px;padding:0 20px;border-bottom:1px solid var(--line2)}
+.n45 .side .ph b{font-size:15px;font-weight:650;color:#222b36}
+.n45 .side .ph .r{margin-left:auto;font-size:11px;color:var(--faint)}
+.n45 .pseg{padding:16px 20px;border-bottom:1px solid var(--line2);display:flex;flex-direction:column;gap:12px}
+.n45 .pseg .sh{display:flex;align-items:baseline;gap:8px}
+.n45 .pseg .sh .t{font-size:11px;letter-spacing:.06em;color:var(--faint)}
+.n45 .pseg .sh .id{margin-left:auto;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.n45 .pseg .line{font-size:13px;line-height:1.5;color:#4a545f}
+.n45 .pseg .acts{display:flex;flex-wrap:wrap;gap:8px}
+.n45 .pseg .acts .a{height:32px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12.5px;color:#3d4753;white-space:nowrap}
+.n45 .pseg .acts .a.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.n45 .obj-h{display:flex;align-items:center;gap:9px}
+.n45 .obj-h .dot{width:8px;height:8px;border-radius:999px;background:var(--ok);flex:0 0 8px}
+.n45 .obj-h .nm{font-size:17px;font-weight:650;color:#1b222c;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n45 .obj-h .id{font-size:11.5px;color:var(--faint);flex:none}
+.n45 .kvrow{display:flex;align-items:flex-start;gap:12px;font-size:13px;line-height:1.5}
+.n45 .kvrow .k{width:96px;flex:0 0 96px;color:var(--faint);font-size:12px}
+.n45 .kvrow .v{flex:1;min-width:0;color:#37414e;overflow-wrap:anywhere}
+.n45 .kvrow .v.mut2{color:#8b95a1}
+.n45 .narrow .kvrow .k{width:76px;flex:0 0 76px}
+.n45 .narrow .kvrow{font-size:12.5px}
+.n45 .pseg .note{background:none;padding:0;font-size:13px;line-height:1.6;color:#4a545f}
+.n45 .pseg.acts-only{border-bottom:none;margin-top:auto}
+.n45 .side.is-empty{align-self:start}
+.n45 .narrow .pseg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.n45 .narrow .pseg .acts .a{justify-content:center}
+</style>
+</head>
+<body>
+
+<!-- ============ 稿一：2560×1440，选中一条（2 栏 1fr / 560） ============ -->
+<section class="screen n45" id="n45-2560-sel">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部 52</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj on"><span class="ic">FL</span><span class="nm">分流策略</span><span class="v">4 条</span></div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62% 拦</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">系统</div>
+    <div class="obj"><span class="ic">LG</span><span class="nm">事件日志</span><span class="v">昨夜 12</span></div>
+    <div class="obj"><span class="ic">AB</span><span class="nm">关于 / 诊断</span><span class="v">26 天</span></div>
+    <div class="tree-foot">N45 稿：栏结构按 §7.3 T2 收口——左 1fr 行表、右 560 常驻面板，抽屉不下沉。</div>
+  </aside>
+
+  <div class="main">
+    <div class="top">
+      <span class="crumb">规则<b>分流策略</b></span>
+      <span class="sp"></span>
+      <div class="mini" style="color:#98a1ad">14:02:07 刷新</div>
+    </div>
+
+    <div class="pg">
+      <div class="hd">
+        <div class="tx">
+          <h1>分流策略</h1>
+          <div class="lede">自定义 Flow 先按入口规则匹配客户端，未命中的流量交给默认 Flow；应用托管的 Flow 只读，修改请去对应应用页。</div>
+        </div>
+        <div class="act">
+          <span class="btn p">新建 Flow</span>
+        </div>
+      </div>
+
+      <div class="tools">
+        <span class="count">共 4 个自定义 Flow · 启用 3 · 应用托管 1</span>
+        <span class="grow"></span>
+        <span class="inp">搜名称 / #编号 / 备注</span>
+        <span class="sel">状态：全部 <span>⌄</span></span>
+        <span class="sel">归属：全部 <span>⌄</span></span>
+        <span class="meta">最近保存 14:02</span>
+      </div>
+
+      <div class="audit">
+        <span class="tag">出口审计</span>
+        <span class="body">
+          <span class="item"><b>2 个出口指不到地方</b></span>
+          <span class="item">#1 NAS 内网直连 · 链路已不存在（wan-links 里没有 L-OLD）</span>
+          <span class="item">#4 IoT 隔离 · 网卡不在主机上（wlan9）</span>
+          <span class="tip">只提示，不改配置</span>
+        </span>
+      </div>
+
+      <div class="shell">
+        <div class="list">
+          <div class="lh"><b>Flow 列表</b><span class="s">按最近保存倒序</span></div>
+          <div class="thead">
+            <span class="c1" style="padding:0 14px">Flow</span>
+            <span class="c2" style="padding:0 14px">入口规则</span>
+            <span class="c3" style="padding:0 14px">出口</span>
+            <span class="c4" style="padding:0 14px">状态</span>
+            <span class="c5" style="padding:0 14px">最近保存</span>
+            <span class="c6" style="padding:0 14px">操作</span>
+          </div>
+
+          <div class="trow sel">
+            <div class="c1">
+              <b>NAS 内网直连</b>
+              <div class="sub"><span>#1</span><span>·</span><span>入口：192.168.10.20 / 21</span></div>
+            </div>
+            <div class="c2">3</div>
+            <div class="c3"><span class="chip2">LAN 192.168.10.0/24</span></div>
+            <div class="c4"><span class="chip2 ok">已启用</span></div>
+            <div class="c5">12-28 13:41</div>
+            <div class="c6"><span>查看</span><span>编辑</span><span>⋯</span></div>
+          </div>
+
+          <div class="trow">
+            <div class="c1">
+              <b>访客默认直连</b>
+              <div class="sub"><span>#2</span><span>·</span><span class="chip2">应用托管 · GuestWiFi</span></div>
+            </div>
+            <div class="c2">2</div>
+            <div class="c3"><span class="chip2">WAN2 联通 300M</span></div>
+            <div class="c4"><span class="chip2 ok">已启用</span></div>
+            <div class="c5">12-27 21:08</div>
+            <div class="c6"><span>查看</span><span>在应用管理</span><span>⋯</span></div>
+          </div>
+
+          <div class="trow">
+            <div class="c1">
+              <b>Docker 出网</b>
+              <div class="sub"><span>#3</span><span>·</span><span>入口：netns docker0</span></div>
+            </div>
+            <div class="c2">5</div>
+            <div class="c3"><span class="chip2">WAN1 电信 1000M</span><span class="chip2">出口组 代理</span></div>
+            <div class="c4"><span class="chip2 idle">已停用</span></div>
+            <div class="c5">12-26 09:12</div>
+            <div class="c6"><span>查看</span><span>编辑</span><span>⋯</span></div>
+          </div>
+
+          <div class="trow">
+            <div class="c1">
+              <b>IoT 隔离</b>
+              <div class="sub"><span>#4</span><span>·</span><span>入口：192.168.30.0/24</span></div>
+            </div>
+            <div class="c2">4</div>
+            <div class="c3"><span class="chip2">LAN 192.168.30.0/24</span><span class="chip2">出口组 IoT</span></div>
+            <div class="c4"><span class="chip2 ok">已启用</span></div>
+            <div class="c5">12-24 18:33</div>
+            <div class="c6"><span>查看</span><span>编辑</span><span>⋯</span></div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="ph"><b>默认策略</b><span class="r">#0 · 系统兜底</span></div>
+
+          <div class="pseg">
+            <div class="sh"><span class="t">兜底 · 未命中任何自定义 Flow 的流量</span></div>
+            <div class="line">未命中的流量一律交给默认 Flow（#0），出口跟随默认作用域；它不保存入口规则，也不能删除。</div>
+            <div class="acts">
+              <span class="a">默认 Flow 详情</span>
+              <span class="a">DNS 规则</span>
+              <span class="a">目标 IP 规则</span>
+              <span class="a">清路由缓存</span>
+              <span class="a">路由追踪</span>
+            </div>
+          </div>
+
+          <div class="pseg" style="border-bottom:none">
+            <div class="sh"><span class="t">选中的 Flow</span><span class="id">#1</span></div>
+            <div class="obj-h"><span class="dot"></span><span class="nm">NAS 内网直连</span><span class="id">已启用</span></div>
+            <div class="kvrow"><span class="k">入口规则</span><span class="v">3 条（IP 2 · 域名 1）</span></div>
+            <div class="kvrow"><span class="k">出口</span><span class="v">LAN 192.168.10.0/24</span></div>
+            <div class="kvrow"><span class="k">归属应用</span><span class="v mut2">— 自建</span></div>
+            <div class="kvrow"><span class="k">最近保存</span><span class="v">12-28 13:41</span></div>
+            <div class="kvrow"><span class="k">备注</span><span class="v">内网 NAS 全部走 LAN，不出外网</span></div>
+          </div>
+
+          <div class="pseg acts-only">
+            <div class="acts"><span class="a p">查看这条 Flow</span><span style="font-size:11.5px;color:#98a1ad;align-self:center">编辑与删除在行内 ⋯ 或详情页</span></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 稿二：2560×1440，未选中（面板不关，给一句去处） ============ -->
+<section class="screen n45" id="n45-2560-none">
+  <aside class="tree">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部 52</span><span class="chip">链路 3</span><span class="chip">设备 34</span><span class="chip">应用 8</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj on"><span class="ic">FL</span><span class="nm">分流策略</span><span class="v">4 条</span></div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard Home</span><span class="v">62% 拦</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="obj"><span class="ic">do</span><span class="nm">Docker</span><span class="v">3 容器</span></div>
+    <div class="grp">系统</div>
+    <div class="obj"><span class="ic">LG</span><span class="nm">事件日志</span><span class="v">昨夜 12</span></div>
+    <div class="obj"><span class="ic">AB</span><span class="nm">关于 / 诊断</span><span class="v">26 天</span></div>
+    <div class="tree-foot">未选中时面板只留兜底段 + 一句去处，不画插图、不预选第一行。</div>
+  </aside>
+
+  <div class="main">
+    <div class="top">
+      <span class="crumb">规则<b>分流策略</b></span>
+      <span class="sp"></span>
+      <div class="mini" style="color:#98a1ad">14:06:41 刷新</div>
+    </div>
+
+    <div class="pg">
+      <div class="hd">
+        <div class="tx">
+          <h1>分流策略</h1>
+          <div class="lede">自定义 Flow 先按入口规则匹配客户端，未命中的流量交给默认 Flow；应用托管的 Flow 只读，修改请去对应应用页。</div>
+        </div>
+        <div class="act">
+          <span class="btn p">新建 Flow</span>
+        </div>
+      </div>
+
+      <div class="tools">
+        <span class="count">共 4 个自定义 Flow · 启用 3 · 应用托管 1</span>
+        <span class="grow"></span>
+        <span class="inp">搜名称 / #编号 / 备注</span>
+        <span class="sel">状态：全部 <span>⌄</span></span>
+        <span class="sel">归属：全部 <span>⌄</span></span>
+        <span class="meta">最近保存 14:06</span>
+      </div>
+
+      <div class="audit">
+        <span class="tag">出口审计</span>
+        <span class="body">
+          <span class="item"><b>2 个出口指不到地方</b></span>
+          <span class="item">#1 NAS 内网直连 · 链路已不存在（wan-links 里没有 L-OLD）</span>
+          <span class="item">#4 IoT 隔离 · 网卡不在主机上（wlan9）</span>
+          <span class="tip">只提示，不改配置</span>
+        </span>
+      </div>
+
+      <div class="shell">
+        <div class="list">
+          <div class="lh"><b>Flow 列表</b><span class="s">按最近保存倒序</span></div>
+          <div class="thead">
+            <span class="c1" style="padding:0 14px">Flow</span>
+            <span class="c2" style="padding:0 14px">入口规则</span>
+            <span class="c3" style="padding:0 14px">出口</span>
+            <span class="c4" style="padding:0 14px">状态</span>
+            <span class="c5" style="padding:0 14px">最近保存</span>
+            <span class="c6" style="padding:0 14px">操作</span>
+          </div>
+
+          <div class="trow">
+            <div class="c1"><b>NAS 内网直连</b><div class="sub"><span>#1</span><span>·</span><span>入口：192.168.10.20 / 21</span></div></div>
+            <div class="c2">3</div>
+            <div class="c3"><span class="chip2">LAN 192.168.10.0/24</span></div>
+            <div class="c4"><span class="chip2 ok">已启用</span></div>
+            <div class="c5">12-28 13:41</div>
+            <div class="c6"><span>查看</span><span>编辑</span><span>⋯</span></div>
+          </div>
+
+          <div class="trow">
+            <div class="c1"><b>访客默认直连</b><div class="sub"><span>#2</span><span>·</span><span class="chip2">应用托管 · GuestWiFi</span></div></div>
+            <div class="c2">2</div>
+            <div class="c3"><span class="chip2">WAN2 联通 300M</span></div>
+            <div class="c4"><span class="chip2 ok">已启用</span></div>
+            <div class="c5">12-27 21:08</div>
+            <div class="c6"><span>查看</span><span>在应用管理</span><span>⋯</span></div>
+          </div>
+
+          <div class="trow">
+            <div class="c1"><b>Docker 出网</b><div class="sub"><span>#3</span><span>·</span><span>入口：netns docker0</span></div></div>
+            <div class="c2">5</div>
+            <div class="c3"><span class="chip2">WAN1 电信 1000M</span><span class="chip2">出口组 代理</span></div>
+            <div class="c4"><span class="chip2 idle">已停用</span></div>
+            <div class="c5">12-26 09:12</div>
+            <div class="c6"><span>查看</span><span>编辑</span><span>⋯</span></div>
+          </div>
+
+          <div class="trow">
+            <div class="c1"><b>IoT 隔离</b><div class="sub"><span>#4</span><span>·</span><span>入口：192.168.30.0/24</span></div></div>
+            <div class="c2">4</div>
+            <div class="c3"><span class="chip2">LAN 192.168.30.0/24</span><span class="chip2">出口组 IoT</span></div>
+            <div class="c4"><span class="chip2 ok">已启用</span></div>
+            <div class="c5">12-24 18:33</div>
+            <div class="c6"><span>查看</span><span>编辑</span><span>⋯</span></div>
+          </div>
+        </div>
+
+        <aside class="side is-empty">
+          <div class="ph"><b>默认策略</b><span class="r">#0 · 系统兜底</span></div>
+          <div class="pseg">
+            <div class="sh"><span class="t">兜底 · 未命中任何自定义 Flow 的流量</span></div>
+            <div class="line">未命中的流量一律交给默认 Flow（#0），出口跟随默认作用域；它不保存入口规则，也不能删除。</div>
+            <div class="acts">
+              <span class="a">默认 Flow 详情</span>
+              <span class="a">DNS 规则</span>
+              <span class="a">目标 IP 规则</span>
+              <span class="a">清路由缓存</span>
+              <span class="a">路由追踪</span>
+            </div>
+          </div>
+          <div class="pseg" style="border-bottom:none">
+            <div class="sh"><span class="t">选中的 Flow</span></div>
+            <div class="line" style="color:#8b95a1">从左侧选一条 Flow，这里显示它的入口规则、出口与归属；不预选第一行。</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 稿三：1440×900，2 栏 1fr / 420，面板仍常驻 ============ -->
+<section class="screen n45 n45-1440" id="n45-1440-sel">
+  <aside class="tree" style="width:288px;flex:0 0 288px">
+    <div class="brand"><i></i>Ostium</div>
+    <div class="chips"><span class="chip on">全部 52</span><span class="chip">链路 3</span><span class="chip">设备 34</span></div>
+    <div class="grp">链路 · WAN / LAN</div>
+    <div class="obj"><span class="ic">W1</span><span class="nm">WAN1 电信 1000M</span><span class="v">862↓</span></div>
+    <div class="obj"><span class="ic">W2</span><span class="nm">WAN2 联通 300M</span><span class="v">待机</span></div>
+    <div class="obj"><span class="ic">LA</span><span class="nm">LAN 192.168.10.1</span><span class="v">34 台</span></div>
+    <div class="grp">规则 · 3 组</div>
+    <div class="obj on"><span class="ic">FL</span><span class="nm">分流策略</span><span class="v">4 条</span></div>
+    <div class="obj"><span class="ic">DR</span><span class="nm">直连规则</span><span class="v">2180</span></div>
+    <div class="obj"><span class="ic">PX</span><span class="nm">代理规则</span><span class="v">1180</span></div>
+    <div class="grp">应用 · 运行 5</div>
+    <div class="obj"><span class="ic">mi</span><span class="nm">mihomo</span><span class="v">86MB</span></div>
+    <div class="obj"><span class="ic">ag</span><span class="nm">AdGuard</span><span class="v">62% 拦</span></div>
+    <div class="obj"><span class="ic">ts</span><span class="nm">Tailscale</span><span class="v">4 节点</span></div>
+    <div class="tree-foot">1440 档：面板 560 → 420，仍常驻；<1440 才退化为抽屉。</div>
+  </aside>
+
+  <div class="main">
+    <div class="top">
+      <span class="crumb">规则<b>分流策略</b></span>
+      <span class="sp"></span>
+      <div class="mini" style="color:#98a1ad">14:09:02 刷新</div>
+    </div>
+
+    <div class="pg narrow">
+      <div class="hd">
+        <div class="tx">
+          <h1>分流策略</h1>
+          <div class="lede" style="font-size:13px">自定义 Flow 先按入口规则匹配客户端，未命中的流量交给默认 Flow；应用托管的 Flow 只读。</div>
+        </div>
+        <div class="act"><span class="btn p">新建 Flow</span></div>
+      </div>
+
+      <div class="tools">
+        <span class="count">共 4 · 启用 3 · 托管 1</span>
+        <span class="grow"></span>
+        <span class="inp" style="width:156px">搜名称 / #编号</span>
+        <span class="sel" style="width:104px">状态：全部 ⌄</span>
+        <span class="sel" style="width:104px">归属：全部 ⌄</span>
+        <span class="meta">14:09</span>
+      </div>
+
+      <div class="audit">
+        <span class="tag">出口审计</span>
+        <span class="body">
+          <span class="item"><b>2 个出口指不到地方</b></span>
+          <span class="item">#1 NAS 内网直连 · 链路已不存在</span>
+          <span class="item">#4 IoT 隔离 · 网卡不在主机上（wlan9）</span>
+          <span class="tip">只提示，不改配置</span>
+        </span>
+      </div>
+
+      <div class="shell narrow">
+        <div class="list">
+          <div class="lh"><b>Flow 列表</b></div>
+          <div class="thead" style="height:34px;flex:0 0 34px">
+            <span class="c1" style="padding:0 12px">Flow</span>
+            <span class="c2" style="padding:0 12px">规则</span>
+            <span class="c3" style="padding:0 12px">出口</span>
+            <span class="c4" style="padding:0 12px">状态</span>
+            <span class="c5" style="padding:0 12px">保存</span>
+            <span class="c6" style="padding:0 12px">操作</span>
+          </div>
+          <div class="trow sel">
+            <div class="c1"><b>NAS 内网直连</b><div class="sub"><span>#1</span><span>·</span><span>192.168.10.20</span></div></div>
+            <div class="c2">3</div>
+            <div class="c3"><span class="chip2">LAN /24</span></div>
+            <div class="c4"><span class="chip2 ok">启用</span></div>
+            <div class="c5">12-28</div>
+            <div class="c6"><span>查看</span><span>⋯</span></div>
+          </div>
+          <div class="trow">
+            <div class="c1"><b>访客默认直连</b><div class="sub"><span>#2</span><span>·</span><span class="chip2">托管 GuestWiFi</span></div></div>
+            <div class="c2">2</div>
+            <div class="c3"><span class="chip2">WAN2</span></div>
+            <div class="c4"><span class="chip2 ok">启用</span></div>
+            <div class="c5">12-27</div>
+            <div class="c6"><span>查看</span><span>⋯</span></div>
+          </div>
+          <div class="trow">
+            <div class="c1"><b>Docker 出网</b><div class="sub"><span>#3</span><span>·</span><span>netns docker0</span></div></div>
+            <div class="c2">5</div>
+            <div class="c3"><span class="chip2">WAN1</span></div>
+            <div class="c4"><span class="chip2 idle">停用</span></div>
+            <div class="c5">12-26</div>
+            <div class="c6"><span>查看</span><span>⋯</span></div>
+          </div>
+          <div class="trow">
+            <div class="c1"><b>IoT 隔离</b><div class="sub"><span>#4</span><span>·</span><span>192.168.30.0/24</span></div></div>
+            <div class="c2">4</div>
+            <div class="c3"><span class="chip2">LAN 30</span></div>
+            <div class="c4"><span class="chip2 ok">启用</span></div>
+            <div class="c5">12-24</div>
+            <div class="c6"><span>查看</span><span>⋯</span></div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="ph" style="height:44px;flex:0 0 44px;padding:0 16px"><b>默认策略</b><span class="r">#0</span></div>
+          <div class="pseg" style="padding:12px 16px;gap:8px">
+            <div class="line" style="font-size:12px">未命中的流量交给默认 Flow（#0），出口跟随默认作用域，不能删除。</div>
+            <div class="acts"><span class="a" style="height:28px;font-size:11.5px">默认 Flow 详情</span><span class="a" style="height:28px;font-size:11.5px">DNS 规则</span><span class="a" style="height:28px;font-size:11.5px">目标 IP 规则</span><span class="a" style="height:28px;font-size:11.5px">清路由缓存</span><span class="a" style="height:28px;font-size:11.5px">路由追踪</span></div>
+          </div>
+          <div class="pseg" style="padding:12px 16px;gap:8px;border-bottom:none">
+            <div class="obj-h"><span class="dot"></span><span class="nm" style="font-size:15px">NAS 内网直连</span><span class="id">#1</span></div>
+            <div class="kvrow"><span class="k">入口规则</span><span class="v">3 条</span></div>
+            <div class="kvrow"><span class="k">出口</span><span class="v">LAN 192.168.10.0/24</span></div>
+            <div class="kvrow"><span class="k">归属应用</span><span class="v mut2">— 自建</span></div>
+            <div class="kvrow"><span class="k">最近保存</span><span class="v">12-28 13:41</span></div>
+            <div class="kvrow"><span class="k">备注</span><span class="v">内网 NAS 走 LAN</span></div>
+            <div class="acts"><span class="a p" style="height:30px;font-size:12px">查看这条 Flow</span></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
