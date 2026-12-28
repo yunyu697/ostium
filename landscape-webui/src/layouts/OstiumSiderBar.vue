@@ -17,6 +17,8 @@ import { useMediaQuery } from "@vueuse/core";
 import CopyRight from "@/components/CopyRight.vue";
 import OstiumMark from "@/components/brand/OstiumMark.vue";
 import { useAppsCatalog } from "@/stores/apps_catalog";
+import { get_status } from "@/api/apps";
+import { get_docker_container_summarys } from "@/api/docker";
 import type { AppKind } from "@/api/apps";
 import { useAppsRuntimeStore } from "@/stores/apps_runtime";
 import { useLanDeviceStore } from "@/stores/lan_device";
@@ -66,6 +68,10 @@ const ifaceStats = ref<IfaceRealtimeStat[]>([]);
 const alarmUnacked = ref<number | null>(null);
 const revisions = ref<ConfigRevisionMeta[]>([]);
 const revisionsLoadFailed = ref(false);
+/** 应用行读数（帧 L25–29）：只有「一次请求就能拿到」的才出，取不到就不显示读数。
+ *  接了两项：Tailscale 对端数（`/apps/tailscale/status` 的 `tailscale.peer_count`）、
+ *  Docker 容器数（`/docker/containers` 的条数）。其余三项判死不接，理由见 LANDING §6.41。 */
+const appRail = ref<Record<string, string>>({});
 
 /** 速率只认 iface_stats（后端实时读数）；没采到就是未知。 */
 const rateByIndex = computed(() => {
@@ -109,29 +115,40 @@ function readingOf(row: RailRow): string {
       );
     case "lan-hosts":
       return t("routes.rail_hosts", { n: lanDevices.devices.length });
-    case "app-run":
+    case "app-run": {
+      // 先给帧里的那种读数（节点 / 容器），拿不到才退回运行态
+      const extra = appRail.value[row.appKind ?? ""];
+      if (extra) return extra;
       return appsRuntime.isRunning(row.appKind ?? "")
         ? t("routes.rail_app_on")
         : t("routes.rail_app_off");
+    }
     case "alerts":
       return alarmUnacked.value === null
-        ? "未知"
+        ? ""
         : t("routes.rail_alerts", { n: alarmUnacked.value });
     case "backups":
       return revisionsLoadFailed.value
-        ? "未知"
+        ? ""
         : t("routes.rail_backups", { n: revisions.value.length });
     case "update":
       return updateText.value;
     case "uptime":
       return uptimeDays.value === null
-        ? "未知"
+        ? ""
         : t("routes.rail_uptime", { n: uptimeDays.value });
     case "rules":
-      // 后端没有「按动作统计规则条数」的字段（N13 核过），不拿命中数冒充条数
-      return "未知";
+      // 帧 L31–33 是规则条数（2180 / 1180 / 760）。判死不接（LANDING §6.41）：
+      // 要出这个数得新增后端只读接口去读内核控制器的 `/rules`，而本机唯一能编译后端
+      // 的副本落后三十多批、全量重同步 + 编译的代价远超三行导航装饰；且「规则条数」
+      // 与用户真正关心的「规则在吃流量」不是一回事，后者在 mihomo 家页已有命中榜。
+      // 帧里没有「未知」这两个字，所以这里不出读数，而不是写「未知」占位。
+      return "";
     case "nodes":
-      return "未知";
+      // 帧 L40 是「9 节点」。拓扑节点数是拓扑页画布的构图产物（链路 + 设备 + LLDP
+      // 对端 + 容器网段一起算），侧栏要出这个数就得把拓扑页的算法搬进导航栏，
+      // 两处算法必然漂移，于是判死不出读数（LANDING §6.41）。
+      return "";
     default:
       return "";
   }
@@ -293,6 +310,34 @@ function openPage(name: string) {
 
 /* ─────────────── 数据装载 ─────────────── */
 
+/** 应用行读数：只接「一次请求能拿到」的两项，且只在应用启用时才问。
+ *  Tailscale 走 `/apps/tailscale/status`（对端数在快照里），Docker 走 `/docker/containers`
+ *  的条数；两项都是单请求，不轮询。取不到就让那一行退回运行态，不写「未知」。 */
+async function loadAppReadings() {
+  const kinds = appsCatalog.enabledKinds;
+  if (kinds.includes("tailscale")) {
+    void get_status("tailscale")
+      .then((s) => {
+        const n = s?.tailscale?.peer_count;
+        if (typeof n === "number") {
+          appRail.value = { ...appRail.value, tailscale: t("routes.rail_app_peers", { n }) };
+        }
+      })
+      .catch(() => undefined);
+  }
+  if (kinds.includes("docker")) {
+    void get_docker_container_summarys()
+      .then((list) => {
+        if (!Array.isArray(list)) return;
+        appRail.value = {
+          ...appRail.value,
+          docker: t("routes.rail_app_containers", { n: list.length }),
+        };
+      })
+      .catch(() => undefined);
+  }
+}
+
 async function loadObjects() {
   const [list, statsResp, alertResp] = await Promise.all([
     ifaces().catch(() => null),
@@ -311,7 +356,7 @@ async function loadObjects() {
     revisionsLoadFailed.value = true;
   }
 
-  void appsCatalog.LOAD();
+  void appsCatalog.LOAD().then(() => loadAppReadings()).catch(() => undefined);
   void appsRuntime.LOAD();
   void lanDevices.UPDATE_INFO().catch(() => undefined);
   void sysInfo.UPDATE_INFO().catch(() => undefined);
@@ -434,7 +479,7 @@ watch(
             <span v-if="expanded" class="rt-nm">
               {{ row.labelKey ? t(row.labelKey) : row.label }}
             </span>
-            <span v-if="expanded && row.reading" class="rt-val">{{
+            <span v-if="expanded && row.reading && readingOf(row)" class="rt-val">{{
               readingOf(row)
             }}</span>
           </button>

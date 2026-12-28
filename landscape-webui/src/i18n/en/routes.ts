@@ -105,6 +105,8 @@ export default {
   rail_hosts: "{n} hosts",
   rail_app_on: "Running",
   rail_app_off: "Stopped",
+  rail_app_peers: "{n} nodes",
+  rail_app_containers: "{n} containers",
   rail_alerts: "{n} open",
   rail_backups: "{n} versions",
   rail_update_ok: "Update ready",

@@ -106,6 +106,8 @@ export default {
   rail_hosts: "{n} 台",
   rail_app_on: "运行",
   rail_app_off: "已停",
+  rail_app_peers: "{n} 节点",
+  rail_app_containers: "{n} 容器",
   rail_alerts: "{n} 未处理",
   rail_backups: "{n} 版",
   rail_update_ok: "可升级",

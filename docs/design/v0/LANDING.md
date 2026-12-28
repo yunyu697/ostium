@@ -947,3 +947,67 @@ N37 之后 i18n 的 `not_found.desc` 写的是「没有访问记录表，所以�
 | 1440 搜对象展开 | `refocus-2026-12-27\fin\n58-404-1440-search.png` | 60,214 |
 
 门禁：`vue-tsc --noEmit` 0 错、`npm run build` 通过、`npm test` 28 文件 171 例（新增 `recent_places.test.ts` 4 例）、`frame:check` 通过。
+### §6.41 左栏对象树：应用行读数与规则三行（N50 + N51）
+
+N50、N51 原是两个待开工项，本批合成一次落地：两处都在同一个 `readingOf` 里（应用行 `app-run`、规则组 `rules`），拆开就是把同一段代码改两遍。顺带收掉同型的「拓扑全图」行。
+
+#### 帧元素 → 落点
+
+| 帧元素（f-t1 L24–33、L40） | 落点与口径 |
+| --- | --- |
+| L24「应用 · 运行 5」组头 | 组头按启用数算，本批未改 |
+| L25 mihomo `86MB` | `app-run`，**不出这个数**（见降级 1） |
+| L26 AdGuard `62% 拦` | `app-run`，**不出这个数**（见降级 2） |
+| L27 Mosquitto `12 订阅` | `app-run`，**不出这个数**（见降级 3） |
+| L28 Tailscale `4 节点` | `app-run` → `GET /apps/tailscale/status` 的 `tailscale.peer_count`，接住了 |
+| L29 Docker `3 容器` | `app-run` → `GET /docker/containers` 的条数，接住了 |
+| L31–33 直连 2180 / 代理 1180 / 阻断 760 | `rules` 三行**整组不出读数**（见降级 4） |
+| L40 拓扑全图 `9 节点` | `nodes` **不出读数**（见降级 5） |
+
+#### 机侧读数（2560×1440 与 1440×900，同一探针 `probe-rail.mjs`）
+
+| 项 | 帧 | 2560 | 1440 |
+| --- | --- | --- | --- |
+| 应用五行顺序 | mi / ag / mo / ts / do | mi / ag / mo / ts / do | 同 |
+| Tailscale 读数 | `4 节点` | `4 节点` | `4 节点` |
+| Docker 读数 | `3 容器` | `3 容器` | `3 容器` |
+| 其余三行读数 | 86MB / 62% 拦 / 12 订阅 | 运行 / 运行 / 运行 | 同 |
+| 规则三行读数 | 2180 / 1180 / 760 | 无（不渲染空 span） | 无 |
+| 拓扑全图读数 | 9 节点 | 无 | 无 |
+| 全栏 `未知` 计数 | 0 | **0** | **0** |
+| 右栏宽 | 288 | 288 | 288 |
+| 横向溢出（栏 / 文档） | 0 | 0 / 0 | 0 / 0 |
+| 纵向滚动（栏内） | — | 0 | 38（栏内滚动） |
+| 应用级 console 错 / 证书噪声 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+#### 与帧不同（四处，都记在这）
+
+1. **应用行只有两项有数**：Tailscale 走 `peer_count`、Docker 数容器条数，另外三行退回运行态（`运行` / `已停`）。退回而不是留空，是因为「这个应用现在跑着」本身就是单请求可得的信息，比空着有用；帧里那三个数做不到（理由见降级 1–3）。
+2. **规则三行整组不出读数**：帧里没有「未知」这两个字，所以不出数，也不写占位（§6.41 落地改动 2）。
+3. **拓扑全图不出读数**：同 2。
+4. **1440 左栏内部滚动 38px**：帧是 2560 基准，1440 下 18 行放不进 900 高，滚动发生在 `.rt-scroll` 内部，页面本身不滚（`docOverflow 0`）。行高是帧令牌，不为了「一屏塞下」改行高（这是硬约束：派生档不许回头改帧令牌）。
+
+#### 落地时按机侧读数改掉的三处
+
+1. **应用行序曾经是字母序**：初版沿用 `orderApps` 的字母序，机侧读出来是 ag / do / mi / mo / ts，而帧（八屏每一屏的对象树 + f-t1 应用卡）都是 mi / ag / mo / ts / do。这不是「示例排法」，是产品层级：代理内核 → DNS 拦截 → 消息 → 组网 → 容器。改 `lib/apps/order.ts` 加一张帧序位表 `APP_KIND_RANK`（mihomo 10 / sing-box 20 / adguard 30 / mosquitto 40 / tailscale 50 / zerotier 60 / docker 70，空档留 10 便于插），未登记的 kind 落在已登记项之后仍按名字排。**左栏、/apps 页、搜索候选三处共用这一张表**，不是各排一次；`order.test.ts` 加三例（帧序、同族插入、未登记兜底）。
+2. **「未知」占位全清**：`alerts` / `backups` / `uptime` / `nodes` / `rules` 五处原来在拿不到数时写「未知」，帧里没有这个词 → 全部改回空串；模板 `v-if` 从 `expanded && row.reading` 改成 `expanded && row.reading && readingOf(row)`，空读数连空 span 都不渲染（否则右缘留一条 0 宽占位）。
+3. **探针夹具两个坑**（写进台账候选）：`list_apps()` 与 `get_status()` 读的是**裸体**（`data.apps` / `data.tailscale`），套 `{data: …}` 信封会让 `enabledKinds` 变空、整个应用组从侧栏消失；`useSysInfo` 把响应体**直接当** `LandscapeStatus`（不是 `{router_status: …}`）。
+
+#### 降级
+
+1. **mihomo 内存不接**：只有 `GET /apps/{kind}/insight` 给 `totals.memory`，而那一个接口 `tokio::join!` 同时打控制器 `/configs` + `/proxies` + `/connections` 三个端点。为导航栏一个数字付三次请求不值，且 mihomo 家页已有同一读数。
+2. **AdGuard 拦截率不接**：`AdguardStatus` 只有 installed / running / enabled / version / 路径 / 端口，没有任何统计字段；真拦截率要读 AdGuard 自己的 `/control/stats` 且需 Basic Auth，安装时给的 admin_password 没有可复用的持久化通道。
+3. **Mosquitto 订阅数不接**：`MosquittoStatus` 同样只有服务态字段，订阅数只能从 `$SYS` 主题取，没有封装。
+4. **规则三行不接**：数据源确实存在（mihomo / sing-box 控制器 `/rules`），但 ① 前端不能直连控制器，用上就得新增后端只读接口，且必须双内核都对等（不能只做 mihomo 一侧）；② 本机唯一能编后端的副本在 WSL `/home/tyler/ostium`，停在 G1 收口、落后三十多批且工作区脏，全量重同步 + 编译的代价远超三行导航装饰；③ `/mnt/c` 含空格路径下编 Rust 已实测在 `libbpf-sys` 的 make 阶段崩；④ 「规则条数」跟用户真正关心的「规则在吃流量」不是一回事，后者在 mihomo 家页有命中榜。
+5. **拓扑节点数不接**：那个 9 是拓扑页画布的构图产物（链路 + 设备 + LLDP 对端 + 容器网段一起算）。侧栏要出这个数就得把拓扑页的算法搬进导航栏，两处算法必然漂移——宁可不显示，也不做第二套。
+
+#### 取证
+
+| 档 | 文件（本机取证目录，未入仓库） | 字节 |
+| --- | --- | --- |
+| 2560 一屏 | `refocus-2026-12-27\fin\n59-rail-2560.png` | 98,952 |
+| 1440 一屏 | `refocus-2026-12-27\fin\n59-rail-1440.png` | 84,950 |
+
+两档都落在 `/alerts` 页取侧栏（侧栏与页面无关）；夹具让 5 个应用全启用、`peer_count = 4`、容器 3 条。
+
+门禁：`vue-tsc --noEmit` 0 错、`npm run build` 通过、`npm test` 28 文件 174 例（`order.test.ts` 由 4 例增到 7 例）、`frame:check` 通过。
