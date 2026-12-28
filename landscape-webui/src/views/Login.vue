@@ -25,6 +25,10 @@ import { drawLoginBackdrop, stopLoginBackdrop } from "@/lib/loginBackdrop";
 const { t } = useI18n();
 const login_info = ref<LoginInfo>({ username: "", password: "" });
 
+// 副行只写「你在哪台设备上登录」：面板自己的地址，取当前站点 host，不调接口。
+const panelHost = window.location.host;
+const version = __APP_VERSION__;
+
 // 内联字标：原先是 <img src="*.svg">，生产环境按需请求时偶发破图（alt 变成
 // 一个小方块 + 「Ostium」）。字体字标直接随组件进来，不依赖运行时资源路径，
 // 也让深色主题能跟着 currentColor 走，不再用 filter 反色。
@@ -201,29 +205,28 @@ function back_to_password() {
     </div>
 
     <div class="login-shell">
-      <div class="a-brand" aria-label="Ostium">
-        <div class="a-brandmark"><OstiumMark /></div>
-        <div class="a-brandtext">
-          <div class="a-wordmark" aria-hidden="true" v-html="wordmarkSvg" />
-          <span class="a-kicker">ROUTER CONSOLE</span>
-        </div>
-      </div>
-
       <div class="ax-card" :data-step="step">
+        <div class="ax-brand">
+          <div class="ax-mark"><OstiumMark /></div>
+          <div class="ax-brandtext">
+            <div class="ax-wordmark" aria-hidden="true" v-html="wordmarkSvg" />
+            <span class="ax-sub">{{ panelHost }} · {{ t("common.login_gateway_tag") }}</span>
+          </div>
+        </div>
+
         <div class="ax-head">
-          <h1>
+          <h1 class="ax-title-sr">
             {{
               step === "password"
                 ? t("common.login")
                 : t("config.totp_login_title")
             }}
           </h1>
-          <p>
-            {{
-              step === "password"
-                ? t("common.login_subtitle")
-                : t("config.totp_login_hint")
-            }}
+          <p v-if="step === 'totp'" class="ax-step">
+            {{ t("config.totp_login_title") }}
+          </p>
+          <p v-if="step === 'totp'" class="ax-step-hint">
+            {{ t("config.totp_login_hint") }}
           </p>
           <div v-if="step === 'totp'" class="ax-accountline">
             <span>{{
@@ -279,13 +282,11 @@ function back_to_password() {
                 "
                 @click="showPassword = !showPassword"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6S2.5 12 2.5 12Z"
-                  />
-                  <circle cx="12" cy="12" r="2.8" />
-                  <path v-if="showPassword" d="M4 4l16 16" />
-                </svg>
+                {{
+                  showPassword
+                    ? t("common.hide_password")
+                    : t("common.show_password")
+                }}
               </button>
             </div>
           </div>
@@ -363,6 +364,8 @@ function back_to_password() {
           </svg>
           <span>{{ t("common.login_secure_note") }}</span>
         </div>
+
+        <div class="ax-foot">v{{ version }}</div>
       </div>
 
       <footer class="login-foot">
@@ -421,14 +424,8 @@ function back_to_password() {
 .login-page--brand-dark .login-bg--brand::after {
   background: color-mix(in srgb, var(--hig-canvas) 30%, transparent);
 }
-.login-page--brand-dark .a-brand,
-.login-page--brand-dark .a-wordmark,
-.login-page--brand-dark .a-kicker,
 .login-page--brand-dark .login-foot {
   color: #f4f7fb;
-}
-.login-page--brand-dark .a-brandmark {
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
 }
 :global(html[data-theme="dark"])
   .login-page--brand-dark
@@ -444,65 +441,63 @@ function back_to_password() {
   z-index: 1;
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 28px 20px 24px;
+  padding: 120px 20px 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: safe center;
-  gap: 30px;
+  justify-content: flex-start;
+  gap: 18px;
 }
 
-.a-brand {
+/* 品牌块进卡内：稿 `#f-t8` 的登录 460 卡头是「26px 主色方块 + Ostium 19/700 + 副行」 */
+.ax-brand {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 10px;
   color: var(--hig-text);
 }
-.a-brandmark {
-  width: 50px;
-  height: 50px;
+.ax-mark {
+  width: 26px;
+  height: 26px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: #07131f;
-  color: #22d3c5;
-  box-shadow: 0 10px 26px rgba(7, 19, 31, 0.18);
+  border-radius: 6px;
+  background: var(--hig-accent);
+  color: #fff;
 }
-.a-brandmark :deep(.ostium-mark) {
-  width: 38px;
-  height: 38px;
+.ax-mark :deep(.ostium-mark) {
+  width: 20px;
+  height: 20px;
 }
-.a-brandtext {
+.ax-brandtext {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
   justify-content: center;
 }
-.a-wordmark {
+.ax-wordmark {
   display: block;
   width: auto;
-  height: 34px;
+  height: 19px;
   color: var(--hig-text);
 }
-.a-wordmark :deep(svg) {
+.ax-wordmark :deep(svg) {
   display: block;
   width: auto;
-  height: 34px;
+  height: 19px;
 }
-.a-kicker {
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 700;
-  letter-spacing: 1.6px;
-  color: var(--hig-text3);
+.ax-sub {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: #98a1ad;
 }
 
 .ax-card {
   box-sizing: border-box;
-  width: min(440px, calc(100vw - 40px));
-  padding: 36px 38px 34px;
-  border-radius: 16px;
+  width: min(460px, calc(100vw - 40px));
+  padding: 30px;
+  border-radius: 18px;
   border: 1px solid color-mix(in srgb, var(--hig-text) 6%, transparent);
   background: var(--hig-card);
   box-shadow: 6px 6px 54px rgba(0, 0, 0, 0.05);
@@ -512,19 +507,42 @@ html[data-theme="dark"] .ax-card {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
 }
 
-.ax-head h1 {
+/* 密码步不印页内标题（品牌块就是标题），h1 只留给读屏 */
+.ax-title-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.ax-step {
   margin: 0;
-  font-size: 32px;
-  line-height: 40px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 650;
   color: var(--hig-text);
+}
+.ax-step-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--hig-text3);
 }
 .ax-head p {
   margin: 8px 0 0;
   font-size: 14px;
   line-height: 22px;
   color: var(--hig-text2);
+}
+.ax-head .ax-step {
+  margin: 0;
+}
+.ax-head .ax-step-hint {
+  margin: 6px 0 0;
 }
 .ax-accountline {
   margin-top: 10px;
@@ -568,7 +586,7 @@ html[data-theme="dark"] .ax-card {
   height: 46px;
   padding: 0 14px;
   border: 1px solid var(--hig-text3);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--hig-card);
   color: var(--hig-text);
   font: inherit;
@@ -590,32 +608,32 @@ html[data-theme="dark"] .ax-card {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--hig-accent) 36%, transparent);
 }
 .ax-input.has-action {
-  padding-right: 52px;
+  padding-right: 64px;
 }
+/* 稿 `#f-t8`：密码框右侧是「显示」文字链，不是眼睛图标按钮 */
 .ax-eye {
   position: absolute;
-  right: 6px;
-  top: 6px;
-  bottom: 6px;
-  width: 38px;
-  display: grid;
-  place-items: center;
+  right: 10px;
+  top: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
   border: 0;
   border-radius: 6px;
+  padding: 0 2px;
   background: transparent;
   color: var(--hig-text2);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 16px;
   cursor: pointer;
 }
 .ax-eye:hover {
-  background: color-mix(in srgb, var(--hig-text) 4%, transparent);
   color: var(--hig-text);
 }
-.ax-eye svg {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.8;
+.ax-eye:focus-visible {
+  outline: 2px solid var(--hig-accent);
+  outline-offset: 1px;
 }
 
 .ax-totp {
@@ -634,7 +652,7 @@ html[data-theme="dark"] .ax-card {
   width: 100%;
   height: 46px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -768,17 +786,28 @@ html[data-theme="dark"] .ax-card {
   align-items: center;
   gap: 7px;
   margin-top: 14px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 16px;
   color: var(--hig-text3);
 }
 .ax-note svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   flex: none;
   stroke: currentColor;
   fill: none;
   stroke-width: 1.8;
+}
+
+/* 稿 `#f-t8` 卡底页脚只留版本：设备名/在线天数要登录态接口，未登录取不到，判死不接假件 */
+.ax-foot {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hig-separator);
+  font-family: var(--m3-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--hig-text3);
 }
 
 .login-foot {
@@ -795,41 +824,15 @@ html[data-theme="dark"] .ax-card {
 
 @media (max-width: 560px) {
   .login-shell {
-    gap: 24px;
-    padding: 24px 16px 20px;
+    gap: 14px;
+    padding: 40px 16px 20px;
   }
   .ax-card {
     width: calc(100vw - 32px);
-    padding: 26px 22px 24px;
-  }
-  .ax-head h1 {
-    font-size: 27px;
-    line-height: 34px;
+    padding: 24px 20px 22px;
   }
   .ax-head p {
     font-size: 13px;
-  }
-  .a-brand {
-    gap: 12px;
-  }
-  .a-brandmark {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-  }
-  .a-brandmark :deep(.ostium-mark) {
-    width: 33px;
-    height: 33px;
-  }
-  .a-wordmark {
-    height: 29px;
-  }
-  .a-wordmark :deep(svg) {
-    height: 29px;
-  }
-  .a-kicker {
-    font-size: 9px;
-    letter-spacing: 1.3px;
   }
 }
 </style>

@@ -84,6 +84,7 @@ export default {
   update: "Update",
   login: "Login",
   login_subtitle: "Sign in with your admin account",
+  login_gateway_tag: "gateway console",
   login_admin_username: "Username",
   login_username_placeholder: "Enter username",
   login_account_verified: "Admin {username} · Password verified",

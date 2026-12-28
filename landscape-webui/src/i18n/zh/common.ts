@@ -82,6 +82,7 @@ export default {
   update: "更新",
   login: "登录",
   login_subtitle: "使用管理员账号进入 Ostium 控制台",
+  login_gateway_tag: "网关管理",
   login_admin_username: "管理员账号",
   login_username_placeholder: "请输入管理员账号",
   login_account_verified: "管理员账号 {username} · 密码已验证",
