@@ -6,6 +6,7 @@ import NetSettings from "@/views/NetSettings.vue";
 import Links from "@/views/Links.vue";
 import LinkDetail from "@/views/LinkDetail.vue";
 import LinkSettings from "@/views/LinkSettings.vue";
+import LinkQuality from "@/views/LinkQuality.vue";
 import WakeOnLan from "@/views/WakeOnLan.vue";
 import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
@@ -88,6 +89,13 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/links/:id/settings",
     name: "routes.link-settings",
     component: LinkSettings,
+    meta: { activeMenu: "routes.links" },
+  },
+  {
+    // T5 单功能页「链路 · WAN1 质量」（帧 f-t5）：一个指标一屏读完
+    path: "/links/:id/quality",
+    name: "routes.link-quality",
+    component: LinkQuality,
     meta: { activeMenu: "routes.links" },
   },
   {

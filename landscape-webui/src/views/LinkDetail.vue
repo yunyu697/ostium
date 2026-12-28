@@ -370,7 +370,7 @@ async function refresh() {
 }
 
 function openH24() {
-  router.push({ name: "routes.wan-quality" });
+  router.push({ name: "routes.link-quality", params: { id: link_id.value } });
 }
 function openEdit() {
   router.push({ name: "routes.link-settings", params: { id: link_id.value } });
