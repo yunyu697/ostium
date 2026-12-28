@@ -841,7 +841,7 @@ onMounted(async () => {
           <span v-for="ip in picked_bans" :key="ip" class="gd-chip">
             <span class="gd-chip__ip">{{ ip }}</span>
             <button
-              class="list-act is-danger"
+              class="list-act"
               :disabled="Boolean(busy)"
               @click="unban(ip)"
             >
@@ -852,6 +852,16 @@ onMounted(async () => {
         <p v-else class="gd-act__none">
           {{ snapshot.installed ? t("guard.act_no_ip") : t("guard.act_off") }}
         </p>
+        <div v-if="snapshot.installed" class="gd-danger">
+          <span class="gd-danger__t">{{ t("guard.uninstall_note") }}</span>
+          <button
+            class="list-act is-danger"
+            :disabled="Boolean(busy)"
+            @click="confirmUninstall"
+          >
+            {{ t("guard.uninstall") }}
+          </button>
+        </div>
       </div>
     </section>
 
@@ -1082,6 +1092,30 @@ onMounted(async () => {
   margin: 10px 0 0;
   color: var(--v0-mut);
   font-size: 12.5px;
+}
+
+/* 危险区：原页有的「卸载」动作不能因为四段重排而消失（C 段末一行，代价写在左）。
+ * 同屏只这一处红——「解封」是恢复性动作，不用 danger 色。 */
+.gd-danger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--v0-line, #e4e8ed);
+}
+
+.gd-danger__t {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--v0-mut, #6a7480);
+}
+
+.gd-danger .list-act {
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .gd-chips {

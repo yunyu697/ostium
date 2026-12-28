@@ -83,6 +83,7 @@ export default {
   act_off: "登录防护未安装，没有可解封的对象",
   unban: "解封",
   unban_ok: "{ip} 已从 {jail} 解封",
+  uninstall_note: "卸载会停止服务并移除程序，已封禁的记录与策略配置保留；重装后接着用",
 
   section_audit: "最近登录失败",
   audit_note: "只记 Ostium 登录失败；SSH 与 Mosquitto 的失败记在各自日志",

@@ -89,6 +89,8 @@ export default {
   act_off: "Login Guard is not installed, so there is nothing to unban",
   unban: "Unban",
   unban_ok: "{ip} unbanned from {jail}",
+  uninstall_note:
+    "Uninstall stops the service and removes the package; existing bans and policy stay on disk and come back after reinstall",
 
   section_audit: "Recent login failures",
   audit_note:
