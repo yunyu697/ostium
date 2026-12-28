@@ -224,7 +224,6 @@ function formatTime(seconds: number): string {
                     <n-button
                       text
                       size="tiny"
-                      type="primary"
                       :loading="wakingIds.has(device.id)"
                       @click="wake(device)"
                       >{{ t("wol.wake") }}</n-button

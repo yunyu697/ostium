@@ -306,7 +306,6 @@ async function download(item: CaptureItem) {
                     v-if="item.running"
                     text
                     size="tiny"
-                    type="primary"
                     :loading="busyId === item.id"
                     @click="stop(item)"
                     >{{ t("capture.stop") }}</n-button
