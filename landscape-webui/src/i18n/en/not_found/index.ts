@@ -1,8 +1,21 @@
 export default {
   title: "This address no longer exists",
   desc:
-    "The object was deleted, the page was renamed, or the link is mistyped. There is no visit-log table, so this page does not offer “recently visited objects”; going back to the overview and picking the area is fastest.",
+    "The object was deleted, the page was renamed, or the link is mistyped. Which object were you looking for?",
   act_home: "Back to overview",
+  act_search: "Search objects",
+  search_hint: "Filter by page name or path",
+  search_empty: "No matching page name — try another word, or go back to the overview",
+  trace_hint: "Click to copy this line; include it when reporting",
+  trace_copy_ok: "Trace copied",
+  trace_copy_fail: "Copy failed — copy this line by hand",
+  recent_title: "You may be looking for one of these (most recent first)",
+  recent_empty:
+    "No visit history on this machine yet — pick an area in the overview, or use “Search objects” above",
+  r_today: "today {t}",
+  r_lastnight: "last night {t}",
+  r_yesterday: "yesterday {t}",
+  r_date: "{t}",
   codes_title: "Four common codes · each says what to do",
   c401_t: "401 Not signed in",
   c401_d: "Session expired → sign in again, config is kept",
@@ -11,5 +24,5 @@ export default {
   c502_t: "502 Upstream down",
   c502_d: "Kernel restarting → refresh in 30 seconds",
   c500_t: "500 Internal error",
-  c500_d: "Copy the footer timestamp into diagnostics",
+  c500_d: "Copy the trace line in the footer into diagnostics",
 };

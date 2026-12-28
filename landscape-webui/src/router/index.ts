@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory, RouteRecordRaw } from "vue-router";
 
+import { record_place } from "@/lib/recent_places";
+
 import Overview from "@/views/Overview.vue";
 import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
@@ -407,6 +409,16 @@ router.beforeEach(async (to, from) => {
       : "/";
 
   return { path: "/unavailable", state: { redirect: origin } };
+});
+
+/**
+ * f-t8 的 404 卡里有「你可能要找的是这些（按最近访问排）」四行。
+ * 前端没有访问审计表也不需要一张：谁刚看过哪几页是浏览器自己的事实，
+ * 进路由成功就记一条本地记录，`read_places()` 读回前 4 条即为那四行。
+ * 只记 `routes.*`（对象页与系统页），登录页 / 不可用页 / 404 本身不进记录。
+ */
+router.afterEach((to) => {
+  record_place(to.path, String(to.name ?? ""));
 });
 
 export default router;

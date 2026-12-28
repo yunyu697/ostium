@@ -13,6 +13,7 @@ import { get_host_metric_history, get_sysinfo } from "@/api/sys";
 import { list_config_revisions } from "@/api/systemConfigRevision";
 import { get_power_health } from "@/api/systemPowerHealth";
 import { useSystemUpdateStore } from "@/stores/systemUpdate";
+import { copy_with_fallback } from "@/lib/common";
 
 /**
  * T8 系统页族第三页 `/about`（稿 `screens.html#f-t8` 的「关于 700」）：
@@ -239,38 +240,14 @@ const diag_lines = computed(() =>
 );
 
 /**
- * 面板平时是 `http://<局域网 IP>`，不是安全上下文，`navigator.clipboard` 在这种页面上不可用；
- * 所以先试 Clipboard API，失败就退回 textarea + `execCommand("copy")`。
+ * 面板平时是 `http://<局域网 IP>`，不是安全上下文 —— 复制链与 404 页共用
+ * `lib/common.ts` 的 `copy_with_fallback`，这里只管提示文案。
  * 本页「只读值都能复制走」是稿里的硬要求，复制这条链不能只在 https 下成立。
  */
 async function copy(text: string) {
-  const ok_msg = () => (window as any).$message?.success(t("about.copy_ok"));
-  const fail_msg = () => (window as any).$message?.error(t("about.copy_fail"));
-
-  try {
-    if (!navigator.clipboard || !window.isSecureContext) throw new Error("insecure");
-    await navigator.clipboard.writeText(text);
-    ok_msg();
-    return;
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.top = "-1000px";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    let done = false;
-    try {
-      done = document.execCommand("copy");
-    } catch {
-      done = false;
-    }
-    document.body.removeChild(ta);
-    if (done) ok_msg();
-    else fail_msg();
-  }
+  const ok = await copy_with_fallback(text);
+  if (ok) (window as any).$message?.success(t("about.copy_ok"));
+  else (window as any).$message?.error(t("about.copy_fail"));
 }
 
 /************ 升级 ************/

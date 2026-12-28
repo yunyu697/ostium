@@ -19,6 +19,37 @@ export async function read_context_from_clipboard(): Promise<string> {
 }
 
 /**
+ * 面板日常入口是 `http://<局域网 IP>`，不是安全上下文，`navigator.clipboard` 在那里不存在。
+ * 「只读值都能复制走」是稿里的硬要求（f-t7 与 f-t8 同一条），所以复制只有这一份实现：
+ * 先试 Clipboard API，失败退 `textarea` + `execCommand("copy")`，返回是否成功；
+ * 提示文案由调用方按自己的语言取，函数本身不说话。
+ */
+export async function copy_with_fallback(text: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard || !window.isSecureContext) throw new Error("insecure");
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let done = false;
+    try {
+      done = document.execCommand("copy");
+    } catch {
+      done = false;
+    }
+    document.body.removeChild(ta);
+    return done;
+  }
+}
+
+/**
  * 检测是否为 IPv4 地址
  */
 export function is_ipv4(value: string): boolean {
