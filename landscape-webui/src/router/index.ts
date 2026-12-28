@@ -3,6 +3,7 @@ import { createRouter, createWebHistory, RouteRecordRaw } from "vue-router";
 import Overview from "@/views/Overview.vue";
 import Topology from "@/views/Topology.vue";
 import NetSettings from "@/views/NetSettings.vue";
+import Links from "@/views/Links.vue";
 import WakeOnLan from "@/views/WakeOnLan.vue";
 import Speedtest from "@/views/Speedtest.vue";
 import WireGuard from "@/views/WireGuard.vue";
@@ -66,6 +67,12 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/net-settings",
     name: "routes.net-settings",
     component: NetSettings,
+  },
+  {
+    // T2 对象家页「链路 · 全部链路」（帧 f-t2）
+    path: "/links",
+    name: "routes.links",
+    component: Links,
   },
   {
     path: "/topology",

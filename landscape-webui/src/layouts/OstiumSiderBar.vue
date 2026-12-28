@@ -152,7 +152,8 @@ const wanRows = computed<RailRow[]>(() =>
       key: "wan" + d.index,
       label: (d.wan_link?.name || d.name).toUpperCase(),
       badge: badgeOfIface(d.name, i + 1),
-      name: "routes.net-settings",
+      // 帧 L16–17 的 WAN 行是链路对象，落它的家页（T2 清单，帧 f-t2）
+      name: "routes.links",
       reading: "iface-rate",
       filter: "link",
       frame: "L16–17 WAN 行",

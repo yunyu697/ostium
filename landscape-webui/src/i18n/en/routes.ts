@@ -33,6 +33,7 @@ export default {
   guard: "Login Guard",
   capture: "Packet Capture",
   "net-settings": "Interfaces",
+  links: "All links",
   "apps-manage": "App management",
   "app-mihomo": "mihomo",
   "app-singbox": "sing-box",

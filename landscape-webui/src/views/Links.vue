@@ -1,0 +1,589 @@
+<script setup lang="ts">
+/**
+ * `/links` 全部链路（T2 对象家页，帧 `docs/design/v0/screens.html` f-t2 L223–L492）。
+ *
+ * 帧给的形态（逐件可回读）：
+ *   页头对象栏 L258（crumb「链路 全部链路」由顶条负责）→ 砖内 58 工具条 L266
+ *   → 表头 36、九列（300 / 150 / 120 / 150→ / 140→ / 130→ / 110→ / flex / 84→）L271
+ *   → 行 118，首列两行文案（名 15/650 + 副行 11.5 灰）L277。
+ *
+ * 三处按后端事实降级，都在 `LANDING §6.35` 写明：
+ *   1) 延迟 / 丢包只对配了质量探测的 WAN 有值，其余照帧第二行写「— 未探测」；
+ *   2) 今日断开取链路诊断的 carrier 事件，没有事件就是 0，不补演示数；
+ *   3) 24 小时走查过没有「按接口的流量历史」接口（帧里那组竖条是吞吐），
+ *      这一列照帧的空态文案写「无 24 小时数据」，不拿别的序列顶替。
+ */
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import PageFresh from "@/components/layout/PageFresh.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
+import { get_all_wan_links, get_wan_link_status } from "@/api/services/wan_link";
+import type { WanLinkStatus } from "@landscape-router/types/api/schemas";
+import { ifaces } from "@/api/network";
+import { NetDev } from "@/lib/network/dev";
+import { get_iface_stats } from "@/api/metric";
+import { get_wan_quality } from "@/api/systemWanQuality";
+import { get_link_diagnostics } from "@/api/systemLinkDiagnostics";
+import { get_lan_devices } from "@/api/lan_device";
+
+const { t } = useI18n();
+const router = useRouter();
+
+type RowState = "running" | "idle" | "stop" | "failed" | "degraded" | "down";
+
+interface LinkRow {
+  key: string;
+  name: string;
+  sub: string;
+  type: string;
+  state: RowState;
+  /** 下行 / 上行（Mbps 数值，无单位：帧里单位由列头暗示） */
+  bw: number;
+  bwText: string;
+  /** 延迟 · 丢包；null = 没探测过 */
+  quality: string | null;
+  drops: string;
+  hosts: string;
+  goTo: string;
+}
+
+const loading = ref(true);
+const wanLinks = ref<
+  { id: string; name: string; iface: string; attach: string; typeLabel: string; typeShort: string }[]
+>([]);
+const statuses = ref<Map<string, WanLinkStatus>>(new Map());
+const devs = ref<NetDev[]>([]);
+const rateByIface = ref<Map<string, { down: number; up: number }>>(new Map());
+const qualityByIface = ref<Map<string, { rtt: number | null; loss: number | null }>>(new Map());
+const dropsByIface = ref<Map<string, { count: number; secs: number }>>(new Map());
+const hostsByIface = ref<Map<string, number>>(new Map());
+const sortedDesc = ref(true);
+const stateFilter = ref<"all" | "running" | "idle" | "stop">("running");
+
+const isWan = (d: NetDev) =>
+  /^wan/i.test(d.name) || /^ppp/i.test(d.name) || String(d.zone_type) === "wan";
+const isBridge = (d: NetDev) => String(d.dev_kind) === "bridge";
+const isWlan = (d: NetDev) => String(d.dev_kind) === "wifi" || /^wlan|^wlp/i.test(d.name);
+
+function wanTypeShort(l: { kind?: { t?: string }; v4?: { model?: { t?: string } } }): string {
+  const k = l.kind?.t;
+  if (k === "pppd" || k === "pppoe_native") return "PPPoE";
+  const m = l.v4?.model?.t;
+  if (m === "ipcp") return "PPPoE";
+  if (m === "dhcp_client") return "DHCP";
+  if (m === "static") return t("links.type.static_short");
+  return t("links.type.eth");
+}
+/** 帧的类型列只认地址取得方式：PPPoE 拨号 / DHCP 自动 / 内网口 / 桥接 / 无线回传 */
+function wanTypeLabel(l: { kind?: { t?: string }; v4?: { model?: { t?: string } } }): string {
+  const k = l.kind?.t;
+  if (k === "pppd" || k === "pppoe_native") return t("links.type.pppoe");
+  const m = l.v4?.model?.t;
+  if (m === "ipcp") return t("links.type.pppoe");
+  if (m === "dhcp_client") return t("links.type.dhcp");
+  if (m === "static") return t("links.type.static");
+  return t("links.type.eth");
+}
+
+function mbps(bps: number): number {
+  return Math.round((bps / 1e6) * 10) / 10;
+}
+
+function bwText(down: number, up: number): string {
+  // 帧 L291/L319：862 / 42.6；零写 0（帧 L305「0 / 0」），超过 1000 走 G（1.2G / 118）
+  const fmt = (v: number) =>
+    v === 0
+      ? "0"
+      : v >= 1000
+        ? `${(v / 1000).toFixed(1)}G`
+        : v >= 100
+          ? String(Math.round(v))
+          : v.toFixed(1);
+  return `${fmt(down)} / ${fmt(up)}`;
+}
+
+/** WAN 的 state 是六态枚举（status.rs），界面只分在用的四类 */
+function wanState(s: WanLinkStatus | undefined): RowState {
+  switch (s?.state) {
+    case "running":
+      return "running";
+    case "starting":
+      return "degraded";
+    case "degraded":
+      return "degraded";
+    case "failed":
+      return "failed";
+    case "stop":
+      return "stop";
+    default:
+      return "idle";
+  }
+}
+
+function durationText(secs: number): string {
+  if (secs <= 0) return "0";
+  const m = Math.floor(secs / 60);
+  const s = Math.round(secs % 60);
+  return m > 0 ? `${m}m${s}s` : `${s}s`;
+}
+
+const rows = computed<LinkRow[]>(() => {
+  const out: LinkRow[] = [];
+
+  for (const link of wanLinks.value) {
+    const rate = rateByIface.value.get(link.iface);
+    const q = qualityByIface.value.get(link.iface);
+    const drop = dropsByIface.value.get(link.iface);
+    out.push({
+      key: "wan:" + link.id,
+      name: link.name,
+      sub: `${link.typeShort} · ${link.attach}`,
+      type: link.typeLabel,
+      state: wanState(statuses.value.get(link.id)),
+      bw: mbps(rate?.down ?? 0),
+      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      drops: drop ? t("links.drops", { n: drop.count, d: durationText(drop.secs) }) : "0",
+      quality: q
+        ? `${q.rtt === null ? "—" : q.rtt.toFixed(1) + "ms"} · ${
+            q.loss === null ? "—" : q.loss.toFixed(1) + "%"
+          }`
+        : null,
+      // WAN 后面挂的是整张内网，按接口分不出「经它出去几台」；不编数
+      hosts: "—",
+      goTo: "routes.net-settings",
+    });
+  }
+
+  for (const d of devs.value) {
+    if (String(d.zone_type) !== "lan" || isWan(d)) continue;
+    const rate = rateByIface.value.get(String(d.index));
+    const drop = dropsByIface.value.get(d.name);
+    const bridge = isBridge(d);
+    const wlan = isWlan(d);
+    const hosts = hostsByIface.value.get(d.name);
+    out.push({
+      key: "iface:" + d.index,
+      name: d.name,
+      sub: bridge
+        ? t("links.sub_bridge")
+        : wlan
+          ? t("links.sub_wlan")
+          : t("links.sub_lan"),
+      type: bridge
+        ? t("links.type.bridge")
+        : wlan
+          ? t("links.type.wlan")
+          : t("links.type.lan"),
+      state: d.carrier === false ? "down" : "running",
+      bw: mbps(rate?.down ?? 0),
+      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      drops: drop ? t("links.drops", { n: drop.count, d: durationText(drop.secs) }) : "0",
+      quality: null,
+      hosts: hosts === undefined ? t("links.hosts_n", { n: 0 }) : t("links.hosts_n", { n: hosts }),
+      goTo: "routes.lan-devices",
+    });
+  }
+
+  return out.sort((a, b) => (sortedDesc.value ? b.bw - a.bw : a.bw - b.bw));
+});
+
+const counts = computed(() => ({
+  all: rows.value.length,
+  running: rows.value.filter((r) => r.state === "running").length,
+  idle: rows.value.filter((r) => r.state === "idle" || r.state === "degraded").length,
+  stop: rows.value.filter((r) => r.state === "stop" || r.state === "failed" || r.state === "down")
+    .length,
+}));
+
+const shown = computed(() =>
+  stateFilter.value === "all"
+    ? rows.value
+    : stateFilter.value === "idle"
+      ? rows.value.filter((r) => r.state === "idle" || r.state === "degraded")
+      : stateFilter.value === "stop"
+        ? rows.value.filter(
+            (r) => r.state === "stop" || r.state === "failed" || r.state === "down",
+          )
+        : rows.value.filter((r) => r.state === "running"),
+);
+
+/**
+ * 窄档（<1520 视口 → 1440 窗口）：帧 L271 的 px 轨道在 1112 宽的表里放不下
+ * （1184 + 8×12 列间 + 32 内距），照 `/flow` 的做法收列宽，不横溢、不换行。
+ * 帧只给了 2560 一档，窄档这套数就是它的收窄版；两档读数见 `LANDING §6.35`。
+ */
+const narrow = ref(window.innerWidth < 1520);
+function onResize() {
+  narrow.value = window.innerWidth < 1520;
+}
+window.addEventListener("resize", onResize);
+
+const cols = computed<ListColumn[]>(() =>
+  narrow.value
+    ? [
+        { key: "obj", label: t("links.col.obj"), w: "240px" },
+        { key: "type", label: t("links.col.type"), w: "104px" },
+        { key: "state", label: t("links.col.state"), w: "88px" },
+        { key: "bw", label: t("links.col.bw"), w: "108px", align: "right" },
+        { key: "q", label: t("links.col.q"), w: "96px", align: "right" },
+        { key: "drop", label: t("links.col.drop"), w: "92px", align: "right" },
+        { key: "hosts", label: t("links.col.hosts"), w: "88px", align: "right" },
+        { key: "hour", label: t("links.col.hour"), w: "minmax(0,1fr)" },
+        { key: "go", label: "", w: "68px" },
+      ]
+    : [
+        { key: "obj", label: t("links.col.obj"), w: "300px" },
+        { key: "type", label: t("links.col.type"), w: "150px" },
+        { key: "state", label: t("links.col.state"), w: "120px" },
+        { key: "bw", label: t("links.col.bw"), w: "150px", align: "right" },
+        { key: "q", label: t("links.col.q"), w: "140px", align: "right" },
+        { key: "drop", label: t("links.col.drop"), w: "130px", align: "right" },
+        { key: "hosts", label: t("links.col.hosts"), w: "110px", align: "right" },
+        { key: "hour", label: t("links.col.hour"), w: "minmax(0,1fr)" },
+        { key: "go", label: "", w: "84px" },
+      ],
+);
+
+const stateLabel = (s: RowState) =>
+  ({
+    running: t("links.state.running"),
+    idle: t("links.state.idle"),
+    degraded: t("links.state.degraded"),
+    failed: t("links.state.failed"),
+    stop: t("links.state.stop"),
+    down: t("links.state.down"),
+  })[s];
+
+const stateDot = (s: RowState) =>
+  s === "running" ? "ok" : s === "idle" || s === "degraded" ? "warn" : "bad";
+
+async function refresh() {
+  loading.value = true;
+  try {
+    const [links, st, devList, stats, quality, diag, lanDev] = await Promise.allSettled([
+      get_all_wan_links(),
+      get_wan_link_status(),
+      ifaces(),
+      get_iface_stats(),
+      get_wan_quality(),
+      get_link_diagnostics(),
+      get_lan_devices(),
+    ]);
+
+    wanLinks.value =
+      links.status === "fulfilled"
+        ? links.value.map((l) => ({
+            id: l.id,
+            name: l.name || l.attach_iface_name || l.id,
+            iface: l.section_iface_name(),
+            attach: l.attach_iface_name || l.section_iface_name(),
+            typeLabel: wanTypeLabel(l),
+            typeShort: wanTypeShort(l),
+          }))
+        : [];
+    statuses.value = st.status === "fulfilled" ? st.value : new Map();
+    devs.value = devList.status === "fulfilled" ? devList.value : [];
+
+    const rate = new Map<string, { down: number; up: number }>();
+    if (stats.status === "fulfilled") {
+      for (const s of stats.value) {
+        const d = devs.value.find((x) => Number(x.index) === s.ifindex);
+        rate.set(String(s.ifindex), {
+          down: s.stats?.ingress_bps ?? 0,
+          up: s.stats?.egress_bps ?? 0,
+        });
+        if (d) rate.set(d.name, { down: s.stats?.ingress_bps ?? 0, up: s.stats?.egress_bps ?? 0 });
+      }
+    }
+    rateByIface.value = rate;
+
+    const qmap = new Map<string, { rtt: number | null; loss: number | null }>();
+    if (quality.status === "fulfilled") {
+      for (const target of quality.value.targets ?? []) {
+        if (!target.iface) continue;
+        qmap.set(target.iface, {
+          rtt: target.latest?.rtt_avg_ms ?? null,
+          loss: target.latest?.loss_pct ?? null,
+        });
+      }
+    }
+    qualityByIface.value = qmap;
+
+    const dmap = new Map<string, { count: number; secs: number }>();
+    if (diag.status === "fulfilled") {
+      const midnight = new Date();
+      midnight.setHours(0, 0, 0, 0);
+      const sinceMs = midnight.getTime();
+      // 诊断事件的时间戳是秒；统一换成毫秒再比，避免「秒 ↔ 毫秒」混算
+      const ms = (at: number) => (at > 1e12 ? at : at * 1000);
+      const byIface = new Map<string, { at: number; carrier: boolean | null }[]>();
+      for (const ev of diag.value.history ?? []) {
+        const atMs = ms(ev.at);
+        if (atMs < sinceMs) continue;
+        const list = byIface.get(ev.iface) ?? [];
+        list.push({ at: atMs, carrier: ev.carrier });
+        byIface.set(ev.iface, list);
+      }
+      for (const [iface, events] of byIface) {
+        events.sort((a, b) => a.at - b.at);
+        let count = 0;
+        let secs = 0;
+        let downAt: number | null = null;
+        for (const ev of events) {
+          if (ev.carrier === false && downAt === null) {
+            downAt = ev.at;
+            count += 1;
+          } else if (ev.carrier === true && downAt !== null) {
+            secs += Math.max(0, ev.at - downAt) / 1000;
+            downAt = null;
+          }
+        }
+        dmap.set(iface, { count, secs });
+      }
+    }
+    dropsByIface.value = dmap;
+
+    const hmap = new Map<string, number>();
+    if (lanDev.status === "fulfilled") {
+      for (const dev of lanDev.value) {
+        const key = dev.iface_name ?? "";
+        if (!key) continue;
+        hmap.set(key, (hmap.get(key) ?? 0) + (dev.online ? 1 : 0));
+      }
+    }
+    hostsByIface.value = hmap;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function onSelect(key: string) {
+  const row = rows.value.find((r) => r.key === key);
+  if (!row) return;
+  router.push({ name: row.goTo });
+}
+
+onMounted(refresh);
+</script>
+
+<template>
+  <div class="pg-page links-page pg-wide">
+    <div class="pg-head">
+      <div class="links-head__text">
+        <h1 class="pg-title">{{ t("links.title") }}</h1>
+        <!-- 帧 L260：对象栏那句计数，位置由顶条落到页头（顶条只放 crumb 与刷新） -->
+        <div class="pg-lede links-head__count">
+          {{
+            t("links.mini", {
+              all: counts.all,
+              running: counts.running,
+              idle: counts.idle,
+            })
+          }}
+        </div>
+      </div>
+      <PageFresh @refresh="refresh" />
+      <div class="pg-actions">
+        <n-button size="small" @click="sortedDesc = !sortedDesc">
+          {{ t("links.sort") }}
+        </n-button>
+        <n-button
+          type="primary"
+          size="small"
+          @click="router.push({ name: 'routes.net-settings' })"
+        >
+          {{ t("links.new_link") }}
+        </n-button>
+      </div>
+    </div>
+
+    <div class="links-body">
+      <div class="links-card">
+        <!-- 帧 L266：58 高工具条，chip 30，右缘一句「按带宽 ↓ · 显示 n / n」 -->
+        <div class="pg-tools pg-tools--bar links-tools">
+          <!-- 帧 L268 只有三枚 chip（在用 / 待机 / 停用），没有「全部」；
+               首枚带 on，再点一次取消筛选 -->
+          <button
+            type="button"
+            class="pg-chip"
+            :class="{ 'is-on': stateFilter === 'running' }"
+            @click="stateFilter = stateFilter === 'running' ? 'all' : 'running'"
+          >
+            {{ t("links.chip.running", { n: counts.running }) }}
+          </button>
+          <button
+            type="button"
+            class="pg-chip"
+            :class="{ 'is-on': stateFilter === 'idle' }"
+            @click="stateFilter = stateFilter === 'idle' ? 'all' : 'idle'"
+          >
+            {{ t("links.chip.idle", { n: counts.idle }) }}
+          </button>
+          <button
+            type="button"
+            class="pg-chip"
+            :class="{ 'is-on': stateFilter === 'stop' }"
+            @click="stateFilter = stateFilter === 'stop' ? 'all' : 'stop'"
+          >
+            {{ t("links.chip.stop", { n: counts.stop }) }}
+          </button>
+          <span class="pg-tools__gap"></span>
+          <span class="pg-tools__meta">
+            {{
+              t("links.tools_show", {
+                sort: sortedDesc ? t("links.sort_bw_desc") : t("links.sort_bw_asc"),
+                shown: shown.length,
+                total: rows.length,
+              })
+            }}
+          </span>
+        </div>
+
+        <ListTable
+          :cols="cols"
+          :rows="shown"
+          density="obj"
+          :loading="loading"
+          :empty-title="t('links.empty.title')"
+          :empty-hint="t('links.empty.hint')"
+          @select="onSelect"
+        >
+          <template #cell-obj="{ row }">
+            <div class="lk-obj">
+              <span class="lk-obj__name">{{ row.name }}</span>
+              <span class="lk-obj__sub">{{ row.sub }}</span>
+            </div>
+          </template>
+          <template #cell-type="{ row }">
+            <span class="lk-type">{{ row.type }}</span>
+          </template>
+          <template #cell-state="{ row }">
+            <span class="lk-state">
+              <span class="lk-dot" :class="`is-${stateDot(row.state)}`"></span>
+              {{ stateLabel(row.state) }}
+            </span>
+          </template>
+          <template #cell-bw="{ row }">
+            <span class="lk-bw">{{ row.bwText }}</span>
+          </template>
+          <template #cell-q="{ row }">
+            <span v-if="row.quality">{{ row.quality }}</span>
+            <span v-else class="lk-mut">{{ t("links.q_unprobed") }}</span>
+          </template>
+          <template #cell-drop="{ row }">
+            <span :class="{ 'lk-mut': row.drops === '—' }">{{ row.drops }}</span>
+          </template>
+          <template #cell-hosts="{ row }">
+            <span :class="{ 'lk-mut': row.hosts === '—' }">{{ row.hosts }}</span>
+          </template>
+          <template #cell-hour>
+            <span class="lk-mut lk-hour">{{ t("links.hour_empty") }}</span>
+          </template>
+          <template #cell-go>
+            <span class="lk-go">{{ t("links.enter") }}</span>
+          </template>
+        </ListTable>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.links-page {
+  min-height: 100%;
+}
+.links-head__text {
+  min-width: 0;
+}
+.links-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.links-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  background: var(--v0-panel, #fff);
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.links-tools {
+  flex: 0 0 58px;
+  height: 58px;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+}
+/* 外层砖已经给了圆角与描边，行表自身不再画一遍边框 */
+.links-card :deep(.list-table) {
+  border: 0;
+  border-radius: 0;
+  flex: 1 1 auto;
+}
+.lk-obj {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-width: 0;
+}
+.lk-obj__name {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--v0-text, #1f2733);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lk-obj__sub {
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--v0-faint, #98a1ad);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lk-type {
+  font-size: 12.5px;
+  color: var(--v0-text, #1f2733);
+}
+.lk-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--v0-text, #1f2733);
+}
+.lk-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--v0-faint, #98a1ad);
+}
+.lk-dot.is-ok {
+  background: #16a34a;
+}
+.lk-dot.is-warn {
+  background: #f59e0b;
+}
+.lk-dot.is-bad {
+  background: #ef4444;
+}
+.lk-bw {
+  font-weight: 650;
+}
+.lk-mut {
+  color: var(--v0-faint, #98a1ad);
+}
+.lk-hour {
+  font-size: 11px;
+}
+.lk-go {
+  color: var(--v0-acc, #2563eb);
+  font-size: 12.5px;
+}
+</style>

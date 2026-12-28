@@ -34,6 +34,7 @@ export default {
   guard: "登录防护",
   capture: "抓包",
   "net-settings": "内外网设置",
+  links: "全部链路",
   "apps-manage": "应用管理",
   "app-mihomo": "mihomo",
   "app-singbox": "sing-box",
