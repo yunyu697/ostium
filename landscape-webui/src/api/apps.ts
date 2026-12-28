@@ -571,6 +571,29 @@ export async function refresh_rule_sets(
   });
 }
 
+// ---------------------------------------------------------------- 导航读数
+
+/** 左栏「规则 · 3 组」三行的数：主出口内核落盘配置里的规则三类。 */
+export interface AppRuleReadouts {
+  /** 这份数出自哪个内核（mihomo / sing-box），界面据此写「来自谁」。 */
+  kind: AppKind;
+  file: string;
+  direct: number;
+  proxy: number;
+  block: number;
+  total: number;
+}
+
+/**
+ * 主出口内核的规则三类。`rules: null` 表示「没有启用的代理内核」或「配置文件读不到」，
+ * 两种情况都不出数——不写 0 条，因为 0 条是一个合法事实。
+ */
+export async function get_apps_readouts(): Promise<{
+  rules: AppRuleReadouts | null;
+}> {
+  return appsAxios.get("/readouts");
+}
+
 // ---------------------------------------------------------------- 内核版本
 
 /** 更新通道：稳定版 / 预览版（预发布）。 */

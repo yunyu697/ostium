@@ -11,6 +11,7 @@ pub mod connection;
 pub mod impact;
 pub mod insight;
 pub mod kernel;
+pub mod readouts;
 pub mod runtime;
 pub mod tun_link;
 pub mod wiring;
@@ -84,6 +85,7 @@ pub fn get_apps_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(app_kernel_upgrade_status))
         .routes(routes!(app_kernel_reconcile))
         .routes(routes!(app_kernel_rollback))
+        .merge(readouts::get_apps_readouts_paths())
         .merge(kernel_upload)
 }
 

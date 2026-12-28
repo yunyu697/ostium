@@ -17,13 +17,23 @@ import { useMediaQuery } from "@vueuse/core";
 import CopyRight from "@/components/CopyRight.vue";
 import OstiumMark from "@/components/brand/OstiumMark.vue";
 import { useAppsCatalog } from "@/stores/apps_catalog";
-import { get_status } from "@/api/apps";
+import {
+  get_apps_readouts,
+  get_status,
+  type AppRuleReadouts,
+} from "@/api/apps";
+import { get_adguard_stats } from "@/api/platformAdguard";
+import { get_mosquitto_subscriptions } from "@/api/platformMosquitto";
 import { get_docker_container_summarys } from "@/api/docker";
 import type { AppKind } from "@/api/apps";
 import { useAppsRuntimeStore } from "@/stores/apps_runtime";
 import { useLanDeviceStore } from "@/stores/lan_device";
 import { useSysInfo } from "@/stores/systeminfo";
 import { useSystemUpdateStore } from "@/stores/systemUpdate";
+import { useIfaceNodeStore } from "@/stores/iface_node";
+import { useLldpStore } from "@/stores/lldpNeighbors";
+import { useTopologyPeerStore } from "@/stores/topologyPeers";
+import { topology_node_count } from "@/lib/topology/node_count";
 import { ifaces } from "@/api/network";
 import { get_iface_stats } from "@/api/metric";
 import { list_alerts } from "@/api/systemAlerts";
@@ -60,6 +70,10 @@ const appsRuntime = useAppsRuntimeStore();
 const lanDevices = useLanDeviceStore();
 const sysInfo = useSysInfo();
 const updateStore = useSystemUpdateStore();
+// 拓扑读数与拓扑页共用这两个 store：节点数必须是同一份数据、同一条构图规则。
+const ifaceNodeStore = useIfaceNodeStore();
+const lldpStore = useLldpStore();
+const peerStore = useTopologyPeerStore();
 
 /* ─────────────── 读数（取不到就是「未知」，不写 0、不写占位符） ─────────────── */
 
@@ -68,10 +82,13 @@ const ifaceStats = ref<IfaceRealtimeStat[]>([]);
 const alarmUnacked = ref<number | null>(null);
 const revisions = ref<ConfigRevisionMeta[]>([]);
 const revisionsLoadFailed = ref(false);
-/** 应用行读数（帧 L25–29）：只有「一次请求就能拿到」的才出，取不到就不显示读数。
- *  接了两项：Tailscale 对端数（`/apps/tailscale/status` 的 `tailscale.peer_count`）、
- *  Docker 容器数（`/docker/containers` 的条数）。其余三项判死不接，理由见 LANDING §6.41。 */
+/** 应用行读数（帧 L25–29）：一次请求就能拿到的才出，取不到就不显示读数。
+ *  mihomo / sing-box 出内存（`GET /apps` 的 `resource.memory_bytes`，systemd 的 MemoryCurrent）、
+ *  AdGuard 出拦截率（`/platform/adguard/stats`）、Mosquitto 出订阅数（`/platform/mosquitto/subscriptions`）、
+ *  Tailscale 出对端数（`/apps/tailscale/status`）、Docker 出容器数（`/docker/containers`）。 */
 const appRail = ref<Record<string, string>>({});
+/** 规则三类（帧 L31–33）：`null` 表示没有启用的代理内核或配置读不到，此时整组不出数。 */
+const ruleRail = ref<AppRuleReadouts | null>(null);
 
 /** 速率只认 iface_stats（后端实时读数）；没采到就是未知。 */
 const rateByIndex = computed(() => {
@@ -137,18 +154,30 @@ function readingOf(row: RailRow): string {
       return uptimeDays.value === null
         ? ""
         : t("routes.rail_uptime", { n: uptimeDays.value });
-    case "rules":
-      // 帧 L31–33 是规则条数（2180 / 1180 / 760）。判死不接（LANDING §6.41）：
-      // 要出这个数得新增后端只读接口去读内核控制器的 `/rules`，而本机唯一能编译后端
-      // 的副本落后三十多批、全量重同步 + 编译的代价远超三行导航装饰；且「规则条数」
-      // 与用户真正关心的「规则在吃流量」不是一回事，后者在 mihomo 家页已有命中榜。
-      // 帧里没有「未知」这两个字，所以这里不出读数，而不是写「未知」占位。
+    case "rules": {
+      // 帧 L31–33 是规则三类条数（直连 / 代理 / 阻断）。一次 `/apps/readouts` 拿三类，
+      // 「主出口内核是谁」由后端按帧的应用序位选一次，前端不自己再排一遍。
+      // 没有启用的代理内核、或配置文件读不到时整组不出数——0 条是合法事实，不能拿它冒充读不到。
+      const counts = ruleRail.value;
+      if (!counts) return "";
+      if (row.key === "rule-direct") return String(counts.direct);
+      if (row.key === "rule-proxy") return String(counts.proxy);
+      if (row.key === "rule-block") return String(counts.block);
       return "";
-    case "nodes":
-      // 帧 L40 是「9 节点」。拓扑节点数是拓扑页画布的构图产物（链路 + 设备 + LLDP
-      // 对端 + 容器网段一起算），侧栏要出这个数就得把拓扑页的算法搬进导航栏，
-      // 两处算法必然漂移，于是判死不出读数（LANDING §6.41）。
-      return "";
+    }
+    case "nodes": {
+      // 帧 L40 是「9 节点」。数与画布同源：同一份 store、同一条构图规则
+      // （`lib/topology/node_count.ts` 说明核心块何时存在）。接口还没读到时不出数——
+      // 那时画布本身也是空的。
+      if (ifaceNodeStore.loadState !== "ready") return "";
+      const nodes = topology_node_count(
+        ifaceNodeStore.visible_net_devs.length,
+        peerStore.peers.length,
+      );
+      // 画布一个节点都没有时不出数：0 个节点是「没读到」，不是一条事实。
+      if (nodes <= 0) return "";
+      return t("routes.rail_nodes", { n: nodes });
+    }
     default:
       return "";
   }
@@ -310,11 +339,56 @@ function openPage(name: string) {
 
 /* ─────────────── 数据装载 ─────────────── */
 
-/** 应用行读数：只接「一次请求能拿到」的两项，且只在应用启用时才问。
- *  Tailscale 走 `/apps/tailscale/status`（对端数在快照里），Docker 走 `/docker/containers`
- *  的条数；两项都是单请求，不轮询。取不到就让那一行退回运行态，不写「未知」。 */
+/** 应用行读数：只在应用启用时才问，取不到就让那一行退回运行态，不写「未知」。
+ *
+ *  内存（帧 L25「86MB」）不加新接口：`GET /apps` 的 `resource.memory_bytes` 就是 systemd
+ *  的 `MemoryCurrent`，服务跑着才有值、没跑是 null。再加一个「内核自报内存」的口子，
+ *  两处数字必然不一样，界面还得回答「到底看哪个」。
+ *  只对代理内核取内存：AdGuard 行要的是拦截率、Mosquitto 行要的是订阅数，同一个
+ *  `resource` 也覆盖这两个服务，不设边界就会把它们的行写成 MB。 */
+const MEMORY_KINDS: AppKind[] = ["mihomo", "sing-box"];
+
 async function loadAppReadings() {
   const kinds = appsCatalog.enabledKinds;
+
+  for (const app of appsCatalog.apps) {
+    if (!MEMORY_KINDS.includes(app.kind)) continue;
+    const bytes = app?.resource?.memory_bytes;
+    if (typeof bytes !== "number" || bytes <= 0) continue;
+    appRail.value = {
+      ...appRail.value,
+      [app.kind]: t("routes.rail_app_mem", {
+        n: Math.round(bytes / (1024 * 1024)),
+      }),
+    };
+  }
+
+  if (kinds.includes("adguard")) {
+    void get_adguard_stats()
+      .then((s) => {
+        // `available` 为假是「这台机器读不到」（老装实例没留密码、服务没跑），
+        // 此时让这一行退回运行态，不拿 0% 冒充「一条没拦」。
+        if (!s?.available || s.blocked_percent === null) return;
+        appRail.value = {
+          ...appRail.value,
+          adguard: t("routes.rail_app_blocked", { n: s.blocked_percent }),
+        };
+      })
+      .catch(() => undefined);
+  }
+
+  if (kinds.includes("mosquitto")) {
+    void get_mosquitto_subscriptions()
+      .then((s) => {
+        if (!s?.available || typeof s.count !== "number") return;
+        appRail.value = {
+          ...appRail.value,
+          mosquitto: t("routes.rail_app_subs", { n: s.count }),
+        };
+      })
+      .catch(() => undefined);
+  }
+
   if (kinds.includes("tailscale")) {
     void get_status("tailscale")
       .then((s) => {
@@ -361,6 +435,22 @@ async function loadObjects() {
   void lanDevices.UPDATE_INFO().catch(() => undefined);
   void sysInfo.UPDATE_INFO().catch(() => undefined);
   void updateStore.ensureFresh().catch(() => undefined);
+
+  // 规则三类：一次请求，主出口内核由后端按帧序选，前端不重复实现这条选择。
+  void get_apps_readouts()
+    .then((resp) => {
+      ruleRail.value = resp?.rules ?? null;
+    })
+    .catch(() => undefined);
+
+  // 拓扑读数：和拓扑页共用 store。已经读过就不再重复拉那一串接口。
+  // 代价是首次进面板会多问一次 `ifaces()`（本函数上面已经拉过一份）；为了「同一个数
+  // 只能有一个算法」这个前提，宁可多这一次请求：拿侧栏自己那份 ifaceList 再算一遍，
+  // 就等于把画布的构图规则抄到第二处。
+  if (ifaceNodeStore.loadState !== "ready") {
+    void ifaceNodeStore.UPDATE_INFO().catch(() => undefined);
+  }
+  void lldpStore.UPDATE_INFO();
 }
 
 let rateTimer: number | undefined;

@@ -34,6 +34,16 @@ export interface AdguardLogs {
   logs: string;
 }
 
+/** 拦截统计：AdGuard 自己的 `/control/stats`。读不到时 `available` 为假、`note` 说原因。 */
+export interface AdguardStats {
+  available: boolean;
+  queries: number;
+  blocked: number;
+  /** 拦截率百分比（0–100，一位小数）；查询数为 0 时是 null。 */
+  blocked_percent: number | null;
+  note: string;
+}
+
 export async function get_adguard(): Promise<AdguardStatus> {
   const body: any = await api.get("");
   return body?.data ?? body;
@@ -73,5 +83,10 @@ export async function uninstall_adguard(): Promise<AdguardStatus> {
 
 export async function get_adguard_logs(): Promise<AdguardLogs> {
   const body: any = await api.get("/logs");
+  return body?.data ?? body;
+}
+
+export async function get_adguard_stats(): Promise<AdguardStats> {
+  const body: any = await api.get("/stats");
   return body?.data ?? body;
 }

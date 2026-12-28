@@ -995,6 +995,8 @@ N50、N51 原是两个待开工项，本批合成一次落地：两处都在同�
 
 #### 降级
 
+> **本小节降级 1–5 全部已被 N60 推翻（2026-12-29）。** 推翻理由与实现见 §6.42；原文保留，作为「当时为什么这么判」的记录。
+
 1. **mihomo 内存不接**：只有 `GET /apps/{kind}/insight` 给 `totals.memory`，而那一个接口 `tokio::join!` 同时打控制器 `/configs` + `/proxies` + `/connections` 三个端点。为导航栏一个数字付三次请求不值，且 mihomo 家页已有同一读数。
 2. **AdGuard 拦截率不接**：`AdguardStatus` 只有 installed / running / enabled / version / 路径 / 端口，没有任何统计字段；真拦截率要读 AdGuard 自己的 `/control/stats` 且需 Basic Auth，安装时给的 admin_password 没有可复用的持久化通道。
 3. **Mosquitto 订阅数不接**：`MosquittoStatus` 同样只有服务态字段，订阅数只能从 `$SYS` 主题取，没有封装。
@@ -1011,3 +1013,65 @@ N50、N51 原是两个待开工项，本批合成一次落地：两处都在同�
 两档都落在 `/alerts` 页取侧栏（侧栏与页面无关）；夹具让 5 个应用全启用、`peer_count = 4`、容器 3 条。
 
 门禁：`vue-tsc --noEmit` 0 错、`npm run build` 通过、`npm test` 28 文件 174 例（`order.test.ts` 由 4 例增到 7 例）、`frame:check` 通过。
+
+## §6.42 左栏读数补齐：五项全出数（2026-12-29，N60）
+
+N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.41 降级 1–5）。用户不接受：**做了就做完整**。本批把六行全部接上真读数，也推翻了那条「本机后端编不了」的前提。
+
+#### 帧元素 → 落点
+
+| 帧元素 | 落点与口径 |
+| --- | --- |
+| L25 mihomo `86MB` | `GET /apps` 的 `resource.memory_bytes`（systemd `MemoryCurrent`），服务跑着才有值 |
+| L26 AdGuard `62% 拦` | `GET /api/v1/platform/adguard/stats` → `blocked_percent` |
+| L27 Mosquitto `12 订阅` | `GET /api/v1/platform/mosquitto/subscriptions` → `count` |
+| L28 Tailscale `4 节点` | 沿用 `GET /apps/tailscale/status` 的 `peer_count`（N59 已接） |
+| L29 Docker `3 容器` | 沿用 `GET /docker/containers` 条数（N59 已接） |
+| L31–33 直连 2180 / 代理 1180 / 阻断 760 | 新增 `GET /api/v1/apps/readouts`，读主出口内核**已落盘**的生效配置 |
+| L40 拓扑全图 `9 节点` | 与拓扑页同一份 store、同一条构图规则算（`lib/topology/node_count.ts`） |
+
+#### 机侧读数（2560×1440 与 1440×900，探针 `probe-n60.mjs`）
+
+| 项 | 帧 | 2560 | 1440 |
+| --- | --- | --- | --- |
+| 应用五行读数 | 86MB / 62% 拦 / 12 订阅 / 4 节点 / 3 容器 | 全中，同帧 | 同 |
+| 规则三行读数 | 2180 / 1180 / 760 | 2180 / 1180 / 760 | 同 |
+| 拓扑全图读数 | 9 节点 | 无（探针未给接口，画布本人也是空的） | 同 |
+| 有数据现场：10 接口 + 0 对端 | — | `11 节点`（10 + 核心 1） | — |
+| 全栏 `未知` 计数 | 0 | **0** | **0** |
+| 读数 span 总数 | — | 11 | 11 |
+| 栏宽 / 行高 | 288 / 44 | 288 / 44 | 288 / 44 |
+| 横向溢出（栏 / 文档） | 0 | 0 / 0 | 0 / 0 |
+| 纵向滚动（栏内） | — | 0 | 38 |
+| console 错 / 页面错 | 0 | 0 / 0 | 0 / 0 |
+
+#### 与帧不同（两处）
+
+1. **数字与帧的样值不同**：帧里 2180 / 1180 / 760 是示例值，本批机侧用的是探针夹具。判据是**形状与来源**一致，不是数值相等（数值相等只有真机才有意义，见 N61）。
+2. **拓扑行在本批 2560 图里不出现**：探针主场景故意不给接口，行不出数（画布此时也是空的）；有数据现场另拍一张 2560 图给出 `11 节点`。
+
+#### 落地改动
+
+1. **`GET /apps/readouts`（新）**：返回 `{ rules: { kind, file, direct, proxy, block, total } | null }`。读主出口内核落盘的 `config.yaml` / `config.json`，零网络、零内核交互；「主出口内核是谁」由后端按帧的应用序位（mihomo → sing-box）选一次，前端不重复实现。mihomo 解析只认顶层 `rules:` 段（`proxies` / `proxy-groups` 段同样是 `- ` 开头，误吃会把节点当规则），剥 `,no-resolve` 尾标；sing-box 读 `route.rules[].outbound`，跳过 `action: sniff` 一类不决定去向的项，`route.final` 不计。五个单测覆盖这两条边界。
+2. **内存不加新接口**：`GET /apps` 的 `resource.memory_bytes` 一直在，N51 判死说「只有 insight 有内存」是错的。前端只对 `mihomo` / `sing-box` 取内存，不设这道边界会把 AdGuard / Mosquitto 行也写成 MB（同一个 `resource` 覆盖全部 systemd 服务）。
+3. **AdGuard 拦截率**：`Manifest` 增加 `admin_password`，`install` 升级时保留旧密码；新接口拿 `curl -u admin:<密码>` 打本机 `/control/stats` 读 `num_dns_queries` / `num_blocked_filtering`。老装实例清单里没有密码 → 回 `available:false`，行退回运行态，不写 0%。
+4. **Mosquitto 订阅数**：安装时加装 `mosquitto-clients`，新接口用 `mosquitto_sub -t $SYS/broker/subscriptions/count -C 1 -W 3` 取数；关掉匿名访问时回「没有可用于读 $SYS 的口令」，不猜不试。
+5. **拓扑节点数**：`lib/topology/node_count.ts` 一处给出「接口 + 核心 + 对端」且「没有接口就没有画布」的规则，侧栏与画布共用；0 节点不出数。
+6. **推翻旧判死的前提**：WSL `ostium-build` 的 `/home/tyler/ostium` 同步到 `9b87e277` 后 `cargo check -p landscape-webserver` 是绿的（首轮 1m57s、增量 28.75s）。旧判死说的「编不了」真因是**在 `/mnt/c` 含空格路径下编**（`libbpf-sys` 的 make 崩），不是环境不可编。
+
+#### 降级
+
+1. **老装 AdGuard 读不到拦截率**：`admin_password` 只在安装时生成并写清单，升级前的实例清单里没有这一项。要出这个数得重装一次；界面不说「0%」，这一行退回 `运行`。已挂进 TODO 作为 N61 的真机确认项。
+2. **Mosquitto 关匿名后不出订阅数**：`passwd` 文件只有哈希，没有可用明文口令去读 `$SYS`。这属于配置选择后的必然结果，不是缺口。
+
+#### 取证
+
+| 档 | 文件（本机取证目录，未入仓库） | 字节 |
+| --- | --- | --- |
+| 2560 一屏 | `refocus-2026-12-27\fin\n60-rail-2560.png` | 100,627 |
+| 1440 一屏 | `refocus-2026-12-27\fin\n60-rail-1440.png` | 86,574 |
+| 2560 有数据现场（10 接口） | `refocus-2026-12-27\fin\n60-rail-2560-topo.png` | 117,329 |
+
+夹具：5 个应用全启用、`mihomo` 给 `memory_bytes = 86MB`、AdGuard `blocked_percent = 62`、Mosquitto `count = 12`、`peer_count = 4`、容器 3 条、规则三类 2180 / 1180 / 760。AdGuard / Mosquitto 的夹具**故意也给了 `resource.memory_bytes`**，用来验证「只有代理内核读内存」这条边界——它们没被写成 MB。
+
+门禁：`vue-tsc --noEmit` 0 错、`npm run build` 通过、`npm test` 29 文件 178 例（新增 `lib/topology/node_count.test.ts` 4 例）、`frame:check` 通过；后端 `cargo check -p landscape-webserver` 绿（28.75s）、`cargo test -p landscape-webserver readouts` 5 例全过。

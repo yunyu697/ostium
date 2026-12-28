@@ -105,3 +105,15 @@ export async function remove_mosquitto_user(
   });
   return body?.data ?? body;
 }
+
+/** 当前订阅数：broker 的 `$SYS/broker/subscriptions/count`。读不到时 `available` 为假、`note` 说原因。 */
+export interface MosquittoSubscriptions {
+  available: boolean;
+  count: number | null;
+  note: string;
+}
+
+export async function get_mosquitto_subscriptions(): Promise<MosquittoSubscriptions> {
+  const body: any = await api.get("/subscriptions", { timeout: 20000 });
+  return body?.data ?? body;
+}

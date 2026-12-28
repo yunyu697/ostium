@@ -62,6 +62,10 @@ struct Manifest {
     source: String,
     upstream: String,
     installed_at: u64,
+    /// 首次安装时生成的管理员明文密码，只落在 `ostium-manifest.json`（root 可读），
+    /// 不外露到任何 API。读拦截率要拿它做 Basic Auth：没有别的通道能把密码再取回。
+    #[serde(default)]
+    admin_password: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -533,6 +537,9 @@ async fn apply_version(version: &str, upstream: &str) -> Result<AdguardInstallRe
         return Err(format!("{error}（已回滚）"));
     }
     let _ = fs::remove_file(backup_bin());
+    // 升级 / 降级不重新生成密码，但清单里那一份必须留着：统计接口的 Basic Auth
+    // 全靠它，写没了就再也读不到拦截率，只能重装一次才恢复。
+    let prev = read_manifest();
     write_manifest(&Manifest {
         version: version.to_string(),
         tag: format!("v{version}"),
@@ -540,6 +547,7 @@ async fn apply_version(version: &str, upstream: &str) -> Result<AdguardInstallRe
         source,
         upstream: upstream.trim().to_string(),
         installed_at: now_secs(),
+        admin_password: password.clone().or_else(|| prev.admin_password.clone()),
     })?;
 
     Ok(AdguardInstallResult {
@@ -685,6 +693,90 @@ pub async fn adguard_logs() -> LandscapeApiResult<Value> {
     LandscapeApiResp::success(json!({ "logs": logs_tail("120").await }))
 }
 
+/// 拦截统计：AdGuard 自己的 `/control/stats`，要 Basic Auth。
+///
+/// 用户名固定 `admin`（初始配置写死），密码是首次安装生成、随安装结果返回一次并落进
+/// 清单的那一个。读不到一律 `available: false` + 一句原因，界面据此不出数——
+/// 「0 条拦截」与「拿不到拦截」是两回事，不能糊成同一个 0。
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AdguardStats {
+    pub available: bool,
+    /// 累计 DNS 查询数（AdGuard 的计数器，本接口不自己算）。
+    pub queries: u64,
+    pub blocked: u64,
+    /// 拦截率百分比（0–100，一位小数）。查询数为 0 时给 `None`：分母为 0 不是 0%。
+    pub blocked_percent: Option<f64>,
+    /// 读不到时的一句话，读到了就是空串。
+    pub note: String,
+}
+
+fn stats_unavailable(note: &str) -> AdguardStats {
+    AdguardStats {
+        available: false,
+        queries: 0,
+        blocked: 0,
+        blocked_percent: None,
+        note: note.to_string(),
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/adguard/stats",
+    tag = "Platform",
+    operation_id = "adguard_stats",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardStats>)))
+)]
+pub async fn adguard_stats() -> LandscapeApiResult<AdguardStats> {
+    if !bin_path().is_file() {
+        return LandscapeApiResp::success(stats_unavailable("AdGuard 还没安装"));
+    }
+    let (running, _) = unit_state().await;
+    if !running {
+        return LandscapeApiResp::success(stats_unavailable("AdGuard 没在运行"));
+    }
+    let Some(password) = read_manifest().admin_password else {
+        // 老装实例（升级前装的）清单里没有密码，只能重装一次；这里不猜、不试。
+        return LandscapeApiResp::success(stats_unavailable(
+            "安装时没保存管理员密码，重装一次 AdGuard 即可读到拦截率",
+        ));
+    };
+    let url = format!("http://127.0.0.1:{WEB_PORT}/control/stats");
+    let cred = format!("admin:{password}");
+    let body = match run_timeout("curl", &["-s", "-S", "-m", "5", "-u", &cred, &url], 10).await {
+        Ok((0, out, _)) if !out.trim().is_empty() => out,
+        Ok((code, out, err)) => {
+            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+            return LandscapeApiResp::success(stats_unavailable(&format!(
+                "统计接口返回 {code}：{detail}"
+            )));
+        }
+        Err(e) => {
+            return LandscapeApiResp::success(stats_unavailable(&format!("curl 无法执行：{e}")));
+        }
+    };
+    let value: Value = match serde_json::from_str(&body) {
+        Ok(v) => v,
+        Err(e) => {
+            return LandscapeApiResp::success(stats_unavailable(&format!("统计不是 JSON：{e}")));
+        }
+    };
+    let queries = value.get("num_dns_queries").and_then(|x| x.as_u64()).unwrap_or(0);
+    let blocked = value.get("num_blocked_filtering").and_then(|x| x.as_u64()).unwrap_or(0);
+    let percent = if queries > 0 {
+        Some(((blocked as f64) * 100.0 / (queries as f64) * 10.0).round() / 10.0)
+    } else {
+        None
+    };
+    LandscapeApiResp::success(AdguardStats {
+        available: true,
+        queries,
+        blocked,
+        blocked_percent: percent,
+        note: String::new(),
+    })
+}
+
 pub fn get_adguard_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_adguard))
@@ -694,6 +786,7 @@ pub fn get_adguard_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(stop_adguard))
         .routes(routes!(uninstall_adguard))
         .routes(routes!(adguard_logs))
+        .routes(routes!(adguard_stats))
 }
 
 #[cfg(test)]

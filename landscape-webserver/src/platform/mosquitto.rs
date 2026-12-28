@@ -27,6 +27,9 @@ use crate::apps::runtime::run_timeout;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
 
 const PACKAGE: &str = "mosquitto";
+/// 读 `$SYS/broker/subscriptions/count` 要用 `mosquitto_sub`，而主包不带客户端工具。
+/// 安装时同批装上，否则「订阅数」这一行永远只能不出数。
+const CLIENTS_PACKAGE: &str = "mosquitto-clients";
 const UNIT: &str = "mosquitto.service";
 const CONFIG_PATH: &str = "/etc/mosquitto/conf.d/ostium.conf";
 const PASSWD_PATH: &str = "/etc/mosquitto/passwd";
@@ -436,6 +439,7 @@ async fn apply_version(version: &str) -> Result<MosquittoStatus, String> {
             "--allow-downgrades",
             "--reinstall",
             &spec,
+            CLIENTS_PACKAGE,
         ],
         300,
     )
@@ -779,6 +783,79 @@ pub async fn remove_mosquitto_user(
     LandscapeApiResp::success(remove_user(&username).await.map_err(err)?)
 }
 
+/// 当前订阅数：读 broker 自己发布的 `$SYS/broker/subscriptions/count`。
+///
+/// 只用 `mosquitto_sub`（主包不带它，安装时同批装 `mosquitto-clients`）。
+/// 关闭匿名访问时没有可用于连 broker 的明文口令（`passwd` 文件里只有哈希），
+/// 这时返回 `available: false` 与一句原因——不猜，也不拿账号数冒充订阅数。
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct MosquittoSubscriptions {
+    pub available: bool,
+    /// 当前订阅数（含系统主题自身的订阅）。读不到给 `None`。
+    pub count: Option<u64>,
+    /// 读不到时的一句话，读到了就是空串。
+    pub note: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/mosquitto/subscriptions",
+    tag = "Platform",
+    operation_id = "mosquitto_subscriptions",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<MosquittoSubscriptions>)))
+)]
+pub async fn mosquitto_subscriptions() -> LandscapeApiResult<MosquittoSubscriptions> {
+    let note =
+        |s: &str| MosquittoSubscriptions { available: false, count: None, note: s.to_string() };
+    if !package_installed().await {
+        return LandscapeApiResp::success(note("Mosquitto 还没安装"));
+    }
+    let (running, _) = unit_state().await;
+    if !running {
+        return LandscapeApiResp::success(note("Mosquitto 没在运行"));
+    }
+    let config = read_config();
+    if !config.allow_anonymous {
+        return LandscapeApiResp::success(note("匿名访问已关闭，没有可用于读 $SYS 的口令"));
+    }
+    let port = config.port.to_string();
+    let result = run_timeout(
+        "mosquitto_sub",
+        &[
+            "-h",
+            "127.0.0.1",
+            "-p",
+            &port,
+            "-t",
+            "$SYS/broker/subscriptions/count",
+            "-C",
+            "1",
+            "-W",
+            "3",
+        ],
+        8,
+    )
+    .await;
+    match result {
+        Ok((0, out, _)) => {
+            let raw = out.trim();
+            match raw.parse::<u64>() {
+                Ok(count) => LandscapeApiResp::success(MosquittoSubscriptions {
+                    available: true,
+                    count: Some(count),
+                    note: String::new(),
+                }),
+                Err(_) => LandscapeApiResp::success(note(&format!("返回的不是数字：{raw}"))),
+            }
+        }
+        Ok((code, out, by_err)) => {
+            let detail = if by_err.trim().is_empty() { out.trim() } else { by_err.trim() };
+            LandscapeApiResp::success(note(&format!("mosquitto_sub 返回 {code}：{detail}")))
+        }
+        Err(e) => LandscapeApiResp::success(note(&format!("mosquitto_sub 无法执行：{e}"))),
+    }
+}
+
 pub fn get_mosquitto_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_mosquitto))
@@ -791,6 +868,7 @@ pub fn get_mosquitto_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(update_mosquitto_config))
         .routes(routes!(add_mosquitto_user))
         .routes(routes!(remove_mosquitto_user))
+        .routes(routes!(mosquitto_subscriptions))
 }
 
 #[cfg(test)]
