@@ -282,6 +282,8 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/about",
     name: "routes.about",
     component: About,
+    // 关于页同属 T8：不挂对象树，居中一张 700 卡（稿 `#f-t8`「关于 700」）。
+    meta: { bare: true },
   },
   // T8 系统页不带左侧对象树：这两页没有对象可导航，`meta.bare` 让布局层收起
   // 侧栏与页头，页面自己给出口（404 回总览 / 不可用重试或回总览）。
