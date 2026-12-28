@@ -75,3 +75,15 @@ if PYTHON="$(find_python)"; then
 else
     echo "! 未找到可执行的 python3 / python / py -3，静态契约体检本次未执行" >&2
 fi
+
+# 唯一视觉基线闸（docs/design/v0/screens.html 八帧 → 令牌）：纯 node，不碰浏览器。
+# 拦的是「令牌值与帧值漂了 / 令牌同名重复定义 / /flow 表格段把内距写成字面 px」这三类静默漂移。
+# 没有 node 就显式跳过（不静默当绿），反正前端本就要 node。
+if command -v node >/dev/null 2>&1; then
+    node landscape-webui/scripts/frame-metrics.mjs || {
+        echo "✗ 帧一致性闸未过：令牌与 screens.html 帧值不一致（见上）" >&2
+        exit 1
+    }
+else
+    echo "! 未找到 node，帧一致性闸本次未执行" >&2
+fi

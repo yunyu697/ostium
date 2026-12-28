@@ -293,6 +293,12 @@ envelope_check() {
 # 打开全是裸表格」的直接原因。生成器只读 md，--check 只比源指纹，几百毫秒。
 docs_progress() { python3 scripts/render_progress.py --check; }
 
+# ---------- frame-metrics ----------
+# screens.html 是唯一视觉基线；令牌值靠人手抄进 v0-metrics.css 时，帧改一次就静默漂一次
+# （N47 表头内距、行高 118/64 两次争议都是这么来的）。dump 出 json（要 playwright），
+# lint 纯 node 比 json ↔ 令牌，能在没有浏览器的环境里也跑。
+frame_metrics() { node landscape-webui/scripts/frame-metrics.mjs; }
+
 if command -v cargo >/dev/null 2>&1; then
     run_gate deps        deps_sqlite
     run_gate check       cargo check --locked --workspace --features metric-persistent
@@ -352,6 +358,13 @@ if command -v python3 >/dev/null 2>&1; then
     run_gate docs docs_progress
 else
     skip_gate docs "没有 python3（无法校验 PROGRESS.html 与 md 同步）"
+fi
+
+# 唯一视觉基线闸：令牌值必须等于 screens.html 帧值（纯 node，不跑浏览器）。
+if command -v node >/dev/null 2>&1; then
+    run_gate frame frame_metrics
+else
+    skip_gate frame "没有 node（无法校验令牌与 screens.html 帧值一致）"
 fi
 
 echo

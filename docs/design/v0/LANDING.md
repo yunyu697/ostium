@@ -509,6 +509,17 @@ N44/N45 之后 `/flow` 的骨架对了，但 A 段控件与表内距仍是「凭
 * **这一步只解一半**：帧里还有大量同类量（各帧每件的内距、行高、字号、列宽）没被抽出来，仍靠人眼比对。抽帧数值源 + `lint_frame.py` 闸另立 N48，本批不并。
 
 判据进 `CONTROLS.md §3-39`；实测两档见该条读数。
+### §6.32 落地补记：唯一视觉基线从「人眼比对」变成可执行数值源与闸（N48，方法批次）
+
+N47 之后剩下的缺口不是页面，而是链路：帧 `screens.html` 里的值只能人眼看、人手抄进 `v0-metrics.css`，抄错或帧改了没人重抄，落到界面上就是「表头 0 内距」「表头比行多缩进 9px」这类静默漂移，最后只能等用户先看出来。本批把这条路接通：
+
+* **帧 → json 由脚本抽，不由人写**：`landscape-webui/scripts/frame-metrics.mjs dump` 用 playwright 打开 `screens.html`，逐帧逐件读 computed 与 inline `height`，写 `docs/design/v0/frame-metrics.json`（八帧 `#f-t1`–`#f-t8`、398 项读数，含 `_frameSha256` 帧指纹：帧改了不重抽即红）。
+* **行高读声明值、不读渲染值**：帧的砖是定高 flex 列，行数多于砖高时行被 flex-shrink 等比压扁（`#f-t2` 声明 `height:118px`、实测 114.1 = 0.967 倍，N46 记的「118（声明）/114（实测）」即此）。规格取作者写的 `height`，所以 `--v0-row-list` 对 `trow.declaredH`、不对 `rect.h`；否则规格会跟着稿里「放了几行」一起变。
+* **闸是纯 node，能进钩子**：`node landscape-webui/scripts/frame-metrics.mjs`（`npm run frame:check`）只比 json ↔ `v0-metrics.css` 令牌 ↔ `/flow` 段用法，不跑浏览器；已挂 `.githooks/pre-commit` 与 `scripts/ci_local.sh` 的 `frame` 门，缺 node 时显式 skip、不静默当绿。
+* **重号按作用域算，不按文件算**：`--v0-rail-w-live` 在 `:root` 与 `@media (max-width:1919.98px)` 的 `:root` 各一次，是 N15/N16 的断点覆盖，合法；只有「同选择器 + 同 @media 内出现两次」才算静默覆盖（DT-2708 那一类）。注释里写的示例也先剥掉再比，否则闸会假红。
+* **既有 parity 链不是同一对象，本批不并也不改**：`e2e/design-audit.mjs` + `design/parity.config.json` 指向 `design-baseline/hig-*-1440.html`（旧 hig kit 稿，只比 rail / topbar / panel 的宽高圆角），要起 dist + 后端才跑得动，`design/render-audit/audit.md` 现为 1 B（等于没跑过）。它管骨架件、本闸管八帧内容件的值，两者对象不同；只在 §7-3 那句「`parity.mjs` 会拦住这一类」改成实际存在的闸名。
+
+读数（2026-12-28）：dump `8 帧 / 398 项`；`frame:check` 全绿（8 项令牌对齐帧值、0 重复、`/flow` 表格段 0 字面量）；反证把 `--v0-cell-pad` 12→10 必红 2 条、还原即回绿；`npm run build` 通过、`npm test` 27 文件 167 例；其它页同类字面量清单当前 0 条（`v0-shell.css` / `v0-list.css` 的表格段已无 px 字面量，后续起量再进报红清单、分批消红）。
 ## §7 禁止项
 
 
@@ -517,7 +528,7 @@ N44/N45 之后 `/flow` 的骨架对了，但 A 段控件与表内距仍是「凭
 
 2. 用示例值 / 占位符冒充读数（历史上已出过这个错）。
 
-3. 稿改了不回写变量、或变量手改不回写稿 ——`parity.mjs` 会拦住这一类。
+3. 稿改了不回写变量、或变量手改不回写稿 —— `npm run frame:check`（令牌 ↔ `frame-metrics.json` ↔ 帧指纹）会拦住这一类；文中提过的 `parity.mjs` 并不存在，`e2e/design-audit.mjs` 走的是 `design-baseline/hig-*.html` 旧基线、要起 dist 才跑（见 §6.32 末条）。
 
 4. 换壳与改数值同批做 —— 两类改动必须分开批次，否则出问题无法定位。
 
