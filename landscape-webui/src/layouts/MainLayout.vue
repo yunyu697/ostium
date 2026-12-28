@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import RouteTabs from "@/components/layout/header/RouteTabs.vue";
 
@@ -30,6 +30,10 @@ watch(mobile, () => {
 const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
+
+// T8 系统页（404 / 不可用）在稿侧就不挂左侧对象树：这两页没有可导航的对象，
+// 侧栏把四十多个入口摆出来只是噪音，所以按路由 meta 收起侧栏与页头，页面自带出口。
+const bare = computed(() => Boolean(route.meta?.bare));
 
 const frontEndStore = useFrontEndStore();
 const capabilityStore = useCapabilityStore();
@@ -81,7 +85,7 @@ function focusRegion(id: string) {
       @click.prevent="focusRegion('primary-navigation')"
       >{{ t("common.skip_to_nav") }}</a
     >
-    <n-layout position="absolute" has-sider>
+    <n-layout v-if="!bare" position="absolute" has-sider>
       <OstiumSiderBar :mobile="mobile" v-model:open="menuOpen" />
       <n-layout>
         <n-layout-header class="app-header" bordered>
@@ -165,10 +169,19 @@ function focusRegion(id: string) {
         </div>
       </n-layout>
     </n-layout>
+    <!-- T8 系统页：整页只有居中卡，没有侧栏与页头 -->
+    <div v-else class="bare-shell">
+      <RouterView :key="route.name" />
+    </div>
   </div>
 </template>
 
 <style scoped>
+.bare-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--v0-bg);
+}
 .app-header .header-actions {
   flex: 0 0 auto;
 }

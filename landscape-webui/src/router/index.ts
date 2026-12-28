@@ -283,15 +283,19 @@ const inner_zone: Array<RouteRecordRaw> = [
     name: "routes.about",
     component: About,
   },
+  // T8 系统页不带左侧对象树：这两页没有对象可导航，`meta.bare` 让布局层收起
+  // 侧栏与页头，页面自己给出口（404 回总览 / 不可用重试或回总览）。
   {
     path: "/unavailable",
     name: "routes.unavailable",
     component: Unavailable,
+    meta: { bare: true },
   },
   {
     path: "/:pathMatch(.*)*",
     name: "routes.not-found",
     component: NotFound,
+    meta: { bare: true },
   },
 ];
 

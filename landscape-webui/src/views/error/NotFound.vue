@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import StatusPage from "@/components/feedback/StatusPage.vue";
 
+const { t } = useI18n();
 const router = useRouter();
 
 const goHome = () => {
@@ -11,11 +13,13 @@ const goHome = () => {
 
 <template>
   <StatusPage
-    icon="not-found"
-    tone="warn"
-    :title="$t('not_found.not_found_title')"
-    :desc="$t('not_found.not_found_desc')"
+    code="404"
+    :title="t('not_found.title')"
+    :desc="t('not_found.desc')"
+    show-codes
   >
-    <n-button @click="goHome">{{ $t("not_found.back_home") }}</n-button>
+    <n-button type="primary" @click="goHome">
+      {{ t("not_found.act_home") }}
+    </n-button>
   </StatusPage>
 </template>
