@@ -75,25 +75,4 @@ export default {
       "Nothing to probe: add at least one target or enable gateway probing",
     save_failed: "Save failed",
   },
-  ipv6pd_empty:
-    "No IPv6 PD prefix delegated by the upstream yet. This needs an ISP that supports prefix delegation and DHCPv6-PD enabled on the WAN interface.",
-  ipv6pd_page: {
-    title: "Upstream PD prefixes",
-    lede: "IPv6 prefixes delegated over DHCPv6-PD, with the length and lifetime of each WAN link.",
-    stat_total: "Prefixes",
-    stat_total_note: "WAN links that got a prefix",
-    stat_len_ok: "Length ok",
-    stat_len_ok_note: "Delegated length matches the expectation",
-    stat_valid: "Valid",
-    stat_valid_note: "Prefixes still inside their lifetime",
-    stat_expired: "Expired",
-    stat_expired_note: "Needs a new delegation",
-    section: "Prefixes & delegation",
-    section_note:
-      "Upstream PD only works when the ONT passes it through; disabled consumes no address space.",
-    no_prefix: "Not requested (none acquired)",
-    no_prefix_hint: "No WAN link has acquired an upstream prefix",
-    prefix_valid: "Valid",
-    prefix_expired: "Expired",
-  },
 };

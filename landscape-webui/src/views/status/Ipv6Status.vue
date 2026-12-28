@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { Renew } from "@vicons/carbon";
 import type {
   ApiLanIPv6ServiceConfigV2 as LanIPv6ServiceConfigV2,
   IPV6PDPrefixStatus,
@@ -14,8 +13,10 @@ import { get_all_lan_ipv6_configs } from "@/api/services/lan_ipv6";
 import { get_all_ipv6pd_prefix_status } from "@/api/services/ipv6pd";
 import { get_runtime_ip_addresses } from "@/api/services/ip_config";
 import { get_route_status } from "@/api/route/status";
-import { is_test_iface, type NetDev } from "@/lib/network/dev";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { link_label } from "@/lib/wan/wan_link";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useWanLinkStore } from "@/stores/wan_link";
@@ -27,7 +28,7 @@ const wanStore = useWanLinkStore();
 
 const loading = ref(false);
 const error = ref("");
-const updatedAt = ref(0);
+const now = ref(Date.now());
 const pdMap = ref<Map<string, IPV6PDPrefixStatus>>(new Map());
 const lanConfigs = ref<Map<string, LanIPv6ServiceConfigV2>>(new Map());
 const runtime = ref<Map<string, RuntimeIpAddress[]>>(new Map());
@@ -47,7 +48,10 @@ interface V6Row {
   source: string;
   ra: string;
   state: IfaceState;
+  state_text: string;
+  tone: string;
   ops: "iface" | "apps";
+  ops_text: string;
   rank: number;
 }
 
@@ -100,8 +104,19 @@ function stateFor(dev: NetDev): IfaceState {
   return "unknown";
 }
 
+/* 状态只承担状态：默认色 = 正常（已连接 / 运行中），琥珀 = 降级，红 = 断开，灰 = 未知。
+ * 与 .list-st 的三档一一对应，不再另造一套色点。 */
+function toneFor(state: IfaceState): string {
+  if (state === "degraded") return "is-warn";
+  if (state === "down") return "is-bad";
+  if (state === "unknown") return "is-off";
+  return "";
+}
+
+/* 来源列只说「这些地址是谁给的」。测试口在副行已经写了「测试口」，这里再写一次
+ * 同一行里会连读成两遍；一个地址都没有的接口写「链路本地」也是假话——它没有地址。 */
 function sourceFor(dev: NetDev, entries: RuntimeIpAddress[]): string {
-  if (is_test_iface(dev.name)) return t("common.test_port");
+  if (is_test_iface(dev.name)) return t("ipv6_status.dash");
   if (isApp(dev)) return t("ipv6_status.source_app");
   if (dev.dev_kind === "veth") return t("ipv6_status.source_veth");
   if (dev.controller_name) {
@@ -113,7 +128,8 @@ function sourceFor(dev: NetDev, entries: RuntimeIpAddress[]): string {
       ? t("ipv6_status.source_static")
       : t("ipv6_status.source_dynamic");
   }
-  return t("ipv6_status.source_link");
+  if (entries.length > 0) return t("ipv6_status.source_link");
+  return t("ipv6_status.source_none");
 }
 
 function lanConfigFor(name: string): LanIPv6ServiceConfigV2 | undefined {
@@ -141,7 +157,6 @@ function raFor(dev: NetDev): string {
     return t("ipv6_status.ra_follow", { iface: dev.controller_name });
   }
   if (dev.dev_kind === "bridge") return lanRaText();
-  if (dev.dev_kind === "veth") return t("ipv6_status.dash");
   return t("ipv6_status.dash");
 }
 
@@ -154,11 +169,16 @@ function rankFor(dev: NetDev): number {
   return 5;
 }
 
-const rows = computed<V6Row[]>(() => {
+function stateLabel(state: IfaceState): string {
+  return t(`ipv6_status.state_${state}`);
+}
+
+const iface_rows = computed<V6Row[]>(() => {
   return store.visible_net_devs
     .filter((dev) => dev.dev_type?.toLowerCase() !== "loopback")
     .map((dev) => {
       const entries = v6AddressesFor(dev.name);
+      const state = stateFor(dev);
       return {
         name: dev.name,
         sub: sublineFor(dev),
@@ -171,8 +191,13 @@ const rows = computed<V6Row[]>(() => {
           .map(addressText),
         source: sourceFor(dev, entries),
         ra: raFor(dev),
-        state: stateFor(dev),
+        state,
+        state_text: stateLabel(state),
+        tone: toneFor(state),
         ops: isApp(dev) ? "apps" : "iface",
+        ops_text: isApp(dev)
+          ? t("ipv6_status.action_apps")
+          : t("ipv6_status.action_iface"),
         rank: rankFor(dev),
       } satisfies V6Row;
     })
@@ -182,24 +207,12 @@ const rows = computed<V6Row[]>(() => {
     });
 });
 
-const ifaceNames = computed(() =>
-  store.visible_net_devs
-    .filter((dev) => dev.dev_type?.toLowerCase() !== "loopback")
-    .map((dev) => dev.name),
-);
+const ifaceNames = computed(() => iface_rows.value.map((row) => row.name));
 
 const globalIfaces = computed(() =>
-  rows.value
+  iface_rows.value
     .filter((row) => (runtime.value.get(row.name) ?? []).some(isGlobalV6))
     .map((row) => row.name),
-);
-
-const globalFoot = computed(() =>
-  globalIfaces.value.length > 0
-    ? t("ipv6_status.stat_global_foot", {
-        ifaces: globalIfaces.value.join(" · "),
-      })
-    : t("ipv6_status.stat_global_none_foot"),
 );
 
 const brLanGlobal = computed(() =>
@@ -208,39 +221,122 @@ const brLanGlobal = computed(() =>
 const lanService = computed(() => lanConfigFor("br-lan"));
 const lanEnabled = computed(() => lanService.value?.enable === true);
 
-const lanFoot = computed(() =>
-  lanEnabled.value
-    ? t("ipv6_status.stat_lan_on_foot", { iface: "br-lan" })
-    : t("ipv6_status.stat_lan_off_foot", { iface: "br-lan" }),
-);
+/* 时间统一落「月-日 时:分」：前缀续期是以小时计的，秒级精度在这页只增加宽度。
+ * 取不到值（0 / NaN）一律落「—」，不拿 1970 或空串冒充读数。 */
+function time_text(ms: number): string {
+  if (!ms || Number.isNaN(ms)) return t("ipv6_status.dash");
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return t("ipv6_status.dash");
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
-const prefixRows = computed(() =>
+const pd_rows = computed(() =>
   Array.from(pdMap.value.entries())
-    .map(([key, status]) => ({
-      key,
-      label: link_label(wanStore.links, key) || key,
-      status,
-    }))
-    .filter((row) => row.status.actual_prefix.prefix_ip)
+    .map(([key, status]) => {
+      const prefix = status.actual_prefix;
+      const expires_at = prefix.last_update_time + prefix.valid_lifetime * 1000;
+      return {
+        key,
+        label: link_label(wanStore.links, key) || key,
+        has_prefix: Boolean(prefix.prefix_ip),
+        prefix: `${prefix.prefix_ip}/${prefix.prefix_len}`,
+        len_text: t("ipv6_status.pd_len_text", {
+          actual: prefix.prefix_len,
+          expected: status.expected_pd_len,
+        }),
+        len_chip: status.meets_expected_pd_len
+          ? t("ipv6_status.pd_len_ok")
+          : t("ipv6_status.pd_len_short"),
+        len_tone: status.meets_expected_pd_len ? "" : "is-warn",
+        remain: Math.max(0, Math.round((expires_at - now.value) / 1000)),
+        valid: prefix.valid_lifetime,
+        preferred: prefix.preferred_lifetime,
+        updated_text: time_text(prefix.last_update_time),
+        expired: expires_at <= now.value,
+      };
+    })
+    .filter((row) => row.has_prefix)
     .sort((a, b) => a.label.localeCompare(b.label)),
 );
 
-const pdCount = computed(() => prefixRows.value.length);
+const pdCount = computed(() => pd_rows.value.length);
 
-const pdFoot = computed(() =>
-  pdCount.value > 0
-    ? t("ipv6_status.stat_pd_foot", { count: pdCount.value })
-    : t("ipv6_status.stat_pd_none_foot"),
-);
+const iface_cols = computed<ListColumn[]>(() => [
+  { key: "iface", label: t("ipv6_status.col_iface"), w: "minmax(0, 1.1fr)" },
+  {
+    key: "addr",
+    label: t("ipv6_status.col_address"),
+    w: "minmax(0, 2fr)",
+  },
+  { key: "source", label: t("ipv6_status.col_source"), w: "minmax(0, 1fr)" },
+  { key: "ra", label: t("ipv6_status.col_ra"), w: "minmax(0, 1.1fr)" },
+  { key: "state", label: t("ipv6_status.col_state"), w: "104px" },
+  {
+    key: "ops",
+    label: t("ipv6_status.col_ops"),
+    w: "104px",
+    align: "right",
+  },
+]);
 
-const v6RouteCount = computed(
-  () => routeStatus.value.ipv6_wan.length + routeStatus.value.ipv6_lan.length,
-);
+const pd_cols = computed<ListColumn[]>(() => [
+  { key: "link", label: t("ipv6_status.col_link"), w: "minmax(0, 1fr)" },
+  {
+    key: "prefix",
+    label: t("ipv6_status.col_prefix"),
+    w: "minmax(0, 1.6fr)",
+  },
+  { key: "len", label: t("ipv6_status.col_len"), w: "minmax(0, 1.3fr)" },
+  { key: "valid", label: t("ipv6_status.col_valid"), w: "minmax(0, 1.1fr)" },
+  {
+    key: "updated",
+    label: t("ipv6_status.col_updated"),
+    w: "128px",
+    align: "right",
+  },
+]);
 
-const routeFoot = computed(() =>
-  t("ipv6_status.stat_routes_foot", {
-    wan: routeStatus.value.ipv6_wan.length,
-    lan: routeStatus.value.ipv6_lan.length,
+/* 页内读数条只有「键 + 值」一行（44 高）：平台层对 `.pg-stats > .pg-stat .f` 是
+ * `display:none`，第二行的脚注在这类页面上永远看不见，写了等于没写。
+ * 需要交代的分母/分配比走 `.v` 里的单位位 `.u`（同 44 高，能装下）。 */
+const now_items = computed(() => [
+  {
+    k: t("ipv6_status.stat_pd"),
+    v: pdCount.value > 0 ? String(pdCount.value) : t("ipv6_status.stat_pd_none"),
+    cls: pdCount.value > 0 ? "" : "is-text",
+    u: "",
+  },
+  {
+    k: t("ipv6_status.stat_global"),
+    v: String(globalIfaces.value.length),
+    cls: "",
+    u: t("ipv6_status.stat_global_unit", { total: iface_rows.value.length }),
+  },
+  {
+    k: t("ipv6_status.stat_lan"),
+    v: lanEnabled.value
+      ? t("ipv6_status.stat_lan_on")
+      : t("ipv6_status.stat_lan_off"),
+    cls: "is-text",
+    u: "",
+  },
+  {
+    k: t("ipv6_status.stat_routes"),
+    v: `${routeStatus.value.ipv6_wan.length} / ${routeStatus.value.ipv6_lan.length}`,
+    cls: "",
+    u: "",
+  },
+]);
+
+const lede_text = computed(() =>
+  t("ipv6_status.lede_now", {
+    pd: pdCount.value,
+    g: globalIfaces.value.length,
+    total: iface_rows.value.length,
+    lan: lanEnabled.value
+      ? t("ipv6_status.stat_lan_on")
+      : t("ipv6_status.stat_lan_off"),
   }),
 );
 
@@ -249,7 +345,7 @@ const lanPrefixText = computed(() => {
   return first ? addressText(first) : t("ipv6_status.lan_unset");
 });
 
-const lanKv = computed(() => {
+const lan_fields = computed(() => {
   const config = lanService.value;
   const interval = config?.config.ad_interval;
   const na = config
@@ -257,47 +353,26 @@ const lanKv = computed(() => {
       ? t("ipv6_status.ra_on")
       : t("ipv6_status.ra_na_off")
     : t("ipv6_status.dash");
-  const groups = config?.config.prefix_groups?.length ?? 0;
+  const groups = config?.config.prefix_groups?.length;
   return [
-    { k: t("ipv6_status.lan_iface"), v: "br-lan" },
-    { k: t("ipv6_status.lan_prefix"), v: lanPrefixText.value },
+    { k: t("ipv6_status.lan_iface"), v: "br-lan", mono: true },
+    { k: t("ipv6_status.lan_prefix"), v: lanPrefixText.value, mono: true },
     {
       k: t("ipv6_status.lan_ra"),
       v: interval !== undefined ? `${interval}s` : t("ipv6_status.dash"),
+      mono: false,
     },
-    { k: t("ipv6_status.lan_na"), v: na },
+    { k: t("ipv6_status.lan_na"), v: na, mono: false },
     {
       k: t("ipv6_status.lan_groups"),
-      v: config
-        ? t("ipv6_status.group_count", { count: groups })
-        : t("ipv6_status.dash"),
+      v:
+        groups !== undefined
+          ? t("ipv6_status.group_count", { count: groups })
+          : t("ipv6_status.dash"),
+      mono: false,
     },
   ];
 });
-
-const lanNote = computed(() =>
-  lanEnabled.value ? t("ipv6_status.lan_note_on") : t("ipv6_status.lan_note"),
-);
-
-const updatedText = computed(() =>
-  updatedAt.value
-    ? new Date(updatedAt.value).toLocaleTimeString([], { hour12: false })
-    : "",
-);
-
-function prefixText(status: IPV6PDPrefixStatus): string {
-  const prefix = status.actual_prefix;
-  return `${prefix.prefix_ip}/${prefix.prefix_len}`;
-}
-
-function pdValid(status: IPV6PDPrefixStatus): boolean {
-  const prefix = status.actual_prefix;
-  return prefix.last_update_time + prefix.valid_lifetime * 1000 > Date.now();
-}
-
-function stateLabel(state: IfaceState): string {
-  return t(`ipv6_status.state_${state}`);
-}
 
 function openOps(row: V6Row) {
   if (row.ops === "apps") {
@@ -305,6 +380,14 @@ function openOps(row: V6Row) {
     return;
   }
   router.push({ path: "/net-settings", query: { iface: row.name } });
+}
+
+function goTopology() {
+  router.push("/topology");
+}
+
+function goLanSettings() {
+  router.push({ path: "/net-settings", query: { iface: "br-lan" } });
 }
 
 async function loadRuntime() {
@@ -321,7 +404,7 @@ async function loadRuntime() {
     }),
   );
   runtime.value = new Map(values);
-  updatedAt.value = Date.now();
+  now.value = Date.now();
 }
 
 async function refresh() {
@@ -333,7 +416,9 @@ async function refresh() {
       get_all_ipv6pd_prefix_status(),
       get_all_lan_ipv6_configs().catch(() => [] as LanIPv6ServiceConfigV2[]),
       get_route_status(),
-      wanStore.UPDATE_INFO(),
+      /* 链路名只用来给「链路」列一个好读的标签。wan_link store 取不到链路时，
+       * 这页的读数、接口表、前缀表都不该跟着一起变成空页——失败就退回用接口名。 */
+      wanStore.UPDATE_INFO().catch(() => undefined),
     ]);
     pdMap.value = pd;
     lanConfigs.value = new Map(lan.map((each) => [each.iface_name, each]));
@@ -346,6 +431,7 @@ async function refresh() {
       await nextTick();
     }
     await loadRuntime();
+    now.value = Date.now();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -369,347 +455,232 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page v6-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("ipv6_status.title") }}</h1>
-        <div class="pg-lede">{{ t("ipv6_status.lede") }}</div>
+        <div class="pg-lede">{{ lede_text }}</div>
       </div>
       <span class="pg-sp" />
       <PageFresh @refresh="refresh" />
     </div>
 
-    <n-alert v-if="error" type="error" :title="t('ipv6_status.error')">
-      <n-flex align="center" justify="space-between" :size="12">
-        <span class="v6-error-text">{{ error }}</span>
-        <n-button size="tiny" @click="refresh">{{
-          t("ipv6_status.retry")
-        }}</n-button>
-      </n-flex>
-    </n-alert>
+    <NAlert v-if="error" type="error" :bordered="false" class="v6-alert">
+      <div class="v6-alert__row">
+        <span class="v6-alert__text">{{ error }}</span>
+        <button class="list-act" @click="refresh">
+          {{ t("ipv6_status.retry") }}
+        </button>
+      </div>
+    </NAlert>
 
-    <n-spin :show="loading" :description="t('ipv6_status.loading')">
-      <n-flex vertical :size="16">
-        <div class="pg-stats">
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="prim">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 12h16M12 4v16" />
-                  <circle cx="12" cy="12" r="8" />
-                </svg>
-              </span>
-              <span class="k">{{ t("ipv6_status.stat_pd") }}</span>
-            </div>
-            <div class="v" :class="{ 'is-text': pdCount === 0 }">
-              {{ pdCount > 0 ? pdCount : t("ipv6_status.stat_pd_none") }}
-            </div>
-            <div class="f">{{ pdFoot }}</div>
-          </div>
-
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="ok">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="8" />
-                  <path
-                    d="M4.2 12h15.6M12 4a13 13 0 000 16M12 4a13 13 0 010 16"
-                  />
-                </svg>
-              </span>
-              <span class="k">{{ t("ipv6_status.stat_global") }}</span>
-            </div>
-            <div class="v">{{ globalIfaces.length }}</div>
-            <div class="f">{{ globalFoot }}</div>
-          </div>
-
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="prim">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="4" y="4" width="16" height="6" rx="2" />
-                  <rect x="4" y="14" width="16" height="6" rx="2" />
-                  <path d="M8 7h8M8 17h8" />
-                </svg>
-              </span>
-              <span class="k">{{ t("ipv6_status.stat_lan") }}</span>
-            </div>
-            <div class="v is-text">
-              {{
-                lanEnabled
-                  ? t("ipv6_status.stat_lan_on")
-                  : t("ipv6_status.stat_lan_off")
-              }}
-            </div>
-            <div class="f">{{ lanFoot }}</div>
-          </div>
-
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="gray">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 12h13M13 8l4 4-4 4" />
-                  <path d="M4 6h6M4 18h6" />
-                </svg>
-              </span>
-              <span class="k">{{ t("ipv6_status.stat_routes") }}</span>
-            </div>
-            <div class="v">{{ v6RouteCount }}</div>
-            <div class="f">{{ routeFoot }}</div>
-          </div>
+    <!-- A 现场读数：键 + 值一行，分母/分配比走值的单位位 -->
+    <div class="pg-stats">
+      <div v-for="item in now_items" :key="item.k" class="pg-stat">
+        <div class="tp">
+          <span class="k">{{ item.k }}</span>
         </div>
+        <span class="v" :class="item.cls"
+          >{{ item.v }}<span v-if="item.u" class="u">{{ item.u }}</span></span
+        >
+      </div>
+    </div>
 
-        <n-card class="m3-detail-card v6-card">
-          <template #header>
-            <div class="v6-card-title">
-              <strong>{{ t("ipv6_status.card_ifaces") }}</strong>
+    <!-- A2 接口 IPv6 状态 -->
+    <section class="pg-sec pg-sec--panel">
+      <div class="pg-sec__head">
+        {{ t("ipv6_status.section_ifaces") }}
+        <span class="pg-note">{{ t("ipv6_status.note_ifaces") }}</span>
+        <div class="pg-sec__act">
+          <span class="list-chip">{{ iface_rows.length }}</span>
+        </div>
+      </div>
+      <div class="pg-sec__body is-flush">
+        <ListTable
+          :cols="iface_cols"
+          :rows="iface_rows"
+          density="line"
+          :row-key="(row: any) => String(row.name)"
+          :empty-title="t('ipv6_status.empty_ifaces')"
+          :empty-hint="t('ipv6_status.caption_ifaces')"
+          :loading="loading"
+        >
+          <template #cell-iface="{ row }">
+            <div class="v6-iface">
+              <span class="v6-mono v6-iface__name" :title="row.name">{{
+                row.name
+              }}</span>
+              <span class="v6-sub">{{ row.sub }}</span>
             </div>
           </template>
-
-          <div
-            v-if="rows.length > 0"
-            class="v6-table"
-            role="table"
-            :aria-label="t('ipv6_status.card_ifaces')"
-          >
-            <div class="v6-head" role="row">
-              <span role="columnheader">{{ t("ipv6_status.col_iface") }}</span>
-              <span role="columnheader">{{
-                t("ipv6_status.col_address")
-              }}</span>
-              <span role="columnheader">{{ t("ipv6_status.col_source") }}</span>
-              <span role="columnheader">{{ t("ipv6_status.col_ra") }}</span>
-              <span role="columnheader">{{ t("ipv6_status.col_state") }}</span>
-              <span role="columnheader" class="v6-head-ops">{{
-                t("ipv6_status.col_ops")
+          <template #cell-addr="{ row }">
+            <div class="v6-addr">
+              <span
+                v-for="line in row.addresses"
+                :key="line"
+                class="v6-mono v6-addr__line"
+                :title="line"
+                >{{ line }}</span
+              >
+              <span v-if="row.addresses.length === 0" class="v6-muted">{{
+                t("ipv6_status.dash")
               }}</span>
             </div>
+          </template>
+          <template #cell-source="{ row }">
+            <span class="v6-dim">{{ row.source }}</span>
+          </template>
+          <template #cell-ra="{ row }">
+            <span class="v6-dim">{{ row.ra }}</span>
+          </template>
+          <template #cell-state="{ row }">
+            <span class="list-st" :class="row.tone">{{ row.state_text }}</span>
+          </template>
+          <template #cell-ops="{ row }">
+            <button class="list-act is-muted" @click.stop="openOps(row)">
+              {{ row.ops_text }}
+            </button>
+          </template>
+        </ListTable>
+      </div>
+    </section>
 
-            <div v-for="row in rows" :key="row.name" class="v6-row" role="row">
-              <div class="v6-cell v6-name" role="cell">
-                <span class="v6-mono v6-iface">{{ row.name }}</span>
-                <span class="v6-sub">{{ row.sub }}</span>
-              </div>
-              <div
-                class="v6-cell v6-address"
-                role="cell"
-                :data-label="t('ipv6_status.col_address')"
+    <!-- A3 上游前缀委派（现场快照，不是变更记录） -->
+    <section class="pg-sec pg-sec--panel">
+      <div class="pg-sec__head">
+        {{ t("ipv6_status.section_prefix") }}
+        <span class="pg-note">{{ t("ipv6_status.note_prefix") }}</span>
+        <div class="pg-sec__act">
+          <span class="list-chip">{{ pd_rows.length }}</span>
+        </div>
+      </div>
+      <div class="pg-sec__body is-flush">
+        <ListTable
+          :cols="pd_cols"
+          :rows="pd_rows"
+          density="line"
+          :row-key="(row: any) => String(row.key)"
+          :empty-title="t('ipv6_status.pd_empty')"
+          :empty-hint="t('ipv6_status.pd_empty_hint')"
+          :loading="loading"
+        >
+          <template #cell-link="{ row }">
+            <div class="v6-iface">
+              <span class="v6-iface__name" :title="row.label">{{
+                row.label
+              }}</span>
+              <span
+                v-if="row.label !== row.key"
+                class="v6-sub"
+                :title="row.key"
+                >{{ row.key.slice(0, 8) }}</span
               >
-                <div class="v6-address-lines">
-                  <span
-                    v-for="line in row.addresses"
-                    :key="line"
-                    class="v6-mono v6-address-line"
-                    :title="line"
-                    >{{ line }}</span
-                  >
-                  <span v-if="row.addresses.length === 0" class="v6-muted">{{
-                    t("ipv6_status.dash")
-                  }}</span>
-                </div>
-              </div>
-              <div
-                class="v6-cell v6-source"
-                role="cell"
-                :data-label="t('ipv6_status.col_source')"
-              >
-                <span>{{ row.source }}</span>
-              </div>
-              <div
-                class="v6-cell v6-ra"
-                role="cell"
-                :data-label="t('ipv6_status.col_ra')"
-              >
-                <span>{{ row.ra }}</span>
-              </div>
-              <div
-                class="v6-cell v6-state"
-                role="cell"
-                :data-label="t('ipv6_status.col_state')"
-              >
-                <span class="v6-status" :data-state="row.state">
-                  <span class="v6-status-dot"></span>
-                  {{ stateLabel(row.state) }}
-                </span>
-              </div>
-              <div class="v6-cell v6-ops" role="cell">
-                <n-button
-                  text
-                  type="primary"
-                  size="small"
-                  @click="openOps(row)"
-                >
-                  {{
-                    row.ops === "apps"
-                      ? t("ipv6_status.action_apps")
-                      : t("ipv6_status.action_iface")
-                  }}
-                </n-button>
-              </div>
+            </div>
+          </template>
+          <template #cell-prefix="{ row }">
+            <div class="v6-addr">
+              <span class="v6-mono v6-addr__line" :title="row.prefix">{{
+                row.prefix
+              }}</span>
+              <span v-if="row.expired" class="v6-sub is-bad">{{
+                t("ipv6_status.pd_expired_tag")
+              }}</span>
+            </div>
+          </template>
+          <template #cell-len="{ row }">
+            <div class="v6-len">
+              <span class="v6-dim">{{ row.len_text }}</span>
+              <span class="list-st" :class="row.len_tone">{{
+                row.len_chip
+              }}</span>
+            </div>
+          </template>
+          <template #cell-valid="{ row }">
+            <div class="v6-len">
+              <span class="v6-dim"
+                >{{ t("ipv6_status.pd_remain") }}
+                <DurationTime :seconds="row.remain" mode="detailed"
+              /></span>
+              <span class="v6-sub"
+                >{{ t("ipv6_status.pd_lifetime") }}
+                <DurationTime :seconds="row.valid" mode="detailed"
+              /></span>
+            </div>
+          </template>
+          <template #cell-updated="{ row }">
+            <span class="v6-dim v6-mono">{{ row.updated_text }}</span>
+          </template>
+        </ListTable>
+      </div>
+    </section>
+
+    <!-- B 本机 LAN 下发参数（只读：写接口在接口设置页） -->
+    <section class="pg-sec pg-sec--panel">
+      <div class="pg-sec__head">
+        {{ t("ipv6_status.section_lan") }}
+        <span class="pg-note">{{ t("ipv6_status.note_lan") }}</span>
+      </div>
+      <div class="pg-sec__body">
+        <div class="form-grid is-single">
+          <div v-for="item in lan_fields" :key="item.k" class="form-row">
+            <span class="form-label">{{ item.k }}</span>
+            <div class="form-val" :class="{ 'is-mono': item.mono }">
+              {{ item.v }}
             </div>
           </div>
-          <n-empty
-            v-else
-            size="small"
-            class="v6-empty"
-            :description="t('ipv6_status.empty_ifaces')"
-          />
-        </n-card>
-
-        <div class="v6-cols">
-          <n-card class="m3-detail-card v6-card">
-            <template #header>
-              <div class="v6-card-title">
-                <strong>{{ t("ipv6_status.pd_title") }}</strong>
-              </div>
-            </template>
-
-            <div v-if="prefixRows.length > 0" class="v6-pd-list">
-              <div v-for="row in prefixRows" :key="row.key" class="v6-pd-row">
-                <div class="v6-pd-top">
-                  <span class="v6-mono v6-pd-label">{{ row.label }}</span>
-                  <n-tag
-                    size="small"
-                    :bordered="false"
-                    :type="pdValid(row.status) ? 'success' : 'default'"
-                  >
-                    {{
-                      pdValid(row.status)
-                        ? t("ipv6_status.pd_valid_tag")
-                        : t("ipv6_status.pd_expired_tag")
-                    }}
-                  </n-tag>
-                </div>
-                <div class="v6-mono v6-pd-prefix">
-                  {{ prefixText(row.status) }}
-                </div>
-                <div class="v6-pd-meta">
-                  {{ t("ipv6_status.pd_expected") }}
-                  /{{ row.status.expected_pd_len }}
-                  <n-tag
-                    :bordered="false"
-                    size="small"
-                    :type="
-                      row.status.meets_expected_pd_len ? 'success' : 'warning'
-                    "
-                  >
-                    {{
-                      row.status.meets_expected_pd_len
-                        ? t("ipv6_status.pd_len_ok")
-                        : t("ipv6_status.pd_len_short")
-                    }}
-                  </n-tag>
-                </div>
-                <div class="v6-pd-meta">
-                  {{ t("ipv6_status.pd_lifetime") }}
-                  <DurationTime
-                    :seconds="row.status.actual_prefix.valid_lifetime"
-                    mode="detailed"
-                  />
-                  · {{ t("ipv6_status.pd_preferred") }}
-                  <DurationTime
-                    :seconds="row.status.actual_prefix.preferred_lifetime"
-                    mode="detailed"
-                  />
-                </div>
-              </div>
-            </div>
-            <n-empty
-              v-else
-              size="small"
-              class="v6-pd-empty"
-              :description="t('ipv6_status.pd_empty')"
-            />
-          </n-card>
-
-          <n-card class="m3-detail-card v6-card">
-            <template #header>
-              <div class="v6-card-title">
-                <strong>{{ t("ipv6_status.lan_title") }}</strong>
-              </div>
-            </template>
-
-            <dl class="v6-kv">
-              <div v-for="item in lanKv" :key="item.k" class="v6-kv-row">
-                <dt>{{ item.k }}</dt>
-                <dd class="v6-mono">{{ item.v }}</dd>
-              </div>
-            </dl>
-          </n-card>
         </div>
-      </n-flex>
-    </n-spin>
+      </div>
+    </section>
+
+    <!-- C 改在哪 -->
+    <section class="pg-sec pg-sec--panel">
+      <div class="pg-sec__head">
+        {{ t("ipv6_status.section_where") }}
+        <span class="pg-note">{{ t("ipv6_status.note_where") }}</span>
+      </div>
+      <div class="pg-sec__body">
+        <p class="v6-note">{{ t("ipv6_status.where_cost") }}</p>
+        <div class="v6-where">
+          <button class="list-act" @click="goTopology">
+            {{ t("ipv6_status.where_topology") }}
+          </button>
+          <button class="list-act" @click="goLanSettings">
+            {{ t("ipv6_status.where_iface", { iface: "br-lan" }) }}
+          </button>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.v6-error-text {
-  min-width: 0;
-  word-break: break-word;
+.v6-alert {
+  margin: 0;
 }
 
-.v6-card-title {
+.v6-alert__row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.v6-card-title strong {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.v6-card-hint {
-  color: var(--n-text-color-3);
-  font-size: 12px;
-}
-
-.v6-table {
-  width: 100%;
-  border-top: 1px solid var(--n-border-color);
-}
-
-.v6-head,
-.v6-row {
-  display: grid;
-  grid-template-columns:
-    minmax(0, 1.15fr) minmax(0, 2.1fr) minmax(0, 1.1fr)
-    minmax(0, 1.1fr) 92px 92px;
-  align-items: center;
-  gap: 16px;
-}
-
-.v6-head {
-  padding: 9px 4px;
-  color: var(--n-text-color-3);
-  font-size: 12px;
-  font-weight: 500;
-  border-bottom: 1px solid var(--n-border-color);
-}
-
-.v6-head-ops {
-  text-align: right;
-}
-
-.v6-row {
-  min-height: 66px;
-  padding: 10px 4px;
-  border-bottom: 1px solid var(--n-border-color);
-}
-
-.v6-cell {
+.v6-alert__text {
   min-width: 0;
+  word-break: break-word;
 }
 
-.v6-name {
+/* 接口名与链路名：标识与副行两行，副行 11.5 灰。行高仍由 ListTable 的 line 档兜底，
+ * 地址多条时会自然撑开（min-height 而不是 height）。 */
+.v6-iface {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 
-.v6-iface {
-  font-size: 14px;
+.v6-iface__name {
+  font-size: 13.5px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -717,267 +688,69 @@ onUnmounted(() => {
 }
 
 .v6-sub {
-  color: var(--n-text-color-3);
-  font-size: 12px;
+  font-size: 11.5px;
+  color: var(--v0-mut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.v6-mono {
-  font-family: var(--n-font-family-mono);
-  font-size: 13px;
-  overflow-wrap: anywhere;
+.v6-sub.is-bad {
+  color: var(--v0-bad, #c4314b);
 }
 
-.v6-address-lines {
+.v6-addr {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.v6-address-line {
+.v6-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.v6-addr__line {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--n-text-color-2);
+  color: var(--v0-txt);
 }
 
-.v6-muted {
-  color: var(--n-text-color-3);
-}
-
-.v6-source,
-.v6-ra {
-  font-size: 12px;
-  color: var(--n-text-color-2);
-}
-
-.v6-state {
+.v6-dim {
+  font-size: 12.5px;
+  color: var(--v0-txt);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.v6-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--n-text-color-2);
+.v6-muted {
+  font-size: 12.5px;
+  color: var(--v0-mut);
 }
 
-.v6-status-dot {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--n-text-color-3);
-}
-
-.v6-status[data-state="connected"] .v6-status-dot,
-.v6-status[data-state="running"] .v6-status-dot {
-  background: var(--n-success-color);
-}
-
-.v6-status[data-state="degraded"] .v6-status-dot {
-  background: var(--n-warning-color);
-}
-
-.v6-status[data-state="down"] .v6-status-dot {
-  background: var(--n-text-color-3);
-}
-
-.v6-ops {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.v6-caption {
-  padding-top: 10px;
-  color: var(--n-text-color-3);
-  font-size: 12px;
-}
-
-.v6-empty {
-  padding: 36px 0 8px;
-}
-
-.v6-cols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-
-.v6-prefix-col {
-  min-width: 0;
-}
-
-.v6-lan-col {
-  border-left: 1px solid var(--n-border-color);
-  padding-left: 24px;
-}
-
-.v6-subhead {
-  color: var(--n-text-color-2);
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-
-.v6-pd-list {
+/* 委派长度与有效期：两行短句，主句 12.5、副句 11.5，右缘一枚状态 chip 承担达标与否 */
+.v6-len {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.v6-pd-row {
+  gap: 3px;
   min-width: 0;
-}
-
-.v6-pd-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.v6-pd-label {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.v6-pd-prefix {
-  margin-top: 4px;
-  color: var(--n-text-color-2);
-}
-
-.v6-pd-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-  color: var(--n-text-color-3);
-  font-size: 12px;
-}
-
-.v6-pd-empty {
-  padding: 20px 0;
-}
-
-.v6-kv {
-  margin: 0;
-}
-
-.v6-kv-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 32px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--n-border-color);
-}
-
-.v6-kv-row:first-child {
-  border-top: 1px solid var(--n-border-color);
-}
-
-.v6-kv dt {
-  color: var(--n-text-color-3);
-  font-size: 12px;
-}
-
-.v6-kv dd {
-  margin: 0;
-  min-width: 0;
-  text-align: right;
-  color: var(--n-text-color-2);
+  align-items: flex-start;
 }
 
 .v6-note {
-  margin-top: 12px;
-  color: var(--n-text-color-3);
-  font-size: 12px;
+  margin: 0 0 12px;
+  font-size: 12.5px;
   line-height: 1.6;
+  color: var(--v0-mut);
 }
 
-@media (max-width: 900px) {
-  .v6-cols {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .v6-lan-col {
-    border-left: 0;
-    padding-left: 0;
-  }
-}
-
-@media (max-width: 760px) {
-  .v6-head {
-    display: none;
-  }
-
-  .v6-row {
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    padding: 14px 2px;
-  }
-
-  .v6-cell {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .v6-name {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-  }
-
-  .v6-address {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .v6-address-lines {
-    align-items: flex-end;
-    text-align: right;
-  }
-
-  .v6-address::before,
-  .v6-source::before,
-  .v6-ra::before,
-  .v6-state::before {
-    content: attr(data-label);
-    flex: 0 0 80px;
-    color: var(--n-text-color-3);
-    text-align: left;
-  }
-
-  .v6-source,
-  .v6-ra,
-  .v6-state {
-    justify-content: flex-start;
-    font-size: 12px;
-  }
-
-  .v6-ops {
-    justify-content: flex-start;
-    padding-top: 2px;
-  }
-
-  .v6-kv-row {
-    align-items: flex-start;
-  }
-
-  .v6-kv dd {
-    max-width: 62%;
-    text-align: left;
-    word-break: break-all;
-  }
+.v6-where {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 </style>

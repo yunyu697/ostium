@@ -1,24 +1,29 @@
 export default {
   title: "IPv6",
   lede: "IPv6 addresses, sources and RA / NA state for every interface. Upstream PD prefixes and LAN advertisement settings live here; static mappings stay in NAT & Mapping.",
+  lede_now:
+    "{pd} upstream prefixes · {g}/{total} interfaces hold a global address · LAN {lan}",
 
   stat_pd: "Upstream PD",
-  stat_pd_none: "Not requested",
+  stat_pd_none: "Not delegated",
   stat_pd_none_foot: "No prefix delegated upstream",
   stat_pd_foot: "{count} prefixes",
   stat_global: "Global addresses",
-  stat_global_foot: "{ifaces} hold a public v6",
+  stat_global_unit: " / {total} ifaces",
+  stat_global_foot: "{ifaces} hold a public v6 ({total} interfaces)",
   stat_global_none_foot: "No interface holds a global address",
   stat_lan: "LAN IPv6",
   stat_lan_on: "Enabled",
   stat_lan_off: "Not enabled",
   stat_lan_on_foot: "{iface} is advertising",
   stat_lan_off_foot: "{iface} is link-local only",
-  stat_routes: "IPv6 routes",
+  stat_routes: "IPv6 routes WAN / LAN",
   stat_routes_foot: "WAN {wan} · LAN {lan}",
 
   card_ifaces: "Interface IPv6 state",
   card_ifaces_hint: "Addresses and sources come from the interface runtime",
+  section_ifaces: "Interface IPv6 state",
+  note_ifaces: "Addresses and sources come from the interface runtime",
   col_iface: "Interface",
   col_address: "IPv6 address",
   col_source: "Source",
@@ -37,6 +42,7 @@ export default {
   source_static: "Static",
   source_dynamic: "Dynamic",
   source_link: "Link-local",
+  source_none: "No address",
   source_member: "Follows {iface}",
   source_app: "App-managed",
   source_veth: "veth peer",
@@ -62,8 +68,20 @@ export default {
 
   card_prefix: "Prefixes and advertisement",
   card_prefix_hint: "Upstream PD and LAN service",
+  section_prefix: "Upstream prefix delegation",
+  note_prefix:
+    "Read-only snapshot: the expected length belongs to the WAN link; change it in the topology interface services",
+  col_link: "Link",
+  col_prefix: "Prefix",
+  col_len: "Delegated length",
+  col_valid: "Validity",
+  col_updated: "Updated",
   pd_title: "Upstream PD prefixes",
   pd_empty: "No WAN link has received an upstream PD prefix",
+  pd_empty_hint:
+    "Either upstream delegated nothing, or this WAN link has PD disabled (expected length 56–64). Come back here after changing it.",
+  pd_len_text: "actual /{actual} · expected /{expected}",
+  pd_remain: "left",
   pd_expected: "Expected length",
   pd_lifetime: "Valid",
   pd_preferred: "Preferred",
@@ -72,6 +90,9 @@ export default {
   pd_expired_tag: "Expired",
   pd_len_ok: "Length matches",
   pd_len_short: "Length shorter",
+
+  section_lan: "LAN advertisement",
+  note_lan: "Read-only: RA interval and prefix groups are changed in interface settings",
   lan_title: "LAN advertisement",
   lan_iface: "Carrier interface",
   lan_prefix: "Global prefix",
@@ -84,6 +105,14 @@ export default {
   lan_note_on:
     "The LAN IPv6 service is enabled; br-lan advertises RA / NA for the LAN.",
   group_count: "{count} groups",
+
+  section_where: "Where to change it",
+  note_where: "This page is read-only; it writes no configuration",
+  where_cost:
+    "Changing the expected PD length makes this link ask upstream for a new prefix; br-lan addresses and RA are re-issued, so LAN devices lose IPv6 for a moment. Changing only the RA interval leaves delegated addresses untouched.",
+  where_topology: "Change PD length in topology",
+  where_iface: "Interface settings ({iface})",
+
   loading: "Reading IPv6 state",
   error: "Failed to read IPv6 state",
   retry: "Retry",
