@@ -257,6 +257,44 @@ html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__body.is-flush {
   place-items: center;
   padding: 56px 20px;
 }
+/* 表内空态的基础排版：`OverviewEmpty` 的三段式样式只写在
+ * `html[data-skin="hig"] .pg-page.pg-overview` 作用域里，别的页把
+ * empty-title/hint 交给 ListTable 后，DOM 有块、文字却落回 body 默认
+ * （14px 无权重、点色消失），看上去像"空态没做"。这里给一份与概览同构的
+ * 基础层，页面只按需压留白，不再各自复制一套字号。 */
+.list-empty .ov-empty-block {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  max-width: 560px;
+  text-align: center;
+}
+.list-empty .ov-empty-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--v0-idle, #b9c2ce);
+}
+.list-empty .ov-empty-dot.is-warn {
+  background: var(--v0-warn, #b45309);
+}
+.list-empty .ov-empty-dot.is-bad {
+  background: var(--v0-bad, #b91c1c);
+}
+.list-empty .ov-empty-dot.is-ok {
+  background: var(--v0-ok, #15803d);
+}
+.list-empty .ov-empty-t {
+  color: var(--v0-txt, #1d232b);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.list-empty .ov-empty-h {
+  color: var(--v0-mut, #6a7480);
+  font-size: 12px;
+  line-height: 1.6;
+}
 .list-loading {
   flex: 1 1 auto;
   display: grid;

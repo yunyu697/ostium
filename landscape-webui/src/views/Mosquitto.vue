@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import {
   add_mosquitto_user,
   get_mosquitto,
@@ -17,9 +19,9 @@ import {
 } from "@/api/platformMosquitto";
 import { computed, onMounted, reactive, ref } from "vue";
 import {
+  NAlert,
   NButton,
   NInput,
-  NInputNumber,
   NModal,
   NPopconfirm,
   NSelect,
@@ -35,6 +37,8 @@ const dialog = useDialog();
 
 const NOTIFY_KEY = "ostium.mosquitto.update.notify";
 const CHECKED_KEY = "ostium.mosquitto.update.checkedAt";
+/* 更新缓存必须落 localStorage：放 sessionStorage 时刷新或换标签即丢，
+ * autoCheck 在 6h 窗口内查不到缓存直接 return，「有新版本」只在首访出现一次。 */
 const CACHE_KEY = "ostium.mosquitto.release.cache";
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 
@@ -80,18 +84,224 @@ const newPassword = ref("");
 const logsOpen = ref(false);
 const logsLoading = ref(false);
 const logsBody = ref("");
+/* D 段的原料：systemd 日志尾部原文。首屏与刷新都要拉，
+ * 只在弹窗里拉会让「最近认证事件」永远是空的。 */
+const logsRaw = ref("");
 
 const bindOptions = computed(() => [
   { label: "0.0.0.0", value: "0.0.0.0" },
   { label: "127.0.0.1", value: "127.0.0.1" },
 ]);
 
-const statusText = computed(() => {
-  if (!snapshot.value.installed) return t("mosquitto.status_missing");
+/* ---------- 读数 ---------- */
+
+const service_text = computed(() => {
+  if (!snapshot.value.installed) return t("mosquitto.val_missing");
   return snapshot.value.running
-    ? t("mosquitto.status_running")
-    : t("mosquitto.status_stopped");
+    ? t("mosquitto.val_running")
+    : t("mosquitto.val_stopped");
 });
+
+const service_tone = computed(() => {
+  if (!snapshot.value.installed) return "is-off";
+  if (!snapshot.value.running) return "is-warn";
+  return snapshot.value.health ? "" : "is-warn";
+});
+
+const listen_text = computed(() =>
+  snapshot.value.installed
+    ? `${snapshot.value.bind_address}:${snapshot.value.port}`
+    : t("mosquitto.val_dash"),
+);
+
+const access_text = computed(() => {
+  if (!snapshot.value.installed) return t("mosquitto.val_dash");
+  const n = snapshot.value.users.length;
+  if (snapshot.value.allow_anonymous) {
+    return n
+      ? `${t("mosquitto.val_anon")} · ${t("mosquitto.val_users_n", { n })}`
+      : t("mosquitto.val_anon");
+  }
+  return t("mosquitto.val_users_n", { n });
+});
+
+const access_tone = computed(() => {
+  if (!snapshot.value.installed) return "is-off";
+  /* 匿名开放 + 零账号 = 谁都能收发，是这一页唯一常见的风险态。 */
+  if (snapshot.value.allow_anonymous && !snapshot.value.users.length) {
+    return "is-warn";
+  }
+  return "";
+});
+
+const persist_text = computed(() => {
+  if (!snapshot.value.installed) return t("mosquitto.val_dash");
+  return snapshot.value.persistence
+    ? t("mosquitto.val_on")
+    : t("mosquitto.val_off");
+});
+
+const persist_tone = computed(() => {
+  if (!snapshot.value.installed) return "is-off";
+  return snapshot.value.persistence ? "" : "is-warn";
+});
+
+const now_items = computed(() => [
+  { k: t("mosquitto.stat_service"), v: service_text.value, tone: service_tone.value },
+  {
+    k: t("mosquitto.stat_listen"),
+    v: listen_text.value,
+    tone: snapshot.value.installed ? "" : "is-off",
+  },
+  { k: t("mosquitto.stat_access"), v: access_text.value, tone: access_tone.value },
+  { k: t("mosquitto.stat_persist"), v: persist_text.value, tone: persist_tone.value },
+]);
+
+/* ---------- 配置（脏计数逐字段比，不用 dirty 布尔） ---------- */
+
+const changed_count = computed(() => {
+  let n = 0;
+  if (configForm.port !== snapshot.value.port) n += 1;
+  if (configForm.bind_address !== snapshot.value.bind_address) n += 1;
+  if (configForm.allow_anonymous !== snapshot.value.allow_anonymous) n += 1;
+  if (configForm.persistence !== snapshot.value.persistence) n += 1;
+  return n;
+});
+
+const canSave = computed(
+  () => snapshot.value.installed && !busy.value && configForm.port > 0 && changed_count.value > 0,
+);
+
+/* ---------- 账号 ---------- */
+
+const user_cols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("mosquitto.col_user"), w: "minmax(0, 1fr)" },
+  { key: "act", label: t("mosquitto.col_actions"), w: "160px", align: "right" },
+]);
+
+const user_rows = computed(() =>
+  snapshot.value.users.map((name) => ({ name })),
+);
+
+const users_empty_title = computed(() =>
+  snapshot.value.installed
+    ? t("mosquitto.users_empty_title")
+    : t("mosquitto.users_off_title"),
+);
+
+const users_empty_hint = computed(() =>
+  snapshot.value.installed
+    ? t("mosquitto.users_empty_hint")
+    : t("mosquitto.users_off_hint"),
+);
+
+/* ---------- 最近认证事件 ---------- */
+
+type LogRow = {
+  id: string;
+  time: string;
+  client: string;
+  kind: string;
+  tone: string;
+  detail: string;
+};
+
+/* mosquitto 自己的行首是 `epoch秒: 正文`（journalctl -o cat 不带 systemd 前缀）；
+ * 认不出前缀的行整行进「说明」，不造假时间。 */
+function clock_of(sec: number): string {
+  const at = new Date(sec * 1000);
+  if (Number.isNaN(at.getTime())) return t("mosquitto.val_dash");
+  return at.toLocaleTimeString("zh-CN", { hour12: false });
+}
+
+function classify(line: string, id: string): LogRow {
+  const head = line.match(/^(\d{9,11}):\s*(.*)$/);
+  const time = head ? clock_of(Number(head[1])) : t("mosquitto.val_dash");
+  const body = head ? head[2] : line;
+  const row = (kind: string, client: string, tone: string, detail: string): LogRow => ({
+    id,
+    time,
+    client,
+    kind,
+    tone,
+    detail,
+  });
+
+  let hit: RegExpMatchArray | null = null;
+  /* 日志里 `Client NAME, disconnecting.` 这类行会把逗号带进 \$1，先剥尾标点 */
+  const clean = (s: string) => s.replace(/[,.;:]+$/, "");
+  if ((hit = body.match(/^New connection from (\S+) on port (\d+)/))) {
+    return row(
+      t("mosquitto.evt_attempt"),
+      t("mosquitto.val_dash"),
+      "is-off",
+      `${hit[1]} · ${hit[2]}`,
+    );
+  }
+  if ((hit = body.match(/^New client connected from (\S+) as (\S+)/))) {
+    const user = body.match(/u'([^']*)'/)?.[1];
+    return row(
+      t("mosquitto.evt_connected"),
+      clean(hit[2]),
+      "",
+      user ? `${hit[1]} · ${user}` : hit[1],
+    );
+  }
+  if (/Bad username or password|not authori[sz]ed|Connection refused|认证失败/i.test(body)) {
+    /* 认证失败的真实行是 `Client 10.0.0.99:51234 disconnected, not authorised.`，
+     * 必须先于「已断开」判，否则会被读成正常断开。 */
+    const client = body.match(/^Client (\S+)/)?.[1] ?? t("mosquitto.val_dash");
+    return row(t("mosquitto.evt_auth_failed"), clean(client), "is-bad", body);
+  }
+  if ((hit = body.match(/^Client (\S+) disconnected/))) {
+    return row(t("mosquitto.evt_disconnected"), clean(hit[1]), "is-off", body);
+  }
+  if ((hit = body.match(/^Client (\S+) closed its connection/))) {
+    return row(t("mosquitto.evt_closed"), clean(hit[1]), "is-warn", body);
+  }
+  if ((hit = body.match(/^Socket error on client (\S+)/))) {
+    return row(t("mosquitto.evt_socket"), clean(hit[1]), "is-bad", body);
+  }
+  if ((hit = body.match(/^Client (\S+) already connected/))) {
+    return row(t("mosquitto.evt_duplicate"), clean(hit[1]), "is-warn", body);
+  }
+  if (/Starting|mosquitto version|Stopping|Shutting down|Loaded|Saving in-memory|listening on port/i.test(body)) {
+    return row(t("mosquitto.evt_service"), t("mosquitto.val_dash"), "is-off", body);
+  }
+  return row(t("mosquitto.evt_other"), t("mosquitto.val_dash"), "is-off", body);
+}
+
+const logRows = computed<LogRow[]>(() => {
+  const lines = logsRaw.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const tail = lines.slice(-5);
+  return tail
+    .map((line, i) => classify(line, `log-${tail.length - i}`))
+    .reverse();
+});
+
+const log_cols = computed<ListColumn[]>(() => [
+  { key: "time", label: t("mosquitto.col_time"), w: "96px" },
+  { key: "client", label: t("mosquitto.col_client"), w: "160px" },
+  { key: "kind", label: t("mosquitto.col_kind"), w: "120px" },
+  { key: "detail", label: t("mosquitto.col_detail"), w: "minmax(0, 1fr)" },
+]);
+
+const log_empty_title = computed(() =>
+  snapshot.value.installed && snapshot.value.running
+    ? t("mosquitto.log_empty_title")
+    : t("mosquitto.log_empty_off_title"),
+);
+
+const log_empty_hint = computed(() =>
+  snapshot.value.installed && snapshot.value.running
+    ? t("mosquitto.log_empty_hint")
+    : t("mosquitto.log_empty_off_hint"),
+);
+
+/* ---------- 更新 ---------- */
 
 const hasUpdate = computed(() => {
   const latest = releaseInfo.value?.latest;
@@ -112,16 +322,7 @@ const versionChips = computed(() =>
   })),
 );
 
-const canSave = computed(() => {
-  if (!snapshot.value.installed || busy.value) return false;
-  if (!configForm.port) return false;
-  return (
-    configForm.port !== snapshot.value.port ||
-    configForm.bind_address !== snapshot.value.bind_address ||
-    configForm.allow_anonymous !== snapshot.value.allow_anonymous ||
-    configForm.persistence !== snapshot.value.persistence
-  );
-});
+/* ---------- 基础动作 ---------- */
 
 function errorText(error: unknown): string {
   const anyError = error as any;
@@ -131,12 +332,41 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
-function applySnapshot(next: MosquittoStatus) {
+function num_of(v: string): number {
+  const n = Number(String(v).replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/* 表单回填先判脏：有未保存改动时刷新不能把用户刚敲的值抹掉。
+ * 保存 / 安装 / 卸载这类「快照就是准的」调用传 sync_form=true。 */
+function applySnapshot(next: MosquittoStatus, sync_form = false) {
+  const keep_form = !sync_form && changed_count.value > 0;
   snapshot.value = next;
+  if (keep_form) return;
   configForm.port = next.port;
   configForm.bind_address = next.bind_address;
   configForm.allow_anonymous = next.allow_anonymous;
   configForm.persistence = next.persistence;
+}
+
+function discard() {
+  configForm.port = snapshot.value.port;
+  configForm.bind_address = snapshot.value.bind_address;
+  configForm.allow_anonymous = snapshot.value.allow_anonymous;
+  configForm.persistence = snapshot.value.persistence;
+}
+
+async function load_logs() {
+  if (!snapshot.value.installed) {
+    logsRaw.value = "";
+    return;
+  }
+  try {
+    const body = await get_mosquitto_logs(120);
+    logsRaw.value = body.logs ?? "";
+  } catch {
+    logsRaw.value = "";
+  }
 }
 
 async function refresh() {
@@ -144,6 +374,7 @@ async function refresh() {
   loadError.value = "";
   try {
     applySnapshot(await get_mosquitto());
+    await load_logs();
   } catch (error) {
     loadError.value = errorText(error);
   } finally {
@@ -151,103 +382,15 @@ async function refresh() {
   }
 }
 
-async function run(name: string, action: () => Promise<MosquittoStatus>) {
+async function run(name: string, action: () => Promise<MosquittoStatus>, sync_form = false) {
   if (busy.value) return;
   busy.value = name;
   try {
-    applySnapshot(await action());
+    applySnapshot(await action(), sync_form);
+    await load_logs();
   } catch (error) {
     message.error(errorText(error));
   } finally {
-    busy.value = "";
-  }
-}
-
-function saveUpdateNotify(on: boolean) {
-  notify.value = on;
-  localStorage.setItem(NOTIFY_KEY, on ? "1" : "0");
-  if (on && !hasUpdate.value) void checkReleases(true, false);
-}
-
-async function checkReleases(silent = false, announce = false) {
-  if (updateBusy.value) return;
-  updateBusy.value = true;
-  updateError.value = "";
-  try {
-    releaseInfo.value = await get_mosquitto_releases();
-    localStorage.setItem(CHECKED_KEY, String(Date.now()));
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(releaseInfo.value));
-    if (announce) {
-      if (hasUpdate.value && releaseInfo.value.latest) {
-        message.info(
-          t("mosquitto.update_result", {
-            v: releaseInfo.value.latest,
-            current:
-              snapshot.value.current_version || t("mosquitto.version_unknown"),
-          }),
-        );
-      } else if (releaseInfo.value.latest) {
-        message.info(
-          t("mosquitto.latest_result", { v: releaseInfo.value.latest }),
-        );
-      }
-    }
-  } catch (error) {
-    if (!silent) updateError.value = errorText(error);
-  } finally {
-    updateBusy.value = false;
-  }
-}
-
-async function autoCheck() {
-  if (!notify.value || !snapshot.value.installed) return;
-  const last = Number(localStorage.getItem(CHECKED_KEY) || 0);
-  if (Date.now() - last < CHECK_INTERVAL) {
-    const cached = sessionStorage.getItem(CACHE_KEY);
-    if (cached) {
-      try {
-        releaseInfo.value = JSON.parse(cached);
-      } catch {
-        /* ignore */
-      }
-    }
-    return;
-  }
-  await checkReleases(true, false);
-}
-
-async function openUpdatePanel(announce = false) {
-  targetVersion.value = "";
-  updateError.value = "";
-  updateOpen.value = true;
-  await checkReleases(false, announce);
-}
-
-async function installVersion(version?: string) {
-  const raw = version ?? targetVersion.value;
-  const target = raw.trim().replace(/^v/, "");
-  if (!target) {
-    message.warning(t("mosquitto.version_required"));
-    return;
-  }
-  updateBusy.value = true;
-  installing.value = true;
-  updateError.value = "";
-  busy.value = "install";
-  try {
-    const result = await install_mosquitto(target);
-    applySnapshot(result);
-    updateOpen.value = false;
-    message.success(
-      t("mosquitto.install_ok", { v: result.current_version || target }),
-    );
-    await refresh();
-    await checkReleases(true, false);
-  } catch (error) {
-    updateError.value = errorText(error);
-  } finally {
-    updateBusy.value = false;
-    installing.value = false;
     busy.value = "";
   }
 }
@@ -271,8 +414,9 @@ async function saveConfig() {
       allow_anonymous: configForm.allow_anonymous,
       persistence: configForm.persistence,
     });
-    applySnapshot(next);
+    applySnapshot(next, true);
     message.success(t("mosquitto.config_ok"));
+    await load_logs();
   } catch (error) {
     message.error(errorText(error));
   } finally {
@@ -281,13 +425,10 @@ async function saveConfig() {
 }
 
 async function addUser() {
-  if (busy.value) return;
+  if (busy.value || !newUser.value.trim()) return;
   busy.value = "user";
   try {
-    const next = await add_mosquitto_user(
-      newUser.value.trim(),
-      newPassword.value,
-    );
+    const next = await add_mosquitto_user(newUser.value.trim(), newPassword.value);
     applySnapshot(next);
     newUser.value = "";
     newPassword.value = "";
@@ -319,13 +460,104 @@ function confirmUninstall() {
     positiveText: t("mosquitto.uninstall"),
     negativeText: t("mosquitto.cancel"),
     onPositiveClick: async () => {
-      await run("uninstall", async () => {
-        const next = await uninstall_mosquitto();
-        message.success(t("mosquitto.uninstall_ok"));
-        return next;
-      });
+      await run(
+        "uninstall",
+        async () => {
+          const next = await uninstall_mosquitto();
+          message.success(t("mosquitto.uninstall_ok"));
+          return next;
+        },
+        /* 卸载后配置表单没有意义了：留着会印「已改动 1 项」等一个不会发生的保存 */
+        true,
+      );
     },
   });
+}
+
+/* ---------- 更新与日志弹窗 ---------- */
+
+function saveUpdateNotify(on: boolean) {
+  notify.value = on;
+  localStorage.setItem(NOTIFY_KEY, on ? "1" : "0");
+  if (on && !hasUpdate.value) void checkReleases(true, false);
+}
+
+async function checkReleases(silent = false, announce = false) {
+  if (updateBusy.value) return;
+  updateBusy.value = true;
+  updateError.value = "";
+  try {
+    releaseInfo.value = await get_mosquitto_releases();
+    localStorage.setItem(CHECKED_KEY, String(Date.now()));
+    localStorage.setItem(CACHE_KEY, JSON.stringify(releaseInfo.value));
+    if (announce) {
+      if (hasUpdate.value && releaseInfo.value.latest) {
+        message.info(
+          t("mosquitto.update_result", {
+            v: releaseInfo.value.latest,
+            current: snapshot.value.current_version || t("mosquitto.version_unknown"),
+          }),
+        );
+      } else if (releaseInfo.value.latest) {
+        message.info(t("mosquitto.latest_result", { v: releaseInfo.value.latest }));
+      }
+    }
+  } catch (error) {
+    if (!silent) updateError.value = errorText(error);
+  } finally {
+    updateBusy.value = false;
+  }
+}
+
+async function autoCheck() {
+  if (!notify.value || !snapshot.value.installed) return;
+  const last = Number(localStorage.getItem(CHECKED_KEY) || 0);
+  if (Date.now() - last < CHECK_INTERVAL) {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      try {
+        releaseInfo.value = JSON.parse(cached);
+      } catch {
+        /* 缓存坏了就当没查过，下一条会重查 */
+      }
+    }
+    return;
+  }
+  await checkReleases(true, false);
+}
+
+async function openUpdatePanel(announce = false) {
+  targetVersion.value = "";
+  updateError.value = "";
+  updateOpen.value = true;
+  await checkReleases(false, announce);
+}
+
+async function installVersion(version?: string) {
+  const raw = version ?? targetVersion.value;
+  const target = raw.trim().replace(/^v/, "");
+  if (!target) {
+    message.warning(t("mosquitto.version_required"));
+    return;
+  }
+  updateBusy.value = true;
+  installing.value = true;
+  updateError.value = "";
+  busy.value = "install";
+  try {
+    const result = await install_mosquitto(target);
+    applySnapshot(result, true);
+    updateOpen.value = false;
+    message.success(t("mosquitto.install_ok", { v: result.current_version || target }));
+    await refresh();
+    await checkReleases(true, false);
+  } catch (error) {
+    updateError.value = errorText(error);
+  } finally {
+    updateBusy.value = false;
+    installing.value = false;
+    busy.value = "";
+  }
 }
 
 async function openLogs() {
@@ -349,137 +581,33 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page mq-page">
     <div class="pg-head">
       <div>
         <h1 class="pg-title">{{ t("mosquitto.title") }}</h1>
         <div class="pg-lede">{{ t("mosquitto.lede") }}</div>
       </div>
-      <div class="mq-head-actions">
+      <div class="mq-head">
         <PageFresh @refresh="refresh" />
-        <NButton
-          :type="hasUpdate && notify ? 'primary' : 'default'"
-          :loading="updateBusy"
-          @click="openUpdatePanel(true)"
-        >
-          {{ checkUpdateText }}
-        </NButton>
-        <NButton
-          v-if="snapshot.installed"
-          :loading="busy === 'start' || busy === 'stop'"
-          @click="toggleRunning"
-        >
-          {{ snapshot.running ? t("mosquitto.stop") : t("mosquitto.start") }}
-        </NButton>
-      </div>
-    </div>
-
-    <div v-if="loadError" class="mq-alert">{{ loadError }}</div>
-    <div v-if="!snapshot.supported" class="mq-alert">
-      {{ t("mosquitto.unsupported") }}
-    </div>
-
-    <section class="pg-card mq-status">
-      <div class="mq-status-main">
-        <span class="mq-dot" :class="{ on: snapshot.health }"></span>
-        <div class="mq-status-copy">
-          <strong>{{ statusText }}</strong>
-          <div class="mq-sub">
-            <template v-if="snapshot.installed">
-              {{ snapshot.current_version || t("mosquitto.version_unknown") }} ·
-              {{ snapshot.unit }}
-              <span v-if="!snapshot.enabled">
-                · {{ t("mosquitto.not_enabled") }}</span
-              >
-            </template>
-            <template v-else>{{ t("mosquitto.install_hint") }}</template>
-          </div>
-        </div>
-      </div>
-
-      <div class="mq-status-actions">
-        <NButton
-          v-if="!snapshot.installed"
-          type="primary"
-          :loading="busy === 'install' || updateBusy"
-          @click="openUpdatePanel(false)"
-        >
-          {{ t("mosquitto.install") }}
-        </NButton>
-        <template v-else>
-          <NButton quaternary @click="openLogs">{{
-            t("mosquitto.logs")
-          }}</NButton>
-          <NButton quaternary type="error" @click="confirmUninstall">
-            {{ t("mosquitto.uninstall") }}
-          </NButton>
-        </template>
-      </div>
-    </section>
-
-    <div class="mq-grid">
-      <section class="pg-card mq-config">
-        <div class="mq-card-head">
-          <div>
-            <strong>{{ t("mosquitto.config_title") }}</strong>
-            <span class="mq-sub">{{ t("mosquitto.config_desc") }}</span>
-          </div>
-        </div>
-
-        <div class="mq-form">
-          <div class="mq-row">
-            <label for="mq-port">{{ t("mosquitto.field_port") }}</label>
-            <div class="mq-control">
-              <NInputNumber
-                id="mq-port"
-                v-model:value="configForm.port"
-                class="mq-num"
-                :min="1024"
-                :max="65535"
-                :show-button="false"
-                :disabled="!snapshot.installed"
-              />
-            </div>
-          </div>
-
-          <div class="mq-row">
-            <label for="mq-bind">{{ t("mosquitto.field_bind") }}</label>
-            <div class="mq-control">
-              <NSelect
-                id="mq-bind"
-                v-model:value="configForm.bind_address"
-                :options="bindOptions"
-                :disabled="!snapshot.installed"
-              />
-            </div>
-          </div>
-
-          <div class="mq-row">
-            <label>{{ t("mosquitto.field_anonymous") }}</label>
-            <div class="mq-control mq-switch">
-              <NSwitch
-                v-model:value="configForm.allow_anonymous"
-                :disabled="!snapshot.installed"
-              />
-              <span class="mq-hint">{{ t("mosquitto.anonymous_hint") }}</span>
-            </div>
-          </div>
-
-          <div class="mq-row">
-            <label>{{ t("mosquitto.field_persistence") }}</label>
-            <div class="mq-control mq-switch">
-              <NSwitch
-                v-model:value="configForm.persistence"
-                :disabled="!snapshot.installed"
-              />
-              <span class="mq-hint">{{ t("mosquitto.persistence_hint") }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="mq-card-foot">
-          <span class="mq-hint">{{ t("mosquitto.config_hint") }}</span>
+        <div class="save-line" :data-on="String(changed_count > 0)">
+          <span class="save-line__t">
+            {{
+              changed_count
+                ? t("mosquitto.dirty_n", { n: changed_count })
+                : t("mosquitto.saved_none")
+            }}
+          </span>
           <NButton
+            size="small"
+            quaternary
+            :disabled="changed_count === 0"
+            @click="discard"
+          >
+            {{ t("mosquitto.discard") }}
+          </NButton>
+          <NButton
+            v-if="snapshot.installed"
+            size="small"
             type="primary"
             :disabled="!canSave"
             :loading="busy === 'save'"
@@ -487,90 +615,258 @@ onMounted(async () => {
           >
             {{ t("mosquitto.save") }}
           </NButton>
-        </div>
-      </section>
-
-      <section class="pg-card mq-users">
-        <div class="mq-card-head">
-          <div>
-            <strong>{{ t("mosquitto.users_title") }}</strong>
-            <span class="mq-sub">
-              {{ t("mosquitto.users_desc", { n: snapshot.users.length }) }}
-            </span>
-          </div>
-        </div>
-
-        <div class="mq-form mq-user-form">
-          <div class="mq-row">
-            <label for="mq-user">{{ t("mosquitto.field_user") }}</label>
-            <div class="mq-control">
-              <NInput
-                id="mq-user"
-                v-model:value="newUser"
-                :placeholder="t('mosquitto.user_ph')"
-                :disabled="!snapshot.installed"
-              />
-            </div>
-          </div>
-          <div class="mq-row">
-            <label for="mq-password">{{ t("mosquitto.field_password") }}</label>
-            <div class="mq-control">
-              <NInput
-                id="mq-password"
-                v-model:value="newPassword"
-                type="password"
-                show-password-on="click"
-                :placeholder="t('mosquitto.password_ph')"
-                :disabled="!snapshot.installed"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="mq-user-actions">
-          <span class="mq-hint">{{ t("mosquitto.user_hint") }}</span>
           <NButton
+            v-else
+            size="small"
             type="primary"
-            :disabled="!snapshot.installed || !newUser.trim()"
+            :loading="busy === 'install' || updateBusy"
+            @click="openUpdatePanel(false)"
+          >
+            {{ t("mosquitto.install") }}
+          </NButton>
+        </div>
+        <!-- 服务启停属于对象级动作，不是「账号段」的动作：放段头会被读成停账号 -->
+        <NButton
+          v-if="snapshot.installed"
+          size="small"
+          :disabled="Boolean(busy)"
+          :loading="busy === 'start' || busy === 'stop'"
+          @click="toggleRunning"
+        >
+          {{ snapshot.running ? t("mosquitto.stop") : t("mosquitto.start") }}
+        </NButton>
+        <!-- 版本入口：旧页在页头有「检查更新 / 有新版本」，四段重写时不能顺手丢掉 -->
+        <NButton
+          v-if="snapshot.installed"
+          size="small"
+          :loading="updateBusy"
+          @click="openUpdatePanel(false)"
+        >
+          {{ checkUpdateText }}
+        </NButton>
+      </div>
+    </div>
+
+    <NAlert v-if="loadError" type="error" :bordered="false" class="mq-alert">
+      {{ loadError }}
+    </NAlert>
+    <NAlert v-else-if="!snapshot.supported" type="warning" :bordered="false" class="mq-alert">
+      {{ t("mosquitto.unsupported") }}
+    </NAlert>
+    <NAlert
+      v-else-if="snapshot.installed && !snapshot.running"
+      type="warning"
+      :bordered="false"
+      class="mq-alert"
+    >
+      {{ t("mosquitto.alert_off") }}
+    </NAlert>
+    <NAlert
+      v-else-if="snapshot.running && !snapshot.health"
+      type="warning"
+      :bordered="false"
+      class="mq-alert"
+    >
+      {{ t("mosquitto.alert_health") }}
+    </NAlert>
+    <NAlert v-else-if="!snapshot.installed" type="info" :bordered="false" class="mq-alert">
+      {{ t("mosquitto.alert_missing") }}
+    </NAlert>
+
+    <!-- A 现场读数 -->
+    <div class="pg-stats mq-stats">
+      <div v-for="item in now_items" :key="item.k" class="pg-stat">
+        <div class="tp">
+          <span class="k">{{ item.k }}</span>
+        </div>
+        <span class="v" :class="item.tone">{{ item.v }}</span>
+      </div>
+    </div>
+
+    <!-- B 客户端接入 -->
+    <section class="pg-sec pg-sec--panel mq-cfg">
+      <div class="pg-sec__head">
+        {{ t("mosquitto.section_access") }}
+        <span class="pg-note">
+          {{
+            snapshot.installed
+              ? t("mosquitto.access_note")
+              : t("mosquitto.access_off_note")
+          }}
+        </span>
+        <div class="pg-sec__act">
+          <span v-if="changed_count" class="list-chip is-on" data-tone="dirty">
+            {{ t("mosquitto.dirty_n", { n: changed_count }) }}
+          </span>
+        </div>
+      </div>
+      <div class="pg-sec__body">
+        <div class="form-group">{{ t("mosquitto.group_listen") }}</div>
+        <div class="form-grid">
+          <div class="form-row">
+            <span class="form-label">{{ t("mosquitto.field_port") }}</span>
+            <div class="form-ctl">
+              <NInput
+                :value="String(configForm.port ?? '')"
+                :placeholder="t('mosquitto.field_port_ph')"
+                :disabled="!snapshot.installed"
+                @update:value="(v: string) => (configForm.port = num_of(v))"
+              />
+            </div>
+            <span class="form-hint">{{ t("mosquitto.field_port_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("mosquitto.field_bind") }}</span>
+            <div class="form-ctl">
+              <NSelect
+                v-model:value="configForm.bind_address"
+                :options="bindOptions"
+                :disabled="!snapshot.installed"
+              />
+            </div>
+            <span class="form-hint">{{ t("mosquitto.field_bind_hint") }}</span>
+          </div>
+        </div>
+
+        <div class="form-group">{{ t("mosquitto.group_behave") }}</div>
+        <div class="form-grid">
+          <div class="form-row">
+            <span class="form-label">{{ t("mosquitto.field_anonymous") }}</span>
+            <div class="form-ctl">
+              <NSwitch
+                v-model:value="configForm.allow_anonymous"
+                :disabled="!snapshot.installed"
+              />
+            </div>
+            <span class="form-hint">{{ t("mosquitto.anonymous_hint") }}</span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">{{ t("mosquitto.field_persistence") }}</span>
+            <div class="form-ctl">
+              <NSwitch
+                v-model:value="configForm.persistence"
+                :disabled="!snapshot.installed"
+              />
+            </div>
+            <span class="form-hint">{{ t("mosquitto.persistence_hint") }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- C 客户端账号 -->
+    <section class="pg-sec pg-sec--panel mq-users">
+      <div class="pg-sec__head">
+        {{ t("mosquitto.section_users") }}
+        <span class="pg-note">{{ t("mosquitto.users_note") }}</span>
+        <div class="pg-sec__act">
+          <span class="list-chip">{{ user_rows.length }}</span>
+        </div>
+      </div>
+      <div class="pg-sec__body">
+        <div class="mq-addrow">
+          <div class="mq-addfield">
+            <span class="mq-addlabel">{{ t("mosquitto.field_user") }}</span>
+            <NInput
+              v-model:value="newUser"
+              :placeholder="t('mosquitto.user_ph')"
+              :disabled="!snapshot.installed"
+            />
+          </div>
+          <div class="mq-addfield">
+            <span class="mq-addlabel">{{ t("mosquitto.field_password") }}</span>
+            <NInput
+              v-model:value="newPassword"
+              type="password"
+              show-password-on="click"
+              :placeholder="t('mosquitto.password_ph')"
+              :disabled="!snapshot.installed"
+            />
+          </div>
+          <NButton
+            :disabled="!snapshot.installed || !newUser.trim() || Boolean(busy)"
             :loading="busy === 'user'"
             @click="addUser"
           >
             {{ t("mosquitto.add_user") }}
           </NButton>
         </div>
+        <p class="mq-note">{{ t("mosquitto.act_note") }}</p>
 
-        <div class="mq-table-wrap">
-          <table class="mq-table">
-            <thead>
-              <tr>
-                <th>{{ t("mosquitto.col_user") }}</th>
-                <th class="mq-col-actions">{{ t("mosquitto.col_actions") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="name in snapshot.users" :key="name">
-                <td class="mq-user-name">{{ name }}</td>
-                <td class="mq-col-actions">
-                  <NPopconfirm @positive-click="dropUser(name)">
-                    <template #trigger>
-                      <NButton text type="error" :disabled="busy === 'user'">
-                        {{ t("mosquitto.remove") }}
-                      </NButton>
-                    </template>
-                    {{ t("mosquitto.remove_confirm", { name }) }}
-                  </NPopconfirm>
-                </td>
-              </tr>
-              <tr v-if="snapshot.users.length === 0">
-                <td colspan="2" class="mq-empty">
-                  {{ t("mosquitto.users_empty") }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="mq-table">
+          <ListTable
+            :cols="user_cols"
+            :rows="user_rows"
+            density="line"
+            :row-key="(row: any) => String(row.name)"
+            :empty-title="users_empty_title"
+            :empty-hint="users_empty_hint"
+          >
+            <template #cell-name="{ row }">
+              <span class="mq-mono">{{ row.name }}</span>
+            </template>
+            <template #cell-act="{ row }">
+              <NPopconfirm @positive-click="dropUser(row.name)">
+                <template #trigger>
+                  <button class="list-act" :disabled="Boolean(busy)">
+                    {{ t("mosquitto.remove") }}
+                  </button>
+                </template>
+                {{ t("mosquitto.remove_confirm", { name: row.name }) }}
+              </NPopconfirm>
+            </template>
+          </ListTable>
         </div>
-      </section>
-    </div>
+
+        <div v-if="snapshot.installed" class="mq-danger">
+          <span class="mq-danger__t">{{ t("mosquitto.uninstall_note") }}</span>
+          <button
+            class="list-act is-danger"
+            :disabled="Boolean(busy)"
+            @click="confirmUninstall"
+          >
+            {{ t("mosquitto.uninstall") }}
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- D 最近认证事件 -->
+    <section class="pg-sec pg-sec--panel mq-log">
+      <div class="pg-sec__head">
+        {{ t("mosquitto.section_log") }}
+        <span class="pg-note">{{ t("mosquitto.log_note") }}</span>
+        <div class="pg-sec__act">
+          <span class="list-chip">{{ logRows.length }}</span>
+          <button class="list-act" @click="openLogs">
+            {{ t("mosquitto.logs_open") }}
+          </button>
+        </div>
+      </div>
+      <div class="pg-sec__body is-flush">
+        <ListTable
+          :cols="log_cols"
+          :rows="logRows"
+          density="compact"
+          :row-key="(row: any) => String(row.id)"
+          :empty-title="log_empty_title"
+          :empty-hint="log_empty_hint"
+        >
+          <template #cell-time="{ row }">
+            <span class="mq-mono">{{ row.time }}</span>
+          </template>
+          <template #cell-client="{ row }">
+            <span class="mq-mono">{{ row.client }}</span>
+          </template>
+          <template #cell-kind="{ row }">
+            <span class="list-st" :class="row.tone">{{ row.kind }}</span>
+          </template>
+          <template #cell-detail="{ row }">
+            <span class="mq-dim mq-ell" :title="row.detail">{{ row.detail }}</span>
+          </template>
+        </ListTable>
+      </div>
+    </section>
 
     <NModal
       v-model:show="updateOpen"
@@ -597,7 +893,7 @@ onMounted(async () => {
           <span>{{ t("mosquitto.panel_target") }}</span>
           <NInput
             v-model:value="targetVersion"
-            :placeholder="releaseInfo?.latest || t('mosquitto.panel_target_ph')"
+            :placeholder="t('mosquitto.panel_target_ph')"
           />
         </div>
         <div class="mq-version-chips">
@@ -615,14 +911,12 @@ onMounted(async () => {
           <span>{{ t("mosquitto.panel_notify") }}</span>
           <NSwitch :value="notify" @update:value="saveUpdateNotify" />
         </div>
-        <p class="mq-hint">{{ t("mosquitto.panel_note") }}</p>
-        <div v-if="installing" class="mq-alert">
-          {{ t("mosquitto.install_wait") }}
-        </div>
-        <div v-if="updateError" class="mq-alert">{{ updateError }}</div>
+        <p class="mq-note">{{ t("mosquitto.panel_note") }}</p>
+        <div v-if="installing" class="mq-msg">{{ t("mosquitto.install_wait") }}</div>
+        <div v-if="updateError" class="mq-msg is-bad">{{ updateError }}</div>
       </div>
       <div class="mq-modal-foot">
-        <span class="mq-hint">{{ t("mosquitto.panel_hint") }}</span>
+        <span class="mq-note">{{ t("mosquitto.panel_hint") }}</span>
         <div class="mq-modal-actions">
           <NButton :disabled="updateBusy" @click="updateOpen = false">
             {{ t("mosquitto.cancel") }}
@@ -653,10 +947,10 @@ onMounted(async () => {
       style="width: 760px"
     >
       <pre class="mq-logs">{{
-        logsLoading ? t("mosquitto.check_updating") : logsBody
+        logsLoading ? t("mosquitto.logs_loading") : logsBody
       }}</pre>
       <div class="mq-modal-foot">
-        <span class="mq-hint">{{ t("mosquitto.logs_hint") }}</span>
+        <span class="mq-note">{{ t("mosquitto.logs_hint") }}</span>
         <NButton @click="logsOpen = false">{{ t("mosquitto.close") }}</NButton>
       </div>
     </NModal>
@@ -664,270 +958,160 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.mq-alert {
-  padding: 12px 14px;
-  border: 1px solid var(--hig-separator);
-  border-radius: 10px;
-  background: var(--hig-field);
-  color: var(--hig-text2);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.mq-head-actions {
+.mq-page {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.mq-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 18px 20px;
-  margin-top: 20px;
-}
-
-.mq-status-main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.mq-status-copy {
-  min-width: 0;
-}
-
-.mq-dot {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--hig-text3);
-}
-
-.mq-dot.on {
-  background: var(--hig-ok);
-}
-
-.mq-status-copy strong {
-  color: var(--hig-text1);
-  font-size: 15px;
-  line-height: 22px;
-}
-
-.mq-sub {
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.mq-status-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.mq-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: start;
-  gap: 20px;
-  margin-top: 20px;
-}
-
-.mq-config {
-  grid-column: span 7;
-  padding: 18px 20px 20px;
-}
-
-.mq-users {
-  grid-column: span 5;
-  padding: 18px 20px 20px;
-}
-
-.mq-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.mq-card-head strong {
-  display: block;
-  color: var(--hig-text1);
-  font-size: 15px;
-  line-height: 22px;
-}
-
-.mq-form {
-  display: grid;
+  flex-direction: column;
   gap: 12px;
 }
 
-.mq-row {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 360px);
-  align-items: center;
-  min-height: 32px;
-}
-
-.mq-row label {
-  padding-right: 12px;
-  color: var(--hig-text2);
-  font-size: 13px;
-  line-height: 20px;
-  text-align: right;
-}
-
-.mq-control {
-  min-width: 0;
-  width: 100%;
-}
-
-.mq-num {
-  width: 160px;
-}
-
-.mq-switch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mq-switch :deep(.n-switch) {
+.mq-page > * {
   flex: 0 0 auto;
 }
 
-.mq-hint {
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.mq-card-foot {
+.mq-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--hig-separator);
-}
-
-.mq-user-form {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--hig-separator);
-}
-
-.mq-user-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
 }
 
-.mq-table-wrap {
-  overflow-x: auto;
+/* 读数条：颜色只承担状态。未安装的「—」与配置里的应然值都不能读成现状。 */
+.mq-stats .v.is-off {
+  color: var(--v0-mut);
+}
+
+.mq-stats .v.is-warn {
+  color: var(--v0-warn);
+}
+
+.mq-stats .v.is-bad {
+  color: var(--v0-bad);
+}
+
+/* T5 字段行：控件宽锁 300，不与说明抢宽度（同族页口径，N29 §3-23-b）。 */
+.mq-cfg .form-row .form-ctl {
+  flex: 0 0 300px;
+}
+
+.mq-addrow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.mq-addfield {
+  display: flex;
+  flex: 0 0 220px;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mq-addlabel {
+  color: var(--v0-mut);
+  font-size: 12px;
+}
+
+.mq-note {
+  margin: 0;
+  color: var(--v0-mut);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .mq-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
+  margin-top: 12px;
 }
 
-.mq-table th {
-  height: 36px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text3);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  text-align: left;
+.mq-table :deep(.list-table) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
-.mq-table td {
-  height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text1);
-  font-size: 13px;
-  line-height: 20px;
+/* 空态留白压到 28：默认 56 会把两句顶到段底。 */
+.mq-users :deep(.list-empty),
+.mq-log :deep(.list-empty) {
+  padding: 28px 20px;
+}
+
+.mq-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.mq-dim {
+  color: var(--v0-mut);
+  font-size: 12.5px;
+}
+
+.mq-ell {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mq-table th:first-child,
-.mq-table td:first-child {
-  padding-left: 0;
+/* 危险区：一屏只这一处红（移除账号能撤回，用普通文字链）。 */
+.mq-danger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--v0-line, #e4e8ed);
 }
 
-.mq-table th:last-child,
-.mq-table td:last-child {
-  padding-right: 0;
+.mq-danger__t {
+  min-width: 0;
+  color: var(--v0-mut, #6a7480);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
-.mq-col-actions {
-  width: 88px;
-  text-align: right !important;
-}
-
-.mq-user-name {
-  font-family: var(
-    --hig-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace
-  );
-}
-
-.mq-empty {
-  color: var(--hig-text3) !important;
-  text-align: center;
+.mq-danger .list-act {
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .mq-panel {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .mq-panel-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  color: var(--hig-text2);
+  gap: 12px;
+  min-height: 32px;
   font-size: 13px;
-  line-height: 20px;
 }
 
-.mq-panel-row strong {
-  color: var(--hig-text1);
-  text-align: right;
+.mq-panel-row > span {
+  color: var(--v0-mut);
+}
+
+.mq-panel-row > strong {
+  margin-left: auto;
+  color: var(--v0-txt);
 }
 
 .mq-panel-stack {
-  align-items: stretch;
+  align-items: flex-start;
   flex-direction: column;
   gap: 6px;
 }
 
+.mq-panel-stack > strong,
+.mq-panel-stack :deep(.n-input) {
+  width: 100%;
+  margin-left: 0;
+}
+
 .mq-source {
-  font-size: 13px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 12.5px;
 }
 
 .mq-version-chips {
@@ -936,80 +1120,48 @@ onMounted(async () => {
   gap: 4px;
 }
 
+.mq-msg {
+  padding: 10px 12px;
+  border: 1px solid var(--v0-line2, #dfe4ea);
+  border-radius: 10px;
+  color: var(--v0-mut);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.mq-msg.is-bad {
+  border-color: var(--v0-bad);
+  color: var(--v0-bad);
+}
+
 .mq-modal-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--hig-separator);
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--v0-line, #e4e8ed);
 }
 
 .mq-modal-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
   gap: 8px;
+  margin-left: auto;
 }
 
 .mq-logs {
-  margin: 0;
   max-height: 420px;
-  overflow: auto;
+  margin: 0;
   padding: 12px;
+  overflow: auto;
   border-radius: 10px;
-  background: var(--hig-field);
-  color: var(--hig-text2);
+  background: var(--v0-soft, #f6f8fa);
+  color: var(--v0-txt);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  line-height: 18px;
+  line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-all;
-}
-
-@media (max-width: 1199px) {
-  .mq-config,
-  .mq-users {
-    grid-column: span 12;
-  }
-}
-
-@media (max-width: 900px) {
-  .mq-status,
-  .mq-card-foot,
-  .mq-modal-foot {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .mq-status-actions {
-    justify-content: flex-start;
-  }
-
-  .mq-grid {
-    gap: 16px;
-  }
-}
-
-@media (max-width: 640px) {
-  .mq-config,
-  .mq-users {
-    padding: 16px;
-  }
-
-  .mq-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    align-items: start;
-  }
-
-  .mq-row label {
-    padding-right: 0;
-    text-align: left;
-  }
-
-  .mq-num,
-  .mq-control {
-    width: 100%;
-  }
 }
 </style>
