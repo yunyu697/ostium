@@ -80,3 +80,32 @@
     --v0-rail-w-live: 248px;
   }
 }
+
+/* 左栏对象树（N2）：值取帧 f-t1 的 .tree 段，源文件 screens.html L12–43 与 v0.css L14–26。
+ * 口径是「侧栏不是菜单，是对象树」：牌 68 / 筛选行 14-16-8 / chip 30·11.5 /
+ * 组头 11 号留 15-20-5 / 对象行 44（--v0-row-tree）/ IC 28×22·10 号 /
+ * 名称 13 / 右缘读数 11.5 / 选中 #f1f6ff + 左 3px 主色条 / 底注 13-20·11 号。
+ * 这些值由 scripts/frame-metrics.mjs 的 TOKEN_MAP 逐条对帧校验，改值先改帧。 */
+:root {
+  --v0-rail-brand-h: 68px;
+  --v0-rail-brand-fs: 19px;
+  --v0-rail-brand-pad-x: 20px;
+  --v0-rail-chips-pad: 14px 16px 8px;
+  --v0-rail-chips-gap: 6px;
+  --v0-rail-chip-fs: 11.5px;
+  --v0-rail-chip-pad-x: 11px;
+  --v0-rail-grp-fs: 11px;
+  --v0-rail-grp-pad: 15px 20px 5px;
+  --v0-rail-obj-pad-x: 16px;
+  --v0-rail-obj-fs: 13px;
+  --v0-rail-obj-gap: 10px;
+  --v0-rail-val-fs: 11.5px;
+  --v0-rail-ic-w: 28px;
+  --v0-rail-ic-h: 22px;
+  --v0-rail-ic-r: 5px;
+  --v0-rail-ic-fs: 10px;
+  --v0-rail-on-bg: #f1f6ff;
+  --v0-rail-on-bar: 3px;
+  --v0-rail-foot-pad: 13px 20px;
+  --v0-rail-foot-fs: 11px;
+}

@@ -39,12 +39,37 @@ const FRAMES = ["f-t1", "f-t2", "f-t3", "f-t4", "f-t5", "f-t6", "f-t7", "f-t8"];
 const TOKEN_MAP = [
   ["--v0-cell-pad", "f-t2", "tblh.first.paddingLeft"],
   ["--v0-cell-pad", "f-t2", "trow.first.paddingLeft"],
-  ["--v0-table-gap", "f-t2", "tblh.gap"],
+  ["--v0-table-gap", "f-t2", "tblh.gapPx"],
   ["--v0-thead", "f-t2", "tblh.declaredH"],
   ["--v0-row-list", "f-t2", "trow.declaredH"],
   ["--v0-chip-h", "f-t2", "chip.height"],
   ["--v0-tools-bar-h", "f-t2", "brick.bar.declaredH"],
   ["--v0-rail-w", "f-t2", "tree.w"],
+  // 左栏对象树（N2）：帧 f-t1 的 .tree 段（screens.html L12–43、v0.css L14–26）。
+  // 这一组是「侧栏不是菜单，是对象树」的可执行判据：组头 11 号、对象行 44、IC 28×22、
+  // 名称 13、读数 11.5、选中左 3px 条 + #f1f6ff —— 值只能从帧读，不许按印象写。
+  ["--v0-rail-brand-h", "f-t1", "tree.brand.h"],
+  ["--v0-rail-brand-fs", "f-t1", "tree.brand.fontSize"],
+  ["--v0-rail-brand-pad-x", "f-t1", "tree.brand.paddingLeft"],
+  ["--v0-rail-chips-pad", "f-t1", "tree.chips.padding"],
+  ["--v0-rail-chips-gap", "f-t1", "tree.chips.gap"],
+  ["--v0-rail-chip-fs", "f-t1", "tree.chip.fontSize"],
+  ["--v0-rail-chip-pad-x", "f-t1", "tree.chip.paddingLeft"],
+  ["--v0-rail-grp-fs", "f-t1", "tree.grp.fontSize"],
+  ["--v0-rail-grp-pad", "f-t1", "tree.grp.padding"],
+  ["--v0-row-tree", "f-t1", "tree.obj.h"],
+  ["--v0-rail-obj-pad-x", "f-t1", "tree.obj.paddingLeft"],
+  ["--v0-rail-obj-fs", "f-t1", "tree.obj.fontSize"],
+  ["--v0-rail-obj-gap", "f-t1", "tree.obj.gap"],
+  ["--v0-rail-val-fs", "f-t1", "tree.obj.v.fontSize"],
+  ["--v0-rail-ic-w", "f-t1", "tree.obj.ic.w"],
+  ["--v0-rail-ic-h", "f-t1", "tree.obj.ic.h"],
+  ["--v0-rail-ic-r", "f-t1", "tree.obj.ic.borderRadius"],
+  ["--v0-rail-ic-fs", "f-t1", "tree.obj.ic.fontSize"],
+  ["--v0-rail-on-bg", "f-t2", "tree.obj.on.backgroundColor"],
+  ["--v0-rail-on-bar", "f-t2", "tree.obj.on.insetPx"],
+  ["--v0-rail-foot-pad", "f-t1", "tree.foot.padding"],
+  ["--v0-rail-foot-fs", "f-t1", "tree.foot.fontSize"],
 ];
 
 /* ───────────────────────── dump ───────────────────────── */
@@ -80,6 +105,25 @@ async function dump() {
         return el;
       };
       put("tree", fr.querySelector(".tree"), ["paddingLeft", "fontSize"]);
+      // 左栏对象树逐件（N2）：牌 / 筛选行 / 筛选 chip / 组头 / 对象行 / 行内 IC、名称、读数 / 选中态 / 底注
+      put("tree.brand", fr.querySelector(".tree .brand"), ["height", "paddingLeft", "fontSize", "fontWeight"]);
+      put("tree.chips", fr.querySelector(".tree .chips"), ["padding", "gap"]);
+      put("tree.chip", fr.querySelector(".tree .chip"), ["height", "paddingLeft", "fontSize"]);
+      put("tree.grp", fr.querySelector(".tree .grp"), ["fontSize", "padding", "letterSpacing"]);
+      const obj = fr.querySelector(".tree .obj");
+      put("tree.obj", obj, ["height", "paddingLeft", "fontSize", "gap"]);
+      put("tree.obj.ic", obj && obj.querySelector(".ic"), ["width", "height", "borderRadius", "fontSize"]);
+      put("tree.obj.nm", obj && obj.querySelector(".nm"), ["fontSize"]);
+      put("tree.obj.v", obj && obj.querySelector(".v"), ["fontSize"]);
+      const objOn = fr.querySelector(".tree .obj.on");
+      put("tree.obj.on", objOn, ["backgroundColor", "boxShadow"]);
+      if (objOn) {
+        // 选中态是一条 inset 左色条：只认第一个 px 值（3px），别把整串 box-shadow 拿去比
+        const shadow = getComputedStyle(objOn).boxShadow || "";
+        const px = shadow.match(/(\d+(?:\.\d+)?)px/);
+        m["tree.obj.on.insetPx"] = px ? parseFloat(px[1]) : shadow;
+      }
+      put("tree.foot", fr.querySelector(".tree .tree-foot"), ["padding", "fontSize"]);
       const brick = fr.querySelector(".brick.flat") || fr.querySelector(".brick");
       put("brick", brick, ["padding", "margin", "borderRadius"]);
       if (brick && brick.firstElementChild) {
@@ -87,7 +131,13 @@ async function dump() {
       }
       const th = fr.querySelector(".tblh");
       const tr = fr.querySelector(".trow");
-      put("tblh", th, ["height", "paddingLeft", "gap", "borderRadius", "fontSize"]);
+      put("tblh", th, ["height", "paddingLeft", "borderRadius", "fontSize"]);
+      // gap 的 computed 值在「没写 gap」时是 `normal` 而不是 0：牌面上 `gap: 0`
+      // 与 `normal` 是同一件事，所以单独抽成数值，别拿字符串硬比（首轮假红就出在这）。
+      if (th) {
+        const g = getComputedStyle(th).gap;
+        m["tblh.gapPx"] = /^-?[\d.]+px$/.test(g.trim()) ? parseFloat(g) : 0;
+      }
       put("tblh.first", th && th.firstElementChild, ["paddingLeft", "paddingTop", "width"]);
       put("trow", tr, ["height", "paddingLeft", "gap", "fontSize"]);
       put("trow.first", tr && tr.firstElementChild, ["paddingLeft", "paddingTop", "width"]);
@@ -195,7 +245,13 @@ function lint() {
       red.push(`令牌缺失：${token}（帧 ${frame}.${path} = ${frameVal}）`);
     } else if (frameVal === undefined) {
       red.push(`帧里没有 ${frame}.${path}（${token} 无从对照）`);
-    } else if (Math.abs(Number(tokenVal) - Number(frameVal)) > 0.5) {
+    } else if (isPx(tokenVal) && isPx(frameVal)) {
+      if (Math.abs(parseFloat(tokenVal) - parseFloat(frameVal)) > 0.5) {
+        red.push(`${token} = ${tokenVal}，帧 ${frame}.${path} = ${frameVal}`);
+      }
+    } else if (norm(tokenVal) !== norm(frameVal)) {
+      // 非长度值（颜色 / padding 简写 / 字号串）按原样比：`15px 20px 5px` 与帧的
+      // computed `15px 20px 5px` 必须一致，写成 `15px 20px 5px 0` 也会红。
       red.push(`${token} = ${tokenVal}，帧 ${frame}.${path} = ${frameVal}`);
     }
   }
@@ -219,6 +275,23 @@ function lint() {
     }
   }
   return report(red, warn);
+}
+
+function isPx(v) {
+  return typeof v === "string" && /^-?[\d.]+px$/.test(v.trim());
+}
+
+/** 非长度值的比较口径：空白归一，颜色统一折算成 `rgb(r, g, b)`（#f1f6ff ↔ rgb(241, 246, 255) 是同一个色）。 */
+function norm(v) {
+  const s = String(v).trim().replace(/\s+/g, " ");
+  const hex = s.match(/^#([0-9a-fA-F]{6})$/);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  }
+  const rgb = s.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (rgb) return `rgb(${+rgb[1]}, ${+rgb[2]}, ${+rgb[3]})`;
+  return s;
 }
 
 function report(red, warn) {
