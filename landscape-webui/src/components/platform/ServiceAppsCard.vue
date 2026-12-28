@@ -113,44 +113,48 @@ onMounted(load);
             <td class="c-port svc-port">{{ item.ports.join(" / ") }}</td>
             <td class="c-act">
               <div class="svc-act">
-                <n-button
+                <button
                   v-if="!item.installed"
-                  size="small"
-                  type="primary"
-                  :loading="busy === `${item.id}:install`"
+                  type="button"
+                  class="list-act is-muted"
+                  :disabled="busy === `${item.id}:install`"
                   @click="run(item.id, 'install')"
                 >
                   {{ t("platform.services.install") }}
-                </n-button>
+                </button>
                 <template v-else>
-                  <n-button
-                    size="small"
-                    :loading="busy === `${item.id}:start`"
-                    :disabled="item.running"
+                  <button
+                    type="button"
+                    class="list-act is-muted"
+                    :disabled="item.running || busy === `${item.id}:start`"
                     @click="run(item.id, 'start')"
                   >
                     {{ t("platform.services.start") }}
-                  </n-button>
-                  <n-button
-                    size="small"
-                    :loading="busy === `${item.id}:stop`"
-                    :disabled="!item.running"
+                  </button>
+                  <button
+                    type="button"
+                    class="list-act is-muted"
+                    :disabled="!item.running || busy === `${item.id}:stop`"
                     @click="run(item.id, 'stop')"
                   >
                     {{ t("platform.services.stop") }}
-                  </n-button>
-                  <n-button size="small" quaternary @click="openLogs(item)">
+                  </button>
+                  <button
+                    type="button"
+                    class="list-act is-muted"
+                    @click="openLogs(item)"
+                  >
                     {{ t("platform.services.logs") }}
-                  </n-button>
+                  </button>
                   <n-popconfirm
                     :positive-text="t('platform.services.uninstall')"
                     :negative-text="t('common.cancel')"
                     @positive-click="run(item.id, 'uninstall')"
                   >
                     <template #trigger>
-                      <n-button size="small" quaternary type="error">
+                      <button type="button" class="list-act is-danger">
                         {{ t("platform.services.uninstall") }}
-                      </n-button>
+                      </button>
                     </template>
                     {{ t("platform.services.uninstall_confirm") }}
                   </n-popconfirm>
@@ -231,7 +235,7 @@ onMounted(load);
 .svc-act {
   display: flex;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 .svc-error,

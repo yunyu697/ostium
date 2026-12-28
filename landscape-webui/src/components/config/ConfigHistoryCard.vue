@@ -60,7 +60,9 @@ const date_fmt = computed(
 
 function format_time(ts: number): string {
   if (!ts) return "—";
-  return date_fmt.value.format(new Date(ts));
+  // 后端可能给秒级 epoch，秒级先补成毫秒，避免整列显示成 1970 年。
+  const ms = ts < 1e12 ? ts * 1000 : ts;
+  return date_fmt.value.format(new Date(ms));
 }
 
 function format_bytes(bytes: number): string {
@@ -266,31 +268,43 @@ defineExpose({ refresh });
               <td class="cfh-nowrap cfh-mono">{{ short_hash(meta.sha256) }}</td>
               <td class="cfh-col-actions">
                 <div class="cfh-actions">
-                  <NButton text type="primary" @click="open_view(meta)">
+                  <button
+                    type="button"
+                    class="list-act is-muted"
+                    @click="open_view(meta)"
+                  >
                     {{ t("config.history_action_view") }}
-                  </NButton>
-                  <NButton text @click="open_diff(meta)">
+                  </button>
+                  <button
+                    type="button"
+                    class="list-act is-muted"
+                    @click="open_diff(meta)"
+                  >
                     {{ t("config.history_action_diff") }}
-                  </NButton>
-                  <NButton text @click="download(meta)">
+                  </button>
+                  <button
+                    type="button"
+                    class="list-act is-muted"
+                    @click="download(meta)"
+                  >
                     {{ t("config.history_action_download") }}
-                  </NButton>
-                  <NButton
-                    text
-                    type="warning"
-                    :loading="safe_busy === meta.id"
+                  </button>
+                  <button
+                    type="button"
+                    class="list-act is-warn"
+                    :disabled="safe_busy === meta.id"
                     @click="confirm_safe_apply(meta)"
                   >
                     {{ t("config.history_action_safe_apply") }}
-                  </NButton>
-                  <NButton
-                    text
-                    type="warning"
-                    :loading="restore_busy === meta.id"
+                  </button>
+                  <button
+                    type="button"
+                    class="list-act is-danger"
+                    :disabled="restore_busy === meta.id"
                     @click="confirm_restore(meta)"
                   >
                     {{ t("config.history_action_restore") }}
-                  </NButton>
+                  </button>
                 </div>
               </td>
             </tr>
@@ -469,10 +483,6 @@ defineExpose({ refresh });
   display: flex;
   flex-wrap: nowrap;
   gap: 10px;
-}
-
-.cfh-actions :deep(.n-button) {
-  height: 32px;
 }
 
 .cfh-col-actions {

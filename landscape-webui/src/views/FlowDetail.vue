@@ -546,11 +546,10 @@ function openEdit() {
                 class="rule-table__edit"
                 :data-label="t('flow.detail.col_edit')"
               >
-                <n-button
+                <button
                   v-if="row.editable"
-                  text
-                  size="tiny"
-                  type="primary"
+                  type="button"
+                  class="list-act is-muted"
                   @click="
                     row.source === 'dns'
                       ? (showDns = true)
@@ -560,7 +559,7 @@ function openEdit() {
                   "
                 >
                   {{ t("flow.detail.edit") }}
-                </n-button>
+                </button>
                 <span v-else class="rule-readonly">
                   {{ t("flow.detail.readonly") }}
                 </span>
