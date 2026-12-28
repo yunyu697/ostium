@@ -8,14 +8,17 @@ import LldpNeighborSection from "@/components/topology/LldpNeighborSection.vue";
 import MobileInterfaceList from "@/components/topology/MobileInterfaceList.vue";
 import NetFlow from "@/components/topology/NetFlow.vue";
 import PeerDetailCard from "@/components/topology/PeerDetailCard.vue";
-import TopologyDetailPanel from "@/components/topology/TopologyDetailPanel.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
 import { useMobileLayout } from "@/composables/useMobileLayout";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useLinkDiagStore } from "@/stores/linkDiag";
 import { useLldpStore } from "@/stores/lldpNeighbors";
 import { useTopologyPeerStore } from "@/stores/topologyPeers";
-import { link_is_down, link_verdict } from "@/lib/network/link_diag";
+import {
+  format_link_speed,
+  link_is_down,
+  link_verdict,
+} from "@/lib/network/link_diag";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 import type { IconRole } from "@/icons/lucide.gen";
@@ -40,9 +43,19 @@ const linkDiagStore = useLinkDiagStore();
 const lldpStore = useLldpStore();
 const peerStore = useTopologyPeerStore();
 const flowRef = ref<{ fit_view: () => void } | null>(null);
+const canvasRef = ref<HTMLElement | null>(null);
 
 function fit_view() {
   flowRef.value?.fit_view();
+}
+
+/* 画布宽度变了（拖侧栏、开/关 420 面板）布局会重排，视口必须重新适配，
+   否则宽屏排出来的 3 列会被窄画布直接切掉右半边。 */
+let fit_timer: number | undefined;
+let canvas_observer: ResizeObserver | null = null;
+function schedule_fit() {
+  if (fit_timer !== undefined) window.clearTimeout(fit_timer);
+  fit_timer = window.setTimeout(() => fit_view(), 160);
 }
 
 function toggle_down() {
@@ -143,6 +156,82 @@ const peer_now = computed(
   () => lldpStore.snapshot?.collected_at ?? Math.floor(Date.now() / 1000),
 );
 
+/* ---- T6 骨架（N43）：选中读数放画布右侧 420，未选中即 0 宽不占位 ---- */
+const panel_open = computed(
+  () => detailNode.value !== null || selectedPeer.value !== null,
+);
+const link_of = (name: string) => linkDiagStore.get_by_name(name);
+/** 四读数全部取自已有的 link_diag 与节点快照；读不到的落「—」，不印 0。 */
+const panel_readings = computed(() => {
+  const dev = detailNode.value;
+  if (dev === null) return [];
+  const link = link_of(dev.name);
+  const duplex = link?.duplex ?? null;
+  return [
+    {
+      key: "speed",
+      label: t("topology.sel.speed"),
+      value: format_link_speed(link?.speed_mbps),
+      note: duplex === null ? "" : String(duplex),
+    },
+    {
+      key: "mtu",
+      label: t("topology.sel.mtu"),
+      value: link?.mtu == null ? "—" : String(link.mtu),
+      note: "",
+    },
+    {
+      key: "zone",
+      label: t("topology.sel.zone"),
+      value: zoneLabel(dev.zone_type),
+      note: typeLabel(dev),
+    },
+    {
+      key: "attach",
+      label: t("topology.sel.attach"),
+      value: attachPoint(dev),
+      note: dev.controller_name ?? "",
+    },
+  ];
+});
+const panel_mac = computed(() => {
+  const dev = detailNode.value;
+  const mac = link_of(dev?.name ?? "")?.mac ?? dev?.perm_mac ?? dev?.mac ?? null;
+  return mac === null || mac === "" ? "—" : String(mac);
+});
+const panel_peers = computed(() => {
+  const dev = detailNode.value;
+  if (dev === null) return [];
+  return peerStore.by_iface.get(dev.name) ?? [];
+});
+const panel_services = computed(() =>
+  detailNode.value === null ? "—" : serviceEntry(detailNode.value),
+);
+/** 对端 TTL 按最后一次采样时间算剩余秒，负数说明快照已过期（照实写，不补成 0）。 */
+const panel_peer_ttl = computed(() => {
+  const peer = selectedPeer.value;
+  if (peer === null || peer.links.length === 0) return "—";
+  const left = peer.links[0].expires_at - peer_now.value;
+  return `${left}s`;
+});
+const settings_href = computed(() =>
+  detailNode.value === null
+    ? "/net-settings"
+    : `/net-settings?iface=${encodeURIComponent(detailNode.value.name)}`,
+);
+/** LLDP 被动发现的边数：画布上对端节点全由它派生，图例里的「发现方式」按实数写。 */
+const lldp_peers = computed(() => lldpStore.snapshot?.neighbors.length ?? 0);
+const lldp_at = computed(() =>
+  lldpStore.snapshot === null
+    ? ""
+    : new Date(lldpStore.snapshot.collected_at * 1000).toLocaleTimeString(),
+);
+
+function close_panel() {
+  selectedIndex.value = null;
+  selectedPeerId.value = null;
+}
+
 function zoneLabel(zone: IfaceZoneType): string {
   return zone === IfaceZoneType.undefined
     ? t("interface.zone_undefined")
@@ -165,8 +254,8 @@ function linkStateLabel(dev: (typeof devs.value)[number]): string {
   }
   const wiring = ifaceNodeStore.app_wiring_by_iface.get(dev.name);
   if (wiring !== undefined) {
-    const key = `topology.panel.app_wiring_state_${wiring.state}`;
-    return te(key) ? t(key) : t("topology.panel.app_wiring_unknown");
+    const key = `topology.sel.app_wiring_state_${wiring.state}`;
+    return te(key) ? t(key) : t("topology.sel.app_wiring_unknown");
   }
   return t(`topology.link_state.${dev.dev_status.t}`);
 }
@@ -199,29 +288,42 @@ function selectDev(dev: (typeof devs.value)[number]) {
   selectedIndex.value = dev.index;
 }
 
-// 首次进来落到第一个已连接口；原型默认就停在 WAN 的详情上。
+// 首屏不预选：画布要先以主体出现，面板只在点中节点后才滑出（C23）。
 watch(
   devs,
   (list) => {
     if (
       selectedIndex.value !== null &&
-      list.some((d) => d.index === selectedIndex.value)
+      !list.some((d) => d.index === selectedIndex.value)
     ) {
-      return;
+      selectedIndex.value = null;
     }
-    const preferred = list.find((d) => d.dev_status.t === "up") ?? list[0];
-    selectedIndex.value = preferred?.index ?? null;
   },
   { immediate: true },
 );
+
+/* 节点集合或选中变化会让布局重排（选中会顶出 420 面板），视口必须跟一次适配；
+   首次进入 vue-flow 还没量完尺寸，所以延后再补一次。 */
+watch([devs, selectedIndex, selectedPeerId], () => schedule_fit(), {
+  flush: "post",
+});
 
 onMounted(() => {
   ifaceNodeStore.UPDATE_INFO();
   linkDiagStore.START();
   lldpStore.START();
+  if (canvasRef.value !== null) {
+    canvas_observer = new ResizeObserver(schedule_fit);
+    canvas_observer.observe(canvasRef.value);
+  }
+  schedule_fit();
+  window.setTimeout(schedule_fit, 400);
 });
 
 onUnmounted(() => {
+  if (fit_timer !== undefined) window.clearTimeout(fit_timer);
+  canvas_observer?.disconnect();
+  canvas_observer = null;
   linkDiagStore.STOP();
   lldpStore.STOP();
 });
@@ -239,6 +341,15 @@ function refresh_all() {
       <div>
         <h2 class="pg-title">{{ t("routes.topology") }}</h2>
         <div class="pg-lede">{{ t("topology.page_lede") }}</div>
+        <div class="pg-head__meta" data-testid="topology-meta">
+          {{
+            t("topology.head_meta", {
+              nodes: devs.length,
+              peers: lldp_peers,
+              at: lldp_at || "—",
+            })
+          }}
+        </div>
       </div>
       <PageFresh @refresh="refresh_all" />
       <span class="pg-sp" />
@@ -319,37 +430,176 @@ function refresh_all() {
           </div>
         </div>
 
-        <div
-          v-if="mode === 'graph'"
-          class="pg-canvas"
-          :class="{ 'is-locked': ifaceNodeStore.view_locked }"
-        >
-          <NetFlow
-            ref="flowRef"
-            v-model:selected="selectedIndex"
-            v-model:selected-peer="selectedPeerId"
-            class="topology"
-          />
-        </div>
-        <div v-if="mode === 'graph'" class="pg-legend-row">
-          <span
-            v-for="item in [
-              { key: 'live', cls: 'live' },
-              { key: 'idle', cls: 'idle' },
-              { key: 'disabled', cls: 'disabled' },
-              { key: 'broken', cls: 'broken' },
-              { key: 'port', cls: 'port' },
-            ]"
-            :key="item.key"
-            class="pg-legend-row__item"
+        <div v-if="mode === 'graph'" class="pg-graph">
+          <div
+            ref="canvasRef"
+            class="pg-canvas"
+            :class="{ 'is-locked': ifaceNodeStore.view_locked }"
           >
-            <i :class="'pg-legend-row__line is-' + item.cls" />
-            {{ t(`topology.legend.${item.key}`) }}
-          </span>
+            <NetFlow
+              ref="flowRef"
+              v-model:selected="selectedIndex"
+              v-model:selected-peer="selectedPeerId"
+              class="topology"
+            />
+            <div class="pg-canvas__note">
+              {{ t("topology.canvas_note") }}
+            </div>
+          </div>
+
+          <!-- 选中读数：画布右侧 420，未选中不占位（C23） -->
+          <aside v-if="panel_open" class="pg-sel" data-testid="topology-panel">
+            <div class="pg-sel__head">
+              <i :class="'pg-sel__dot is-' + (selectedPeer ? 'peer' : 'node')" />
+              <b>{{ detailNode?.name ?? selectedPeer?.system_name ?? selectedPeer?.chassis_id ?? "" }}</b>
+              <span class="pg-sel__meta">{{
+                detailNode
+                  ? linkStateLabel(detailNode)
+                  : t("topology.sel.lldp_peer")
+              }}</span>
+              <button
+                type="button"
+                class="pg-sel__x"
+                :aria-label="t('topology.sel.close')"
+                @click="close_panel"
+              >
+                ×
+              </button>
+            </div>
+
+            <div class="pg-sel__body">
+              <!-- 选中对端：面板换成本地口侧的读数（对端自报字段只做标注，不写入配置） -->
+              <template v-if="selectedPeer">
+                <div class="pg-sel__sec">{{ t("topology.sel.peer") }}</div>
+                <div class="pg-sel__rows">
+                  <div class="pg-sel__row">
+                    <span class="k">{{ t("topology.sel.chassis") }}</span>
+                    <span class="v mono">{{ selectedPeer.chassis_id }}</span>
+                  </div>
+                  <div class="pg-sel__row">
+                    <span class="k">{{ t("topology.sel.peer_name") }}</span>
+                    <span class="v">{{ selectedPeer.system_name ?? "—" }}</span>
+                  </div>
+                  <div
+                    v-for="l in selectedPeer.links"
+                    :key="l.iface"
+                    class="pg-sel__row"
+                  >
+                    <span class="k">{{ l.iface }}</span>
+                    <span class="v"
+                      >{{ l.port_id }} · {{ l.port_desc ?? "—" }}</span
+                    >
+                  </div>
+                  <div class="pg-sel__row">
+                    <span class="k">{{ t("topology.sel.ttl") }}</span>
+                    <span class="v">{{ panel_peer_ttl }}</span>
+                  </div>
+                </div>
+              </template>
+              <template v-else>
+                <div class="pg-sel__sec">{{ t("topology.sel.now") }}</div>
+              <div class="pg-sel__kv">
+                <div v-for="r in panel_readings" :key="r.key" class="pg-sel__cell">
+                  <span class="k">{{ r.label }}</span>
+                  <span class="v">{{ r.value }}</span>
+                  <span v-if="r.note" class="n">{{ r.note }}</span>
+                </div>
+              </div>
+
+              <div class="pg-sel__sec">{{ t("topology.sel.l2") }}</div>
+              <div class="pg-sel__rows">
+                <div class="pg-sel__row">
+                  <span class="k">{{ t("topology.sel.mac") }}</span>
+                  <span class="v mono">{{ panel_mac }}</span>
+                </div>
+                <div class="pg-sel__row">
+                  <span class="k">{{ t("topology.sel.services") }}</span>
+                  <span class="v">{{ panel_services }}</span>
+                </div>
+              </div>
+
+              <div class="pg-sel__sec">{{ t("topology.sel.lldp") }}</div>
+              <div v-if="panel_peers.length === 0" class="pg-sel__empty">
+                {{ t("topology.sel.no_peer") }}
+              </div>
+              <div v-else class="pg-sel__peers">
+                <button
+                  v-for="p in panel_peers"
+                  :key="p.id"
+                  type="button"
+                  class="pg-sel__peer"
+                  @click="selectedPeerId = p.id"
+                >
+                  <span class="nm">{{
+                    p.system_name ?? p.chassis_id
+                  }}</span>
+                  <span class="meta">{{ p.chassis_id }}</span>
+                </button>
+              </div>
+              </template>
+            </div>
+
+            <div class="pg-sel__foot">
+              <router-link v-if="!selectedPeer" class="list-act" :to="settings_href">{{
+                t("topology.sel.settings")
+              }}</router-link>
+              <button
+                v-if="detailNode"
+                type="button"
+                class="list-act"
+                @click="selectedPeerId = panel_peers[0]?.id ?? null"
+                :disabled="panel_peers.length === 0"
+              >
+                {{ t("topology.sel.open_peer") }}
+              </button>
+            </div>
+          </aside>
+        </div>
+
+        <div v-if="mode === 'graph'" class="pg-legend-band">
+          <div class="pg-legend-band__t">
+            {{ t("topology.legend_band.title") }}
+            <span>{{ t("topology.legend_band.note") }}</span>
+          </div>
+          <div class="pg-legend-band__cols">
+            <div>
+              <div class="psec">{{ t("topology.legend_band.line") }}</div>
+              <span
+                v-for="item in [
+                  { key: 'live', cls: 'live' },
+                  { key: 'idle', cls: 'idle' },
+                  { key: 'disabled', cls: 'disabled' },
+                  { key: 'broken', cls: 'broken' },
+                ]"
+                :key="item.key"
+                class="pg-legend-band__item"
+              >
+                <i :class="'pg-legend-band__line is-' + item.cls" />
+                {{ t(`topology.legend.${item.key}`) }}
+              </span>
+            </div>
+            <div>
+              <div class="psec">{{ t("topology.legend_band.discover") }}</div>
+              <div class="pg-legend-band__text">
+                {{
+                  t("topology.legend_band.discover_text", {
+                    count: lldp_peers,
+                    at: lldp_at,
+                  })
+                }}
+              </div>
+            </div>
+            <div>
+              <div class="psec">{{ t("topology.legend_band.read") }}</div>
+              <div class="pg-legend-band__text">
+                {{ t("topology.legend_band.read_text") }}
+              </div>
+            </div>
+          </div>
         </div>
 
         <MobileInterfaceList v-if="mobile && mode === 'list'" />
-        <table v-if="!mobile" class="pg-iftbl" data-testid="topology-list">
+        <table v-if="mode === 'list'" class="pg-iftbl" data-testid="topology-list">
           <thead>
             <tr>
               <th>{{ t("topology.list_iface") }}</th>
@@ -404,35 +654,6 @@ function refresh_all() {
     </section>
 
     <LldpNeighborSection />
-
-    <PeerDetailCard
-      v-if="selectedPeer"
-      :key="selectedPeer.id"
-      :peer="selectedPeer"
-      :now="peer_now"
-      :peers_on_iface="peerStore.sibling_count(selectedPeer)"
-    />
-
-    <section v-if="detailNode" class="pg-card pg-ifdet">
-      <div class="pg-ifdet__head">
-        <strong
-          >{{ detailNode.name }} · {{ t("topology.detail_title") }}</strong
-        >
-        <span class="pg-ifdet__meta">
-          {{ zoneLabel(detailNode.zone_type) }} · {{ typeLabel(detailNode) }} ·
-          {{ linkStateLabel(detailNode) }}
-        </span>
-        <span class="pg-sp" />
-      </div>
-      <div class="pg-ifdet__body">
-        <TopologyDetailPanel
-          :key="detailNode.index"
-          :node="detailNode"
-          readonly
-          @close="selectedIndex = null"
-        />
-      </div>
-    </section>
   </div>
 </template>
 
@@ -441,7 +662,7 @@ function refresh_all() {
 .pg-board {
   display: flex;
   flex-direction: column;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   min-height: 0;
   border: 1px solid var(--hig-separator);
   border-radius: var(--hig-r-card);
@@ -530,11 +751,25 @@ function refresh_all() {
   font-size: 11px;
   font-style: normal;
 }
+/* 画布主体（N43）：图形模式 = 左画布 + 右 420 选中读数。
+   高度按视口 62vh 显式给定（稿侧要求画布占视口 ≥60%，两档都按同一比例、不改窗口凑一屏）。 */
+.pg-graph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  height: 62vh;
+  min-height: 460px;
+  flex: 0 0 auto;
+  margin-top: 6px;
+}
+.pg-graph:has(.pg-sel) {
+  grid-template-columns: minmax(0, 1fr) 420px;
+}
 .pg-canvas {
   position: relative;
-  flex: 0 0 auto;
-  height: 380px;
-  margin-top: 6px;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
   border: 1px solid var(--hig-separator);
   border-radius: 12px;
   background:
@@ -548,45 +783,270 @@ function refresh_all() {
   overflow: hidden;
   box-shadow: inset 0 1px 3px rgb(7 19 31 / 5%);
 }
+.pg-canvas__note {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hig-card) 88%, transparent);
+  color: var(--hig-text3);
+  font-size: 11px;
+  line-height: 15px;
+  pointer-events: none;
+}
 .pg-canvas.is-locked {
   border-color: color-mix(in srgb, var(--hig-accent) 34%, var(--hig-separator));
 }
-.pg-legend-row {
+/* 选中读数面板：只在选中后出现，420 宽，头/身/脚三段 */
+.pg-sel {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  padding: 10px 2px 0;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid var(--hig-separator);
+  border-radius: 12px;
+  background: var(--hig-card);
+  overflow: hidden;
+}
+.pg-sel__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--hig-separator);
+  flex: 0 0 auto;
+}
+.pg-sel__dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--hig-accent);
+}
+.pg-sel__dot.is-peer {
+  background: var(--hig-warn);
+}
+.pg-sel__head > b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hig-text);
+}
+.pg-sel__meta {
+  color: var(--hig-text3);
+  font-size: 11.5px;
+}
+.pg-sp {
+  flex: 1 1 auto;
+}
+.pg-sel__x {
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hig-text3);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pg-sel__x:hover {
+  background: var(--hig-field);
+  color: var(--hig-text);
+}
+.pg-sel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 14px 14px;
+  overflow-y: auto;
+}
+.pg-sel__sec {
+  margin: 0 0 8px;
+  color: var(--hig-text3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.pg-sel__kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pg-sel__cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  background: var(--hig-field);
+}
+.pg-sel__cell .k {
   color: var(--hig-text3);
   font-size: 11px;
 }
-.pg-legend-row__item {
-  display: inline-flex;
-  align-items: center;
+.pg-sel__cell .v {
+  color: var(--hig-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pg-sel__cell .n {
+  color: var(--hig-text3);
+  font-size: 11px;
+}
+.pg-sel__rows {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+}
+.pg-sel__row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 17px;
+}
+.pg-sel__row .k {
+  width: 96px;
+  flex: none;
+  color: var(--hig-text3);
+}
+.pg-sel__row .v {
+  min-width: 0;
+  color: var(--hig-text);
+  overflow-wrap: anywhere;
+}
+.pg-sel__row .v.mono,
+.pg-sel__body .mono {
+  font-family: var(--hig-font-mono, ui-monospace, SFMono-Regular, monospace);
+}
+.pg-sel__empty {
+  padding: 8px 0 0;
+  color: var(--hig-text3);
+  font-size: 12px;
+}
+.pg-sel__peers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pg-sel__peer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  background: var(--hig-field);
+  color: var(--hig-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+.pg-sel__peer:hover {
+  border-color: var(--hig-accent);
+}
+.pg-sel__peer .meta {
+  margin-left: auto;
+  color: var(--hig-text3);
+}
+.pg-sel__foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--hig-separator);
+  flex: 0 0 auto;
+}
+/* 图例带：稿侧 168 高四列；这里三列（线型 / 发现方式 / 读图）都有源 */
+.pg-legend-band {
+  display: flex;
+  height: 168px;
+  flex: 0 0 168px;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--hig-separator);
+  border-radius: 12px;
+  background: var(--hig-card);
+  overflow: hidden;
+}
+.pg-legend-band__t {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--hig-text2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pg-legend-band__t > span {
+  color: var(--hig-text3);
+  font-size: 11px;
+  font-weight: 400;
+}
+.pg-legend-band__cols {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 16px;
+  min-height: 0;
+}
+.pg-legend-band__cols .psec {
+  margin-bottom: 8px;
+  color: var(--hig-text3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.pg-legend-band__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--hig-text2);
+  font-size: 11.5px;
   white-space: nowrap;
 }
-.pg-legend-row__line {
-  width: 18px;
+.pg-legend-band__line {
+  width: 22px;
   height: 0;
   flex: none;
-  border-top: 1.6px solid var(--hig-accent);
+  border-top: 2px solid var(--hig-accent);
 }
-.pg-legend-row__line.is-idle {
-  border-top-width: 1.2px;
-  border-top-color: color-mix(in srgb, var(--hig-accent) 32%, transparent);
+.pg-legend-band__line.is-idle {
+  border-top-width: 1.5px;
+  border-top-color: color-mix(in srgb, var(--hig-accent) 34%, transparent);
 }
-.pg-legend-row__line.is-disabled {
-  border-top: 1.2px dotted var(--hig-warn);
+.pg-legend-band__line.is-disabled {
+  border-top: 1.5px dotted var(--hig-warn);
 }
-.pg-legend-row__line.is-broken {
-  border-top: 1.6px dashed var(--hig-err);
+.pg-legend-band__line.is-broken {
+  border-top: 2px dashed var(--hig-err);
 }
-.pg-legend-row__line.is-port {
-  width: 7px;
-  height: 7px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--hig-accent);
+.pg-legend-band__text {
+  color: var(--hig-text2);
+  font-size: 11.5px;
+  line-height: 17px;
+}
+.pg-legend-band__text > span {
+  color: var(--hig-text3);
+}
+.pg-head__meta {
+  margin-top: 4px;
+  color: var(--hig-text3);
+  font-size: 11.5px;
+}
+/* 托底：`.pg-page > *` 在 hig.css 里被钉成 flex:0 0 auto，画布卡的高度由上面的 62vh 决定。 */
+.topology-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .pg-seg {
   display: inline-flex;
@@ -763,178 +1223,5 @@ function refresh_all() {
 }
 .pg-iftbl th:nth-child(8) {
   width: 92px;
-}
-
-/* 接口详情卡：标题+元信息在卡头，正文整幅铺开，不再是右侧浮层 */
-.pg-ifdet {
-  flex: 0 0 auto;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-card);
-  background: var(--hig-card);
-  overflow: hidden;
-}
-.pg-ifdet__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 20px 0;
-}
-.pg-ifdet__head > strong {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--hig-text);
-}
-.pg-ifdet__meta {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--hig-text3);
-}
-.pg-ifdet__link {
-  border: 0;
-  background: transparent;
-  color: var(--hig-accent);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.pg-ifdet__body {
-  padding: 12px 20px 20px;
-}
-.pg-ifdet__body :deep(.service-list) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-}
-.pg-ifdet__body :deep(.service-list h4) {
-  display: block;
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 0;
-  color: var(--hig-text2);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.pg-ifdet__body :deep(.n-card.topology-detail__card--plain) {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.pg-ifdet__body :deep(.n-card.topology-detail__card--plain > .n-card-header) {
-  padding: 0 0 10px;
-  border: 0;
-}
-.pg-ifdet__body :deep(.n-card-header__main) {
-  color: var(--hig-text2);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-}
-.pg-ifdet__body :deep(.n-card.topology-detail__card--plain > .n-card__content) {
-  padding: 0;
-}
-.pg-ifdet__body :deep(.service-row) {
-  display: flex;
-  min-height: 0;
-  height: auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-ctl);
-  background: var(--hig-card);
-  text-align: start;
-}
-/* 服务入口是并排三列小卡（原型 .ifsrv .s），不需要行间分隔线 */
-.pg-ifdet__body :deep(.service-row + .service-row) {
-  border-top: 1px solid var(--hig-separator);
-}
-.pg-ifdet__body :deep(.service-row .n-icon) {
-  display: none;
-}
-.pg-ifdet__body :deep(.service-state) {
-  font-size: 11.5px;
-}
-.pg-ifdet__body :deep(.topology-detail__content-inner) {
-  padding: 0;
-}
-
-.pg-ifdet__body :deep(.topology-detail-shell) {
-  display: block;
-  height: auto;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  overflow: visible;
-}
-.pg-ifdet__body :deep(.topology-detail) {
-  width: 100%;
-  height: auto;
-  border-radius: 0;
-  background: transparent;
-  backdrop-filter: none;
-  overflow: visible;
-}
-.pg-ifdet__body :deep(.topology-detail__header) {
-  display: none;
-}
-.pg-ifdet__body :deep(.topology-detail__content) {
-  height: auto;
-  max-height: none;
-  overflow: visible;
-}
-.pg-ifdet__body :deep(.topology-detail__content-inner) {
-  width: auto;
-}
-.pg-ifdet__body :deep(.topology-detail__rail-shell) {
-  display: flex;
-  width: 100%;
-  height: auto;
-  padding: 0;
-  border-right: 0;
-  background: transparent;
-  margin-bottom: 12px;
-}
-.pg-ifdet__body :deep(.topology-detail__rail) {
-  width: 100%;
-  height: auto;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 8px;
-}
-.pg-ifdet__body :deep(.topology-detail__rail-caption) {
-  display: block;
-  width: 100%;
-  padding: 0 0 10px;
-  color: var(--hig-text2);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  text-align: left;
-  letter-spacing: 0;
-}
-.pg-ifdet__body :deep(.topology-detail__rail-button) {
-  width: auto;
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--hig-separator);
-  border-radius: var(--hig-r-ctl);
-  background: var(--hig-card);
-  color: var(--hig-text2);
-  font-size: 12px;
-  font-weight: 500;
-}
-.pg-ifdet__body :deep(.topology-detail__rail-button:hover) {
-  border-color: var(--hig-accent);
-  color: var(--hig-text);
-  transform: none;
 }
 </style>

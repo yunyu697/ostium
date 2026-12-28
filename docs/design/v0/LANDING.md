@@ -65,6 +65,9 @@ node docs/design/v0/tools/parity.mjs      # 退出码 0 = 全一致，1 = 有不
 | **端口转发命中** | **无** | `static_nat_mapping.ts` 只有配置 CRUD（端口/目标/协议/冲突检查），**没有命中计数**；`flow_hits` 按 flow_id 的 rule index 计数，与 NAT 规则不是同一体系 |
 | 端口转发表 6 行（端口/目标/状态） | 有（命中列除外） | `static_nat_mapping.ts`、`upnp.ts`、`portal.ts` |
 | 拓扑三节点与全图 9 节点 8 连线 | 有 | `wiring.ts`、`systemLldp.ts` |
+| **T6 拓扑「线粗＝当前流量」/ 线上 Mbps 读数** | **无** | `systemLinkDiagnostics.ts` 的 `LinkInterface` 只有 `speed_mbps / duplex / operstate / carrier / mtu / crc_errors / stats`（协商速率，不是实时流量）；不拿 `speed_mbps` 冒充流量线 |
+| **T6 拓扑图例「最近变化」** | **无** | 无拓扑结构变更历史端点（`link-diagnostics.history` 是逐口采样，不是拓扑变化） |
+| **T6 面板「它在做什么 / 摘掉会怎样 / 经过哪些规则」** | **无** | 无应用备份·串流归属、无端口转发指向、无规则命中聚合（`flow_hits` 按 flow 的 rule index 计数，与 NAT 不属同一体系） |
 | **T4 受影响组 6 行**（基础设施/个人终端/IoT/远程/容器/访客） | **无** | `LanDeviceView` 字段只有 device_id/display_name/hostname/ipv4/ipv6_addrs/mac/online/iface_name/dhcp_lease/last_active/arp_presence，**没有分组或类别字段** |
 | T4 回滚 3 版快照 | 有 | `systemConfigRevision.ts` |
 | **T5 分段「最差 2 分钟」** | 有（前端算） | `systemWanQuality.ts` 的 `WanQualitySample` 有 `ts / rtt_max_ms / loss_pct / jitter_ms`，`samples[]` 可取段内极值；后端不直接给结论 |
@@ -329,6 +332,16 @@ owrap inline 会粘成 203.0.113.0/24198.51.100.7/32，读不出是两个地址�
 8. **告警事件合并后位置不动，前端必须按 `last_at` 重排**：后端 `close_matching` / dedupe 只更新 `last_at` 与 `count`，不把 `store.events` 里的位置挪到顶（只有首次插入才 `insert(0, event)`），按数组序渲染会把「2 分钟前又发生一次」埋到几小时前的位置。夹具把一条合并 3 次的事件放数组第 9 位，机侧回读它出现在第 1 行。次行时间取 `last_at`（回答「最近一次何时发生」），不取 `first_at`。
 
 台账：DT-2692（折线写成 `<polyline :d>` 不报错也不画、`preserveAspectRatio="none"` 拉扁图内文字）、DT-2693（滚 24h 的时序表同一钟点两行，段头必须带日期维）、DT-2694（表格可选第二行把行高裂成 61 / 44）。
+
+### §6.27 落地补记：画布主体靠显式高度，读数面板靠「选中才出」（N43，`/topology`）
+
+稿 `#f-t6` 与现状差三处：画布不是主体、读数不在画布右侧、图例是窄行。落地时踩到两条：
+
+- **`.pg-page > * { flex:0 0 auto }` 让 `height:100%` 失去参照**：画布卡被钉成不可伸缩项、`.pg-page` 又在滚动容器里按内容撑高，实测画布塌到 2px（`canvas 1110×2`、`canvasRatio 0.002`）。画布类页面必须按视口显式立高（本页 `62vh` / `min-height:460px`），两档实测 893 与 558、均为 62%。
+- **`scrollWidth` 不是 fit 后的真溢出**：`vue-flow__transformationpane` 的 `scrollWidth` 不随 `transform` 收放，`fitView` 到 `scale(0.84)` 之后仍读 1332/1108，会误判「右半边被裁」。判溢出要看可见边框与 `transform`，或把探针改量容器盒。
+
+面板按 C23 做成「选中即出 420、未选 0 占位」，首屏不再预选；页尾接口详情卡与对端卡退役，同一个对象只留一处读数。稿上「线粗＝当前流量」「最近变化」「它在做什么 / 摘掉会怎样 / 经过哪些规则」四类无源，按 §3-32(e) 不立（口径见 §3-37(f)）。
+
 
 ## §7 禁止项
 
