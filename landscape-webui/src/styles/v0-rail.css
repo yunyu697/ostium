@@ -1,0 +1,218 @@
+/* 左栏对象树（N2）
+ *
+ * 只画帧里有的件，值全部来自 --v0-rail-* / --v0-row-tree（v0-metrics.css），
+ * 由 scripts/frame-metrics.mjs 的 22 条 TOKEN_MAP 逐条对帧校验：
+ * 牌 68 / 筛选行 14-16-8 / chip 30·11.5 / 组头 11 号留 15-20-5 /
+ * 对象行 44 / IC 28×22·10 / 名称 13 / 读数 11.5 / 选中 #f1f6ff + 左 3px 条 / 底注 13-20·11。
+ */
+/* hig 皮肤的 `html[data-skin="hig"] .m3-rail` 会盖掉底色与内距，这里必须同权重对齐写 */
+.m3-rail.rt-rail,
+html[data-skin="hig"] .m3-rail.rt-rail {
+  padding: 0;
+  background: var(--v0-panel);
+  border-right: 1px solid var(--v0-line);
+  color: var(--v0-txt);
+}
+
+/* 牌：帧 L13（22×22 圆角块 + Ostium 19/700），没有副标题 */
+.rt-brand {
+  height: var(--v0-rail-brand-h);
+  flex: 0 0 var(--v0-rail-brand-h);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--v0-rail-brand-pad-x);
+  border-bottom: 1px solid var(--v0-line2);
+  font-size: var(--v0-rail-brand-fs);
+  font-weight: 700;
+  box-sizing: border-box;
+}
+.rt-brand__mark {
+  width: var(--v0-rail-mark);
+  height: var(--v0-rail-mark);
+  flex: 0 0 var(--v0-rail-mark);
+  border-radius: var(--v0-rail-mark-r);
+  overflow: hidden;
+}
+.rt-brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.rt-brand__text strong {
+  font-size: var(--v0-rail-brand-fs);
+  font-weight: 700;
+}
+.rt-brand__text span {
+  font-size: var(--v0-fs-axis);
+  font-weight: 500;
+  color: var(--v0-faint);
+}
+.rt-close {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  font-size: var(--v0-fs-md);
+  color: var(--v0-mut);
+  cursor: pointer;
+}
+
+/* 筛选行：帧 L14（4 枚 chip，14-16-8 内距、6 gap） */
+.rt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--v0-rail-chips-gap);
+  padding: var(--v0-rail-chips-pad);
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+.rt-chip {
+  height: var(--v0-chip-h);
+  padding: 0 var(--v0-rail-chip-pad-x);
+  border: 0;
+  border-radius: var(--v0-r-pill);
+  background: var(--v0-line2);
+  color: var(--v0-mut);
+  font-size: var(--v0-rail-chip-fs);
+  font-weight: 500;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.rt-chip.is-on {
+  background: var(--v0-acc-soft);
+  color: var(--v0-acc);
+  font-weight: 600;
+}
+
+.rt-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* 组头：帧 L15/20/24/30/34/39（11 号、字距 .05em、15-20-5） */
+.rt-grp {
+  font-size: var(--v0-rail-grp-fs);
+  color: var(--v0-faint);
+  letter-spacing: 0.05em;
+  padding: var(--v0-rail-grp-pad);
+  line-height: 1.2;
+}
+.rt-grp--sub {
+  padding-top: var(--v0-rail-grp-fs);
+}
+
+/* 对象行：帧 L16–41（44 高、0-16 内距、10 gap、名 13、读数 11.5） */
+.rt-obj {
+  width: 100%;
+  height: var(--v0-row-tree);
+  display: flex;
+  align-items: center;
+  gap: var(--v0-rail-obj-gap);
+  padding: 0 var(--v0-rail-obj-pad-x);
+  border: 0;
+  background: none;
+  color: var(--v0-rail-obj-fg);
+  font-size: var(--v0-rail-obj-fs);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.rt-obj:hover {
+  background: var(--v0-line2);
+}
+/* 选中态：帧 L25（#f1f6ff 底 + inset 3px 主色条，字变主色） */
+.rt-obj.is-on {
+  background: var(--v0-rail-on-bg);
+  color: var(--v0-acc);
+  box-shadow: inset var(--v0-rail-on-bar) 0 0 var(--v0-acc);
+}
+.rt-badge {
+  width: var(--v0-rail-ic-w);
+  height: var(--v0-rail-ic-h);
+  flex: 0 0 var(--v0-rail-ic-w);
+  border-radius: var(--v0-rail-ic-r);
+  background: var(--v0-rail-ic-bg);
+  color: var(--v0-rail-ic-fg);
+  font-size: var(--v0-rail-ic-fs);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.rt-badge--dot {
+  background: transparent;
+  color: var(--v0-faint);
+}
+.rt-nm {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rt-val {
+  flex: 0 0 auto;
+  font-size: var(--v0-rail-val-fs);
+  color: var(--v0-mut);
+  font-variant-numeric: tabular-nums;
+}
+.rt-obj.is-on .rt-val {
+  color: var(--v0-acc);
+}
+.rt-empty {
+  margin: 0;
+  padding: 0 var(--v0-rail-obj-pad-x);
+  font-size: var(--v0-rail-val-fs);
+  color: var(--v0-faint);
+  line-height: 1.6;
+}
+
+/* 底注：帧 L42（margin-top auto、13-20、11 号、1.6 行高、上边线） */
+.rt-foot {
+  margin-top: auto;
+  padding: var(--v0-rail-foot-pad);
+  border-top: 1px solid var(--v0-line2);
+  font-size: var(--v0-rail-foot-fs);
+  color: var(--v0-faint);
+  flex: 0 0 auto;
+}
+.rt-note {
+  margin: 0;
+  line-height: 1.6;
+}
+/* 过渡期兜底（用户 2026-12-28 认可）：帧里没有这一行，退场条件写在 TODO.md N2 */
+.rt-allbtn {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--v0-acc);
+  font-size: var(--v0-rail-foot-fs);
+  cursor: pointer;
+  text-align: left;
+}
+.rt-allbtn:hover {
+  text-decoration: underline;
+}
+
+/* 96px 图标轨（<1200）：只留 IC 徽标，行内其它件不画 */
+.rt-rail.is-compact .rt-chips,
+.rt-rail.is-compact .rt-grp,
+.rt-rail.is-compact .rt-note,
+.rt-rail.is-compact .rt-allbtn {
+  display: none;
+}
+.rt-rail.is-compact .rt-obj {
+  justify-content: center;
+  padding: 0;
+}
+.rt-rail.is-compact .rt-brand {
+  justify-content: center;
+  padding: 0;
+}

@@ -1,121 +1,351 @@
+/**
+ * 左栏 = 对象树（N2）。结构照定稿帧 `docs/design/v0/screens.html` 的 `.tree` 段：
+ *   brand（L13）→ 4 枚筛选 chip（L14）→ 6 组（L15/20/24/30/34/39）
+ *   → 对象行（IC 徽标 + 名称 + 右缘读数，L16–41）→ 底注（L42）
+ * 尺寸全部走 --v0-rail-* / --v0-row-tree 令牌（帧闸 frame:check 逐条对帧校验）。
+ *
+ * 过渡期兜底（用户 2026-12-28 认可）：底注下方一行「全部页面 ·N」，展开成现有页面清单。
+ * 为什么要有：21 行对象树落地后，52 页里只有少数路由能直接点到，其余页在帧里应挂在
+ * 各对象的家页分区里，而那些家页还没有。没有兜底就是一次可达性倒退。
+ * 退场条件：每个页面都被某个对象家页收进分区后删掉本兜底（TODO.md N2 记挂）。
+ */
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
 import CopyRight from "@/components/CopyRight.vue";
-import AppIcon from "@/components/icons/AppIcon.vue";
-import AppMark from "@/components/apps/AppMark.vue";
 import OstiumMark from "@/components/brand/OstiumMark.vue";
 import { useAppsCatalog } from "@/stores/apps_catalog";
-import { useCapabilityStore } from "@/stores/capability";
+import type { AppKind } from "@/api/apps";
+import { useAppsRuntimeStore } from "@/stores/apps_runtime";
+import { useLanDeviceStore } from "@/stores/lan_device";
+import { useSysInfo } from "@/stores/systeminfo";
+import { useSystemUpdateStore } from "@/stores/systemUpdate";
+import { ifaces } from "@/api/network";
+import { get_iface_stats } from "@/api/metric";
+import { list_alerts } from "@/api/systemAlerts";
 import {
-  APP_ROUTE,
-  navigation,
-  type NavigationItem,
-} from "@/router/navigation";
+  download_config_revision,
+  list_config_revisions,
+  type ConfigRevisionMeta,
+} from "@/api/systemConfigRevision";
+import type { NetDev } from "@/lib/network/dev";
+import type { IfaceRealtimeStat } from "@landscape-router/types/api/schemas";
+import { navigation, type NavigationItem } from "@/router/navigation";
+import {
+  APP_BADGE,
+  APP_ROUTE_ALL,
+  RAIL_GROUPS,
+  RAIL_NOTE_KEY,
+  badgeOfIface,
+  type RailFilter,
+  type RailGroup,
+  type RailRow,
+} from "@/router/object_tree";
 
 const props = defineProps<{ mobile: boolean }>();
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
-const capabilityStore = useCapabilityStore();
-const appsCatalog = useAppsCatalog();
 const open = defineModel<boolean>("open", { default: false });
-// 2026-12-14 产品拍板：900–1199 用 96px 图标轨，1200 以上才展开 248px。
-// 移动抽屉始终完整展开，关掉就滑出屏幕。
+
 const wide = useMediaQuery("(min-width: 1200px)");
 const expanded = computed(() => props.mobile || wide.value);
 
-/**
- * 侧栏结构是静态的七组（对齐原型 NAV）；「应用」组里再拼一份动态子项：
- * 已启用的应用直接出现在组里（顺序与应用管理页卡片一致），
- * 详情从「应用管理 → 卡片 → 详情」的三跳压成侧栏一跳。
- */
-const nav = computed<NavigationItem[]>(() =>
-  navigation.map((group) => {
-    if (group.name !== "routes.group_apps") return group;
-    const apps: NavigationItem[] = appsCatalog.enabledKinds.flatMap((kind) => {
-      const name = APP_ROUTE[kind];
-      return name ? [{ name, appKind: kind as NavigationItem["appKind"] }] : [];
-    });
-    return { ...group, children: [...(group.children ?? []), ...apps] };
+const appsCatalog = useAppsCatalog();
+const appsRuntime = useAppsRuntimeStore();
+const lanDevices = useLanDeviceStore();
+const sysInfo = useSysInfo();
+const updateStore = useSystemUpdateStore();
+
+/* ─────────────── 读数（取不到就是「未知」，不写 0、不写占位符） ─────────────── */
+
+const ifaceList = ref<NetDev[]>([]);
+const ifaceStats = ref<IfaceRealtimeStat[]>([]);
+const alarmUnacked = ref<number | null>(null);
+const revisions = ref<ConfigRevisionMeta[]>([]);
+const revisionsLoadFailed = ref(false);
+
+/** 速率只认 iface_stats（后端实时读数）；没采到就是未知。 */
+const rateByIndex = computed(() => {
+  const map = new Map<number, number>();
+  for (const item of ifaceStats.value) {
+    const stats = item.stats;
+    if (!stats) continue;
+    const total =
+      (Number(stats.ingress_bps) || 0) + (Number(stats.egress_bps) || 0);
+    map.set(Number(item.ifindex), total);
+  }
+  return map;
+});
+
+function formatBps(bps: number | undefined): string {
+  // 没采到才是未知；采到 0 就是 0，不能把「没流量」写成「读不到」
+  if (bps === undefined || !Number.isFinite(bps)) return "未知";
+  if (bps >= 1e9) return `${(bps / 1e9).toFixed(bps >= 1e10 ? 0 : 1)}G↓`;
+  if (bps >= 1e6) return `${(bps / 1e6).toFixed(bps >= 1e8 ? 0 : 1)}M↓`;
+  if (bps >= 1e3) return `${(bps / 1e3).toFixed(0)}K↓`;
+  return `${Math.round(bps)}↓`;
+}
+
+const uptimeDays = computed(() => {
+  const secs = Number(sysInfo.router_status?.uptime ?? 0);
+  return secs > 0 ? Math.floor(secs / 86400) : null;
+});
+
+const updateText = computed(() => {
+  if (!updateStore.status) return "未知";
+  if (updateStore.available) return t("routes.rail_update_ok");
+  return t("routes.rail_update_latest");
+});
+
+function readingOf(row: RailRow): string {
+  switch (row.reading) {
+    case "iface-rate":
+      // 行 key 形如 wan1 / ifc3，取尾部序号；旧写法 slice(4) 对 wan/ifc 两种前缀都不对
+      return formatBps(
+        rateByIndex.value.get(Number(row.key.replace(/^[^0-9]+/, ""))),
+      );
+    case "lan-hosts":
+      return t("routes.rail_hosts", { n: lanDevices.devices.length });
+    case "app-run":
+      return appsRuntime.isRunning(row.appKind ?? "")
+        ? t("routes.rail_app_on")
+        : t("routes.rail_app_off");
+    case "alerts":
+      return alarmUnacked.value === null
+        ? "未知"
+        : t("routes.rail_alerts", { n: alarmUnacked.value });
+    case "backups":
+      return revisionsLoadFailed.value
+        ? "未知"
+        : t("routes.rail_backups", { n: revisions.value.length });
+    case "update":
+      return updateText.value;
+    case "uptime":
+      return uptimeDays.value === null
+        ? "未知"
+        : t("routes.rail_uptime", { n: uptimeDays.value });
+    case "rules":
+      // 后端没有「按动作统计规则条数」的字段（N13 核过），不拿命中数冒充条数
+      return "未知";
+    case "nodes":
+      return "未知";
+    default:
+      return "";
+  }
+}
+
+/* ─────────────── 动态行：对象实例来自后端 ─────────────── */
+
+const isWan = (d: NetDev) =>
+  /^wan/i.test(d.name) || /^ppp/i.test(d.name) || String(d.zone_type) === "wan";
+const isBridge = (d: NetDev) => String(d.dev_kind) === "bridge";
+const isPhysical = (d: NetDev) =>
+  !isBridge(d) && String(d.dev_kind) !== "vlan" && !/^ppp/i.test(d.name);
+
+const wanRows = computed<RailRow[]>(() =>
+  ifaceList.value
+    .filter((d) => isWan(d) && !isBridge(d))
+    .map((d, i) => ({
+      key: "wan" + d.index,
+      label: (d.wan_link?.name || d.name).toUpperCase(),
+      badge: badgeOfIface(d.name, i + 1),
+      name: "routes.net-settings",
+      reading: "iface-rate",
+      filter: "link",
+      frame: "L16–17 WAN 行",
+    })),
+);
+
+const lanRows = computed<RailRow[]>(() =>
+  ifaceList.value
+    .filter((d) => isBridge(d) && String(d.zone_type) === "lan")
+    .map((d, i) => ({
+      key: "lan" + d.index,
+      label: d.name,
+      badge: badgeOfIface(d.name, i + 3),
+      name: "routes.lan-devices",
+      reading: "lan-hosts",
+      filter: "device",
+      frame: "L18–19 LAN / 桥接行",
+    })),
+);
+
+const ifaceRows = computed<RailRow[]>(() =>
+  ifaceList.value
+    .filter((d) => isPhysical(d) && !isWan(d))
+    .map((d, i) => ({
+      key: "ifc" + d.index,
+      label: d.wifi_info?.name || d.name,
+      badge: badgeOfIface(d.name, i + 1),
+      name: "routes.net-settings",
+      reading: "iface-rate",
+      filter: "device",
+      frame: "L21–23 接口行",
+    })),
+);
+
+const appRows = computed<RailRow[]>(() =>
+  appsCatalog.enabledKinds.flatMap((kind) => {
+    const name = APP_ROUTE_ALL[kind];
+    if (!name) return [];
+    return [
+      {
+        key: "app-" + kind,
+        label: kind,
+        badge: APP_BADGE[kind] ?? kind.slice(0, 2),
+        name,
+        reading: "app-run" as const,
+        appKind: kind as AppKind,
+        filter: "app" as const,
+        frame: "L25–29 应用行",
+      },
+    ];
   }),
 );
 
-onMounted(() => {
-  // 失败时 store 留空，组里只剩「应用管理」，不挡其它导航
-  void appsCatalog.LOAD();
-});
-
-function isAvailable(item: NavigationItem): boolean {
-  // 占位入口不绑路由，router.resolve 会拿不到 meta，直接放行让它在侧栏可见
-  if (item.disabled) return true;
-  if (item.children) return item.children.some((c) => isAvailable(c));
-  const capability = router.resolve({ name: item.name }).meta.capability;
-  return typeof capability !== "string" || capabilityStore.HAS(capability);
+function rowsOf(group: RailGroup): RailRow[] {
+  if (group.dynamic === "link") return [...wanRows.value, ...lanRows.value];
+  if (group.dynamic === "iface") return ifaceRows.value;
+  if (group.dynamic === "app") return appRows.value;
+  return group.rows ?? [];
 }
 
-const railGroups = computed(() =>
-  nav.value
-    .filter((item) => isAvailable(item))
-    .map((item) => ({
-      ...item,
-      children: item.children?.filter((c) => isAvailable(c)),
-    }))
-    // 能力过滤后子项可能全空：有 children 字段但被清空的组不再渲染，
-    // 否则会留下一个点了没有对应路由的空组头。
-    .filter((item) => item.children === undefined || item.children.length > 0),
+/* ─────────────── 筛选 chip（帧 L14：全部 / 链路 / 设备 / 应用） ─────────────── */
+
+const filter = ref<"all" | RailFilter>("all");
+const allRows = computed(() => RAIL_GROUPS.flatMap((g) => rowsOf(g)));
+const counts = computed(() => ({
+  all: allRows.value.length,
+  link: allRows.value.filter((r) => r.filter === "link").length,
+  device: allRows.value.filter((r) => r.filter === "device").length,
+  app: allRows.value.filter((r) => r.filter === "app").length,
+}));
+
+const visibleGroups = computed(() =>
+  RAIL_GROUPS.map((g) => ({
+    ...g,
+    rows: rowsOf(g).filter(
+      (r) => filter.value === "all" || r.filter === filter.value,
+    ),
+  })).filter((g) => g.rows.length > 0),
 );
+
+/* ─────────────── 选中态与跳转 ─────────────── */
 
 const activeMenu = computed(() => String(route.meta.activeMenu ?? route.name));
 
-function isGroupActive(group: NavigationItem) {
-  if (group.name === activeMenu.value) return true;
-  return !!group.children?.some((c) => c.name === activeMenu.value);
+/** 帧 L25 只有一行是 on 态：同名的多行（直连/代理/阻断 → /flow，固件/关于 → /about）
+ *  只点亮第一行，不让三行同时变蓝。 */
+const onKey = computed(() => {
+  const rows = allRows.value;
+  const hit = rows.find(
+    (r) =>
+      !r.action &&
+      r.name &&
+      (r.name === activeMenu.value || r.name === String(route.name)),
+  );
+  return hit?.key ?? null;
+});
+
+function isOn(row: RailRow): boolean {
+  return row.key === onKey.value;
 }
 
-function openRoute(name: string) {
+function openRow(row: RailRow) {
   open.value = false;
+  if (row.action === "export-config") {
+    void exportConfig();
+    return;
+  }
+  if (row.name) router.push({ name: row.name });
+}
+
+/** 帧「导出配置」= 取最近一份配置版本下载；没有版本就不动，并给出原因。 */
+async function exportConfig() {
+  if (!revisions.value.length) {
+    window.$message?.warning(t("routes.rail_export_none"));
+    return;
+  }
+  const latest = revisions.value[0];
+  try {
+    await download_config_revision(latest);
+  } catch {
+    window.$message?.error(t("routes.rail_export_fail"));
+  }
+}
+
+/* ─────────────── 过渡期兜底：全部页面 ─────────────── */
+
+const view = ref<"tree" | "all">("tree");
+const pageGroups = computed<NavigationItem[]>(() =>
+  navigation.filter((g) => g.children?.length || g.name),
+);
+
+function openPage(name: string) {
+  open.value = false;
+  view.value = "tree";
   router.push({ name });
 }
 
-function handleGroup(group: NavigationItem) {
-  // 只有没有 children 的叶子入口会走到这里；有 children 的组头统一走
-  // toggleGroup，组头永远不导航，避免误把「展开/收起」当跳转。
-  openRoute(group.name);
+/* ─────────────── 数据装载 ─────────────── */
+
+async function loadObjects() {
+  const [list, statsResp, alertResp] = await Promise.all([
+    ifaces().catch(() => null),
+    get_iface_stats().catch(() => null),
+    list_alerts({ unacked: true, limit: 1 }).catch(() => null),
+  ]);
+  if (list) ifaceList.value = list;
+  if (statsResp) ifaceStats.value = statsResp;
+  alarmUnacked.value = alertResp ? Number(alertResp.unacked ?? 0) : null;
+
+  try {
+    const rev = await list_config_revisions();
+    revisions.value = rev.revisions ?? [];
+    revisionsLoadFailed.value = false;
+  } catch {
+    revisionsLoadFailed.value = true;
+  }
+
+  void appsCatalog.LOAD();
+  void appsRuntime.LOAD();
+  void lanDevices.UPDATE_INFO().catch(() => undefined);
+  void sysInfo.UPDATE_INFO().catch(() => undefined);
+  void updateStore.ensureFresh().catch(() => undefined);
 }
 
-/**
- * 分组可折叠，对齐设计稿的 .grph + .grpbody 两层结构：
- * 组头只做层级（chevron + 13/600），导航是组里的项。
- * 默认全展开，避免进来就看不到入口；点组头才收起，点项才是导航。
- */
-const collapsed = ref<Record<string, boolean>>({});
-function isOpen(name: string) {
-  return !collapsed.value[name];
-}
-function toggleGroup(group: NavigationItem) {
-  // 图标轨没有展开态可读的组内列表：点组头直接进第一项，
-  // 其余子项由 hover / focus 的浮层承接，避免点了只剩一个空壳。
-  if (!expanded.value) {
-    const first = group.children?.find((c) => !c.disabled);
-    if (first) openRoute(first.name);
-    return;
-  }
-  collapsed.value = {
-    ...collapsed.value,
-    [group.name]: !collapsed.value[group.name],
-  };
-}
-/**
- * 原型 renderNav 每次 hashchange 都重建整份 nav，展开态一律回 1。
- * 这里照同一套手感：换页后所有分组恢复展开，不留上一页的折叠残留。
- */
+let rateTimer: number | undefined;
+
+onMounted(() => {
+  void loadObjects();
+  // 速率是唯一需要持续刷的读数：5s 一次，只问 iface_stats 一个接口
+  rateTimer = window.setInterval(() => {
+    if (document.hidden) return;
+    void get_iface_stats()
+      .then((s) => {
+        ifaceStats.value = s;
+      })
+      .catch(() => undefined);
+  }, 5000);
+});
+
+onBeforeUnmount(() => {
+  if (rateTimer) window.clearInterval(rateTimer);
+});
+
+// 换页只重读一次对象清单（折叠状态不再随换页清空——N2 判据要求跨页保持）
 watch(
   () => route.fullPath,
   () => {
-    collapsed.value = {};
+    if (!expanded.value) return;
+    void get_iface_stats()
+      .then((s) => {
+        ifaceStats.value = s;
+      })
+      .catch(() => undefined);
   },
 );
 </script>
@@ -130,7 +360,7 @@ watch(
   />
 
   <nav
-    class="m3-rail"
+    class="m3-rail rt-rail"
     id="primary-navigation"
     tabindex="-1"
     :class="{
@@ -142,121 +372,115 @@ watch(
     :inert="mobile && !open"
     :aria-label="t('common.main_nav')"
   >
-    <div class="rail-head">
-      <div class="rail-logo" aria-hidden="true"><OstiumMark /></div>
-      <div class="rail-brand">
+    <div class="rt-brand">
+      <div class="rt-brand__mark" aria-hidden="true"><OstiumMark /></div>
+      <div v-if="expanded" class="rt-brand__text">
         <strong>Ostium</strong>
-        <span>Router Console</span>
       </div>
       <button
         v-if="mobile"
-        class="rail-toggle"
+        class="rail-toggle rt-close"
         :aria-label="t('common.close_nav')"
-        :title="t('common.close_nav')"
         @click="open = false"
+      >×</button>
+    </div>
+
+    <div v-if="expanded && view === 'tree'" class="rt-chips">
+      <button
+        class="rt-chip"
+        :class="{ 'is-on': filter === 'all' }"
+        @click="filter = 'all'"
       >
-        <AppIcon role="chevron-left" :size="14" />
+        {{ t("routes.rail_all") }} {{ counts.all }}
+      </button>
+      <button
+        class="rt-chip"
+        :class="{ 'is-on': filter === 'link' }"
+        @click="filter = 'link'"
+      >
+        {{ t("routes.rail_link") }} {{ counts.link }}
+      </button>
+      <button
+        class="rt-chip"
+        :class="{ 'is-on': filter === 'device' }"
+        @click="filter = 'device'"
+      >
+        {{ t("routes.rail_device") }} {{ counts.device }}
+      </button>
+      <button
+        class="rt-chip"
+        :class="{ 'is-on': filter === 'app' }"
+        @click="filter = 'app'"
+      >
+        {{ t("routes.rail_app") }} {{ counts.app }}
       </button>
     </div>
 
-    <div class="rail-scroll">
-      <div
-        v-for="(group, idx) in railGroups"
-        :key="group.name"
-        class="rail-group"
-        :class="{
-          'is-active': isGroupActive(group),
-          'rail-section': !!group.children?.length,
-        }"
-      >
-        <!-- 工具页（系统设置 / 关于）不是任何分组的子项；画一条分隔线把它
-             和数据与平台分开，避免看起来像最后一个分组的子项。只在第一
-             条游离入口前画，后面两条工具页保持连排。 -->
-        <div
-          v-if="
-            idx > 0 &&
-            !group.children?.length &&
-            railGroups[idx - 1]?.children?.length
-          "
-          class="rail-rule"
-          aria-hidden="true"
-        />
-        <button
-          v-if="group.children?.length"
-          class="rail-item rail-parent rail-head-btn"
-          :class="{ 'is-open': isOpen(group.name) }"
-          :aria-expanded="isOpen(group.name)"
-          :aria-label="t(group.name)"
-          :title="t(group.name)"
-          @click="toggleGroup(group)"
-        >
-          <AppIcon
-            v-if="!expanded"
-            :role="
-              group.iconRole ||
-              group.children.find((c) => c.iconRole)?.iconRole ||
-              'dashboard'
-            "
-            :size="16"
-          />
-          <span class="rail-caret">
-            <AppIcon role="chevron-right" :size="11" />
-          </span>
-          <span class="rail-label">{{ t(group.name) }}</span>
-        </button>
-        <button
-          v-else
-          class="rail-item rail-parent"
-          :class="{ on: isGroupActive(group) }"
-          :aria-label="t(group.name)"
-          :title="t(group.name)"
-          @click="handleGroup(group)"
-        >
-          <AppIcon v-if="group.iconRole" :role="group.iconRole" :size="16" />
-          <span class="rail-label">{{ t(group.name) }}</span>
-        </button>
-
-        <div
-          v-if="group.children?.length && (isOpen(group.name) || !expanded)"
-          class="rail-children"
-        >
+    <div class="rt-scroll">
+      <template v-if="view === 'tree'">
+        <div v-for="group in visibleGroups" :key="group.key" class="rt-group">
+          <div v-if="expanded" class="rt-grp">{{ t(group.labelKey) }}</div>
           <button
-            v-for="child in group.children"
-            :key="child.name"
-            class="rail-child"
-            :class="{
-              on:
-                !child.disabled &&
-                String(route.meta.activeMenu ?? route.name) === child.name,
-              'is-soon': child.disabled,
-            }"
-            :disabled="child.disabled"
-            :aria-current="
-              !child.disabled &&
-              String(route.meta.activeMenu ?? route.name) === child.name
-                ? 'page'
-                : undefined
-            "
-            @click="!child.disabled && openRoute(child.name)"
+            v-for="row in group.rows"
+            :key="row.key"
+            class="rt-obj"
+            :class="{ 'is-on': isOn(row) }"
+            :aria-current="isOn(row) ? 'page' : undefined"
+            :title="row.labelKey ? t(row.labelKey) : row.label"
+            @click="openRow(row)"
           >
-            <span v-if="child.appKind" class="rail-app-mark">
-              <AppMark :kind="child.appKind" />
+            <span class="rt-badge">{{ row.badge }}</span>
+            <span v-if="expanded" class="rt-nm">
+              {{ row.labelKey ? t(row.labelKey) : row.label }}
             </span>
-            <AppIcon
-              v-else-if="child.iconRole"
-              :role="child.iconRole"
-              :size="16"
-            />
-            <span v-else class="rail-child__dot" />
-            <span>{{ t(child.name) }}</span>
+            <span v-if="expanded && row.reading" class="rt-val">{{
+              readingOf(row)
+            }}</span>
           </button>
         </div>
-      </div>
+
+        <p v-if="expanded && !allRows.length" class="rt-empty">
+          {{ t("routes.rail_empty") }}
+        </p>
+      </template>
+
+      <template v-else>
+        <div class="rt-grp">{{ t("routes.rail_all_pages") }}</div>
+        <template v-for="group in pageGroups" :key="group.name">
+          <div v-if="group.children?.length" class="rt-grp rt-grp--sub">
+            {{ t(group.name) }}
+          </div>
+          <button
+            v-for="item in group.children?.length ? group.children : [group]"
+            :key="item.name"
+            class="rt-obj"
+            :class="{ 'is-on': String(item.name) === activeMenu }"
+            @click="openPage(item.name)"
+          >
+            <span class="rt-badge rt-badge--dot">{{
+              t(item.name).slice(0, 2)
+            }}</span>
+            <span class="rt-nm">{{ t(item.name) }}</span>
+          </button>
+        </template>
+      </template>
     </div>
 
-    <div class="rail-foot">
+    <div class="rt-foot">
+      <template v-if="expanded">
+        <p class="rt-note">{{ t(RAIL_NOTE_KEY) }}</p>
+        <button
+          class="rt-allbtn"
+          @click="view = view === 'tree' ? 'all' : 'tree'"
+        >
+          {{
+            view === "tree"
+              ? t("routes.rail_all_pages_n", { n: counts.all })
+              : t("routes.rail_back_tree")
+          }}
+        </button>
+      </template>
       <CopyRight v-if="mobile" :icon="true" />
-      <template v-else>Ostium</template>
     </div>
   </nav>
 </template>

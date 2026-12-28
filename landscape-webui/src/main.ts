@@ -17,6 +17,7 @@ import "./styles/v0-shell.css";
 import "./styles/v0-list.css";
 import "./styles/v0-tools.css";
 import "./styles/v0-form.css";
+import "./styles/v0-rail.css";
 
 import App from "./App.vue";
 import { useMessage } from "naive-ui";

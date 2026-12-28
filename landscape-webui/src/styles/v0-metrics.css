@@ -70,15 +70,11 @@
  * --v0-rail-live: var(--v0-rail-w);
  */
 
-/* N15/N16 换壳：左树宽度按断点取值（B 档：<1200 图标轨 96 / 1200–1919 用 248 / ≥1920 用稿值 288）。
- * 折叠轨由 OstiumSiderBar 的 useMediaQuery(1200) 控制，这里只管展开态宽度。 */
+/* N2 修正：宽度不再按断点分档。N15/N16 曾在 <1920 用 248px，但帧（唯一基线）里 .tree 只有
+ * 288px 一个值，且 248 装不下帧里的四枚 chip（实测溢出 12px、换行成两排）。
+ * 现在 ≥1200 一律用帧值 288，<1200 仍是 96 图标轨。 */
 :root {
   --v0-rail-w-live: var(--v0-rail-w);
-}
-@media (max-width: 1919.98px) {
-  :root {
-    --v0-rail-w-live: 248px;
-  }
 }
 
 /* 左栏对象树（N2）：值取帧 f-t1 的 .tree 段，源文件 screens.html L12–43 与 v0.css L14–26。
@@ -104,6 +100,11 @@
   --v0-rail-ic-h: 22px;
   --v0-rail-ic-r: 5px;
   --v0-rail-ic-fs: 10px;
+  --v0-rail-obj-fg: #37414e;
+  --v0-rail-ic-bg: #eef1f6;
+  --v0-rail-ic-fg: #5c6675;
+  --v0-rail-mark: 22px;
+  --v0-rail-mark-r: 6px;
   --v0-rail-on-bg: #f1f6ff;
   --v0-rail-on-bar: 3px;
   --v0-rail-foot-pad: 13px 20px;
