@@ -11,6 +11,7 @@
 - 拓扑节点数：新增 `lib/topology/node_count.ts`（接口节点 + 核心 1，接口为 0 时不冒充有节点），与拓扑页画布共用同一构图口径，不抄第二处。
 - 判据与机侧读数进 `docs/design/v0/LANDING.md §6.42`，并就地标注 `§6.41` 的五条降级已推翻（原文保留）。
 - 220 真机回读（`26.14.4 / git=122dcb6d3`）：左栏「应用 4 / 应用 · 运行 4 / 规则 76·16·1 / 拓扑 10 节点」与接口逐项一致（`/apps/readouts` → `direct 76 / proxy 16 / block 1`，`/apps` → 97MB / 79MB）。真机暴露并修复两处：应用目录读取失败被静默成「应用 0」（`apps_catalog` 加 `error` 态、失败 400ms 重试一次、左栏出「未取到」）；拓扑页页头按 `devs.length` 少算路由核心那一个节点（改用 `topology_node_count`）。判据进 `LANDING §6.43`。
+- **`GET /apps` 补到现场六条（N62，`git=bde3ab5fa`）**：`list_apps()` 只转 `AppId` 闭集四条（mihomo / sing-box / Tailscale / ZeroTier），而 AdGuard Home 与 Mosquitto 在 platform 域安装维护——两台在 220 上都装着在跑，界面却不出行，N60 补的拦截率与订阅数因此没有落点。两个 platform 模块各加 `apps_entry()`（字段与闭集四条对齐：`kind` / `name` / `summary` / `configured` / `ready` / `enabled` / `installed` / `running` / `listening` / `version` / `resource` / `minimal` / `probes`），`status_snapshot()` 改 `pub(crate)`，`list_apps()` 末尾按同一份列表合并；读数不进 `/apps`，拦截率与订阅数仍各走各的 stats 接口，同一个数字不在两处各算一遍。真机：chips「应用 6」、组头「应用 · 运行 6」，应用行 mihomo 97MB / sing-box 79MB / adguard `0% 拦` / mosquitto `0 订阅` / tailscale 2 节点 / zerotier 运行，`/apps/manage` 六卡。与帧的三处数值差（`0%` vs `62%`、`0 订阅` vs `12`、六行 vs 五行）是现场决定，判据进 `LANDING §6.44`；同时推翻 `§6.43` 三条错判（AdGuard/Mosquitto 并非未安装、「老装只能重装才能读拦截率」、`220 没有 broker`）。
 
 
 

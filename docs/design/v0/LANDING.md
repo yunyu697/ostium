@@ -1097,9 +1097,9 @@ N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.
 
 #### 与帧不同（现场决定，不是缺口）
 
-1. **应用五行 → 现场四行**：220 只装了 `mihomo / sing-box / Tailscale / ZeroTier`，AdGuard 与 Mosquitto 未安装，左栏不出这两行（不造假行补位）。
-2. **AdGuard 拦截率不出数**：`GET /api/v1/platform/adguard/stats` → `{"available":false,"queries":0,"blocked":0,"blocked_percent":null}` 且带 `note:"安装时没保存管理员密码，重装一次 AdGuard 即可读到拦截率"`；该行按帧退回运行态，不写 0%。
-3. **Mosquitto 订阅数 0**：装上 `mosquitto-clients` 后 `GET /api/v1/platform/mosquitto/subscriptions` → `{"available":true,"count":0}`；220 的 docker 只有 `netdata` 在跑，没有 broker，帧里的「12 订阅」在该现场不可能出现。
+1. **应用五行 → 现场四行**：220 只装了 `mihomo / sing-box / Tailscale / ZeroTier`，AdGuard 与 Mosquitto 未安装，左栏不出这两行（不造假行补位）。**〔§6.44 更正：该判断错〕** 真因是 `GET /apps` 只转 `AppId` 闭集四条；AdGuard 与 Mosquitto 装在 platform 域、本来就装着并在跑，是接口不列它们，不是现场没装。
+2. **AdGuard 拦截率不出数**：`GET /api/v1/platform/adguard/stats` → `{"available":false,"queries":0,"blocked":0,"blocked_percent":null}` 且带 `note:"安装时没保存管理员密码，重装一次 AdGuard 即可读到拦截率"`；该行按帧退回运行态，不写 0%。**〔§6.44 更正〕** 缺的只是清单里的 `admin_password`；补上口令后接口出 `{"available":true,"queries":168,"blocked":0,"blocked_percent":0.0}`，左栏已出 `0% 拦`。
+3. **Mosquitto 订阅数 0**：装上 `mosquitto-clients` 后 `GET /api/v1/platform/mosquitto/subscriptions` → `{"available":true,"count":0}`；220 的 docker 只有 `netdata` 在跑，没有 broker，帧里的「12 订阅」在该现场不可能出现。**〔§6.44 更正〕** 220 的 mosquitto 实际 `installed=true running=true`（2.0.21-1），订阅 0 是「没有客户端订阅」的真实现场，不是没装。
 4. **1440 档纵向滚动 368px**：真机对象树 20 行（帧 f-t2 是 18 行），超出的部分在左栏滚动区里，横溢 0。
 
 #### 落地改动
@@ -1114,7 +1114,7 @@ N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.
 
 #### 降级（新）
 
-1. AdGuard 拦截率：老装实例没有 `admin_password`，要么重装一次，要么在设置页手填口令；未做前该行不出百分比。
+1. AdGuard 拦截率：老装实例没有 `admin_password`，要么重装一次，要么在设置页手填口令；未做前该行不出百分比。**〔§6.44：本机已补齐〕** 220 上已补口令并出数，这条降级对这台机器不再成立，只保留给「清单里始终没有口令」的现场。
 2. Mosquitto 订阅数：现场无 broker 时为 0，不是「未取到」。
 3. 首载 401 时 `preference.loadPreference()` 只 `console.error`（`Failed to load generic UI config`），不重试也不提示；注入登录态后刷新即正常，已挂 TODO。
 
@@ -1129,3 +1129,56 @@ N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.
 探针：`refocus-2026-12-27\node\probe-n61-real.mjs`（puppeteer 直连 220，`ignore-certificate-errors`，注入系统 token，两档视口 + 拓扑档；不 mock 任何请求）。
 
 门禁：`npx prettier --check .` 全过、`vue-tsc --noEmit` 0 错、`vitest` 29 文件 178 例、`npm run build` 通过、`frame:check` 通过；`scripts/release_220.sh` 17 项门禁全绿，部署 verify 四项一致（二进制 `630ff45c45c78d62…`、`/api/version git=122dcb6d3`、web index `be0662d49d5225dc…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-122dcb6d3-20261229-115918`。
+
+### §6.44 N62：`/apps` 合并 AdGuard 与 Mosquitto，应用组补到现场六种（26.14.4 / `bde3ab5fa`）
+
+帧元素：f-t2 左栏「应用 · 运行 5」的五行——mihomo `86MB`、AdGuard Home `62% 拦`、Mosquitto `12 订阅`、Tailscale `4 节点`、Docker `3 容器`。
+
+落点：`landscape-webserver\src\apps\mod.rs` 的 `list_apps()`；`platform\adguard.rs`、`platform\mosquitto.rs` 新增的 `apps_entry()`；前端 `OstiumSiderBar.vue` 的 `appRows` 与 `readingOf()`（N60 已接线，本批只补数据源）。
+
+#### 机侧读数（220，部署 `git=bde3ab5fa`，`version=26.14.4`）
+
+| 位置 | 读数 | 与接口对照 |
+| --- | --- | --- |
+| 顶栏 chips | 全部 22 / 链路 2 / 设备 5 / 应用 6 | `GET /api/v1/apps` 六条 |
+| 组头 | 应用 · 运行 6 | 六条全 `running=true` |
+| 应用行（2560） | mihomo 97MB、sing-box 79MB、adguard `0% 拦`、mosquitto `0 订阅`、tailscale 2 节点、zerotier 运行 | `memory_bytes` 102,371,328 / 82,841,600；`adguard/stats` `queries 168 / blocked 0 / 0.0%`；`mosquitto/subscriptions` `count 0`；tailscale `peer_count 2` |
+| 应用行（1440） | 同上六行，读数一致 | 同一份接口 |
+| `/apps/manage`（2560） | 六卡：mihomo / sing-box / AdGuard Home / Mosquitto / Tailscale / ZeroTier，卡数 6 | `GET /api/v1/apps` 六条 |
+| 版式 | rail 288×1440 / 288×900，横向溢出 0 / 0 | — |
+| console 错 / 页面错 | 2560 档 1（`Failed to load generic UI config`，首载 401 的老问题）/ 1440 档 0 | 已挂 TODO |
+
+#### 与帧不同（现场决定，不是缺口）
+
+1. **应用六行 vs 帧五行**：帧是五个示例；220 上真实在跑的是 mihomo、sing-box、AdGuard Home、Mosquitto、Tailscale、ZeroTier 六个。行数由现场对象决定，不按帧删真行，也不造假行补 Docker。
+2. **AdGuard `0% 拦` vs 帧 `62% 拦`**：220 的 AdGuard 没有启用任何过滤规则，`blocked 0 / queries 168`，百分比真是 0。这是现场读数，不是「未取到」；「未取到」走 `available:false` 退回运行态，两者在界面上必须分得开。
+3. **Mosquitto `0 订阅` vs 帧 `12 订阅`**：broker 在跑，但没有客户端订阅。
+
+#### 落地改动
+
+1. **`/apps` 合并 platform 应用**：`list_apps()` 在 `AppId` 闭集四条之后追加 `crate::platform::adguard::apps_entry()` 与 `crate::platform::mosquitto::apps_entry()`，字段与闭集四条对齐（`kind/name/summary/configured/ready/enabled/installed/running/listening/version/resource/minimal/probes`）。读数不进 `/apps`：拦截率与订阅数仍各走各的 stats 接口，同一个数字不在两处各算一遍。
+2. **`status_snapshot()` 改 `pub(crate)`**：两个 platform 模块的状态快照原本只在模块内用。
+3. **220 上补 AdGuard 口令**：清单缺 `admin_password`，`curl` 拿不到 `/control/stats`。补法是生成随机明文、`htpasswd` 出 bcrypt 哈希写进 `AdGuardHome.yaml` 的 `users[0].password`、重启服务、再把明文写回 `/var/lib/adguardhome/ostium-manifest.json`；改前备份 `/root/AdGuardHome.yaml.bak-n61`。之后接口出 168 次查询、0 拦截。
+
+#### 推翻判死
+
+- **§6.43「AdGuard 与 Mosquitto 未安装，左栏不出这两行」判错**。两台服务都装了、都在跑；少行是 `/apps` 不列 platform 应用。
+- **§6.44 同源：§6.43「老装实例只能重装一次才能读到拦截率」判错**。缺的是一行清单字段，补上即可出数，重装是成本最高的一条路。
+- **§6.43「220 没有 broker」判错**。`mosquitto.service` 在跑（2.0.21-1），0 是订阅数 0，不是服务缺席。
+
+#### 降级
+
+1. **Docker 行仍不在列表**：帧第五行是 Docker `3 容器`，`/apps` 没有 docker 这一类。容器数要从 compose 口径取，与这六条不是同一套来源，单独一批做。
+2. **AdGuard `0%` 是真实 0，界面不解释原因**：只说百分比，不写「为什么一条没拦」。要解释得先有「规则未启用」的判据，属于下一批。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 一屏（概览 + 左栏六行） | `refocus-2026-12-27\fin\n62-real-2560.png` | 244,183 |
+| 1440 一屏 | `refocus-2026-12-27\fin\n62-real-1440.png` | 96,337 |
+| 2560 应用管理页（六卡） | `refocus-2026-12-27\fin\n62-real-2560-apps.png` | 176,987 |
+
+探针：`refocus-2026-12-27\node\probe-n62-real.mjs`（puppeteer 直连 220，`ignore-certificate-errors`，注入系统 token，两档视口 + 应用页，不 mock 任何请求）。
+
+门禁：`scripts/ci_local.sh --strict` 17 项全绿（check 24s / clippy 30s / test-webserver 116s / e2e 115s / frontend 20s / frontend-types 35s / frontend-tests 7s）；`release_220.sh` 部署 verify 四项一致（二进制 `2de25130568b508b…`、`/api/version git=bde3ab5fa`、web index `be0662d49d5225dc…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-bde3ab5fa-20261229-131604`。
