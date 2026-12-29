@@ -57,7 +57,7 @@ import { get_wan_quality } from "@/api/systemWanQuality";
 import { list_config_revisions } from "@/api/systemConfigRevision";
 import { get_adguard } from "@/api/platformAdguard";
 import { get_mosquitto } from "@/api/platformMosquitto";
-import { get_docker_host } from "@/api/docker";
+import { get_docker_container_summarys, get_docker_host } from "@/api/docker";
 import { getWebAccessConfig } from "@/api/web_access";
 import {
   appendSample,
@@ -101,6 +101,9 @@ const wanQuality = ref<WanQualitySample | null>(null);
 const adguard = ref<AdguardStatus | null>(null);
 const mosquitto = ref<MosquittoStatus | null>(null);
 const dockerHost = ref<DockerHostStatus | null>(null);
+// Docker 这一格写容器数，不写「运行中」：左栏 docker 行给的就是 `N 容器`，
+// 同一件事在两处必须是同一个读数，不能一处给数、一处给兜底词。
+const dockerContainers = ref<number | null>(null);
 
 const defaultScope = computed(
   () =>
@@ -346,7 +349,9 @@ const appCells = computed<AppCell[]>(() => {
       name: "Docker",
       badge: "do",
       summary: dockerHost.value.active
-        ? t("overview_ext.app_running")
+        ? dockerContainers.value === null
+          ? t("overview_ext.app_running")
+          : t("routes.rail_app_containers", { n: dockerContainers.value })
         : dockerHost.value.installed
           ? t("overview_ext.app_stopped")
           : t("overview_ext.app_off"),
@@ -484,16 +489,25 @@ async function load_devices() {
 
 /** 概览上这几块不必跟秒级节拍：30 s 够看，别把四个接口拖成轮询源。 */
 async function load_panels() {
-  const [alertList, revisionList, quality, ag, mq, docker, insightSnap] =
-    await Promise.all([
-      list_alerts({ unacked: true, limit: 5 }).catch(() => null),
-      list_config_revisions().catch(() => null),
-      get_wan_quality().catch(() => null),
-      get_adguard().catch(() => null),
-      get_mosquitto().catch(() => null),
-      get_docker_host().catch(() => null),
-      get_insight("mihomo").catch(() => null),
-    ]);
+  const [
+    alertList,
+    revisionList,
+    quality,
+    ag,
+    mq,
+    docker,
+    dockerList,
+    insightSnap,
+  ] = await Promise.all([
+    list_alerts({ unacked: true, limit: 5 }).catch(() => null),
+    list_config_revisions().catch(() => null),
+    get_wan_quality().catch(() => null),
+    get_adguard().catch(() => null),
+    get_mosquitto().catch(() => null),
+    get_docker_host().catch(() => null),
+    get_docker_container_summarys().catch(() => null),
+    get_insight("mihomo").catch(() => null),
+  ]);
 
   alertsDegraded.value = alertList === null;
   if (alertList) {
@@ -518,6 +532,7 @@ async function load_panels() {
   adguard.value = ag;
   mosquitto.value = mq;
   dockerHost.value = docker;
+  dockerContainers.value = dockerList === null ? null : dockerList.length;
   insight.value = insightSnap;
 }
 
