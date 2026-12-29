@@ -20,32 +20,42 @@ export function subnet_text(
 export interface DockerBridgeRow {
   key: string;
   iface: string;
-  /** 第一个网络用帧上的名字（「Docker 网桥」），其余带网络名，避免同名两行。 */
+  /** 默认网桥（`docker0`）用帧上的名字「Docker 网桥」，自定义网络带网络名，避免同名两行。 */
   name: string;
   count: number;
   subnet: string;
 }
 
+/** 帧 L357 的「Docker 网桥」指的是默认网桥 `docker0`，不是数组第一项。 */
+export const DEFAULT_BRIDGE_IFACE = "docker0";
+
 /**
- * 一行一个网桥对象：`iface_name` 为空（容器网络挂在别的命名空间）不出行；
- * 容器数取该网络 `containers` 的条数；顺序保持后端返回顺序，不重排。
+ * 一行一个网桥对象：`iface_name` 为空（`host`/`none` 这类没有网桥的网络）不出行；
+ * 顺序是「默认网桥在前，其余按接口名升序」，让帧那一行稳定落在固定位置；
+ * 容器数取该网络 `containers` 的条数（0 也是真值）。
  */
 export function docker_bridge_rows(
   nets: DockerNetworkInfo[],
   frame_name: string,
 ): DockerBridgeRow[] {
-  const out: DockerBridgeRow[] = [];
-  for (const net of nets) {
-    if (!net.iface_name) continue;
-    out.push({
-      key: "docker:" + net.iface_name,
-      iface: net.iface_name,
-      name: out.length === 0 ? frame_name : `Docker ${net.name}`,
-      count: Object.keys(net.containers ?? {}).length,
-      subnet: subnet_text(net.ip_info),
-    });
-  }
-  return out;
+  const usable = nets.filter((net) => net.iface_name);
+  const ordered = [
+    ...usable.filter((net) => net.iface_name === DEFAULT_BRIDGE_IFACE),
+    ...usable
+      .filter((net) => net.iface_name !== DEFAULT_BRIDGE_IFACE)
+      .slice()
+      .sort((a, b) => a.iface_name.localeCompare(b.iface_name)),
+  ];
+  return ordered.map((net) => ({
+    key: "docker:" + net.iface_name,
+    iface: net.iface_name,
+    name:
+      net.iface_name === DEFAULT_BRIDGE_IFACE
+        ? frame_name
+        : `Docker ${net.name || net.iface_name}`,
+    count: Object.keys(net.containers ?? {}).length,
+    subnet: subnet_text(net.ip_info),
+  }));
 }
 
 /** 帧 L342 副行「虚拟网 · 4 节点 · 出口节点 1」的第二、三段；节点数恒出（0 也是真值）。 */

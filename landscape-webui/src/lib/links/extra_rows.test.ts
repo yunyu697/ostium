@@ -38,16 +38,15 @@ describe("subnet_text", () => {
 
   it("前缀缺失时只给地址，不带斜杠", () => {
     expect(
-      subnet_text({ subnet_ip: "172.17.0.0" } as unknown as {
-        subnet_ip: string;
-        prefix: number;
-      }),
+      subnet_text({
+        subnet_ip: "172.17.0.0",
+      } as unknown as { subnet_ip: string; prefix: number }),
     ).toBe("172.17.0.0");
   });
 });
 
 describe("docker_bridge_rows", () => {
-  it("iface_name 为空的网络不出行", () => {
+  it("iface_name 为空的网络不出行（host / none 这类没有网桥）", () => {
     const rows = docker_bridge_rows(
       [net({ iface_name: "" }), net({ iface_name: "docker0" })],
       "Docker 网桥",
@@ -55,15 +54,39 @@ describe("docker_bridge_rows", () => {
     expect(rows.map((r) => r.iface)).toEqual(["docker0"]);
   });
 
-  it("第一个网桥用帧名，第二个带网络名，避免同名两行", () => {
+  it("默认网桥 docker0 用帧名，自定义网络带网络名，避免同名两行", () => {
     const rows = docker_bridge_rows(
       [
-        net({ iface_name: "docker0" }),
         net({ iface_name: "br-mynet", name: "mynet" }),
+        net({ iface_name: "docker0", name: "bridge" }),
       ],
       "Docker 网桥",
     );
     expect(rows.map((r) => r.name)).toEqual(["Docker 网桥", "Docker mynet"]);
+  });
+
+  it("顺序稳定：默认网桥在前，其余按接口名升序，不跟后端返回顺序走", () => {
+    const rows = docker_bridge_rows(
+      [
+        net({ iface_name: "br-9e9bc0f33e57", name: "zeta" }),
+        net({ iface_name: "br-13620f6862c6", name: "alpha" }),
+        net({ iface_name: "docker0", name: "bridge" }),
+      ],
+      "Docker 网桥",
+    );
+    expect(rows.map((r) => r.iface)).toEqual([
+      "docker0",
+      "br-13620f6862c6",
+      "br-9e9bc0f33e57",
+    ]);
+  });
+
+  it("现场没有 docker0 时不给任何行套帧名（不拿第一个网桥顶名）", () => {
+    const rows = docker_bridge_rows(
+      [net({ iface_name: "br-aaa", name: "one" })],
+      "Docker 网桥",
+    );
+    expect(rows.map((r) => r.name)).toEqual(["Docker one"]);
   });
 
   it("容器数取 containers 条数，0 也是真值", () => {
