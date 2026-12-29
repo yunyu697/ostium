@@ -1,6 +1,17 @@
 # Changelog
 
-## 26.14.3 — 2026-12-26
+## 26.14.4 — 2026-12-29
+
+### 左栏对象树六行真读数（N60）与 220 运行级回读（N61）
+
+- 左栏「应用 · 运行 5」与「规则 · 3 组」原先只有两行有源、其余五处不出数（`§6.41` 曾按「后端没有字段」判死）。这批把判死推翻重做：新增 `GET /api/v1/apps/readouts` 一个聚合接口，主出口内核由后端按帧序（`mihomo` → `sing-box`，取第一个已启用且配置存在者）选一次，前端不重复实现；规则三类按内核形态分派——mihomo 只认**顶层** `rules:` 段（`proxies` / `proxy-groups` 也是 `- ` 开头，一并吃会把节点当规则）、剥掉 `,no-resolve` 尾标、按最后一个逗号取目标，`DIRECT` 记直连、`REJECT*` / `BLOCK*` 记阻断；sing-box 读 `route.rules[].outbound`、跳过 `action` 类规则、`route.final` 不计入三类。
+- 内存不另开口子：`GET /apps` 的 `resource.memory_bytes`（systemd `MemoryCurrent`）本来就在返回体里，左栏直接取；并且**只对 mihomo / sing-box 取**——`resource` 覆盖全部 systemd 服务，无条件读会把 AdGuard / Mosquitto 行写成 MB。
+- AdGuard 拦截面新增 `GET /api/v1/platform/adguard/stats`（本机 `curl -u admin:<pwd> 127.0.0.1:3000/control/stats`）；清单 `Manifest` 补 `admin_password`（安装时沿用上一份口令，升级不丢）。老装机没有这份口令时回 `available:false` 并带原因，界面退回运行态，不编数。
+- Mosquitto 订阅数新增 `GET /api/v1/platform/mosquitto/subscriptions`（`mosquitto_sub -t $SYS/broker/subscriptions/count -C 1 -W 3`，无 `-v` 所以输出就是裸数字）；安装参数表补 `mosquitto-clients`。关闭匿名访问时回「没有可用于读 $SYS 的口令」。
+- 拓扑节点数：新增 `lib/topology/node_count.ts`（接口节点 + 核心 1，接口为 0 时不冒充有节点），与拓扑页画布共用同一构图口径，不抄第二处。
+- 判据与机侧读数进 `docs/design/v0/LANDING.md §6.42`，并就地标注 `§6.41` 的五条降级已推翻（原文保留）。
+
+
 
 ### M3：双机 HA 的健康检查（`vrrp_script`）与单播对端（`unicast_peer`）
 
