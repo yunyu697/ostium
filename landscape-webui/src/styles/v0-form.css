@@ -4,7 +4,7 @@
  *   两列网格（1fr 1fr，列间 24）/ 行底 1px 分隔线。
  * 与 `PAGES.md` T4 骨架的差异（标签 160、保存条贴底）以稿为准——数值只从设计稿
  * 选择器读；差异已写进 CONTROLS §3-17 与 LANDING §6.10。 */
-html[data-skin="hig"] .pg-page .form-grid {
+html[data-skin="hig"] .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 24px;
@@ -14,11 +14,11 @@ html[data-skin="hig"] .pg-page .form-grid {
 /* 只读值网格（N32 首次落地：/adguard 的 B/C 段）：一行一条。
  * 值是路径、IP、端口这类长短不一的串，两列会把奇数条留空槽、右列标签被推到半屏外，
  * 也读不出「一条参数一行」的顺序感。字段行本身（70/标签 120）仍与 T4 一致。 */
-html[data-skin="hig"] .pg-page .form-grid.is-single {
+html[data-skin="hig"] .form-grid.is-single {
   grid-template-columns: 1fr;
 }
 
-html[data-skin="hig"] .pg-page .form-row {
+html[data-skin="hig"] .form-row {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -27,15 +27,15 @@ html[data-skin="hig"] .pg-page .form-row {
   border-bottom: 1px solid var(--v0-line2, #f1f4f8);
 }
 
-html[data-skin="hig"] .pg-page .form-row.is-span-2 {
+html[data-skin="hig"] .form-row.is-span-2 {
   grid-column: 1 / -1;
 }
 
-html[data-skin="hig"] .pg-page .form-grid > .form-row:last-child {
+html[data-skin="hig"] .form-grid > .form-row:last-child {
   border-bottom: 0;
 }
 
-html[data-skin="hig"] .pg-page .form-label {
+html[data-skin="hig"] .form-label {
   flex: 0 0 120px;
   width: 120px;
   font-size: 12.5px;
@@ -45,35 +45,35 @@ html[data-skin="hig"] .pg-page .form-label {
 
 /* 控件区默认 300：设置页里的输入框不是越宽越好，超宽会把说明挤到行外（最长说明
  * 329px，两列档留给说明的是 772 − 120 − 11 − 300 − 11 = 330）。 */
-html[data-skin="hig"] .pg-page .form-ctl {
+html[data-skin="hig"] .form-ctl {
   flex: 0 1 300px;
   min-width: 0;
   display: flex;
   align-items: center;
 }
 
-html[data-skin="hig"] .pg-page .form-ctl.is-auto {
+html[data-skin="hig"] .form-ctl.is-auto {
   flex: 1 1 auto;
 }
 
-html[data-skin="hig"] .pg-page .form-ctl > * {
+html[data-skin="hig"] .form-ctl > * {
   width: 100%;
 }
 
 /* 控件 40 高（naive 默认中号 34）：稿 f-t4 的输入框是 40，且 70 的字段行装得下。 */
-html[data-skin="hig"] .pg-page .form-row .n-input,
-html[data-skin="hig"] .pg-page .form-row .n-base-selection {
+html[data-skin="hig"] .form-row .n-input,
+html[data-skin="hig"] .form-row .n-base-selection {
   height: 40px;
   box-sizing: border-box;
 }
 
-html[data-skin="hig"] .pg-page .form-row .n-switch {
+html[data-skin="hig"] .form-row .n-switch {
   width: 40px;
   flex: 0 0 auto;
 }
 
 /* 多选下拉：标签会换行，控件固定 40 会把第二行裁掉。行高仍是 70 起，内容多时允许长高。 */
-html[data-skin="hig"] .pg-page .form-row.is-multi .n-base-selection {
+html[data-skin="hig"] .form-row.is-multi .n-base-selection {
   height: auto;
   min-height: 40px;
   padding: 4px 0;
@@ -81,7 +81,7 @@ html[data-skin="hig"] .pg-page .form-row.is-multi .n-base-selection {
 
 /* 说明与单位：允许两行（超出第二行才省略），不让长说明把字段行撑成三行、也不裁成一句。
  * 说明是设置页的主要信息：单行硬省略会把「0 表示关闭」这类限定语裁掉。 */
-html[data-skin="hig"] .pg-page .form-hint {
+html[data-skin="hig"] .form-hint {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 11.5px;
@@ -97,16 +97,16 @@ html[data-skin="hig"] .pg-page .form-hint {
  * 1440 档内容宽 1152 分两列时每列只剩 548，说明会被压成省略号——说明是设置页的
  * 主要信息，不能为了保住两列把它裁掉。 */
 @media (max-width: 1520px) {
-  html[data-skin="hig"] .pg-page .form-grid {
+  html[data-skin="hig"] .form-grid {
     grid-template-columns: 1fr;
   }
 
-  html[data-skin="hig"] .pg-page .form-label {
+  html[data-skin="hig"] .form-label {
     flex-basis: 96px;
     width: 96px;
   }
 
-  html[data-skin="hig"] .pg-page .form-ctl {
+  html[data-skin="hig"] .form-ctl {
     flex: 0 1 300px;
   }
 }
@@ -116,7 +116,7 @@ html[data-skin="hig"] .pg-page .form-hint {
  * 不能再用 13px 的 h4 段头——那会在段壳里长出一层段头（三次）。组标题是「字段行的
  * 分组边界」：32 高、12px、mut 色、无分隔线，右侧可选一枚轻动作。
  * 只读值（名称 / MAC / 索引这类事实）占字段行的控件位，等宽变体给标识符。 */
-html[data-skin="hig"] .pg-page .form-group {
+html[data-skin="hig"] .form-group {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -126,11 +126,11 @@ html[data-skin="hig"] .pg-page .form-group {
   font-weight: 600;
   color: var(--v0-mut, #6a7480);
 }
-html[data-skin="hig"] .pg-page .form-group__act {
+html[data-skin="hig"] .form-group__act {
   margin-left: auto;
   font-weight: 400;
 }
-html[data-skin="hig"] .pg-page .form-val {
+html[data-skin="hig"] .form-val {
   overflow: hidden;
   color: var(--v0-txt, #161b23);
   font-size: 12.5px;
@@ -138,7 +138,7 @@ html[data-skin="hig"] .pg-page .form-val {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html[data-skin="hig"] .pg-page .form-val.is-mono {
+html[data-skin="hig"] .form-val.is-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
