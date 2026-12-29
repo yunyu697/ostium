@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.14.9 — 2026-12-29
+
+### 接口行与桥行按对象落到接口清单的对应口（N3-b，`git=669242dd8`）
+
+- 左栏 `接口 · 物理` 的网口行与 `链路` 组的 `br-lan 桥接` 行原先都落 `routes.net-settings` 且不带对象：点 `eth0 · 2.5G` 到的是「全部接口」清单，页里默认选中第一行；左栏唯一的 `on` 态只认第一个命中，亮起来的是 `br-lan`——与 N3-a 同类的「同一路由名挂多行，`on` 态必须比参数」。
+- 对象改放进查询串（`routes.net-settings` 的 path 没有段参数，`router.push({ params })` 会被 Vue Router 丢掉）：`RailRow` 增 `query?`，`railRowMatches` 增第 5 参 `routeQuery` 逐项比较，行带 `query` 而页面没带该查询串时不命中。判据仍在 `object_tree.ts` 一处。
+- 接口行的 `query.iface` 只认接口名（`link-diagnostics` 的 `facts.name`），不带 `· 2.5G` 标签后缀；桥行 `query.iface = 桥名`。
+- `NetSettings.vue` 的 `?iface=` 从「setup 时读一次 `window.location.search`」改成跟 `route.query` 走并补 `watch`：SPA 内换行不重新 mount，原来只认第一次。
+- 新增 `src/router/rail_query.test.ts` 6 例：点 `eth0` 只亮 `eth0` 行、点 `br-lan` 只亮桥行、无 `?iface=` 两行都不亮、`iface=eth` 前缀不命中、两行同落一页、`params` 与 `query` 同时须都相等。证伪：把 query 判据短路成 `if (row.query && false)` → 5 例红，恢复即绿（全量 35 文件 240 例）。
+- 220 真机（`26.14.9 / git=669242dd8`）两档一致：裸 `/net-settings` 左栏 `on` 0 行、清单 11 行、默认选中 `ens18`、`docOverflow` 0、console 0 错；点左栏 `ens19` 落 `?iface=ens19`、左栏只亮 `ens19`、表单 `ens19`；点 `br-lan 桥接` 落 `?iface=br-lan`、只亮 `br-lan 桥接`、表单 `br-lan`。
+- 判死「给接口开 T3 家页」：帧里没有这一页，接口对象的事本来就在 `/net-settings` 的字段行里，另开一页是同一批字段的第二份排印加第二处可改同一份配置的入口。依据、落点表、与设计不同一条（清单页上左栏可以没有 `on` 行）、降级两条进 `LANDING §6.51`。
+
 ## 26.14.8 — 2026-12-29
 
 ### 规则三行各自一页：`/rules/:scope` 与 `GET /apps/rules`（N3-a，`git=5f9faf3b2`）

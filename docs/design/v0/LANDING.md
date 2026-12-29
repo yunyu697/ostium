@@ -1632,3 +1632,54 @@ Docker 网桥                        / docker0 · 3 容器 · 172.17.0.0/16 / �
 探针：`Temp\n3a_shot.mjs`（两档视口、注 `localStorage.LANDSCAPE_TOKEN`、`ignoreHTTPSErrors`、读标题 / 来源句 / 三枚 chip / 表头五列 / 行数与头三行 / 表头高与内距 / 行高 / 左栏 `on` 行与三行读数 / `docOverflow` / console，再按 `title` 属性从左栏点另两行并回读落点与点亮行，不 mock 请求）。四图经 `FileBatchUpload` 上传后 `curl -sL --max-redirs 5` GET 复核：200 / `image/png` / 字节数与本地一致。
 
 门禁：`scripts/ci_local.sh --strict` 全绿（`sha=4ef071430`，17 项全绿盖章）+ 发版脚本内重跑一次全绿（`sha=5f9faf3b2`）；后端 `cargo test -p landscape-webserver apps::readouts` 9 例、前端 `vitest` 34 文件 234 例（新增 `rules_rail.test.ts` 6 例）、`vue-tsc` 0 错、`frame:check` 绿。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `54ecab026fb2c0fc…`、`/api/version git=5f9faf3b2 version=26.14.8`、web 资产逐个 sha256 对齐、静态页引用缺失 0），回滚点 `/root/.ostium/bak-deploy-5f9faf3b2-20261230-001134`。
+
+
+## §6.51 N3-b：接口行与桥行按对象落到接口清单的对应口（`26.14.9 / 669242dd8`）
+
+#### 依据
+
+帧 f-t3 的左栏两行是同一个对象族的两级：`接口 · 物理` 下 `eth0 · 2.5G / 1G 全双工`（L21–23）与 `br-lan 桥接 / 4 口`（L19）；底注写「对象就是目录：点谁，进谁的家页」（L42）。`PAGES.md §2` 的覆盖矩阵把 `/net-settings` 放在 **T2 清单（23 页）**里——接口这一族在帧与骨架文档里是「一类对象全在这」的清单，不是 T3 家页。所以「点谁进谁」在这两行上的落法是**落到清单并定位到这个对象**，不是给每张网口开一页。
+
+由此判死「给接口开 T3 家页」：帧里没有这一页（§6.33 第一条就过不去）；接口对象身上能说的事——区域 / 上级 / 地址 / 桥成员 / 桥端口——本来就在 `/net-settings` 这一页的字段行里，另开一页只能是同一批字段的第二份排印，还会多出第二处可改同一份配置的入口。四问的答案分别是「帧里没有」/「读者没有新增需要」/「现有页够用」/「代价是两处同字段」。判死不等于做一半：真做的是「点谁看谁」。
+
+#### 落点表
+
+| 左栏行 | 落点 | 页里定位 | 左栏 `on` 行 |
+| --- | --- | --- | --- |
+| `ens19`（`接口 · 物理`） | `/net-settings?iface=ens19` | 清单选中 `ens19`，右侧表单 `fact_name=ens19` | 仅 `ens19` |
+| `br-lan 桥接`（`链路 · WAN / LAN`） | `/net-settings?iface=br-lan` | 清单选中 `br-lan`，右侧表单 `fact_name=br-lan` | 仅 `br-lan 桥接` |
+| 直接打开 `/net-settings`（不带对象） | `/net-settings` | 清单默认选中第一行 `ens18` | 无（见下条） |
+
+#### 与设计不同
+
+1. **清单页上左栏可以没有 `on` 行**：帧 L25 展示的是「对象家页」上的单行 `on` 态；`/net-settings` 是清单，页面上没有「正在看的那个对象」，此时点亮任何一行都是错的。从前不分查询串、只认第一个命中，结果是点 `eth0` 亮的是 `br-lan`——错的 `on` 态比没有 `on` 态更容易骗人。从左侧进来时一律带 `?iface=`，对象仍在。
+
+#### 落地改动
+
+1. **对象放进查询串，不放路由参数**：`routes.net-settings` 的 path 里没有段参数，`router.push({ params })` 会被路由丢掉（Vue Router 4 只认 path 里声明过的参数）。`RailRow` 因此增 `query?: Record<string, string>`，`openRow` 传 `query`。
+2. **`railRowMatches` 增第 5 参 `routeQuery`**：行上带 `query` 时逐项相等才命中；被点页没带该查询串时该类行不亮。`params` 与 `query` 同时存在时两者都要相等。判据仍只有这一处，组件不自己写比较。
+3. **接口行的查询串只认接口名**：左栏标签是 `eth0 · 2.5G`（帧 L21 的写法），`query.iface` 取 `facts.name`（`link-diagnostics` 的接口名），不拿带后缀的标签当键。
+4. **`/net-settings` 的 `?iface=` 从「读一次 `window.location.search`」改成「跟 `route.query` 走」**：原实现只在组件 setup 时读一次，SPA 内再从左栏点另一张口不会重新 mount，选中对象停在上一次。补一条 `watch(queryIface)`，设备列表不变时也能重选。
+5. **不新开第二张接口清单**：定位复用清单自己的选中态与右侧表单，`IfaceSettingsForm` 一行未改。
+
+#### 降级
+
+1. **接口名不存在时不定位**：`?iface=` 给了不在清单里的名字（拼错的网口、已删的 veth）时，页里退回默认选中第一行，不报错也不新造空页。
+2. **定位只到行与表单，不滚到视野**：接口清单在现场 11 行、两档都在一屏内，选中态本身可见；超过一屏时仍靠滚动条。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 | 读到的 |
+| --- | --- | --- | --- |
+| 2560 裸清单 | `Temp\n3bshots\n3b-netset-bare-2560.png` | 302,062 | 左栏 `on` 0 行、清单 11 行、默认 `ens18` |
+| 2560 点 `ens19` | `Temp\n3bshots\n3b-netset-iface-2560.png` | 304,622 | `?iface=ens19`、只亮 `ens19`、表单 `ens19` |
+| 2560 点 `br-lan` | `Temp\n3bshots\n3b-netset-bridge-2560.png` | 312,515 | `?iface=br-lan`、只亮 `br-lan 桥接`、表单 `br-lan` |
+| 1440 裸清单 | `Temp\n3bshots\n3b-netset-bare-1440.png` | 162,873 | 同上（左栏收起，`on` 态读数一致） |
+| 1440 点 `ens19` | `Temp\n3bshots\n3b-netset-iface-1440.png` | 162,978 | 同 2560 |
+| 1440 点 `br-lan` | `Temp\n3bshots\n3b-netset-bridge-1440.png` | 162,992 | 同 2560 |
+
+探针：`Temp\n3b_shot.mjs`（两档视口、注 `localStorage.LANDSCAPE_TOKEN`、`ignoreHTTPSErrors`，读路由 path 与 query / 左栏 `on` 行与全部行标题 / 清单选中行 / 右侧表单 `fact_name` / 行数 / `docOverflow` / console，并按 `title` 前缀点左栏的接口行与桥行后回读，不 mock 请求）。六图经 `FileBatchUpload` 上传后 `curl -sL --max-redirs 5` GET 复核：200 / `image/png` / 字节数与本地一致。
+
+探针自身一处修：第一版按「清单里的接口名」去左栏点行，点到了 `ens18`——而 `ens18` 已被 WAN1 链路占用，左栏里它的那一行是 `WAN1 电信 1000M` 而不是接口行。改成只取「左栏标题等于清单接口名且不是 WAN / LAN / 桥」的那一行（现场即 `ens19`）。这不是产品缺陷：同一个 ifindex 在左栏只出现一次（`lib/rail/iface_rows` 的闸），被链路占用的口以链路行出现。
+
+门禁：`scripts/ci_local.sh --strict` 全绿（`sha=669242dd8`，六个 job 覆盖 17 项全绿盖章）；前端 `vitest` 35 文件 240 例（新增 `rail_query.test.ts` 6 例，证伪关掉 query 判据 → 5 例红）、`vue-tsc` 0 错、`prettier` 干净、`frame:check` 绿。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `7cf8c7ddfe06f8b5…`、`/api/version git=669242dd8 version=26.14.9`、web 资产逐个 sha256 对齐、静态页引用缺失 0），回滚点 `/root/.ostium/bak-deploy-669242dd8-20261230-012646`。
