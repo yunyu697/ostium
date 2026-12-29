@@ -27,7 +27,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::LandscapeApp;
-use crate::api::LandscapeApiResp;
+use crate::api::{ApiQuery, LandscapeApiResp};
 use crate::error::LandscapeApiResult;
 
 const SYSFS_NET: &str = "/sys/class/net";
@@ -86,6 +86,13 @@ pub struct LinkInterface {
     pub duplex: Option<String>,
     pub auto_negotiation: Option<bool>,
     pub link_detected: Option<bool>,
+    /// 按本服务自身轮询间隔对 `statistics/rx_bytes|tx_bytes` 做差分算出的速率（bps）。
+    /// 这是**所有**网口都能出的读数：eBPF 的 `iface_stats` 只覆盖挂了 clsact 的口，
+    /// 没挂的口在那里永远没有条目，不能拿「没有条目」冒充「没有流量」。
+    pub rx_bps: Option<u64>,
+    pub tx_bps: Option<u64>,
+    /// 上面两个速率的差分窗口（秒）。首轮采样前为 `null`。
+    pub rate_window_secs: Option<u64>,
     /// 字段来源：`sysfs` / `ethtool`；拿不到时为 `null`。
     pub speed_source: Option<String>,
     pub duplex_source: Option<String>,
@@ -154,10 +161,46 @@ struct TrackedLink {
     carrier_changes: Option<u64>,
 }
 
+/// 差分速率的上一轮样本。只在内存里，不落盘：重启后第一轮没有上一份计数，
+/// 那一轮老老实实报 `null`，不拿 0 冒充「没有流量」。
+#[derive(Clone, Debug, Default)]
+struct RateSample {
+    at: Option<u64>,
+    counters: BTreeMap<String, (u64, u64)>,
+    rates: BTreeMap<String, (u64, u64)>,
+    window_secs: Option<u64>,
+}
+
+/// 差分速率的纯计算：上一轮计数 → 本轮计数 → bps（`rx, tx`）。
+/// 计数变小（网卡被重建、驱动重置）时该口这一轮不出数，不把重置算成一个巨大的负值。
+fn rate_deltas(
+    prev: &BTreeMap<String, (u64, u64)>,
+    next: &BTreeMap<String, (u64, u64)>,
+    dt_secs: u64,
+) -> BTreeMap<String, (u64, u64)> {
+    let mut out = BTreeMap::new();
+    if dt_secs == 0 {
+        return out;
+    }
+    for (name, (rx, tx)) in next {
+        if let Some((prev_rx, prev_tx)) = prev.get(name)
+            && *rx >= *prev_rx
+            && *tx >= *prev_tx
+        {
+            out.insert(
+                name.clone(),
+                (((rx - prev_rx) * 8) / dt_secs, ((tx - prev_tx) * 8) / dt_secs),
+            );
+        }
+    }
+    out
+}
+
 #[derive(Clone)]
 pub(crate) struct LinkDiagService {
     path: PathBuf,
     inner: Arc<Mutex<LinkHistoryFile>>,
+    rates: Arc<Mutex<RateSample>>,
 }
 
 impl LinkDiagService {
@@ -167,7 +210,11 @@ impl LinkDiagService {
         if let Some(reason) = load_error {
             file.last_error = Some(reason);
         }
-        let service = Self { path, inner: Arc::new(Mutex::new(file)) };
+        let service = Self {
+            path,
+            inner: Arc::new(Mutex::new(file)),
+            rates: Arc::new(Mutex::new(RateSample::default())),
+        };
 
         let worker = service.clone();
         tokio::spawn(async move {
@@ -186,6 +233,31 @@ impl LinkDiagService {
                 .unwrap_or((false, Vec::new(), Some("采集任务异常退出".to_string())));
 
         let now = now_secs();
+
+        // 速率差分：和上一轮轮询的累计计数比。网卡被重建时计数会归零，
+        // 归零那一轮不出数（宁可不显示，也不把重置算成一个巨大的负速率）。
+        {
+            let mut rate = self.rates.lock().await;
+            let next: BTreeMap<String, (u64, u64)> = interfaces
+                .iter()
+                .filter_map(|iface| match (iface.stats.rx_bytes, iface.stats.tx_bytes) {
+                    (Some(rx), Some(tx)) => Some((iface.name.clone(), (rx, tx))),
+                    _ => None,
+                })
+                .collect();
+            let mut next_rates = BTreeMap::new();
+            if let Some(prev_at) = rate.at {
+                let dt = now.saturating_sub(prev_at);
+                next_rates = rate_deltas(&rate.counters, &next, dt);
+                if dt > 0 {
+                    rate.window_secs = Some(dt);
+                }
+            }
+            rate.rates = next_rates;
+            rate.counters = next;
+            rate.at = Some(now);
+        }
+
         let mut inner = self.inner.lock().await;
         let mut dirty = inner.last_poll_at.is_none() || inner.version == 0;
 
@@ -263,11 +335,24 @@ impl LinkDiagService {
         }
     }
 
-    async fn snapshot(&self) -> LinkDiagnosticsSnapshot {
-        let (available, interfaces, read_error) =
-            tokio::task::spawn_blocking(|| sample_root(Path::new(SYSFS_NET), true))
+    async fn snapshot(&self, with_ethtool: bool) -> LinkDiagnosticsSnapshot {
+        let (available, mut interfaces, read_error) =
+            tokio::task::spawn_blocking(move || sample_root(Path::new(SYSFS_NET), with_ethtool))
                 .await
                 .unwrap_or((false, Vec::new(), Some("采集任务异常退出".to_string())));
+
+        // 速率取上一轮轮询算好的那份，不在这里现算：一次请求到下一次可能是任意间隔，
+        // 现算出来的「速率」窗口长度随访问节奏变，同一个口每次刷新都换数。
+        {
+            let rate = self.rates.lock().await;
+            for iface in &mut interfaces {
+                if let Some((rx, tx)) = rate.rates.get(&iface.name) {
+                    iface.rx_bps = Some(*rx);
+                    iface.tx_bps = Some(*tx);
+                }
+                iface.rate_window_secs = rate.window_secs;
+            }
+        }
 
         let inner = self.inner.lock().await;
         LinkDiagnosticsSnapshot {
@@ -286,17 +371,28 @@ impl LinkDiagService {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+#[serde(default)]
+pub struct LinkDiagQuery {
+    /// 是否调用 ethtool 补协商速率/CRC/自动协商（默认 true）。左栏这类常驻调用传 false，
+    /// 只读 sysfs——否则一个一直挂着的侧栏每次刷新都要起十来个 ethtool 进程。
+    pub ethtool: Option<bool>,
+}
+
 #[utoipa::path(
     get,
     path = "/link-diagnostics",
     tag = "System Config",
     operation_id = "get_link_diagnostics",
+    params(("ethtool" = Option<bool>, Query, description = "是否调用 ethtool，缺省 true")),
     responses((status = 200, description = "Success", body = inline(CommonApiResp<LinkDiagnosticsSnapshot>)))
 )]
 pub async fn get_link_diagnostics(
     State(app): State<LandscapeApp>,
+    ApiQuery(query): ApiQuery<LinkDiagQuery>,
 ) -> LandscapeApiResult<LinkDiagnosticsSnapshot> {
-    LandscapeApiResp::success(app.link_diag.snapshot().await)
+    let with_ethtool = query.ethtool.unwrap_or(true);
+    LandscapeApiResp::success(app.link_diag.snapshot(with_ethtool).await)
 }
 
 pub fn get_link_diag_paths() -> OpenApiRouter<LandscapeApp> {
@@ -386,7 +482,8 @@ fn read_interface(dir: &Path, name: &str, with_ethtool: bool) -> LinkInterface {
             Err(e) => notes.push(format!("ethtool -S {name} 失败：{e}")),
         }
     } else if !with_ethtool && (speed_mbps.is_none() || duplex.is_none()) {
-        notes.push("ethtool 不可用：协商速率/双工仅取 sysfs，当前缺失".to_string());
+        // 轻量采样（侧栏常态刷新）本来就不调 ethtool，这不是降级，只是没做那一步。
+        notes.push("本次采样未调用 ethtool：协商速率/双工仅取 sysfs".to_string());
     }
 
     let bus_address = read_string(device.join("uevent")).and_then(|text| {
@@ -415,6 +512,9 @@ fn read_interface(dir: &Path, name: &str, with_ethtool: bool) -> LinkInterface {
         speed_source,
         duplex_source,
         link_detected_source,
+        rx_bps: None,
+        tx_bps: None,
+        rate_window_secs: None,
         crc_errors,
         crc_source,
         stats: LinkCounters {
@@ -763,5 +863,48 @@ mod tests {
         assert_eq!(detect_transition(Some(true), Some(true), Some(3), Some(5)), Some("changed"));
         assert_eq!(detect_transition(Some(true), Some(true), Some(5), Some(5)), None);
         assert_eq!(detect_transition(None, Some(true), None, Some(1)), None);
+    }
+
+    fn counters_of(pairs: &[(&str, u64, u64)]) -> BTreeMap<String, (u64, u64)> {
+        pairs.iter().map(|(n, rx, tx)| (n.to_string(), (*rx, *tx))).collect()
+    }
+
+    #[test]
+    fn rate_deltas_needs_two_samples() {
+        let next = counters_of(&[("ens18", 1000, 2000)]);
+        assert!(rate_deltas(&BTreeMap::new(), &next, 15).is_empty());
+        // 窗口为 0 不出数：除以 0 的「速率」没有意义
+        let prev = counters_of(&[("ens18", 500, 2000)]);
+        assert!(rate_deltas(&prev, &next, 0).is_empty());
+    }
+
+    #[test]
+    fn rate_deltas_reports_bits_per_second() {
+        let prev = counters_of(&[("ens18", 1000, 2000)]);
+        let next = counters_of(&[("ens18", 2875, 3875)]);
+        let rates = rate_deltas(&prev, &next, 15);
+        // (2875-1000)*8/15 ≈ 1000 bps，(3875-2000)*8/15 = 1000 bps
+        assert_eq!(rates.get("ens18").copied(), Some((((2875 - 1000) * 8) / 15, 1000)));
+    }
+
+    #[test]
+    fn rate_deltas_skips_counter_reset_and_new_ifaces() {
+        // ens18 计数归零（网卡重建）：这一轮不出数，不报负数或溢出值
+        let prev = counters_of(&[("ens18", 9999, 8888)]);
+        let next = counters_of(&[("ens18", 10, 10), ("ens19", 5, 5)]);
+        let rates = rate_deltas(&prev, &next, 15);
+        assert!(rates.is_empty());
+        // 只有一个方向归零时整口不出数（rx/tx 必须同源同窗口）
+        let prev = counters_of(&[("ens18", 1000, 2000)]);
+        let next = counters_of(&[("ens18", 2000, 1)]);
+        assert!(rate_deltas(&prev, &next, 15).is_empty());
+    }
+
+    #[test]
+    fn rate_deltas_keeps_idle_iface_at_zero() {
+        // 完全不动 ≠ 没有读数：静止口就是 0 bps，前端才有「0」可显示
+        let prev = counters_of(&[("ens19", 210240, 4276)]);
+        let rates = rate_deltas(&prev, &prev.clone(), 15);
+        assert_eq!(rates.get("ens19").copied(), Some((0, 0)));
     }
 }

@@ -42,6 +42,11 @@ export interface LinkInterface {
   duplex: string | null;
   auto_negotiation: boolean | null;
   link_detected: boolean | null;
+  /** sysfs 差分速率（bps）：所有网口都有，不依赖 eBPF 是否挂在那个口上。 */
+  rx_bps: number | null;
+  tx_bps: number | null;
+  /** 差分窗口（秒）；首轮采样前为 null。 */
+  rate_window_secs: number | null;
   speed_source: string | null;
   duplex_source: string | null;
   link_detected_source: string | null;
@@ -88,8 +93,14 @@ export interface LinkDiagnosticsSnapshot {
   read_error: string | null;
 }
 
-export async function get_link_diagnostics(): Promise<LinkDiagnosticsSnapshot> {
+export async function get_link_diagnostics(
+  /** `ethtool: false` 只读 sysfs，给常驻的左栏刷新用；诊断页保持默认（带 ethtool）。 */
+  options: { ethtool?: boolean } = {},
+): Promise<LinkDiagnosticsSnapshot> {
   // Background polling must not stack stale error toasts on every tick.
-  const body: any = await api.get("", { silent: true } as never);
+  const body: any = await api.get("", {
+    silent: true,
+    params: options.ethtool === undefined ? {} : { ethtool: options.ethtool },
+  } as never);
   return body?.data ?? body;
 }

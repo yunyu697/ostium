@@ -24,6 +24,7 @@ export type RailFilter = "link" | "device" | "app";
 
 export type RailReading =
   | "iface-rate" // 该接口当前上下行速率（iface_stats）
+  | "iface-port" // 硬件口读数：协商速率+双工（帧 L21）→ sysfs 差分吞吐（帧 L22）
   | "lan-hosts" // LAN 在网设备数
   | "app-run" // 应用是否在跑
   | "rules" // 规则条数（判死、不出读数：要新增后端接口读内核 /rules，见 LANDING §6.41）
@@ -53,6 +54,8 @@ export interface RailRow {
   appKind?: AppKind;
   /** 只在应用启用时出现 */
   needsData?: boolean;
+  /** 这一行背后是哪个网口。同一 ifindex 在左栏只许出现一次（lib/rail/iface_rows 的闸）。 */
+  ifindex?: number | null;
 }
 
 export interface RailGroup {

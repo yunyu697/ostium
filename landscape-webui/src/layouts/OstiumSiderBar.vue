@@ -34,6 +34,18 @@ import { useTopologyPeerStore } from "@/stores/topologyPeers";
 import { topology_node_count } from "@/lib/topology/node_count";
 import { ifaces } from "@/api/network";
 import { get_iface_stats } from "@/api/metric";
+import {
+  get_link_diagnostics,
+  type LinkInterface,
+} from "@/api/systemLinkDiagnostics";
+import { get_all_wan_links } from "@/api/services/wan_link";
+import {
+  duplicate_ifindex,
+  format_port_rate,
+  iface_facts,
+  port_reading,
+  split_iface_rows,
+} from "@/lib/rail/iface_rows";
 import { list_alerts } from "@/api/systemAlerts";
 import {
   download_config_revision,
@@ -77,6 +89,12 @@ const peerStore = useTopologyPeerStore();
 
 const ifaceList = ref<NetDev[]>([]);
 const ifaceStats = ref<IfaceRealtimeStat[]>([]);
+/** 硬件口事实的唯一来源：`link-diagnostics` 的 `physical` / 协商速率 / sysfs 差分吞吐。 */
+const linkDiag = ref<LinkInterface[]>([]);
+/** 链路行来自链路对象（WanLink），不再拿「zone=wan 的端口」冒充链路。 */
+const wanLinks = ref<{ id: string; name: string; attach_iface_name: string }[]>(
+  [],
+);
 const alarmUnacked = ref<number | null>(null);
 const revisions = ref<ConfigRevisionMeta[]>([]);
 const revisionsLoadFailed = ref(false);
@@ -123,11 +141,28 @@ const updateText = computed(() => {
 
 function readingOf(row: RailRow): string {
   switch (row.reading) {
-    case "iface-rate":
-      // 行 key 形如 wan1 / ifc3，取尾部序号；旧写法 slice(4) 对 wan/ifc 两种前缀都不对
-      return formatBps(
-        rateByIndex.value.get(Number(row.key.replace(/^[^0-9]+/, ""))),
-      );
+    case "iface-rate": {
+      // 有 ifindex 的行直接用它；旧式 `wan1 / ifc3` 键按尾部序号取（兼容静态构造的行）
+      const idx =
+        row.ifindex ?? Number(String(row.key).replace(/^[^0-9]+/, ""));
+      return formatBps(rateByIndex.value.get(idx));
+    }
+    case "iface-port": {
+      // 帧 L21–23：硬件口读数是「协商速率 + 双工」，其次才是吞吐；两个来源都没有就不出数。
+      const facts = ifaceFacts.value.find((f) => f.index === row.ifindex);
+      if (!facts) return "";
+      const r = port_reading(facts);
+      if (r.kind === "link") {
+        return r.duplex
+          ? t("routes.rail_iface_link_duplex", {
+              speed: r.speed,
+              duplex: t(`routes.rail_duplex_${r.duplex}`),
+            })
+          : r.speed;
+      }
+      if (r.kind === "rate") return format_port_rate(r.bps);
+      return "";
+    }
     case "lan-hosts":
       return t("routes.rail_hosts", { n: lanDevices.devices.length });
     case "app-run": {
@@ -183,25 +218,28 @@ function readingOf(row: RailRow): string {
 
 /* ─────────────── 动态行：对象实例来自后端 ─────────────── */
 
-const isWan = (d: NetDev) =>
-  /^wan/i.test(d.name) || /^ppp/i.test(d.name) || String(d.zone_type) === "wan";
 const isBridge = (d: NetDev) => String(d.dev_kind) === "bridge";
-const isPhysical = (d: NetDev) =>
-  !isBridge(d) && String(d.dev_kind) !== "vlan" && !/^ppp/i.test(d.name);
+
+/** 硬件口事实：成员判据只认 `link-diagnostics.physical`，不在这里另排一套名字规则。 */
+const ifaceFacts = computed(() => iface_facts(ifaceList.value, linkDiag.value));
+
+/** 两组的切分：链路行来自 WanLink，物理口行是「硬件口 − 已被链路占用的口」。 */
+const ifaceSplit = computed(() =>
+  split_iface_rows(wanLinks.value, ifaceFacts.value),
+);
 
 const wanRows = computed<RailRow[]>(() =>
-  ifaceList.value
-    .filter((d) => isWan(d) && !isBridge(d))
-    .map((d, i) => ({
-      key: "wan" + d.index,
-      label: (d.wan_link?.name || d.name).toUpperCase(),
-      badge: badgeOfIface(d.name, i + 1),
-      // 帧 L16–17 的 WAN 行是链路对象，落它的家页（T2 清单，帧 f-t2）
-      name: "routes.links",
-      reading: "iface-rate",
-      filter: "link",
-      frame: "L16–17 WAN 行",
-    })),
+  ifaceSplit.value.wan.map((slot, i) => ({
+    key: slot.key,
+    ifindex: slot.ifindex,
+    label: slot.label,
+    badge: badgeOfIface(slot.facts?.name ?? slot.label, i + 1),
+    // 帧 L16–17 的 WAN 行是链路对象，落它的家页（T2 清单，帧 f-t2）
+    name: "routes.links",
+    reading: "iface-rate",
+    filter: "link",
+    frame: "L16–17 WAN 行",
+  })),
 );
 
 const lanRows = computed<RailRow[]>(() =>
@@ -209,6 +247,7 @@ const lanRows = computed<RailRow[]>(() =>
     .filter((d) => isBridge(d) && String(d.zone_type) === "lan")
     .map((d, i) => ({
       key: "lan" + d.index,
+      ifindex: d.index,
       label: d.name,
       badge: badgeOfIface(d.name, i + 3),
       name: "routes.lan-devices",
@@ -219,17 +258,21 @@ const lanRows = computed<RailRow[]>(() =>
 );
 
 const ifaceRows = computed<RailRow[]>(() =>
-  ifaceList.value
-    .filter((d) => isPhysical(d) && !isWan(d))
-    .map((d, i) => ({
-      key: "ifc" + d.index,
-      label: d.wifi_info?.name || d.name,
-      badge: badgeOfIface(d.name, i + 1),
-      name: "routes.net-settings",
-      reading: "iface-rate",
-      filter: "device",
-      frame: "L21–23 接口行",
-    })),
+  ifaceSplit.value.port.map((slot, i) => ({
+    key: slot.key,
+    ifindex: slot.ifindex,
+    label: slot.label,
+    badge: badgeOfIface(slot.facts?.name ?? slot.label, i + 1),
+    name: "routes.net-settings",
+    reading: "iface-port",
+    filter: "device",
+    frame: "L21–23 接口行",
+  })),
+);
+
+/** 同一对象不许在左栏出现两次（N63 那种「两处各补一行」的缺陷，靠这条闸拦）。 */
+const duplicatedIface = computed(() =>
+  duplicate_ifindex([...wanRows.value, ...lanRows.value, ...ifaceRows.value]),
 );
 
 const appRows = computed<RailRow[]>(() =>
@@ -420,14 +463,19 @@ async function loadAppReadings() {
 }
 
 async function loadObjects() {
-  const [list, statsResp, alertResp] = await Promise.all([
+  const [list, statsResp, alertResp, diag, wan] = await Promise.all([
     ifaces().catch(() => null),
     get_iface_stats().catch(() => null),
     list_alerts({ unacked: true, limit: 1 }).catch(() => null),
+    // 只读 sysfs：左栏是常驻组件，不能每次刷新都起一排 ethtool 进程。
+    get_link_diagnostics({ ethtool: false }).catch(() => null),
+    get_all_wan_links().catch(() => null),
   ]);
   if (list) ifaceList.value = list;
   if (statsResp) ifaceStats.value = statsResp;
   alarmUnacked.value = alertResp ? Number(alertResp.unacked ?? 0) : null;
+  linkDiag.value = diag?.interfaces ?? [];
+  wanLinks.value = wan ?? [];
 
   try {
     const rev = await list_config_revisions();
@@ -464,6 +512,7 @@ async function loadObjects() {
 }
 
 let rateTimer: number | undefined;
+let portTimer: number | undefined;
 
 onMounted(() => {
   void loadObjects();
@@ -476,10 +525,27 @@ onMounted(() => {
       })
       .catch(() => undefined);
   }, 5000);
+  // 端口读数按后端 15s 采样窗口走，跟着它刷；只读 sysfs，不开 ethtool。
+  portTimer = window.setInterval(() => {
+    if (document.hidden) return;
+    void get_link_diagnostics({ ethtool: false })
+      .then((d) => {
+        linkDiag.value = d?.interfaces ?? [];
+      })
+      .catch(() => undefined);
+  }, 15000);
 });
 
 onBeforeUnmount(() => {
   if (rateTimer) window.clearInterval(rateTimer);
+  if (portTimer) window.clearInterval(portTimer);
+});
+
+// DEV 里同一网口出现两行立刻喊一声；产物里这条闸由 lib/rail 的单测兜（值闸看不见它）。
+watch(duplicatedIface, (dups) => {
+  if (import.meta.env.DEV && dups.length) {
+    console.warn(`[rail] 同一网口出现两行：ifindex ${dups.join(", ")}`);
+  }
 });
 
 // 换页只重读一次对象清单（折叠状态不再随换页清空——N2 判据要求跨页保持）
