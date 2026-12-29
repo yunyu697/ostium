@@ -7,6 +7,7 @@
 - `frontend-format-check` 从 N63 起三个提交都是 failure，日志是 `Cannot find module '@landscape-router/types/api/schemas'` 加一串 `TS7006`。该 job 只 `pnpm install` 就 `vue-tsc`，而 `landscape-types/src/api` 与 `openapi.json` 都被 gitignore——干净 checkout 上没有类型包，那一串隐式 any 是模块缺失的连带，不是真类型缺陷（照单条报错修 `RoutingForward.vue(141,8)` 修完仍红，就是修错层级）。
 - 新增 `openapi-spec` job：`setup_ubuntu_build.sh` + Rust 1.98.0 + `cargo test --locked -p landscape-webserver export_openapi_json -- --ignored --nocapture`（与 `build-and-release.yml` 的 `linux-build` 同一条命令），spec 上传 artifact；`frontend-format-check` 改 `needs: openapi-spec`、下载 artifact 到 `landscape-types`、`pnpm --filter @landscape-router/types generate`，之后才 `format:check` / `vue-tsc` / `vitest`。
 - 本地同源复现：WSL `/home/tyler/ostium`（`3908597d`）跑 `gen_ts_bindings.sh --force`（`exit=0`，`orval` 生成成功）后再 `vue-tsc --noEmit`，`exit=0`、输出 0 行——内容本来没有类型错，缺的是生成步骤。
+- 复跑结果：`Code Quality Check` run 52513177768 八个 job 全部 success（6m16s），含新增 `openapi-spec`；从 `3908597d` 到 `45970bb4` 只补生成步骤，同一份代码即转绿。
 
 ### 左栏链路组按帧补形：运营商 / 额定带宽进配置，LAN 与桥行落齐，徽标改按对象给（N65，`git=53c6e0bfd`）
 
