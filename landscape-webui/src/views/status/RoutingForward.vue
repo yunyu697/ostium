@@ -135,10 +135,19 @@ function sublineFor(dev: NetDev): string {
   return t("routing_forward.sub_eth");
 }
 
+/**
+ * `ipv4_wan` 的一行里本页只读两个字段。显式声明形状：生成的 schema 若变宽（或在
+ * 未生成 types 的机器上为 `any`），回调参数会落成隐式 any，CI 的 `vue-tsc` 会红。
+ */
+interface WanRouteInfoRow {
+  info?: { iface_name?: string; lan_only_default?: boolean };
+}
+
 function roleFor(dev: NetDev): string {
   if (isApp(dev)) {
     const lanOnly = status.value.ipv4_wan.some(
-      (row) => row.info.iface_name === dev.name && row.info.lan_only_default,
+      (row: WanRouteInfoRow) =>
+        row.info?.iface_name === dev.name && !!row.info?.lan_only_default,
     );
     return lanOnly
       ? t("routing_forward.role_app_lan")
