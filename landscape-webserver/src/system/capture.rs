@@ -216,23 +216,44 @@ fn snapshot_item(meta: &CaptureMeta, active: bool) -> CaptureItem {
     }
 }
 
-fn read_ifaces() -> Vec<CaptureIface> {
+/// 顺序即下拉默认：`up` 在最前，`unknown`（TUN / 隧道口）次之，down 垫底。
+fn iface_rank(state: &str) -> u8 {
+    match state {
+        "up" => 0,
+        "unknown" => 1,
+        _ => 2,
+    }
+}
+
+fn read_ifaces_in(root: &Path) -> Vec<CaptureIface> {
     let mut out = Vec::new();
-    let Ok(entries) = fs::read_dir("/sys/class/net") else {
+    let Ok(entries) = fs::read_dir(root) else {
         return out;
     };
     for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        let mac = fs::read_to_string(entry.path().join("address"))
+        let path = entry.path();
+        // `/sys/class/net` 下除真网卡外还挂着 `bonding_masters` 这类**控制文件**（不是网卡
+        // 目录，没有 address/operstate）。把它列进下拉只会让人选到一个永远起不来的"接口"：
+        // 2026-12-30 N67 机侧实测，选它起 tcpdump 的 unit 永远进不了 active。
+        // 判据是真网卡必有 address（`ip link` 里也如此，veth/bridge/TUN 都有 MAC 行）。
+        let Ok(mac) = fs::read_to_string(path.join("address")) else {
+            continue;
+        };
+        let state = fs::read_to_string(path.join("operstate"))
             .map(|v| v.trim().to_string())
             .unwrap_or_default();
-        let state = fs::read_to_string(entry.path().join("operstate"))
-            .map(|v| v.trim().to_string())
-            .unwrap_or_default();
-        out.push(CaptureIface { name, mac, state });
+        out.push(CaptureIface {
+            name: entry.file_name().to_string_lossy().to_string(),
+            mac: mac.trim().to_string(),
+            state,
+        });
     }
-    out.sort_by_key(|i| i.name.clone());
+    out.sort_by(|a, b| iface_rank(&a.state).cmp(&iface_rank(&b.state)).then(a.name.cmp(&b.name)));
     out
+}
+
+fn read_ifaces() -> Vec<CaptureIface> {
+    read_ifaces_in(Path::new("/sys/class/net"))
 }
 
 fn tcpdump_exists() -> bool {
@@ -520,5 +541,27 @@ mod tests {
             assert!(pcap_path(bad).is_err(), "{bad} 应该被拒绝");
         }
         assert!(pcap_path("1797430000000-br_lan").is_ok());
+    }
+
+    #[test]
+    fn ifaces_skip_sysfs_control_files_and_put_up_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        // 控制文件：不是网卡目录，没有 address/operstate
+        fs::write(root.join("bonding_masters"), "").unwrap();
+        for (name, mac, state) in [
+            ("br-lan", "b2:88:d3:1a:a9:05", "down"),
+            ("ens18", "bc:24:11:8d:5b:0f", "up"),
+            ("tailscale0", "", "unknown"),
+        ] {
+            let dir = root.join(name);
+            fs::create_dir(&dir).unwrap();
+            fs::write(dir.join("address"), mac).unwrap();
+            fs::write(dir.join("operstate"), state).unwrap();
+        }
+        let got = read_ifaces_in(root);
+        let names: Vec<&str> = got.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["ens18", "tailscale0", "br-lan"]);
+        assert_eq!(got[0].state, "up");
     }
 }

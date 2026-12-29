@@ -69,6 +69,13 @@ const ifaceOptions = computed(() =>
   })),
 );
 
+// 默认口选第一个真在跑的：后端已把 up 排最前，这里再兜一层，别把 down 的口当默认。
+const defaultIface = (): string =>
+  (
+    snapshot.value.ifaces.find((item) => item.state === "up") ??
+    snapshot.value.ifaces[0]
+  )?.name ?? "";
+
 const canStart = computed(
   () =>
     snapshot.value.supported &&
@@ -203,10 +210,10 @@ async function refresh(silent = false) {
       form.iface &&
       !snapshot.value.ifaces.some((item) => item.name === form.iface)
     ) {
-      form.iface = snapshot.value.ifaces[0]?.name ?? "";
+      form.iface = defaultIface();
     }
-    if (!form.iface && snapshot.value.ifaces.length > 0) {
-      form.iface = snapshot.value.ifaces[0].name;
+    if (!form.iface) {
+      form.iface = defaultIface();
     }
   } catch (error) {
     loadError.value = errorText(error);
