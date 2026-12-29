@@ -53,6 +53,7 @@ export default {
     "Joins devices into a virtual Layer 2 network that behaves like one switch across the Internet.",
   resource: "Resources",
   resource_idle: "Not running",
+  resource_uncollected: "Not collected",
   resource_line: "Memory {mem} · CPU {cpu} · Up {up}",
   wiring: "Wiring",
   wiring_none: "No references",

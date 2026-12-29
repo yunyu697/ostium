@@ -135,10 +135,17 @@ function capLabels(app: AppSummary): string[] {
   return out;
 }
 
-/** 资源只读运行态；没运行就明确说「未运行」，不拿 0 冒充。 */
+/**
+ * 资源只读运行态；没运行就明确说「未运行」，不拿 0 冒充。
+ *
+ * 平台应用（AdGuard / Mosquitto / Docker）由系统服务跑，面板不采它们的
+ * CPU/内存计数，`resource` 恒为 null。运行中却没有资源行时必须写「未采集」——
+ * 之前一律落「未运行」，同一张卡上就出现「资源 未运行 / 入口 3000 在听」的自相矛盾。
+ */
 function resourceText(app: AppSummary): string {
   const r = app.resource;
-  if (!app.running || !r) return t("apps.resource_idle");
+  if (!app.running) return t("apps.resource_idle");
+  if (!r) return t("apps.resource_uncollected");
   return t("apps.resource_line", {
     mem: formatBytes(r.memory_bytes),
     cpu: formatCpu(r.cpu_nsec),

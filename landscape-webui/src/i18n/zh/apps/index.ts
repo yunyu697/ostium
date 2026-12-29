@@ -52,6 +52,7 @@ export default {
     "把设备连成一张虚拟二层网络，跨公网也能像在同一根交换机上。",
   resource: "资源",
   resource_idle: "未运行",
+  resource_uncollected: "未采集",
   resource_line: "内存 {mem} · CPU {cpu} · 运行 {up}",
   wiring: "接线",
   wiring_none: "无引用",
