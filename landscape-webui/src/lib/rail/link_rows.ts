@@ -75,9 +75,7 @@ export function wan_link_label(link: RailLinkFacts): string {
 
 /** WAN 链路行读数：在跑给吞吐，没在跑给「待机」，读不到吞吐时不出数。 */
 export type WanReading =
-  | { kind: "rate"; bps: number }
-  | { kind: "standby" }
-  | { kind: "none" };
+  { kind: "rate"; bps: number } | { kind: "standby" } | { kind: "none" };
 
 export function wan_reading(active: boolean, bps: number | null): WanReading {
   if (!active) return { kind: "standby" };

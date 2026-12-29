@@ -237,7 +237,11 @@ const changeLabels = computed(() => {
 const linkDirty = computed(() =>
   changeKeys.value.some(
     (k) =>
-      k === "ident" || k === "kind" || k === "dial" || k === "pkt" || k === "probe",
+      k === "ident" ||
+      k === "kind" ||
+      k === "dial" ||
+      k === "pkt" ||
+      k === "probe",
   ),
 );
 const foDirty = computed(() => changeKeys.value.includes("fo"));

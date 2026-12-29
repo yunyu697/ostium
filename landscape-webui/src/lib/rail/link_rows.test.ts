@@ -45,7 +45,12 @@ describe("wan_link_label：帧 L16 的三段", () => {
   it("槽号还没分配（0）→ 退回端口名，绝不空行", () => {
     expect(
       wan_link_label(
-        link({ link_chain_id: 0, isp: "", rated_mbps: 0, attach_iface_name: "ens18" }),
+        link({
+          link_chain_id: 0,
+          isp: "",
+          rated_mbps: 0,
+          attach_iface_name: "ens18",
+        }),
       ),
     ).toBe("ENS18");
   });
@@ -65,12 +70,12 @@ describe("wan_link_label：帧 L16 的三段", () => {
 
 describe("wan_link_active：与后端 active() 同一口径", () => {
   it("以太网：v4 或 PD 任一启用即算启用", () => {
-    expect(wan_link_active({ v4: { enable: true }, pd: { enable: false } })).toBe(
-      true,
-    );
-    expect(wan_link_active({ v4: { enable: false }, pd: { enable: true } })).toBe(
-      true,
-    );
+    expect(
+      wan_link_active({ v4: { enable: true }, pd: { enable: false } }),
+    ).toBe(true);
+    expect(
+      wan_link_active({ v4: { enable: false }, pd: { enable: true } }),
+    ).toBe(true);
     expect(
       wan_link_active({ v4: { enable: false }, pd: { enable: false } }),
     ).toBe(false);
