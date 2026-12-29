@@ -105,6 +105,23 @@ export function bridge_port_count(
   return ifaces.filter((i) => i.controller_id === bridgeIndex).length;
 }
 
+/**
+ * 链路组的行徽标，帧 L16–19 逐行原文是 `W1` / `W2` / `LA` / `BR`。
+ *
+ * WAN 行是链路对象，徽标取后端分配的槽号（`W{link_chain_id}`），
+ * 不取承载它的端口名——`ens18` 截成 `en` 是接口行的写法，不是链路行的。
+ */
+export const LAN_BADGE = "LA";
+export const BRIDGE_BADGE = "BR";
+
+export function wan_badge(
+  link_chain_id: number | null | undefined,
+  fallback: number,
+): string {
+  const chain = link_chain_id ?? 0;
+  return "W" + (chain > 0 ? chain : fallback);
+}
+
 /** 运行时地址里挑一个 IPv4：只认 IPv4（帧里的 LAN 行是 v4 地址）。 */
 export function pick_ipv4(
   addresses: { address: string; prefix_length?: number }[] | null | undefined,

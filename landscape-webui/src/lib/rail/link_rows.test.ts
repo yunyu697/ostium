@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BRIDGE_BADGE,
+  LAN_BADGE,
   bridge_label,
   bridge_port_count,
   format_rated,
   lan_label,
   pick_ipv4,
+  wan_badge,
   wan_link_active,
   wan_link_label,
   wan_reading,
@@ -113,6 +116,23 @@ describe("wan_reading：帧 L16–17 的两个形态", () => {
 
   it("在跑但没采到吞吐 → 不出数（不编 0、不写待机）", () => {
     expect(wan_reading(true, null)).toEqual({ kind: "none" });
+  });
+});
+
+describe("链路组徽标：帧 L16–19 逐行是 W1 / W2 / LA / BR", () => {
+  it("WAN 行取链路槽号，不取承载端口名（ens18 截成 en 是接口行的写法）", () => {
+    expect(wan_badge(1, 1)).toBe("W1");
+    expect(wan_badge(2, 2)).toBe("W2");
+  });
+
+  it("槽号还没落库时退回序号，绝不空徽标", () => {
+    expect(wan_badge(0, 3)).toBe("W3");
+    expect(wan_badge(null, 2)).toBe("W2");
+  });
+
+  it("LAN 与桥接的徽标是固定的 LA / BR，不跟接口名走", () => {
+    expect(LAN_BADGE).toBe("LA");
+    expect(BRIDGE_BADGE).toBe("BR");
   });
 });
 

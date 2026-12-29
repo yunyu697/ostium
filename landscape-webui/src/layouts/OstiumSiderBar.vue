@@ -47,10 +47,13 @@ import {
   split_iface_rows,
 } from "@/lib/rail/iface_rows";
 import {
+  BRIDGE_BADGE,
+  LAN_BADGE,
   bridge_label,
   bridge_port_count,
   lan_label,
   pick_ipv4,
+  wan_badge,
   wan_link_active,
   wan_reading,
 } from "@/lib/rail/link_rows";
@@ -270,7 +273,7 @@ const wanRows = computed<RailRow[]>(() =>
       key: slot.key,
       ifindex: slot.ifindex,
       label: slot.label,
-      badge: badgeOfIface(slot.facts?.name ?? slot.label, i + 1),
+      badge: wan_badge(slot.link?.link_chain_id, i + 1),
       // 帧 L16–17 的 WAN 行是链路对象，落它的家页（T2 清单，帧 f-t2）
       name: "routes.links",
       reading: "wan-link" as const,
@@ -286,10 +289,10 @@ const wanRows = computed<RailRow[]>(() =>
 const lanRows = computed<RailRow[]>(() =>
   ifaceList.value
     .filter((d) => isBridge(d) && String(d.zone_type) === "lan")
-    .map((d, i) => ({
+    .map((d) => ({
       key: "lan" + d.index,
       label: lan_label(lanIps.value[d.name]),
-      badge: badgeOfIface(d.name, i + 3),
+      badge: LAN_BADGE,
       name: "routes.lan-devices",
       reading: "lan-hosts" as const,
       filter: "link" as const,
@@ -301,11 +304,11 @@ const lanRows = computed<RailRow[]>(() =>
 const bridgeRows = computed<RailRow[]>(() =>
   ifaceList.value
     .filter((d) => isBridge(d) && String(d.zone_type) === "lan")
-    .map((d, i) => ({
+    .map((d) => ({
       key: "br" + d.index,
       ifindex: d.index,
       label: bridge_label(d.name),
-      badge: badgeOfIface(d.name, i + 4),
+      badge: BRIDGE_BADGE,
       name: "routes.net-settings",
       reading: "bridge-ports" as const,
       ports: bridge_port_count(d.index, ifaceList.value),
