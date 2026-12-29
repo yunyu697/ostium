@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.14.7 — 2026-12-29
+
+### 应用卡片设置入口收口：七类应用都有落点，不再有空动作（N6，`git=bd9849baa`）
+
+- 卡片的「详情」按钮只覆盖 mihomo / sing-box / tailscale / zerotier 四个 `APP_ROUTE`，AdGuard / Mosquitto / Docker 三张卡点下去 `router.push` 拿不到路由名，什么也不发生。按钮改叫「设置」，落点表补到七类：三个非核心应用落各自功能页（`/adguard`、`/mosquitto`、`/docker`），不另造设置页——它们的配置本来就在那几页里改，再造一份表单就是两处可改同一份配置。
+- `APP_ROUTE` 与 `object_tree.ts` 里的 `APP_ROUTE_ALL` 是同一张表的两个副本（4 条与 7 条，卡片读前者、左栏读后者），补一类只会有一张被想起来。合并为 `navigation.ts` 的七条 + `appRouteOf()`，卡片与左栏同读。
+- 按钮的 `v-if` 直接判 `appRouteOf(kind)`：表里查不到就不出按钮，空动作从结构上消掉，不靠「点了没反应」被人发现。
+- 新增 `landscape-webui/src/router/app_route.test.ts` 6 例：七类闭集、徽标表与路由表认同一组应用、一类应用一个落点、未知 kind 返 `undefined`、导航「应用」组子项恰为四个常量页且全树无动态标记。证伪：把 `adguard` 键改坏 → 2 例变红，恢复即绿。
+- 220 真机（`26.14.7 / git=bd9849baa`）两档一致：卡 7 张、`.app-btn` 21（每张 停用 / 设置 / 卸载）、`docOverflow` 0、console 0 错；七张「设置」逐个点，落点与页标题逐条对上（`/apps/mihomo`·mihomo、`/apps/sing-box`·sing-box、`/adguard`·AdGuard Home、`/mosquitto`·Mosquitto、`/apps/tailscale`·Tailscale、`/apps/zerotier`·ZeroTier、`/docker`·Docker 管理），空动作 0。侧栏停启对照（停 ZeroTier 再启用，两次都 200）：组头 `应用 · 运行 7 → 6 → 7`、左栏恒 20 行、导航「应用」组四项一字不动。判据进 `LANDING §6.49`；降级两条：只验入口与落点、不验页内可改；停启对照只用一个不载货的应用。
+
 ## 26.14.6 — 2026-12-29
 
 ### `/links` 补「虚拟私有」与「容器网段」两类行（N53，`git=7c18466e7`）

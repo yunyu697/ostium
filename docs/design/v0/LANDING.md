@@ -1473,3 +1473,82 @@ Docker 网桥                        / docker0 · 3 容器 · 172.17.0.0/16 / �
 
 门禁：`scripts/ci_local.sh --strict` 全绿（`sha=7c18466e7`）；前端 `extra_rows.test.ts` 12 例、后端 `docker::network` 4 例、`vue-tsc` 0 错、`frame:check` 绿。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `623dcfb07fdec1b0…`、`/api/version git=7c18466e7 version=26.14.6`、web 资产 7 个引用逐个 sha256 对齐），回滚点 `/root/.ostium/bak-deploy-7c18466e7-20261229-212014`。
 
+### §6.49 N6：应用卡片设置入口收口（26.14.7 / `bd9849baa`）
+
+#### 依据
+
+本批没有帧行，判据是 `docs/design/apps-page-2026-12-27.md` §3.1 的落点表，逐条：
+
+| 项 | 表里的决定 | 落地前的实况 |
+| --- | --- | --- |
+| 按钮名 | 「详情」→「设置」 | `apps.act_detail` = 详情 |
+| 位置 | 状态动作之后、其余动作之前 | 已经是这个位置 |
+| 落点 | mihomo / sing-box / tailscale / zerotier → `/apps/<kind>`；adguard → AdGuard 页；mosquitto → Mosquitto 页；Docker → Docker 页 | `APP_ROUTE` 只映射前四个，后三个点「详情」是空动作 |
+| 未安装的卡 | 不给「设置」 | 已有 `app.installed` 判据 |
+| 侧栏那条动态项 | 入口不该随启停增减 | 导航「应用」组已是四个常量项，但没有任何闸钉住这一点 |
+
+#### 落点
+
+| 件 | 文件 | 改动 |
+| --- | --- | --- |
+| 落点表 | `landscape-webui/src/router/navigation.ts` | `APP_ROUTE` 补 adguard / mosquitto / docker 三条，成七类全表；新增 `appRouteOf(kind)` 单点查询。删掉 `object_tree.ts` 里的 `APP_ROUTE_ALL`（同一张表的第二份） |
+| 卡片动作 | `landscape-webui/src/views/Apps.vue` | `openDetail` → `openSettings`，读 `appRouteOf`；按钮文案改 `apps.act_settings`；`v-if` 加 `appRouteOf(app.kind)`，表里查不到就不出按钮 |
+| 侧栏 | `landscape-webui/src/layouts/OstiumSiderBar.vue` | 左栏应用行的落点改读 `appRouteOf`，与卡片同一张表 |
+| 文案 | `landscape-webui/src/i18n/{zh,en}/apps/index.ts` | `act_detail` 换成 `act_settings`（设置 / Settings） |
+| 闸 | `landscape-webui/src/router/app_route.test.ts`（新） | 6 例：七类都有落点、徽标表与路由表闭集一致、一类应用一个落点（值不重复）、未知 kind 返回 `undefined`、导航应用组子项恰为 `应用管理/应用门户/Mosquitto/登录防护`、全树无 `pending` 之类的动态标记且无 `disabled` 项 |
+
+#### 机侧读数（220，部署 `git=bd9849baa`、`version=26.14.7`、远端 sha256 `54ecab026fb2c0fc…`）
+
+`/apps/manage` 两档（2560×1440 / 1440×900）一致：卡 7 张、`.app-btn` 21 个（每张 停用 / 设置 / 卸载）、`docOverflow` 0、console 页错 0。
+
+七张卡的「设置」逐个点下去，落点 URL 与目标页标题（`.pg-title`）逐条对上：
+
+| 卡 | 落点 | 目标页标题 |
+| --- | --- | --- |
+| mihomo | `/apps/mihomo` | mihomo |
+| sing-box | `/apps/sing-box` | sing-box |
+| AdGuard Home | `/adguard` | AdGuard Home |
+| Mosquitto | `/mosquitto` | Mosquitto |
+| Tailscale | `/apps/tailscale` | Tailscale |
+| ZeroTier | `/apps/zerotier` | ZeroTier |
+| Docker | `/docker` | Docker 管理 |
+
+七张全有落点，空动作 0 个（改前 adguard / mosquitto / Docker 三张是空的）。
+
+侧栏停启对照（停 ZeroTier，HTTP 200；再启用，200）：
+
+| 时刻 | 左栏组头 | 左栏行数 | 导航「应用」组子项 |
+| --- | --- | --- | --- |
+| 停用前 | `应用 · 运行 7` | 20 | 应用管理 / 应用门户 / Mosquitto / 登录防护 |
+| 停用后 | `应用 · 运行 6` | 20 | 同上，一字不动 |
+| 再启用后 | `应用 · 运行 7` | 20 | 同上，一字不动 |
+
+三张导航快照（停用前 / 停用后 / 再启用后）逐组逐项完全相同；变的是运行态读数（7→6→7），不是导航结构。
+
+#### 与设计不同
+
+1. **三个非核心应用的「设置」落的是功能页，不是设置表单页**：AdGuard 的配置本来就在 AdGuard 自己的面板里改（`Adguard.vue` 页头注释写着「本页没有保存线」），Mosquitto 与 Docker 的配置也在各自页内。给它们各造一个设置表单页会变成两处可改同一份配置，所以按 §3.1 的落点表走功能页。
+2. **「设置」按钮的文案换成了 `apps.act_settings`，`act_detail` 整个删掉**：不保留旧键做兼容，避免两套文案并存。
+
+#### 落地改动
+
+1. **两份表合成一份**：`navigation.ts` 与 `object_tree.ts` 原先各有一张 kind→路由的表（4 条与 7 条），卡片读前者、左栏读后者，这就是「同一件事做两套」——补三类时只有一张被想起来，另一张就会继续错。合成 `APP_ROUTE` 七条 + `appRouteOf()` 之后，卡片与左栏都只有一条路径可读。
+2. **空动作从结构上消掉**：按钮的 `v-if` 里直接判 `appRouteOf(app.kind)`。表里没有就不出按钮，而不是出了按钮、点下去 `router.push` 拿到 `undefined` 什么也不发生。
+3. **闸钉住闭集与导航常量**：测试把「七类都要有落点」「徽标表与路由表认同一组应用」「一类应用一个落点」「导航应用组四个固定项」写成断言。证伪：把 `adguard` 键名改成 `adguardx` 后 2 例变红（`expected Array(7) to deeply equal ['adguard','docker',…]`），恢复即绿——这条闸会红，不是形式文件。
+
+#### 降级
+
+1. **不做「点了之后页面里到底能不能改」的端到端确认**：本批只验入口与落点（URL、标题、无空动作）。AdGuard 页里的配置项能否保存、Docker 页的操作是否可用，属各自页的验收，不并入本批。
+2. **停启对照只用一个应用**：ZeroTier 不载货，停它不影响被验链路。停 mihomo / sing-box 会断网，本机没法在同一轮里停它们再截图，所以「任一应用停用后导航不变」是按结构（导航四常量，无 catalog 依赖）保证，不是七个都实测。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 一屏 | `Temp\n6shots\n6-apps-2560.png` | 201,461 |
+| 1440 一屏 | `Temp\n6shots\n6-apps-1440.png` | 129,012 |
+
+探针：`Temp\n6_shot.mjs`（两档视口、逐个点七张卡的「设置」并读 `location.pathname` 与 `.pg-title`、切到导航视图导出 `组 → 子项` 映射、停/启 ZeroTier 前后各读一次导航、`docOverflow` 与 console 计数，不 mock 请求）；`Temp\n6b_shot.mjs`（停/启前后读左栏组头与行数）。两图经 `FileBatchUpload` 上传后 `curl -sL` GET 复核：200 / `image/png` / 字节数与本地一致（201,461 与 129,012）。
+
+门禁：`scripts/ci_local.sh --strict` 全绿（`sha=bd9849baa`，17 项）；前端 `app_route.test.ts` 6 例、全量 228 例 / 33 文件、`vue-tsc` 0 错、`frame:check` 绿。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `54ecab026fb2c0fc…`、`/api/version git=bd9849baa version=26.14.7`、web index 与 7 个资产引用逐个 sha256 对齐、静态页引用缺失 0），回滚点 `/root/.ostium/bak-deploy-bd9849baa-20261229-224207`。
+
