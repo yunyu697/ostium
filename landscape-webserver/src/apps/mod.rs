@@ -235,6 +235,20 @@ fn resolve(kind: &str) -> Result<AppId, (StatusCode, String)> {
     AppId::from_key(kind).ok_or_else(|| bad_req(format!("未知的应用：{kind}")))
 }
 
+/// 卡片上的七条应用，不只是 `AppId` 闭集那四条。
+///
+/// `/apps/manage` 的 7 张卡里有 3 张（AdGuard Home / Mosquitto / Docker）在 platform
+/// 域维护，`resolve()` 会把它们一律 400 ——界面 catch 成「读不到 / —」，于是这 3 张
+/// 卡永远给不出接线与影响面。读不到不是「没有」：这里只做存在性判定，
+/// 具体读数由各自的事实源给（`connection` 看 `ss`，`impact` 看静态 NAT 与 FLOW）。
+pub(crate) fn resolve_any(kind: &str) -> Result<(), (StatusCode, String)> {
+    if AppId::from_key(kind).is_some() || matches!(kind, "adguard" | "mosquitto" | "docker") {
+        Ok(())
+    } else {
+        Err(bad_req(format!("未知的应用：{kind}")))
+    }
+}
+
 /// 「这个应用是不是代理形态」不再按 id 写死：清单的 `provides_egress` 就是判据。
 /// 过去这里是 `matches!(id, Mihomo | SingBox)`，和清单各存一份，接第四个应用时
 /// 一定会漏改其中一处。
@@ -1105,8 +1119,8 @@ async fn app_disable(State(state): State<LandscapeApp>, Path(kind): Path<String>
     responses((status = 200, description = "Success"))
 )]
 async fn app_impact(State(state): State<LandscapeApp>, Path(kind): Path<String>) -> ApiResult {
-    let id = resolve(&kind)?;
-    Ok(Json(impact::preview(&state, id).await))
+    resolve_any(&kind)?;
+    Ok(Json(impact::preview_kind(&state, &kind).await))
 }
 
 /// 接线概览的两侧事实：入口（真实监听）与出口（接线网卡）。只读。
@@ -1562,4 +1576,31 @@ async fn app_kernel_upload(
     )
     .map(Json)
     .map_err(bad_req)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `/apps/manage` 上的七张卡都要能回答「接线」与「影响面」。
+    /// 之前只认 `AppId` 闭集，三个平台应用被 400，卡片永远写「读不到」。
+    #[test]
+    fn every_manage_card_is_a_known_kind() {
+        for kind in
+            ["mihomo", "sing-box", "tailscale", "zerotier", "adguard", "mosquitto", "docker"]
+        {
+            assert!(resolve_any(kind).is_ok(), "{kind} 应当被认作已知应用");
+        }
+        assert!(resolve_any("nginx").is_err());
+        assert!(resolve_any("").is_err());
+    }
+
+    /// 平台应用仍然不是核心应用：要 `AppId` 的那些路径（启停、配置、内核）
+    /// 不能因为本批放开了两个只读口子就跟着放行。
+    #[test]
+    fn platform_kind_is_not_a_core_app() {
+        assert!(resolve("adguard").is_err());
+        assert!(resolve("docker").is_err());
+        assert!(resolve("mihomo").is_ok());
+    }
 }

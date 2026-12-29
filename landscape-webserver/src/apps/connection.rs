@@ -18,12 +18,20 @@ use super::wiring;
 use crate::system::ports;
 
 /// `ss` 里该应用的进程名。`comm` 最多 15 字节，比较时按端口模块同一口径截断。
-fn process_names(id: AppId) -> &'static [&'static str] {
-    match id {
-        AppId::Mihomo => &["mihomo"],
-        AppId::SingBox => &["sing-box"],
-        AppId::Tailscale => &["tailscaled"],
-        AppId::Zerotier => &["zerotier-one"],
+///
+/// 按 kind 串而不是 `AppId` 取：三个平台应用（AdGuard Home / Mosquitto / Docker）
+/// 不在 `AppId` 闭集里，但它们在 `/apps/manage` 上是同样的卡片，也照样要回答
+/// 「谁在听、听在哪」——读不到不是「没有监听」，是这条接口没覆盖它们。
+pub(crate) fn process_names(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "mihomo" => &["mihomo"],
+        "sing-box" => &["sing-box"],
+        "tailscale" => &["tailscaled"],
+        "zerotier" => &["zerotier-one"],
+        "adguard" => &["AdGuardHome"],
+        "mosquitto" => &["mosquitto"],
+        "docker" => &["dockerd", "containerd"],
+        _ => &[],
     }
 }
 
@@ -32,7 +40,7 @@ fn comm_matches(actual: &str, expected: &str) -> bool {
 }
 
 /// `ss` 的 process 列可能写成 `a / b`（SO_REUSEPORT 多个同名进程）。
-fn owned_by(process: Option<&str>, expected: &[&str]) -> bool {
+pub(crate) fn owned_by(process: Option<&str>, expected: &[&str]) -> bool {
     process.is_some_and(|p| {
         p.split(" / ").any(|name| expected.iter().any(|want| comm_matches(name, want)))
     })
@@ -53,8 +61,8 @@ fn bind_scope(addr: &str) -> &'static str {
     }
 }
 
-fn entry_json(id: AppId, binds: &[(u16, ports::PortBind)]) -> Value {
-    let want = process_names(id);
+fn entry_json(kind: &str, binds: &[(u16, ports::PortBind)]) -> Value {
+    let want = process_names(kind);
     let mut items: Vec<Value> = binds
         .iter()
         .filter(|(_, b)| owned_by(b.process.as_deref(), want))
@@ -126,28 +134,74 @@ async fn egress_of(id: AppId) -> Value {
     egress_json(row.as_ref(), super::tun_flag(id))
 }
 
+/// 平台应用的出口是「事实上的没有」：它们不建自己接管的网卡，谁从它们那侧
+/// 出去是容器/上游自己决定的，不是这台面板分配的接线。写 `supported:false` +
+/// `reason`，界面照旧写「不接线」，别让它看起来像读不到。
+fn platform_egress() -> Value {
+    json!({ "supported": false, "reason": "platform_app_has_no_egress_iface" })
+}
+
 /// 只读快照：入口监听 + 出口接线。读不到就说读不到，不补空值。
-pub async fn snapshot(id: AppId) -> Value {
+pub async fn snapshot_kind(kind: &str) -> Value {
     let entry = match ports::listen_binds().await {
-        Ok(binds) => entry_json(id, &binds),
+        Ok(binds) => entry_json(kind, &binds),
         Err(e) => json!({ "items": [], "probe": "unavailable", "error": e.to_string() }),
     };
-    json!({
-        "kind": id.key(),
-        "entry": entry,
-        "egress": egress_of(id).await,
-    })
+    let egress = match AppId::from_key(kind) {
+        Some(id) => egress_of(id).await,
+        None => platform_egress(),
+    };
+    json!({ "kind": kind, "entry": entry, "egress": egress })
 }
 
 pub async fn handler(kind: String) -> Result<Json<Value>, (axum::http::StatusCode, String)> {
-    let id = super::resolve(&kind)?;
-    Ok(Json(snapshot(id).await))
+    super::resolve_any(&kind)?;
+    Ok(Json(snapshot_kind(&kind).await))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// 三个平台应用也要能被 `ss` 认出来：只按 `AppId` 取进程名时，这三张卡
+    /// 在 `/apps/manage` 上永远显示「读不到」。
+    #[test]
+    fn platform_apps_have_process_names() {
+        assert_eq!(process_names("adguard"), &["AdGuardHome"]);
+        assert_eq!(process_names("mosquitto"), &["mosquitto"]);
+        assert_eq!(process_names("docker"), &["dockerd", "containerd"]);
+        assert!(process_names("nope").is_empty());
+        // 核心应用的名字不能被改坏
+        assert_eq!(process_names("tailscale"), &["tailscaled"]);
+    }
+
+    /// 平台应用的出口是「事实上的没有」，不是「读不到」。
+    #[test]
+    fn platform_egress_is_explicitly_not_supported() {
+        let v = platform_egress();
+        assert_eq!(v["supported"], false);
+        assert_eq!(v["reason"], "platform_app_has_no_egress_iface");
+    }
+
+    /// 平台应用的真实监听照样只认自己的进程。
+    #[test]
+    fn platform_entry_keeps_own_listener_only() {
+        let binds = vec![(
+            53,
+            ports::PortBind {
+                proto: "tcp".into(),
+                addr: "127.0.0.1:53".into(),
+                process: Some("AdGuardHome".into()),
+                pid: Some(20),
+            },
+        )];
+        let v = entry_json("adguard", &binds);
+        assert_eq!(v["items"].as_array().unwrap().len(), 1);
+        assert_eq!(v["items"][0]["scope"], "loopback");
+        // 换个应用读同一批监听：不属于它，就不该出现在它的接线里。
+        let v = entry_json("mosquitto", &binds);
+        assert_eq!(v["items"].as_array().unwrap().len(), 0);
+    }
     #[test]
     fn wildcard_binds_count_as_all_interfaces() {
         assert_eq!(bind_scope("0.0.0.0:9090"), "all");
@@ -190,7 +244,7 @@ mod tests {
                 },
             ),
         ];
-        let v = entry_json(AppId::Mihomo, &binds);
+        let v = entry_json("mihomo", &binds);
         let items = v["items"].as_array().unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0]["scope"], "loopback");

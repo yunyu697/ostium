@@ -40,6 +40,45 @@ fn endpoints(id: AppId) -> Endpoints {
     Endpoints { ports: m.listen_ports(), ifaces: m.impact_ifaces }
 }
 
+/// Docker 的容器网段网桥：FLOW 把 LAN 流量导到它上面时，停 Docker 就断这条流。
+const DOCKER_BRIDGE: &str = "docker0";
+
+/// 平台应用（AdGuard Home / Mosquitto / Docker）不在 `AppId` 闭集里，但同样会
+/// 被数据面指着：静态 NAT 的 `lan_port` 可以落在它们真在听的端口上，Docker 还会
+/// 被 FLOW 当出口网卡用。端口不抄安装器常量，直接取 `ss` 此刻的真监听——
+/// Mosquitto 的端口用户能改，抄一份常量就会在改完之后对不上。
+fn platform_ifaces(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "docker" => &[DOCKER_BRIDGE],
+        _ => &[],
+    }
+}
+
+async fn listening_ports(kind: &str) -> Vec<u16> {
+    let names = super::connection::process_names(kind);
+    let Ok(binds) = crate::system::ports::listen_binds().await else {
+        return vec![];
+    };
+    let mut ports: Vec<u16> = binds
+        .iter()
+        .filter(|(_, b)| super::connection::owned_by(b.process.as_deref(), names))
+        .map(|(port, _)| *port)
+        .collect();
+    ports.sort_unstable();
+    ports.dedup();
+    ports
+}
+
+async fn endpoints_of(kind: &str) -> Endpoints {
+    match AppId::from_key(kind) {
+        Some(id) => endpoints(id),
+        None => Endpoints {
+            ports: listening_ports(kind).await,
+            ifaces: platform_ifaces(kind),
+        },
+    }
+}
+
 fn snapshot_path(kind: &str) -> PathBuf {
     LAND_HOME_PATH.join("apps").join(kind).join("impact_snapshot.json")
 }
@@ -174,8 +213,8 @@ impl Scan {
 }
 
 /// 只读扫描：停用前给界面看「会一起动到哪些设置」。
-async fn scan(state: &LandscapeApp, id: AppId) -> Scan {
-    let ep = endpoints(id);
+async fn scan(state: &LandscapeApp, kind: &str) -> Scan {
+    let ep = endpoints_of(kind).await;
     let (mut flows, mut dst_ips, mut nat4) = (vec![], vec![], vec![]);
 
     if let Ok(all) = state.managed.flow_rule_service.list().await {
@@ -214,10 +253,14 @@ async fn scan(state: &LandscapeApp, id: AppId) -> Scan {
 }
 
 /// 预览：`{"total":0,...}` 说明这个应用目前没有被数据面引用。
-pub async fn preview(state: &LandscapeApp, id: AppId) -> serde_json::Value {
-    let s = scan(state, id).await;
+///
+/// 按 kind 串预览：四个核心应用与三个平台应用走同一条扫描，
+/// 只有端口与网卡的取法不同（`endpoints_of`）。不再提供 `AppId` 版本——
+/// 两条入口会让「平台应用读不到」这种缺口没人发现。
+pub async fn preview_kind(state: &LandscapeApp, kind: &str) -> serde_json::Value {
+    let s = scan(state, kind).await;
     let mut v = s.to_json();
-    v["pending_restore"] = json!(pending(id.key()));
+    v["pending_restore"] = json!(pending(kind));
     v
 }
 
@@ -226,7 +269,7 @@ pub async fn preview(state: &LandscapeApp, id: AppId) -> serde_json::Value {
 /// 任何一条没置灰成功都如实报出来：宁可界面上多一行「2 条没改成」，
 /// 也不要让用户以为数据面已经干净了。
 pub async fn quiesce(state: &LandscapeApp, id: AppId) -> serde_json::Value {
-    let s = scan(state, id).await;
+    let s = scan(state, id.key()).await;
     if s.is_empty() {
         return json!({ "total": 0, "disabled": 0, "items": [], "failed": [] });
     }
@@ -457,6 +500,24 @@ mod tests {
         }
     }
 
+    /// 平台应用的引用面：端口来自真监听，网卡只有 Docker 的 docker0。
+    /// 抄常量会造成「Mosquitto 改端口之后 NAT 命中判错」，所以这里只认事实。
+    #[test]
+    fn platform_endpoints_only_declare_real_networks() {
+        assert_eq!(platform_ifaces("docker"), &["docker0"]);
+        assert!(platform_ifaces("adguard").is_empty());
+        assert!(platform_ifaces("mosquitto").is_empty());
+        // 静态 NAT 落在它真在听的端口上才算依赖
+        let ep = Endpoints {
+            ports: vec![1883],
+            ifaces: platform_ifaces("mosquitto"),
+        };
+        assert!(nat_hits_app(&nat_with(1883, Some(StaticNatV4Target::Local)), &ep));
+        assert!(!nat_hits_app(&nat_with(1884, Some(StaticNatV4Target::Local)), &ep));
+        // Docker 没有自己的监听端口：任何端口都不该算它的依赖
+        let ep = Endpoints { ports: vec![], ifaces: platform_ifaces("docker") };
+        assert!(!nat_hits_app(&nat_with(2375, Some(StaticNatV4Target::Local)), &ep));
+    }
     #[test]
     fn snapshot_roundtrip_keeps_previous_state() {
         let snap = Snapshot {
