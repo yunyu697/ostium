@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ListTable from "@/components/common/ListTable.vue";
+import type { ListColumn } from "@/components/common/listTable";
 import {
   delete_capture,
   download_capture,
@@ -11,14 +13,30 @@ import {
 } from "@/api/systemCapture";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import {
+  NAlert,
   NButton,
   NInput,
   NInputNumber,
+  NModal,
   NPopconfirm,
   NSelect,
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+
+/**
+ * 抓包页（N67）：按 T2 清单骨架（帧 f-t2）重排。
+ *
+ * 旧页是两张 `pg-card`：启动表单卡在上、记录卡在下，表单常年占掉首屏 200 高，
+ * 而这一页真正要读的是「哪些抓包在跑、什么时候停的、pcap 多大」。帧 f-t2 的形态是
+ * 页头（动作在页头）→ 一块砖（58 高 chip 条 + 右缘读数）→ 行表（line 档 56），
+ * 所以启动参数收进 560 弹窗（页头唯一主色键），砖里只留归类 chip 与清单。
+ *
+ * 三档归类按状态切（全部 / 抓包中 / 已完成 / 失败），与帧的 chip 分段同构；
+ * 行上动作只有 停止 / 下载 / 删除 三条文字链，不挂第二份读数。
+ */
+
+type StateFilter = "all" | "running" | "done" | "failed";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -33,6 +51,8 @@ const loading = ref(true);
 const loadError = ref("");
 const starting = ref(false);
 const busyId = ref("");
+const stateFilter = ref<StateFilter>("all");
+const startOpen = ref(false);
 const form = reactive({
   iface: "",
   filter: "",
@@ -57,6 +77,96 @@ const canStart = computed(
     form.seconds <= 3600,
 );
 
+const isRunning = (item: CaptureItem) =>
+  item.running || item.status === "running" || item.status === "starting";
+
+const counts = computed(() => {
+  const items = snapshot.value.captures;
+  return {
+    all: items.length,
+    running: items.filter(isRunning).length,
+    done: items.filter((item) => item.status === "stopped").length,
+    failed: items.filter((item) => item.status === "failed").length,
+  };
+});
+
+const chips = computed(() => [
+  {
+    key: "all" as StateFilter,
+    label: t("capture.chip_all", { n: counts.value.all }),
+  },
+  {
+    key: "running" as StateFilter,
+    label: t("capture.chip_running", { n: counts.value.running }),
+  },
+  {
+    key: "done" as StateFilter,
+    label: t("capture.chip_done", { n: counts.value.done }),
+  },
+  {
+    key: "failed" as StateFilter,
+    label: t("capture.chip_failed", { n: counts.value.failed }),
+  },
+]);
+
+const rows = computed<CaptureItem[]>(() => {
+  const items = snapshot.value.captures;
+  switch (stateFilter.value) {
+    case "running":
+      return items.filter(isRunning);
+    case "done":
+      return items.filter((item) => item.status === "stopped");
+    case "failed":
+      return items.filter((item) => item.status === "failed");
+    default:
+      return items;
+  }
+});
+
+const cols = computed<ListColumn[]>(() => [
+  { key: "time", label: t("capture.col_time"), w: "180px" },
+  { key: "iface", label: t("capture.col_iface"), w: "120px" },
+  { key: "filter", label: t("capture.col_filter") },
+  {
+    key: "duration",
+    label: t("capture.col_duration"),
+    w: "100px",
+    align: "right",
+  },
+  { key: "size", label: t("capture.col_size"), w: "100px", align: "right" },
+  { key: "status", label: t("capture.col_status"), w: "120px" },
+  { key: "act", label: t("capture.col_actions"), w: "200px", align: "right" },
+]);
+
+const meta = computed(() =>
+  t("capture.meta", {
+    shown: rows.value.length,
+    total: snapshot.value.captures.length,
+  }),
+);
+
+const lede = computed(() =>
+  snapshot.value.dir
+    ? t("capture.lede_dir", { dir: snapshot.value.dir })
+    : t("capture.lede"),
+);
+
+const emptyTitle = computed(() =>
+  loadError.value
+    ? t("capture.err_title")
+    : stateFilter.value === "all"
+      ? t("capture.empty_title")
+      : t("capture.empty_filter_title"),
+);
+
+const emptyHint = computed(() =>
+  loadError.value
+    ? t("capture.err_hint", { err: loadError.value })
+    : stateFilter.value === "all"
+      ? t("capture.empty_hint")
+      : t("capture.empty_filter_hint"),
+);
+
 function errorText(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
@@ -64,7 +174,9 @@ function errorText(error: unknown): string {
 
 function formatTime(secs: number): string {
   if (!secs) return "—";
-  return new Date(secs * 1000).toLocaleString("zh-CN", { hour12: false });
+  const date = new Date(secs * 1000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 function formatSize(bytes: number): string {
@@ -75,7 +187,7 @@ function formatSize(bytes: number): string {
 }
 
 function formatDuration(secs: number): string {
-  if (secs <= 0) return "0 秒";
+  if (secs <= 0) return "—";
   if (secs < 60) return `${secs} 秒`;
   const m = Math.floor(secs / 60);
   const s = secs % 60;
@@ -107,7 +219,7 @@ onMounted(async () => {
   await refresh();
   pollTimer = window.setInterval(() => {
     if (document.hidden || loading.value) return;
-    if (snapshot.value.captures.some((item) => item.running)) {
+    if (snapshot.value.captures.some(isRunning)) {
       void refresh(true);
     }
   }, 5000);
@@ -116,6 +228,10 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   if (pollTimer) window.clearInterval(pollTimer);
 });
+
+function openStart() {
+  startOpen.value = true;
+}
 
 async function start() {
   if (!canStart.value) {
@@ -131,6 +247,8 @@ async function start() {
       seconds: Number(form.seconds),
     });
     message.success(t("capture.started"));
+    stateFilter.value = "all";
+    startOpen.value = false;
     await refresh();
   } catch (error) {
     message.error(errorText(error));
@@ -184,451 +302,320 @@ async function download(item: CaptureItem) {
 </script>
 
 <template>
-  <div class="pg">
+  <div class="pg-page pg-wide cap-page">
     <div class="pg-head">
-      <div>
+      <div class="cap-head__text">
         <h1 class="pg-title">{{ t("capture.title") }}</h1>
-        <div class="pg-lede">{{ t("capture.lede") }}</div>
+        <div class="pg-lede">{{ lede }}</div>
       </div>
-      <PageFresh @refresh="refresh()" />
+      <PageFresh @refresh="refresh" />
+      <NButton
+        type="primary"
+        size="small"
+        :disabled="!snapshot.supported"
+        @click="openStart"
+      >
+        {{ t("capture.start") }}
+      </NButton>
     </div>
 
-    <div v-if="loadError" class="cap-alert">{{ loadError }}</div>
-    <div v-if="!snapshot.supported" class="cap-alert">
+    <NAlert v-if="loadError" type="error" :bordered="false" class="cap-alert">
+      {{ loadError }}
+    </NAlert>
+    <NAlert
+      v-else-if="!snapshot.supported"
+      type="warning"
+      :bordered="false"
+      class="cap-alert"
+    >
       {{ t("capture.unsupported") }}
-    </div>
+    </NAlert>
 
-    <section class="pg-card cap-form-card">
-      <div class="cap-card-head">
-        <div>
-          <strong>{{ t("capture.start_title") }}</strong>
-          <span class="cap-sub">{{ t("capture.start_desc") }}</span>
-        </div>
-        <span v-if="snapshot.dir" class="cap-dir" :title="snapshot.dir">{{
-          snapshot.dir
-        }}</span>
+    <n-card class="pg-card cap-card" size="small">
+      <div class="pg-tools pg-tools--bar">
+        <button
+          v-for="chip in chips"
+          :key="chip.key"
+          type="button"
+          class="pg-chip"
+          :class="{ 'is-on': stateFilter === chip.key }"
+          @click="stateFilter = chip.key"
+        >
+          {{ chip.label }}
+        </button>
+        <span class="pg-tools__gap"></span>
+        <span class="pg-tools__meta">{{ meta }}</span>
       </div>
-      <div class="cap-form">
-        <label class="cap-field">
-          <span>{{ t("capture.field_iface") }}</span>
-          <n-select
-            v-model:value="form.iface"
-            :options="ifaceOptions"
-            :disabled="ifaceOptions.length === 0"
-            :placeholder="t('capture.iface_ph')"
-          />
-        </label>
-        <label class="cap-field cap-field-wide">
-          <span>{{ t("capture.field_filter") }}</span>
-          <n-input
-            v-model:value="form.filter"
-            :maxlength="200"
-            :placeholder="t('capture.filter_ph')"
-          />
-        </label>
-        <label class="cap-field">
-          <span>{{ t("capture.field_seconds") }}</span>
-          <n-input-number
-            v-model:value="form.seconds"
-            :min="10"
-            :max="3600"
-            :step="10"
-            :show-button="false"
-          />
-        </label>
-        <label class="cap-field">
-          <span>{{ t("capture.field_note") }}</span>
-          <n-input
-            v-model:value="form.note"
-            :maxlength="80"
-            :placeholder="t('capture.note_ph')"
-          />
-        </label>
-        <div class="cap-form-action">
-          <n-button
+
+      <ListTable
+        :cols="cols"
+        :rows="rows"
+        density="line"
+        :loading="loading"
+        :empty-title="emptyTitle"
+        :empty-hint="emptyHint"
+      >
+        <template #cell-time="{ row }">
+          <span class="cap-mono cap-dim">{{ formatTime(row.created_at) }}</span>
+        </template>
+        <template #cell-iface="{ row }">
+          <span class="cap-mono">{{ row.iface }}</span>
+        </template>
+        <template #cell-filter="{ row }">
+          <span class="cap-filter" :title="row.filter || row.note">
+            <span class="cap-filter__v">{{ row.filter || "—" }}</span>
+            <span v-if="row.note" class="cap-filter__n">{{ row.note }}</span>
+          </span>
+        </template>
+        <template #cell-duration="{ row }">
+          <span class="cap-num">{{ formatDuration(row.duration) }}</span>
+        </template>
+        <template #cell-size="{ row }">
+          <span class="cap-num">{{ formatSize(row.size) }}</span>
+        </template>
+        <template #cell-status="{ row }">
+          <span class="cap-st" :class="`is-${row.status}`">
+            <i></i>{{ t(`capture.status_${row.status}`) }}
+          </span>
+        </template>
+        <template #cell-act="{ row }">
+          <div class="cap-acts">
+            <button
+              v-if="isRunning(row)"
+              type="button"
+              class="list-act is-muted"
+              :disabled="busyId === row.id"
+              @click="stop(row)"
+            >
+              {{ t("capture.stop") }}
+            </button>
+            <button
+              v-else
+              type="button"
+              class="list-act is-muted"
+              :disabled="busyId === row.id || row.status === 'failed'"
+              @click="download(row)"
+            >
+              {{ t("capture.download") }}
+            </button>
+            <NPopconfirm @positive-click="remove(row)">
+              <template #trigger>
+                <button
+                  type="button"
+                  class="list-act is-danger"
+                  :disabled="busyId === row.id"
+                >
+                  {{ t("common.delete") }}
+                </button>
+              </template>
+              {{ t("capture.delete_confirm") }}
+            </NPopconfirm>
+          </div>
+        </template>
+      </ListTable>
+
+      <p
+        v-if="snapshot.captures.some((item) => item.last_error)"
+        class="cap-note"
+      >
+        <span
+          v-for="item in snapshot.captures.filter((it) => it.last_error)"
+          :key="item.id"
+          class="cap-note__line"
+          >{{ item.iface }} · {{ item.last_error }}</span
+        >
+      </p>
+    </n-card>
+
+    <NModal
+      v-model:show="startOpen"
+      preset="card"
+      :title="t('capture.start')"
+      style="width: 560px"
+      :mask-closable="false"
+    >
+      <div class="form-grid is-single cap-form">
+        <div class="form-row">
+          <span class="form-label">{{ t("capture.field_iface") }}</span>
+          <div class="form-ctl">
+            <NSelect
+              v-model:value="form.iface"
+              :options="ifaceOptions"
+              :disabled="ifaceOptions.length === 0"
+              :placeholder="t('capture.iface_ph')"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("capture.field_filter") }}</span>
+          <div class="form-ctl is-auto">
+            <NInput
+              v-model:value="form.filter"
+              :maxlength="200"
+              :placeholder="t('capture.filter_ph')"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("capture.field_seconds") }}</span>
+          <div class="form-ctl">
+            <NInputNumber
+              v-model:value="form.seconds"
+              :min="10"
+              :max="3600"
+              :step="10"
+              :show-button="false"
+            />
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">{{ t("capture.field_note") }}</span>
+          <div class="form-ctl">
+            <NInput
+              v-model:value="form.note"
+              :maxlength="80"
+              :placeholder="t('capture.note_ph')"
+            />
+          </div>
+        </div>
+      </div>
+      <p class="cap-hint">{{ t("capture.hint") }}</p>
+      <div class="cap-modal-foot">
+        <span class="cap-note__t">{{ t("capture.modal_foot") }}</span>
+        <div class="cap-modal-acts">
+          <NButton :disabled="starting" @click="startOpen = false">
+            {{ t("capture.cancel") }}
+          </NButton>
+          <NButton
             type="primary"
-            size="small"
             :loading="starting"
             :disabled="!canStart"
             @click="start"
-            >{{ t("capture.start") }}</n-button
           >
+            {{ t("capture.start") }}
+          </NButton>
         </div>
       </div>
-      <div class="cap-hint">{{ t("capture.hint") }}</div>
-    </section>
-
-    <section class="pg-card cap-list-card">
-      <div class="cap-card-head">
-        <div>
-          <strong>{{ t("capture.list_title") }}</strong>
-          <span class="cap-sub">{{ t("capture.list_desc") }}</span>
-        </div>
-        <span class="cap-count">{{
-          t("capture.count", { n: snapshot.captures.length })
-        }}</span>
-      </div>
-
-      <div class="cap-table-wrap">
-        <table class="cap-table">
-          <thead>
-            <tr>
-              <th>{{ t("capture.col_time") }}</th>
-              <th>{{ t("capture.col_iface") }}</th>
-              <th>{{ t("capture.col_filter") }}</th>
-              <th class="num">{{ t("capture.col_duration") }}</th>
-              <th class="num">{{ t("capture.col_size") }}</th>
-              <th>{{ t("capture.col_status") }}</th>
-              <th class="act">{{ t("capture.col_actions") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in snapshot.captures" :key="item.id">
-              <td class="time">{{ formatTime(item.created_at) }}</td>
-              <td class="mono">{{ item.iface }}</td>
-              <td class="filter" :title="item.filter || item.note">
-                <span class="filter-text">{{ item.filter || "—" }}</span>
-                <span v-if="item.note" class="note">{{ item.note }}</span>
-              </td>
-              <td class="num">{{ formatDuration(item.duration) }}</td>
-              <td class="num">{{ formatSize(item.size) }}</td>
-              <td>
-                <span class="cap-status" :class="`is-${item.status}`">
-                  <i></i>{{ t(`capture.status_${item.status}`) }}
-                </span>
-                <span
-                  v-if="item.last_error"
-                  class="cap-error"
-                  :title="item.last_error"
-                  >{{ item.last_error }}</span
-                >
-              </td>
-              <td class="act">
-                <div class="cap-actions">
-                  <button
-                    v-if="item.running"
-                    type="button"
-                    class="list-act is-muted"
-                    :disabled="busyId === item.id"
-                    @click="stop(item)"
-                  >
-                    {{ t("capture.stop") }}
-                  </button>
-                  <button
-                    v-if="!item.running"
-                    type="button"
-                    class="list-act is-muted"
-                    :disabled="busyId === item.id"
-                    @click="download(item)"
-                  >
-                    {{ t("capture.download") }}
-                  </button>
-                  <n-popconfirm @positive-click="remove(item)">
-                    <template #trigger>
-                      <button
-                        type="button"
-                        class="list-act is-danger"
-                        :disabled="busyId === item.id"
-                      >
-                        {{ t("common.delete") }}
-                      </button>
-                    </template>
-                    {{ t("capture.delete_confirm") }}
-                  </n-popconfirm>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="loading">
-              <td colspan="7">
-                <div class="cap-empty">{{ t("common.loading") }}</div>
-              </td>
-            </tr>
-            <tr v-else-if="snapshot.captures.length === 0">
-              <td colspan="7">
-                <div class="cap-empty">{{ t("capture.empty") }}</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    </NModal>
   </div>
 </template>
 
 <style scoped>
+.cap-head__text {
+  flex: 1;
+  min-width: 0;
+}
 .cap-alert {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid
-    color-mix(in srgb, var(--hig-warn) 40%, var(--hig-separator));
-  border-radius: var(--hig-r-ctl);
-  background: color-mix(in srgb, var(--hig-warn) 8%, var(--hig-card));
-  color: var(--hig-text2);
-  font-size: 13px;
-  line-height: 20px;
+  margin-bottom: 12px;
 }
-
-.cap-form-card,
-.cap-list-card {
-  margin-bottom: 20px;
+.cap-card {
   min-width: 0;
 }
-
-.cap-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--hig-separator);
-}
-
-.cap-card-head strong {
-  display: block;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--hig-text);
-}
-
-.cap-sub {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--hig-text3);
-}
-
-.cap-dir,
-.cap-count {
-  margin-left: auto;
-  flex: none;
-  max-width: 45%;
+/* 行：时间/接口走等宽小字，过滤表达式主行 + 备注副行（都在 line 档 56 内两行） */
+.cap-mono {
+  font-family: var(--font-mono);
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-txt);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  color: var(--hig-text3);
 }
-
-.cap-form {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 160px 220px auto;
-  gap: 16px;
-  align-items: end;
-  padding: 16px 0 4px;
+.cap-dim {
+  color: var(--v0-mut);
 }
-
-.cap-field {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.cap-field > span {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--hig-text3);
-}
-
-.cap-field-wide {
-  min-width: 0;
-}
-
-.cap-form-action {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.cap-hint {
-  padding-top: 8px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--hig-text3);
-}
-
-.cap-table-wrap {
-  overflow-x: auto;
-}
-
-.cap-table {
-  width: 100%;
-  min-width: 720px;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.cap-table th {
-  height: 36px;
-  padding: 0 12px;
-  background: var(--hig-field);
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text3);
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.cap-table th:first-child,
-.cap-table td:first-child {
-  padding-left: 20px;
-}
-
-.cap-table th:last-child,
-.cap-table td:last-child {
-  padding-right: 20px;
-}
-
-.cap-table td {
-  height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text2);
-  vertical-align: middle;
-}
-
-.cap-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.cap-table th:nth-child(1) {
-  width: 17%;
-}
-
-.cap-table th:nth-child(2) {
-  width: 12%;
-}
-
-.cap-table th:nth-child(3) {
-  width: 22%;
-}
-
-.cap-table th:nth-child(4) {
-  width: 12%;
-}
-
-.cap-table th:nth-child(5) {
-  width: 11%;
-}
-
-.cap-table th:nth-child(6) {
-  width: 12%;
-}
-
-.cap-table th:nth-child(7) {
-  width: 14%;
-}
-
-.cap-table .num {
-  text-align: right;
+.cap-num {
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-mut);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-
-.cap-table .act {
-  text-align: right;
-}
-
-.cap-table .mono,
-.cap-table .time {
-  font-family: var(--hig-font-mono);
-  font-size: 12px;
-}
-
-.cap-table .filter {
+.cap-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
-
-.filter-text {
-  display: block;
+.cap-filter__v {
+  font-family: var(--font-mono);
+  font-size: var(--v0-fs-cap);
+  line-height: 18px;
+  color: var(--v0-txt);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--hig-font-mono);
-  font-size: 12px;
-  color: var(--hig-text);
 }
-
-.note {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.cap-filter__n {
   font-size: 11px;
-  line-height: 16px;
-  color: var(--hig-text3);
+  line-height: 15px;
+  color: var(--v0-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-.cap-status {
+.cap-st {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-txt);
   white-space: nowrap;
 }
-
-.cap-status i {
+.cap-st i {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--hig-text3);
+  background: var(--v0-faint);
 }
-
-.cap-status.is-running i {
-  background: var(--hig-ok);
+.cap-st.is-running i,
+.cap-st.is-starting i {
+  background: var(--v0-ok);
 }
-
-.cap-status.is-stopped i {
-  background: var(--hig-info, var(--hig-accent));
+.cap-st.is-failed i {
+  background: var(--v0-bad);
 }
-
-.cap-status.is-failed i {
-  background: var(--hig-danger);
+.cap-st.is-failed {
+  color: var(--v0-bad);
 }
-
-.cap-error {
-  display: block;
+.cap-acts {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+.cap-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--v0-cell-pad) 0 0;
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-bad);
+}
+.cap-note__line {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
-  color: var(--hig-danger);
 }
-
-.cap-actions {
+.cap-hint {
+  margin: 12px 0 0;
+  font-size: var(--v0-fs-cap);
+  line-height: 18px;
+  color: var(--v0-faint);
+}
+.cap-modal-foot {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
 }
-
-.cap-empty {
-  padding: 28px 0;
-  text-align: center;
-  color: var(--hig-text3);
-  font-size: 13px;
+.cap-note__t {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--v0-fs-cap);
+  color: var(--v0-faint);
 }
-
-@media (max-width: 1100px) {
-  .cap-form {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-  }
-
-  .cap-field-wide {
-    grid-column: 1 / -1;
-  }
-
-  .cap-form-action {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 760px) {
-  .cap-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .cap-dir {
-    display: none;
-  }
+.cap-modal-acts {
+  display: flex;
+  gap: 8px;
+  flex: none;
 }
 </style>
