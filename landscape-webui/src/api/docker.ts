@@ -112,6 +112,26 @@ export async function get_docker_images(): Promise<DockerImageSummary[]> {
   return data.map((d: any) => new DockerImageSummary(d));
 }
 
+/**
+ * `/docker/networks`：`LandscapeDockerNetwork` 的字段一一对应。
+ * `/links` 的「容器网段」行要的是网桥名（`iface_name`）、网段（`ip_info`）与该网络上的容器，
+ * 三者都在这个响应里，不另开后端口子。
+ */
+export interface DockerNetworkInfo {
+  name: string;
+  id: string;
+  driver: string | null;
+  iface_name: string;
+  containers: Record<string, { name: string; mac: string | null }>;
+  options: Record<string, string>;
+  ip_info: { subnet_ip: string; prefix: number; gateway: string } | null;
+}
+
+export async function get_docker_networks(): Promise<DockerNetworkInfo[]> {
+  const { data } = await http.get("/docker/networks");
+  return (data ?? []) as DockerNetworkInfo[];
+}
+
 export async function pull_docker_image(image_name: string): Promise<void> {
   await _pullDockerImage({ image_name, tag: null });
 }

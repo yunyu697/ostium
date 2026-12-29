@@ -30,6 +30,14 @@ import { get_iface_stats } from "@/api/metric";
 import { get_wan_quality } from "@/api/systemWanQuality";
 import { get_link_diagnostics } from "@/api/systemLinkDiagnostics";
 import { get_lan_devices } from "@/api/lan_device";
+import { get_status as get_app_status } from "@/api/apps";
+import type { TailscaleStatus } from "@/api/apps";
+import { get_docker_networks } from "@/api/docker";
+import type { DockerNetworkInfo } from "@/api/docker";
+import {
+  docker_bridge_rows,
+  tailscale_sub_parts,
+} from "@/lib/links/extra_rows";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -74,6 +82,9 @@ const dropsByIface = ref<Map<string, { count: number; secs: number }>>(
   new Map(),
 );
 const hostsByIface = ref<Map<string, number>>(new Map());
+/** 帧 L342 / L356 两行是「虚拟私有」与「容器网段」对象，行源分别是 Tailscale 运行态与 Docker 网络。 */
+const tsStatus = ref<TailscaleStatus | null>(null);
+const dockerNets = ref<DockerNetworkInfo[]>([]);
 const sortedDesc = ref(true);
 const stateFilter = ref<"all" | "running" | "idle" | "stop">("running");
 
@@ -151,6 +162,12 @@ function durationText(secs: number): string {
   return m > 0 ? `${m}m${s}s` : `${s}s`;
 }
 
+/** 按名字找 ifindex：`iface_stats` 与端口读数都以 index 为键，虚拟网与容器网桥的名字同样从这里换。 */
+function ifaceIndex(name: string): number | null {
+  const d = devs.value.find((x) => String(x.name) === name);
+  return d ? Number(d.index) : null;
+}
+
 const rows = computed<LinkRow[]>(() => {
   const out: LinkRow[] = [];
 
@@ -214,6 +231,66 @@ const rows = computed<LinkRow[]>(() => {
       to: { name: "routes.lan-devices" },
     });
   }
+
+  /**
+   * 帧 L340–353「Tailscale 出口 / 虚拟私有」：行源是 `tailscale status --json` 收敛后的运行态。
+   * 副行三段取真字段——节点数 `peer_count`、出口节点取 `prefs.exit_node_id` 是否选中（0/1）；
+   * 「经它出去」用 `online_peers`（在网节点数），不是设备表条数。
+   */
+  const ts = tsStatus.value;
+  if (ts && ts.available) {
+    const idx = ifaceIndex("tailscale0");
+    const rate = idx === null ? undefined : rateByIface.value.get(String(idx));
+    const drop = dropsByIface.value.get("tailscale0");
+    const parts = tailscale_sub_parts(
+      ts.peer_count,
+      Boolean(ts.prefs?.exit_node_id),
+    );
+    out.push({
+      key: "vpn:tailscale",
+      name: t("links.name_tailscale"),
+      sub: t("links.sub_tailscale", { n: parts.nodes, exit: parts.exit }),
+      type: t("links.type.virtual"),
+      state: ts.backend_state === "Running" ? "running" : "idle",
+      bw: mbps(rate?.down ?? 0),
+      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      drops: drop
+        ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
+        : "0",
+      // 质量探测只对 WAN 目标配：虚拟网与容器网段没有探测源，照帧第二行给「— 未探测」
+      quality: null,
+      hosts: t("links.hosts_n", { n: ts.online_peers }),
+      to: { name: "routes.app-tailscale" },
+    });
+  }
+
+  /**
+   * 帧 L354–367「Docker 网桥 / 容器网段」：行源是 `/docker/networks`，
+   * 网桥名 `iface_name`、网段 `ip_info.subnet_ip/prefix`、容器数取该网络的 `containers` 条数。
+   * 自定义网络有多少条就出多少行（一行一个网桥对象），不把多张网桥合成一行。
+   */
+  docker_bridge_rows(dockerNets.value, t("links.name_docker")).forEach((br) => {
+    const idx = ifaceIndex(br.iface);
+    const rate = idx === null ? undefined : rateByIface.value.get(String(idx));
+    const drop = dropsByIface.value.get(br.iface);
+    out.push({
+      key: br.key,
+      name: br.name,
+      sub: [br.iface, t("links.containers_n", { n: br.count }), br.subnet]
+        .filter(Boolean)
+        .join(" · "),
+      type: t("links.type.container"),
+      state: "running",
+      bw: mbps(rate?.down ?? 0),
+      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      drops: drop
+        ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
+        : "0",
+      quality: null,
+      hosts: t("links.containers_n", { n: br.count }),
+      to: { name: "routes.docker" },
+    });
+  });
 
   return out.sort((a, b) => (sortedDesc.value ? b.bw - a.bw : a.bw - b.bw));
 });
@@ -304,7 +381,7 @@ const stateDot = (s: RowState) =>
 async function refresh() {
   loading.value = true;
   try {
-    const [links, st, devList, stats, quality, diag, lanDev] =
+    const [links, st, devList, stats, quality, diag, lanDev, tsApp, dkNet] =
       await Promise.allSettled([
         get_all_wan_links(),
         get_wan_link_status(),
@@ -313,7 +390,13 @@ async function refresh() {
         get_wan_quality(),
         get_link_diagnostics(),
         get_lan_devices(),
+        get_app_status("tailscale"),
+        get_docker_networks(),
       ]);
+
+    tsStatus.value =
+      tsApp.status === "fulfilled" ? (tsApp.value?.tailscale ?? null) : null;
+    dockerNets.value = dkNet.status === "fulfilled" ? (dkNet.value ?? []) : [];
 
     wanLinks.value =
       links.status === "fulfilled"
