@@ -13,10 +13,12 @@ export default {
   export: "Export",
   settings: "Alert settings",
   timeline_t: "{n} today · plotted by time",
-  timeline_s: "Three rows are three severities, the axis is 24 hours; the row a dot sits on is how much it matters",
+  timeline_s:
+    "Three rows are three severities, the axis is 24 hours; the row a dot sits on is how much it matters",
   timeline_r: "Busiest at {h}: {n} events",
   timeline_r_empty: "Nothing plotted yet today",
-  band_note: "Blue band = the hour in view: {range} ({n} events: {c} critical / {w} warning / {i} info)",
+  band_note:
+    "Blue band = the hour in view: {range} ({n} events: {c} critical / {w} warning / {i} info)",
   hour_t: "{n} in {range}",
   hour_s: "Newest first · every row jumps straight to the object that broke",
   hour_empty: "No events in this hour. Pick another band.",

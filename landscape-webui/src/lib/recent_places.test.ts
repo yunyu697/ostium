@@ -45,8 +45,14 @@ describe("recent_places", () => {
     const yesterday = new Date(2026, 11, 28, 22, 5, 0).getTime();
     const older = new Date(2026, 11, 25, 9, 0, 0).getTime();
     expect(rel_stamp(today, now)).toEqual({ kind: "today", text: "14:18" });
-    expect(rel_stamp(lastnight, now)).toEqual({ kind: "lastnight", text: "03:31" });
-    expect(rel_stamp(yesterday, now)).toEqual({ kind: "yesterday", text: "22:05" });
+    expect(rel_stamp(lastnight, now)).toEqual({
+      kind: "lastnight",
+      text: "03:31",
+    });
+    expect(rel_stamp(yesterday, now)).toEqual({
+      kind: "yesterday",
+      text: "22:05",
+    });
     expect(rel_stamp(older, now)).toEqual({ kind: "date", text: "12-25" });
   });
 });

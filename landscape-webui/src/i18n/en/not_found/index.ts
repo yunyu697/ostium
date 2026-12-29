@@ -1,11 +1,11 @@
 export default {
   title: "This address no longer exists",
-  desc:
-    "The object was deleted, the page was renamed, or the link is mistyped. Which object were you looking for?",
+  desc: "The object was deleted, the page was renamed, or the link is mistyped. Which object were you looking for?",
   act_home: "Back to overview",
   act_search: "Search objects",
   search_hint: "Filter by page name or path",
-  search_empty: "No matching page name — try another word, or go back to the overview",
+  search_empty:
+    "No matching page name — try another word, or go back to the overview",
   trace_hint: "Click to copy this line; include it when reporting",
   trace_copy_ok: "Trace copied",
   trace_copy_fail: "Copy failed — copy this line by hand",

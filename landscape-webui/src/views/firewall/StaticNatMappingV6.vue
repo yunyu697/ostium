@@ -110,7 +110,11 @@ async function del(rule: StaticNatMappingV6Config) {
 const cols: ListColumn[] = [
   { key: "name", label: t("common.name"), w: "minmax(0,1.2fr)" },
   { key: "target", label: t("common.ipv6_target"), w: "minmax(0,1.9fr)" },
-  { key: "ports", label: t("nat.mapping.port_config_label"), w: "minmax(0,1.2fr)" },
+  {
+    key: "ports",
+    label: t("nat.mapping.port_config_label"),
+    w: "minmax(0,1.2fr)",
+  },
   { key: "protocol", label: t("nat.mapping.protocol"), w: "96px" },
   { key: "enable", label: t("common.status"), w: "84px" },
   { key: "actions", label: t("common.actions"), w: "180px", align: "right" },
@@ -219,12 +223,12 @@ onMounted(() => {
             ? t('common.load_error')
             : t('firewall.static_mapping_v6_empty_title')
         "
-        :empty-hint="
-          load_error ? '' : t('firewall.static_mapping_v6_empty')
-        "
+        :empty-hint="load_error ? '' : t('firewall.static_mapping_v6_empty')"
       >
         <template #cell-name="{ row }">
-          <span class="nat-name">{{ frontEndStore.MASK_INFO(rule_name(row)) }}</span>
+          <span class="nat-name">{{
+            frontEndStore.MASK_INFO(rule_name(row))
+          }}</span>
         </template>
         <template #cell-target="{ row }">
           <span class="mono">{{ target_label(row) }}</span>

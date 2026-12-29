@@ -22,7 +22,14 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { NButton, NDrawer, NDrawerContent, NDropdown, NSpin, useMessage } from "naive-ui";
+import {
+  NButton,
+  NDrawer,
+  NDrawerContent,
+  NDropdown,
+  NSpin,
+  useMessage,
+} from "naive-ui";
 import {
   ack_alert,
   list_alerts,
@@ -63,12 +70,19 @@ const sevFilter = ref<"all" | AlertSeverity>("all");
 const objFilter = ref<"" | "link" | "sys">("");
 
 const counts = computed(() => {
-  const c = { all: today_events.value.length, critical: 0, warning: 0, info: 0 };
+  const c = {
+    all: today_events.value.length,
+    critical: 0,
+    warning: 0,
+    info: 0,
+  };
   for (const e of today_events.value) c[e.severity] += 1;
   return c;
 });
 
-const severest = computed(() => (counts.value.critical > 0 ? counts.value.critical : counts.value.warning));
+const severest = computed(() =>
+  counts.value.critical > 0 ? counts.value.critical : counts.value.warning,
+);
 
 function hourOf(ts_secs: number): number {
   return new Date(ts_secs * 1000).getHours();
@@ -83,7 +97,8 @@ const hourly = computed(() => {
 
 const dense_hour = computed(() => {
   let best = 0;
-  for (let i = 1; i < 24; i += 1) if (hourly.value[i] > hourly.value[best]) best = i;
+  for (let i = 1; i < 24; i += 1)
+    if (hourly.value[i] > hourly.value[best]) best = i;
   return best;
 });
 
@@ -102,18 +117,27 @@ function passes(e: AlertEvent): boolean {
 
 /** 轴上的散点：x 按当日内时刻，y 按严重度三行（帧 L1378 的 16% / 50% / 84%） */
 const dots = computed(() =>
-  today_events.value
-    .filter(passes)
-    .map((e) => {
-      const x = ((e.first_at * 1000 - today_start.value) / 86_400_000) * 100;
-      return { id: e.id, sev: e.severity, x: Math.min(99.9, Math.max(0.1, x)), y: ROW_TOP[e.severity] };
-    }),
+  today_events.value.filter(passes).map((e) => {
+    const x = ((e.first_at * 1000 - today_start.value) / 86_400_000) * 100;
+    return {
+      id: e.id,
+      sev: e.severity,
+      x: Math.min(99.9, Math.max(0.1, x)),
+      y: ROW_TOP[e.severity],
+    };
+  }),
 );
 
 /** 帧只标 3 条（2 红 1 橙）：所有严重（最多 2 条）+ 首条警告 */
 const marks = computed(() => {
   const list = today_events.value.filter(passes);
-  const out: { id: string; x: number; y: string; sev: AlertSeverity; text: string }[] = [];
+  const out: {
+    id: string;
+    x: number;
+    y: string;
+    sev: AlertSeverity;
+    text: string;
+  }[] = [];
   const crit = list.filter((e) => e.severity === "critical").slice(0, 2);
   const warn = list.filter((e) => e.severity === "warning").slice(0, 1);
   for (const e of [...crit, ...warn]) {
@@ -130,11 +154,15 @@ const marks = computed(() => {
 });
 
 const hour_events = computed(() =>
-  today_events.value.filter((e) => hourOf(e.first_at) === hour_sel.value && passes(e)),
+  today_events.value.filter(
+    (e) => hourOf(e.first_at) === hour_sel.value && passes(e),
+  ),
 );
 
 const rest_events = computed(() =>
-  today_events.value.filter((e) => hourOf(e.first_at) !== hour_sel.value && passes(e)),
+  today_events.value.filter(
+    (e) => hourOf(e.first_at) !== hour_sel.value && passes(e),
+  ),
 );
 
 function pad(n: number): string {
@@ -167,7 +195,9 @@ function objName(e: AlertEvent): string {
   if (e.source === "disk") return t("event_log.obj_disk");
   if (e.source === "cert") return t("event_log.obj_cert");
   if (e.source === "observability")
-    return e.kind.startsWith("syslog") ? t("event_log.obj_syslog") : t("event_log.obj_flow");
+    return e.kind.startsWith("syslog")
+      ? t("event_log.obj_syslog")
+      : t("event_log.obj_flow");
   if (e.source === "test") return t("event_log.obj_test");
   return t("event_log.obj_system");
 }
@@ -177,7 +207,8 @@ function noteOf(e: AlertEvent): string {
   if (e.count > 1) return t("event_log.note_times", { n: e.count });
   if (e.resolved) return t("event_log.note_resolved");
   if (e.acknowledged) return t("event_log.note_acked");
-  if (e.silenced_until && e.silenced_until * 1000 > now.value) return t("event_log.note_silenced");
+  if (e.silenced_until && e.silenced_until * 1000 > now.value)
+    return t("event_log.note_silenced");
   return t("event_log.note_open");
 }
 
@@ -243,7 +274,9 @@ const silenceOptions = computed(() => [
 
 /** 段头 + 蓝带说明共用的「当前小时」描述 */
 const band_note = computed(() => {
-  const list = today_events.value.filter((e) => hourOf(e.first_at) === hour_sel.value);
+  const list = today_events.value.filter(
+    (e) => hourOf(e.first_at) === hour_sel.value,
+  );
   const c = list.filter((e) => e.severity === "critical").length;
   const w = list.filter((e) => e.severity === "warning").length;
   const i = list.filter((e) => e.severity === "info").length;
@@ -258,7 +291,10 @@ const band_note = computed(() => {
 
 const densest_text = computed(() =>
   hourly.value[dense_hour.value] > 0
-    ? t("event_log.timeline_r", { h: pad(dense_hour.value), n: hourly.value[dense_hour.value] })
+    ? t("event_log.timeline_r", {
+        h: pad(dense_hour.value),
+        n: hourly.value[dense_hour.value],
+      })
     : t("event_log.timeline_r_empty"),
 );
 
@@ -266,7 +302,16 @@ function exportCsv() {
   const rows = today_events.value
     .slice()
     .sort((a, b) => b.first_at - a.first_at);
-  const head = ["time", "severity", "source", "kind", "title", "count", "resolved", "acknowledged"];
+  const head = [
+    "time",
+    "severity",
+    "source",
+    "kind",
+    "title",
+    "count",
+    "resolved",
+    "acknowledged",
+  ];
   const body = rows.map((e) => [
     clockFull(e.first_at),
     e.severity,
@@ -317,43 +362,49 @@ onMounted(() => {
           {{ t("event_log.meta", { n: counts.all, m: severest }) }}
         </div>
         <div class="ev-chips">
-        <button
-          type="button"
-          class="ev-chip"
-          :class="{ on: sevFilter === 'all' }"
-          @click="sevFilter = 'all'"
-        >
-          {{ t("event_log.chip_all", { n: counts.all }) }}
-        </button>
-        <button
-          type="button"
-          class="ev-chip"
-          :class="{ on: sevFilter === 'critical' }"
-          @click="sevFilter = 'critical'"
-        >
-          {{ t("event_log.chip_critical", { n: counts.critical }) }}
-        </button>
-        <button
-          type="button"
-          class="ev-chip"
-          :class="{ on: sevFilter === 'warning' }"
-          @click="sevFilter = 'warning'"
-        >
-          {{ t("event_log.chip_warning", { n: counts.warning }) }}
-        </button>
-        <button
-          type="button"
-          class="ev-chip"
-          :class="{ on: sevFilter === 'info' }"
-          @click="sevFilter = 'info'"
-        >
-          {{ t("event_log.chip_info", { n: counts.info }) }}
-        </button>
+          <button
+            type="button"
+            class="ev-chip"
+            :class="{ on: sevFilter === 'all' }"
+            @click="sevFilter = 'all'"
+          >
+            {{ t("event_log.chip_all", { n: counts.all }) }}
+          </button>
+          <button
+            type="button"
+            class="ev-chip"
+            :class="{ on: sevFilter === 'critical' }"
+            @click="sevFilter = 'critical'"
+          >
+            {{ t("event_log.chip_critical", { n: counts.critical }) }}
+          </button>
+          <button
+            type="button"
+            class="ev-chip"
+            :class="{ on: sevFilter === 'warning' }"
+            @click="sevFilter = 'warning'"
+          >
+            {{ t("event_log.chip_warning", { n: counts.warning }) }}
+          </button>
+          <button
+            type="button"
+            class="ev-chip"
+            :class="{ on: sevFilter === 'info' }"
+            @click="sevFilter = 'info'"
+          >
+            {{ t("event_log.chip_info", { n: counts.info }) }}
+          </button>
         </div>
       </div>
       <div class="ev-tools">
-        <n-button size="small" secondary @click="exportCsv">{{ t("event_log.export") }}</n-button>
-        <n-button size="small" secondary @click="router.push('/alerts/settings')">
+        <n-button size="small" secondary @click="exportCsv">{{
+          t("event_log.export")
+        }}</n-button>
+        <n-button
+          size="small"
+          secondary
+          @click="router.push('/alerts/settings')"
+        >
           {{ t("event_log.settings") }}
         </n-button>
       </div>
@@ -367,7 +418,9 @@ onMounted(() => {
       <!-- 时间砖 300（帧 L1367） -->
       <section class="ev-brick ev-time">
         <div class="ev-bh">
-          <span class="t">{{ t("event_log.timeline_t", { n: counts.all }) }}</span>
+          <span class="t">{{
+            t("event_log.timeline_t", { n: counts.all })
+          }}</span>
           <span class="s">{{ t("event_log.timeline_s") }}</span>
           <span class="r">{{ densest_text }}</span>
         </div>
@@ -384,7 +437,10 @@ onMounted(() => {
               <div class="ev-split" style="top: 104px"></div>
               <div
                 class="ev-band"
-                :style="{ left: `${(hour_sel / 24) * 100}%`, width: `${100 / 24}%` }"
+                :style="{
+                  left: `${(hour_sel / 24) * 100}%`,
+                  width: `${100 / 24}%`,
+                }"
               ></div>
               <button
                 v-for="d in dots"
@@ -405,14 +461,25 @@ onMounted(() => {
               >
             </div>
             <div class="ev-xaxis">
-              <span v-for="h in [0, 3, 6, 9, 12, 15, 18, 21, 24]" :key="h">{{ h === 24 ? "24" : pad(h) }}</span>
+              <span v-for="h in [0, 3, 6, 9, 12, 15, 18, 21, 24]" :key="h">{{
+                h === 24 ? "24" : pad(h)
+              }}</span>
             </div>
           </div>
         </div>
         <div class="ev-legend">
-          <span><i class="ev-dot-legend is-critical"></i>{{ t("event_log.chip_critical", { n: counts.critical }) }}</span>
-          <span><i class="ev-dot-legend is-warning"></i>{{ t("event_log.chip_warning", { n: counts.warning }) }}</span>
-          <span><i class="ev-dot-legend is-info"></i>{{ t("event_log.chip_info", { n: counts.info }) }}</span>
+          <span
+            ><i class="ev-dot-legend is-critical"></i
+            >{{ t("event_log.chip_critical", { n: counts.critical }) }}</span
+          >
+          <span
+            ><i class="ev-dot-legend is-warning"></i
+            >{{ t("event_log.chip_warning", { n: counts.warning }) }}</span
+          >
+          <span
+            ><i class="ev-dot-legend is-info"></i
+            >{{ t("event_log.chip_info", { n: counts.info }) }}</span
+          >
           <span class="ev-band-note">{{ band_note }}</span>
         </div>
       </section>
@@ -420,7 +487,12 @@ onMounted(() => {
       <!-- 明细砖（帧 L1403） -->
       <section class="ev-brick flat ev-list">
         <div class="ev-list-head">
-          <span class="t">{{ t("event_log.hour_t", { range: rangeOf(hour_sel), n: hour_events.length }) }}</span>
+          <span class="t">{{
+            t("event_log.hour_t", {
+              range: rangeOf(hour_sel),
+              n: hour_events.length,
+            })
+          }}</span>
           <span class="s">{{ t("event_log.hour_s") }}</span>
           <span class="ev-sp"></span>
           <button
@@ -451,12 +523,18 @@ onMounted(() => {
             <span class="ev-time-cell">{{ clockFull(e.first_at) }}</span>
             <span class="ev-sev-dot" :class="`is-${e.severity}`"></span>
             <span class="ev-obj">{{ objName(e) }}</span>
-            <span class="ev-desc" :title="e.detail || e.title">{{ e.title }}</span>
+            <span class="ev-desc" :title="e.detail || e.title">{{
+              e.title
+            }}</span>
             <span class="ev-note">{{ noteOf(e) }}</span>
             <span class="ev-out">
-              <n-button v-if="outOf(e)" size="small" secondary @click.stop="goOutlet(e)">{{
-                t(outOf(e)!.key)
-              }}</n-button>
+              <n-button
+                v-if="outOf(e)"
+                size="small"
+                secondary
+                @click.stop="goOutlet(e)"
+                >{{ t(outOf(e)!.key) }}</n-button
+              >
               <span v-else class="ev-out-none">—</span>
             </span>
           </div>
@@ -466,7 +544,9 @@ onMounted(() => {
         </div>
 
         <div class="ev-rest-head">
-          <span class="t">{{ t("event_log.rest_head", { n: rest_events.length }) }}</span>
+          <span class="t">{{
+            t("event_log.rest_head", { n: rest_events.length })
+          }}</span>
           <span class="s">{{ t("event_log.rest_note") }}</span>
         </div>
 
@@ -480,12 +560,18 @@ onMounted(() => {
             <span class="ev-time-cell">{{ clockFull(e.first_at) }}</span>
             <span class="ev-sev-dot" :class="`is-${e.severity}`"></span>
             <span class="ev-obj">{{ objName(e) }}</span>
-            <span class="ev-desc" :title="e.detail || e.title">{{ e.title }}</span>
+            <span class="ev-desc" :title="e.detail || e.title">{{
+              e.title
+            }}</span>
             <span class="ev-note">{{ noteOf(e) }}</span>
             <span class="ev-out">
-              <n-button v-if="outOf(e)" size="small" secondary @click.stop="goOutlet(e)">{{
-                t(outOf(e)!.key)
-              }}</n-button>
+              <n-button
+                v-if="outOf(e)"
+                size="small"
+                secondary
+                @click.stop="goOutlet(e)"
+                >{{ t(outOf(e)!.key) }}</n-button
+              >
               <span v-else class="ev-out-none">—</span>
             </span>
           </div>
@@ -495,7 +581,12 @@ onMounted(() => {
         </div>
 
         <div class="ev-foot">
-          <span>{{ t("event_log.foot", { n: counts.all, m: hour_events.length + rest_events.length }) }}</span>
+          <span>{{
+            t("event_log.foot", {
+              n: counts.all,
+              m: hour_events.length + rest_events.length,
+            })
+          }}</span>
           <span class="ev-foot-hint">{{ t("event_log.foot_hint") }}</span>
         </div>
       </section>
@@ -505,7 +596,11 @@ onMounted(() => {
       :width="420"
       :show="!!drawer"
       placement="right"
-      @update:show="(v: boolean) => { if (!v) drawer = null; }"
+      @update:show="
+        (v: boolean) => {
+          if (!v) drawer = null;
+        }
+      "
     >
       <n-drawer-content v-if="drawer" closable @close="drawer = null">
         <template #header>{{ t("event_log.drawer_t") }}</template>
@@ -531,7 +626,9 @@ onMounted(() => {
             <span class="v">{{ drawer.count }}</span>
           </div>
           <div class="ev-detail-title">{{ drawer.title }}</div>
-          <div v-if="drawer.detail" class="ev-detail-body">{{ drawer.detail }}</div>
+          <div v-if="drawer.detail" class="ev-detail-body">
+            {{ drawer.detail }}
+          </div>
           <div class="ev-detail-actions">
             <n-button
               v-if="!drawer.acknowledged"
@@ -546,9 +643,16 @@ onMounted(() => {
               :options="silenceOptions"
               @select="(key: string | number) => silenceOne(Number(key))"
             >
-              <n-button size="small" secondary>{{ t("alerts.silence") }}</n-button>
+              <n-button size="small" secondary>{{
+                t("alerts.silence")
+              }}</n-button>
             </n-dropdown>
-            <n-button v-if="outOf(drawer)" size="small" secondary @click="goOutlet(drawer)">
+            <n-button
+              v-if="outOf(drawer)"
+              size="small"
+              secondary
+              @click="goOutlet(drawer)"
+            >
               {{ t(outOf(drawer)!.key) }}
             </n-button>
           </div>

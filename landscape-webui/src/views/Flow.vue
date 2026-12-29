@@ -128,13 +128,33 @@ const latestLabel = computed(() =>
 );
 /* A 段两组 chip：文案与计数在模板里 t()，这样切语言会跟着变 */
 const stateChips = computed(() => [
-  { value: "all" as const, labelKey: "flow.page.tools_chip_all", count: flows.value.length },
-  { value: "on" as const, labelKey: "flow.page.tools_chip_on", count: onCount.value },
-  { value: "off" as const, labelKey: "flow.page.tools_chip_off", count: flows.value.length - onCount.value },
+  {
+    value: "all" as const,
+    labelKey: "flow.page.tools_chip_all",
+    count: flows.value.length,
+  },
+  {
+    value: "on" as const,
+    labelKey: "flow.page.tools_chip_on",
+    count: onCount.value,
+  },
+  {
+    value: "off" as const,
+    labelKey: "flow.page.tools_chip_off",
+    count: flows.value.length - onCount.value,
+  },
 ]);
 const ownerChips = computed(() => [
-  { value: "owned" as const, labelKey: "flow.page.tools_chip_managed", count: managedCount.value },
-  { value: "free" as const, labelKey: "flow.page.tools_chip_free", count: flows.value.length - managedCount.value },
+  {
+    value: "owned" as const,
+    labelKey: "flow.page.tools_chip_managed",
+    count: managedCount.value,
+  },
+  {
+    value: "free" as const,
+    labelKey: "flow.page.tools_chip_free",
+    count: flows.value.length - managedCount.value,
+  },
 ]);
 
 function clock(ts: number) {
@@ -247,8 +267,6 @@ async function removeFlow(flow: FlowConfig) {
     message.error(t("flow.page.delete_failed"));
   }
 }
-
-
 </script>
 
 <template>
@@ -314,7 +332,9 @@ async function removeFlow(flow: FlowConfig) {
               type="button"
               class="pg-chip"
               :class="{ 'is-on': ownerFilter === chip.value }"
-              @click="ownerFilter = ownerFilter === chip.value ? 'all' : chip.value"
+              @click="
+                ownerFilter = ownerFilter === chip.value ? 'all' : chip.value
+              "
             >
               {{ t(chip.labelKey, { count: chip.count }) }}
             </button>
@@ -374,7 +394,9 @@ async function removeFlow(flow: FlowConfig) {
             <div class="fl-row fl-row--default" role="row">
               <div class="fl-cell fl-flow">
                 <div class="fl-flow__title">
-                  <span class="fl-name">{{ t("flow.default_card.title") }}</span>
+                  <span class="fl-name">{{
+                    t("flow.default_card.title")
+                  }}</span>
                   <span class="fl-id">#0</span>
                 </div>
                 <div class="fl-flow__note">
@@ -387,7 +409,9 @@ async function removeFlow(flow: FlowConfig) {
               </div>
 
               <div class="fl-cell fl-targets">
-                <span class="fl-muted">{{ t("flow.page.default_row_target") }}</span>
+                <span class="fl-muted">{{
+                  t("flow.page.default_row_target")
+                }}</span>
               </div>
 
               <div class="fl-cell">
@@ -423,7 +447,6 @@ async function removeFlow(flow: FlowConfig) {
               :key="flow.flow_id"
               class="fl-row"
               role="row"
-
             >
               <div class="fl-cell fl-flow">
                 <div class="fl-flow__title">
@@ -438,7 +461,9 @@ async function removeFlow(flow: FlowConfig) {
                     :bordered="false"
                     type="info"
                   >
-                    {{ t("flow.page.owner_app", { app: appName(owner.app_id) }) }}
+                    {{
+                      t("flow.page.owner_app", { app: appName(owner.app_id) })
+                    }}
                   </n-tag>
                 </div>
               </div>
@@ -488,7 +513,9 @@ async function removeFlow(flow: FlowConfig) {
                   <n-button
                     text
                     size="small"
-                    @click.stop="router.push(`/apps/${flowOwners(flow)[0].app_id}`)"
+                    @click.stop="
+                      router.push(`/apps/${flowOwners(flow)[0].app_id}`)
+                    "
                   >
                     {{ t("flow.page.go_app") }}
                   </n-button>
@@ -528,7 +555,10 @@ async function removeFlow(flow: FlowConfig) {
 
           <!-- 两种空态分开：没有数据 vs 筛掉了，后者给清除出口；
                都在默认 Flow 那一行之下，行表结构不因空态改形。 -->
-          <div v-if="flows.length > 0 && filteredFlows.length === 0" class="flow-empty">
+          <div
+            v-if="flows.length > 0 && filteredFlows.length === 0"
+            class="flow-empty"
+          >
             <n-empty
               :description="t('flow.page.empty_filtered_title')"
               :show-icon="false"
@@ -545,7 +575,10 @@ async function removeFlow(flow: FlowConfig) {
           </div>
 
           <div v-if="flows.length === 0" class="flow-empty">
-            <n-empty :description="t('flow.page.empty_title')" :show-icon="false">
+            <n-empty
+              :description="t('flow.page.empty_title')"
+              :show-icon="false"
+            >
               <template #extra>
                 <span class="flow-empty__hint">
                   {{ t("flow.page.empty_hint") }}
@@ -557,7 +590,6 @@ async function removeFlow(flow: FlowConfig) {
             </n-empty>
           </div>
         </n-card>
-
       </div>
     </div>
 
@@ -567,8 +599,8 @@ async function removeFlow(flow: FlowConfig) {
       @refresh="refresh"
     />
     <DnsRuleDrawer v-model:show="showDns" :flow_id="activeFlowId" />
-    <WanIpRuleDrawer v-model:show="showIp" :flow_id="activeFlowId" />    <RouteTraceDrawer v-model:show="showTrace" />
-
+    <WanIpRuleDrawer v-model:show="showIp" :flow_id="activeFlowId" />
+    <RouteTraceDrawer v-model:show="showTrace" />
   </div>
 </template>
 
@@ -645,6 +677,4 @@ async function removeFlow(flow: FlowConfig) {
   line-height: 1.6;
   color: var(--hig-text3);
 }
-
-
 </style>

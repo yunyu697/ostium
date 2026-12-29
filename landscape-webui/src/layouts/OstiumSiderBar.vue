@@ -1,14 +1,12 @@
-/**
- * 左栏 = 对象树（N2）。结构照定稿帧 `docs/design/v0/screens.html` 的 `.tree` 段：
- *   brand（L13）→ 4 枚筛选 chip（L14）→ 6 组（L15/20/24/30/34/39）
- *   → 对象行（IC 徽标 + 名称 + 右缘读数，L16–41）→ 底注（L42）
- * 尺寸全部走 --v0-rail-* / --v0-row-tree 令牌（帧闸 frame:check 逐条对帧校验）。
- *
- * 过渡期兜底（用户 2026-12-28 认可）：底注下方一行「全部页面 ·N」，展开成现有页面清单。
- * 为什么要有：21 行对象树落地后，52 页里只有少数路由能直接点到，其余页在帧里应挂在
- * 各对象的家页分区里，而那些家页还没有。没有兜底就是一次可达性倒退。
- * 退场条件：每个页面都被某个对象家页收进分区后删掉本兜底（TODO.md N2 记挂）。
- */
+/** * 左栏 = 对象树（N2）。结构照定稿帧 `docs/design/v0/screens.html` 的 `.tree`
+段： * brand（L13）→ 4 枚筛选 chip（L14）→ 6 组（L15/20/24/30/34/39） * →
+对象行（IC 徽标 + 名称 + 右缘读数，L16–41）→ 底注（L42） * 尺寸全部走
+--v0-rail-* / --v0-row-tree 令牌（帧闸 frame:check 逐条对帧校验）。 * *
+过渡期兜底（用户 2026-12-28 认可）：底注下方一行「全部页面
+·N」，展开成现有页面清单。 * 为什么要有：21 行对象树落地后，52
+页里只有少数路由能直接点到，其余页在帧里应挂在 *
+各对象的家页分区里，而那些家页还没有。没有兜底就是一次可达性倒退。 *
+退场条件：每个页面都被某个对象家页收进分区后删掉本兜底（TODO.md N2 记挂）。 */
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -394,7 +392,10 @@ async function loadAppReadings() {
       .then((s) => {
         const n = s?.tailscale?.peer_count;
         if (typeof n === "number") {
-          appRail.value = { ...appRail.value, tailscale: t("routes.rail_app_peers", { n }) };
+          appRail.value = {
+            ...appRail.value,
+            tailscale: t("routes.rail_app_peers", { n }),
+          };
         }
       })
       .catch(() => undefined);
@@ -430,7 +431,10 @@ async function loadObjects() {
     revisionsLoadFailed.value = true;
   }
 
-  void appsCatalog.LOAD().then(() => loadAppReadings()).catch(() => undefined);
+  void appsCatalog
+    .LOAD()
+    .then(() => loadAppReadings())
+    .catch(() => undefined);
   void appsRuntime.LOAD();
   void lanDevices.UPDATE_INFO().catch(() => undefined);
   void sysInfo.UPDATE_INFO().catch(() => undefined);
@@ -518,7 +522,9 @@ watch(
         class="rail-toggle rt-close"
         :aria-label="t('common.close_nav')"
         @click="open = false"
-      >×</button>
+      >
+        ×
+      </button>
     </div>
 
     <div v-if="expanded && view === 'tree'" class="rt-chips">
@@ -569,9 +575,11 @@ watch(
             <span v-if="expanded" class="rt-nm">
               {{ row.labelKey ? t(row.labelKey) : row.label }}
             </span>
-            <span v-if="expanded && row.reading && readingOf(row)" class="rt-val">{{
-              readingOf(row)
-            }}</span>
+            <span
+              v-if="expanded && row.reading && readingOf(row)"
+              class="rt-val"
+              >{{ readingOf(row) }}</span
+            >
           </button>
         </div>
 

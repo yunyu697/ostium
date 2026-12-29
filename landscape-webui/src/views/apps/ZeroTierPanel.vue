@@ -140,10 +140,16 @@ const peerCols = computed<ListColumn[]>(() => [
   { key: "address", label: t("apps.zt.col_peer"), w: "minmax(0,1.2fr)" },
   { key: "role", label: t("apps.zt.col_role"), w: "92px" },
   { key: "version", label: t("apps.zt.version"), w: "92px" },
-  { key: "latency", label: t("apps.zt.col_latency"), w: "96px", align: "right" },
+  {
+    key: "latency",
+    label: t("apps.zt.col_latency"),
+    w: "96px",
+    align: "right",
+  },
   { key: "path", label: t("apps.zt.col_path"), w: "minmax(0,1.5fr)" },
   { key: "direct", label: t("apps.zt.col_direct"), w: "88px" },
-]);</script>
+]);
+</script>
 
 <template>
   <div v-if="!zt" class="zt-empty">
@@ -251,11 +257,9 @@ const peerCols = computed<ListColumn[]>(() => [
         <template #cell-network="{ row }">
           <div class="zt-name">
             <strong :title="nameOf(row)">{{ nameOf(row) }}</strong>
-            <span
-              v-if="row.name && row.name !== row.nwid"
-              class="sub mono"
-              >{{ row.nwid }}</span
-            >
+            <span v-if="row.name && row.name !== row.nwid" class="sub mono">{{
+              row.nwid
+            }}</span>
           </div>
         </template>
 
@@ -265,9 +269,7 @@ const peerCols = computed<ListColumn[]>(() => [
           }}</span>
         </template>
 
-        <template #cell-assigned="{ row }">{{
-          assignedText(row)
-        }}</template>
+        <template #cell-assigned="{ row }">{{ assignedText(row) }}</template>
 
         <template #cell-device="{ row }">{{ row.device || "—" }}</template>
 

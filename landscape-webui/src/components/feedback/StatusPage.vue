@@ -68,7 +68,9 @@ async function copy_trace() {
 
 /************ 最近访问 ************/
 
-const recent = computed<RecentPlace[]>(() => (props.showCodes ? read_places(4) : []));
+const recent = computed<RecentPlace[]>(() =>
+  props.showCodes ? read_places(4) : [],
+);
 
 function recent_time(p: RecentPlace): string {
   const s = rel_stamp(p.at);
@@ -98,7 +100,9 @@ const entries = computed(() => {
     out.push({ path: r.path, label: t(name) });
   }
   const depth = (p: string) => p.split("/").filter(Boolean).length;
-  return out.sort((a, b) => depth(a.path) - depth(b.path) || a.path.localeCompare(b.path));
+  return out.sort(
+    (a, b) => depth(a.path) - depth(b.path) || a.path.localeCompare(b.path),
+  );
 });
 
 const search_open = ref(false);
@@ -207,7 +211,9 @@ function pick(path: string) {
             <span class="st">{{ recent_time(p) }}</span>
           </div>
         </div>
-        <div v-else class="sp-recent-empty">{{ t("not_found.recent_empty") }}</div>
+        <div v-else class="sp-recent-empty">
+          {{ t("not_found.recent_empty") }}
+        </div>
       </div>
 
       <div v-if="!showCodes" class="sp-foot">v{{ version }} · {{ stamp }}</div>
@@ -322,7 +328,14 @@ function pick(path: string) {
 }
 
 .sp-trace .id {
-  font-family: var(--v0-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-family: var(
+    --v0-font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace
+  );
   color: var(--v0-mut);
   border-bottom: 1px dashed var(--v0-line2);
   cursor: pointer;
@@ -388,7 +401,14 @@ function pick(path: string) {
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--v0-line2);
-  font-family: var(--v0-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-family: var(
+    --v0-font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace
+  );
   font-size: 11px;
   color: var(--v0-faint);
 }
@@ -450,7 +470,14 @@ function pick(path: string) {
 }
 
 .sp-search-row .pa {
-  font-family: var(--v0-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-family: var(
+    --v0-font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace
+  );
   font-size: 10.5px;
   color: var(--v0-faint);
 }

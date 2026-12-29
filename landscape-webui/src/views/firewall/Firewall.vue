@@ -360,7 +360,11 @@ const rule_cols = computed<ListColumn[]>(() => [
       </n-flex>
     </n-alert>
 
-    <n-spin :show="loading" :description="t('common.loading')" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+    <n-spin
+      :show="loading"
+      :description="t('common.loading')"
+      style="flex: 1; min-height: 0; display: flex; flex-direction: column"
+    >
       <n-flex vertical :size="16" class="pg-flex-fill">
         <div class="pg-stats">
           <div class="pg-stat">
@@ -557,9 +561,7 @@ const rule_cols = computed<ListColumn[]>(() => [
                       {{ t("common.delete") }}
                     </button>
                   </template>
-                  {{
-                    t("firewall.fw_delete_confirm", { name: ruleName(row) })
-                  }}
+                  {{ t("firewall.fw_delete_confirm", { name: ruleName(row) }) }}
                 </n-popconfirm>
               </div>
             </template>

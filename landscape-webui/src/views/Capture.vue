@@ -296,9 +296,12 @@ async function download(item: CaptureItem) {
                 <span class="cap-status" :class="`is-${item.status}`">
                   <i></i>{{ t(`capture.status_${item.status}`) }}
                 </span>
-                <span v-if="item.last_error" class="cap-error" :title="item.last_error">{{
-                  item.last_error
-                }}</span>
+                <span
+                  v-if="item.last_error"
+                  class="cap-error"
+                  :title="item.last_error"
+                  >{{ item.last_error }}</span
+                >
               </td>
               <td class="act">
                 <div class="cap-actions">

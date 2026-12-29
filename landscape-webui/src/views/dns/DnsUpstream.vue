@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import { delete_dns_upstream, get_dns_upstreams } from "@/api/dns_rule/upstream";
+import {
+  delete_dns_upstream,
+  get_dns_upstreams,
+} from "@/api/dns_rule/upstream";
 import ListTable from "@/components/common/ListTable.vue";
 import DetailDrawer from "@/components/common/DetailDrawer.vue";
 import type { ListColumn } from "@/components/common/listTable";
@@ -55,19 +58,21 @@ const show_edit_modal = ref(false);
 type StatusKey = "all" | "check" | "bind";
 const status_filter = ref<StatusKey>("all");
 
-const status_chips = computed<{ key: StatusKey; label: string; n: number }[]>(() => [
-  { key: "all", label: t("common.all"), n: redirect_rules.value.length },
-  {
-    key: "check",
-    label: t("dns.upstream_stat_check"),
-    n: redirect_rules.value.filter((r) => r.enable_ip_validation).length,
-  },
-  {
-    key: "bind",
-    label: t("dns.upstream_stat_bind"),
-    n: redirect_rules.value.filter((r) => r.bind_config).length,
-  },
-]);
+const status_chips = computed<{ key: StatusKey; label: string; n: number }[]>(
+  () => [
+    { key: "all", label: t("common.all"), n: redirect_rules.value.length },
+    {
+      key: "check",
+      label: t("dns.upstream_stat_check"),
+      n: redirect_rules.value.filter((r) => r.enable_ip_validation).length,
+    },
+    {
+      key: "bind",
+      label: t("dns.upstream_stat_bind"),
+      n: redirect_rules.value.filter((r) => r.bind_config).length,
+    },
+  ],
+);
 
 const filtered_rules = computed(() => {
   const f = status_filter.value;
@@ -100,13 +105,26 @@ const list_cols = computed<ListColumn[]>(() => [
           align: "right" as const,
         },
       ]),
-  { key: "domain", label: t("dns.upstream_card.domain_addr"), w: "minmax(0,1.3fr)" },
-  { key: "ips", label: t("dns.upstream_card.upstream_ip"), w: "minmax(0,1.6fr)" },
+  {
+    key: "domain",
+    label: t("dns.upstream_card.domain_addr"),
+    w: "minmax(0,1.3fr)",
+  },
+  {
+    key: "ips",
+    label: t("dns.upstream_card.upstream_ip"),
+    w: "minmax(0,1.6fr)",
+  },
   { key: "check", label: t("dns.upstream_stat_check"), w: "116px" },
   ...(narrow.value
     ? []
     : [{ key: "bind", label: t("dns.upstream_stat_bind"), w: "128px" }]),
-  { key: "ops", label: t("common.actions"), w: "170px", align: "right" as const },
+  {
+    key: "ops",
+    label: t("common.actions"),
+    w: "170px",
+    align: "right" as const,
+  },
 ]);
 
 const selected_id = ref<string | null>(null);
@@ -159,7 +177,6 @@ function domain_of(rule: DnsUpstreamConfig): string {
   }
   return masked(host);
 }
-
 </script>
 <template>
   <div class="pg-page dns-upstream-page pg-dnsup">
@@ -311,9 +328,15 @@ function domain_of(rule: DnsUpstreamConfig): string {
           </template>
 
           <template #cell-check="{ row }">
-            <span class="list-st" :class="row.enable_ip_validation ? '' : 'is-off'">{{
-              row.enable_ip_validation ? t("dns.upstream_on") : t("dns.upstream_off")
-            }}</span>
+            <span
+              class="list-st"
+              :class="row.enable_ip_validation ? '' : 'is-off'"
+              >{{
+                row.enable_ip_validation
+                  ? t("dns.upstream_on")
+                  : t("dns.upstream_off")
+              }}</span
+            >
           </template>
 
           <template #cell-bind="{ row }">
@@ -362,27 +385,43 @@ function domain_of(rule: DnsUpstreamConfig): string {
               }}</span>
             </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns.upstream_card.domain_addr") }}</span>
+              <span class="list-drawer__k">{{
+                t("dns.upstream_card.domain_addr")
+              }}</span>
               <span class="list-drawer__v">{{ domain_of(selected_row) }}</span>
             </div>
           </div>
 
           <div class="list-drawer__sec">
-            <div class="list-drawer__sec__t">{{ t("dns.upstream_sec_addr") }}</div>
+            <div class="list-drawer__sec__t">
+              {{ t("dns.upstream_sec_addr") }}
+            </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns.upstream_card.request_port") }}</span>
+              <span class="list-drawer__k">{{
+                t("dns.upstream_card.request_port")
+              }}</span>
               <span class="list-drawer__v">{{ port_of(selected_row) }}</span>
             </div>
-            <div v-for="ip in selected_row.ips ?? []" :key="ip" class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns.upstream_card.upstream_ip") }}</span>
+            <div
+              v-for="ip in selected_row.ips ?? []"
+              :key="ip"
+              class="list-drawer__row"
+            >
+              <span class="list-drawer__k">{{
+                t("dns.upstream_card.upstream_ip")
+              }}</span>
               <span class="list-drawer__v">{{ masked(ip) }}</span>
             </div>
           </div>
 
           <div class="list-drawer__sec">
-            <div class="list-drawer__sec__t">{{ t("dns.upstream_sec_policy") }}</div>
+            <div class="list-drawer__sec__t">
+              {{ t("dns.upstream_sec_policy") }}
+            </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns.upstream_stat_check") }}</span>
+              <span class="list-drawer__k">{{
+                t("dns.upstream_stat_check")
+              }}</span>
               <span class="list-drawer__v">{{
                 selected_row.enable_ip_validation
                   ? t("dns.upstream_on")
@@ -390,7 +429,9 @@ function domain_of(rule: DnsUpstreamConfig): string {
               }}</span>
             </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns.upstream_stat_bind") }}</span>
+              <span class="list-drawer__k">{{
+                t("dns.upstream_stat_bind")
+              }}</span>
               <span class="list-drawer__v">{{
                 selected_row.bind_config
                   ? t("dns.upstream_on")
@@ -407,7 +448,6 @@ function domain_of(rule: DnsUpstreamConfig): string {
         </DetailDrawer>
       </div>
     </div>
-
 
     <UpstreamEditModal
       :rule_id="null"

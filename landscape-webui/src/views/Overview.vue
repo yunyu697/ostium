@@ -124,7 +124,10 @@ function wiringMatches(w: AppWiring, key?: string | null) {
 }
 
 const activeWiring = computed(
-  () => wirings.value.find((w) => wiringMatches(w, defaultScope.value?.active_egress)) || null,
+  () =>
+    wirings.value.find((w) =>
+      wiringMatches(w, defaultScope.value?.active_egress),
+    ) || null,
 );
 
 const exitName = computed(() => {
@@ -242,7 +245,12 @@ const clientRows = computed<ClientRow[]>(() => {
 
   const peak = list[0]?.bytes ?? 0;
   const pct = (bytes: number | null) =>
-    peak > 0 ? Math.max(bytes && bytes > 0 ? 3 : 0, Math.round(((bytes ?? 0) / peak) * 100)) : 0;
+    peak > 0
+      ? Math.max(
+          bytes && bytes > 0 ? 3 : 0,
+          Math.round(((bytes ?? 0) / peak) * 100),
+        )
+      : 0;
 
   const rows: ClientRow[] = list.slice(0, 5).map((row) => ({
     ...row,
@@ -316,7 +324,9 @@ const appCells = computed<AppCell[]>(() => {
       name: "Mosquitto",
       badge: "mo",
       summary: mosquitto.value.running
-        ? t("overview_ext.mqtt_users", { n: mosquitto.value.users?.length ?? 0 })
+        ? t("overview_ext.mqtt_users", {
+            n: mosquitto.value.users?.length ?? 0,
+          })
         : mosquitto.value.installed
           ? t("overview_ext.app_stopped")
           : t("overview_ext.app_off"),
@@ -370,9 +380,24 @@ const splitSegs = computed<SplitSeg[]>(() => {
   if (total <= 0) return [];
   const pct = (n: number) => Math.round((n / total) * 100);
   return [
-    { key: "proxy", label: t("overview_ext.split_proxy"), pct: pct(proxy), color: "#2563eb" },
-    { key: "direct", label: t("overview_ext.split_direct"), pct: pct(direct), color: "#16a34a" },
-    { key: "block", label: t("overview_ext.split_block"), pct: pct(block), color: "#dc2626" },
+    {
+      key: "proxy",
+      label: t("overview_ext.split_proxy"),
+      pct: pct(proxy),
+      color: "#2563eb",
+    },
+    {
+      key: "direct",
+      label: t("overview_ext.split_direct"),
+      pct: pct(direct),
+      color: "#16a34a",
+    },
+    {
+      key: "block",
+      label: t("overview_ext.split_block"),
+      pct: pct(block),
+      color: "#dc2626",
+    },
   ];
 });
 
@@ -622,7 +647,9 @@ onBeforeUnmount(() => {
             </div>
             <div class="kv">
               <span class="k">{{ t("sysinfo.overview.up") }}</span>
-              <span class="v big">{{ heroUp }}<em>{{ heroUnit }}</em></span>
+              <span class="v big"
+                >{{ heroUp }}<em>{{ heroUnit }}</em></span
+              >
             </div>
             <div class="kv">
               <span class="k">{{ t("overview_ext.hero_rtt") }}</span>
@@ -683,16 +710,17 @@ onBeforeUnmount(() => {
 
     <div class="ov-more">
       <div class="ov-more-h">{{ t("overview_ext.more_title") }}</div>
-    <OverviewStats
-      :info="info"
-      :service="service"
-      :version-info="versionInfo"
-      :metric-state="metricState"
-      :degraded="degraded"
-      :exit-name="exitName"
-      :exit-subtitle="exitSubtitle"
-      :exit-active="exitActive"
-    />      <div class="ov-grid">
+      <OverviewStats
+        :info="info"
+        :service="service"
+        :version-info="versionInfo"
+        :metric-state="metricState"
+        :degraded="degraded"
+        :exit-name="exitName"
+        :exit-subtitle="exitSubtitle"
+        :exit-active="exitActive"
+      />
+      <div class="ov-grid">
         <section class="ov-card ov-io-card">
           <div class="ov-card-h">
             <div class="t">{{ t("sysinfo.overview.events") }}</div>

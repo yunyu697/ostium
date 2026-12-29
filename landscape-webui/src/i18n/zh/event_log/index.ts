@@ -16,7 +16,8 @@ export default {
   timeline_s: "三行是三种严重度，横向是 24 小时；点在哪一行，就说明它有多要紧",
   timeline_r: "{h} 点最密 · {n} 条",
   timeline_r_empty: "今天还没有落点",
-  band_note: "蓝带 = 当前查看的 {range}（{n} 条：{c} 严重 / {w} 警告 / {i} 信息）",
+  band_note:
+    "蓝带 = 当前查看的 {range}（{n} 条：{c} 严重 / {w} 警告 / {i} 信息）",
   hour_t: "{range} 中的 {n} 条",
   hour_s: "按时间倒序 · 每条都能一键跳到出事的那个对象",
   hour_empty: "这个小时没有事件，点其它蓝带换个小时。",

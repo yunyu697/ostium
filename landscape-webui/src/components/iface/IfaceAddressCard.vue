@@ -168,7 +168,9 @@ async function save() {
         </div>
         <template v-if="node.zone_type === 'wan'">
           <div class="form-row">
-            <span class="form-label">{{ t("interface.set_default_route") }}</span>
+            <span class="form-label">{{
+              t("interface.set_default_route")
+            }}</span>
             <div class="form-ctl">
               <n-switch
                 v-model:value="form.ip_model.default_router"

@@ -402,7 +402,6 @@ onMounted(() => refresh());
 
     <!-- 事件列表已迁到 `/alerts`（帧 f-t7 事件日志）；本页只留通知渠道 / 扫描阈值 / 维护窗口三块配置 -->
 
-
     <section class="pg-card al-settings">
       <div class="al-card-head">
         <div>

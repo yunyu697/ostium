@@ -177,7 +177,9 @@ onMounted(refresh_rules);
             />
           </div>
           <div v-else-if="!loading" class="dsr-empty">
-            <span class="dsr-empty__t">{{ t("dns.redirect_empty_title") }}</span>
+            <span class="dsr-empty__t">{{
+              t("dns.redirect_empty_title")
+            }}</span>
             <span class="dsr-empty__h">{{ t("dns.redirect_empty_hint") }}</span>
             <button
               type="button"

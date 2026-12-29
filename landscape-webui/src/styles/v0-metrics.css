@@ -7,53 +7,53 @@
  */
 :root {
   /* 外壳三件套 */
-  --v0-rail-w: 288px;      /* 左树；原来 --m3-rail-expanded 256px */
-  --v0-topbar-h: 68px;     /* 顶条与树牌同高 */
+  --v0-rail-w: 288px; /* 左树；原来 --m3-rail-expanded 256px */
+  --v0-topbar-h: 68px; /* 顶条与树牌同高 */
   --v0-brand-h: 68px;
-  --v0-wall-inset: 12px;   /* 砖墙外边距 */
-  --v0-wall-gap: 12px;     /* 砖与砖 */
+  --v0-wall-inset: 12px; /* 砖墙外边距 */
+  --v0-wall-gap: 12px; /* 砖与砖 */
 
   /* 左右两侧面板 */
-  --v0-panel-w: 420px;       /* 对象面板：选中才出现，未选中 0 宽 */
-  --v0-drawer-w: 540px;      /* 清单详情抽屉：挤压式，不覆盖列表 */
+  --v0-panel-w: 420px; /* 对象面板：选中才出现，未选中 0 宽 */
+  --v0-drawer-w: 540px; /* 清单详情抽屉：挤压式，不覆盖列表 */
   --v0-panel-head-h: 56px;
   --v0-panel-foot-h: 60px;
 
   /* 控件四档（尺寸只这四档，同页同类同高） */
-  --v0-ctrl-sm: 38px;   /* 顶条次按钮、行内按钮 */
-  --v0-ctrl-md: 40px;   /* 表单字段、主按钮 */
-  --v0-ctrl-lg: 46px;   /* 仅登录页 */
-  --v0-chip-h: 30px;    /* 筛选 chip */
+  --v0-ctrl-sm: 38px; /* 顶条次按钮、行内按钮 */
+  --v0-ctrl-md: 40px; /* 表单字段、主按钮 */
+  --v0-ctrl-lg: 46px; /* 仅登录页 */
+  --v0-chip-h: 30px; /* 筛选 chip */
 
   /* 行高阶梯 */
-  --v0-row-list: 118px;   /* 清单页行（44 主 + 22 副 + 2×26） */
-  --v0-row-table: 100px;  /* 砖内数值表行（表头承担列名） */
-  --v0-row-field: 70px;   /* 设置字段行（15 + 40 + 15） */
-  --v0-row-field-sm: 60px;/* 生效范围组表行 */
-  --v0-row-empty: 44px;   /* 空态行 */
-  --v0-row-tree: 44px;    /* 树条目 */
-  --v0-thead: 36px;       /* 清单表头 */
-  --v0-thead-sm: 34px;    /* 砖内表头 */
+  --v0-row-list: 118px; /* 清单页行（44 主 + 22 副 + 2×26） */
+  --v0-row-table: 100px; /* 砖内数值表行（表头承担列名） */
+  --v0-row-field: 70px; /* 设置字段行（15 + 40 + 15） */
+  --v0-row-field-sm: 60px; /* 生效范围组表行 */
+  --v0-row-empty: 44px; /* 空态行 */
+  --v0-row-tree: 44px; /* 树条目 */
+  --v0-thead: 36px; /* 清单表头 */
+  --v0-thead-sm: 34px; /* 砖内表头 */
 
   /* 清单表内距与列尾（值取帧 f-t2 的 computed，别再手抄）
      * 帧：.tblh / .trow 的 span 都是 padding 0 12、容器 padding 0、无 gap；
      * 于是左内距 12、列间视觉 24（相邻各 12）；行尾操作列定宽、不参与缩列。 */
-  --v0-cell-pad: 12px;    /* 单元格内距 */
-  --v0-table-gap: 0px;    /* 表头/行栅格 gap（列间距由 cell 内距形成） */
-  --v0-col-ops: 168px;    /* 行尾操作列 */
-  --v0-tools-bar-h: 58px;  /* 清单砖头（chip 行）高；与「比例条」--v0-bar-h 8px 不是一件事 */
+  --v0-cell-pad: 12px; /* 单元格内距 */
+  --v0-table-gap: 0px; /* 表头/行栅格 gap（列间距由 cell 内距形成） */
+  --v0-col-ops: 168px; /* 行尾操作列 */
+  --v0-tools-bar-h: 58px; /* 清单砖头（chip 行）高；与「比例条」--v0-bar-h 8px 不是一件事 */
 
   /* 图形件 */
-  --v0-ring-lg: 176px;    /* 分流环 */
-  --v0-ring-md: 136px;    /* CPU/内存环 */
-  --v0-chart-s: 110px;    /* 砖内迷你曲线 */
+  --v0-ring-lg: 176px; /* 分流环 */
+  --v0-ring-md: 136px; /* CPU/内存环 */
+  --v0-chart-s: 110px; /* 砖内迷你曲线 */
   --v0-chart-m: 132px;
   --v0-chart-l: 230px;
-  --v0-chart-xl: 356px;   /* T5 三线图 */
-  --v0-micro-h: 34px;     /* 24h 微柱区 */
+  --v0-chart-xl: 356px; /* T5 三线图 */
+  --v0-micro-h: 34px; /* 24h 微柱区 */
   --v0-micro-bar-max: 14px;
-  --v0-legend-band: 168px;/* T6 图例带 */
-  --v0-bar-h: 8px;        /* 条状比例条 */
+  --v0-legend-band: 168px; /* T6 图例带 */
+  --v0-bar-h: 8px; /* 条状比例条 */
 
   /* 砖内边距 */
   --v0-brick-pad-y: 14px;

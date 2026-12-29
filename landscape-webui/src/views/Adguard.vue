@@ -116,10 +116,26 @@ const upstream_tone = computed(() => {
 });
 
 const now_items = computed(() => [
-  { k: t("adguard.stat_service"), v: service_text.value, tone: service_tone.value },
-  { k: t("adguard.stat_dns"), v: dns_text.value, tone: snapshot.value.installed ? "" : "is-off" },
-  { k: t("adguard.stat_web"), v: web_text.value, tone: snapshot.value.installed ? "" : "is-off" },
-  { k: t("adguard.stat_upstream"), v: upstream_text.value, tone: upstream_tone.value },
+  {
+    k: t("adguard.stat_service"),
+    v: service_text.value,
+    tone: service_tone.value,
+  },
+  {
+    k: t("adguard.stat_dns"),
+    v: dns_text.value,
+    tone: snapshot.value.installed ? "" : "is-off",
+  },
+  {
+    k: t("adguard.stat_web"),
+    v: web_text.value,
+    tone: snapshot.value.installed ? "" : "is-off",
+  },
+  {
+    k: t("adguard.stat_upstream"),
+    v: upstream_text.value,
+    tone: upstream_tone.value,
+  },
 ]);
 
 const run_note_text = computed(() =>
@@ -480,7 +496,12 @@ onMounted(async () => {
     <NAlert v-if="loadError" type="error" :bordered="false" class="ad-alert">
       {{ loadError }}
     </NAlert>
-    <NAlert v-else-if="!snapshot.supported" type="warning" :bordered="false" class="ad-alert">
+    <NAlert
+      v-else-if="!snapshot.supported"
+      type="warning"
+      :bordered="false"
+      class="ad-alert"
+    >
       {{ t("adguard.unsupported") }}
     </NAlert>
     <NAlert
@@ -499,7 +520,12 @@ onMounted(async () => {
     >
       {{ t("adguard.alert_not_enabled") }}
     </NAlert>
-    <NAlert v-else-if="!snapshot.installed" type="info" :bordered="false" class="ad-alert">
+    <NAlert
+      v-else-if="!snapshot.installed"
+      type="info"
+      :bordered="false"
+      class="ad-alert"
+    >
       {{ t("adguard.alert_missing") }}
     </NAlert>
 
@@ -532,7 +558,9 @@ onMounted(async () => {
           </div>
           <div class="form-row">
             <span class="form-label">{{ t("adguard.field_upstream") }}</span>
-            <div class="form-val is-mono">{{ read_value(snapshot.upstream) }}</div>
+            <div class="form-val is-mono">
+              {{ read_value(snapshot.upstream) }}
+            </div>
           </div>
         </div>
 
@@ -540,11 +568,15 @@ onMounted(async () => {
         <div class="form-grid is-single">
           <div class="form-row">
             <span class="form-label">{{ t("adguard.field_config") }}</span>
-            <div class="form-val is-mono">{{ read_value(snapshot.config_path) }}</div>
+            <div class="form-val is-mono">
+              {{ read_value(snapshot.config_path) }}
+            </div>
           </div>
           <div class="form-row">
             <span class="form-label">{{ t("adguard.field_binary") }}</span>
-            <div class="form-val is-mono">{{ read_value(snapshot.binary_path) }}</div>
+            <div class="form-val is-mono">
+              {{ read_value(snapshot.binary_path) }}
+            </div>
           </div>
         </div>
       </div>
@@ -613,7 +645,9 @@ onMounted(async () => {
             <span class="ad-mono">{{ row.source }}</span>
           </template>
           <template #cell-detail="{ row }">
-            <span class="ad-dim ad-ell" :title="row.detail">{{ row.detail }}</span>
+            <span class="ad-dim ad-ell" :title="row.detail">{{
+              row.detail
+            }}</span>
           </template>
         </ListTable>
       </div>
@@ -636,7 +670,9 @@ onMounted(async () => {
         </div>
         <div class="ad-panel-row">
           <span>{{ t("adguard.panel_latest") }}</span>
-          <strong>{{ releaseInfo?.latest ? `v${releaseInfo.latest}` : "—" }}</strong>
+          <strong>{{
+            releaseInfo?.latest ? `v${releaseInfo.latest}` : "—"
+          }}</strong>
         </div>
         <div class="ad-panel-row ad-panel-stack">
           <span>{{ t("adguard.panel_target") }}</span>
@@ -661,7 +697,9 @@ onMounted(async () => {
           <NSwitch :value="notify" @update:value="saveUpdateNotify" />
         </div>
         <p class="ad-note">{{ t("adguard.panel_note") }}</p>
-        <div v-if="installing" class="ad-msg">{{ t("adguard.install_wait") }}</div>
+        <div v-if="installing" class="ad-msg">
+          {{ t("adguard.install_wait") }}
+        </div>
         <div v-if="updateError" class="ad-msg is-bad">{{ updateError }}</div>
       </div>
       <div class="ad-modal-foot">

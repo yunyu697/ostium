@@ -76,96 +76,170 @@ const TOKEN_MAP = [
 
 async function dump() {
   const { chromium } = await import("playwright").catch(() => {
-    throw new Error("找不到 playwright：请在 landscape-webui 下 `npm i` 后再跑 dump");
+    throw new Error(
+      "找不到 playwright：请在 landscape-webui 下 `npm i` 后再跑 dump",
+    );
   });
-  const browser = await chromium.launch({ args: ["--allow-file-access-from-files"] });
-  const page = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
-  await page.goto("file:///" + FRAME.replace(/\\/g, "/"), { waitUntil: "load" });
+  const browser = await chromium.launch({
+    args: ["--allow-file-access-from-files"],
+  });
+  const page = await browser.newPage({
+    viewport: { width: 2560, height: 1440 },
+    deviceScaleFactor: 1,
+  });
+  await page.goto("file:///" + FRAME.replace(/\\/g, "/"), {
+    waitUntil: "load",
+  });
   await page.waitForTimeout(300);
 
-  const frames = await page.evaluate(({ ids }) => {
-    const nums = (el, prop) => {
-      const v = getComputedStyle(el)[prop];
-      const n = parseFloat(v);
-      return Number.isFinite(n) && /^-?[\d.]+px$/.test(v.trim()) ? Math.round(n * 10) / 10 : v.trim();
-    };
-    const out = {};
-    for (const id of ids) {
-      const fr = document.getElementById(id);
-      if (!fr) continue;
-      const m = {};
-      const put = (key, el, props) => {
-        if (!el) return null;
-        const box = el.getBoundingClientRect();
-        m[key + ".w"] = Math.round(box.width * 10) / 10;
-        m[key + ".h"] = Math.round(box.height * 10) / 10;
-        const declared = el.style.height;
-        if (/^[-\d.]+px$/.test(declared)) m[key + ".declaredH"] = parseFloat(declared);
-        for (const p of props) m[key + "." + p] = nums(el, p);
-        return el;
+  const frames = await page.evaluate(
+    ({ ids }) => {
+      const nums = (el, prop) => {
+        const v = getComputedStyle(el)[prop];
+        const n = parseFloat(v);
+        return Number.isFinite(n) && /^-?[\d.]+px$/.test(v.trim())
+          ? Math.round(n * 10) / 10
+          : v.trim();
       };
-      put("tree", fr.querySelector(".tree"), ["paddingLeft", "fontSize"]);
-      // 左栏对象树逐件（N2）：牌 / 筛选行 / 筛选 chip / 组头 / 对象行 / 行内 IC、名称、读数 / 选中态 / 底注
-      put("tree.brand", fr.querySelector(".tree .brand"), ["height", "paddingLeft", "fontSize", "fontWeight"]);
-      put("tree.chips", fr.querySelector(".tree .chips"), ["padding", "gap"]);
-      put("tree.chip", fr.querySelector(".tree .chip"), ["height", "paddingLeft", "fontSize"]);
-      put("tree.grp", fr.querySelector(".tree .grp"), ["fontSize", "padding", "letterSpacing"]);
-      const obj = fr.querySelector(".tree .obj");
-      put("tree.obj", obj, ["height", "paddingLeft", "fontSize", "gap"]);
-      put("tree.obj.ic", obj && obj.querySelector(".ic"), ["width", "height", "borderRadius", "fontSize"]);
-      put("tree.obj.nm", obj && obj.querySelector(".nm"), ["fontSize"]);
-      put("tree.obj.v", obj && obj.querySelector(".v"), ["fontSize"]);
-      const objOn = fr.querySelector(".tree .obj.on");
-      put("tree.obj.on", objOn, ["backgroundColor", "boxShadow"]);
-      if (objOn) {
-        // 选中态是一条 inset 左色条：只认第一个 px 值（3px），别把整串 box-shadow 拿去比
-        const shadow = getComputedStyle(objOn).boxShadow || "";
-        const px = shadow.match(/(\d+(?:\.\d+)?)px/);
-        m["tree.obj.on.insetPx"] = px ? parseFloat(px[1]) : shadow;
+      const out = {};
+      for (const id of ids) {
+        const fr = document.getElementById(id);
+        if (!fr) continue;
+        const m = {};
+        const put = (key, el, props) => {
+          if (!el) return null;
+          const box = el.getBoundingClientRect();
+          m[key + ".w"] = Math.round(box.width * 10) / 10;
+          m[key + ".h"] = Math.round(box.height * 10) / 10;
+          const declared = el.style.height;
+          if (/^[-\d.]+px$/.test(declared))
+            m[key + ".declaredH"] = parseFloat(declared);
+          for (const p of props) m[key + "." + p] = nums(el, p);
+          return el;
+        };
+        put("tree", fr.querySelector(".tree"), ["paddingLeft", "fontSize"]);
+        // 左栏对象树逐件（N2）：牌 / 筛选行 / 筛选 chip / 组头 / 对象行 / 行内 IC、名称、读数 / 选中态 / 底注
+        put("tree.brand", fr.querySelector(".tree .brand"), [
+          "height",
+          "paddingLeft",
+          "fontSize",
+          "fontWeight",
+        ]);
+        put("tree.chips", fr.querySelector(".tree .chips"), ["padding", "gap"]);
+        put("tree.chip", fr.querySelector(".tree .chip"), [
+          "height",
+          "paddingLeft",
+          "fontSize",
+        ]);
+        put("tree.grp", fr.querySelector(".tree .grp"), [
+          "fontSize",
+          "padding",
+          "letterSpacing",
+        ]);
+        const obj = fr.querySelector(".tree .obj");
+        put("tree.obj", obj, ["height", "paddingLeft", "fontSize", "gap"]);
+        put("tree.obj.ic", obj && obj.querySelector(".ic"), [
+          "width",
+          "height",
+          "borderRadius",
+          "fontSize",
+        ]);
+        put("tree.obj.nm", obj && obj.querySelector(".nm"), ["fontSize"]);
+        put("tree.obj.v", obj && obj.querySelector(".v"), ["fontSize"]);
+        const objOn = fr.querySelector(".tree .obj.on");
+        put("tree.obj.on", objOn, ["backgroundColor", "boxShadow"]);
+        if (objOn) {
+          // 选中态是一条 inset 左色条：只认第一个 px 值（3px），别把整串 box-shadow 拿去比
+          const shadow = getComputedStyle(objOn).boxShadow || "";
+          const px = shadow.match(/(\d+(?:\.\d+)?)px/);
+          m["tree.obj.on.insetPx"] = px ? parseFloat(px[1]) : shadow;
+        }
+        put("tree.foot", fr.querySelector(".tree .tree-foot"), [
+          "padding",
+          "fontSize",
+        ]);
+        const brick =
+          fr.querySelector(".brick.flat") || fr.querySelector(".brick");
+        put("brick", brick, ["padding", "margin", "borderRadius"]);
+        if (brick && brick.firstElementChild) {
+          put("brick.bar", brick.firstElementChild, [
+            "height",
+            "padding",
+            "paddingLeft",
+            "borderBottomWidth",
+            "gap",
+          ]);
+        }
+        const th = fr.querySelector(".tblh");
+        const tr = fr.querySelector(".trow");
+        put("tblh", th, ["height", "paddingLeft", "borderRadius", "fontSize"]);
+        // gap 的 computed 值在「没写 gap」时是 `normal` 而不是 0：牌面上 `gap: 0`
+        // 与 `normal` 是同一件事，所以单独抽成数值，别拿字符串硬比（首轮假红就出在这）。
+        if (th) {
+          const g = getComputedStyle(th).gap;
+          m["tblh.gapPx"] = /^-?[\d.]+px$/.test(g.trim()) ? parseFloat(g) : 0;
+        }
+        put("tblh.first", th && th.firstElementChild, [
+          "paddingLeft",
+          "paddingTop",
+          "width",
+        ]);
+        put("trow", tr, ["height", "paddingLeft", "gap", "fontSize"]);
+        put("trow.first", tr && tr.firstElementChild, [
+          "paddingLeft",
+          "paddingTop",
+          "width",
+        ]);
+        const chip = fr.querySelector(".chip");
+        const chipOn = fr.querySelector(".chip.on");
+        put("chip", chip, [
+          "height",
+          "padding",
+          "paddingLeft",
+          "borderRadius",
+          "fontSize",
+          "fontWeight",
+        ]);
+        put("chip.on", chipOn, [
+          "height",
+          "backgroundColor",
+          "color",
+          "fontWeight",
+        ]);
+        put("panel", fr.querySelector(".panel"), ["width", "padding"]);
+        put("drawer", fr.querySelector(".drawer"), ["width"]);
+        put("btn", fr.querySelector(".btn"), [
+          "height",
+          "padding",
+          "borderRadius",
+          "fontSize",
+        ]);
+        out[id] = m;
       }
-      put("tree.foot", fr.querySelector(".tree .tree-foot"), ["padding", "fontSize"]);
-      const brick = fr.querySelector(".brick.flat") || fr.querySelector(".brick");
-      put("brick", brick, ["padding", "margin", "borderRadius"]);
-      if (brick && brick.firstElementChild) {
-        put("brick.bar", brick.firstElementChild, ["height", "padding", "paddingLeft", "borderBottomWidth", "gap"]);
-      }
-      const th = fr.querySelector(".tblh");
-      const tr = fr.querySelector(".trow");
-      put("tblh", th, ["height", "paddingLeft", "borderRadius", "fontSize"]);
-      // gap 的 computed 值在「没写 gap」时是 `normal` 而不是 0：牌面上 `gap: 0`
-      // 与 `normal` 是同一件事，所以单独抽成数值，别拿字符串硬比（首轮假红就出在这）。
-      if (th) {
-        const g = getComputedStyle(th).gap;
-        m["tblh.gapPx"] = /^-?[\d.]+px$/.test(g.trim()) ? parseFloat(g) : 0;
-      }
-      put("tblh.first", th && th.firstElementChild, ["paddingLeft", "paddingTop", "width"]);
-      put("trow", tr, ["height", "paddingLeft", "gap", "fontSize"]);
-      put("trow.first", tr && tr.firstElementChild, ["paddingLeft", "paddingTop", "width"]);
-      const chip = fr.querySelector(".chip");
-      const chipOn = fr.querySelector(".chip.on");
-      put("chip", chip, ["height", "padding", "paddingLeft", "borderRadius", "fontSize", "fontWeight"]);
-      put("chip.on", chipOn, ["height", "backgroundColor", "color", "fontWeight"]);
-      put("panel", fr.querySelector(".panel"), ["width", "padding"]);
-      put("drawer", fr.querySelector(".drawer"), ["width"]);
-      put("btn", fr.querySelector(".btn"), ["height", "padding", "borderRadius", "fontSize"]);
-      out[id] = m;
-    }
-    return out;
-  }, { ids: FRAMES });
+      return out;
+    },
+    { ids: FRAMES },
+  );
 
   await browser.close();
 
   const frameBytes = readFileSync(FRAME);
   const doc = {
-    _source: "docs/design/v0/screens.html（唯一视觉基线；本文件由 scripts/frame-metrics.mjs dump 生成，别手改）",
+    _source:
+      "docs/design/v0/screens.html（唯一视觉基线；本文件由 scripts/frame-metrics.mjs dump 生成，别手改）",
     _generatedBy: "landscape-webui/scripts/frame-metrics.mjs",
     _frameSha256: createHash("sha256").update(frameBytes).digest("hex"),
     _viewport: "2560×1440 content，deviceScaleFactor 1",
     frames,
   };
   writeFileSync(JSON_OUT, JSON.stringify(doc, null, 2) + "\n", "utf8");
-  const count = Object.values(frames).reduce((a, f) => a + Object.keys(f).length, 0);
-  console.log(`✓ frame-metrics.json 已写：${Object.keys(frames).length} 帧 / ${count} 项读数`);
+  const count = Object.values(frames).reduce(
+    (a, f) => a + Object.keys(f).length,
+    0,
+  );
+  console.log(
+    `✓ frame-metrics.json 已写：${Object.keys(frames).length} 帧 / ${count} 项读数`,
+  );
   for (const id of FRAMES) if (!frames[id]) console.log(`! 帧 ${id} 缺失`);
 }
 
@@ -198,7 +272,8 @@ function tokenDefs(css) {
     }
     if (line.startsWith("}")) {
       const closed = stack.pop();
-      if (closed === "@media" || stack.length === 0) media = stack.some((s) => s === "@media") ? media : "";
+      if (closed === "@media" || stack.length === 0)
+        media = stack.some((s) => s === "@media") ? media : "";
       continue;
     }
     const m = line.match(/(--v0-[a-z0-9-]+)\s*:\s*([^;]+);/);
@@ -223,19 +298,26 @@ function lint() {
   const red = [];
   const warn = [];
   if (!existsSync(JSON_OUT)) {
-    red.push("frame-metrics.json 不存在：先跑 `node scripts/frame-metrics.mjs dump`");
+    red.push(
+      "frame-metrics.json 不存在：先跑 `node scripts/frame-metrics.mjs dump`",
+    );
     return report(red, warn);
   }
   const doc = JSON.parse(readFileSync(JSON_OUT, "utf8"));
   const sha = createHash("sha256").update(readFileSync(FRAME)).digest("hex");
   if (doc._frameSha256 !== sha) {
-    red.push("screens.html 改了但 frame-metrics.json 没重抽：跑 `node scripts/frame-metrics.mjs dump`");
+    red.push(
+      "screens.html 改了但 frame-metrics.json 没重抽：跑 `node scripts/frame-metrics.mjs dump`",
+    );
   }
-  for (const id of FRAMES) if (!doc.frames?.[id]) red.push(`帧 ${id} 不在 json 里`);
+  for (const id of FRAMES)
+    if (!doc.frames?.[id]) red.push(`帧 ${id} 不在 json 里`);
 
   const { map: tokens, dupes } = tokenDefs(readFileSync(METRICS_CSS, "utf8"));
   for (const d of dupes) {
-    red.push(`令牌重复定义：${d.name}（先 ${d.first} 后被 ${d.second} 盖掉）· ${d.line}`);
+    red.push(
+      `令牌重复定义：${d.name}（先 ${d.first} 后被 ${d.second} 盖掉）· ${d.line}`,
+    );
   }
 
   for (const [token, frame, path] of TOKEN_MAP) {
@@ -257,19 +339,38 @@ function lint() {
   }
 
   const shell = readFileSync(SHELL_CSS, "utf8");
-  const block = shell.match(/\.pg-page\.flow-page[\s\S]*?\.pg-page\.flow-page \.fl-targets \{/);
+  const block = shell.match(
+    /\.pg-page\.flow-page[\s\S]*?\.pg-page\.flow-page \.fl-targets \{/,
+  );
   const flowSeg = block ? block[0] : "";
-  if (!flowSeg) red.push("v0-shell.css 里找不到 /flow 段（.pg-page.flow-page）");
+  if (!flowSeg)
+    red.push("v0-shell.css 里找不到 /flow 段（.pg-page.flow-page）");
   else {
     const mustVar = [
-      ["fl-table", /\.fl-table\s*\{[^}]*padding:\s*0;/, "表格容器 padding 必须是 0（帧无内距）"],
-      ["fl-cell", /\.fl-cell[^}]*padding:\s*0 var\(--v0-cell-pad\)/, "单元格内距走 --v0-cell-pad"],
-      ["fl-head span", /\.fl-head > span[^}]*padding:\s*0 var\(--v0-cell-pad\)/, "表头单元格与行同一内距"],
+      [
+        "fl-table",
+        /\.fl-table\s*\{[^}]*padding:\s*0;/,
+        "表格容器 padding 必须是 0（帧无内距）",
+      ],
+      [
+        "fl-cell",
+        /\.fl-cell[^}]*padding:\s*0 var\(--v0-cell-pad\)/,
+        "单元格内距走 --v0-cell-pad",
+      ],
+      [
+        "fl-head span",
+        /\.fl-head > span[^}]*padding:\s*0 var\(--v0-cell-pad\)/,
+        "表头单元格与行同一内距",
+      ],
       ["fl-ops", /var\(--v0-col-ops\)/, "操作列走 --v0-col-ops"],
     ];
-    for (const [, re, msg] of mustVar) if (!re.test(flowSeg)) red.push(`${msg}（/flow 段没绑上）`);
+    for (const [, re, msg] of mustVar)
+      if (!re.test(flowSeg)) red.push(`${msg}（/flow 段没绑上）`);
     for (const line of flowSeg.split(/\r?\n/)) {
-      if (/\.fl-(table|head|row|cell)/.test(line) && /\b(padding|gap):\s*[^\s;]*\d+px/.test(line)) {
+      if (
+        /\.fl-(table|head|row|cell)/.test(line) &&
+        /\b(padding|gap):\s*[^\s;]*\d+px/.test(line)
+      ) {
         warn.push(`字面量仍在：${line.trim()}`);
       }
     }
@@ -304,7 +405,9 @@ function report(red, warn) {
     for (const r of red) console.log("  - " + r);
     process.exit(1);
   }
-  console.log("✓ 帧一致性闸通过：令牌值 = 帧值、无重复令牌、/flow 表格段无字面量");
+  console.log(
+    "✓ 帧一致性闸通过：令牌值 = 帧值、无重复令牌、/flow 表格段无字面量",
+  );
 }
 
 const cmd = process.argv[2] || "lint";

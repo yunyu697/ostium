@@ -107,7 +107,7 @@ export function dockerPortConflicts(
       container.Names?.[0]?.replace(/^\/+/, "") ?? container.Image ?? "";
     for (const port of container.Ports ?? []) {
       // 未发布到宿主机的映射，Docker 会省略 PublicPort；个别版本回 null，别把 null 印进界面
-    if (port.PublicPort === undefined || port.PublicPort === null) continue;
+      if (port.PublicPort === undefined || port.PublicPort === null) continue;
       const key = `${port.Type || "tcp"}:${port.PublicPort}`;
       const set = owners.get(key) ?? new Set<string>();
       set.add(name);

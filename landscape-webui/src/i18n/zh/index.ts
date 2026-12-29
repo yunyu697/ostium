@@ -145,7 +145,7 @@ export default {
   guard: guardUi,
   safe_mode: safeModeUi,
   alerts: alertsUi,
-event_log: eventLogUi,
+  event_log: eventLogUi,
   // "metric" 是跨切面关注的指标展示页。
   // 此处的 DNS 指标用于查询分析展示，而非 DNS 功能配置。
   metric: {

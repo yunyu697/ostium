@@ -18,10 +18,7 @@ const goHome = () => {
 </script>
 
 <template>
-  <StatusPage
-    :title="t('unavailable.title')"
-    :desc="t('unavailable.desc')"
-  >
+  <StatusPage :title="t('unavailable.title')" :desc="t('unavailable.desc')">
     <n-button type="primary" @click="goRetry">
       {{ t("unavailable.act_retry") }}
     </n-button>

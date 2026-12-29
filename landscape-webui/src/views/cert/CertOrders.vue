@@ -429,12 +429,14 @@ function domain_primary(row: CertConfig): string {
 
 function domain_all(row: CertConfig): string {
   const list = (row.domains ?? []).map((d) => frontEndStore.MASK_INFO(d));
-  return list.length ? list.join("\n") : frontEndStore.MASK_INFO(row.name ?? "");
+  return list.length
+    ? list.join("\n")
+    : frontEndStore.MASK_INFO(row.name ?? "");
 }
 
 function domain_more(row: CertConfig): number {
   return Math.max(0, (row.domains ?? []).length - 1);
-}/* 状态与剩余都只用色点 + 文本（C9 颜色只承担状态），胶囊一个不放：
+} /* 状态与剩余都只用色点 + 文本（C9 颜色只承担状态），胶囊一个不放：
  * 一页里两种胶囊（剩余天数 + 状态）会把右侧变成一片色块。 */
 function status_class(row: CertConfig): string {
   const type = status_type(row.status);
@@ -459,9 +461,13 @@ function life_span(row: CertConfig): { pct: number } | null {
   if (!from || !to || to <= from) return null;
   if (new Date(to).getFullYear() > 2100) return null;
   const left = Math.max(0, to - now_ms.value);
-  return { pct: Math.max(0, Math.min(100, Math.round((left / (to - from)) * 100))) };
+  return {
+    pct: Math.max(0, Math.min(100, Math.round((left / (to - from)) * 100))),
+  };
 }
-const sel_life = computed(() => (selected_row.value ? life_span(selected_row.value) : null));
+const sel_life = computed(() =>
+  selected_row.value ? life_span(selected_row.value) : null,
+);
 
 /* 状态文案：只有 zh/en 里真有的 key 才拼，其余落到「未知」（§7-6：不许印 key）。 */
 function status_label(row: CertConfig): string {
@@ -666,69 +672,69 @@ const list_cols = computed<ListColumn[]>(() => [
           "
           :empty-hint="load_error ? '' : t('cert.cert_empty_hint')"
           @select="toggle_select"
-      >
-        <template #cell-domains="{ row }">
-          <div class="cert-domain">
-            <span class="cert-domain-name" :title="domain_all(row)">{{
-              domain_primary(row)
-            }}</span>
-            <span v-if="domain_more(row)" class="cert-domain-sub">{{
-              t("cert.cert_domains_more", { n: domain_more(row) })
-            }}</span>
-          </div>
-        </template>
-
-        <template #cell-issued="{ row }">
-          {{ format_date(row.issued_at) }}
-        </template>
-
-        <template #cell-expires="{ row }">
-          {{ format_date(row.expires_at) }}
-        </template>
-
-        <template #cell-remaining="{ row }">
-          <span class="list-st" :class="remaining_class(row)">{{
-            remaining_text(row)
-          }}</span>
-        </template>
-
-        <template #cell-status="{ row }">
-          <n-tooltip
-            v-if="row.status === 'processing' && task_progress.get(row.id!)"
-            trigger="hover"
-          >
-            <template #trigger>
-              <span class="list-st" :class="status_class(row)">{{
-                t(`cert.status_${row.status}`)
+        >
+          <template #cell-domains="{ row }">
+            <div class="cert-domain">
+              <span class="cert-domain-name" :title="domain_all(row)">{{
+                domain_primary(row)
               }}</span>
-            </template>
-            {{ phase_label(task_progress.get(row.id!)!) }}
-          </n-tooltip>
-          <span v-else class="list-st" :class="status_class(row)">{{
-            t(`cert.status_${row.status}`)
-          }}</span>
-        </template>
+              <span v-if="domain_more(row)" class="cert-domain-sub">{{
+                t("cert.cert_domains_more", { n: domain_more(row) })
+              }}</span>
+            </div>
+          </template>
 
-        <template #cell-ops="{ row }">
-          <div class="cert-row-acts">
-            <button class="list-act" @click.stop="open_info(row)">
-              {{ t("cert.action_view") }}
-            </button>
-            <n-dropdown
-              trigger="click"
-              :options="action_options(row)"
-              :disabled="loading_ids.has(row.id!)"
-              @select="(key: string) => on_action(row, key)"
+          <template #cell-issued="{ row }">
+            {{ format_date(row.issued_at) }}
+          </template>
+
+          <template #cell-expires="{ row }">
+            {{ format_date(row.expires_at) }}
+          </template>
+
+          <template #cell-remaining="{ row }">
+            <span class="list-st" :class="remaining_class(row)">{{
+              remaining_text(row)
+            }}</span>
+          </template>
+
+          <template #cell-status="{ row }">
+            <n-tooltip
+              v-if="row.status === 'processing' && task_progress.get(row.id!)"
+              trigger="hover"
             >
-              <button
-                class="list-act is-muted"
-                :disabled="loading_ids.has(row.id!)"
-              >
-                {{ t("cert.action_more") }}
+              <template #trigger>
+                <span class="list-st" :class="status_class(row)">{{
+                  t(`cert.status_${row.status}`)
+                }}</span>
+              </template>
+              {{ phase_label(task_progress.get(row.id!)!) }}
+            </n-tooltip>
+            <span v-else class="list-st" :class="status_class(row)">{{
+              t(`cert.status_${row.status}`)
+            }}</span>
+          </template>
+
+          <template #cell-ops="{ row }">
+            <div class="cert-row-acts">
+              <button class="list-act" @click.stop="open_info(row)">
+                {{ t("cert.action_view") }}
               </button>
-            </n-dropdown>
-          </div>
-        </template>
+              <n-dropdown
+                trigger="click"
+                :options="action_options(row)"
+                :disabled="loading_ids.has(row.id!)"
+                @select="(key: string) => on_action(row, key)"
+              >
+                <button
+                  class="list-act is-muted"
+                  :disabled="loading_ids.has(row.id!)"
+                >
+                  {{ t("cert.action_more") }}
+                </button>
+              </n-dropdown>
+            </div>
+          </template>
         </ListTable>
 
         <!-- N19：选中行的上下文抽屉（C23）。栏头 56 / 中段自滚 / 底栏 60。 -->
@@ -745,11 +751,15 @@ const list_cols = computed<ListColumn[]>(() => [
             <div class="list-drawer__sec__t">{{ t("common.sec_ident") }}</div>
             <div class="list-drawer__row">
               <span class="list-drawer__k">{{ t("cert.cert_domains") }}</span>
-              <span class="list-drawer__v cert-drawer-domains">{{ domain_all(selected_row) }}</span>
+              <span class="list-drawer__v cert-drawer-domains">{{
+                domain_all(selected_row)
+              }}</span>
             </div>
             <div class="list-drawer__row">
               <span class="list-drawer__k">{{ t("cert.cert_type") }}</span>
-              <span class="list-drawer__v">{{ cert_type_label(selected_row) }}</span>
+              <span class="list-drawer__v">{{
+                cert_type_label(selected_row)
+              }}</span>
             </div>
           </div>
 
@@ -757,17 +767,29 @@ const list_cols = computed<ListColumn[]>(() => [
             <div class="list-drawer__sec__t">{{ t("common.sec_life") }}</div>
             <div class="list-drawer__row">
               <span class="list-drawer__k">{{ t("cert.cert_issued_at") }}</span>
-              <span class="list-drawer__v">{{ format_date(selected_row.issued_at) }}</span>
+              <span class="list-drawer__v">{{
+                format_date(selected_row.issued_at)
+              }}</span>
             </div>
             <div class="list-drawer__row">
               <span class="list-drawer__k">{{ t("cert.cert_expires") }}</span>
-              <span class="list-drawer__v">{{ format_date(selected_row.expires_at) }}</span>
+              <span class="list-drawer__v">{{
+                format_date(selected_row.expires_at)
+              }}</span>
             </div>
             <div class="list-drawer__row">
               <span class="list-drawer__k">{{ t("cert.cert_remaining") }}</span>
-              <span class="list-drawer__v list-st" :class="remaining_class(selected_row)">{{ remaining_text(selected_row) }}</span>
+              <span
+                class="list-drawer__v list-st"
+                :class="remaining_class(selected_row)"
+                >{{ remaining_text(selected_row) }}</span
+              >
             </div>
-            <div v-if="sel_life" class="cert-dw-life" :class="remaining_class(selected_row)">
+            <div
+              v-if="sel_life"
+              class="cert-dw-life"
+              :class="remaining_class(selected_row)"
+            >
               <i :style="{ width: Math.max(sel_life?.pct ?? 0, 1.5) + '%' }" />
             </div>
           </div>
@@ -776,15 +798,27 @@ const list_cols = computed<ListColumn[]>(() => [
             <div class="list-drawer__sec__t">{{ t("common.sec_renew") }}</div>
             <div class="list-drawer__row">
               <span class="list-drawer__k">{{ t("cert.acme_account") }}</span>
-              <span class="list-drawer__v">{{ acme_account_of(selected_row) }}</span>
+              <span class="list-drawer__v">{{
+                acme_account_of(selected_row)
+              }}</span>
             </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("cert.acme_auto_renew") }}</span>
-              <span class="list-drawer__v">{{ is_auto_renew(selected_row) ? t("common.enable") : t("common.disabled") }}</span>
+              <span class="list-drawer__k">{{
+                t("cert.acme_auto_renew")
+              }}</span>
+              <span class="list-drawer__v">{{
+                is_auto_renew(selected_row)
+                  ? t("common.enable")
+                  : t("common.disabled")
+              }}</span>
             </div>
             <div v-if="is_auto_renew(selected_row)" class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("cert.acme_renew_before_days") }}</span>
-              <span class="list-drawer__v">{{ renew_before_days(selected_row) ?? "—" }}</span>
+              <span class="list-drawer__k">{{
+                t("cert.acme_renew_before_days")
+              }}</span>
+              <span class="list-drawer__v">{{
+                renew_before_days(selected_row) ?? "—"
+              }}</span>
             </div>
           </div>
 

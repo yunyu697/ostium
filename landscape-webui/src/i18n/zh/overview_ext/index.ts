@@ -32,7 +32,8 @@ const overviewExt = {
   issues_degraded: "读取失败",
   issues_read_failed:
     "告警接口没有返回结果，这一块暂时读不到。点进告警中心看当前状态。",
-  issues_empty: "没有未确认告警。告警由磁盘水位、证书到期、电源与出口切换等来源写入。",
+  issues_empty:
+    "没有未确认告警。告警由磁盘水位、证书到期、电源与出口切换等来源写入。",
   issues_foot_unacked: "未确认 {n}",
   issues_foot_total: "告警总数 {n}",
   issues_open: "告警中心",
@@ -41,7 +42,8 @@ const overviewExt = {
   split_off: "内核未运行，没有判定",
   split_unavailable: "没有可用的分流判定",
   split_unread: "分流接口读取失败：/api/v1/apps/mihomo/insight 没有返回结果。",
-  split_kernel_off: "代理内核未运行，读不到规则命中。启动 mihomo 后这里才有占比。",
+  split_kernel_off:
+    "代理内核未运行，读不到规则命中。启动 mihomo 后这里才有占比。",
   split_no_hits: "内核在跑，但规则命中计数为空：规则集还没重建过流量。",
   split_center: "代理占比",
   split_proxy: "代理",

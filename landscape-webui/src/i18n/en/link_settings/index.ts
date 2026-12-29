@@ -15,7 +15,8 @@ export default {
   save_fail: "Save failed",
 
   notfound_title: "Link not found",
-  notfound_hint: "This link may have been deleted or renamed. Pick another on the list page.",
+  notfound_hint:
+    "This link may have been deleted or renamed. Pick another on the list page.",
   notfound_action: "Back to links",
 
   s1_t: "1 · Dial",
@@ -39,7 +40,8 @@ export default {
   pkt_on: "clamped · iface MTU {mtu}",
   pkt_off: "not clamped · iface MTU {mtu}",
   pkt_mtu_unknown: "iface MTU unreadable",
-  pkt_note: "1500 vs {n}: the extra 8 bytes stall some handshakes. The value is this link's clamp config, not a per-site measurement.",
+  pkt_note:
+    "1500 vs {n}: the extra 8 bytes stall some handshakes. The value is this link's clamp config, not a per-site measurement.",
   probe_freq: "Probe cadence",
   probe_every: "every",
   probe_unit_s: "s",
@@ -51,7 +53,8 @@ export default {
 
   s3_t: "3 · Failover",
   s3_s: "What happens when it drops",
-  s3_scope: "This section edits the global failover policy (primary is fixed to this link)",
+  s3_scope:
+    "This section edits the global failover policy (primary is fixed to this link)",
   fo_standby: "Standby egress",
   fo_standby_none: "No standby",
   fo_wait: "Switch wait",
@@ -65,13 +68,16 @@ export default {
   fo_probing: "Probing…",
   fo_disabled: "Failover is disabled; this section applies after saving",
   fo_no_standby: "No other link available as standby",
-  fo_not_primary: "This link is not the primary egress; standby and failback live on the primary link's page",
+  fo_not_primary:
+    "This link is not the primary egress; standby and failback live on the primary link's page",
 
   s4_t: "4 · Blast radius",
   s4_s: "Who this save touches",
-  s4_l1: "{n} online devices move to the new parameters on their next connection (current sessions are not cut)",
+  s4_l1:
+    "{n} online devices move to the new parameters on their next connection (current sessions are not cut)",
   s4_l2: "{n} port forwards are unaffected",
-  s4_l3: "Changing the dial account re-dials right after save; offline time depends on the re-dial (not estimated here)",
+  s4_l3:
+    "Changing the dial account re-dials right after save; offline time depends on the re-dial (not estimated here)",
   s4_l4: "Static DNS and routing rules stay untouched",
   s4_th_face: "Affected side · by access type",
   s4_th_n: "Count",
@@ -91,9 +97,11 @@ export default {
   s4_t_none: "None",
   s4_t_unknown: "Check “unclassified” on the list page",
   s4_t_remote: "While you work remotely",
-  s4_why: "Why by access type: LanDeviceView only carries device_id / hostname / ipv4 / iface_name / dhcp_lease / online — there is no device-class field. Splitting infrastructure / personal / IoT facades needs a backend grouping field; today they can only be inferred from iface and lease.",
+  s4_why:
+    "Why by access type: LanDeviceView only carries device_id / hostname / ipv4 / iface_name / dhcp_lease / online — there is no device-class field. Splitting infrastructure / personal / IoT facades needs a backend grouping field; today they can only be inferred from iface and lease.",
   s4_note_b: "Before a re-dial:",
-  s4_note: "confirm the standby link actually reaches the internet (it is not probed now), then save; or press “probe” in the danger zone to let the system try. A bad save can be reverted in section 5 — rollback needs no reboot.",
+  s4_note:
+    "confirm the standby link actually reaches the internet (it is not probed now), then save; or press “probe” in the danger zone to let the system try. A bad save can be reverted in section 5 — rollback needs no reboot.",
 
   s5_t: "5 · Rollback & backup",
   s5_s: "Back out before or after saving",
@@ -114,7 +122,8 @@ export default {
   s5_restart_yes: "needs reboot",
   s5_restart_no: "{n}s · no reboot",
   s5_restore_ok: "Reverted; takes effect after reboot",
-  s5_restore_ask: "Revert to the previous version? It overwrites the current config file and keeps a backup.",
+  s5_restore_ask:
+    "Revert to the previous version? It overwrites the current config file and keeps a backup.",
   s5_foot: "A rollback is a change too; it shows up in “recent changes”",
   s5_fmt_toml: "The file is .toml (backend config format)",
 
@@ -147,19 +156,24 @@ export default {
   r4_reset_btn: "Restore",
   r4_cut: "Cut over to standby",
   r4_cut_btn: "Cut",
-  r4_cut_off: "No forced-switch endpoint; switch egress manually on the failover page",
+  r4_cut_off:
+    "No forced-switch endpoint; switch egress manually on the failover page",
   r4_who: "If it is disabled, who loses access",
   r4_who_dev: "Devices offline",
   r4_who_fw: "Dead forwards",
   r4_who_rule: "Fallback rules",
   r4_imp_dev: "{n} online devices lose internet until standby takes over",
   r4_imp_fw: "{n} port forwards bound to this link stop working",
-  r4_imp_rule: "No fallback count: routing rules carry no per-egress statistics",
+  r4_imp_rule:
+    "No fallback count: routing rules carry no per-egress statistics",
   r4_imp_remote: "Remote access goes through a relay with higher latency",
   r4_confirm: "Confirmation",
-  r4_confirm_body: "Danger actions take two steps: select the object, then type its name (here {name}). A wrong name does nothing.",
+  r4_confirm_body:
+    "Danger actions take two steps: select the object, then type its name (here {name}). A wrong name does nothing.",
   r4_confirm_ph: "type {name} to confirm",
   r4_recent: "Last 3 danger actions",
-  r4_recent_empty: "No danger-action log field; this page only keeps config snapshots",
-  r4_foot: "A danger action shows red once per screen, at the bottom of the context/danger zone — never in the top bar.",
+  r4_recent_empty:
+    "No danger-action log field; this page only keeps config snapshots",
+  r4_foot:
+    "A danger action shows red once per screen, at the bottom of the context/danger zone — never in the top bar.",
 };

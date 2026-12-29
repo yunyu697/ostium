@@ -181,7 +181,8 @@ const peerCols = computed<ListColumn[]>(() => [
   { key: "os", label: t("apps.ts.col_os"), w: "96px" },
   { key: "path", label: t("apps.ts.col_path"), w: "minmax(0,1.5fr)" },
   { key: "exit", label: t("apps.ts.col_exit"), w: "116px" },
-]);</script>
+]);
+</script>
 
 <template>
   <div v-if="!ts" class="ts-empty">
@@ -327,9 +328,7 @@ const peerCols = computed<ListColumn[]>(() => [
         <template #cell-hostname="{ row }">
           <div class="ts-name">
             <strong :title="row.hostname">{{ row.hostname || "—" }}</strong>
-            <span v-if="row.dns_name" class="sub mono">{{
-              row.dns_name
-            }}</span>
+            <span v-if="row.dns_name" class="sub mono">{{ row.dns_name }}</span>
           </div>
         </template>
 

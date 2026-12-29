@@ -84,7 +84,8 @@ export default {
   users_off_hint: "Install the service first, then create accounts here.",
 
   section_log: "Recent auth events",
-  log_note: "Parsed line by line from the tail of the systemd journal, last 5 shown",
+  log_note:
+    "Parsed line by line from the tail of the systemd journal, last 5 shown",
   logs_open: "View full log",
   col_time: "Time",
   col_client: "Client",

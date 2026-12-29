@@ -12,7 +12,11 @@ export interface AppCell {
   tone: "ok" | "idle" | "off" | "unknown";
 }
 
-const props = defineProps<{ cells: AppCell[]; running: number; known: number }>();
+const props = defineProps<{
+  cells: AppCell[];
+  running: number;
+  known: number;
+}>();
 const { t } = useI18n({ useScope: "global" });
 
 const note = computed(() =>
@@ -50,7 +54,12 @@ const note = computed(() =>
       </div>
       <div v-else class="ov-eg-empty">{{ t("overview_ext.apps_empty") }}</div>
       <div v-if="props.cells.length" class="ov-cl-foot">
-        <span>{{ t("overview_ext.apps_foot", { run: props.running, idle: props.known - props.running }) }}</span>
+        <span>{{
+          t("overview_ext.apps_foot", {
+            run: props.running,
+            idle: props.known - props.running,
+          })
+        }}</span>
       </div>
     </div>
   </section>

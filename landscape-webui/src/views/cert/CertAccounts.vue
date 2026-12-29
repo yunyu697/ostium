@@ -417,7 +417,8 @@ onMounted(async () => {
           </div>
         </template>
       </ListTable>
-    </div>    <CertAccountEditModal
+    </div>
+    <CertAccountEditModal
       :rule_id="editing_id"
       @refresh="refresh"
       v-model:show="show_edit_modal"

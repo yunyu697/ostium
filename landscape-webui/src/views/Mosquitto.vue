@@ -147,14 +147,26 @@ const persist_tone = computed(() => {
 });
 
 const now_items = computed(() => [
-  { k: t("mosquitto.stat_service"), v: service_text.value, tone: service_tone.value },
+  {
+    k: t("mosquitto.stat_service"),
+    v: service_text.value,
+    tone: service_tone.value,
+  },
   {
     k: t("mosquitto.stat_listen"),
     v: listen_text.value,
     tone: snapshot.value.installed ? "" : "is-off",
   },
-  { k: t("mosquitto.stat_access"), v: access_text.value, tone: access_tone.value },
-  { k: t("mosquitto.stat_persist"), v: persist_text.value, tone: persist_tone.value },
+  {
+    k: t("mosquitto.stat_access"),
+    v: access_text.value,
+    tone: access_tone.value,
+  },
+  {
+    k: t("mosquitto.stat_persist"),
+    v: persist_text.value,
+    tone: persist_tone.value,
+  },
 ]);
 
 /* ---------- 配置（脏计数逐字段比，不用 dirty 布尔） ---------- */
@@ -169,7 +181,11 @@ const changed_count = computed(() => {
 });
 
 const canSave = computed(
-  () => snapshot.value.installed && !busy.value && configForm.port > 0 && changed_count.value > 0,
+  () =>
+    snapshot.value.installed &&
+    !busy.value &&
+    configForm.port > 0 &&
+    changed_count.value > 0,
 );
 
 /* ---------- 账号 ---------- */
@@ -218,7 +234,12 @@ function classify(line: string, id: string): LogRow {
   const head = line.match(/^(\d{9,11}):\s*(.*)$/);
   const time = head ? clock_of(Number(head[1])) : t("mosquitto.val_dash");
   const body = head ? head[2] : line;
-  const row = (kind: string, client: string, tone: string, detail: string): LogRow => ({
+  const row = (
+    kind: string,
+    client: string,
+    tone: string,
+    detail: string,
+  ): LogRow => ({
     id,
     time,
     client,
@@ -247,7 +268,11 @@ function classify(line: string, id: string): LogRow {
       user ? `${hit[1]} · ${user}` : hit[1],
     );
   }
-  if (/Bad username or password|not authori[sz]ed|Connection refused|认证失败/i.test(body)) {
+  if (
+    /Bad username or password|not authori[sz]ed|Connection refused|认证失败/i.test(
+      body,
+    )
+  ) {
     /* 认证失败的真实行是 `Client 10.0.0.99:51234 disconnected, not authorised.`，
      * 必须先于「已断开」判，否则会被读成正常断开。 */
     const client = body.match(/^Client (\S+)/)?.[1] ?? t("mosquitto.val_dash");
@@ -265,8 +290,17 @@ function classify(line: string, id: string): LogRow {
   if ((hit = body.match(/^Client (\S+) already connected/))) {
     return row(t("mosquitto.evt_duplicate"), clean(hit[1]), "is-warn", body);
   }
-  if (/Starting|mosquitto version|Stopping|Shutting down|Loaded|Saving in-memory|listening on port/i.test(body)) {
-    return row(t("mosquitto.evt_service"), t("mosquitto.val_dash"), "is-off", body);
+  if (
+    /Starting|mosquitto version|Stopping|Shutting down|Loaded|Saving in-memory|listening on port/i.test(
+      body,
+    )
+  ) {
+    return row(
+      t("mosquitto.evt_service"),
+      t("mosquitto.val_dash"),
+      "is-off",
+      body,
+    );
   }
   return row(t("mosquitto.evt_other"), t("mosquitto.val_dash"), "is-off", body);
 }
@@ -382,7 +416,11 @@ async function refresh() {
   }
 }
 
-async function run(name: string, action: () => Promise<MosquittoStatus>, sync_form = false) {
+async function run(
+  name: string,
+  action: () => Promise<MosquittoStatus>,
+  sync_form = false,
+) {
   if (busy.value) return;
   busy.value = name;
   try {
@@ -428,7 +466,10 @@ async function addUser() {
   if (busy.value || !newUser.value.trim()) return;
   busy.value = "user";
   try {
-    const next = await add_mosquitto_user(newUser.value.trim(), newPassword.value);
+    const next = await add_mosquitto_user(
+      newUser.value.trim(),
+      newPassword.value,
+    );
     applySnapshot(next);
     newUser.value = "";
     newPassword.value = "";
@@ -495,11 +536,14 @@ async function checkReleases(silent = false, announce = false) {
         message.info(
           t("mosquitto.update_result", {
             v: releaseInfo.value.latest,
-            current: snapshot.value.current_version || t("mosquitto.version_unknown"),
+            current:
+              snapshot.value.current_version || t("mosquitto.version_unknown"),
           }),
         );
       } else if (releaseInfo.value.latest) {
-        message.info(t("mosquitto.latest_result", { v: releaseInfo.value.latest }));
+        message.info(
+          t("mosquitto.latest_result", { v: releaseInfo.value.latest }),
+        );
       }
     }
   } catch (error) {
@@ -548,7 +592,9 @@ async function installVersion(version?: string) {
     const result = await install_mosquitto(target);
     applySnapshot(result, true);
     updateOpen.value = false;
-    message.success(t("mosquitto.install_ok", { v: result.current_version || target }));
+    message.success(
+      t("mosquitto.install_ok", { v: result.current_version || target }),
+    );
     await refresh();
     await checkReleases(true, false);
   } catch (error) {
@@ -650,7 +696,12 @@ onMounted(async () => {
     <NAlert v-if="loadError" type="error" :bordered="false" class="mq-alert">
       {{ loadError }}
     </NAlert>
-    <NAlert v-else-if="!snapshot.supported" type="warning" :bordered="false" class="mq-alert">
+    <NAlert
+      v-else-if="!snapshot.supported"
+      type="warning"
+      :bordered="false"
+      class="mq-alert"
+    >
       {{ t("mosquitto.unsupported") }}
     </NAlert>
     <NAlert
@@ -669,7 +720,12 @@ onMounted(async () => {
     >
       {{ t("mosquitto.alert_health") }}
     </NAlert>
-    <NAlert v-else-if="!snapshot.installed" type="info" :bordered="false" class="mq-alert">
+    <NAlert
+      v-else-if="!snapshot.installed"
+      type="info"
+      :bordered="false"
+      class="mq-alert"
+    >
       {{ t("mosquitto.alert_missing") }}
     </NAlert>
 
@@ -741,7 +797,9 @@ onMounted(async () => {
             <span class="form-hint">{{ t("mosquitto.anonymous_hint") }}</span>
           </div>
           <div class="form-row">
-            <span class="form-label">{{ t("mosquitto.field_persistence") }}</span>
+            <span class="form-label">{{
+              t("mosquitto.field_persistence")
+            }}</span>
             <div class="form-ctl">
               <NSwitch
                 v-model:value="configForm.persistence"
@@ -862,7 +920,9 @@ onMounted(async () => {
             <span class="list-st" :class="row.tone">{{ row.kind }}</span>
           </template>
           <template #cell-detail="{ row }">
-            <span class="mq-dim mq-ell" :title="row.detail">{{ row.detail }}</span>
+            <span class="mq-dim mq-ell" :title="row.detail">{{
+              row.detail
+            }}</span>
           </template>
         </ListTable>
       </div>
@@ -912,7 +972,9 @@ onMounted(async () => {
           <NSwitch :value="notify" @update:value="saveUpdateNotify" />
         </div>
         <p class="mq-note">{{ t("mosquitto.panel_note") }}</p>
-        <div v-if="installing" class="mq-msg">{{ t("mosquitto.install_wait") }}</div>
+        <div v-if="installing" class="mq-msg">
+          {{ t("mosquitto.install_wait") }}
+        </div>
         <div v-if="updateError" class="mq-msg is-bad">{{ updateError }}</div>
       </div>
       <div class="mq-modal-foot">

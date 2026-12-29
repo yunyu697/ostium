@@ -52,7 +52,11 @@ const loadError = ref("");
 const historyError = ref("");
 const link = ref<WanLink | null>(null);
 const target = ref<WanQualityTargetView | null>(null);
-const latest = ref<{ rtt: number | null; loss: number | null; jitter: number | null } | null>(null);
+const latest = ref<{
+  rtt: number | null;
+  loss: number | null;
+  jitter: number | null;
+} | null>(null);
 const history = ref<WanQualityHistory | null>(null);
 const intervalSecs = ref(20);
 const records = ref<AlertEvent[]>([]);
@@ -64,7 +68,10 @@ const chartCard = ref<HTMLElement | null>(null);
 
 const linkId = computed(() => String(route.params.id ?? ""));
 
-function shortName(l: { name?: string | null; attach_iface_name?: string | null }): string {
+function shortName(l: {
+  name?: string | null;
+  attach_iface_name?: string | null;
+}): string {
   const full = (l.name || l.attach_iface_name || "").trim();
   return full.split(/\s+/)[0] || full;
 }
@@ -105,7 +112,8 @@ function num(v: number | null | undefined, digits = 1): string {
 /* ---------------- 顶条 ---------------- */
 
 const nowText = computed(() => {
-  if (!latest.value || latest.value.rtt === null) return t("link_quality.now_none");
+  if (!latest.value || latest.value.rtt === null)
+    return t("link_quality.now_none");
   return t("link_quality.now_ok", {
     rtt: num(latest.value.rtt),
     loss: num(latest.value.loss, 1),
@@ -122,7 +130,9 @@ const nowTone = computed(() => {
 
 /* ---------------- 读数砖 ---------------- */
 
-const thresholds = computed(() => history.value?.thresholds ?? { rtt_ms: 20, loss_pct: 1, jitter_ms: 3 });
+const thresholds = computed(
+  () => history.value?.thresholds ?? { rtt_ms: 20, loss_pct: 1, jitter_ms: 3 },
+);
 const summary = computed(() => history.value?.summary ?? null);
 const segCount = computed(() => history.value?.segments.length ?? 0);
 
@@ -164,14 +174,23 @@ const chart = computed(() => {
   const yMs = (value: number) =>
     PLOT_H - (Math.min(Math.max(value, 0), yMax.value) / yMax.value) * PLOT_H;
   const yLoss = (value: number) =>
-    PLOT_H - 2 - Math.min(Math.max(value, 0) / Math.max(thresholds.value.loss_pct, 0.01), 1) * LOSS_BAND;
+    PLOT_H -
+    2 -
+    Math.min(
+      Math.max(value, 0) / Math.max(thresholds.value.loss_pct, 0.01),
+      1,
+    ) *
+      LOSS_BAND;
 
   /* 空档：连续两桶内算连续，超过就断笔——不给缺数据的时间段连一条假线。 */
   const gap = bucket * 2;
   const build = (
     pick: (b: WanQualityBucketView) => number | null,
     yOf: (v: number) => number,
-  ): { d: string; dots: { x: number; y: number; b: WanQualityBucketView }[] } => {
+  ): {
+    d: string;
+    dots: { x: number; y: number; b: WanQualityBucketView }[];
+  } => {
     let d = "";
     let open = false;
     let lastTs = 0;
@@ -184,7 +203,8 @@ const chart = computed(() => {
       }
       const x = xOf(b.start);
       const y = yOf(v);
-      if (!open || b.start - lastTs > gap) d += `M${x.toFixed(1)},${y.toFixed(1)}`;
+      if (!open || b.start - lastTs > gap)
+        d += `M${x.toFixed(1)},${y.toFixed(1)}`;
       else d += `L${x.toFixed(1)},${y.toFixed(1)}`;
       open = true;
       lastTs = b.start;
@@ -197,10 +217,16 @@ const chart = computed(() => {
   const jit = build((b) => b.jitter_avg_ms, yMs);
   const loss = build((b) => b.loss_pct, yLoss);
 
-  const yTicks = [yMax.value, (yMax.value * 2) / 3, yMax.value / 3, 0].map((v) => ({ v, y: yMs(v) }));
+  const yTicks = [yMax.value, (yMax.value * 2) / 3, yMax.value / 3, 0].map(
+    (v) => ({ v, y: yMs(v) }),
+  );
   const xTicks = Array.from({ length: 9 }, (_, i) => {
     const ts = start + (hist.window_secs / 8) * i;
-    return { ts, x: xOf(ts), label: i === 8 ? t("link_quality.chart_now") : hourLabel(ts) };
+    return {
+      ts,
+      x: xOf(ts),
+      label: i === 8 ? t("link_quality.chart_now") : hourLabel(ts),
+    };
   });
 
   const peak =
@@ -214,7 +240,11 @@ const chart = computed(() => {
 
   const firstLoss = loss.dots.find((d) => (d.b.loss_pct ?? 0) > 0) ?? null;
   const lossMark = firstLoss
-    ? { x: firstLoss.x, y: firstLoss.y, label: `${clockLabel(firstLoss.b.start)} · 丢包 ${num(firstLoss.b.loss_pct, 1)}%` }
+    ? {
+        x: firstLoss.x,
+        y: firstLoss.y,
+        label: `${clockLabel(firstLoss.b.start)} · 丢包 ${num(firstLoss.b.loss_pct, 1)}%`,
+      }
     : null;
 
   return {
@@ -243,13 +273,21 @@ function onMove(ev: MouseEvent) {
   if (rect.width <= 0) return;
   const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
   const ts = c.start + c.window_secs * ratio;
-  const idx = Math.max(0, Math.min(c.list.length - 1, Math.floor((ts - c.start) / c.bucket)));
+  const idx = Math.max(
+    0,
+    Math.min(c.list.length - 1, Math.floor((ts - c.start) / c.bucket)),
+  );
   const b = c.list[idx];
   if (!b) return;
   const at = clockLabel(b.start);
   const label =
     b.samples > 0
-      ? t("link_quality.chart_tip", { at, rtt: num(b.rtt_avg_ms), jit: num(b.jitter_avg_ms), loss: num(b.loss_pct, 1) })
+      ? t("link_quality.chart_tip", {
+          at,
+          rtt: num(b.rtt_avg_ms),
+          jit: num(b.jitter_avg_ms),
+          loss: num(b.loss_pct, 1),
+        })
       : t("link_quality.chart_tip_miss", { at });
   hover.value = { x: ratio * 100, label };
 }
@@ -272,7 +310,8 @@ const segments = computed<WanQualitySegmentView[]>(() => {
 const segBase = computed(() => summary.value?.rtt_avg_ms ?? null);
 
 function deltaOf(s: WanQualitySegmentView): string {
-  if (s.rtt_avg_ms === null || segBase.value === null) return t("link_quality.seg_delta_none");
+  if (s.rtt_avg_ms === null || segBase.value === null)
+    return t("link_quality.seg_delta_none");
   const d = s.rtt_avg_ms - segBase.value;
   const sign = d >= 0 ? "+" : "−";
   return t("link_quality.seg_delta", { sign, v: Math.abs(d).toFixed(1) });
@@ -306,9 +345,7 @@ const segFoot = computed(() => {
 /* ---------------- 记录 ---------------- */
 
 const recRows = computed(() =>
-  [...records.value]
-    .sort((a, b) => ms(b.last_at) - ms(a.last_at))
-    .slice(0, 12),
+  [...records.value].sort((a, b) => ms(b.last_at) - ms(a.last_at)).slice(0, 12),
 );
 
 function recDot(e: AlertEvent): string {
@@ -349,7 +386,9 @@ function exportCsv() {
     message.warning(t("link_quality.export_empty"));
     return;
   }
-  const rows = ["start,time,samples,rtt_avg_ms,rtt_max_ms,jitter_avg_ms,loss_pct,over"];
+  const rows = [
+    "start,time,samples,rtt_avg_ms,rtt_max_ms,jitter_avg_ms,loss_pct,over",
+  ];
   for (const b of list) {
     rows.push(
       [
@@ -365,7 +404,9 @@ function exportCsv() {
     );
   }
   const name = `${shortName(link.value ?? { name: "link" })}-quality-24h.csv`;
-  const blob = new Blob([`\ufeff${rows.join("\n")}`], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob([`\ufeff${rows.join("\n")}`], {
+    type: "text/csv;charset=utf-8",
+  });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -392,19 +433,28 @@ async function load() {
     const hit = (linksR.value ?? []).find((l) => l.id === linkId.value) ?? null;
     link.value = hit;
     if (hit) {
-      set_page_object(t("link_quality.crumb_parent"), `${shortName(hit)} ${t("link_quality.crumb_current")}`);
+      set_page_object(
+        t("link_quality.crumb_parent"),
+        `${shortName(hit)} ${t("link_quality.crumb_current")}`,
+      );
     }
   } else {
-    loadError.value = String((linksR as PromiseRejectedResult).reason?.message ?? linksR);
+    loadError.value = String(
+      (linksR as PromiseRejectedResult).reason?.message ?? linksR,
+    );
   }
 
   if (qR.status === "fulfilled") {
     const snap = qR.value as WanQualitySnapshot;
     intervalSecs.value = snap.interval_secs || 20;
     const names = link.value
-      ? [link.value.section_iface_name(), link.value.attach_iface_name || link.value.section_iface_name()]
+      ? [
+          link.value.section_iface_name(),
+          link.value.attach_iface_name || link.value.section_iface_name(),
+        ]
       : [];
-    const hit = (snap.targets ?? []).find((x) => names.includes(x.iface)) ?? null;
+    const hit =
+      (snap.targets ?? []).find((x) => names.includes(x.iface)) ?? null;
     target.value = hit;
     latest.value = hit
       ? {
@@ -417,7 +467,9 @@ async function load() {
       try {
         history.value = await get_wan_quality_history(hit.id, WINDOW_SECS);
       } catch (err: any) {
-        historyError.value = String(err?.response?.data?.message ?? err?.message ?? err);
+        historyError.value = String(
+          err?.response?.data?.message ?? err?.message ?? err,
+        );
       }
     }
   }
@@ -443,10 +495,18 @@ onBeforeUnmount(clear_page_object);
           <span class="lq-dot" :class="`is-${nowTone}`"></span>
           {{ nowText }}
         </span>
-        <span class="lq-win">{{ t("link_quality.win_label") }} <b>{{ t("link_quality.win_24h") }}</b></span>
+        <span class="lq-win"
+          >{{ t("link_quality.win_label") }}
+          <b>{{ t("link_quality.win_24h") }}</b></span
+        >
       </div>
       <div class="lq-tools">
-        <n-button size="small" secondary disabled :title="t('link_quality.win_7d_off')">
+        <n-button
+          size="small"
+          secondary
+          disabled
+          :title="t('link_quality.win_7d_off')"
+        >
           {{ t("link_quality.win_7d") }}
         </n-button>
         <n-button size="small" secondary :disabled="!chart" @click="exportCsv">
@@ -483,7 +543,12 @@ onBeforeUnmount(clear_page_object);
         <div class="lq-bh">
           <span class="t">{{ t("link_quality.sum_t") }}</span>
           <span class="s">
-            {{ t("link_quality.sum_s", { rtt: thresholds.rtt_ms, loss: thresholds.loss_pct }) }}
+            {{
+              t("link_quality.sum_s", {
+                rtt: thresholds.rtt_ms,
+                loss: thresholds.loss_pct,
+              })
+            }}
           </span>
           <span class="r">{{ peakText }}</span>
         </div>
@@ -491,31 +556,36 @@ onBeforeUnmount(clear_page_object);
           <div class="lq-kv">
             <span class="k">{{ t("link_quality.sum_avg") }}</span>
             <span class="lq-big">
-              {{ num(summary?.rtt_avg_ms) }}<span class="u">{{ t("link_quality.unit_ms") }}</span>
+              {{ num(summary?.rtt_avg_ms)
+              }}<span class="u">{{ t("link_quality.unit_ms") }}</span>
             </span>
           </div>
           <div class="lq-kv">
             <span class="k">{{ t("link_quality.sum_max") }}</span>
             <span class="lq-mid">
-              {{ num(summary?.rtt_max_ms) }}<span class="u">{{ t("link_quality.unit_ms") }}</span>
+              {{ num(summary?.rtt_max_ms)
+              }}<span class="u">{{ t("link_quality.unit_ms") }}</span>
             </span>
           </div>
           <div class="lq-kv">
             <span class="k">{{ t("link_quality.sum_jitter") }}</span>
             <span class="lq-mid">
-              {{ num(summary?.jitter_avg_ms) }}<span class="u">{{ t("link_quality.unit_ms") }}</span>
+              {{ num(summary?.jitter_avg_ms)
+              }}<span class="u">{{ t("link_quality.unit_ms") }}</span>
             </span>
           </div>
           <div class="lq-kv">
             <span class="k">{{ t("link_quality.sum_loss") }}</span>
             <span class="lq-mid">
-              {{ num(summary?.loss_pct, 2) }}<span class="u">{{ t("link_quality.unit_pct") }}</span>
+              {{ num(summary?.loss_pct, 2)
+              }}<span class="u">{{ t("link_quality.unit_pct") }}</span>
             </span>
           </div>
           <div class="lq-kv">
             <span class="k">{{ t("link_quality.sum_over") }}</span>
             <span class="lq-mid">
-              {{ summary?.over ?? "—" }}<span class="u">{{ t("link_quality.unit_n") }}</span>
+              {{ summary?.over ?? "—"
+              }}<span class="u">{{ t("link_quality.unit_n") }}</span>
             </span>
           </div>
         </div>
@@ -531,14 +601,25 @@ onBeforeUnmount(clear_page_object);
         <div v-if="historyError" class="lq-inline-error">
           {{ t("link_quality.load_fail") }} · {{ historyError }}
         </div>
-        <div v-else-if="!chart" class="lq-empty-plot">{{ t("link_quality.loading") }}</div>
+        <div v-else-if="!chart" class="lq-empty-plot">
+          {{ t("link_quality.loading") }}
+        </div>
         <div v-else class="lq-plot">
           <div class="lq-yaxis">
-            <span v-for="tick in chart.yTicks" :key="tick.v" :style="{ top: `${(tick.y / PLOT_H) * 100}%` }">
+            <span
+              v-for="tick in chart.yTicks"
+              :key="tick.v"
+              :style="{ top: `${(tick.y / PLOT_H) * 100}%` }"
+            >
               {{ tick.v.toFixed(0) }}
             </span>
           </div>
-          <div ref="chartBox" class="lq-svgwrap" @mousemove="onMove" @mouseleave="onLeave">
+          <div
+            ref="chartBox"
+            class="lq-svgwrap"
+            @mousemove="onMove"
+            @mouseleave="onLeave"
+          >
             <svg
               class="lq-svg"
               :viewBox="`0 0 ${PLOT_W} ${PLOT_H}`"
@@ -564,11 +645,28 @@ onBeforeUnmount(clear_page_object);
                 :y2="PLOT_H"
                 class="lq-vgrid"
               />
-              <line x1="0" :y1="chart.thrY" :x2="PLOT_W" :y2="chart.thrY" class="lq-thr" />
-              <text :x="PLOT_W - 4" :y="chart.thrY - 5" class="lq-thr-txt" text-anchor="end">
+              <line
+                x1="0"
+                :y1="chart.thrY"
+                :x2="PLOT_W"
+                :y2="chart.thrY"
+                class="lq-thr"
+              />
+              <text
+                :x="PLOT_W - 4"
+                :y="chart.thrY - 5"
+                class="lq-thr-txt"
+                text-anchor="end"
+              >
                 {{ t("link_quality.chart_thr", { v: thresholds.rtt_ms }) }}
               </text>
-              <line x1="0" :y1="chart.lossThrY" :x2="PLOT_W" :y2="chart.lossThrY" class="lq-thr" />
+              <line
+                x1="0"
+                :y1="chart.lossThrY"
+                :x2="PLOT_W"
+                :y2="chart.lossThrY"
+                class="lq-thr"
+              />
               <path :d="chart.jit" class="lq-line is-jit" />
               <path :d="chart.loss" class="lq-line is-loss" />
               <path :d="chart.rtt" class="lq-line is-rtt" />
@@ -604,11 +702,17 @@ onBeforeUnmount(clear_page_object);
                 {{ chart.lossMark.label }}
               </text>
             </svg>
-            <div v-if="hover" class="lq-tip" :style="{ left: `${hover.x}%` }">{{ hover.label }}</div>
+            <div v-if="hover" class="lq-tip" :style="{ left: `${hover.x}%` }">
+              {{ hover.label }}
+            </div>
           </div>
         </div>
         <div class="lq-xaxis">
-          <span v-for="tick in chart?.xTicks ?? []" :key="`x${tick.ts}`" :style="{ left: `${(tick.x / PLOT_W) * 100}%` }">
+          <span
+            v-for="tick in chart?.xTicks ?? []"
+            :key="`x${tick.ts}`"
+            :style="{ left: `${(tick.x / PLOT_W) * 100}%` }"
+          >
             {{ tick.label }}
           </span>
         </div>
@@ -622,24 +726,48 @@ onBeforeUnmount(clear_page_object);
             <span class="t">{{ t("link_quality.seg_t") }}</span>
             <span class="s">{{ t("link_quality.seg_s") }}</span>
             <span class="sp"></span>
-            <span class="lq-chip" :class="{ 'is-on': !segOnly }" @click="segOnly = false">
+            <span
+              class="lq-chip"
+              :class="{ 'is-on': !segOnly }"
+              @click="segOnly = false"
+            >
               {{ t("link_quality.seg_all") }}
             </span>
-            <span class="lq-chip" :class="{ 'is-on': segOnly }" @click="segOnly = true">
+            <span
+              class="lq-chip"
+              :class="{ 'is-on': segOnly }"
+              @click="segOnly = true"
+            >
               {{ t("link_quality.seg_over") }}
             </span>
           </div>
           <div class="lq-tblh">
-            <span style="width: 190px">{{ t("link_quality.seg_col_span") }}</span>
-            <span style="width: 130px; text-align: right">{{ t("link_quality.seg_col_avg") }}</span>
-            <span style="width: 130px; text-align: right">{{ t("link_quality.seg_col_max") }}</span>
-            <span style="width: 110px; text-align: right">{{ t("link_quality.seg_col_jit") }}</span>
-            <span style="width: 110px; text-align: right">{{ t("link_quality.seg_col_loss") }}</span>
-            <span style="width: 120px; text-align: right">{{ t("link_quality.seg_col_over") }}</span>
+            <span style="width: 190px">{{
+              t("link_quality.seg_col_span")
+            }}</span>
+            <span style="width: 130px; text-align: right">{{
+              t("link_quality.seg_col_avg")
+            }}</span>
+            <span style="width: 130px; text-align: right">{{
+              t("link_quality.seg_col_max")
+            }}</span>
+            <span style="width: 110px; text-align: right">{{
+              t("link_quality.seg_col_jit")
+            }}</span>
+            <span style="width: 110px; text-align: right">{{
+              t("link_quality.seg_col_loss")
+            }}</span>
+            <span style="width: 120px; text-align: right">{{
+              t("link_quality.seg_col_over")
+            }}</span>
             <span style="flex: 1">{{ t("link_quality.seg_col_delta") }}</span>
           </div>
           <div v-if="!segments.length" class="lq-seg__empty">
-            {{ segOnly ? t("link_quality.seg_empty_over") : t("link_quality.seg_foot_none") }}
+            {{
+              segOnly
+                ? t("link_quality.seg_empty_over")
+                : t("link_quality.seg_foot_none")
+            }}
           </div>
           <div
             v-for="s in segments"
@@ -647,12 +775,25 @@ onBeforeUnmount(clear_page_object);
             class="lq-trow"
             :class="{ 'is-worst': s.over > 0 }"
           >
-            <span style="width: 190px; font-weight: 650">{{ spanLabel(s.start, s.end) }}</span>
-            <span style="width: 130px; text-align: right">{{ num(s.rtt_avg_ms) }}</span>
-            <span style="width: 130px; text-align: right; font-weight: 650">{{ num(s.rtt_max_ms) }}</span>
-            <span style="width: 110px; text-align: right">{{ num(s.jitter_avg_ms) }}</span>
-            <span style="width: 110px; text-align: right">{{ num(s.loss_pct, 1) }}%</span>
-            <span style="width: 120px; text-align: right" :class="{ 'is-warn-txt': s.over > 0 }">
+            <span style="width: 190px; font-weight: 650">{{
+              spanLabel(s.start, s.end)
+            }}</span>
+            <span style="width: 130px; text-align: right">{{
+              num(s.rtt_avg_ms)
+            }}</span>
+            <span style="width: 130px; text-align: right; font-weight: 650">{{
+              num(s.rtt_max_ms)
+            }}</span>
+            <span style="width: 110px; text-align: right">{{
+              num(s.jitter_avg_ms)
+            }}</span>
+            <span style="width: 110px; text-align: right"
+              >{{ num(s.loss_pct, 1) }}%</span
+            >
+            <span
+              style="width: 120px; text-align: right"
+              :class="{ 'is-warn-txt': s.over > 0 }"
+            >
               {{ s.over }}
             </span>
             <span class="lq-delta" :class="deltaTone(s)">
@@ -667,13 +808,20 @@ onBeforeUnmount(clear_page_object);
           <div class="lq-bh lq-rec__head">
             <span class="t">{{ t("link_quality.rec_t") }}</span>
             <span class="s">{{ t("link_quality.rec_s") }}</span>
-            <span class="r link" @click="router.push({ name: 'routes.alerts' })">
+            <span
+              class="r link"
+              @click="router.push({ name: 'routes.alerts' })"
+            >
               {{ t("link_quality.rec_all") }}
             </span>
           </div>
           <div class="lq-rec__head2">{{ t("link_quality.rec_src") }}</div>
-          <div v-if="recordsError" class="lq-inline-error">{{ recordsError }}</div>
-          <div v-else-if="!recRows.length" class="lq-empty-plot">{{ t("link_quality.rec_empty") }}</div>
+          <div v-if="recordsError" class="lq-inline-error">
+            {{ recordsError }}
+          </div>
+          <div v-else-if="!recRows.length" class="lq-empty-plot">
+            {{ t("link_quality.rec_empty") }}
+          </div>
           <div v-else class="lq-rec__list">
             <div v-for="e in recRows" :key="e.id" class="lq-issue">
               <span class="lq-dot" :class="recDot(e)"></span>
@@ -684,10 +832,16 @@ onBeforeUnmount(clear_page_object);
               <span v-if="recAction(e) === 'curve'" class="go" @click="goCurve">
                 {{ t("link_quality.rec_look_curve") }}
               </span>
-              <span v-else-if="recAction(e) === 'set'" class="go" @click="goSet">
+              <span
+                v-else-if="recAction(e) === 'set'"
+                class="go"
+                @click="goSet"
+              >
                 {{ t("link_quality.rec_look_set") }}
               </span>
-              <span v-else class="go is-off">{{ t("link_quality.rec_none") }}</span>
+              <span v-else class="go is-off">{{
+                t("link_quality.rec_none")
+              }}</span>
             </div>
           </div>
         </section>

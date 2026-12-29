@@ -57,7 +57,8 @@ export default {
 
   section_users: "客户端账号",
   users_note: "密码只写 mosquitto_passwd 哈希，不存 Ostium 数据库",
-  act_note: "添加或移除会立即写入密码文件并重载服务（约 1 秒，已连设备会断开重连）",
+  act_note:
+    "添加或移除会立即写入密码文件并重载服务（约 1 秒，已连设备会断开重连）",
   field_user: "用户名",
   field_password: "密码",
   user_ph: "例如 esp32.kitchen",

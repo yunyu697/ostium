@@ -19,8 +19,10 @@ export default {
   clients_none_hint: "设备连上这个访客 SSID 后出现在这里",
 
   section_config: "配置",
-  note_config: "改完点「应用配置」：重建 hostapd、重配 DHCP 地址池，隔离开启时重建 nft 隔离表",
-  note_config_new: "填完点「应用配置」：创建 hostapd 与 DHCP 地址池，隔离开启时建 nft 隔离表",
+  note_config:
+    "改完点「应用配置」：重建 hostapd、重配 DHCP 地址池，隔离开启时重建 nft 隔离表",
+  note_config_new:
+    "填完点「应用配置」：创建 hostapd 与 DHCP 地址池，隔离开启时建 nft 隔离表",
   preview_action: "预演配置",
 
   group_wireless: "无线",

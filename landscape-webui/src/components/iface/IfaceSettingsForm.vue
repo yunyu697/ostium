@@ -362,8 +362,9 @@ async function removeMember(port: NetDev) {
             class="list-act is-muted ifc-port__act"
             :disabled="readonly || memberBusy === port.name"
             @click="removeMember(port)"
-            >{{ t("netset.remove_member") }}</button
           >
+            {{ t("netset.remove_member") }}
+          </button>
         </div>
       </div>
       <div v-else class="ifc-wire__empty">{{ t("netset.members_empty") }}</div>
@@ -383,8 +384,9 @@ async function removeMember(port: NetDev) {
             class="list-act ifc-port__act"
             :disabled="readonly || memberBusy === port.name"
             @click="addMember(port)"
-            >{{ t("netset.add_member") }}</button
           >
+            {{ t("netset.add_member") }}
+          </button>
         </div>
       </div>
       <div v-else class="ifc-wire__empty">
@@ -395,7 +397,9 @@ async function removeMember(port: NetDev) {
     <div v-else-if="isMember" class="ifc-wire">
       <div class="ifc-wire__head">
         <span>{{ t("netset.parent_members_title") }}</span>
-        <span class="ifc-wire__desc">{{ t("netset.parent_members_desc") }}</span>
+        <span class="ifc-wire__desc">{{
+          t("netset.parent_members_desc")
+        }}</span>
       </div>
       <div class="ifc-ports">
         <div v-if="parent" class="ifc-port">
@@ -406,8 +410,9 @@ async function removeMember(port: NetDev) {
             type="button"
             class="list-act ifc-port__act"
             @click="emit('select', parent)"
-            >{{ t("netset.open_bridge") }}</button
           >
+            {{ t("netset.open_bridge") }}
+          </button>
         </div>
         <div v-for="port in siblings" :key="port.name" class="ifc-port">
           <span class="ifc-port__n">{{ port.name }}</span>
@@ -417,8 +422,9 @@ async function removeMember(port: NetDev) {
             type="button"
             class="list-act ifc-port__act"
             @click="emit('select', port)"
-            >{{ t("netset.open_port") }}</button
           >
+            {{ t("netset.open_port") }}
+          </button>
         </div>
       </div>
       <div v-if="!siblings.length" class="ifc-wire__empty">
@@ -441,8 +447,9 @@ async function removeMember(port: NetDev) {
             type="button"
             class="list-act ifc-port__act"
             @click="emit('select', vlanParent)"
-            >{{ t("netset.open_port") }}</button
           >
+            {{ t("netset.open_port") }}
+          </button>
         </div>
         <div v-for="port in vlanSiblings" :key="port.name" class="ifc-port">
           <span class="ifc-port__n">{{ port.name }}</span>
@@ -452,8 +459,9 @@ async function removeMember(port: NetDev) {
             type="button"
             class="list-act ifc-port__act"
             @click="emit('select', port)"
-            >{{ t("netset.open_port") }}</button
           >
+            {{ t("netset.open_port") }}
+          </button>
         </div>
       </div>
       <div v-if="!vlanParent" class="ifc-wire__empty">
@@ -476,8 +484,9 @@ async function removeMember(port: NetDev) {
             type="button"
             class="list-act ifc-port__act"
             @click="emit('select', port)"
-            >{{ t("netset.open_port") }}</button
           >
+            {{ t("netset.open_port") }}
+          </button>
         </div>
       </div>
       <div class="ifc-wire__note">{{ t("netset.child_vlan_hint") }}</div>
@@ -506,8 +515,9 @@ async function removeMember(port: NetDev) {
         class="list-act ifc-danger__act"
         :disabled="deleting"
         @click="confirmDelete"
-        >{{ t("netset.delete") }}</button
       >
+        {{ t("netset.delete") }}
+      </button>
     </div>
   </div>
 </template>

@@ -83,10 +83,12 @@ export default {
   trend_hint: "Height = latency, colour = loss (last 10 samples)",
   ms: "ms",
   section_24h: "24-hour quality",
-  who_note: "One bucket per 5 minutes · a sample counts once if any threshold is hit",
+  who_note:
+    "One bucket per 5 minutes · a sample counts once if any threshold is hit",
   th_note: "Thresholds {rtt}ms latency / {loss}% loss / {jitter}ms jitter",
   cov_note: "Covered {covered}/{expected} buckets ({pct}%) · {n} samples",
-  cov_partial: "Partial coverage: gaps stay blank, missing time is not counted as zero",
+  cov_partial:
+    "Partial coverage: gaps stay blank, missing time is not counted as zero",
   k_avg: "Average latency",
   k_worst: "Worst latency",
   k_jitter: "Average jitter",
@@ -94,7 +96,8 @@ export default {
   k_over: "Over threshold",
   unit_times: "",
   chart_title: "Latency / jitter / loss",
-  chart_note: "Three lines on one time axis; loss is pinned to the bottom on a 0–{loss}% scale",
+  chart_note:
+    "Three lines on one time axis; loss is pinned to the bottom on a 0–{loss}% scale",
   chart_loading: "Loading",
   chart_empty: "No 24-hour data yet",
   chart_empty_hint:

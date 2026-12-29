@@ -210,7 +210,9 @@ function back_to_password() {
           <div class="ax-mark"><OstiumMark /></div>
           <div class="ax-brandtext">
             <div class="ax-wordmark" aria-hidden="true" v-html="wordmarkSvg" />
-            <span class="ax-sub">{{ panelHost }} · {{ t("common.login_gateway_tag") }}</span>
+            <span class="ax-sub"
+              >{{ panelHost }} · {{ t("common.login_gateway_tag") }}</span
+            >
           </div>
         </div>
 

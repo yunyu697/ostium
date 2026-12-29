@@ -83,7 +83,8 @@ export default {
   act_note:
     "Start or stop reloads every rule (about 1–2 s, established connections kept); banned IPs are kept",
   act_picked: "Showing the ban list of “{jail}”",
-  act_pick_first: "Select a row under Protection surfaces to list its banned IPs",
+  act_pick_first:
+    "Select a row under Protection surfaces to list its banned IPs",
 
   act_no_ip: "This surface currently has no banned IPs",
   act_off: "Login Guard is not installed, so there is nothing to unban",

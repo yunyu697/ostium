@@ -145,7 +145,7 @@ export default {
   guard: guardUi,
   safe_mode: safeModeUi,
   alerts: alertsUi,
-event_log: eventLogUi,
+  event_log: eventLogUi,
   // "metric" is a cross-cutting concern for metrics display pages.
   // DNS metrics here display query analytics, not DNS feature configuration.
   metric: {

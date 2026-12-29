@@ -19,7 +19,10 @@ import { useRouter } from "vue-router";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import ListTable from "@/components/common/ListTable.vue";
 import type { ListColumn } from "@/components/common/listTable";
-import { get_all_wan_links, get_wan_link_status } from "@/api/services/wan_link";
+import {
+  get_all_wan_links,
+  get_wan_link_status,
+} from "@/api/services/wan_link";
 import type { WanLinkStatus } from "@landscape-router/types/api/schemas";
 import { ifaces } from "@/api/network";
 import { NetDev } from "@/lib/network/dev";
@@ -52,13 +55,24 @@ interface LinkRow {
 
 const loading = ref(true);
 const wanLinks = ref<
-  { id: string; name: string; iface: string; attach: string; typeLabel: string; typeShort: string }[]
+  {
+    id: string;
+    name: string;
+    iface: string;
+    attach: string;
+    typeLabel: string;
+    typeShort: string;
+  }[]
 >([]);
 const statuses = ref<Map<string, WanLinkStatus>>(new Map());
 const devs = ref<NetDev[]>([]);
 const rateByIface = ref<Map<string, { down: number; up: number }>>(new Map());
-const qualityByIface = ref<Map<string, { rtt: number | null; loss: number | null }>>(new Map());
-const dropsByIface = ref<Map<string, { count: number; secs: number }>>(new Map());
+const qualityByIface = ref<
+  Map<string, { rtt: number | null; loss: number | null }>
+>(new Map());
+const dropsByIface = ref<Map<string, { count: number; secs: number }>>(
+  new Map(),
+);
 const hostsByIface = ref<Map<string, number>>(new Map());
 const sortedDesc = ref(true);
 const stateFilter = ref<"all" | "running" | "idle" | "stop">("running");
@@ -66,9 +80,13 @@ const stateFilter = ref<"all" | "running" | "idle" | "stop">("running");
 const isWan = (d: NetDev) =>
   /^wan/i.test(d.name) || /^ppp/i.test(d.name) || String(d.zone_type) === "wan";
 const isBridge = (d: NetDev) => String(d.dev_kind) === "bridge";
-const isWlan = (d: NetDev) => String(d.dev_kind) === "wifi" || /^wlan|^wlp/i.test(d.name);
+const isWlan = (d: NetDev) =>
+  String(d.dev_kind) === "wifi" || /^wlan|^wlp/i.test(d.name);
 
-function wanTypeShort(l: { kind?: { t?: string }; v4?: { model?: { t?: string } } }): string {
+function wanTypeShort(l: {
+  kind?: { t?: string };
+  v4?: { model?: { t?: string } };
+}): string {
   const k = l.kind?.t;
   if (k === "pppd" || k === "pppoe_native") return "PPPoE";
   const m = l.v4?.model?.t;
@@ -78,7 +96,10 @@ function wanTypeShort(l: { kind?: { t?: string }; v4?: { model?: { t?: string } 
   return t("links.type.eth");
 }
 /** 帧的类型列只认地址取得方式：PPPoE 拨号 / DHCP 自动 / 内网口 / 桥接 / 无线回传 */
-function wanTypeLabel(l: { kind?: { t?: string }; v4?: { model?: { t?: string } } }): string {
+function wanTypeLabel(l: {
+  kind?: { t?: string };
+  v4?: { model?: { t?: string } };
+}): string {
   const k = l.kind?.t;
   if (k === "pppd" || k === "pppoe_native") return t("links.type.pppoe");
   const m = l.v4?.model?.t;
@@ -145,7 +166,9 @@ const rows = computed<LinkRow[]>(() => {
       state: wanState(statuses.value.get(link.id)),
       bw: mbps(rate?.down ?? 0),
       bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
-      drops: drop ? t("links.drops", { n: drop.count, d: durationText(drop.secs) }) : "0",
+      drops: drop
+        ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
+        : "0",
       quality: q
         ? `${q.rtt === null ? "—" : q.rtt.toFixed(1) + "ms"} · ${
             q.loss === null ? "—" : q.loss.toFixed(1) + "%"
@@ -180,9 +203,14 @@ const rows = computed<LinkRow[]>(() => {
       state: d.carrier === false ? "down" : "running",
       bw: mbps(rate?.down ?? 0),
       bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
-      drops: drop ? t("links.drops", { n: drop.count, d: durationText(drop.secs) }) : "0",
+      drops: drop
+        ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
+        : "0",
       quality: null,
-      hosts: hosts === undefined ? t("links.hosts_n", { n: 0 }) : t("links.hosts_n", { n: hosts }),
+      hosts:
+        hosts === undefined
+          ? t("links.hosts_n", { n: 0 })
+          : t("links.hosts_n", { n: hosts }),
       to: { name: "routes.lan-devices" },
     });
   }
@@ -193,9 +221,11 @@ const rows = computed<LinkRow[]>(() => {
 const counts = computed(() => ({
   all: rows.value.length,
   running: rows.value.filter((r) => r.state === "running").length,
-  idle: rows.value.filter((r) => r.state === "idle" || r.state === "degraded").length,
-  stop: rows.value.filter((r) => r.state === "stop" || r.state === "failed" || r.state === "down")
+  idle: rows.value.filter((r) => r.state === "idle" || r.state === "degraded")
     .length,
+  stop: rows.value.filter(
+    (r) => r.state === "stop" || r.state === "failed" || r.state === "down",
+  ).length,
 }));
 
 const shown = computed(() =>
@@ -205,7 +235,8 @@ const shown = computed(() =>
       ? rows.value.filter((r) => r.state === "idle" || r.state === "degraded")
       : stateFilter.value === "stop"
         ? rows.value.filter(
-            (r) => r.state === "stop" || r.state === "failed" || r.state === "down",
+            (r) =>
+              r.state === "stop" || r.state === "failed" || r.state === "down",
           )
         : rows.value.filter((r) => r.state === "running"),
 );
@@ -230,7 +261,12 @@ const cols = computed<ListColumn[]>(() =>
         { key: "bw", label: t("links.col.bw"), w: "108px", align: "right" },
         { key: "q", label: t("links.col.q"), w: "96px", align: "right" },
         { key: "drop", label: t("links.col.drop"), w: "92px", align: "right" },
-        { key: "hosts", label: t("links.col.hosts"), w: "88px", align: "right" },
+        {
+          key: "hosts",
+          label: t("links.col.hosts"),
+          w: "88px",
+          align: "right",
+        },
         { key: "hour", label: t("links.col.hour"), w: "minmax(0,1fr)" },
         { key: "go", label: "", w: "68px" },
       ]
@@ -241,7 +277,12 @@ const cols = computed<ListColumn[]>(() =>
         { key: "bw", label: t("links.col.bw"), w: "150px", align: "right" },
         { key: "q", label: t("links.col.q"), w: "140px", align: "right" },
         { key: "drop", label: t("links.col.drop"), w: "130px", align: "right" },
-        { key: "hosts", label: t("links.col.hosts"), w: "110px", align: "right" },
+        {
+          key: "hosts",
+          label: t("links.col.hosts"),
+          w: "110px",
+          align: "right",
+        },
         { key: "hour", label: t("links.col.hour"), w: "minmax(0,1fr)" },
         { key: "go", label: "", w: "84px" },
       ],
@@ -263,15 +304,16 @@ const stateDot = (s: RowState) =>
 async function refresh() {
   loading.value = true;
   try {
-    const [links, st, devList, stats, quality, diag, lanDev] = await Promise.allSettled([
-      get_all_wan_links(),
-      get_wan_link_status(),
-      ifaces(),
-      get_iface_stats(),
-      get_wan_quality(),
-      get_link_diagnostics(),
-      get_lan_devices(),
-    ]);
+    const [links, st, devList, stats, quality, diag, lanDev] =
+      await Promise.allSettled([
+        get_all_wan_links(),
+        get_wan_link_status(),
+        ifaces(),
+        get_iface_stats(),
+        get_wan_quality(),
+        get_link_diagnostics(),
+        get_lan_devices(),
+      ]);
 
     wanLinks.value =
       links.status === "fulfilled"
@@ -295,7 +337,11 @@ async function refresh() {
           down: s.stats?.ingress_bps ?? 0,
           up: s.stats?.egress_bps ?? 0,
         });
-        if (d) rate.set(d.name, { down: s.stats?.ingress_bps ?? 0, up: s.stats?.egress_bps ?? 0 });
+        if (d)
+          rate.set(d.name, {
+            down: s.stats?.ingress_bps ?? 0,
+            up: s.stats?.egress_bps ?? 0,
+          });
       }
     }
     rateByIface.value = rate;
@@ -319,7 +365,10 @@ async function refresh() {
       const sinceMs = midnight.getTime();
       // 诊断事件的时间戳是秒；统一换成毫秒再比，避免「秒 ↔ 毫秒」混算
       const ms = (at: number) => (at > 1e12 ? at : at * 1000);
-      const byIface = new Map<string, { at: number; carrier: boolean | null }[]>();
+      const byIface = new Map<
+        string,
+        { at: number; carrier: boolean | null }[]
+      >();
       for (const ev of diag.value.history ?? []) {
         const atMs = ms(ev.at);
         if (atMs < sinceMs) continue;
@@ -434,7 +483,9 @@ onMounted(refresh);
           <span class="pg-tools__meta">
             {{
               t("links.tools_show", {
-                sort: sortedDesc ? t("links.sort_bw_desc") : t("links.sort_bw_asc"),
+                sort: sortedDesc
+                  ? t("links.sort_bw_desc")
+                  : t("links.sort_bw_asc"),
                 shown: shown.length,
                 total: rows.length,
               })
@@ -474,10 +525,14 @@ onMounted(refresh);
             <span v-else class="lk-mut">{{ t("links.q_unprobed") }}</span>
           </template>
           <template #cell-drop="{ row }">
-            <span :class="{ 'lk-mut': row.drops === '—' }">{{ row.drops }}</span>
+            <span :class="{ 'lk-mut': row.drops === '—' }">{{
+              row.drops
+            }}</span>
           </template>
           <template #cell-hosts="{ row }">
-            <span :class="{ 'lk-mut': row.hosts === '—' }">{{ row.hosts }}</span>
+            <span :class="{ 'lk-mut': row.hosts === '—' }">{{
+              row.hosts
+            }}</span>
           </template>
           <template #cell-hour>
             <span class="lk-mut lk-hour">{{ t("links.hour_empty") }}</span>

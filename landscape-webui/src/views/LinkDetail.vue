@@ -20,12 +20,18 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
-import { get_all_wan_links, get_wan_link_status } from "@/api/services/wan_link";
+import {
+  get_all_wan_links,
+  get_wan_link_status,
+} from "@/api/services/wan_link";
 import type { WanLinkStatus } from "@landscape-router/types/api/schemas";
 import { ifaces } from "@/api/network";
 import { NetDev } from "@/lib/network/dev";
 import { get_iface_stats } from "@/api/metric";
-import { get_wan_quality, get_wan_quality_history } from "@/api/systemWanQuality";
+import {
+  get_wan_quality,
+  get_wan_quality_history,
+} from "@/api/systemWanQuality";
 import type { WanQualityHistory } from "@/api/systemWanQuality";
 import { get_link_diagnostics } from "@/api/systemLinkDiagnostics";
 import type { LinkDiagnosticsSnapshot } from "@/api/systemLinkDiagnostics";
@@ -40,7 +46,8 @@ const route = useRoute();
 const router = useRouter();
 const sysinfo = useSysInfo();
 
-type RowState = "running" | "idle" | "starting" | "degraded" | "failed" | "stop" | "down";
+type RowState =
+  "running" | "idle" | "starting" | "degraded" | "failed" | "stop" | "down";
 
 const loading = ref(true);
 const link_id = computed(() => String(route.params.id ?? ""));
@@ -55,7 +62,11 @@ const link = ref<{
 const status = ref<WanLinkStatus | undefined>(undefined);
 const devs = ref<NetDev[]>([]);
 const rate = ref({ down: 0, up: 0 });
-const quality = ref<{ rtt: number | null; loss: number | null; jitter: number | null } | null>(null);
+const quality = ref<{
+  rtt: number | null;
+  loss: number | null;
+  jitter: number | null;
+} | null>(null);
 const history = ref<WanQualityHistory | null>(null);
 const diag = ref<LinkDiagnosticsSnapshot | null>(null);
 const natRules = ref<StaticNatMappingV4ConfigView[]>([]);
@@ -64,7 +75,10 @@ const lanIfaceHosts = ref<Map<string, number>>(new Map());
 
 const selectedId = ref<string | null>(null);
 
-const wanTypeShort = (l: { kind?: { t?: string }; v4?: { model?: { t?: string } } }) => {
+const wanTypeShort = (l: {
+  kind?: { t?: string };
+  v4?: { model?: { t?: string } };
+}) => {
   const k = l.kind?.t;
   if (k === "pppd" || k === "pppoe_native") return "PPPoE";
   const m = l.v4?.model?.t;
@@ -93,9 +107,20 @@ const ms = (at: number) => (at > 1e12 ? at : at * 1000);
 const connParts = computed<{ v: string; unit: string } | null>(() => {
   const s = connSecs.value;
   if (s === null) return null;
-  if (s >= 86400) return { v: String(Math.floor(s / 86400)), unit: t("link_detail.unit.days") };
-  if (s >= 3600) return { v: String(Math.floor(s / 3600)), unit: t("link_detail.unit.hours") };
-  return { v: String(Math.max(1, Math.floor(s / 60))), unit: t("link_detail.unit.minutes") };
+  if (s >= 86400)
+    return {
+      v: String(Math.floor(s / 86400)),
+      unit: t("link_detail.unit.days"),
+    };
+  if (s >= 3600)
+    return {
+      v: String(Math.floor(s / 3600)),
+      unit: t("link_detail.unit.hours"),
+    };
+  return {
+    v: String(Math.max(1, Math.floor(s / 60))),
+    unit: t("link_detail.unit.minutes"),
+  };
 });
 
 const state = computed<RowState>(() => {
@@ -144,7 +169,12 @@ const dropEvents = computed<{ at: number; iface: string }[]>(() => {
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
   return (diag.value.history ?? [])
-    .filter((e) => names.includes(e.iface) && e.carrier === false && ms(e.at) >= midnight.getTime())
+    .filter(
+      (e) =>
+        names.includes(e.iface) &&
+        e.carrier === false &&
+        ms(e.at) >= midnight.getTime(),
+    )
     .map((e) => ({ at: ms(e.at), iface: e.iface }))
     .sort((a, b) => a.at - b.at);
 });
@@ -155,7 +185,10 @@ function ifaceOf(d: LinkDiagnosticsSnapshot | null, name: string) {
 }
 const linkIface = computed(() => {
   if (!link.value) return null;
-  return ifaceOf(diag.value, link.value.section) ?? ifaceOf(diag.value, link.value.attach);
+  return (
+    ifaceOf(diag.value, link.value.section) ??
+    ifaceOf(diag.value, link.value.attach)
+  );
 });
 const mtu = computed(() => linkIface.value?.mtu ?? null);
 const upSpeed = computed(() => linkIface.value?.speed_mbps ?? null);
@@ -168,7 +201,10 @@ const cpuPct = computed(() => {
 
 const lanHostsByIface = computed(() => lanIfaceHosts.value);
 const lanIfaceCount = computed(
-  () => devs.value.filter((d) => String(d.zone_type) === "lan" && String(d.dev_kind) !== "wifi").length,
+  () =>
+    devs.value.filter(
+      (d) => String(d.zone_type) === "lan" && String(d.dev_kind) !== "wifi",
+    ).length,
 );
 const wifiHosts = computed(() => {
   let n = 0;
@@ -195,7 +231,9 @@ const ports = computed(() => {
               ? "设备"
               : "—";
       const inner = pair ? `${innerHost}:${pair.lan_port}` : innerHost;
-      const proto = (r.l4_protocols ?? []).map((p: number) => (p === 6 ? "TCP" : "UDP")).join("/");
+      const proto = (r.l4_protocols ?? [])
+        .map((p: number) => (p === 6 ? "TCP" : "UDP"))
+        .join("/");
       return {
         key: String(r.id),
         id: String(r.id),
@@ -204,7 +242,9 @@ const ports = computed(() => {
         use: r.name || r.remark || "",
         proto: proto || "—",
         source: r.source_cidr ?? "",
-        changed: r.update_at ? new Date(ms(r.update_at)).toISOString().slice(5, 10) : "—",
+        changed: r.update_at
+          ? new Date(ms(r.update_at)).toISOString().slice(5, 10)
+          : "—",
         on: !!r.enable,
       };
     });
@@ -215,7 +255,9 @@ const portsOn = computed(() => ports.value.filter((p) => p.on).length);
 const portsOff = computed(() => ports.value.filter((p) => !p.on).length);
 const portsSrc = computed(() => ports.value.filter((p) => p.source).length);
 
-const selected = computed(() => ports.value.find((p) => p.key === selectedId.value) ?? null);
+const selected = computed(
+  () => ports.value.find((p) => p.key === selectedId.value) ?? null,
+);
 
 /* ---------------- 健康曲线（近 6 小时） ---------------- */
 const chart = computed(() => {
@@ -224,7 +266,9 @@ const chart = computed(() => {
   const buckets = h.series;
   const thr = h.thresholds;
   const values = buckets.flatMap((b) =>
-    [b.rtt_avg_ms ?? null, b.jitter_avg_ms ?? null].filter((v): v is number => v !== null),
+    [b.rtt_avg_ms ?? null, b.jitter_avg_ms ?? null].filter(
+      (v): v is number => v !== null,
+    ),
   );
   const peak = Math.max(thr.rtt_ms, ...values, 1);
   // 上界取 5 的整数倍，刻度才读得整
@@ -285,16 +329,17 @@ const chart = computed(() => {
 async function refresh() {
   loading.value = true;
   try {
-    const [links, st, devList, stats, qualitySnap, diagSnap, lanDev, nat] = await Promise.allSettled([
-      get_all_wan_links(),
-      get_wan_link_status(),
-      ifaces(),
-      get_iface_stats(),
-      get_wan_quality(),
-      get_link_diagnostics(),
-      get_lan_devices(),
-      get_static_nat_mappings_v4(),
-    ]);
+    const [links, st, devList, stats, qualitySnap, diagSnap, lanDev, nat] =
+      await Promise.allSettled([
+        get_all_wan_links(),
+        get_wan_link_status(),
+        ifaces(),
+        get_iface_stats(),
+        get_wan_quality(),
+        get_link_diagnostics(),
+        get_lan_devices(),
+        get_static_nat_mappings_v4(),
+      ]);
 
     const all = links.status === "fulfilled" ? links.value : [];
     const found = all.find((l) => String(l.id) === link_id.value);
@@ -315,7 +360,9 @@ async function refresh() {
     }
 
     status.value =
-      st.status === "fulfilled" ? (st.value.get(link_id.value) as WanLinkStatus | undefined) : undefined;
+      st.status === "fulfilled"
+        ? (st.value.get(link_id.value) as WanLinkStatus | undefined)
+        : undefined;
     devs.value = devList.status === "fulfilled" ? devList.value : [];
     diag.value = diagSnap.status === "fulfilled" ? diagSnap.value : null;
     natRules.value = nat.status === "fulfilled" ? nat.value : [];
@@ -329,7 +376,11 @@ async function refresh() {
         .map((d) => (d ? Number(d.index) : null))
         .filter((v): v is number => v !== null);
       const hit = stats.value.find((s) => idx.includes(Number(s.ifindex)));
-      if (hit) rate.value = { down: hit.stats?.ingress_bps ?? 0, up: hit.stats?.egress_bps ?? 0 };
+      if (hit)
+        rate.value = {
+          down: hit.stats?.ingress_bps ?? 0,
+          up: hit.stats?.egress_bps ?? 0,
+        };
     }
 
     // 质量：targets 里的 iface 可能是 ppp0 或 eth0，两种都认
@@ -337,7 +388,9 @@ async function refresh() {
     history.value = null;
     if (qualitySnap.status === "fulfilled" && link.value) {
       const names = [link.value.section, link.value.attach];
-      const target = (qualitySnap.value.targets ?? []).find((x) => names.includes(x.iface));
+      const target = (qualitySnap.value.targets ?? []).find((x) =>
+        names.includes(x.iface),
+      );
       if (target) {
         quality.value = {
           rtt: target.latest?.rtt_avg_ms ?? null,
@@ -398,7 +451,12 @@ onBeforeUnmount(clear_page_object);
             <span class="ld-dot" :class="`is-${stateDot}`"></span>
             {{ stateLabel }}
             <span v-if="connSecs !== null" class="ld-mut">
-              · {{ t("link_detail.mini_conn", { d: connParts ? `${connParts.v}${connParts.unit}` : "—" }) }}
+              ·
+              {{
+                t("link_detail.mini_conn", {
+                  d: connParts ? `${connParts.v}${connParts.unit}` : "—",
+                })
+              }}
             </span>
           </span>
           <span class="ld-mut">{{ link?.typeShort }} · {{ link?.attach }}</span>
@@ -431,7 +489,11 @@ onBeforeUnmount(clear_page_object);
           <div class="ld-bh">
             <span class="ld-bh__t">{{ t("link_detail.now_title") }}</span>
             <span class="ld-bh__s">{{ t("link_detail.now_note") }}</span>
-            <button type="button" class="ld-bh__r" @click="router.push({ name: 'routes.alerts' })">
+            <button
+              type="button"
+              class="ld-bh__r"
+              @click="router.push({ name: 'routes.alerts' })"
+            >
               {{ t("link_detail.now_drops", { n: dropEvents.length }) }}
             </button>
           </div>
@@ -439,26 +501,34 @@ onBeforeUnmount(clear_page_object);
             <div class="ld-kv">
               <span class="ld-kv__k">{{ t("link_detail.k.down") }}</span>
               <span class="ld-big">
-                {{ bwShort(mbps(rate.down)) }}<span class="ld-unit">{{ t("link_detail.unit.mbps") }}</span>
+                {{ bwShort(mbps(rate.down))
+                }}<span class="ld-unit">{{ t("link_detail.unit.mbps") }}</span>
               </span>
             </div>
             <div class="ld-kv">
               <span class="ld-kv__k">{{ t("link_detail.k.up") }}</span>
               <span class="ld-big">
-                {{ bwShort(mbps(rate.up)) }}<span class="ld-unit">{{ t("link_detail.unit.mbps") }}</span>
+                {{ bwShort(mbps(rate.up))
+                }}<span class="ld-unit">{{ t("link_detail.unit.mbps") }}</span>
               </span>
             </div>
             <div class="ld-kv">
               <span class="ld-kv__k">{{ t("link_detail.k.rtt") }}</span>
               <span class="ld-mid">
-                {{ quality?.rtt === null || quality?.rtt === undefined ? "—" : quality.rtt.toFixed(1)
+                {{
+                  quality?.rtt === null || quality?.rtt === undefined
+                    ? "—"
+                    : quality.rtt.toFixed(1)
                 }}<span class="ld-unit">{{ t("link_detail.unit.ms") }}</span>
               </span>
             </div>
             <div class="ld-kv">
               <span class="ld-kv__k">{{ t("link_detail.k.loss") }}</span>
               <span class="ld-mid">
-                {{ quality?.loss === null || quality?.loss === undefined ? "—" : quality.loss.toFixed(1)
+                {{
+                  quality?.loss === null || quality?.loss === undefined
+                    ? "—"
+                    : quality.loss.toFixed(1)
                 }}<span class="ld-unit">{{ t("link_detail.unit.pct") }}</span>
               </span>
             </div>
@@ -476,7 +546,9 @@ onBeforeUnmount(clear_page_object);
               <span class="ld-kv__k">{{ t("link_detail.k.conn") }}</span>
               <span class="ld-mid">
                 {{ connParts === null ? "—" : connParts.v
-                }}<span v-if="connParts" class="ld-unit">{{ connParts.unit }}</span>
+                }}<span v-if="connParts" class="ld-unit">{{
+                  connParts.unit
+                }}</span>
               </span>
             </div>
             <div class="ld-kv">
@@ -499,15 +571,29 @@ onBeforeUnmount(clear_page_object);
             <div class="ld-bh">
               <span class="ld-bh__t">{{ t("link_detail.topo_title") }}</span>
               <span class="ld-bh__s">{{ t("link_detail.topo_note") }}</span>
-              <button type="button" class="ld-bh__r" @click="router.push({ name: 'routes.topology' })">
+              <button
+                type="button"
+                class="ld-bh__r"
+                @click="router.push({ name: 'routes.topology' })"
+              >
                 {{ t("link_detail.topo_all") }}
               </button>
             </div>
             <div class="ld-topo__body">
-              <button type="button" class="ld-card ld-card--up" @click="openEdit">
-                <span class="ld-card__k">{{ t("link_detail.topo_up_small", { iface: link?.attach }) }}</span>
+              <button
+                type="button"
+                class="ld-card ld-card--up"
+                @click="openEdit"
+              >
+                <span class="ld-card__k">{{
+                  t("link_detail.topo_up_small", { iface: link?.attach })
+                }}</span>
                 <span class="ld-card__v">
-                  {{ upSpeed === null ? t("link_detail.topo_up_speed_none") : t("link_detail.topo_up_speed", { speed: `${upSpeed}M` }) }}
+                  {{
+                    upSpeed === null
+                      ? t("link_detail.topo_up_speed_none")
+                      : t("link_detail.topo_up_speed", { speed: `${upSpeed}M` })
+                  }}
                 </span>
                 <span class="ld-card__s">{{ link?.typeShort }}</span>
               </button>
@@ -516,49 +602,108 @@ onBeforeUnmount(clear_page_object);
                   {{
                     t("link_detail.topo_edge_bw", {
                       bw: bwFull(mbps(rate.down)),
-                      rtt: quality?.rtt == null ? "—" : `${quality.rtt.toFixed(1)}ms`,
+                      rtt:
+                        quality?.rtt == null
+                          ? "—"
+                          : `${quality.rtt.toFixed(1)}ms`,
                     })
                   }}
                 </span>
-                <svg class="ld-edge__svg" viewBox="0 0 200 12" preserveAspectRatio="none">
-                  <line x1="0" y1="6" x2="200" y2="6" stroke="#2563eb" stroke-width="2" />
+                <svg
+                  class="ld-edge__svg"
+                  viewBox="0 0 200 12"
+                  preserveAspectRatio="none"
+                >
+                  <line
+                    x1="0"
+                    y1="6"
+                    x2="200"
+                    y2="6"
+                    stroke="#2563eb"
+                    stroke-width="2"
+                  />
                   <circle cx="0" cy="6" r="3" fill="#2563eb" />
                   <circle cx="200" cy="6" r="3" fill="#2563eb" />
                 </svg>
               </div>
-              <button type="button" class="ld-card" @click="router.push({ name: 'routes.dashboard' })">
-                <span class="ld-card__k">{{ t("link_detail.topo_self_small") }}</span>
+              <button
+                type="button"
+                class="ld-card"
+                @click="router.push({ name: 'routes.dashboard' })"
+              >
+                <span class="ld-card__k">{{
+                  t("link_detail.topo_self_small")
+                }}</span>
                 <span class="ld-card__v">
-                  {{ cpuPct === null ? "—" : t("link_detail.topo_self_big", { pct: Math.round(cpuPct) }) }}
+                  {{
+                    cpuPct === null
+                      ? "—"
+                      : t("link_detail.topo_self_big", {
+                          pct: Math.round(cpuPct),
+                        })
+                  }}
                 </span>
-                <span class="ld-card__s">{{ t("link_detail.topo_self_sub", { n: ports.length }) }}</span>
+                <span class="ld-card__s">{{
+                  t("link_detail.topo_self_sub", { n: ports.length })
+                }}</span>
               </button>
               <div class="ld-edge">
-                <span class="ld-edge__v">{{ t("link_detail.topo_edge_inner", { bw: bwFull(mbps(rate.up)) }) }}</span>
-                <svg class="ld-edge__svg" viewBox="0 0 200 12" preserveAspectRatio="none">
-                  <line x1="0" y1="6" x2="200" y2="6" stroke="#60a5fa" stroke-width="2" />
+                <span class="ld-edge__v">{{
+                  t("link_detail.topo_edge_inner", {
+                    bw: bwFull(mbps(rate.up)),
+                  })
+                }}</span>
+                <svg
+                  class="ld-edge__svg"
+                  viewBox="0 0 200 12"
+                  preserveAspectRatio="none"
+                >
+                  <line
+                    x1="0"
+                    y1="6"
+                    x2="200"
+                    y2="6"
+                    stroke="#60a5fa"
+                    stroke-width="2"
+                  />
                   <circle cx="0" cy="6" r="3" fill="#60a5fa" />
                   <circle cx="200" cy="6" r="3" fill="#60a5fa" />
                 </svg>
               </div>
-              <button type="button" class="ld-card ld-card--lan" @click="router.push({ name: 'routes.lan-devices' })">
-                <span class="ld-card__k">{{ t("link_detail.topo_lan_small", { n: lanOnline }) }}</span>
+              <button
+                type="button"
+                class="ld-card ld-card--lan"
+                @click="router.push({ name: 'routes.lan-devices' })"
+              >
+                <span class="ld-card__k">{{
+                  t("link_detail.topo_lan_small", { n: lanOnline })
+                }}</span>
                 <span class="ld-card__s">
                   {{
                     wifiHosts > 0
-                      ? t("link_detail.topo_lan_sub", { ports: lanIfaceCount, wifi: wifiHosts })
-                      : t("link_detail.topo_lan_sub_none", { ports: lanIfaceCount })
+                      ? t("link_detail.topo_lan_sub", {
+                          ports: lanIfaceCount,
+                          wifi: wifiHosts,
+                        })
+                      : t("link_detail.topo_lan_sub_none", {
+                          ports: lanIfaceCount,
+                        })
                   }}
                 </span>
                 <span class="ld-card__chips">
-                  <i v-for="[iface, hosts] in [...lanHostsByIface].slice(0, 4)" :key="iface">
+                  <i
+                    v-for="[iface, hosts] in [...lanHostsByIface].slice(0, 4)"
+                    :key="iface"
+                  >
                     {{ iface }} {{ hosts }}
                   </i>
                 </span>
               </button>
             </div>
             <div class="ld-topo__foot">
-              <span>{{ t("link_detail.topo_foot_ports", { n: ports.length }) }}</span>
+              <span>{{
+                t("link_detail.topo_foot_ports", { n: ports.length })
+              }}</span>
               <span>{{ t("link_detail.topo_foot_off", { n: portsOff }) }}</span>
               <span>{{ t("link_detail.topo_foot_src", { n: portsSrc }) }}</span>
             </div>
@@ -575,11 +720,17 @@ onBeforeUnmount(clear_page_object);
                   })
                 }}
               </span>
-              <span class="ld-bh__r">{{ t("link_detail.health_right", { n: dropEvents.length }) }}</span>
+              <span class="ld-bh__r">{{
+                t("link_detail.health_right", { n: dropEvents.length })
+              }}</span>
             </div>
             <div v-if="!chart || chart.empty" class="ld-health__empty">
-              <span class="ld-health__empty-t">{{ t("link_detail.health_empty_title") }}</span>
-              <span class="ld-health__empty-h">{{ t("link_detail.health_empty_hint") }}</span>
+              <span class="ld-health__empty-t">{{
+                t("link_detail.health_empty_title")
+              }}</span>
+              <span class="ld-health__empty-h">{{
+                t("link_detail.health_empty_hint")
+              }}</span>
             </div>
             <div v-else class="ld-health__body">
               <div class="ld-health__y">
@@ -587,7 +738,11 @@ onBeforeUnmount(clear_page_object);
                 <span>{{ Math.round(chart.ymax / 2) }}</span>
                 <span>0</span>
               </div>
-              <svg class="ld-health__svg" :viewBox="`0 0 ${chart.W} ${chart.H}`" preserveAspectRatio="none">
+              <svg
+                class="ld-health__svg"
+                :viewBox="`0 0 ${chart.W} ${chart.H}`"
+                preserveAspectRatio="none"
+              >
                 <g stroke="#eef1f6">
                   <line x1="0" :y1="6" :x2="chart.W" :y2="6" />
                   <line x1="0" :y1="73" :x2="chart.W" :y2="73" />
@@ -618,21 +773,42 @@ onBeforeUnmount(clear_page_object);
                   stroke-width="2"
                   :points="pts"
                 />
-                <circle v-for="(p, i) in chart.dropPts" :key="`d${i}`" :cx="p.x" cy="110" r="3" fill="#b91c1c" />
+                <circle
+                  v-for="(p, i) in chart.dropPts"
+                  :key="`d${i}`"
+                  :cx="p.x"
+                  cy="110"
+                  r="3"
+                  fill="#b91c1c"
+                />
               </svg>
             </div>
             <div class="ld-health__foot">
-              <span><i class="ld-swatch" style="background: #2563eb"></i>{{ t("link_detail.health_legend_rtt") }}</span>
-              <span><i class="ld-swatch" style="background: #e8a33d"></i>{{ t("link_detail.health_legend_jitter") }}</span>
+              <span
+                ><i class="ld-swatch" style="background: #2563eb"></i
+                >{{ t("link_detail.health_legend_rtt") }}</span
+              >
+              <span
+                ><i class="ld-swatch" style="background: #e8a33d"></i
+                >{{ t("link_detail.health_legend_jitter") }}</span
+              >
               <span>
                 <i class="ld-swatch ld-swatch--dash"></i>
-                {{ t("link_detail.health_legend_thr", { n: history?.thresholds.rtt_ms ?? 20 }) }}
+                {{
+                  t("link_detail.health_legend_thr", {
+                    n: history?.thresholds.rtt_ms ?? 20,
+                  })
+                }}
               </span>
               <span class="ld-health__worst">
                 {{
                   chart?.worst && chart.worst.v !== null
                     ? t("link_detail.health_worst", {
-                        at: chart.worst.at.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" }),
+                        at: chart.worst.at.toLocaleTimeString("zh-CN", {
+                          hour12: false,
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }),
                         v: chart.worst.v.toFixed(1),
                       })
                     : t("link_detail.health_worst_none")
@@ -645,14 +821,27 @@ onBeforeUnmount(clear_page_object);
         <!-- 端口表砖（帧 L617） -->
         <div class="ld-brick ld-ports">
           <div class="ld-ports__bar">
-            <span class="ld-ports__title">{{ t("link_detail.ports_title", { n: ports.length }) }}</span>
-            <span class="ld-ports__note">{{ t("link_detail.ports_note") }}</span>
+            <span class="ld-ports__title">{{
+              t("link_detail.ports_title", { n: ports.length })
+            }}</span>
+            <span class="ld-ports__note">{{
+              t("link_detail.ports_note")
+            }}</span>
             <span class="ld-gap"></span>
-            <span class="pg-chip is-on">{{ t("link_detail.ports_chip_in", { n: ports.length }) }}</span>
-            <n-button size="small" @click="openNat">{{ t("link_detail.ports_new") }}</n-button>
+            <span class="pg-chip is-on">{{
+              t("link_detail.ports_chip_in", { n: ports.length })
+            }}</span>
+            <n-button size="small" @click="openNat">{{
+              t("link_detail.ports_new")
+            }}</n-button>
           </div>
 
-          <div class="ld-table" :style="{ '--ld-cols': '130px 220px minmax(0,1fr) 180px 150px 120px' }">
+          <div
+            class="ld-table"
+            :style="{
+              '--ld-cols': '130px 220px minmax(0,1fr) 180px 150px 120px',
+            }"
+          >
             <div class="ld-thead">
               <span>{{ t("link_detail.col.ext") }}</span>
               <span>{{ t("link_detail.col.inner") }}</span>
@@ -685,7 +874,9 @@ onBeforeUnmount(clear_page_object);
                 <span class="ld-mut">{{ p.changed }}</span>
                 <span class="ld-tstate">
                   <i class="ld-dot" :class="p.on ? 'is-ok' : 'is-g'"></i>
-                  {{ p.on ? t("link_detail.port_on") : t("link_detail.port_off") }}
+                  {{
+                    p.on ? t("link_detail.port_on") : t("link_detail.port_off")
+                  }}
                 </span>
               </button>
             </div>
@@ -697,19 +888,47 @@ onBeforeUnmount(clear_page_object);
       <div v-if="selected" class="ld-panel">
         <div class="ld-panel__h">
           <i class="ld-dot" :class="selected.on ? 'is-ok' : 'is-g'"></i>
-          <b>{{ selected.ext }} · {{ selected.use || t("link_detail.use_unfilled") }}</b>
+          <b
+            >{{ selected.ext }} ·
+            {{ selected.use || t("link_detail.use_unfilled") }}</b
+          >
           <span class="ld-mut">{{ t("link_detail.dir_in") }}</span>
-          <button type="button" class="ld-panel__x" @click="selectedId = null">×</button>
+          <button type="button" class="ld-panel__x" @click="selectedId = null">
+            ×
+          </button>
         </div>
         <div class="ld-panel__b">
           <div>
             <div class="ld-psec">{{ t("link_detail.panel_now") }}</div>
             <div class="ld-pgrid">
-              <div class="ld-kv"><span class="ld-kv__k">{{ t("link_detail.pk.ext") }}</span><span class="ld-pv">{{ selected.ext }}</span></div>
-              <div class="ld-kv"><span class="ld-kv__k">{{ t("link_detail.pk.inner") }}</span><span class="ld-pv">{{ selected.inner }}</span></div>
-              <div class="ld-kv"><span class="ld-kv__k">{{ t("link_detail.pk.proto") }}</span><span class="ld-pv">{{ selected.proto }}</span></div>
-              <div class="ld-kv"><span class="ld-kv__k">{{ t("link_detail.pk.source") }}</span><span class="ld-pv">{{ selected.source || t("link_detail.pk_source_any") }}</span></div>
-              <div class="ld-kv"><span class="ld-kv__k">{{ t("link_detail.pk.changed") }}</span><span class="ld-pv">{{ selected.changed }}</span></div>
+              <div class="ld-kv">
+                <span class="ld-kv__k">{{ t("link_detail.pk.ext") }}</span><span
+                  class="ld-pv"
+                  >{{ selected.ext }}</span
+                >
+              </div>
+              <div class="ld-kv">
+                <span class="ld-kv__k">{{
+                  t("link_detail.pk.inner")
+                }}</span><span class="ld-pv">{{ selected.inner }}</span>
+              </div>
+              <div class="ld-kv">
+                <span class="ld-kv__k">{{
+                  t("link_detail.pk.proto")
+                }}</span><span class="ld-pv">{{ selected.proto }}</span>
+              </div>
+              <div class="ld-kv">
+                <span class="ld-kv__k">{{
+                  t("link_detail.pk.source")
+                }}</span><span class="ld-pv">{{
+                  selected.source || t("link_detail.pk_source_any")
+                }}</span>
+              </div>
+              <div class="ld-kv">
+                <span class="ld-kv__k">{{
+                  t("link_detail.pk.changed")
+                }}</span><span class="ld-pv">{{ selected.changed }}</span>
+              </div>
             </div>
           </div>
           <div class="ld-note">{{ t("link_detail.panel_hits_note") }}</div>
@@ -732,9 +951,13 @@ onBeforeUnmount(clear_page_object);
           </div>
         </div>
         <div class="ld-panel__f">
-          <n-button size="small" @click="openNat">{{ t("link_detail.panel_open") }}</n-button>
+          <n-button size="small" @click="openNat">{{
+            t("link_detail.panel_open")
+          }}</n-button>
           <span class="ld-gap"></span>
-          <n-button size="small" quaternary @click="selectedId = null">{{ t("link_detail.panel_close") }}</n-button>
+          <n-button size="small" quaternary @click="selectedId = null">{{
+            t("link_detail.panel_close")
+          }}</n-button>
         </div>
       </div>
     </div>

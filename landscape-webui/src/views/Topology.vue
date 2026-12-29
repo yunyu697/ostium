@@ -196,7 +196,8 @@ const panel_readings = computed(() => {
 });
 const panel_mac = computed(() => {
   const dev = detailNode.value;
-  const mac = link_of(dev?.name ?? "")?.mac ?? dev?.perm_mac ?? dev?.mac ?? null;
+  const mac =
+    link_of(dev?.name ?? "")?.mac ?? dev?.perm_mac ?? dev?.mac ?? null;
   return mac === null || mac === "" ? "—" : String(mac);
 });
 const panel_peers = computed(() => {
@@ -450,8 +451,15 @@ function refresh_all() {
           <!-- 选中读数：画布右侧 420，未选中不占位（C23） -->
           <aside v-if="panel_open" class="pg-sel" data-testid="topology-panel">
             <div class="pg-sel__head">
-              <i :class="'pg-sel__dot is-' + (selectedPeer ? 'peer' : 'node')" />
-              <b>{{ detailNode?.name ?? selectedPeer?.system_name ?? selectedPeer?.chassis_id ?? "" }}</b>
+              <i
+                :class="'pg-sel__dot is-' + (selectedPeer ? 'peer' : 'node')"
+              />
+              <b>{{
+                detailNode?.name ??
+                selectedPeer?.system_name ??
+                selectedPeer?.chassis_id ??
+                ""
+              }}</b>
               <span class="pg-sel__meta">{{
                 detailNode
                   ? linkStateLabel(detailNode)
@@ -498,51 +506,56 @@ function refresh_all() {
               </template>
               <template v-else>
                 <div class="pg-sel__sec">{{ t("topology.sel.now") }}</div>
-              <div class="pg-sel__kv">
-                <div v-for="r in panel_readings" :key="r.key" class="pg-sel__cell">
-                  <span class="k">{{ r.label }}</span>
-                  <span class="v">{{ r.value }}</span>
-                  <span v-if="r.note" class="n">{{ r.note }}</span>
+                <div class="pg-sel__kv">
+                  <div
+                    v-for="r in panel_readings"
+                    :key="r.key"
+                    class="pg-sel__cell"
+                  >
+                    <span class="k">{{ r.label }}</span>
+                    <span class="v">{{ r.value }}</span>
+                    <span v-if="r.note" class="n">{{ r.note }}</span>
+                  </div>
                 </div>
-              </div>
 
-              <div class="pg-sel__sec">{{ t("topology.sel.l2") }}</div>
-              <div class="pg-sel__rows">
-                <div class="pg-sel__row">
-                  <span class="k">{{ t("topology.sel.mac") }}</span>
-                  <span class="v mono">{{ panel_mac }}</span>
+                <div class="pg-sel__sec">{{ t("topology.sel.l2") }}</div>
+                <div class="pg-sel__rows">
+                  <div class="pg-sel__row">
+                    <span class="k">{{ t("topology.sel.mac") }}</span>
+                    <span class="v mono">{{ panel_mac }}</span>
+                  </div>
+                  <div class="pg-sel__row">
+                    <span class="k">{{ t("topology.sel.services") }}</span>
+                    <span class="v">{{ panel_services }}</span>
+                  </div>
                 </div>
-                <div class="pg-sel__row">
-                  <span class="k">{{ t("topology.sel.services") }}</span>
-                  <span class="v">{{ panel_services }}</span>
-                </div>
-              </div>
 
-              <div class="pg-sel__sec">{{ t("topology.sel.lldp") }}</div>
-              <div v-if="panel_peers.length === 0" class="pg-sel__empty">
-                {{ t("topology.sel.no_peer") }}
-              </div>
-              <div v-else class="pg-sel__peers">
-                <button
-                  v-for="p in panel_peers"
-                  :key="p.id"
-                  type="button"
-                  class="pg-sel__peer"
-                  @click="selectedPeerId = p.id"
-                >
-                  <span class="nm">{{
-                    p.system_name ?? p.chassis_id
-                  }}</span>
-                  <span class="meta">{{ p.chassis_id }}</span>
-                </button>
-              </div>
+                <div class="pg-sel__sec">{{ t("topology.sel.lldp") }}</div>
+                <div v-if="panel_peers.length === 0" class="pg-sel__empty">
+                  {{ t("topology.sel.no_peer") }}
+                </div>
+                <div v-else class="pg-sel__peers">
+                  <button
+                    v-for="p in panel_peers"
+                    :key="p.id"
+                    type="button"
+                    class="pg-sel__peer"
+                    @click="selectedPeerId = p.id"
+                  >
+                    <span class="nm">{{ p.system_name ?? p.chassis_id }}</span>
+                    <span class="meta">{{ p.chassis_id }}</span>
+                  </button>
+                </div>
               </template>
             </div>
 
             <div class="pg-sel__foot">
-              <router-link v-if="!selectedPeer" class="list-act" :to="settings_href">{{
-                t("topology.sel.settings")
-              }}</router-link>
+              <router-link
+                v-if="!selectedPeer"
+                class="list-act"
+                :to="settings_href"
+                >{{ t("topology.sel.settings") }}</router-link
+              >
               <button
                 v-if="detailNode"
                 type="button"
@@ -599,7 +612,11 @@ function refresh_all() {
         </div>
 
         <MobileInterfaceList v-if="mobile && mode === 'list'" />
-        <table v-if="mode === 'list'" class="pg-iftbl" data-testid="topology-list">
+        <table
+          v-if="mode === 'list'"
+          class="pg-iftbl"
+          data-testid="topology-list"
+        >
           <thead>
             <tr>
               <th>{{ t("topology.list_iface") }}</th>

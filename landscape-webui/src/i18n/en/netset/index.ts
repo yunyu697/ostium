@@ -110,11 +110,16 @@ export default {
   fact_boot: "Enable at boot",
   fact_admin: "Admin state",
 
-  fact_zone_hint: "Changing the zone moves this port into WAN or LAN; existing links and services follow the new zone.",
-  fact_boot_hint: "Bring the interface up at boot. Does not affect the current connection.",
-  fact_admin_hint: "Bring the interface up or down now; not written to the boot config, so a reboot restores the boot state.",
-  danger_hint: "Deleting removes this interface together with its addresses, services and persisted config. Irreversible.",
-  address_enabled_hint: "When off the interface stops acquiring an address; the saved address is kept.",
+  fact_zone_hint:
+    "Changing the zone moves this port into WAN or LAN; existing links and services follow the new zone.",
+  fact_boot_hint:
+    "Bring the interface up at boot. Does not affect the current connection.",
+  fact_admin_hint:
+    "Bring the interface up or down now; not written to the boot config, so a reboot restores the boot state.",
+  danger_hint:
+    "Deleting removes this interface together with its addresses, services and persisted config. Irreversible.",
+  address_enabled_hint:
+    "When off the interface stops acquiring an address; the saved address is kept.",
   fact_save_failed: "Save failed: {message}",
   readonly_app_hint:
     "App-managed interfaces are read-only. Change wiring or ports in Apps.",

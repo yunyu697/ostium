@@ -30,7 +30,16 @@ export default {
     mtu: "MTU",
     hosts: "Egress hosts",
   },
-  unit: { mbps: "Mbps", ms: "ms", pct: "%", days: "d", hours: "h", minutes: "min", mtu: "B", hosts: "" },
+  unit: {
+    mbps: "Mbps",
+    ms: "ms",
+    pct: "%",
+    days: "d",
+    hours: "h",
+    minutes: "min",
+    mtu: "B",
+    hosts: "",
+  },
   unprobed: "not probed",
   unknown: "—",
   no_source: "no field",
@@ -57,7 +66,8 @@ export default {
   health_note: "thresholds {rtt}ms / {loss}% dashed",
   health_right: "{n} drops",
   health_empty_title: "No samples in these 6 hours",
-  health_empty_hint: "Probing is off or produced no samples; gaps are not drawn as zero.",
+  health_empty_hint:
+    "Probing is off or produced no samples; gaps are not drawn as zero.",
   health_legend_rtt: "latency ms",
   health_legend_jitter: "jitter ms",
   health_legend_thr: "{n}ms threshold",
@@ -65,7 +75,8 @@ export default {
   health_worst_none: "no worst sample in window",
 
   ports_title: "{n} port forwards on this link",
-  ports_note: "sorted by last change · static NAT is inbound only and has no hit counter, so hit and share are omitted",
+  ports_note:
+    "sorted by last change · static NAT is inbound only and has no hit counter, so hit and share are omitted",
   ports_new: "New forward",
   ports_chip_in: "in {n}",
   col: {
@@ -80,7 +91,8 @@ export default {
   port_on: "Active",
   port_off: "Disabled",
   ports_empty_title: "No port forwards on this link",
-  ports_empty_hint: "A rule appears here only when bound to this link; unbound rules still work but belong to no link.",
+  ports_empty_hint:
+    "A rule appears here only when bound to this link; unbound rules still work but belong to no link.",
   ports_empty_action: "Open port forwarding",
   use_unfilled: "purpose not filled",
 
@@ -93,9 +105,11 @@ export default {
     changed: "Last change",
   },
   pk_source_any: "any source",
-  panel_hits_note: "No per-rule hit log: static NAT has no hit field, so neither counts nor client devices are shown.",
+  panel_hits_note:
+    "No per-rule hit log: static NAT has no hit field, so neither counts nor client devices are shown.",
   panel_impact_title: "What stopping it affects",
-  panel_impact: "Disabling stops this forward; LAN access does not depend on it.",
+  panel_impact:
+    "Disabling stops this forward; LAN access does not depend on it.",
   panel_basis: "Basis",
   panel_basis_line: "rule {id} · {proto} · {ext} → {inner}",
   panel_open: "Open port forwarding",

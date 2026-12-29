@@ -31,7 +31,10 @@ const standbyCount = computed(
 
 function barPct(row: EgressRow) {
   if (row.bps === null || peak.value <= 0) return 0;
-  return Math.max(row.bps > 0 ? 3 : 0, Math.round((row.bps / peak.value) * 100));
+  return Math.max(
+    row.bps > 0 ? 3 : 0,
+    Math.round((row.bps / peak.value) * 100),
+  );
 }
 
 function rateText(bps: number | null) {
@@ -89,7 +92,9 @@ function dotTone(row: EgressRow) {
         custom
         v-slot="{ href, navigate }"
       >
-        <a :href="href" @click="navigate">{{ t("overview_ext.egress_open") }}</a>
+        <a :href="href" @click="navigate">{{
+          t("overview_ext.egress_open")
+        }}</a>
       </RouterLink>
     </div>
   </section>

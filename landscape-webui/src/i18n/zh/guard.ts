@@ -66,7 +66,8 @@ export default {
   bantime_hint: "命中后封多久；60 秒 – 30 天",
   findtime_hint: "在这个窗口内累计失败才计数",
   maxretry_hint: "窗口内失败到这个次数就封；2 – 20 次",
-  ignore_hint: "空格分隔的 IP 或 CIDR；拒绝 0.0.0.0/0、::/0，避免把保护范围整体排除。",
+  ignore_hint:
+    "空格分隔的 IP 或 CIDR；拒绝 0.0.0.0/0、::/0，避免把保护范围整体排除。",
   save: "保存策略",
   save_ok: "防护策略已保存",
   dirty_n: "已改动 {n} 项",
@@ -75,7 +76,8 @@ export default {
   config_invalid: "请检查封禁时长、统计窗口、失败次数和忽略地址",
 
   section_act: "封禁与启停",
-  act_note: "启动或停止会重载全部防护规则（约 1–2 秒，已建立的连接不断），已封禁的 IP 保留",
+  act_note:
+    "启动或停止会重载全部防护规则（约 1–2 秒，已建立的连接不断），已封禁的 IP 保留",
   act_picked: "当前看的是「{jail}」的封禁清单",
   act_pick_first: "先在上方「防护面」点一行，这里列出它的封禁 IP",
 
@@ -83,7 +85,8 @@ export default {
   act_off: "登录防护未安装，没有可解封的对象",
   unban: "解封",
   unban_ok: "{ip} 已从 {jail} 解封",
-  uninstall_note: "卸载会停止服务并移除程序，已封禁的记录与策略配置保留；重装后接着用",
+  uninstall_note:
+    "卸载会停止服务并移除程序，已封禁的记录与策略配置保留；重装后接着用",
 
   section_audit: "最近登录失败",
   audit_note: "只记 Ostium 登录失败；SSH 与 Mosquitto 的失败记在各自日志",

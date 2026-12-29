@@ -300,7 +300,12 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-legend b {
   font-variant-numeric: tabular-nums;
   color: var(--v0-txt);
 }
-html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-legend .ov-unit {
+html[data-skin="hig"]
+  .pg-page.pg-overview
+  .ov-hero
+  .ov-lc-head
+  .ov-legend
+  .ov-unit {
   font-size: var(--v0-fs-cap, 11.5px);
   color: var(--v0-mut);
 }
@@ -737,7 +742,9 @@ html[data-skin="hig"] .pg-page.flow-page .fl-row {
   align-items: center;
   gap: var(--v0-table-gap);
 }
-html[data-skin="hig"] .pg-page.flow-page .fl-table { padding: 0; }
+html[data-skin="hig"] .pg-page.flow-page .fl-table {
+  padding: 0;
+}
 html[data-skin="hig"] .pg-page.flow-page .fl-head {
   height: var(--v0-thead);
   color: var(--v0-faint);

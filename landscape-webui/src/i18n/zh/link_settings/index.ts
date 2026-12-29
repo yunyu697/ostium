@@ -46,7 +46,8 @@ export default {
   pkt_on: "已钳制 · 接口 MTU {mtu}",
   pkt_off: "未钳制 · 接口 MTU {mtu}",
   pkt_mtu_unknown: "接口 MTU 未读到",
-  pkt_note: "1500 与 {n} 的差别：多 8 字节会让部分网站握手卡住。值来自本链路钳制配置，不是逐站实测。",
+  pkt_note:
+    "1500 与 {n} 的差别：多 8 字节会让部分网站握手卡住。值来自本链路钳制配置，不是逐站实测。",
   probe_freq: "探测频率",
   probe_every: "每",
   probe_unit_s: "秒",
@@ -98,9 +99,11 @@ export default {
   s4_t_none: "无",
   s4_t_unknown: "先看清单页「未归类」",
   s4_t_remote: "你要远程操作时",
-  s4_why: "为什么要按接入方式分：LanDeviceView 只有 device_id / hostname / ipv4 / iface_name / dhcp_lease / online，没有设备类别字段。要按「基础设施 / 个人终端 / IoT」分面，得后端补分组字段；现在只能从 iface 与租约推。",
+  s4_why:
+    "为什么要按接入方式分：LanDeviceView 只有 device_id / hostname / ipv4 / iface_name / dhcp_lease / online，没有设备类别字段。要按「基础设施 / 个人终端 / IoT」分面，得后端补分组字段；现在只能从 iface 与租约推。",
   s4_note_b: "要重拨时怎么办：",
-  s4_note: "先确认备用链路能上网（它现在未探测），再保存；或者点危险区的「备用探测」让系统试一次。保存失败可在第 5 节回到上一版，回滚不需要重启。",
+  s4_note:
+    "先确认备用链路能上网（它现在未探测），再保存；或者点危险区的「备用探测」让系统试一次。保存失败可在第 5 节回到上一版，回滚不需要重启。",
 
   s5_t: "5 · 回滚与备份",
   s5_s: "保存前后都能退",
@@ -164,7 +167,8 @@ export default {
   r4_imp_rule: "没有规则回落计数：分流规则没有按出口统计的字段",
   r4_imp_remote: "远程接入会先走中继，延迟变高",
   r4_confirm: "确认方式",
-  r4_confirm_body: "危险动作要点两次：先选中对象，再输入对象名确认（这里要输入 {name}）。输错不会执行。",
+  r4_confirm_body:
+    "危险动作要点两次：先选中对象，再输入对象名确认（这里要输入 {name}）。输错不会执行。",
   r4_confirm_ph: "输入 {name} 确认",
   r4_recent: "最近 3 次危险动作",
   r4_recent_empty: "后端没有危险动作记录字段；本页只记录配置快照",

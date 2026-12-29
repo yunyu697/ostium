@@ -72,16 +72,47 @@ export const RAIL_GROUPS: RailGroup[] = [
     frame: "L15–19 链路 · WAN / LAN（WAN 行 + LAN 桥接行同组）",
     dynamic: "link",
   },
-  { key: "iface", labelKey: "routes.group_iface", frame: "L20–23 接口 · 物理", dynamic: "iface" },
-  { key: "apps", labelKey: "routes.group_apps_run", frame: "L24–29 应用 · 运行", dynamic: "app" },
+  {
+    key: "iface",
+    labelKey: "routes.group_iface",
+    frame: "L20–23 接口 · 物理",
+    dynamic: "iface",
+  },
+  {
+    key: "apps",
+    labelKey: "routes.group_apps_run",
+    frame: "L24–29 应用 · 运行",
+    dynamic: "app",
+  },
   {
     key: "rules",
     labelKey: "routes.group_rules",
     frame: "L30–33 规则 · 3 组",
     rows: [
-      { key: "rule-direct", labelKey: "routes.rail_rule_direct", badge: "DR", name: "routes.flow", reading: "rules", frame: "L31 直连规则" },
-      { key: "rule-proxy", labelKey: "routes.rail_rule_proxy", badge: "PX", name: "routes.flow", reading: "rules", frame: "L32 代理规则" },
-      { key: "rule-block", labelKey: "routes.rail_rule_block", badge: "BL", name: "routes.flow", reading: "rules", frame: "L33 阻断规则" },
+      {
+        key: "rule-direct",
+        labelKey: "routes.rail_rule_direct",
+        badge: "DR",
+        name: "routes.flow",
+        reading: "rules",
+        frame: "L31 直连规则",
+      },
+      {
+        key: "rule-proxy",
+        labelKey: "routes.rail_rule_proxy",
+        badge: "PX",
+        name: "routes.flow",
+        reading: "rules",
+        frame: "L32 代理规则",
+      },
+      {
+        key: "rule-block",
+        labelKey: "routes.rail_rule_block",
+        badge: "BL",
+        name: "routes.flow",
+        reading: "rules",
+        frame: "L33 阻断规则",
+      },
     ],
   },
   {
@@ -89,10 +120,38 @@ export const RAIL_GROUPS: RailGroup[] = [
     labelKey: "routes.group_system",
     frame: "L34–38 系统",
     rows: [
-      { key: "sys-log", labelKey: "routes.rail_sys_log", badge: "LG", name: "routes.alerts", reading: "alerts", frame: "L35 事件日志" },
-      { key: "sys-backup", labelKey: "routes.rail_sys_backup", badge: "BK", name: "routes.config", reading: "backups", frame: "L36 配置备份" },
-      { key: "sys-update", labelKey: "routes.rail_sys_update", badge: "UP", name: "routes.about", reading: "update", frame: "L37 固件更新" },
-      { key: "sys-about", labelKey: "routes.rail_sys_about", badge: "AB", name: "routes.about", reading: "uptime", frame: "L38 关于 / 诊断" },
+      {
+        key: "sys-log",
+        labelKey: "routes.rail_sys_log",
+        badge: "LG",
+        name: "routes.alerts",
+        reading: "alerts",
+        frame: "L35 事件日志",
+      },
+      {
+        key: "sys-backup",
+        labelKey: "routes.rail_sys_backup",
+        badge: "BK",
+        name: "routes.config",
+        reading: "backups",
+        frame: "L36 配置备份",
+      },
+      {
+        key: "sys-update",
+        labelKey: "routes.rail_sys_update",
+        badge: "UP",
+        name: "routes.about",
+        reading: "update",
+        frame: "L37 固件更新",
+      },
+      {
+        key: "sys-about",
+        labelKey: "routes.rail_sys_about",
+        badge: "AB",
+        name: "routes.about",
+        reading: "uptime",
+        frame: "L38 关于 / 诊断",
+      },
     ],
   },
   {
@@ -100,13 +159,26 @@ export const RAIL_GROUPS: RailGroup[] = [
     labelKey: "routes.group_quick",
     frame: "L39–41 快捷",
     rows: [
-      { key: "q-topology", labelKey: "routes.rail_q_topology", badge: "TR", name: "routes.topology", reading: "nodes", frame: "L40 拓扑全图" },
-      { key: "q-export", labelKey: "routes.rail_q_export", badge: "EX", action: "export-config", frame: "L41 导出配置" },
+      {
+        key: "q-topology",
+        labelKey: "routes.rail_q_topology",
+        badge: "TR",
+        name: "routes.topology",
+        reading: "nodes",
+        frame: "L40 拓扑全图",
+      },
+      {
+        key: "q-export",
+        labelKey: "routes.rail_q_export",
+        badge: "EX",
+        action: "export-config",
+        frame: "L41 导出配置",
+      },
     ],
   },
 ];
 
-/** 应用实例 → 路由名。mihomo / sing-box / tailscale / zerotier 走 APP_ROUTE（详情页）； 
+/** 应用实例 → 路由名。mihomo / sing-box / tailscale / zerotier 走 APP_ROUTE（详情页）；
  *  AdGuard / Mosquitto / Docker 各自有独立页。没有落点的应用不列，不编假入口。 */
 export const APP_ROUTE_ALL: Record<string, string> = {
   mihomo: "routes.app-mihomo",
@@ -132,7 +204,8 @@ export const APP_BADGE: Record<string, string> = {
 /** 接口 → IC 徽标：帧里 WAN 用 W1/W2、网卡用 et/wf、桥用 BR（L16–23） */
 export function badgeOfIface(name: string, index: number): string {
   const n = name.toLowerCase();
-  if (/^wan/.test(n)) return "W" + (/^\d+/.exec(n.replace(/^wan/, ""))?.[0] ?? index);
+  if (/^wan/.test(n))
+    return "W" + (/^\d+/.exec(n.replace(/^wan/, ""))?.[0] ?? index);
   if (/^ppp/.test(n)) return "pp";
   if (/^br-|bridge/.test(n)) return "BR";
   if (/^eth/.test(n)) return "et";

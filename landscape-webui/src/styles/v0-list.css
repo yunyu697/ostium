@@ -377,19 +377,26 @@ html[data-skin="hig"] .pg-page.up-page {
 /* n-spin 是两层壳（container → content），只给 container 传高度，
  * content 仍然是 auto，下面 --list 的 flex:1 就落不到实处（页面溢出/砖按内容收）。
  * 只对这两个"设置 + 多表"页生效，不动全站 n-spin。 */
-html[data-skin="hig"] .pg-page:is(.fw-page, .up-page, .ip-page) .n-spin-container {
+html[data-skin="hig"]
+  .pg-page:is(.fw-page, .up-page, .ip-page)
+  .n-spin-container {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-html[data-skin="hig"] .pg-page:is(.fw-page, .up-page, .ip-page) .n-spin-content {
+html[data-skin="hig"]
+  .pg-page:is(.fw-page, .up-page, .ip-page)
+  .n-spin-content {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-html[data-skin="hig"] .pg-page:is(.fw-page, .up-page, .ip-page) .n-spin-content > .n-flex {
+html[data-skin="hig"]
+  .pg-page:is(.fw-page, .up-page, .ip-page)
+  .n-spin-content
+  > .n-flex {
   flex: 1 1 auto;
   min-height: 0;
 }

@@ -19,10 +19,12 @@ export default {
   export_empty: "No samples in the window to export",
 
   notfound_title: "Link not found",
-  notfound_hint: "It may have been removed or renamed; pick another from the list.",
+  notfound_hint:
+    "It may have been removed or renamed; pick another from the list.",
   notfound_action: "Back to links",
   no_target_title: "This link has no quality probe target",
-  no_target_hint: "Quality is collected per probe target. Configure one for this link's interface to get 24-hour data.",
+  no_target_hint:
+    "Quality is collected per probe target. Configure one for this link's interface to get 24-hour data.",
   no_target_action: "Configure targets",
   load_fail: "Failed to read quality history",
   retry: "Retry",
@@ -52,7 +54,8 @@ export default {
   chart_legend_rtt: "Latency",
   chart_legend_jit: "Jitter",
   chart_legend_loss: "Loss",
-  chart_cover: "Coverage {covered}/{expected} buckets · gaps are not zero-filled",
+  chart_cover:
+    "Coverage {covered}/{expected} buckets · gaps are not zero-filled",
 
   seg_t: "Periods",
   seg_s: "4-hour periods · worst first",
@@ -70,7 +73,8 @@ export default {
   seg_worst: "Worst {at} · {v}ms",
   seg_worst_none: "No worst point",
   seg_best: "Best of the day",
-  seg_foot: "{n} periods · shortest {h} h (today not finished) · sampled every {secs}s",
+  seg_foot:
+    "{n} periods · shortest {h} h (today not finished) · sampled every {secs}s",
   seg_foot_none: "No periods in window",
   seg_empty_over: "No period above threshold in window",
 

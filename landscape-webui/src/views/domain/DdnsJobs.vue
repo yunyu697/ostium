@@ -742,7 +742,7 @@ function status_detail(record: RecordRow): string {
     runtimeReasonLabel(record.runtime?.reason);
   if (!detail || detail === "-") return "";
   return detail;
-}/* 状态色：naive 的 type 映射到行内色点（C9 只三档 ok/warn/bad，info 归灰） */
+} /* 状态色：naive 的 type 映射到行内色点（C9 只三档 ok/warn/bad，info 归灰） */
 function status_class(record: RecordRow): string {
   const type = rowStatus(record).type;
   if (type === "error") return "is-bad";
@@ -761,7 +761,8 @@ const list_cols = computed<ListColumn[]>(() => [
   { key: "updated", label: t("ddns.last_update"), w: "132px" },
   { key: "status", label: t("ddns.record_status"), w: "112px" },
   { key: "ops", label: t("common.actions"), w: "268px", align: "right" },
-]);onMounted(async () => {
+]);
+onMounted(async () => {
   await Promise.all([refresh(), enrolledDeviceStore.UPDATE_INFO()]);
   if (!form.value.provider_profile_id && providerProfiles.value.length > 0) {
     form.value.provider_profile_id = providerProfiles.value[0].id!;
@@ -951,7 +952,7 @@ const list_cols = computed<ListColumn[]>(() => [
             </button>
             <button
               class="list-act is-muted"
-              @click.stop="resetForm(row.job), (showModal = true)"
+              @click.stop="(resetForm(row.job), (showModal = true))"
             >
               {{ t("common.edit") }}
             </button>
@@ -966,7 +967,8 @@ const list_cols = computed<ListColumn[]>(() => [
           </div>
         </template>
       </ListTable>
-    </div>    <n-drawer
+    </div>
+    <n-drawer
       v-model:show="showDetailDrawer"
       placement="right"
       :width="detailDrawerWidth"

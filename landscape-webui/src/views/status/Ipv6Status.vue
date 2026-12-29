@@ -303,7 +303,8 @@ const pd_cols = computed<ListColumn[]>(() => [
 const now_items = computed(() => [
   {
     k: t("ipv6_status.stat_pd"),
-    v: pdCount.value > 0 ? String(pdCount.value) : t("ipv6_status.stat_pd_none"),
+    v:
+      pdCount.value > 0 ? String(pdCount.value) : t("ipv6_status.stat_pd_none"),
     cls: pdCount.value > 0 ? "" : "is-text",
     u: "",
   },

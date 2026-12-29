@@ -50,7 +50,8 @@
   --v0-fs-axis: 10.5px;
   --v0-fs-badge: 10px;
 
-  --v0-font: "Inter", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --v0-font:
+    "Inter", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 /* 启用开关（N14 换壳批次解锁，本批保持注释状态 = 外观零变化）

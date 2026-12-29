@@ -299,7 +299,10 @@ onMounted(reload);
  * 标签 160 右对齐，三处一起让设置页显得又散又对不齐。
  */
 .cfg-page :deep(.n-form-item) {
-  grid-template-columns: minmax(var(--cfg-label-w), max-content) minmax(0, 1fr) !important;
+  grid-template-columns: minmax(var(--cfg-label-w), max-content) minmax(
+      0,
+      1fr
+    ) !important;
   grid-template-rows: 34px auto !important;
   margin-bottom: 0;
   padding: 18px 0;

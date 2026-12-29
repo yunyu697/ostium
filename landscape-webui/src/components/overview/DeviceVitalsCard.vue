@@ -36,7 +36,9 @@ const mem = computed(() => sysinfo.router_status.mem);
 const memTotal = computed(() => mem.value?.total_mem ?? 0);
 const memUsed = computed(() => mem.value?.used_mem ?? 0);
 const memPct = computed(() =>
-  memTotal.value > 0 ? Math.min(100, (memUsed.value / memTotal.value) * 100) : null,
+  memTotal.value > 0
+    ? Math.min(100, (memUsed.value / memTotal.value) * 100)
+    : null,
 );
 
 const arc = (pct: number | null) => {
@@ -135,72 +137,92 @@ const startedAt = computed(() => {
         :label="t('overview_ext.device_empty_to')"
       />
       <template v-else>
-      <div class="ov-dev-rings">
-        <svg class="ov-ring" viewBox="0 0 150 150" role="img" :aria-label="cpuText">
-          <circle class="ov-ring-base" cx="75" cy="75" r="58" />
-          <circle
-            v-if="cpuPct !== null && cpuPct > 0"
-            class="ov-ring-arc is-cpu"
-            cx="75"
-            cy="75"
-            r="58"
-            :stroke-dasharray="cpuArc"
-            transform="rotate(-90 75 75)"
-          />
-          <text class="ov-ring-v" x="75" y="73" text-anchor="middle">{{ cpuText }}</text>
-          <text class="ov-ring-sub" x="75" y="92" text-anchor="middle">{{ cpuSub }}</text>
-        </svg>
-        <svg class="ov-ring" viewBox="0 0 150 150" role="img" :aria-label="memText">
-          <circle class="ov-ring-base" cx="75" cy="75" r="58" />
-          <circle
-            v-if="memPct !== null && memPct > 0"
-            class="ov-ring-arc is-mem"
-            cx="75"
-            cy="75"
-            r="58"
-            :stroke-dasharray="memArc"
-            transform="rotate(-90 75 75)"
-          />
-          <text class="ov-ring-v" x="75" y="73" text-anchor="middle">{{ memText }}</text>
-          <text class="ov-ring-sub" x="75" y="92" text-anchor="middle">{{ memSub }}</text>
-        </svg>
-      </div>
-      <div class="ov-dev-kv">
-        <div class="kv">
-          <span class="k">{{ t("sysinfo.cpu_temp") }}</span>
-          <span class="v">
-            {{ hasSample && tempC !== null ? tempC : "--"
-            }}<span v-if="hasSample && tempC !== null" class="u">°C</span>
-          </span>
+        <div class="ov-dev-rings">
+          <svg
+            class="ov-ring"
+            viewBox="0 0 150 150"
+            role="img"
+            :aria-label="cpuText"
+          >
+            <circle class="ov-ring-base" cx="75" cy="75" r="58" />
+            <circle
+              v-if="cpuPct !== null && cpuPct > 0"
+              class="ov-ring-arc is-cpu"
+              cx="75"
+              cy="75"
+              r="58"
+              :stroke-dasharray="cpuArc"
+              transform="rotate(-90 75 75)"
+            />
+            <text class="ov-ring-v" x="75" y="73" text-anchor="middle">
+              {{ cpuText }}
+            </text>
+            <text class="ov-ring-sub" x="75" y="92" text-anchor="middle">
+              {{ cpuSub }}
+            </text>
+          </svg>
+          <svg
+            class="ov-ring"
+            viewBox="0 0 150 150"
+            role="img"
+            :aria-label="memText"
+          >
+            <circle class="ov-ring-base" cx="75" cy="75" r="58" />
+            <circle
+              v-if="memPct !== null && memPct > 0"
+              class="ov-ring-arc is-mem"
+              cx="75"
+              cy="75"
+              r="58"
+              :stroke-dasharray="memArc"
+              transform="rotate(-90 75 75)"
+            />
+            <text class="ov-ring-v" x="75" y="73" text-anchor="middle">
+              {{ memText }}
+            </text>
+            <text class="ov-ring-sub" x="75" y="92" text-anchor="middle">
+              {{ memSub }}
+            </text>
+          </svg>
         </div>
-        <div class="kv">
-          <span class="k">{{ t("sysinfo.overview.device_disk_temp") }}</span>
-          <span class="v">
-            {{ diskTemp ?? "--"
-            }}<span v-if="diskTemp !== null" class="u">°C</span>
-          </span>
+        <div class="ov-dev-kv">
+          <div class="kv">
+            <span class="k">{{ t("sysinfo.cpu_temp") }}</span>
+            <span class="v">
+              {{ hasSample && tempC !== null ? tempC : "--"
+              }}<span v-if="hasSample && tempC !== null" class="u">°C</span>
+            </span>
+          </div>
+          <div class="kv">
+            <span class="k">{{ t("sysinfo.overview.device_disk_temp") }}</span>
+            <span class="v">
+              {{ diskTemp ?? "--"
+              }}<span v-if="diskTemp !== null" class="u">°C</span>
+            </span>
+          </div>
+          <div class="kv">
+            <span class="k">{{ t("sysinfo.overview.device_online") }}</span>
+            <span class="v">{{ props.onlineCount ?? "--" }}</span>
+          </div>
+          <div class="kv">
+            <span class="k">{{ t("sysinfo.overview.device_load") }}</span>
+            <span class="v">{{
+              hasSample && loadOne !== null ? loadOne : "--"
+            }}</span>
+          </div>
+          <div class="kv">
+            <span class="k">{{ t("sysinfo.overview.device_ups") }}</span>
+            <span class="v">
+              {{ upsCharge ?? "--"
+              }}<span v-if="upsCharge !== null" class="u">%</span>
+              <span v-if="upsNote" class="ov-dev-note">{{ upsNote }}</span>
+            </span>
+          </div>
+          <div class="kv">
+            <span class="k">{{ t("sysinfo.overview.device_start") }}</span>
+            <span class="v">{{ startedAt ?? "--" }}</span>
+          </div>
         </div>
-        <div class="kv">
-          <span class="k">{{ t("sysinfo.overview.device_online") }}</span>
-          <span class="v">{{ props.onlineCount ?? "--" }}</span>
-        </div>
-        <div class="kv">
-          <span class="k">{{ t("sysinfo.overview.device_load") }}</span>
-          <span class="v">{{ hasSample && loadOne !== null ? loadOne : "--" }}</span>
-        </div>
-        <div class="kv">
-          <span class="k">{{ t("sysinfo.overview.device_ups") }}</span>
-          <span class="v">
-            {{ upsCharge ?? "--"
-            }}<span v-if="upsCharge !== null" class="u">%</span>
-            <span v-if="upsNote" class="ov-dev-note">{{ upsNote }}</span>
-          </span>
-        </div>
-        <div class="kv">
-          <span class="k">{{ t("sysinfo.overview.device_start") }}</span>
-          <span class="v">{{ startedAt ?? "--" }}</span>
-        </div>
-      </div>
       </template>
     </div>
   </section>

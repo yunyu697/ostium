@@ -91,9 +91,7 @@ const canProbe = computed(
   () => snapshot.value.probe_available && enabledTargets.value.length > 0,
 );
 /* 动作区要写明代价：一轮 ICMP 对每个启用目标发一包，按目标数估个上界。 */
-const probe_secs = computed(() =>
-  Math.max(2, enabledTargets.value.length * 2),
-);
+const probe_secs = computed(() => Math.max(2, enabledTargets.value.length * 2));
 
 /* 改动计数按字段与线上生效值逐个深比（N23 口径）：改回原值必须归零，
  * 不用 dirty 布尔——布尔会让「改完又改回来」永远停在脏态。目标按 id 对齐，
@@ -138,7 +136,11 @@ const now_cols = computed<ListColumn[]>(() => {
     { key: "host", label: t("wan_quality.target_host"), w: "minmax(0,1.5fr)" },
   ];
   if (!narrow.value)
-    cols.push({ key: "iface", label: t("wan_quality.target_iface"), w: "120px" });
+    cols.push({
+      key: "iface",
+      label: t("wan_quality.target_iface"),
+      w: "120px",
+    });
   cols.push(
     { key: "status", label: t("wan_quality.status"), w: "112px" },
     {
@@ -396,9 +398,11 @@ function spark(target: WanQualityTargetView) {
   const max = Math.max(...values, 1);
   return samples.map((item: WanQualitySample) => ({
     key: item.ts,
-    h: item.rtt_avg_ms === null ? 3 : 4 + Math.round((item.rtt_avg_ms / max) * 12),
-    tone:
-      item.loss_pct >= 100 ? "is-bad" : item.loss_pct > 0 ? "is-warn" : "",
+    h:
+      item.rtt_avg_ms === null
+        ? 3
+        : 4 + Math.round((item.rtt_avg_ms / max) * 12),
+    tone: item.loss_pct >= 100 ? "is-bad" : item.loss_pct > 0 ? "is-warn" : "",
     title: `${format_time(item.ts)} · ${format_loss(item.loss_pct)} · ${format_ms(item.rtt_avg_ms)}`,
   }));
 }
@@ -432,7 +436,8 @@ async function load_history(silent = false) {
   try {
     history.value = await get_wan_quality_history(target.id, WINDOW_SECS);
   } catch (err: any) {
-    if (!silent) historyError.value = error_text(err) || t("wan_quality.load_failed");
+    if (!silent)
+      historyError.value = error_text(err) || t("wan_quality.load_failed");
   } finally {
     if (!silent) historyLoading.value = false;
   }
@@ -484,7 +489,8 @@ function record_source(event: AlertEvent): string {
 function record_sub(event: AlertEvent): string {
   const parts = [format_time(event.last_at)];
   if (event.detail) parts.push(event.detail);
-  if (event.count > 1) parts.push(t("wan_quality.records_count", { n: event.count }));
+  if (event.count > 1)
+    parts.push(t("wan_quality.records_count", { n: event.count }));
   return parts.join(" · ");
 }
 
@@ -540,9 +546,12 @@ const chart = computed(() => {
   build("jitter", (row) => row.jitter_avg_ms, yMs);
   build("loss", (row) => row.loss_pct, yLoss);
 
-  const yTicks = [chartYMax.value, (chartYMax.value * 2) / 3, chartYMax.value / 3, 0].map(
-    (value) => ({ value, y: yMs(value) }),
-  );
+  const yTicks = [
+    chartYMax.value,
+    (chartYMax.value * 2) / 3,
+    chartYMax.value / 3,
+    0,
+  ].map((value) => ({ value, y: yMs(value) }));
   const step = hist.window_secs / 8;
   const xTicks = Array.from({ length: 8 }, (_, index) => {
     const ts = start + step * index;
@@ -626,7 +635,8 @@ const segment_rows = computed(() => {
 const best_segment_key = computed(() => {
   const rows = segment_rows.value.filter((row) => row.avg !== null);
   if (rows.length < 2) return "";
-  return [...rows].sort((left, right) => (left.avg ?? 0) - (right.avg ?? 0))[0].key;
+  return [...rows].sort((left, right) => (left.avg ?? 0) - (right.avg ?? 0))[0]
+    .key;
 });
 
 function num(value: number | null | undefined, digits = 1): string {
@@ -812,11 +822,13 @@ function signed(value: number | null): string {
       <div class="pg-sec__head">
         {{ t("wan_quality.section_24h") }}
         <span class="pg-note">
-          {{ t("wan_quality.th_note", {
-            rtt: thresholds.rtt_ms,
-            loss: thresholds.loss_pct,
-            jitter: thresholds.jitter_ms,
-          }) }}
+          {{
+            t("wan_quality.th_note", {
+              rtt: thresholds.rtt_ms,
+              loss: thresholds.loss_pct,
+              jitter: thresholds.jitter_ms,
+            })
+          }}
         </span>
         <div class="pg-sec__act">
           <span v-if="historyTarget" class="list-chip">{{
@@ -956,9 +968,11 @@ function signed(value: number | null): string {
             >
           </div>
           <div class="wq-chart__note">
-            <span class="pg-note">{{ t("wan_quality.chart_note", {
-              loss: thresholds.loss_pct,
-            }) }}</span>
+            <span class="pg-note">{{
+              t("wan_quality.chart_note", {
+                loss: thresholds.loss_pct,
+              })
+            }}</span>
             <span v-if="chart.worst" class="wq-chart__worst">
               {{ t("wan_quality.worst_tag") }} · {{ chart.worst.label }}
             </span>
@@ -990,9 +1004,7 @@ function signed(value: number | null): string {
             <span class="wq-seg__c is-time">{{
               t("wan_quality.seg_time")
             }}</span>
-            <span class="wq-seg__c is-num">{{
-              t("wan_quality.seg_avg")
-            }}</span>
+            <span class="wq-seg__c is-num">{{ t("wan_quality.seg_avg") }}</span>
             <span class="wq-seg__c is-num">{{
               t("wan_quality.seg_worst")
             }}</span>
@@ -1034,7 +1046,10 @@ function signed(value: number | null): string {
                 :data-sign="row.delta === null ? '' : row.delta > 0 ? '+' : '−'"
                 >{{ signed(row.delta) }}ms</span
               >
-              <span v-if="index === 0 && row.worst_at !== null" class="wq-seg__d2">
+              <span
+                v-if="index === 0 && row.worst_at !== null"
+                class="wq-seg__d2"
+              >
                 {{ t("wan_quality.worst_tag") }}
                 {{ clock_label(row.worst_at) }} · {{ num(row.worst) }}ms
               </span>
@@ -1178,10 +1193,7 @@ function signed(value: number | null): string {
             t("wan_quality.samples_n", { n: historyTarget.samples.length })
           }}</span>
         </div>
-        <div
-          v-if="historyTarget?.last_error"
-          class="wq-msg"
-        >
+        <div v-if="historyTarget?.last_error" class="wq-msg">
           {{ t("wan_quality.error") }} · {{ historyTarget.last_error }}
         </div>
       </div>
@@ -1202,10 +1214,7 @@ function signed(value: number | null): string {
         <div v-if="recordsError" class="wq-msg">
           {{ t("wan_quality.records_error") }} · {{ recordsError }}
         </div>
-        <div
-          v-else-if="!recordRows.length"
-          class="wq-rec-empty"
-        >
+        <div v-else-if="!recordRows.length" class="wq-rec-empty">
           <div class="t">
             {{
               recordsLoading
@@ -1218,11 +1227,7 @@ function signed(value: number | null): string {
           </div>
         </div>
         <div v-else class="wq-rec-list">
-          <div
-            v-for="ev in recordRows"
-            :key="ev.id"
-            class="wq-rec-row"
-          >
+          <div v-for="ev in recordRows" :key="ev.id" class="wq-rec-row">
             <span class="wq-rec-dot" :class="record_dot(ev)" />
             <span class="wq-rec-tx">
               <span class="wq-rec-t">{{ ev.title }}</span>

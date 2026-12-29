@@ -48,7 +48,9 @@ const note = computed(() =>
     <div class="ov-card-h">
       <div class="t">{{ t("overview_ext.issues_title") }}</div>
       <span class="n">
-        <template v-if="props.degraded">{{ t("overview_ext.issues_degraded") }}</template>
+        <template v-if="props.degraded">{{
+          t("overview_ext.issues_degraded")
+        }}</template>
         <template v-else>{{ note }}</template>
       </span>
       <span class="sp"></span>
@@ -72,8 +74,12 @@ const note = computed(() =>
       </div>
       <div v-else class="ov-eg-empty">{{ t("overview_ext.issues_empty") }}</div>
       <div class="ov-is-foot">
-        <span>{{ t("overview_ext.issues_foot_unacked", { n: props.unacked }) }}</span>
-        <span>{{ t("overview_ext.issues_foot_total", { n: props.total }) }}</span>
+        <span>{{
+          t("overview_ext.issues_foot_unacked", { n: props.unacked })
+        }}</span>
+        <span>{{
+          t("overview_ext.issues_foot_total", { n: props.total })
+        }}</span>
         <span class="sp"></span>
         <RouterLink
           class="ov-card-r"
@@ -81,7 +87,9 @@ const note = computed(() =>
           custom
           v-slot="{ href, navigate }"
         >
-          <a :href="href" @click="navigate">{{ t("overview_ext.issues_open") }}</a>
+          <a :href="href" @click="navigate">{{
+            t("overview_ext.issues_open")
+          }}</a>
         </RouterLink>
       </div>
     </div>

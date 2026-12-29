@@ -102,7 +102,8 @@ export default {
   fact_boot: "开机启用",
   fact_admin: "管理状态",
 
-  fact_zone_hint: "改归属等于把这个网口划进 WAN 或 LAN，已建的链路与服务按新归属重新落位。",
+  fact_zone_hint:
+    "改归属等于把这个网口划进 WAN 或 LAN，已建的链路与服务按新归属重新落位。",
   fact_boot_hint: "开机时自动启用；不影响当前连接。",
   fact_admin_hint: "立即上下线该接口，不写入启动配置，重启后回到开机启用状态。",
   danger_hint: "删除后该接口连同它的地址、服务与持久化配置一并移除，不可恢复。",

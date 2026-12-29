@@ -26,7 +26,8 @@ export async function read_context_from_clipboard(): Promise<string> {
  */
 export async function copy_with_fallback(text: string): Promise<boolean> {
   try {
-    if (!navigator.clipboard || !window.isSecureContext) throw new Error("insecure");
+    if (!navigator.clipboard || !window.isSecureContext)
+      throw new Error("insecure");
     await navigator.clipboard.writeText(text);
     return true;
   } catch {

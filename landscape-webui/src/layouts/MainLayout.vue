@@ -229,7 +229,8 @@ function focusRegion(id: string) {
     inset: var(--v0-topbar-h, 56px) 0 0 0;
   }
   .workspace.has-safe-banner {
-    inset: calc(var(--v0-topbar-h, 56px) + var(--safe-banner-height, 88px)) 0 0 0;
+    inset: calc(var(--v0-topbar-h, 56px) + var(--safe-banner-height, 88px)) 0 0
+      0;
   }
   .layout-content {
     padding: 0 16px;

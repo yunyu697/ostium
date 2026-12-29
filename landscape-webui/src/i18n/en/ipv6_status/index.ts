@@ -92,7 +92,8 @@ export default {
   pd_len_short: "Length shorter",
 
   section_lan: "LAN advertisement",
-  note_lan: "Read-only: RA interval and prefix groups are changed in interface settings",
+  note_lan:
+    "Read-only: RA interval and prefix groups are changed in interface settings",
   lan_title: "LAN advertisement",
   lan_iface: "Carrier interface",
   lan_prefix: "Global prefix",

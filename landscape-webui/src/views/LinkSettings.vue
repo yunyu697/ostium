@@ -21,7 +21,14 @@
  *      DNS 取全局解析均值、traceroute 无接口 → 破折号；
  *   5) 危险区「断开并切到备用」：后端无强制切换动作 → 置灰并给出口。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -35,7 +42,11 @@ import {
 } from "naive-ui";
 
 import OverviewEmpty from "@/components/overview/OverviewEmpty.vue";
-import { get_all_wan_links, get_wan_link_status, update_wan_link } from "@/api/services/wan_link";
+import {
+  get_all_wan_links,
+  get_wan_link_status,
+  update_wan_link,
+} from "@/api/services/wan_link";
 import {
   get_wan_failover,
   probe_wan_failover,
@@ -137,14 +148,22 @@ const stateKey = computed(() => {
 });
 const stateText = computed(() => t(`link_detail.state.${stateKey.value}`));
 const stateDot = computed(() =>
-  stateKey.value === "running" ? "ok" : stateKey.value === "degraded" ? "warn" : stateKey.value === "idle" ? "g" : "bad",
+  stateKey.value === "running"
+    ? "ok"
+    : stateKey.value === "degraded"
+      ? "warn"
+      : stateKey.value === "idle"
+        ? "g"
+        : "bad",
 );
 
 /** 本次连接：该接口最近一次 carrier=up 的观察时刻（`/sys/class/net` 口径） */
 const connSecs = computed<number | null>(() => {
   if (!diag.value || !link.value) return null;
   const names = [link.value.section_iface_name(), link.value.attach_iface_name];
-  const ups = (diag.value.history ?? []).filter((e) => names.includes(e.iface) && e.carrier === true);
+  const ups = (diag.value.history ?? []).filter(
+    (e) => names.includes(e.iface) && e.carrier === true,
+  );
   if (ups.length === 0) return null;
   const last = Math.max(...ups.map((e) => ms(e.at)));
   return Math.max(0, Math.floor((Date.now() - last) / 1000));
@@ -152,7 +171,8 @@ const connSecs = computed<number | null>(() => {
 const connText = computed(() => {
   const s = connSecs.value;
   if (s === null) return "—";
-  if (s >= 86400) return `${Math.floor(s / 86400)}${t("link_detail.unit.days")}`;
+  if (s >= 86400)
+    return `${Math.floor(s / 86400)}${t("link_detail.unit.days")}`;
   if (s >= 3600) return `${Math.floor(s / 3600)}${t("link_detail.unit.hours")}`;
   return `${Math.max(1, Math.floor(s / 60))}${t("link_detail.unit.minutes")}`;
 });
@@ -161,7 +181,10 @@ const attach = computed(() => link.value?.attach_iface_name ?? "");
 const mtuVal = computed<number | null>(() => {
   const d = diag.value;
   if (!d) return null;
-  const hit = (d.interfaces ?? []).find((i) => i.name === attach.value || i.name === link.value?.section_iface_name());
+  const hit = (d.interfaces ?? []).find(
+    (i) =>
+      i.name === attach.value || i.name === link.value?.section_iface_name(),
+  );
   return hit?.mtu ?? null;
 });
 
@@ -176,9 +199,18 @@ const changeKeys = computed<string[]>(() => {
   if (!o) return [];
   const out: string[] = [];
   if (draft.kindT !== o.kindT) out.push("kind");
-  else if (draft.account !== o.account || draft.password !== o.password || draft.acName !== o.acName) out.push("dial");
+  else if (
+    draft.account !== o.account ||
+    draft.password !== o.password ||
+    draft.acName !== o.acName
+  )
+    out.push("dial");
   if (draft.clampSize !== o.clampSize) out.push("pkt");
-  if (draft.hcEnable !== o.hcEnable || draft.hcInterval !== o.hcInterval || draft.hcFailure !== o.hcFailure)
+  if (
+    draft.hcEnable !== o.hcEnable ||
+    draft.hcInterval !== o.hcInterval ||
+    draft.hcFailure !== o.hcFailure
+  )
     out.push("probe");
   if (draft.foStandby !== o.foStandby) out.push("fo");
   return out;
@@ -194,10 +226,15 @@ const changeLabels = computed(() => {
   return changeKeys.value.map((k) => map[k]).join(" / ");
 });
 const linkDirty = computed(() =>
-  changeKeys.value.some((k) => k === "kind" || k === "dial" || k === "pkt" || k === "probe"),
+  changeKeys.value.some(
+    (k) => k === "kind" || k === "dial" || k === "pkt" || k === "probe",
+  ),
 );
 const foDirty = computed(() => changeKeys.value.includes("fo"));
-const isPrimary = computed(() => !!fo.value && !!link.value && fo.value.primary_link_id === link.value.id);
+const isPrimary = computed(
+  () =>
+    !!fo.value && !!link.value && fo.value.primary_link_id === link.value.id,
+);
 
 const linksOwned = ref<WanLink[]>([]);
 const standbyOptions = computed(() => {
@@ -207,22 +244,39 @@ const standbyOptions = computed(() => {
     .map((l) => ({ label: l.name || l.attach_iface_name, value: l.id }));
 });
 
-const onlineCount = computed(() => devices.value.filter((d) => d.online).length);
-const fwCount = computed(() => natRules.value.filter((r) => r.wan_link_id === link.value?.id).length);
+const onlineCount = computed(
+  () => devices.value.filter((d) => d.online).length,
+);
+const fwCount = computed(
+  () => natRules.value.filter((r) => r.wan_link_id === link.value?.id).length,
+);
 const wiredCount = computed(() => {
   const iface = attach.value;
-  return devices.value.filter((d) => d.online && d.iface_name === iface && !String(d.iface_name).startsWith("wlan")).length;
+  return devices.value.filter(
+    (d) =>
+      d.online &&
+      d.iface_name === iface &&
+      !String(d.iface_name).startsWith("wlan"),
+  ).length;
 });
-const wifiCount = computed(() =>
-  devices.value.filter((d) => d.online && String(d.iface_name ?? "").startsWith("wlan")).length,
+const wifiCount = computed(
+  () =>
+    devices.value.filter(
+      (d) => d.online && String(d.iface_name ?? "").startsWith("wlan"),
+    ).length,
 );
-const unknownCount = computed(() => devices.value.filter((d) => !d.online).length);
+const unknownCount = computed(
+  () => devices.value.filter((d) => !d.online).length,
+);
 
 const revisionsSorted = computed(() =>
   [...revisions.value].sort((a, b) => ms(b.created_at) - ms(a.created_at)),
 );
 const currentRev = computed<ConfigRevisionMeta | null>(
-  () => revisionsSorted.value.find((r) => r.current) ?? revisionsSorted.value[0] ?? null,
+  () =>
+    revisionsSorted.value.find((r) => r.current) ??
+    revisionsSorted.value[0] ??
+    null,
 );
 const prevRev = computed<ConfigRevisionMeta | null>(() => {
   const cur = currentRev.value;
@@ -232,7 +286,9 @@ const prevRev = computed<ConfigRevisionMeta | null>(() => {
 const olderRev = computed<ConfigRevisionMeta | null>(() => {
   const cur = currentRev.value?.id;
   const p = prevRev.value?.id;
-  return revisionsSorted.value.filter((r) => r.id !== cur && r.id !== p)[0] ?? null;
+  return (
+    revisionsSorted.value.filter((r) => r.id !== cur && r.id !== p)[0] ?? null
+  );
 });
 
 const diagPing = computed(() => {
@@ -249,7 +305,8 @@ function shortName(l: WanLink): string {
   return full.split(/\s+/)[0] || full;
 }
 
-function fmtAt(at: number): string {  const d = new Date(ms(at));
+function fmtAt(at: number): string {
+  const d = new Date(ms(at));
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
@@ -322,9 +379,14 @@ function buildKind() {
       password: draft.password,
       requested_mru: mru ?? 1492,
       ac_name: draft.acName || null,
-      lcp_echo_interval: prev && prev.t === "pppoe_native" ? prev.lcp_echo_interval ?? null : null,
+      lcp_echo_interval:
+        prev && prev.t === "pppoe_native"
+          ? (prev.lcp_echo_interval ?? null)
+          : null,
       redial_backoff_base_secs:
-        prev && prev.t === "pppoe_native" ? prev.redial_backoff_base_secs ?? null : null,
+        prev && prev.t === "pppoe_native"
+          ? (prev.redial_backoff_base_secs ?? null)
+          : null,
     };
   }
   return { t: "ethernet" as const };
@@ -334,16 +396,17 @@ async function load() {
   loading.value = true;
   loadError.value = "";
   const now = Date.now();
-  const [linksR, stR, diagR, foR, revR, devR, natR, dnsR] = await Promise.allSettled([
-    get_all_wan_links(),
-    get_wan_link_status(),
-    get_link_diagnostics(),
-    get_wan_failover(),
-    list_config_revisions(),
-    get_lan_devices(),
-    get_static_nat_mappings_v4(),
-    get_dns_summary({ start_time: now - 10 * 60 * 1000, end_time: now }),
-  ]);
+  const [linksR, stR, diagR, foR, revR, devR, natR, dnsR] =
+    await Promise.allSettled([
+      get_all_wan_links(),
+      get_wan_link_status(),
+      get_link_diagnostics(),
+      get_wan_failover(),
+      list_config_revisions(),
+      get_lan_devices(),
+      get_static_nat_mappings_v4(),
+      get_dns_summary({ start_time: now - 10 * 60 * 1000, end_time: now }),
+    ]);
 
   if (linksR.status === "fulfilled") {
     linksOwned.value = linksR.value ?? [];
@@ -355,15 +418,20 @@ async function load() {
         t("link_settings.crumb_current", { name: shortName(hit) }),
       );
   } else {
-    loadError.value = String((linksR as PromiseRejectedResult).reason?.message ?? linksR);
+    loadError.value = String(
+      (linksR as PromiseRejectedResult).reason?.message ?? linksR,
+    );
   }
-  status.value = stR.status === "fulfilled" ? stR.value.get(linkId.value) : undefined;
+  status.value =
+    stR.status === "fulfilled" ? stR.value.get(linkId.value) : undefined;
   diag.value = diagR.status === "fulfilled" ? diagR.value : null;
   fo.value = foR.status === "fulfilled" ? foR.value : null;
-  revisions.value = revR.status === "fulfilled" ? revR.value.revisions ?? [] : [];
-  devices.value = devR.status === "fulfilled" ? devR.value ?? [] : [];
-  natRules.value = natR.status === "fulfilled" ? natR.value ?? [] : [];
-  dnsAvg.value = dnsR.status === "fulfilled" ? (dnsR.value.avg_duration_ms ?? null) : null;
+  revisions.value =
+    revR.status === "fulfilled" ? (revR.value.revisions ?? []) : [];
+  devices.value = devR.status === "fulfilled" ? (devR.value ?? []) : [];
+  natRules.value = natR.status === "fulfilled" ? (natR.value ?? []) : [];
+  dnsAvg.value =
+    dnsR.status === "fulfilled" ? (dnsR.value.avg_duration_ms ?? null) : null;
 
   if (link.value) fill(link.value);
   loading.value = false;
@@ -393,7 +461,10 @@ async function save() {
     if (linkDirty.value) {
       const l = link.value;
       l.kind = buildKind() as any;
-      l.mss = { enable: draft.clampSize !== null, clamp_size: draft.clampSize ?? undefined } as any;
+      l.mss = {
+        enable: draft.clampSize !== null,
+        clamp_size: draft.clampSize ?? undefined,
+      } as any;
       l.health_check = {
         ...l.health_check,
         enable: draft.hcEnable,
@@ -451,8 +522,13 @@ function armReset() {
 }
 
 function applyReset() {
-  if (!link.value || resetName.value.trim() !== (link.value.name || "").trim()) {
-    message.error(t("link_settings.r4_confirm_ph", { name: link.value?.name ?? "" }));
+  if (
+    !link.value ||
+    resetName.value.trim() !== (link.value.name || "").trim()
+  ) {
+    message.error(
+      t("link_settings.r4_confirm_ph", { name: link.value?.name ?? "" }),
+    );
     return;
   }
   draft.clampSize = 1492;
@@ -508,7 +584,9 @@ onBeforeUnmount(clear_page_object);
         <span class="ls-state">
           <span class="ls-dot" :class="`is-${stateDot}`"></span>
           {{ stateText }}
-          <span class="ls-mut">· {{ t("link_settings.mini_conn", { d: connText }) }}</span>
+          <span class="ls-mut"
+            >· {{ t("link_settings.mini_conn", { d: connText }) }}</span
+          >
         </span>
         <span class="ls-mut">{{ link.attach_iface_name }}</span>
       </div>
@@ -519,13 +597,26 @@ onBeforeUnmount(clear_page_object);
               ? t("link_settings.dirty_n", { n: changeKeys.length })
               : t("link_settings.saved_none")
           }}
-          <span v-if="changeLabels" class="ls-dirty-sub">· {{ changeLabels }}</span>
+          <span v-if="changeLabels" class="ls-dirty-sub"
+            >· {{ changeLabels }}</span
+          >
         </span>
-        <n-button quaternary :disabled="saving || changeKeys.length === 0" @click="discard">
+        <n-button
+          quaternary
+          :disabled="saving || changeKeys.length === 0"
+          @click="discard"
+        >
           {{ t("link_settings.discard") }}
         </n-button>
-        <n-button type="primary" :loading="saving" :disabled="changeKeys.length === 0" @click="save">
-          {{ saving ? t("link_settings.saving") : t("link_settings.save_apply") }}
+        <n-button
+          type="primary"
+          :loading="saving"
+          :disabled="changeKeys.length === 0"
+          @click="save"
+        >
+          {{
+            saving ? t("link_settings.saving") : t("link_settings.save_apply")
+          }}
         </n-button>
       </div>
     </div>
@@ -549,30 +640,47 @@ onBeforeUnmount(clear_page_object);
             <div class="ls-bh">
               <span class="ls-bh__t">{{ t("link_settings.s1_t") }}</span>
               <span class="ls-bh__s">{{ t("link_settings.s1_s") }}</span>
-              <span v-if="changeKeys.length" class="ls-bh__r">{{ changeKeys.length }}</span>
+              <span v-if="changeKeys.length" class="ls-bh__r">{{
+                changeKeys.length
+              }}</span>
             </div>
             <div class="form-grid">
               <div class="form-row">
-                <span class="form-label">{{ t("link_settings.dial_kind") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.dial_kind")
+                }}</span>
                 <div class="form-ctl is-auto">
                   <n-select
                     v-model:value="draft.kindT"
                     :options="[
-                      { label: t('link_settings.dial_kind_ethernet'), value: 'ethernet' },
-                      { label: t('link_settings.dial_kind_pppd'), value: 'pppd' },
-                      { label: t('link_settings.dial_kind_pppoe'), value: 'pppoe_native' },
+                      {
+                        label: t('link_settings.dial_kind_ethernet'),
+                        value: 'ethernet',
+                      },
+                      {
+                        label: t('link_settings.dial_kind_pppd'),
+                        value: 'pppd',
+                      },
+                      {
+                        label: t('link_settings.dial_kind_pppoe'),
+                        value: 'pppoe_native',
+                      },
                     ]"
                   />
                 </div>
               </div>
               <div v-if="draft.kindT !== 'ethernet'" class="form-row">
-                <span class="form-label">{{ t("link_settings.dial_account") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.dial_account")
+                }}</span>
                 <div class="form-ctl is-auto">
                   <n-input v-model:value="draft.account" />
                 </div>
               </div>
               <div v-if="draft.kindT !== 'ethernet'" class="form-row">
-                <span class="form-label">{{ t("link_settings.dial_password") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.dial_password")
+                }}</span>
                 <div class="form-ctl is-auto">
                   <n-input
                     v-model:value="draft.password"
@@ -580,23 +688,40 @@ onBeforeUnmount(clear_page_object);
                     :placeholder="'••••••••'"
                   >
                     <template #suffix>
-                      <button type="button" class="ls-link" @click="pwdShown = !pwdShown">
-                        {{ pwdShown ? t("link_settings.dial_hide") : t("link_settings.dial_show") }}
+                      <button
+                        type="button"
+                        class="ls-link"
+                        @click="pwdShown = !pwdShown"
+                      >
+                        {{
+                          pwdShown
+                            ? t("link_settings.dial_hide")
+                            : t("link_settings.dial_show")
+                        }}
                       </button>
                     </template>
                   </n-input>
                 </div>
               </div>
               <div v-if="draft.kindT !== 'ethernet'" class="form-row">
-                <span class="form-label">{{ t("link_settings.dial_service") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.dial_service")
+                }}</span>
                 <div class="form-ctl is-auto">
-                  <n-input v-model:value="draft.acName" :placeholder="t('link_settings.dial_service_ph')" />
+                  <n-input
+                    v-model:value="draft.acName"
+                    :placeholder="t('link_settings.dial_service_ph')"
+                  />
                 </div>
               </div>
               <div v-if="draft.kindT === 'ethernet'" class="form-row is-span-2">
-                <span class="form-label">{{ t("link_settings.dial_kind") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.dial_kind")
+                }}</span>
                 <div class="form-ctl is-auto">
-                  <span class="form-hint">{{ t("link_settings.dial_no_kind") }}</span>
+                  <span class="form-hint">{{
+                    t("link_settings.dial_no_kind")
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -610,7 +735,9 @@ onBeforeUnmount(clear_page_object);
             </div>
             <div class="form-grid">
               <div class="form-row">
-                <span class="form-label">{{ t("link_settings.pkt_size") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.pkt_size")
+                }}</span>
                 <div class="form-ctl is-auto">
                   <n-input-number
                     v-model:value="draft.clampSize"
@@ -623,8 +750,14 @@ onBeforeUnmount(clear_page_object);
                       <span class="ls-ctl-hint">
                         {{
                           draft.clampSize !== null
-                            ? t("link_settings.pkt_on", { mtu: mtuVal ?? t("link_settings.pkt_mtu_unknown") })
-                            : t("link_settings.pkt_off", { mtu: mtuVal ?? t("link_settings.pkt_mtu_unknown") })
+                            ? t("link_settings.pkt_on", {
+                                mtu:
+                                  mtuVal ?? t("link_settings.pkt_mtu_unknown"),
+                              })
+                            : t("link_settings.pkt_off", {
+                                mtu:
+                                  mtuVal ?? t("link_settings.pkt_mtu_unknown"),
+                              })
                         }}
                       </span>
                     </template>
@@ -632,17 +765,38 @@ onBeforeUnmount(clear_page_object);
                 </div>
               </div>
               <div class="form-row">
-                <span class="form-label">{{ t("link_settings.probe_freq") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.probe_freq")
+                }}</span>
                 <div class="form-ctl is-auto ls-probe-ctl">
-                  <span class="ls-probe-x">{{ t("link_settings.probe_every") }}</span>
-                  <n-input-number v-model:value="draft.hcInterval" :min="1" :show-button="false">
-                    <template #suffix>{{ t("link_settings.probe_unit_s") }}</template>
+                  <span class="ls-probe-x">{{
+                    t("link_settings.probe_every")
+                  }}</span>
+                  <n-input-number
+                    v-model:value="draft.hcInterval"
+                    :min="1"
+                    :show-button="false"
+                  >
+                    <template #suffix>{{
+                      t("link_settings.probe_unit_s")
+                    }}</template>
                   </n-input-number>
-                  <span class="ls-probe-x">{{ t("link_settings.probe_tail") }}</span>
-                  <n-input-number v-model:value="draft.hcFailure" :min="1" :max="10" :show-button="false">
-                    <template #suffix>{{ t("link_settings.probe_unit_n") }}</template>
+                  <span class="ls-probe-x">{{
+                    t("link_settings.probe_tail")
+                  }}</span>
+                  <n-input-number
+                    v-model:value="draft.hcFailure"
+                    :min="1"
+                    :max="10"
+                    :show-button="false"
+                  >
+                    <template #suffix>{{
+                      t("link_settings.probe_unit_n")
+                    }}</template>
                   </n-input-number>
-                  <span class="ls-probe-x">{{ t("link_settings.probe_fail") }}</span>
+                  <span class="ls-probe-x">{{
+                    t("link_settings.probe_fail")
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -660,7 +814,9 @@ onBeforeUnmount(clear_page_object);
             </div>
             <div class="form-grid">
               <div class="form-row">
-                <span class="form-label">{{ t("link_settings.fo_standby") }}</span>
+                <span class="form-label">{{
+                  t("link_settings.fo_standby")
+                }}</span>
                 <div class="form-ctl is-auto">
                   <n-select
                     v-model:value="draft.foStandby"
@@ -705,15 +861,31 @@ onBeforeUnmount(clear_page_object);
               <div class="form-row">
                 <span class="form-label">{{ t("link_settings.fo_pre") }}</span>
                 <div class="form-ctl is-auto ls-probe-ctl">
-                  <span class="form-val is-warn">{{ t("link_settings.fo_pre_off") }}</span>
-                  <n-button size="tiny" secondary :loading="probing" :disabled="!fo" @click="probeStandby">
-                    {{ probing ? t("link_settings.fo_probing") : t("link_settings.fo_probe") }}
+                  <span class="form-val is-warn">{{
+                    t("link_settings.fo_pre_off")
+                  }}</span>
+                  <n-button
+                    size="tiny"
+                    secondary
+                    :loading="probing"
+                    :disabled="!fo"
+                    @click="probeStandby"
+                  >
+                    {{
+                      probing
+                        ? t("link_settings.fo_probing")
+                        : t("link_settings.fo_probe")
+                    }}
                   </n-button>
                 </div>
               </div>
             </div>
-            <div v-if="fo && !fo.enabled" class="ls-foot-note">{{ t("link_settings.fo_disabled") }}</div>
-            <div v-else-if="fo && !isPrimary" class="ls-foot-note">{{ t("link_settings.fo_not_primary") }}</div>
+            <div v-if="fo && !fo.enabled" class="ls-foot-note">
+              {{ t("link_settings.fo_disabled") }}
+            </div>
+            <div v-else-if="fo && !isPrimary" class="ls-foot-note">
+              {{ t("link_settings.fo_not_primary") }}
+            </div>
           </section>
 
           <!-- 节 4 · 生效范围（帧 L849） -->
@@ -725,51 +897,97 @@ onBeforeUnmount(clear_page_object);
             <div class="ls-s4">
               <div class="ls-s4__main">
                 <div class="ls-lines">
-                  <div>· {{ t("link_settings.s4_l1", { n: onlineCount }) }}</div>
+                  <div>
+                    · {{ t("link_settings.s4_l1", { n: onlineCount }) }}
+                  </div>
                   <div>· {{ t("link_settings.s4_l2", { n: fwCount }) }}</div>
                   <div>· {{ t("link_settings.s4_l3") }}</div>
                   <div class="ls-dim">· {{ t("link_settings.s4_l4") }}</div>
                 </div>
                 <div class="ls-tblh ls-tblh--r8">
-                  <span class="ls-c-250">{{ t("link_settings.s4_th_face") }}</span>
-                  <span class="ls-c-120 is-right">{{ t("link_settings.s4_th_n") }}</span>
-                  <span class="ls-c-160">{{ t("link_settings.s4_th_how") }}</span>
-                  <span class="ls-c-flex">{{ t("link_settings.s4_th_when") }}</span>
+                  <span class="ls-c-250">{{
+                    t("link_settings.s4_th_face")
+                  }}</span>
+                  <span class="ls-c-120 is-right">{{
+                    t("link_settings.s4_th_n")
+                  }}</span>
+                  <span class="ls-c-160">{{
+                    t("link_settings.s4_th_how")
+                  }}</span>
+                  <span class="ls-c-flex">{{
+                    t("link_settings.s4_th_when")
+                  }}</span>
                 </div>
                 <div class="ls-trow ls-trow--72">
-                  <span class="ls-c-250">{{ t("link_settings.s4_r_wired", { iface: attach }) }}</span>
+                  <span class="ls-c-250">{{
+                    t("link_settings.s4_r_wired", { iface: attach })
+                  }}</span>
                   <span class="ls-c-120 is-right">{{ wiredCount }}</span>
-                  <span class="ls-c-160">{{ t("link_settings.s4_v_break") }}</span>
-                  <span class="ls-c-flex ls-dim">{{ t("link_settings.s4_t_work") }}</span>
+                  <span class="ls-c-160">{{
+                    t("link_settings.s4_v_break")
+                  }}</span>
+                  <span class="ls-c-flex ls-dim">{{
+                    t("link_settings.s4_t_work")
+                  }}</span>
                 </div>
                 <div class="ls-trow ls-trow--72">
-                  <span class="ls-c-250">{{ t("link_settings.s4_r_wifi", { iface: "wlan0" }) }}</span>
+                  <span class="ls-c-250">{{
+                    t("link_settings.s4_r_wifi", { iface: "wlan0" })
+                  }}</span>
                   <span class="ls-c-120 is-right">{{ wifiCount }}</span>
-                  <span class="ls-c-160">{{ t("link_settings.s4_v_reconnect") }}</span>
-                  <span class="ls-c-flex ls-dim">{{ t("link_settings.s4_t_none") }}</span>
+                  <span class="ls-c-160">{{
+                    t("link_settings.s4_v_reconnect")
+                  }}</span>
+                  <span class="ls-c-flex ls-dim">{{
+                    t("link_settings.s4_t_none")
+                  }}</span>
                 </div>
                 <div class="ls-trow ls-trow--72">
-                  <span class="ls-c-250">{{ t("link_settings.s4_r_unknown") }}</span>
+                  <span class="ls-c-250">{{
+                    t("link_settings.s4_r_unknown")
+                  }}</span>
                   <span class="ls-c-120 is-right">{{ unknownCount }}</span>
-                  <span class="ls-c-160">{{ t("link_settings.s4_v_unknown") }}</span>
-                  <span class="ls-c-flex ls-dim">{{ t("link_settings.s4_t_unknown") }}</span>
+                  <span class="ls-c-160">{{
+                    t("link_settings.s4_v_unknown")
+                  }}</span>
+                  <span class="ls-c-flex ls-dim">{{
+                    t("link_settings.s4_t_unknown")
+                  }}</span>
                 </div>
                 <div class="ls-trow ls-trow--72">
-                  <span class="ls-c-250">{{ t("link_settings.s4_r_remote") }}</span>
-                  <span class="ls-c-120 is-right">{{ t("link_detail.unknown") }}</span>
-                  <span class="ls-c-160">{{ t("link_settings.s4_v_remote") }}</span>
-                  <span class="ls-c-flex ls-dim">{{ t("link_settings.s4_t_remote") }}</span>
+                  <span class="ls-c-250">{{
+                    t("link_settings.s4_r_remote")
+                  }}</span>
+                  <span class="ls-c-120 is-right">{{
+                    t("link_detail.unknown")
+                  }}</span>
+                  <span class="ls-c-160">{{
+                    t("link_settings.s4_v_remote")
+                  }}</span>
+                  <span class="ls-c-flex ls-dim">{{
+                    t("link_settings.s4_t_remote")
+                  }}</span>
                 </div>
                 <div class="ls-trow ls-trow--72">
-                  <span class="ls-c-250">{{ t("link_settings.s4_r_container") }}</span>
-                  <span class="ls-c-120 is-right">{{ t("link_detail.unknown") }}</span>
-                  <span class="ls-c-160">{{ t("link_settings.s4_v_container") }}</span>
-                  <span class="ls-c-flex ls-dim">{{ t("link_settings.s4_t_none") }}</span>
+                  <span class="ls-c-250">{{
+                    t("link_settings.s4_r_container")
+                  }}</span>
+                  <span class="ls-c-120 is-right">{{
+                    t("link_detail.unknown")
+                  }}</span>
+                  <span class="ls-c-160">{{
+                    t("link_settings.s4_v_container")
+                  }}</span>
+                  <span class="ls-c-flex ls-dim">{{
+                    t("link_settings.s4_t_none")
+                  }}</span>
                 </div>
                 <div class="ls-foot-note">{{ t("link_settings.s4_why") }}</div>
               </div>
               <div class="ls-note">
-                <b>{{ t("link_settings.s4_note_b") }}</b>{{ t("link_settings.s4_note") }}
+                <b>{{ t("link_settings.s4_note_b") }}</b>{{
+                  t("link_settings.s4_note")
+                }}
               </div>
             </div>
           </section>
@@ -795,27 +1013,53 @@ onBeforeUnmount(clear_page_object);
               <span class="ls-c-150">{{ t("link_settings.s5_cur") }}</span>
               <span class="ls-c-180">{{ t("link_settings.s5_this") }}</span>
               <span class="ls-c-220">
-                {{ draft.clampSize !== null ? `${t("link_settings.pkt_size")} ${draft.clampSize}` : t("link_settings.s5_loaded") }}
+                {{
+                  draft.clampSize !== null
+                    ? `${t("link_settings.pkt_size")} ${draft.clampSize}`
+                    : t("link_settings.s5_loaded")
+                }}
               </span>
               <span class="ls-c-flex ls-dim">—</span>
             </div>
             <div class="ls-trow ls-trow--42">
               <span class="ls-c-150">{{ t("link_settings.s5_prev") }}</span>
-              <span class="ls-c-180">{{ prevRev ? fmtAt(prevRev.created_at) : "—" }}</span>
-              <span class="ls-c-220 ls-ell">{{ prevRev ? prevRev.reason || prevRev.version : t("link_settings.s5_no_prev") }}</span>
+              <span class="ls-c-180">{{
+                prevRev ? fmtAt(prevRev.created_at) : "—"
+              }}</span>
+              <span class="ls-c-220 ls-ell">{{
+                prevRev
+                  ? prevRev.reason || prevRev.version
+                  : t("link_settings.s5_no_prev")
+              }}</span>
               <span class="ls-c-flex ls-dim">{{ prevRev ? "—" : "—" }}</span>
             </div>
             <div class="ls-trow ls-trow--42">
               <span class="ls-c-150">{{ t("link_settings.s5_prev2") }}</span>
-              <span class="ls-c-180">{{ olderRev ? fmtAt(olderRev.created_at) : "—" }}</span>
-              <span class="ls-c-220 ls-ell">{{ olderRev ? olderRev.reason || olderRev.version : t("link_settings.s5_no_prev") }}</span>
+              <span class="ls-c-180">{{
+                olderRev ? fmtAt(olderRev.created_at) : "—"
+              }}</span>
+              <span class="ls-c-220 ls-ell">{{
+                olderRev
+                  ? olderRev.reason || olderRev.version
+                  : t("link_settings.s5_no_prev")
+              }}</span>
               <span class="ls-c-flex ls-dim">—</span>
             </div>
             <div class="ls-s5-act">
-              <button type="button" class="ls-btn" :disabled="!prevRev" @click="revertPrev">
+              <button
+                type="button"
+                class="ls-btn"
+                :disabled="!prevRev"
+                @click="revertPrev"
+              >
                 {{ t("link_settings.s5_restore") }}
               </button>
-              <button type="button" class="ls-btn" :disabled="!currentRev" @click="exportCurrent">
+              <button
+                type="button"
+                class="ls-btn"
+                :disabled="!currentRev"
+                @click="exportCurrent"
+              >
                 {{ t("link_settings.s5_export") }}
               </button>
               <span class="ls-grow"></span>
@@ -829,7 +1073,9 @@ onBeforeUnmount(clear_page_object);
           <section class="ls-brick">
             <div class="ls-bh">
               <span class="ls-bh__t">{{ t("link_settings.r1_t") }}</span>
-              <span class="ls-bh__s">{{ t("link_settings.r1_s", { n: 5 }) }}</span>
+              <span class="ls-bh__s">{{
+                t("link_settings.r1_s", { n: 5 })
+              }}</span>
             </div>
             <div class="ls-steps">
               <div>1 {{ t("link_settings.r1_1") }}</div>
@@ -844,7 +1090,11 @@ onBeforeUnmount(clear_page_object);
             <div class="ls-bh">
               <span class="ls-bh__t">{{ t("link_settings.r2_t") }}</span>
               <span class="ls-bh__s">{{ t("link_settings.r2_s") }}</span>
-              <button type="button" class="ls-bh__r" @click="router.push({ name: 'routes.config' })">
+              <button
+                type="button"
+                class="ls-bh__r"
+                @click="router.push({ name: 'routes.config' })"
+              >
                 {{ t("link_settings.r2_all") }}
               </button>
             </div>
@@ -853,7 +1103,12 @@ onBeforeUnmount(clear_page_object);
             </div>
             <div v-else class="ls-steps">
               <div v-for="r in revisionsSorted.slice(0, 4)" :key="r.id">
-                {{ t("link_settings.r2_row", { at: fmtAt(r.created_at), reason: r.reason || r.version }) }}
+                {{
+                  t("link_settings.r2_row", {
+                    at: fmtAt(r.created_at),
+                    reason: r.reason || r.version,
+                  })
+                }}
               </div>
             </div>
           </section>
@@ -866,8 +1121,14 @@ onBeforeUnmount(clear_page_object);
             <div class="ls-cells">
               <div class="ls-cell">
                 <span class="ls-cell__ic">PI</span>
-                <span class="ls-cell__nm">{{ t("link_settings.r3_ping") }}</span>
-                <span class="ls-cell__v">{{ diagPing === null ? t("link_settings.r3_no_probe") : `${diagPing.toFixed(1)}ms` }}</span>
+                <span class="ls-cell__nm">{{
+                  t("link_settings.r3_ping")
+                }}</span>
+                <span class="ls-cell__v">{{
+                  diagPing === null
+                    ? t("link_settings.r3_no_probe")
+                    : `${diagPing.toFixed(1)}ms`
+                }}</span>
               </div>
               <div class="ls-cell">
                 <span class="ls-cell__ic">MT</span>
@@ -877,11 +1138,15 @@ onBeforeUnmount(clear_page_object);
               <div class="ls-cell">
                 <span class="ls-cell__ic">DN</span>
                 <span class="ls-cell__nm">{{ t("link_settings.r3_dns") }}</span>
-                <span class="ls-cell__v">{{ diagDns === null ? "—" : `${Math.round(diagDns)}ms` }}</span>
+                <span class="ls-cell__v">{{
+                  diagDns === null ? "—" : `${Math.round(diagDns)}ms`
+                }}</span>
               </div>
               <div class="ls-cell">
                 <span class="ls-cell__ic">TR</span>
-                <span class="ls-cell__nm">{{ t("link_settings.r3_trace") }}</span>
+                <span class="ls-cell__nm">{{
+                  t("link_settings.r3_trace")
+                }}</span>
                 <span class="ls-cell__v">{{ t("link_settings.r3_na") }}</span>
               </div>
             </div>
@@ -895,38 +1160,60 @@ onBeforeUnmount(clear_page_object);
             <div class="ls-danger">
               <div class="ls-danger__row">
                 <span class="ls-grow">{{ t("link_settings.r4_reset") }}</span>
-                <button type="button" class="ls-btn" @click="armReset">{{ t("link_settings.r4_reset_btn") }}</button>
+                <button type="button" class="ls-btn" @click="armReset">
+                  {{ t("link_settings.r4_reset_btn") }}
+                </button>
               </div>
               <div v-if="resetArmed" class="ls-danger__confirm">
-                <n-input v-model:value="resetName" size="small" :placeholder="t('link_settings.r4_confirm_ph', { name: link.name })" />
-                <n-button size="small" type="primary" @click="applyReset">{{ t("link_settings.r4_reset_btn") }}</n-button>
+                <n-input
+                  v-model:value="resetName"
+                  size="small"
+                  :placeholder="
+                    t('link_settings.r4_confirm_ph', { name: link.name })
+                  "
+                />
+                <n-button size="small" type="primary" @click="applyReset">{{
+                  t("link_settings.r4_reset_btn")
+                }}</n-button>
               </div>
               <div class="ls-danger__row">
                 <span class="ls-grow">{{ t("link_settings.r4_cut") }}</span>
-                <button type="button" class="ls-btn ls-btn--d" disabled>{{ t("link_settings.r4_cut_btn") }}</button>
+                <button type="button" class="ls-btn ls-btn--d" disabled>
+                  {{ t("link_settings.r4_cut_btn") }}
+                </button>
               </div>
-              <div class="ls-dim ls-11">{{ t("link_settings.r4_cut_off") }}</div>
+              <div class="ls-dim ls-11">
+                {{ t("link_settings.r4_cut_off") }}
+              </div>
 
               <div class="ls-psec">{{ t("link_settings.r4_who") }}</div>
               <div class="ls-cells ls-cells--3">
                 <div class="ls-cell">
                   <span class="ls-cell__ic">DV</span>
-                  <span class="ls-cell__nm">{{ t("link_settings.r4_who_dev") }}</span>
+                  <span class="ls-cell__nm">{{
+                    t("link_settings.r4_who_dev")
+                  }}</span>
                   <span class="ls-cell__v">{{ onlineCount }}</span>
                 </div>
                 <div class="ls-cell">
                   <span class="ls-cell__ic">PF</span>
-                  <span class="ls-cell__nm">{{ t("link_settings.r4_who_fw") }}</span>
+                  <span class="ls-cell__nm">{{
+                    t("link_settings.r4_who_fw")
+                  }}</span>
                   <span class="ls-cell__v">{{ fwCount }}</span>
                 </div>
                 <div class="ls-cell">
                   <span class="ls-cell__ic">RL</span>
-                  <span class="ls-cell__nm">{{ t("link_settings.r4_who_rule") }}</span>
+                  <span class="ls-cell__nm">{{
+                    t("link_settings.r4_who_rule")
+                  }}</span>
                   <span class="ls-cell__v">—</span>
                 </div>
               </div>
               <div class="ls-impacts">
-                <div>· {{ t("link_settings.r4_imp_dev", { n: onlineCount }) }}</div>
+                <div>
+                  · {{ t("link_settings.r4_imp_dev", { n: onlineCount }) }}
+                </div>
                 <div>· {{ t("link_settings.r4_imp_fw", { n: fwCount }) }}</div>
                 <div>· {{ t("link_settings.r4_imp_rule") }}</div>
                 <div>· {{ t("link_settings.r4_imp_remote") }}</div>
@@ -937,8 +1224,12 @@ onBeforeUnmount(clear_page_object);
                 {{ t("link_settings.r4_confirm_body", { name: link.name }) }}
               </div>
               <div class="ls-psec">{{ t("link_settings.r4_recent") }}</div>
-              <div class="ls-11 ls-dim">{{ t("link_settings.r4_recent_empty") }}</div>
-              <div class="ls-danger__foot">{{ t("link_settings.r4_foot") }}</div>
+              <div class="ls-11 ls-dim">
+                {{ t("link_settings.r4_recent_empty") }}
+              </div>
+              <div class="ls-danger__foot">
+                {{ t("link_settings.r4_foot") }}
+              </div>
             </div>
           </section>
         </div>
@@ -993,10 +1284,18 @@ onBeforeUnmount(clear_page_object);
   background: var(--v0-faint, #98a1ad);
 }
 
-.ls-dot.is-ok { background: #16a34a; }
-.ls-dot.is-warn { background: #f59e0b; }
-.ls-dot.is-bad { background: #ef4444; }
-.ls-dot.is-g { background: #98a1ad; }
+.ls-dot.is-ok {
+  background: #16a34a;
+}
+.ls-dot.is-warn {
+  background: #f59e0b;
+}
+.ls-dot.is-bad {
+  background: #ef4444;
+}
+.ls-dot.is-g {
+  background: #98a1ad;
+}
 
 .ls-dirty-sub {
   color: var(--v0-faint, #98a1ad);
@@ -1219,8 +1518,12 @@ onBeforeUnmount(clear_page_object);
   font-size: 12.5px;
 }
 
-.ls-trow--72 { height: 72px; }
-.ls-trow--42 { height: 42px; }
+.ls-trow--72 {
+  height: 72px;
+}
+.ls-trow--42 {
+  height: 42px;
+}
 
 .ls-tblh span,
 .ls-trow span {
@@ -1231,14 +1534,31 @@ onBeforeUnmount(clear_page_object);
   flex: 0 0 auto;
 }
 
-.ls-c-250 { width: 250px; }
-.ls-c-150 { width: 150px; }
-.ls-c-180 { width: 180px; }
-.ls-c-220 { width: 220px; }
-.ls-c-120 { width: 120px; }
-.ls-c-160 { width: 160px; }
-.ls-c-flex { flex: 1 1 auto; min-width: 0; }
-.is-right { text-align: right; }
+.ls-c-250 {
+  width: 250px;
+}
+.ls-c-150 {
+  width: 150px;
+}
+.ls-c-180 {
+  width: 180px;
+}
+.ls-c-220 {
+  width: 220px;
+}
+.ls-c-120 {
+  width: 120px;
+}
+.ls-c-160 {
+  width: 160px;
+}
+.ls-c-flex {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.is-right {
+  text-align: right;
+}
 
 .ls-s5-act {
   display: flex;

@@ -771,367 +771,391 @@ async function saveManagementAccess() {
       <div class="dm-main">
         <n-spin :show="loading" :description="t('device_mgmt.loading')">
           <n-flex vertical :size="16">
-        <div class="pg-stats">
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="ok">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 12h16M8 2v6M16 2v6M8 16v6M16 16v6" />
-                </svg>
-              </span>
-              <span class="k">{{ t("device_mgmt.stat_online") }}</span>
-            </div>
-            <div class="v">{{ stats.online }}</div>
-            <div class="f">
-              {{
-                t("device_mgmt.stat_online_foot", {
-                  total: stats.total,
-                  v6: stats.onlyV6,
-                })
-              }}
-            </div>
-          </div>
-
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="prim">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </span>
-              <span class="k">{{ t("device_mgmt.stat_scope") }}</span>
-            </div>
-            <div class="v">{{ stats.customBound }}</div>
-            <div class="f">
-              {{
-                stats.customBound > 0
-                  ? t("device_mgmt.stat_scope_foot")
-                  : t("device_mgmt.stat_scope_foot_default")
-              }}
-            </div>
-          </div>
-
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="warn">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M12 4v9M12 17h.01M12 2a10 10 0 100 20 10 10 0 000-20z"
-                  />
-                </svg>
-              </span>
-              <span class="k">{{ t("device_mgmt.stat_unknown") }}</span>
-            </div>
-            <div class="v">{{ stats.unnamed }}</div>
-            <div class="f">
-              {{
-                stats.unnamed > 0
-                  ? t("device_mgmt.stat_unknown_foot")
-                  : t("device_mgmt.stat_unknown_foot_ok")
-              }}
-            </div>
-          </div>
-
-          <div class="pg-stat">
-            <div class="tp">
-              <span class="ico" data-tone="gray">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" />
-                </svg>
-              </span>
-              <span class="k">{{ t("device_mgmt.stat_lease") }}</span>
-            </div>
-            <div class="v">{{ stats.leases }}</div>
-            <div class="f">{{ leaseFoot }}</div>
-          </div>
-        </div>
-
-        <n-card class="m3-detail-card dm-card">
-          <template #header>
-            <div class="dm-card-title">
-              <strong>{{ t("device_mgmt.card_title") }}</strong>
-              <span class="dm-card-hint">{{ trafficHint }}</span>
-            </div>
-          </template>
-
-          <n-empty
-            v-if="!loading && sortedDevices.length === 0"
-            :description="t('device_mgmt.empty')"
-            class="dm-empty"
-          >
-            <template #extra>
-              <div class="dm-empty-hint">{{ t("device_mgmt.empty_hint") }}</div>
-            </template>
-          </n-empty>
-
-          <div
-            v-else
-            class="dm-table"
-            role="table"
-            :aria-label="t('device_mgmt.title')"
-          >
-            <div class="dm-head" role="row">
-              <span role="columnheader">{{ t("device_mgmt.col_device") }}</span>
-              <span role="columnheader">{{ t("device_mgmt.col_addr") }}</span>
-              <span role="columnheader">{{
-                t("device_mgmt.col_traffic")
-              }}</span>
-              <span role="columnheader">{{ t("device_mgmt.col_scope") }}</span>
-              <span role="columnheader">{{ t("device_mgmt.col_online") }}</span>
-              <span role="columnheader" class="dm-head-ops">{{
-                t("device_mgmt.col_ops")
-              }}</span>
-            </div>
-
-            <div
-              v-for="device in sortedDevices"
-              :key="device.entry_id"
-              class="dm-row"
-              :class="{ 'is-sel': selectedId === String(device.entry_id) }"
-              role="row"
-              tabindex="0"
-              @click="selectedId = String(device.entry_id)"
-              @keydown.enter="selectedId = String(device.entry_id)"
-            >
-              <div class="dm-cell dm-device" role="cell">
-                <div class="dm-device-name">
-                  <span class="dm-dot" :data-online="device.online"></span>
-                  <span class="dm-name-text">
-                    {{ deviceName(device) || t("device_mgmt.unnamed") }}
+            <div class="pg-stats">
+              <div class="pg-stat">
+                <div class="tp">
+                  <span class="ico" data-tone="ok">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 12h16M8 2v6M16 2v6M8 16v6M16 16v6" />
+                    </svg>
                   </span>
-                  <n-tag
-                    v-if="device.device_id"
-                    size="tiny"
-                    type="info"
-                    :bordered="false"
-                  >
-                    {{ t("device_mgmt.enrolled") }}
-                  </n-tag>
-                  <n-tag
-                    v-if="guardFor(device)"
-                    size="tiny"
-                    :type="guardTagType(device)"
-                    :bordered="false"
-                  >
-                    {{ guardLabel(device) }}
-                  </n-tag>
+                  <span class="k">{{ t("device_mgmt.stat_online") }}</span>
                 </div>
-                <div class="dm-device-sub">{{ deviceSubline(device) }}</div>
-              </div>
-
-              <div
-                class="dm-cell dm-addr"
-                role="cell"
-                :data-label="t('device_mgmt.col_addr')"
-              >
-                <span class="dm-mono">{{ addressText(device) }}</span>
-                <n-tag v-if="sourceLabel(device)" size="tiny" :bordered="false">
-                  {{ sourceLabel(device) }}
-                </n-tag>
-                <n-tag
-                  v-if="!device.ipv4 && device.ipv6_addrs.length > 0"
-                  size="tiny"
-                  :bordered="false"
-                >
-                  {{ t("device_mgmt.only_v6") }}
-                </n-tag>
-              </div>
-
-              <div
-                class="dm-cell dm-traffic"
-                role="cell"
-                :data-label="t('device_mgmt.traffic_label')"
-              >
-                <div class="dm-traffic-lines">
-                  <span class="dm-traffic-line">
-                    <span class="dm-traffic-k">24h</span>
-                    <span class="dm-traffic-v">{{
-                      trafficText(device, "24h")
-                    }}</span>
-                  </span>
-                  <span class="dm-traffic-line">
-                    <span class="dm-traffic-k">7d</span>
-                    <span class="dm-traffic-v">{{
-                      trafficText(device, "7d")
-                    }}</span>
-                  </span>
-                </div>
-              </div>
-
-              <div
-                class="dm-cell dm-scope"
-                role="cell"
-                :data-label="t('device_mgmt.col_scope')"
-              >
-                <span
-                  class="dm-scope-chip"
-                  :data-custom="Boolean(customScopeFor(device))"
-                >
-                  {{ scope_label(device) }}
-                </span>
-              </div>
-
-              <div
-                class="dm-cell dm-seen"
-                role="cell"
-                :data-label="t('device_mgmt.col_online')"
-              >
-                <span class="dm-seen-text" :data-online="device.online">
-                  {{ seenText(device) }}
-                </span>
-              </div>
-
-              <div class="dm-cell dm-ops" role="cell">
-                <n-button text size="small" @click="openDetail(device)">
-                  <template #icon>
-                    <n-icon>
-                      <Edit v-if="!isNamed(device)" />
-                      <Document v-else />
-                    </n-icon>
-                  </template>
+                <div class="v">{{ stats.online }}</div>
+                <div class="f">
                   {{
-                    isNamed(device)
-                      ? t("device_mgmt.action_detail")
-                      : t("device_mgmt.action_name")
+                    t("device_mgmt.stat_online_foot", {
+                      total: stats.total,
+                      v6: stats.onlyV6,
+                    })
                   }}
-                </n-button>
-                <n-button text size="small" @click="openRuleChain(device)">
-                  <template #icon>
-                    <n-icon>
-                      <AppIcon role="flow" :size="14" />
-                    </n-icon>
-                  </template>
-                  {{ t("device_mgmt.action_rule_chain") }}
-                </n-button>
-                <n-dropdown
-                  trigger="click"
-                  :options="guardOptions(device)"
-                  :disabled="guard_pending === guardKey(device)"
-                  @select="(key: string | number) => onGuardSelect(device, key)"
-                >
-                  <n-button
-                    text
-                    size="small"
-                    :loading="guard_pending === guardKey(device)"
-                  >
-                    {{ t("device_mgmt.action_guard") }}
-                  </n-button>
-                </n-dropdown>
+                </div>
+              </div>
+
+              <div class="pg-stat">
+                <div class="tp">
+                  <span class="ico" data-tone="prim">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                  </span>
+                  <span class="k">{{ t("device_mgmt.stat_scope") }}</span>
+                </div>
+                <div class="v">{{ stats.customBound }}</div>
+                <div class="f">
+                  {{
+                    stats.customBound > 0
+                      ? t("device_mgmt.stat_scope_foot")
+                      : t("device_mgmt.stat_scope_foot_default")
+                  }}
+                </div>
+              </div>
+
+              <div class="pg-stat">
+                <div class="tp">
+                  <span class="ico" data-tone="warn">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M12 4v9M12 17h.01M12 2a10 10 0 100 20 10 10 0 000-20z"
+                      />
+                    </svg>
+                  </span>
+                  <span class="k">{{ t("device_mgmt.stat_unknown") }}</span>
+                </div>
+                <div class="v">{{ stats.unnamed }}</div>
+                <div class="f">
+                  {{
+                    stats.unnamed > 0
+                      ? t("device_mgmt.stat_unknown_foot")
+                      : t("device_mgmt.stat_unknown_foot_ok")
+                  }}
+                </div>
+              </div>
+
+              <div class="pg-stat">
+                <div class="tp">
+                  <span class="ico" data-tone="gray">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" />
+                    </svg>
+                  </span>
+                  <span class="k">{{ t("device_mgmt.stat_lease") }}</span>
+                </div>
+                <div class="v">{{ stats.leases }}</div>
+                <div class="f">{{ leaseFoot }}</div>
               </div>
             </div>
-          </div>
-        </n-card>
 
-        <n-card class="m3-detail-card dm-card">
-          <template #header>
-            <div class="dm-card-title">
-              <strong>{{ t("device_mgmt.mgmt_title") }}</strong>
-              <n-tag
-                size="small"
-                :type="mgmt_enabled ? 'success' : 'default'"
-                :bordered="false"
+            <n-card class="m3-detail-card dm-card">
+              <template #header>
+                <div class="dm-card-title">
+                  <strong>{{ t("device_mgmt.card_title") }}</strong>
+                  <span class="dm-card-hint">{{ trafficHint }}</span>
+                </div>
+              </template>
+
+              <n-empty
+                v-if="!loading && sortedDevices.length === 0"
+                :description="t('device_mgmt.empty')"
+                class="dm-empty"
               >
-                {{
-                  mgmt_enabled
-                    ? t("device_mgmt.mgmt_on")
-                    : t("device_mgmt.mgmt_off")
-                }}
-              </n-tag>
-            </div>
-          </template>
-
-          <n-spin :show="mgmt_loading">
-            <n-flex vertical :size="12">
-              <div class="dm-mgmt-switch">
-                <div>
-                  <div class="dm-mgmt-title">
-                    {{ t("device_mgmt.mgmt_enable") }}
+                <template #extra>
+                  <div class="dm-empty-hint">
+                    {{ t("device_mgmt.empty_hint") }}
                   </div>
-                  <div class="dm-card-hint">
+                </template>
+              </n-empty>
+
+              <div
+                v-else
+                class="dm-table"
+                role="table"
+                :aria-label="t('device_mgmt.title')"
+              >
+                <div class="dm-head" role="row">
+                  <span role="columnheader">{{
+                    t("device_mgmt.col_device")
+                  }}</span>
+                  <span role="columnheader">{{
+                    t("device_mgmt.col_addr")
+                  }}</span>
+                  <span role="columnheader">{{
+                    t("device_mgmt.col_traffic")
+                  }}</span>
+                  <span role="columnheader">{{
+                    t("device_mgmt.col_scope")
+                  }}</span>
+                  <span role="columnheader">{{
+                    t("device_mgmt.col_online")
+                  }}</span>
+                  <span role="columnheader" class="dm-head-ops">{{
+                    t("device_mgmt.col_ops")
+                  }}</span>
+                </div>
+
+                <div
+                  v-for="device in sortedDevices"
+                  :key="device.entry_id"
+                  class="dm-row"
+                  :class="{ 'is-sel': selectedId === String(device.entry_id) }"
+                  role="row"
+                  tabindex="0"
+                  @click="selectedId = String(device.entry_id)"
+                  @keydown.enter="selectedId = String(device.entry_id)"
+                >
+                  <div class="dm-cell dm-device" role="cell">
+                    <div class="dm-device-name">
+                      <span class="dm-dot" :data-online="device.online"></span>
+                      <span class="dm-name-text">
+                        {{ deviceName(device) || t("device_mgmt.unnamed") }}
+                      </span>
+                      <n-tag
+                        v-if="device.device_id"
+                        size="tiny"
+                        type="info"
+                        :bordered="false"
+                      >
+                        {{ t("device_mgmt.enrolled") }}
+                      </n-tag>
+                      <n-tag
+                        v-if="guardFor(device)"
+                        size="tiny"
+                        :type="guardTagType(device)"
+                        :bordered="false"
+                      >
+                        {{ guardLabel(device) }}
+                      </n-tag>
+                    </div>
+                    <div class="dm-device-sub">{{ deviceSubline(device) }}</div>
+                  </div>
+
+                  <div
+                    class="dm-cell dm-addr"
+                    role="cell"
+                    :data-label="t('device_mgmt.col_addr')"
+                  >
+                    <span class="dm-mono">{{ addressText(device) }}</span>
+                    <n-tag
+                      v-if="sourceLabel(device)"
+                      size="tiny"
+                      :bordered="false"
+                    >
+                      {{ sourceLabel(device) }}
+                    </n-tag>
+                    <n-tag
+                      v-if="!device.ipv4 && device.ipv6_addrs.length > 0"
+                      size="tiny"
+                      :bordered="false"
+                    >
+                      {{ t("device_mgmt.only_v6") }}
+                    </n-tag>
+                  </div>
+
+                  <div
+                    class="dm-cell dm-traffic"
+                    role="cell"
+                    :data-label="t('device_mgmt.traffic_label')"
+                  >
+                    <div class="dm-traffic-lines">
+                      <span class="dm-traffic-line">
+                        <span class="dm-traffic-k">24h</span>
+                        <span class="dm-traffic-v">{{
+                          trafficText(device, "24h")
+                        }}</span>
+                      </span>
+                      <span class="dm-traffic-line">
+                        <span class="dm-traffic-k">7d</span>
+                        <span class="dm-traffic-v">{{
+                          trafficText(device, "7d")
+                        }}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    class="dm-cell dm-scope"
+                    role="cell"
+                    :data-label="t('device_mgmt.col_scope')"
+                  >
+                    <span
+                      class="dm-scope-chip"
+                      :data-custom="Boolean(customScopeFor(device))"
+                    >
+                      {{ scope_label(device) }}
+                    </span>
+                  </div>
+
+                  <div
+                    class="dm-cell dm-seen"
+                    role="cell"
+                    :data-label="t('device_mgmt.col_online')"
+                  >
+                    <span class="dm-seen-text" :data-online="device.online">
+                      {{ seenText(device) }}
+                    </span>
+                  </div>
+
+                  <div class="dm-cell dm-ops" role="cell">
+                    <n-button text size="small" @click="openDetail(device)">
+                      <template #icon>
+                        <n-icon>
+                          <Edit v-if="!isNamed(device)" />
+                          <Document v-else />
+                        </n-icon>
+                      </template>
+                      {{
+                        isNamed(device)
+                          ? t("device_mgmt.action_detail")
+                          : t("device_mgmt.action_name")
+                      }}
+                    </n-button>
+                    <n-button text size="small" @click="openRuleChain(device)">
+                      <template #icon>
+                        <n-icon>
+                          <AppIcon role="flow" :size="14" />
+                        </n-icon>
+                      </template>
+                      {{ t("device_mgmt.action_rule_chain") }}
+                    </n-button>
+                    <n-dropdown
+                      trigger="click"
+                      :options="guardOptions(device)"
+                      :disabled="guard_pending === guardKey(device)"
+                      @select="
+                        (key: string | number) => onGuardSelect(device, key)
+                      "
+                    >
+                      <n-button
+                        text
+                        size="small"
+                        :loading="guard_pending === guardKey(device)"
+                      >
+                        {{ t("device_mgmt.action_guard") }}
+                      </n-button>
+                    </n-dropdown>
+                  </div>
+                </div>
+              </div>
+            </n-card>
+
+            <n-card class="m3-detail-card dm-card">
+              <template #header>
+                <div class="dm-card-title">
+                  <strong>{{ t("device_mgmt.mgmt_title") }}</strong>
+                  <n-tag
+                    size="small"
+                    :type="mgmt_enabled ? 'success' : 'default'"
+                    :bordered="false"
+                  >
                     {{
-                      t("device_mgmt.mgmt_enable_hint", {
-                        port: mgmt_https_port,
-                      })
+                      mgmt_enabled
+                        ? t("device_mgmt.mgmt_on")
+                        : t("device_mgmt.mgmt_off")
+                    }}
+                  </n-tag>
+                </div>
+              </template>
+
+              <n-spin :show="mgmt_loading">
+                <n-flex vertical :size="12">
+                  <div class="dm-mgmt-switch">
+                    <div>
+                      <div class="dm-mgmt-title">
+                        {{ t("device_mgmt.mgmt_enable") }}
+                      </div>
+                      <div class="dm-card-hint">
+                        {{
+                          t("device_mgmt.mgmt_enable_hint", {
+                            port: mgmt_https_port,
+                          })
+                        }}
+                      </div>
+                    </div>
+                    <n-switch
+                      v-model:value="mgmt_enabled"
+                      :disabled="mgmt_saving"
+                    />
+                  </div>
+
+                  <n-input
+                    v-model:value="mgmt_whitelist"
+                    type="textarea"
+                    :rows="3"
+                    :disabled="!mgmt_enabled || mgmt_saving"
+                    :placeholder="t('device_mgmt.mgmt_placeholder')"
+                  />
+
+                  <div v-if="mgmt_enabled" class="dm-card-hint">
+                    {{
+                      t("device_mgmt.mgmt_source", { ip: mgmt_source || "—" })
                     }}
                   </div>
+
+                  <n-alert v-if="mgmt_error" type="error" :bordered="false">
+                    {{ mgmt_error }}
+                  </n-alert>
+                  <n-alert
+                    v-else-if="mgmt_saved"
+                    type="success"
+                    :bordered="false"
+                  >
+                    {{ t("device_mgmt.mgmt_saved") }}
+                  </n-alert>
+
+                  <n-flex justify="end">
+                    <n-button
+                      type="primary"
+                      :loading="mgmt_saving"
+                      :disabled="mgmt_loading"
+                      @click="saveManagementAccess"
+                    >
+                      {{ t("device_mgmt.mgmt_save") }}
+                    </n-button>
+                  </n-flex>
+                </n-flex>
+              </n-spin>
+            </n-card>
+
+            <n-card class="m3-detail-card dm-card">
+              <template #header>
+                <div class="dm-card-title">
+                  <strong>{{ t("device_mgmt.guard_audit_title") }}</strong>
+                  <span class="dm-card-hint">{{
+                    t("device_mgmt.guard_audit_hint")
+                  }}</span>
                 </div>
-                <n-switch
-                  v-model:value="mgmt_enabled"
-                  :disabled="mgmt_saving"
-                />
+              </template>
+
+              <div
+                v-if="guardAuditRows.length === 0"
+                class="dm-card-hint dm-audit-empty"
+              >
+                {{ t("device_mgmt.guard_audit_empty") }}
               </div>
-
-              <n-input
-                v-model:value="mgmt_whitelist"
-                type="textarea"
-                :rows="3"
-                :disabled="!mgmt_enabled || mgmt_saving"
-                :placeholder="t('device_mgmt.mgmt_placeholder')"
-              />
-
-              <div v-if="mgmt_enabled" class="dm-card-hint">
-                {{ t("device_mgmt.mgmt_source", { ip: mgmt_source || "—" }) }}
-              </div>
-
-              <n-alert v-if="mgmt_error" type="error" :bordered="false">
-                {{ mgmt_error }}
-              </n-alert>
-              <n-alert v-else-if="mgmt_saved" type="success" :bordered="false">
-                {{ t("device_mgmt.mgmt_saved") }}
-              </n-alert>
-
-              <n-flex justify="end">
-                <n-button
-                  type="primary"
-                  :loading="mgmt_saving"
-                  :disabled="mgmt_loading"
-                  @click="saveManagementAccess"
+              <div v-else class="dm-audit">
+                <div class="dm-audit-head" role="row">
+                  <span>{{ t("device_mgmt.guard_audit_time") }}</span>
+                  <span>{{ t("device_mgmt.guard_audit_device") }}</span>
+                  <span>{{ t("device_mgmt.guard_audit_action") }}</span>
+                  <span>{{ t("device_mgmt.guard_audit_note") }}</span>
+                </div>
+                <div
+                  v-for="entry in guardAuditRows"
+                  :key="entry.id"
+                  class="dm-audit-row"
+                  role="row"
                 >
-                  {{ t("device_mgmt.mgmt_save") }}
-                </n-button>
-              </n-flex>
-            </n-flex>
-          </n-spin>
-        </n-card>
-
-        <n-card class="m3-detail-card dm-card">
-          <template #header>
-            <div class="dm-card-title">
-              <strong>{{ t("device_mgmt.guard_audit_title") }}</strong>
-              <span class="dm-card-hint">{{
-                t("device_mgmt.guard_audit_hint")
-              }}</span>
-            </div>
-          </template>
-
-          <div
-            v-if="guardAuditRows.length === 0"
-            class="dm-card-hint dm-audit-empty"
-          >
-            {{ t("device_mgmt.guard_audit_empty") }}
-          </div>
-          <div v-else class="dm-audit">
-            <div class="dm-audit-head" role="row">
-              <span>{{ t("device_mgmt.guard_audit_time") }}</span>
-              <span>{{ t("device_mgmt.guard_audit_device") }}</span>
-              <span>{{ t("device_mgmt.guard_audit_action") }}</span>
-              <span>{{ t("device_mgmt.guard_audit_note") }}</span>
-            </div>
-            <div
-              v-for="entry in guardAuditRows"
-              :key="entry.id"
-              class="dm-audit-row"
-              role="row"
-            >
-              <span class="dm-audit-time">{{ auditTime(entry.at) }}</span>
-              <span class="dm-audit-device">{{ auditDeviceName(entry) }}</span>
-              <span class="dm-audit-action" :data-action="entry.action">
-                {{ t(`device_mgmt.audit_action_${entry.action}`) }}
-              </span>
-              <span class="dm-audit-note">{{ entry.note || "—" }}</span>
-            </div>
-          </div>
-        </n-card>
+                  <span class="dm-audit-time">{{ auditTime(entry.at) }}</span>
+                  <span class="dm-audit-device">{{
+                    auditDeviceName(entry)
+                  }}</span>
+                  <span class="dm-audit-action" :data-action="entry.action">
+                    {{ t(`device_mgmt.audit_action_${entry.action}`) }}
+                  </span>
+                  <span class="dm-audit-note">{{ entry.note || "—" }}</span>
+                </div>
+              </div>
+            </n-card>
           </n-flex>
         </n-spin>
       </div>
@@ -1165,9 +1189,7 @@ async function saveManagementAccess() {
             <span class="k">{{ t("device_mgmt.drawer_addr") }}</span>
             <span class="v">
               {{ addressText(dv) }}
-              <em v-if="sourceLabel(dv)">
-                · {{ sourceLabel(dv) }}
-              </em>
+              <em v-if="sourceLabel(dv)"> · {{ sourceLabel(dv) }} </em>
             </span>
           </div>
           <div class="dm-kv">
@@ -1208,9 +1230,7 @@ async function saveManagementAccess() {
           <div class="dm-kv">
             <span class="k">{{ t("device_mgmt.drawer_guard") }}</span>
             <span class="v">{{
-              guardFor(dv)
-                ? guardLabel(dv)
-                : t("device_mgmt.drawer_guard_none")
+              guardFor(dv) ? guardLabel(dv) : t("device_mgmt.drawer_guard_none")
             }}</span>
           </div>
         </div>

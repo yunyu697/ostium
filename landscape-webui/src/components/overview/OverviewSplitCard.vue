@@ -105,7 +105,9 @@ function num(v: number | null) {
           </div>
           <div class="ov-sp-foot">
             <span>{{ t("overview_ext.split_rules", { n: props.rules }) }}</span>
-            <span>{{ t("overview_ext.split_conns", { n: num(props.conns) }) }}</span>
+            <span>{{
+              t("overview_ext.split_conns", { n: num(props.conns) })
+            }}</span>
           </div>
         </div>
       </div>

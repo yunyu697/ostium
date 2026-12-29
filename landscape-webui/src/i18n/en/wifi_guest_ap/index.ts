@@ -1,7 +1,8 @@
 export default {
   title: "Wi-Fi guest AP",
   lede_now: "{state} · {ssid} · {n} online",
-  lede_now_none: "Not configured yet: fill the fields below, then use Apply in the header",
+  lede_now_none:
+    "Not configured yet: fill the fields below, then use Apply in the header",
   retry: "Retry",
 
   stat_service: "Service",
@@ -99,7 +100,8 @@ export default {
   state_stopped: "Not running",
   state_none: "Not configured",
 
-  warn_hostapd: "hostapd is missing: preview still works, but apply will be rejected",
+  warn_hostapd:
+    "hostapd is missing: preview still works, but apply will be rejected",
   warn_nft: "nft is missing: apply with isolation on will be rejected",
   info_unconfigured:
     "This host has no guest AP yet; the online table appears after you apply",

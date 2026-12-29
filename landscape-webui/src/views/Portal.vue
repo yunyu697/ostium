@@ -207,19 +207,23 @@ function canOpen(app: PortalApp): boolean {
 type StatusKey = "all" | "proxy" | "direct" | "down";
 const status_filter = ref<StatusKey>("all");
 
-const status_chips = computed<{ key: StatusKey; label: string; n: number }[]>(() => {
-  const count = (key: string) => {
-    if (key === "proxy") return apps.value.filter((a) => a.mode === "proxy").length;
-    if (key === "direct") return apps.value.filter((a) => a.mode === "direct").length;
-    return apps.value.filter((a) => !canOpen(a)).length;
-  };
-  return [
-    { key: "all", label: t("common.all"), n: apps.value.length },
-    { key: "proxy", label: t("portal.mode_proxy"), n: count("proxy") },
-    { key: "direct", label: t("portal.mode_direct"), n: count("direct") },
-    { key: "down", label: t("portal.state_down"), n: count("down") },
-  ];
-});
+const status_chips = computed<{ key: StatusKey; label: string; n: number }[]>(
+  () => {
+    const count = (key: string) => {
+      if (key === "proxy")
+        return apps.value.filter((a) => a.mode === "proxy").length;
+      if (key === "direct")
+        return apps.value.filter((a) => a.mode === "direct").length;
+      return apps.value.filter((a) => !canOpen(a)).length;
+    };
+    return [
+      { key: "all", label: t("common.all"), n: apps.value.length },
+      { key: "proxy", label: t("portal.mode_proxy"), n: count("proxy") },
+      { key: "direct", label: t("portal.mode_direct"), n: count("direct") },
+      { key: "down", label: t("portal.state_down"), n: count("down") },
+    ];
+  },
+);
 
 const filtered_apps = computed(() => {
   const f = status_filter.value;
@@ -493,13 +497,17 @@ function portal_path(app: PortalApp): string {
           <div class="list-drawer__sec">
             <div class="list-drawer__sec__t">{{ t("common.sec_ident") }}</div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("portal.field_summary") }}</span>
+              <span class="list-drawer__k">{{
+                t("portal.field_summary")
+              }}</span>
               <span class="list-drawer__v">{{
                 selected_row.summary || t("common.not_configured")
               }}</span>
             </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("portal.field_base_path") }}</span>
+              <span class="list-drawer__k">{{
+                t("portal.field_base_path")
+              }}</span>
               <span class="list-drawer__v portal-mono">{{
                 selected_row.base_path || "/"
               }}</span>
@@ -523,7 +531,9 @@ function portal_path(app: PortalApp): string {
               }}</span>
             </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("portal.field_enabled") }}</span>
+              <span class="list-drawer__k">{{
+                t("portal.field_enabled")
+              }}</span>
               <span class="list-drawer__v">{{
                 selected_row.enabled
                   ? t("portal.enabled_on")
@@ -541,7 +551,9 @@ function portal_path(app: PortalApp): string {
           <template #footer>
             <button
               class="list-act"
-              :disabled="!canOpen(selected_row) || openingId === selected_row.id"
+              :disabled="
+                !canOpen(selected_row) || openingId === selected_row.id
+              "
               @click="openApp(selected_row)"
             >
               {{ t("portal.open") }}

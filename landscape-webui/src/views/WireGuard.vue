@@ -61,7 +61,12 @@ const peer_cols = computed<ListColumn[]>(() => [
   { key: "name", label: t("wireguard.col_name"), w: "minmax(0,1.6fr)" },
   { key: "ip", label: t("wireguard.col_ip"), w: "minmax(0,1fr)" },
   { key: "handshake", label: t("wireguard.col_handshake"), w: "132px" },
-  { key: "traffic", label: t("wireguard.col_traffic"), w: "190px", align: "right" },
+  {
+    key: "traffic",
+    label: t("wireguard.col_traffic"),
+    w: "190px",
+    align: "right",
+  },
   { key: "ops", label: t("wireguard.col_actions"), w: "136px", align: "right" },
 ]);
 const loading = ref(true);
@@ -472,10 +477,7 @@ onMounted(refresh);
               >
                 {{ t("wireguard.config") }}
               </button>
-              <button
-                class="list-act is-muted"
-                @click.stop="removePeer(row)"
-              >
+              <button class="list-act is-muted" @click.stop="removePeer(row)">
                 {{ t("wireguard.delete") }}
               </button>
             </div>

@@ -13,8 +13,10 @@ export default {
   group_ups: "UPS",
   group_disk: "Disk and thresholds",
   section_probe: "Manual sample",
-  probe_note: "Read {n} object(s) once with upsc and smartctl, about 2–5 s; no power cut, no reboot, no disk unmount.",
-  probe_none: "Nothing to sample: enable an object below and make sure its tool is installed",
+  probe_note:
+    "Read {n} object(s) once with upsc and smartctl, about 2–5 s; no power cut, no reboot, no disk unmount.",
+  probe_none:
+    "Nothing to sample: enable an object below and make sure its tool is installed",
   tools_note: "If upsc or smartctl is missing, that object is skipped",
   section_events: "Recent records",
   events_note: "Written only when state changes",

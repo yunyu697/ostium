@@ -591,14 +591,18 @@ const binding_cols = computed<ListColumn[]>(() => [
             :cols="binding_cols"
             :rows="sortedBindings"
             density="line"
-            :row-key="(b: EnrolledDevice, i: number) => b.id ?? b.mac ?? String(i)"
+            :row-key="
+              (b: EnrolledDevice, i: number) => b.id ?? b.mac ?? String(i)
+            "
             :empty-title="t('ip_alloc.static_empty')"
             :empty-hint="t('ip_alloc.static_empty_hint')"
             :empty-label="t('ip_alloc.action_devices')"
             empty-to="/mac-binding"
           >
             <template #cell-mac="{ row }">
-              <span class="ip-mono">{{ frontEndStore.MASK_INFO(row.mac) }}</span>
+              <span class="ip-mono">{{
+                frontEndStore.MASK_INFO(row.mac)
+              }}</span>
             </template>
             <template #cell-address="{ row }">
               <span class="ip-mono">{{ bindingAddress(row) }}</span>

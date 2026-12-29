@@ -17,7 +17,7 @@ export default {
   traffic_hint: "流量来自连接历史 · 按当前地址汇总",
   traffic_loading: "正在汇总设备流量",
   traffic_unavailable: "流量历史不可用：{reason}",
-    traffic_reason_empty: "接口没有返回原因",
+  traffic_reason_empty: "接口没有返回原因",
   traffic_pair: "↑ {up} · ↓ {down}",
   col_device: "设备",
   col_addr: "地址",

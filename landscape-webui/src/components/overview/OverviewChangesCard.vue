@@ -24,7 +24,9 @@ function stamp(ms: number) {
   <section class="ov-card ov-span-third ov-change">
     <div class="ov-card-h">
       <div class="t">{{ t("overview_ext.change_title") }}</div>
-      <span class="n">{{ t("overview_ext.change_note", { n: rows.length, max }) }}</span>
+      <span class="n">{{
+        t("overview_ext.change_note", { n: rows.length, max })
+      }}</span>
       <span class="sp"></span>
       <RouterLink
         class="ov-card-r"
@@ -32,7 +34,9 @@ function stamp(ms: number) {
         custom
         v-slot="{ href, navigate }"
       >
-        <a :href="href" @click="navigate">{{ t("overview_ext.change_open") }}</a>
+        <a :href="href" @click="navigate">{{
+          t("overview_ext.change_open")
+        }}</a>
       </RouterLink>
     </div>
     <div class="ov-card-b">
@@ -41,7 +45,11 @@ function stamp(ms: number) {
           <span class="at">{{ stamp(row.at) }}</span>
           <span class="tx">{{ row.reason }}</span>
           <span class="tag" :data-cur="row.current">
-            {{ row.current ? t("overview_ext.change_current") : t("overview_ext.change_prev") }}
+            {{
+              row.current
+                ? t("overview_ext.change_current")
+                : t("overview_ext.change_prev")
+            }}
           </span>
         </div>
       </div>

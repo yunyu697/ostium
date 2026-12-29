@@ -25,7 +25,8 @@ export default {
   notfound_hint: "这条链路可能已被删除或改名；回到清单页重选。",
   notfound_action: "回链路清单",
   no_target_title: "这条链路没有质量探测目标",
-  no_target_hint: "质量采集按探测目标走：给这条链路的接口配一个探测目标后，本页才有 24 小时数据。",
+  no_target_hint:
+    "质量采集按探测目标走：给这条链路的接口配一个探测目标后，本页才有 24 小时数据。",
   no_target_action: "去配探测目标",
   load_fail: "质量历史读取失败",
   retry: "重试",
@@ -73,7 +74,8 @@ export default {
   seg_worst: "最差 {at} · {v}ms",
   seg_worst_none: "无最差点",
   seg_best: "全天最好",
-  seg_foot: "{n} 段 · 最短 {h} 小时（今日未走完）· 数据来自每 {secs} 秒一次探测",
+  seg_foot:
+    "{n} 段 · 最短 {h} 小时（今日未走完）· 数据来自每 {secs} 秒一次探测",
   seg_foot_none: "窗口内没有分段",
   seg_empty_over: "窗口内没有超阈的分段",
 

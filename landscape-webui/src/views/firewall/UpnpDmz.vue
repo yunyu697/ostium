@@ -523,7 +523,9 @@ const audit_cols = computed<ListColumn[]>(() => [
               <span class="up-mono">{{ row.client_ip }}</span>
             </template>
             <template #cell-lease="{ row }">{{ lease_text(row) }}</template>
-            <template #cell-desc="{ row }">{{ row.description || "—" }}</template>
+            <template #cell-desc="{ row }">{{
+              row.description || "—"
+            }}</template>
             <template #cell-actions="{ row }">
               <button
                 class="list-act is-muted"

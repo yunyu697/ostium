@@ -161,7 +161,8 @@ const changed_keys = computed<string[]>(() => {
   const a = [...(draft.standby_link_ids ?? [])].sort().join(",");
   const b = [...(s.standby_link_ids ?? [])].sort().join(",");
   if (a !== b) keys.push("standby");
-  if (draft.check_interval_secs !== s.check_interval_secs) keys.push("interval");
+  if (draft.check_interval_secs !== s.check_interval_secs)
+    keys.push("interval");
   if (draft.failure_rounds !== s.failure_rounds) keys.push("failure");
   if (draft.recovery_rounds !== s.recovery_rounds) keys.push("recovery");
   if (draft.failback_hold_secs !== s.failback_hold_secs) keys.push("failback");
@@ -606,7 +607,9 @@ function event_flow(event: {
           <div v-if="!link_options.length" class="form-row is-span-2">
             <span class="form-label">{{ t("wan_failover.no_links") }}</span>
             <div class="form-ctl is-auto">
-              <span class="form-hint">{{ t("wan_failover.no_links_hint") }}</span>
+              <span class="form-hint">{{
+                t("wan_failover.no_links_hint")
+              }}</span>
             </div>
           </div>
 
@@ -621,7 +624,9 @@ function event_flow(event: {
                   clearable
                 />
               </div>
-              <span class="form-hint">{{ t("wan_failover.primary_hint") }}</span>
+              <span class="form-hint">{{
+                t("wan_failover.primary_hint")
+              }}</span>
             </div>
             <div class="form-row">
               <span class="form-label">{{ t("wan_failover.max_loss") }}</span>
@@ -635,7 +640,9 @@ function event_flow(event: {
                   <template #suffix>%</template>
                 </n-input-number>
               </div>
-              <span class="form-hint">{{ t("wan_failover.max_loss_hint") }}</span>
+              <span class="form-hint">{{
+                t("wan_failover.max_loss_hint")
+              }}</span>
             </div>
 
             <div class="form-row is-span-2 is-multi">
@@ -648,7 +655,9 @@ function event_flow(event: {
                   multiple
                 />
               </div>
-              <span class="form-hint">{{ t("wan_failover.standby_hint") }}</span>
+              <span class="form-hint">{{
+                t("wan_failover.standby_hint")
+              }}</span>
             </div>
 
             <div class="form-row">
@@ -665,7 +674,9 @@ function event_flow(event: {
                   }}</template>
                 </n-input-number>
               </div>
-              <span class="form-hint">{{ t("wan_failover.interval_hint") }}</span>
+              <span class="form-hint">{{
+                t("wan_failover.interval_hint")
+              }}</span>
             </div>
             <div class="form-row">
               <span class="form-label">{{ t("wan_failover.max_rtt") }}</span>
@@ -679,11 +690,15 @@ function event_flow(event: {
                   <template #suffix>{{ t("wan_failover.ms") }}</template>
                 </n-input-number>
               </div>
-              <span class="form-hint">{{ t("wan_failover.max_rtt_hint") }}</span>
+              <span class="form-hint">{{
+                t("wan_failover.max_rtt_hint")
+              }}</span>
             </div>
 
             <div class="form-row">
-              <span class="form-label">{{ t("wan_failover.failure_rounds") }}</span>
+              <span class="form-label">{{
+                t("wan_failover.failure_rounds")
+              }}</span>
               <div class="form-ctl">
                 <n-input-number
                   v-model:value="draft.failure_rounds"
@@ -697,7 +712,9 @@ function event_flow(event: {
               }}</span>
             </div>
             <div class="form-row">
-              <span class="form-label">{{ t("wan_failover.recovery_rounds") }}</span>
+              <span class="form-label">{{
+                t("wan_failover.recovery_rounds")
+              }}</span>
               <div class="form-ctl">
                 <n-input-number
                   v-model:value="draft.recovery_rounds"
@@ -712,7 +729,9 @@ function event_flow(event: {
             </div>
 
             <div class="form-row">
-              <span class="form-label">{{ t("wan_failover.failback_hold") }}</span>
+              <span class="form-label">{{
+                t("wan_failover.failback_hold")
+              }}</span>
               <div class="form-ctl">
                 <n-input-number
                   v-model:value="draft.failback_hold_secs"
@@ -820,7 +839,11 @@ function event_flow(event: {
                   >
                     {{ t("wan_failover.active") }}
                   </n-tag>
-                  <n-tag size="small" :bordered="false" :type="health_type(item)">
+                  <n-tag
+                    size="small"
+                    :bordered="false"
+                    :type="health_type(item)"
+                  >
                     {{ health_label(item) }}
                   </n-tag>
                 </div>
@@ -893,7 +916,9 @@ function event_flow(event: {
                 <td>{{ format_time(event.ts) }}</td>
                 <td>{{ event.event_type }}</td>
                 <td>{{ event_flow(event) }}</td>
-                <td class="wf-cell-detail">{{ event.detail || event.reason }}</td>
+                <td class="wf-cell-detail">
+                  {{ event.detail || event.reason }}
+                </td>
                 <td>{{ event.result }}</td>
               </tr>
             </tbody>

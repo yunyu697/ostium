@@ -247,9 +247,7 @@ onMounted(() => {
             ? t('common.load_error')
             : t('firewall.static_mapping_v4_empty_title')
         "
-        :empty-hint="
-          load_error ? '' : t('firewall.static_mapping_v4_empty')
-        "
+        :empty-hint="load_error ? '' : t('firewall.static_mapping_v4_empty')"
       >
         <template #cell-name="{ row }">
           <span class="nat-name">{{

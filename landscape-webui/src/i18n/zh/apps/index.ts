@@ -34,7 +34,8 @@ export default {
   lede_running_mesh: "正在运行 · 组网与对端状态见下表",
   lede_enabled: "已安装并随系统启动，现在没在跑",
   lede_stopped: "已安装，开机自启是关的，要跑得手动启动",
-  lede_residual: "没有安装，但本机还留着这个应用的配置：可以重新启用，也可以彻底卸载",
+  lede_residual:
+    "没有安装，但本机还留着这个应用的配置：可以重新启用，也可以彻底卸载",
   lede_absent: "没有安装，也没有残留配置",
   cap_proxy: "代理",
   cap_tun: "TUN",

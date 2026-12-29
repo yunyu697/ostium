@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useMessage } from "naive-ui";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
@@ -646,284 +653,295 @@ onBeforeUnmount(clearSqmTimer);
 
     <div class="netset-body">
       <div class="netset-main">
-      <div class="pg-sec pg-sec--list netset-list">
-        <div class="pg-sec__head">
-          {{ t("netset.title") }}
-          <span class="pg-note">
-            {{
-              t("netset.summary", {
-                total: summary.total,
-                configured: summary.configured,
-                unassigned: summary.unassigned,
-                app: summary.app,
-              })
-            }}
-          </span>
-          <div class="list-chips" role="tablist">
-            <button
-              v-for="c in zone_chips"
-              :key="c.key"
-              class="list-chip"
-              :class="{ 'is-on': zone_filter === c.key }"
-              role="tab"
-              :aria-selected="zone_filter === c.key"
-              @click="zone_filter = c.key"
+        <div class="pg-sec pg-sec--list netset-list">
+          <div class="pg-sec__head">
+            {{ t("netset.title") }}
+            <span class="pg-note">
+              {{
+                t("netset.summary", {
+                  total: summary.total,
+                  configured: summary.configured,
+                  unassigned: summary.unassigned,
+                  app: summary.app,
+                })
+              }}
+            </span>
+            <div class="list-chips" role="tablist">
+              <button
+                v-for="c in zone_chips"
+                :key="c.key"
+                class="list-chip"
+                :class="{ 'is-on': zone_filter === c.key }"
+                role="tab"
+                :aria-selected="zone_filter === c.key"
+                @click="zone_filter = c.key"
+              >
+                {{ c.label }}<span class="list-chip__n">{{ c.n }}</span>
+              </button>
+            </div>
+            <span class="pg-sec__act">
+              <router-link class="list-act is-muted" to="/topology">
+                {{ t("netset.topology_link") }}
+              </router-link>
+              <button class="list-act" @click="openAdd">
+                {{ t("netset.add_interface") }}
+              </button>
+            </span>
+          </div>
+
+          <div class="pg-list-body">
+            <ListTable
+              class="list-grow"
+              :cols="list_cols"
+              :rows="list_rows"
+              density="line"
+              :selected="selectedName"
+              :row-key="(row: any) => row.dev.name"
+              :empty-title="t('netset.empty')"
+              :empty-hint="t('netset.page_lede')"
+              @select="onSelectRow"
             >
-              {{ c.label }}<span class="list-chip__n">{{ c.n }}</span>
-            </button>
-          </div>
-          <span class="pg-sec__act">
-            <router-link class="list-act is-muted" to="/topology">
-              {{ t("netset.topology_link") }}
-            </router-link>
-            <button class="list-act" @click="openAdd">
-              {{ t("netset.add_interface") }}
-            </button>
-          </span>
-        </div>
-
-        <div class="pg-list-body">
-          <ListTable
-            class="list-grow"
-            :cols="list_cols"
-            :rows="list_rows"
-            density="line"
-            :selected="selectedName"
-            :row-key="(row: any) => row.dev.name"
-            :empty-title="t('netset.empty')"
-            :empty-hint="t('netset.page_lede')"
-            @select="onSelectRow"
-          >
-            <template #cell-name="{ row }">
-              <div class="ns-name">
-                <strong class="mono">{{ row.dev.name }}</strong>
-                <span class="ns-sub" :title="t(row.g.desc)">{{
-                  t(row.g.label)
-                }}</span>
-              </div>
-            </template>
-            <template #cell-zone="{ row }">
-              <span
-                class="list-st"
-                :class="row.dev.zone_type === IfaceZoneType.undefined ? 'is-off' : ''"
-                >{{ memberRole(row.dev) }}</span
-              >
-            </template>
-            <template #cell-type="{ row }">{{ typeLabel(row.dev) }}</template>
-            <template #cell-attach="{ row }">{{ attachLabel(row.dev) }}</template>
-            <template #cell-status="{ row }">
-              <span
-                class="list-st"
-                :class="row.dev.dev_status.t === 'up' ? '' : 'is-off'"
-                >{{ statusLabel(row.dev) }}</span
-              >
-            </template>
-            <template #cell-act="{ row }">
-              <span class="list-act is-muted">{{
-                appMap.has(row.dev.name)
-                  ? t("netset.action_view")
-                  : t("netset.action_set")
-              }}</span>
-            </template>
-          </ListTable>
-        </div>
-      </div>
-
-      <div class="pg-sec pg-sec--panel netset-sqm">
-        <div class="pg-sec__head">
-          {{ t("netset.sqm_title") }}
-          <span class="pg-note">{{ t("netset.sqm_desc") }}</span>
-          <span class="pg-sec__act">
-            <span class="list-st" :class="sqm?.config.enabled ? '' : 'is-off'">{{
-              sqmStateLabel
-            }}</span>
-            <button
-              class="list-act is-warn"
-              :disabled="sqmBusy || (!sqm?.config.enabled && !sqm?.pending)"
-              @click="stopSqm"
-            >
-              {{ t("netset.sqm_disable") }}
-            </button>
-            <n-button
-              size="small"
-              type="primary"
-              :loading="sqmBusy"
-              :disabled="!sqmCanApply"
-              @click="submitSqm"
-            >
-              {{ t("netset.sqm_apply") }}
-            </n-button>
-          </span>
-        </div>
-
-        <div class="pg-sec__body">
-          <div v-if="sqm && !sqm.supported" class="sqm-warn">
-            {{ t("netset.sqm_unsupported") }}
-          </div>
-          <div v-if="sqm?.config.last_error" class="sqm-warn">
-            {{ t("netset.sqm_last_error", { message: sqm.config.last_error }) }}
-          </div>
-
-          <div class="form-grid">
-            <div class="form-row">
-              <span class="form-label"
-                >{{ t("netset.sqm_lab_up_port") }}</span
-              >
-              <div class="form-ctl">
-                <n-select
-                  v-model:value="sqmWan"
-                  :options="sqmWanOptions"
-                  :placeholder="t('netset.sqm_iface_ph')"
-                />
-              </div>
-              <span class="form-hint">{{ t("netset.sqm_wan_desc") }}</span>
-            </div>
-
-            <div class="form-row">
-              <span class="form-label"
-                >{{ t("netset.sqm_lab_down_port") }}</span
-              >
-              <div class="form-ctl">
-                <n-select
-                  v-model:value="sqmLan"
-                  :options="sqmLanOptions"
-                  :placeholder="t('netset.sqm_iface_ph')"
-                />
-              </div>
-              <span class="form-hint">{{ t("netset.sqm_lan_desc") }}</span>
-            </div>
-
-            <div class="form-row">
-              <span class="form-label"
-                >{{ t("netset.sqm_lab_up_rate") }}</span
-              >
-              <div class="form-ctl">
-                <n-input-number
-                  v-model:value="sqmUpload"
-                  :min="1"
-                  :max="1000000"
-                  :step="1000"
-                  :show-button="false"
-                  :placeholder="t('netset.sqm_rate_ph')"
-                />
-              </div>
-              <span class="form-hint">kbit/s</span>
-            </div>
-
-            <div class="form-row">
-              <span class="form-label"
-                >{{ t("netset.sqm_lab_down_rate") }}</span
-              >
-              <div class="form-ctl">
-                <n-input-number
-                  v-model:value="sqmDownload"
-                  :min="1"
-                  :max="1000000"
-                  :step="1000"
-                  :show-button="false"
-                  :placeholder="t('netset.sqm_rate_ph')"
-                />
-              </div>
-              <span class="form-hint">kbit/s</span>
-            </div>
-
-            <div class="form-row">
-              <span class="form-label">{{ t("netset.sqm_overhead") }}</span>
-              <div class="form-ctl">
-                <n-input-number
-                  v-model:value="sqmOverhead"
-                  :min="0"
-                  :max="100"
-                  :show-button="false"
-                />
-              </div>
-              <span class="form-hint">{{ t("netset.sqm_overhead_hint") }}</span>
-            </div>
-
-            <div class="form-row">
-              <span class="form-label">{{ t("netset.sqm_fixed") }}</span>
-              <div class="form-ctl is-auto">
-                <b class="sqm-fixed-v">{{ t("netset.sqm_fixed_value") }}</b>
-              </div>
-            </div>
-          </div>
-
-          <div class="ns-subsec">
-            <div class="ns-subsec__t">{{ t("netset.sqm_col_state") }}</div>
-            <ListTable :cols="sqm_cols" :rows="sqm_rows" density="line">
-              <template #cell-role="{ row }">{{
-                row.role === "wan" ? "WAN" : "LAN"
-              }}</template>
-              <template #cell-iface="{ row }">
-                <span class="mono">{{ row.iface || "—" }}</span>
+              <template #cell-name="{ row }">
+                <div class="ns-name">
+                  <strong class="mono">{{ row.dev.name }}</strong>
+                  <span class="ns-sub" :title="t(row.g.desc)">{{
+                    t(row.g.label)
+                  }}</span>
+                </div>
               </template>
-              <template #cell-rate="{ row }">{{
-                formatSqmRate(row.configured_kbps)
-              }}</template>
-              <template #cell-qdisc="{ row }">
-                <span :title="row.qdisc">{{ row.qdisc }}</span>
+              <template #cell-zone="{ row }">
+                <span
+                  class="list-st"
+                  :class="
+                    row.dev.zone_type === IfaceZoneType.undefined
+                      ? 'is-off'
+                      : ''
+                  "
+                  >{{ memberRole(row.dev) }}</span
+                >
               </template>
-              <template #cell-state="{ row }">
-                <span class="list-st" :class="row.applied ? '' : 'is-off'">{{
-                  row.applied
-                    ? t("netset.sqm_applied")
-                    : t("netset.sqm_not_applied")
+              <template #cell-type="{ row }">{{ typeLabel(row.dev) }}</template>
+              <template #cell-attach="{ row }">{{
+                attachLabel(row.dev)
+              }}</template>
+              <template #cell-status="{ row }">
+                <span
+                  class="list-st"
+                  :class="row.dev.dev_status.t === 'up' ? '' : 'is-off'"
+                  >{{ statusLabel(row.dev) }}</span
+                >
+              </template>
+              <template #cell-act="{ row }">
+                <span class="list-act is-muted">{{
+                  appMap.has(row.dev.name)
+                    ? t("netset.action_view")
+                    : t("netset.action_set")
                 }}</span>
               </template>
             </ListTable>
           </div>
+        </div>
 
-          <div v-if="sqm?.pending" class="sqm-pending">
-            <div>
-              <b>{{ t("netset.sqm_pending_title") }}</b>
-              <p>
-                {{
-                  t("netset.sqm_pending_desc", {
-                    seconds: sqmCountdown,
-                  })
-                }}
-              </p>
-            </div>
-            <n-button type="primary" :loading="sqmBusy" @click="confirmSqm">
-              {{ t("netset.sqm_confirm", { seconds: sqmCountdown }) }}
-            </n-button>
+        <div class="pg-sec pg-sec--panel netset-sqm">
+          <div class="pg-sec__head">
+            {{ t("netset.sqm_title") }}
+            <span class="pg-note">{{ t("netset.sqm_desc") }}</span>
+            <span class="pg-sec__act">
+              <span
+                class="list-st"
+                :class="sqm?.config.enabled ? '' : 'is-off'"
+                >{{ sqmStateLabel }}</span
+              >
+              <button
+                class="list-act is-warn"
+                :disabled="sqmBusy || (!sqm?.config.enabled && !sqm?.pending)"
+                @click="stopSqm"
+              >
+                {{ t("netset.sqm_disable") }}
+              </button>
+              <n-button
+                size="small"
+                type="primary"
+                :loading="sqmBusy"
+                :disabled="!sqmCanApply"
+                @click="submitSqm"
+              >
+                {{ t("netset.sqm_apply") }}
+              </n-button>
+            </span>
           </div>
 
-          <div v-if="sqmError" class="add-err">{{ sqmError }}</div>
-        </div>
-      </div>
+          <div class="pg-sec__body">
+            <div v-if="sqm && !sqm.supported" class="sqm-warn">
+              {{ t("netset.sqm_unsupported") }}
+            </div>
+            <div v-if="sqm?.config.last_error" class="sqm-warn">
+              {{
+                t("netset.sqm_last_error", { message: sqm.config.last_error })
+              }}
+            </div>
 
+            <div class="form-grid">
+              <div class="form-row">
+                <span class="form-label">{{
+                  t("netset.sqm_lab_up_port")
+                }}</span>
+                <div class="form-ctl">
+                  <n-select
+                    v-model:value="sqmWan"
+                    :options="sqmWanOptions"
+                    :placeholder="t('netset.sqm_iface_ph')"
+                  />
+                </div>
+                <span class="form-hint">{{ t("netset.sqm_wan_desc") }}</span>
+              </div>
+
+              <div class="form-row">
+                <span class="form-label">{{
+                  t("netset.sqm_lab_down_port")
+                }}</span>
+                <div class="form-ctl">
+                  <n-select
+                    v-model:value="sqmLan"
+                    :options="sqmLanOptions"
+                    :placeholder="t('netset.sqm_iface_ph')"
+                  />
+                </div>
+                <span class="form-hint">{{ t("netset.sqm_lan_desc") }}</span>
+              </div>
+
+              <div class="form-row">
+                <span class="form-label">{{
+                  t("netset.sqm_lab_up_rate")
+                }}</span>
+                <div class="form-ctl">
+                  <n-input-number
+                    v-model:value="sqmUpload"
+                    :min="1"
+                    :max="1000000"
+                    :step="1000"
+                    :show-button="false"
+                    :placeholder="t('netset.sqm_rate_ph')"
+                  />
+                </div>
+                <span class="form-hint">kbit/s</span>
+              </div>
+
+              <div class="form-row">
+                <span class="form-label">{{
+                  t("netset.sqm_lab_down_rate")
+                }}</span>
+                <div class="form-ctl">
+                  <n-input-number
+                    v-model:value="sqmDownload"
+                    :min="1"
+                    :max="1000000"
+                    :step="1000"
+                    :show-button="false"
+                    :placeholder="t('netset.sqm_rate_ph')"
+                  />
+                </div>
+                <span class="form-hint">kbit/s</span>
+              </div>
+
+              <div class="form-row">
+                <span class="form-label">{{ t("netset.sqm_overhead") }}</span>
+                <div class="form-ctl">
+                  <n-input-number
+                    v-model:value="sqmOverhead"
+                    :min="0"
+                    :max="100"
+                    :show-button="false"
+                  />
+                </div>
+                <span class="form-hint">{{
+                  t("netset.sqm_overhead_hint")
+                }}</span>
+              </div>
+
+              <div class="form-row">
+                <span class="form-label">{{ t("netset.sqm_fixed") }}</span>
+                <div class="form-ctl is-auto">
+                  <b class="sqm-fixed-v">{{ t("netset.sqm_fixed_value") }}</b>
+                </div>
+              </div>
+            </div>
+
+            <div class="ns-subsec">
+              <div class="ns-subsec__t">{{ t("netset.sqm_col_state") }}</div>
+              <ListTable :cols="sqm_cols" :rows="sqm_rows" density="line">
+                <template #cell-role="{ row }">{{
+                  row.role === "wan" ? "WAN" : "LAN"
+                }}</template>
+                <template #cell-iface="{ row }">
+                  <span class="mono">{{ row.iface || "—" }}</span>
+                </template>
+                <template #cell-rate="{ row }">{{
+                  formatSqmRate(row.configured_kbps)
+                }}</template>
+                <template #cell-qdisc="{ row }">
+                  <span :title="row.qdisc">{{ row.qdisc }}</span>
+                </template>
+                <template #cell-state="{ row }">
+                  <span class="list-st" :class="row.applied ? '' : 'is-off'">{{
+                    row.applied
+                      ? t("netset.sqm_applied")
+                      : t("netset.sqm_not_applied")
+                  }}</span>
+                </template>
+              </ListTable>
+            </div>
+
+            <div v-if="sqm?.pending" class="sqm-pending">
+              <div>
+                <b>{{ t("netset.sqm_pending_title") }}</b>
+                <p>
+                  {{
+                    t("netset.sqm_pending_desc", {
+                      seconds: sqmCountdown,
+                    })
+                  }}
+                </p>
+              </div>
+              <n-button type="primary" :loading="sqmBusy" @click="confirmSqm">
+                {{ t("netset.sqm_confirm", { seconds: sqmCountdown }) }}
+              </n-button>
+            </div>
+
+            <div v-if="sqmError" class="add-err">{{ sqmError }}</div>
+          </div>
+        </div>
       </div>
       <div class="netset-side">
-      <div ref="detailRef" class="pg-sec pg-sec--panel netset-detail">
-        <div class="pg-sec__head">
-          {{ selected?.name }} · {{ t("netset.detail_title") }}
-          <span v-if="selected" class="pg-note">
-            {{ zoneLabel(selected.zone_type) }} · {{ typeLabel(selected) }} ·
-            {{ statusLabel(selected) }}
-          </span>
-          <span class="pg-sec__act">
-            <span v-if="selectedIsApp" class="list-chip is-on">
-              {{ t("netset.readonly_app") }}
+        <div ref="detailRef" class="pg-sec pg-sec--panel netset-detail">
+          <div class="pg-sec__head">
+            {{ selected?.name }} · {{ t("netset.detail_title") }}
+            <span v-if="selected" class="pg-note">
+              {{ zoneLabel(selected.zone_type) }} · {{ typeLabel(selected) }} ·
+              {{ statusLabel(selected) }}
             </span>
-          </span>
-        </div>
-        <div class="pg-sec__body">
-          <IfaceSettingsForm
-            v-if="selected"
-            :key="selected.index"
-            :node="selected"
-            :devs="devs"
-            :app-map="appMap"
-            :readonly="selectedIsApp"
-            @refresh="refreshAll"
-            @select="selectNode"
-          />
-          <div v-else class="list-empty">
-            <b>{{ t("netset.detail_empty") }}</b>
+            <span class="pg-sec__act">
+              <span v-if="selectedIsApp" class="list-chip is-on">
+                {{ t("netset.readonly_app") }}
+              </span>
+            </span>
+          </div>
+          <div class="pg-sec__body">
+            <IfaceSettingsForm
+              v-if="selected"
+              :key="selected.index"
+              :node="selected"
+              :devs="devs"
+              :app-map="appMap"
+              :readonly="selectedIsApp"
+              @refresh="refreshAll"
+              @select="selectNode"
+            />
+            <div v-else class="list-empty">
+              <b>{{ t("netset.detail_empty") }}</b>
+            </div>
           </div>
         </div>
-      </div>
       </div>
     </div>
     <n-modal v-model:show="showAdd" :mask-closable="!creating">
@@ -1438,7 +1456,6 @@ onBeforeUnmount(clearSqmTimer);
     grid-template-columns: 1fr;
   }
 }
-
 
 @media (max-width: 640px) {
   .sqm-field--inline {

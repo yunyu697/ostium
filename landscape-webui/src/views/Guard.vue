@@ -110,7 +110,9 @@ const service_tone = computed(() => {
 const health_text = computed(() => {
   if (!snapshot.value.installed) return t("guard.val_none");
   if (!snapshot.value.running) return t("guard.val_none");
-  return snapshot.value.health ? t("guard.val_healthy") : t("guard.val_unhealthy");
+  return snapshot.value.health
+    ? t("guard.val_healthy")
+    : t("guard.val_unhealthy");
 });
 
 const health_tone = computed(() => {
@@ -123,7 +125,11 @@ const jails_on = computed(() => {
   if (!snapshot.value.installed) return 0;
   const c = snapshot.value.config;
   if (!c) return 0;
-  return Number(Boolean(c.sshd)) + Number(Boolean(c.ostium)) + Number(Boolean(c.mosquitto));
+  return (
+    Number(Boolean(c.sshd)) +
+    Number(Boolean(c.ostium)) +
+    Number(Boolean(c.mosquitto))
+  );
 });
 
 const jails_tone = computed(() => {
@@ -132,12 +138,22 @@ const jails_tone = computed(() => {
 });
 
 const now_items = computed(() => [
-  { k: t("guard.stat_service"), v: service_text.value, tone: service_tone.value },
+  {
+    k: t("guard.stat_service"),
+    v: service_text.value,
+    tone: service_tone.value,
+  },
   { k: t("guard.stat_health"), v: health_text.value, tone: health_tone.value },
-  { k: t("guard.stat_jails"), v: `${jails_on.value}/${JAILS.length}`, tone: jails_tone.value },
+  {
+    k: t("guard.stat_jails"),
+    v: `${jails_on.value}/${JAILS.length}`,
+    tone: jails_tone.value,
+  },
   {
     k: t("guard.stat_bans"),
-    v: snapshot.value.installed ? String(snapshot.value.banned_total) : t("guard.val_none"),
+    v: snapshot.value.installed
+      ? String(snapshot.value.banned_total)
+      : t("guard.val_none"),
     tone: snapshot.value.installed ? "" : "is-off",
   },
 ]);
@@ -187,10 +203,14 @@ const objectRows = computed(() =>
     return {
       id,
       target: jailName(id),
-      port: jail?.port || (id === "sshd" ? "22" : id === "mosquitto-auth" ? "1883" : "80,443"),
+      port:
+        jail?.port ||
+        (id === "sshd" ? "22" : id === "mosquitto-auth" ? "1883" : "80,443"),
       state: jail_state_text(jail),
       tone: jail_state_tone(jail),
-      failed: jail ? `${jail.currently_failed} / ${jail.total_failed}` : t("guard.val_none"),
+      failed: jail
+        ? `${jail.currently_failed} / ${jail.total_failed}`
+        : t("guard.val_none"),
       total: jail ? String(jail.total_banned) : t("guard.val_none"),
       now: jail ? String(jail.currently_banned) : t("guard.val_none"),
     };
@@ -234,16 +254,17 @@ function num_of(v: string | number): number {
 }
 
 const changed_count = computed(() => {
-    const base = snapshot.value.config ?? defaultConfig();
-    let n = 0;
-    if ((form.bantime ?? 0) !== base.bantime) n += 1;
-    if ((form.findtime ?? 0) !== base.findtime) n += 1;
-    if ((form.maxretry ?? 0) !== base.maxretry) n += 1;
-    if (form.sshd !== base.sshd) n += 1;
-    if (form.ostium !== base.ostium) n += 1;
-    if (form.mosquitto !== base.mosquitto) n += 1;
-    if (JSON.stringify(splitIgnore()) !== JSON.stringify(base.ignoreip ?? [])) n += 1;
-    return n;
+  const base = snapshot.value.config ?? defaultConfig();
+  let n = 0;
+  if ((form.bantime ?? 0) !== base.bantime) n += 1;
+  if ((form.findtime ?? 0) !== base.findtime) n += 1;
+  if ((form.maxretry ?? 0) !== base.maxretry) n += 1;
+  if (form.sshd !== base.sshd) n += 1;
+  if (form.ostium !== base.ostium) n += 1;
+  if (form.mosquitto !== base.mosquitto) n += 1;
+  if (JSON.stringify(splitIgnore()) !== JSON.stringify(base.ignoreip ?? []))
+    n += 1;
+  return n;
 });
 
 const config_valid = computed(
@@ -307,11 +328,16 @@ const auditRows = computed(() => {
     .filter(Boolean);
   const tail = lines.slice(-5);
   return tail.map((line, index) => {
-    const time = line.match(/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2})/)?.[1] ?? "";
+    const time =
+      line.match(/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2})/)?.[1] ?? "";
     const ip = line.match(/\bip=([^\s]+)/)?.[1] ?? "";
     let detail = line;
     if (time) detail = detail.slice(detail.indexOf(time) + time.length).trim();
-    if (ip) detail = detail.replace(`ip=${ip}`, "").replace("ostium_auth_failed", "").trim();
+    if (ip)
+      detail = detail
+        .replace(`ip=${ip}`, "")
+        .replace("ostium_auth_failed", "")
+        .trim();
     return {
       seq: String(index),
       time: time || t("guard.val_none"),
@@ -406,7 +432,11 @@ async function refresh() {
   }
 }
 
-async function run(name: string, action: () => Promise<GuardStatus>, force = false) {
+async function run(
+  name: string,
+  action: () => Promise<GuardStatus>,
+  force = false,
+) {
   if (busy.value) return;
   busy.value = name;
   try {
@@ -421,7 +451,9 @@ async function run(name: string, action: () => Promise<GuardStatus>, force = fal
 
 function toggleRunning() {
   const stop = snapshot.value.running;
-  void run(stop ? "stop" : "start", () => (stop ? stop_fail2ban() : start_fail2ban()));
+  void run(stop ? "stop" : "start", () =>
+    stop ? stop_fail2ban() : start_fail2ban(),
+  );
 }
 
 async function saveConfig() {
@@ -496,7 +528,8 @@ async function checkReleases(silent = false, announce = false) {
         message.info(
           t("guard.update_result", {
             v: releaseInfo.value.latest,
-            current: snapshot.value.current_version || t("guard.version_unknown"),
+            current:
+              snapshot.value.current_version || t("guard.version_unknown"),
           }),
         );
       } else if (releaseInfo.value.latest) {
@@ -549,7 +582,9 @@ async function installVersion(version?: string) {
     const result = await install_fail2ban(target);
     applySnapshot(result, true);
     updateOpen.value = false;
-    message.success(t("guard.install_ok", { v: result.current_version || target }));
+    message.success(
+      t("guard.install_ok", { v: result.current_version || target }),
+    );
     await refresh();
     await checkReleases(true, false);
   } catch (error) {
@@ -633,7 +668,12 @@ onMounted(async () => {
     <NAlert v-if="loadError" type="error" :bordered="false" class="gd-alert">
       {{ loadError }}
     </NAlert>
-    <NAlert v-else-if="!snapshot.supported" type="warning" :bordered="false" class="gd-alert">
+    <NAlert
+      v-else-if="!snapshot.supported"
+      type="warning"
+      :bordered="false"
+      class="gd-alert"
+    >
       {{ t("guard.unsupported") }}
     </NAlert>
     <NAlert
@@ -675,9 +715,15 @@ onMounted(async () => {
     <section class="pg-sec pg-sec--panel gd-objects">
       <div class="pg-sec__head">
         {{ t("guard.section_objects") }}
-        <span class="pg-note">{{ version_note || t("guard.objects_note") }}</span>
+        <span class="pg-note">{{
+          version_note || t("guard.objects_note")
+        }}</span>
         <div v-if="snapshot.installed" class="pg-sec__act">
-          <button class="list-act" :disabled="updateBusy" @click="openUpdatePanel(true)">
+          <button
+            class="list-act"
+            :disabled="updateBusy"
+            @click="openUpdatePanel(true)"
+          >
             {{ checkUpdateText }}
           </button>
         </div>
@@ -719,7 +765,9 @@ onMounted(async () => {
     <section class="pg-sec pg-sec--panel gd-cfg">
       <div class="pg-sec__head">
         {{ t("guard.section_cfg") }}
-        <span class="pg-note">{{ snapshot.installed ? t("guard.cfg_note") : t("guard.cfg_off_note") }}</span>
+        <span class="pg-note">{{
+          snapshot.installed ? t("guard.cfg_note") : t("guard.cfg_off_note")
+        }}</span>
         <div class="pg-sec__act">
           <span v-if="changed_count" class="list-chip is-on" data-tone="dirty">
             {{ t("guard.dirty_n", { n: changed_count }) }}
@@ -772,26 +820,34 @@ onMounted(async () => {
           <div class="form-row">
             <span class="form-label">{{ t("guard.jail_sshd") }}</span>
             <div class="form-ctl">
-              <NSwitch v-model:value="form.sshd" :disabled="!snapshot.installed" />
+              <NSwitch
+                v-model:value="form.sshd"
+                :disabled="!snapshot.installed"
+              />
             </div>
             <span class="form-hint">{{ t("guard.jail_sshd_hint") }}</span>
           </div>
           <div class="form-row">
             <span class="form-label">{{ t("guard.jail_ostium") }}</span>
             <div class="form-ctl">
-              <NSwitch v-model:value="form.ostium" :disabled="!snapshot.installed" />
+              <NSwitch
+                v-model:value="form.ostium"
+                :disabled="!snapshot.installed"
+              />
             </div>
             <span class="form-hint">{{ t("guard.jail_ostium_hint") }}</span>
           </div>
           <div class="form-row">
             <span class="form-label">{{ t("guard.jail_mosquitto") }}</span>
             <div class="form-ctl">
-              <NSwitch v-model:value="form.mosquitto" :disabled="!snapshot.installed" />
+              <NSwitch
+                v-model:value="form.mosquitto"
+                :disabled="!snapshot.installed"
+              />
             </div>
             <span class="form-hint">{{ t("guard.jail_mosquitto_hint") }}</span>
           </div>
         </div>
-
 
         <div class="form-grid">
           <div class="form-row is-span-2">
@@ -835,7 +891,6 @@ onMounted(async () => {
                 : t("guard.act_pick_first")
             }}
           </span>
-
         </div>
         <div v-if="picked_bans.length" class="gd-chips">
           <span v-for="ip in picked_bans" :key="ip" class="gd-chip">
@@ -872,7 +927,9 @@ onMounted(async () => {
         <span class="pg-note">{{ t("guard.audit_note") }}</span>
         <div class="pg-sec__act">
           <span class="list-chip">{{ auditRows.length }}</span>
-          <button class="list-act" @click="openLogs">{{ t("guard.logs_open") }}</button>
+          <button class="list-act" @click="openLogs">
+            {{ t("guard.logs_open") }}
+          </button>
         </div>
       </div>
       <div class="pg-sec__body is-flush">
@@ -892,7 +949,9 @@ onMounted(async () => {
           </template>
           <template #cell-kind="{ row }">{{ row.kind }}</template>
           <template #cell-detail="{ row }">
-            <span class="gd-dim gd-ell" :title="row.detail">{{ row.detail }}</span>
+            <span class="gd-dim gd-ell" :title="row.detail">{{
+              row.detail
+            }}</span>
           </template>
         </ListTable>
       </div>
@@ -907,7 +966,9 @@ onMounted(async () => {
       <div class="gd-panel">
         <div class="gd-panel-row">
           <span>{{ t("guard.panel_current") }}</span>
-          <strong>{{ snapshot.current_version || t("guard.version_unknown") }}</strong>
+          <strong>{{
+            snapshot.current_version || t("guard.version_unknown")
+          }}</strong>
         </div>
         <div class="gd-panel-row">
           <span>{{ t("guard.panel_latest") }}</span>
@@ -940,7 +1001,9 @@ onMounted(async () => {
           <NSwitch :value="notify" @update:value="saveUpdateNotify" />
         </div>
         <p class="gd-hint">{{ t("guard.panel_note") }}</p>
-        <div v-if="installing" class="gd-msg">{{ t("guard.install_wait") }}</div>
+        <div v-if="installing" class="gd-msg">
+          {{ t("guard.install_wait") }}
+        </div>
         <div v-if="updateError" class="gd-msg is-bad">{{ updateError }}</div>
       </div>
       <div class="gd-modal-foot">
@@ -976,7 +1039,9 @@ onMounted(async () => {
     >
       <div class="gd-logs-block">
         <strong>{{ t("guard.logs_unit") }}</strong>
-        <pre class="gd-logs">{{ logsLoading ? t("guard.check_updating") : unitLogs }}</pre>
+        <pre class="gd-logs">{{
+          logsLoading ? t("guard.check_updating") : unitLogs
+        }}</pre>
       </div>
       <div class="gd-logs-block">
         <strong>{{ t("guard.logs_audit") }}</strong>
@@ -1086,7 +1151,6 @@ onMounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 
 .gd-act__none {
   margin: 10px 0 0;

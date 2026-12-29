@@ -297,9 +297,21 @@ const status_chips = computed(() => {
   for (const row of items.value) counts[prov_group(row)] += 1;
   return [
     { key: "all" as ProvGroup, label: t("common.all"), n: items.value.length },
-    { key: "ok" as ProvGroup, label: t("dns_provider.status_configured"), n: counts.ok },
-    { key: "warn" as ProvGroup, label: t("dns_provider.chip_attention"), n: counts.warn },
-    { key: "manual" as ProvGroup, label: t("dns_provider.status_manual"), n: counts.manual },
+    {
+      key: "ok" as ProvGroup,
+      label: t("dns_provider.status_configured"),
+      n: counts.ok,
+    },
+    {
+      key: "warn" as ProvGroup,
+      label: t("dns_provider.chip_attention"),
+      n: counts.warn,
+    },
+    {
+      key: "manual" as ProvGroup,
+      label: t("dns_provider.status_manual"),
+      n: counts.manual,
+    },
   ];
 });
 
@@ -473,10 +485,19 @@ const list_cols = computed<ListColumn[]>(() => [
   ...(selected_id.value
     ? []
     : [
-        { key: "credential", label: t("dns_provider.table_credential"), w: "150px" },
+        {
+          key: "credential",
+          label: t("dns_provider.table_credential"),
+          w: "150px",
+        },
         { key: "status", label: t("dns_provider.table_status"), w: "110px" },
       ]),
-  { key: "ops", label: t("dns_provider.table_actions"), w: "230px", align: "right" },
+  {
+    key: "ops",
+    label: t("dns_provider.table_actions"),
+    w: "230px",
+    align: "right",
+  },
 ]);
 
 // 挂载点必须留在 script 里：换表时把这一段一起切掉，页面会永远停在「正在加载…」
@@ -610,60 +631,64 @@ onMounted(refresh);
           :row-key="(row: DnsProviderProfile) => String(row.id)"
           :loading="loading"
           :empty-title="
-            load_error ? t('common.load_error') : t('dns_provider.profile_empty')
+            load_error
+              ? t('common.load_error')
+              : t('dns_provider.profile_empty')
           "
           @select="toggle_select"
         >
-        <template #cell-name="{ row }">
-          <div class="prov-name">
-            <span class="prov-name__main">{{ row.name }}</span>
-            <span v-if="row.remark" class="prov-name__sub">{{ row.remark }}</span>
-          </div>
-        </template>
+          <template #cell-name="{ row }">
+            <div class="prov-name">
+              <span class="prov-name__main">{{ row.name }}</span>
+              <span v-if="row.remark" class="prov-name__sub">{{
+                row.remark
+              }}</span>
+            </div>
+          </template>
 
-        <template #cell-type="{ row }">
-          {{ providerLabel(row.provider_config) }}
-        </template>
+          <template #cell-type="{ row }">
+            {{ providerLabel(row.provider_config) }}
+          </template>
 
-        <template #cell-credential="{ row }">
-          <span class="prov-cred">{{ credentialHint(row) }}</span>
-        </template>
+          <template #cell-credential="{ row }">
+            <span class="prov-cred">{{ credentialHint(row) }}</span>
+          </template>
 
-        <template #cell-status="{ row }">
-          <span class="list-st" :class="provider_status_class(row)">{{
-            statusOf(row).label
-          }}</span>
-        </template>
+          <template #cell-status="{ row }">
+            <span class="list-st" :class="provider_status_class(row)">{{
+              statusOf(row).label
+            }}</span>
+          </template>
 
-        <template #cell-ops="{ row }">
-          <div class="prov-row-acts">
-            <button
-              class="list-act"
-              :disabled="row.id ? validatingIds.has(row.id) : false"
-              @click.stop="validateRowCredentials(row)"
-            >
-              {{ t("cert.action_verify") }}
-            </button>
-            <button
-              class="list-act is-muted"
-              @click.stop="
-                resetForm(row);
-                showModal = true;
-              "
-            >
-              {{ t("common.edit") }}
-            </button>
-            <n-popconfirm @positive-click="() => remove(row.id!)">
-              <template #trigger>
-                <button class="list-act is-danger">
-                  {{ t("common.delete") }}
-                </button>
-              </template>
-              {{ t("common.confirm_delete") }}
-            </n-popconfirm>
-          </div>
-        </template>
-      </ListTable>
+          <template #cell-ops="{ row }">
+            <div class="prov-row-acts">
+              <button
+                class="list-act"
+                :disabled="row.id ? validatingIds.has(row.id) : false"
+                @click.stop="validateRowCredentials(row)"
+              >
+                {{ t("cert.action_verify") }}
+              </button>
+              <button
+                class="list-act is-muted"
+                @click.stop="
+                  resetForm(row);
+                  showModal = true;
+                "
+              >
+                {{ t("common.edit") }}
+              </button>
+              <n-popconfirm @positive-click="() => remove(row.id!)">
+                <template #trigger>
+                  <button class="list-act is-danger">
+                    {{ t("common.delete") }}
+                  </button>
+                </template>
+                {{ t("common.confirm_delete") }}
+              </n-popconfirm>
+            </div>
+          </template>
+        </ListTable>
 
         <!-- N19：选中行的上下文抽屉（C23）。三段读数 + 底栏两动作。 -->
         <DetailDrawer
@@ -682,22 +707,34 @@ onMounted(refresh);
               <span class="list-drawer__v">{{ selected_row.name }}</span>
             </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns_provider.provider") }}</span>
-              <span class="list-drawer__v">{{ providerLabel(selected_row.provider_config) }}</span>
+              <span class="list-drawer__k">{{
+                t("dns_provider.provider")
+              }}</span>
+              <span class="list-drawer__v">{{
+                providerLabel(selected_row.provider_config)
+              }}</span>
             </div>
             <div class="list-drawer__row">
               <span class="list-drawer__k">{{ t("common.remark") }}</span>
-              <span class="list-drawer__v">{{ selected_row.remark || t("common.not_configured") }}</span>
+              <span class="list-drawer__v">{{
+                selected_row.remark || t("common.not_configured")
+              }}</span>
             </div>
           </div>
 
           <div class="list-drawer__sec">
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns_provider.table_credential") }}</span>
-              <span class="list-drawer__v prov-cred">{{ credentialHint(selected_row) }}</span>
+              <span class="list-drawer__k">{{
+                t("dns_provider.table_credential")
+              }}</span>
+              <span class="list-drawer__v prov-cred">{{
+                credentialHint(selected_row)
+              }}</span>
             </div>
             <div class="list-drawer__row">
-              <span class="list-drawer__k">{{ t("dns_provider.ddns_default_ttl") }}</span>
+              <span class="list-drawer__k">{{
+                t("dns_provider.ddns_default_ttl")
+              }}</span>
               <span class="list-drawer__v">
                 {{ selected_row.ddns_default_ttl ?? "—" }}
                 <span v-if="selected_row.ddns_default_ttl" class="prov-unit">{{
@@ -710,7 +747,9 @@ onMounted(refresh);
           <template #footer>
             <button
               class="list-act"
-              :disabled="selected_row.id ? validatingIds.has(selected_row.id) : false"
+              :disabled="
+                selected_row.id ? validatingIds.has(selected_row.id) : false
+              "
               @click="validateRowCredentials(selected_row)"
             >
               {{ t("cert.action_verify") }}
@@ -730,7 +769,8 @@ onMounted(refresh);
           </template>
         </DetailDrawer>
       </div>
-    </div>    <n-modal
+    </div>
+    <n-modal
       v-model:show="showModal"
       preset="card"
       style="width: min(640px, calc(100vw - 32px))"
@@ -887,7 +927,8 @@ onMounted(refresh);
   </div>
 </template>
 
-<style scoped>/* N18d：清单段。名称两行，动作列右对齐，搜索框锁 220 */
+<style scoped>
+/* N18d：清单段。名称两行，动作列右对齐，搜索框锁 220 */
 .prov-sec-search {
   margin-left: auto;
   flex: 0 0 220px;

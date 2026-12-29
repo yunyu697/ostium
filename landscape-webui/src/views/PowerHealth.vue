@@ -159,10 +159,8 @@ const eventsEmptyTitle = computed(() => {
   return t("power_health.empty_events");
 });
 const eventsEmptyHint = computed(() => {
-  if (!snapshot.value.config.enabled)
-    return t("power_health.events_off_hint");
-  if (!pickedAvailable.value)
-    return t("power_health.empty_events_offline");
+  if (!snapshot.value.config.enabled) return t("power_health.events_off_hint");
+  if (!pickedAvailable.value) return t("power_health.empty_events_offline");
   return t("power_health.empty_events_hint");
 });
 
@@ -627,7 +625,9 @@ function target_label(target: string) {
             <div class="form-ctl">
               <n-switch v-model:value="draft.ups_enabled" />
             </div>
-            <span class="form-hint">{{ t("power_health.ups_enabled_hint") }}</span>
+            <span class="form-hint">{{
+              t("power_health.ups_enabled_hint")
+            }}</span>
           </div>
           <div class="form-row">
             <span class="form-label">{{ t("power_health.ups_name") }}</span>
@@ -649,12 +649,17 @@ function target_label(target: string) {
             <div class="form-ctl">
               <n-switch v-model:value="draft.disk_enabled" />
             </div>
-            <span class="form-hint">{{ t("power_health.disk_enabled_hint") }}</span>
+            <span class="form-hint">{{
+              t("power_health.disk_enabled_hint")
+            }}</span>
           </div>
           <div class="form-row">
             <span class="form-label">{{ t("power_health.disk_device") }}</span>
             <div class="form-ctl">
-              <n-select v-model:value="draft.disk_device" :options="deviceOptions" />
+              <n-select
+                v-model:value="draft.disk_device"
+                :options="deviceOptions"
+              />
             </div>
             <span class="form-hint">{{ t("power_health.disk_hint") }}</span>
           </div>
@@ -664,17 +669,25 @@ function target_label(target: string) {
               <n-input
                 :value="String(draft.smart_temp_max_c ?? '')"
                 :suffix="t('power_health.unit_deg')"
-                @update:value="(v: string) => (draft.smart_temp_max_c = num_of(v))"
+                @update:value="
+                  (v: string) => (draft.smart_temp_max_c = num_of(v))
+                "
               />
             </div>
-            <span class="form-hint">{{ t("power_health.threshold_hint") }}</span>
+            <span class="form-hint">{{
+              t("power_health.threshold_hint")
+            }}</span>
           </div>
           <div class="form-row">
-            <span class="form-label">{{ t("power_health.reallocated_max") }}</span>
+            <span class="form-label">{{
+              t("power_health.reallocated_max")
+            }}</span>
             <div class="form-ctl">
               <n-input
                 :value="String(draft.smart_reallocated_max ?? '')"
-                @update:value="(v: string) => (draft.smart_reallocated_max = num_of(v))"
+                @update:value="
+                  (v: string) => (draft.smart_reallocated_max = num_of(v))
+                "
               />
             </div>
             <span class="form-hint">{{ t("power_health.realloc_hint") }}</span>
@@ -684,20 +697,28 @@ function target_label(target: string) {
             <div class="form-ctl">
               <n-input
                 :value="String(draft.smart_pending_max ?? '')"
-                @update:value="(v: string) => (draft.smart_pending_max = num_of(v))"
+                @update:value="
+                  (v: string) => (draft.smart_pending_max = num_of(v))
+                "
               />
             </div>
             <span class="form-hint">{{ t("power_health.pending_hint") }}</span>
           </div>
           <div class="form-row">
-            <span class="form-label">{{ t("power_health.uncorrectable_max") }}</span>
+            <span class="form-label">{{
+              t("power_health.uncorrectable_max")
+            }}</span>
             <div class="form-ctl">
               <n-input
                 :value="String(draft.smart_uncorrectable_max ?? '')"
-                @update:value="(v: string) => (draft.smart_uncorrectable_max = num_of(v))"
+                @update:value="
+                  (v: string) => (draft.smart_uncorrectable_max = num_of(v))
+                "
               />
             </div>
-            <span class="form-hint">{{ t("power_health.uncorrect_hint") }}</span>
+            <span class="form-hint">{{
+              t("power_health.uncorrect_hint")
+            }}</span>
           </div>
         </div>
         <div v-if="formError" class="ph-msg">{{ formError }}</div>
@@ -715,7 +736,11 @@ function target_label(target: string) {
             :disabled="!can_check || checking"
             @click="check_now"
           >
-            {{ checking ? t("power_health.checking") : t("power_health.check_now") }}
+            {{
+              checking
+                ? t("power_health.checking")
+                : t("power_health.check_now")
+            }}
           </button>
         </div>
       </div>
@@ -756,17 +781,25 @@ function target_label(target: string) {
           <template #cell-time="{ row }">
             <span class="ph-mono">{{ fmt_time(row.ts) }}</span>
           </template>
-          <template #cell-target="{ row }">{{ target_label(row.target) }}</template>
+          <template #cell-target="{ row }">{{
+            target_label(row.target)
+          }}</template>
           <template #cell-kind="{ row }">
             <span class="ph-mono">{{ row.kind }}</span>
           </template>
           <template #cell-level="{ row }">
-            <n-tag size="small" :bordered="false" :type="level_type(row.level) as any">
+            <n-tag
+              size="small"
+              :bordered="false"
+              :type="level_type(row.level) as any"
+            >
               {{ level_label(row.level) }}
             </n-tag>
           </template>
           <template #cell-detail="{ row }">
-            <span class="ph-dim ph-ell" :title="row.detail">{{ row.detail }}</span>
+            <span class="ph-dim ph-ell" :title="row.detail">{{
+              row.detail
+            }}</span>
           </template>
         </ListTable>
       </div>

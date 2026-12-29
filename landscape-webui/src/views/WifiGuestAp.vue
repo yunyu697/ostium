@@ -129,8 +129,14 @@ const lede_text = computed(() => {
 
 const now_items = computed(() => [
   { k: t("wifi_guest_ap.stat_service"), v: stateText.value },
-  { k: t("wifi_guest_ap.stat_ssid"), v: configured.value ? liveSsid.value : dash },
-  { k: t("wifi_guest_ap.stat_channel"), v: configured.value ? liveChannel.value : dash },
+  {
+    k: t("wifi_guest_ap.stat_ssid"),
+    v: configured.value ? liveSsid.value : dash,
+  },
+  {
+    k: t("wifi_guest_ap.stat_channel"),
+    v: configured.value ? liveChannel.value : dash,
+  },
   {
     k: t("wifi_guest_ap.stat_stations"),
     v: String(snapshot.value.status?.stations ?? 0),
@@ -139,9 +145,24 @@ const now_items = computed(() => [
 
 const client_cols = computed<ListColumn[]>(() => [
   { key: "mac", label: t("wifi_guest_ap.col_mac"), w: "minmax(0,0.9fr)" },
-  { key: "signal", label: t("wifi_guest_ap.col_signal"), w: "minmax(0,0.8fr)", align: "right" },
-  { key: "rx", label: t("wifi_guest_ap.col_rx"), w: "minmax(0,1fr)", align: "right" },
-  { key: "tx", label: t("wifi_guest_ap.col_tx"), w: "minmax(0,0.9fr)", align: "right" },
+  {
+    key: "signal",
+    label: t("wifi_guest_ap.col_signal"),
+    w: "minmax(0,0.8fr)",
+    align: "right",
+  },
+  {
+    key: "rx",
+    label: t("wifi_guest_ap.col_rx"),
+    w: "minmax(0,1fr)",
+    align: "right",
+  },
+  {
+    key: "tx",
+    label: t("wifi_guest_ap.col_tx"),
+    w: "minmax(0,0.9fr)",
+    align: "right",
+  },
 ]);
 
 const client_rows = computed(() =>
@@ -253,7 +274,8 @@ function is_ipv4(value: string): boolean {
 function validate(): string {
   if (!form.iface) return t("wifi_guest_ap.no_iface");
   const ssid = form.ssid.trim();
-  if (!ssid) return `${t("wifi_guest_ap.ssid")}：${t("wifi_guest_ap.required")}`;
+  if (!ssid)
+    return `${t("wifi_guest_ap.ssid")}：${t("wifi_guest_ap.required")}`;
   if (new TextEncoder().encode(ssid).length > 32) {
     return t("wifi_guest_ap.ssid_too_long");
   }
@@ -444,7 +466,12 @@ onUnmounted(() => {
     >
       {{ t("wifi_guest_ap.warn_nft") }}
     </NAlert>
-    <NAlert v-else-if="!configured" type="info" :bordered="false" class="wgap-alert">
+    <NAlert
+      v-else-if="!configured"
+      type="info"
+      :bordered="false"
+      class="wgap-alert"
+    >
       {{ t("wifi_guest_ap.info_unconfigured") }}
     </NAlert>
 
@@ -574,7 +601,11 @@ onUnmounted(() => {
               <NSelect v-model:value="form.channel" :options="channelOptions" />
             </div>
             <span class="form-hint">
-              {{ t("wifi_guest_ap.channel_hint", { band: form.band === "5g" ? "5G" : "2.4G" }) }}
+              {{
+                t("wifi_guest_ap.channel_hint", {
+                  band: form.band === "5g" ? "5G" : "2.4G",
+                })
+              }}
             </span>
           </div>
         </div>
@@ -584,7 +615,10 @@ onUnmounted(() => {
           <div class="form-row">
             <span class="form-label">{{ t("wifi_guest_ap.gateway") }}</span>
             <div class="form-ctl">
-              <NInput v-model:value="form.server_ip" placeholder="192.168.70.1" />
+              <NInput
+                v-model:value="form.server_ip"
+                placeholder="192.168.70.1"
+              />
             </div>
             <span class="form-hint">{{ t("wifi_guest_ap.gateway_hint") }}</span>
           </div>
@@ -617,7 +651,9 @@ onUnmounted(() => {
                 :placeholder="t('wifi_guest_ap.pool_ph')"
               />
             </div>
-            <span class="form-hint">{{ t("wifi_guest_ap.pool_end_hint") }}</span>
+            <span class="form-hint">{{
+              t("wifi_guest_ap.pool_end_hint")
+            }}</span>
           </div>
           <div class="form-row">
             <span class="form-label">{{ t("wifi_guest_ap.lease_time") }}</span>
@@ -639,7 +675,9 @@ onUnmounted(() => {
             <div class="form-ctl">
               <NSwitch v-model:value="form.isolation" />
             </div>
-            <span class="form-hint">{{ t("wifi_guest_ap.isolation_hint") }}</span>
+            <span class="form-hint">{{
+              t("wifi_guest_ap.isolation_hint")
+            }}</span>
           </div>
         </div>
       </div>
@@ -685,8 +723,14 @@ onUnmounted(() => {
         {{ warning }}
       </NAlert>
       <div class="wgap-preview-meta">
-        <span>{{ t("wifi_guest_ap.preview_channel") }} {{ preview?.channel ?? dash }}</span>
-        <span>{{ t("wifi_guest_ap.preview_pool") }} {{ preview?.range_start }} – {{ preview?.range_end }}</span>
+        <span
+          >{{ t("wifi_guest_ap.preview_channel") }}
+          {{ preview?.channel ?? dash }}</span
+        >
+        <span
+          >{{ t("wifi_guest_ap.preview_pool") }} {{ preview?.range_start }} –
+          {{ preview?.range_end }}</span
+        >
       </div>
       <pre class="wgap-code">{{ preview?.hostapd_config }}</pre>
     </NModal>

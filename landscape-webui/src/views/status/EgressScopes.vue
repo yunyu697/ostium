@@ -944,7 +944,9 @@ const ledeText = computed(() => {
                   <i v-if="latencyItem(wiring)?.available">
                     {{ latencyItem(wiring)?.p95_ms }} ms · p95
                   </i>
-                  <i v-else class="lat-muted">{{ latencyEmptyLabel(wiring) }}</i>
+                  <i v-else class="lat-muted">{{
+                    latencyEmptyLabel(wiring)
+                  }}</i>
                 </div>
 
                 <div
@@ -1060,7 +1062,9 @@ const ledeText = computed(() => {
                 :key="event.event_id"
                 class="event-row"
               >
-                <div class="event-time">{{ formatTime(event.occurred_at) }}</div>
+                <div class="event-time">
+                  {{ formatTime(event.occurred_at) }}
+                </div>
                 <div class="event-body">
                   <div class="event-head">
                     <n-tag
@@ -1312,13 +1316,11 @@ const ledeText = computed(() => {
   padding: 56px 0;
 }
 
-
 .section-hint {
   color: var(--n-text-color-3);
   font-size: 12px;
   text-align: right;
 }
-
 
 /* 出口延迟：p50 实心、p50–p95 淡填、p95–max 斜纹；所有行共用一个横轴。 */
 .lat-bars {
@@ -1475,7 +1477,6 @@ const ledeText = computed(() => {
   font-size: 11px;
   color: var(--hig-text3);
 }
-
 
 /* 行内次级动作：显式按钮，热区不低于 32px（DPP 可点击行口径）。 */
 .detail-btn {

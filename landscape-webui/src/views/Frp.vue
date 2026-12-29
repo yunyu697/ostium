@@ -517,10 +517,7 @@ onMounted(async () => {
             </NButton>
             <!-- 更新是"顺手看一眼"的动作，有新版只在文字上体现（检验更新 v0.63.0），
                  不升成主色：页里主按钮只留服务启停与配置保存各一个（C3）。 -->
-            <NButton
-              :loading="updateBusy"
-              @click="openUpdatePanel"
-            >
+            <NButton :loading="updateBusy" @click="openUpdatePanel">
               {{ checkUpdateText }}
             </NButton>
             <NButton quaternary @click="openLogs">
@@ -679,7 +676,8 @@ onMounted(async () => {
           </template>
         </ListTable>
       </div>
-      <div v-if="panelHint" class="frp-hint-bar">{{ panelHint }}</div>    </div>
+      <div v-if="panelHint" class="frp-hint-bar">{{ panelHint }}</div>
+    </div>
 
     <NModal
       v-model:show="updateOpen"

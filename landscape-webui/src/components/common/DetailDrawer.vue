@@ -26,7 +26,9 @@ const emit = defineEmits<{ (e: "close"): void }>();
   <aside v-if="props.open" class="list-drawer">
     <div class="list-drawer__head">
       <span class="list-drawer__title">{{ props.title }}</span>
-      <span v-if="props.sub" class="list-drawer__sep" aria-hidden="true">·</span>
+      <span v-if="props.sub" class="list-drawer__sep" aria-hidden="true"
+        >·</span
+      >
       <span v-if="props.sub" class="list-drawer__sub">{{ props.sub }}</span>
       <span
         v-if="props.state"

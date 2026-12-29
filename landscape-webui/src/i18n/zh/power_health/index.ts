@@ -13,7 +13,8 @@ export default {
   group_ups: "UPS",
   group_disk: "磁盘与阈值",
   section_probe: "手动采样",
-  probe_note: "向 {n} 个在用对象各读一次：调用 upsc 与 smartctl，约 2–5 秒返回；不断电、不重启、不卸载磁盘。",
+  probe_note:
+    "向 {n} 个在用对象各读一次：调用 upsc 与 smartctl，约 2–5 秒返回；不断电、不重启、不卸载磁盘。",
   probe_none: "没有可采样的对象：先在配置段启用一项，并确认对应工具已安装",
   tools_note: "upsc / smartctl 缺哪个就跳过哪个对象",
   section_events: "最近记录",

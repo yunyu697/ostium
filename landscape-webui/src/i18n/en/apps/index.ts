@@ -32,9 +32,11 @@ export default {
   lede_running: "Running · listening on {listen}",
   lede_running_noport: "Running, but the status API reports no listen address",
   lede_running_mesh: "Running — mesh and peer state in the tables below",
-  lede_enabled: "Installed and set to start with the system, currently not running",
+  lede_enabled:
+    "Installed and set to start with the system, currently not running",
   lede_stopped: "Installed with autostart off; start it manually to run",
-  lede_residual: "Not installed, but this app's configuration is still on the box: re-enable it or uninstall it",
+  lede_residual:
+    "Not installed, but this app's configuration is still on the box: re-enable it or uninstall it",
   lede_absent: "Neither installed nor left behind",
   cap_proxy: "Proxy",
   cap_tun: "TUN",

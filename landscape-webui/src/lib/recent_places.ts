@@ -61,7 +61,8 @@ export function record_place(path: string, name: string): void {
     const raw = s.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as RecentPlace[];
-      if (Array.isArray(parsed)) list = parsed.filter((p) => p && p.path && p.name);
+      if (Array.isArray(parsed))
+        list = parsed.filter((p) => p && p.path && p.name);
     }
   } catch {
     list = [];
@@ -104,7 +105,11 @@ export function rel_stamp(at: number, now = Date.now()): Stamp {
   const p = (n: number) => String(n).padStart(2, "0");
   const d = new Date(at);
   const nd = new Date(now);
-  const day0 = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate()).getTime();
+  const day0 = new Date(
+    nd.getFullYear(),
+    nd.getMonth(),
+    nd.getDate(),
+  ).getTime();
   const day1 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diff = Math.round((day0 - day1) / 86_400_000);
   const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;

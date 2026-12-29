@@ -2,7 +2,8 @@ export default {
   title: "出口与双活",
   subtitle:
     "mihomo 与 sing-box 的接线、主备出口和切换记录。成员按客户端源地址归属到各自作用域。",
-  lede_live: "当前出口 {active} · 备用 {standby} · 1 小时切换 {n} 次 · 上次 {at}",
+  lede_live:
+    "当前出口 {active} · 备用 {standby} · 1 小时切换 {n} 次 · 上次 {at}",
   nav_aria: "分区导航",
   nav_now: "现状",
   nav_path: "路径",

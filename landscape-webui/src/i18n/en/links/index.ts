@@ -49,7 +49,6 @@ export default {
   hosts_n: "{n} devices",
   empty: {
     title: "No link objects",
-    hint:
-      "Neither a WAN link nor a LAN interface is registered yet; the first row appears once a link exists.",
+    hint: "Neither a WAN link nor a LAN interface is registered yet; the first row appears once a link exists.",
   },
 };

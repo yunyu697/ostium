@@ -137,90 +137,100 @@ type HealthStatus = "ok" | "warn" | "unknown";
 
 const temp_max = computed(() => power.value?.config?.smart_temp_max_c ?? null);
 
-const health = computed<{ key: string; s: HealthStatus; text: string }[]>(() => {
-  const rows: { key: string; s: HealthStatus; text: string }[] = [];
+const health = computed<{ key: string; s: HealthStatus; text: string }[]>(
+  () => {
+    const rows: { key: string; s: HealthStatus; text: string }[] = [];
 
-  const disk = power.value?.disk;
-  if (!disk || disk.state === "unavailable") {
-    rows.push({
-      key: "disk",
-      s: "unknown",
-      text: t("about.h_disk_na", { reason: disk?.reason || "—" }),
-    });
-  } else if (disk.state === "healthy") {
-    rows.push({ key: "disk", s: "ok", text: t("about.h_disk_ok") });
-  } else {
-    rows.push({
-      key: "disk",
-      s: "warn",
-      text: t("about.h_disk_warn", { reason: disk.warn_reasons?.[0] || "—" }),
-    });
-  }
-
-  rows.push({
-    key: "mem",
-    s: mem_pct.value === null ? "unknown" : "ok",
-    text:
-      mem_pct.value === null
-        ? t("about.h_mem_na")
-        : t("about.h_mem", { pct: Math.round(Number(mem_pct.value)) }),
-  });
-
-  const temp = disk?.temperature_c ?? null;
-  if (temp === null) {
-    rows.push({ key: "temp", s: "unknown", text: t("about.h_temp_na") });
-  } else {
-    const over = temp_max.value !== null && temp > temp_max.value;
-    rows.push({
-      key: "temp",
-      s: over ? "warn" : "ok",
-      text:
-        temp_max.value !== null
-          ? t("about.h_temp", { t: temp, max: temp_max.value })
-          : t("about.h_temp_only", { t: temp }),
-    });
-  }
-
-  const has_kernel = Object.values(kernel_versions.value).some((v) => v);
-  rows.push({
-    key: "kernel",
-    s: has_kernel ? "ok" : "warn",
-    text: has_kernel
-      ? t("about.h_kernel", { v: kernel_text.value })
-      : t("about.h_kernel_none"),
-  });
-
-  const cur = rev_cur.value;
-  const prev = rev_prev.value;
-  if (!cur) {
-    rows.push({ key: "rev", s: "unknown", text: t("about.h_rev_none") });
-  } else {
-    const sha = cur.sha256.slice(0, 8);
-    if (!prev) {
+    const disk = power.value?.disk;
+    if (!disk || disk.state === "unavailable") {
       rows.push({
-        key: "rev",
+        key: "disk",
         s: "unknown",
-        text: t("about.h_rev_one", { sha }),
+        text: t("about.h_disk_na", { reason: disk?.reason || "—" }),
       });
-    } else if (prev.sha256 === cur.sha256) {
-      rows.push({ key: "rev", s: "ok", text: t("about.h_rev_same", { sha }) });
+    } else if (disk.state === "healthy") {
+      rows.push({ key: "disk", s: "ok", text: t("about.h_disk_ok") });
     } else {
-      rows.push({ key: "rev", s: "warn", text: t("about.h_rev_diff", { sha }) });
+      rows.push({
+        key: "disk",
+        s: "warn",
+        text: t("about.h_disk_warn", { reason: disk.warn_reasons?.[0] || "—" }),
+      });
     }
-  }
 
-  const n = backup_total.value;
-  rows.push({
-    key: "backup",
-    s: n > 0 ? "ok" : "warn",
-    text:
-      n > 0
-        ? t("about.h_backup", { n, date: short_date(backup_latest.value) })
-        : t("about.h_backup_none"),
-  });
+    rows.push({
+      key: "mem",
+      s: mem_pct.value === null ? "unknown" : "ok",
+      text:
+        mem_pct.value === null
+          ? t("about.h_mem_na")
+          : t("about.h_mem", { pct: Math.round(Number(mem_pct.value)) }),
+    });
 
-  return rows;
-});
+    const temp = disk?.temperature_c ?? null;
+    if (temp === null) {
+      rows.push({ key: "temp", s: "unknown", text: t("about.h_temp_na") });
+    } else {
+      const over = temp_max.value !== null && temp > temp_max.value;
+      rows.push({
+        key: "temp",
+        s: over ? "warn" : "ok",
+        text:
+          temp_max.value !== null
+            ? t("about.h_temp", { t: temp, max: temp_max.value })
+            : t("about.h_temp_only", { t: temp }),
+      });
+    }
+
+    const has_kernel = Object.values(kernel_versions.value).some((v) => v);
+    rows.push({
+      key: "kernel",
+      s: has_kernel ? "ok" : "warn",
+      text: has_kernel
+        ? t("about.h_kernel", { v: kernel_text.value })
+        : t("about.h_kernel_none"),
+    });
+
+    const cur = rev_cur.value;
+    const prev = rev_prev.value;
+    if (!cur) {
+      rows.push({ key: "rev", s: "unknown", text: t("about.h_rev_none") });
+    } else {
+      const sha = cur.sha256.slice(0, 8);
+      if (!prev) {
+        rows.push({
+          key: "rev",
+          s: "unknown",
+          text: t("about.h_rev_one", { sha }),
+        });
+      } else if (prev.sha256 === cur.sha256) {
+        rows.push({
+          key: "rev",
+          s: "ok",
+          text: t("about.h_rev_same", { sha }),
+        });
+      } else {
+        rows.push({
+          key: "rev",
+          s: "warn",
+          text: t("about.h_rev_diff", { sha }),
+        });
+      }
+    }
+
+    const n = backup_total.value;
+    rows.push({
+      key: "backup",
+      s: n > 0 ? "ok" : "warn",
+      text:
+        n > 0
+          ? t("about.h_backup", { n, date: short_date(backup_latest.value) })
+          : t("about.h_backup_none"),
+    });
+
+    return rows;
+  },
+);
 
 const health_ok = computed(
   () => health.value.filter((r) => r.s === "ok").length,

@@ -36,7 +36,16 @@ export default {
     mtu: "单包大小",
     hosts: "经它出去",
   },
-  unit: { mbps: "Mbps", ms: "ms", pct: "%", days: "天", hours: "小时", minutes: "分钟", mtu: "字节", hosts: "台" },
+  unit: {
+    mbps: "Mbps",
+    ms: "ms",
+    pct: "%",
+    days: "天",
+    hours: "小时",
+    minutes: "分钟",
+    mtu: "字节",
+    hosts: "台",
+  },
   unprobed: "未探测",
   unknown: "—",
   no_source: "无字段",
@@ -71,7 +80,8 @@ export default {
   health_worst_none: "窗口内没有最差值",
 
   ports_title: "经此链路的 {n} 条端口转发",
-  ports_note: "按最近改动排序 · 静态 NAT 只有入向，也没有命中字段，「命中」「占本链路」两列不出",
+  ports_note:
+    "按最近改动排序 · 静态 NAT 只有入向，也没有命中字段，「命中」「占本链路」两列不出",
   ports_new: "新建转发",
   ports_chip_in: "入 {n}",
   col: {
@@ -86,14 +96,22 @@ export default {
   port_on: "生效",
   port_off: "停用",
   ports_empty_title: "这条链路还没有端口转发",
-  ports_empty_hint: "转发规则要绑到这条链路才出现在这里；不绑也能用，但不归属任何链路。",
+  ports_empty_hint:
+    "转发规则要绑到这条链路才出现在这里；不绑也能用，但不归属任何链路。",
   ports_empty_action: "去端口转发新建",
   use_unfilled: "用途未填",
 
   panel_now: "现在",
-  pk: { ext: "外部端口", inner: "内部地址", proto: "协议", source: "来源限制", changed: "最近改动" },
+  pk: {
+    ext: "外部端口",
+    inner: "内部地址",
+    proto: "协议",
+    source: "来源限制",
+    changed: "最近改动",
+  },
   pk_source_any: "任意来源",
-  panel_hits_note: "没有逐条命中记录：静态 NAT 没有命中字段，这里不给次数、也不给来源设备。",
+  panel_hits_note:
+    "没有逐条命中记录：静态 NAT 没有命中字段，这里不给次数、也不给来源设备。",
   panel_impact_title: "停掉它会影响谁",
   panel_impact: "停用后这条转发不再生效；内网访问不经过这条规则。",
   panel_basis: "判定依据",

@@ -49,7 +49,9 @@ const onlineText = computed(() =>
         custom
         v-slot="{ href, navigate }"
       >
-        <a :href="href" @click="navigate">{{ t("overview_ext.clients_open") }}</a>
+        <a :href="href" @click="navigate">{{
+          t("overview_ext.clients_open")
+        }}</a>
       </RouterLink>
     </div>
     <div class="ov-card-b">
@@ -68,9 +70,13 @@ const onlineText = computed(() =>
           <span class="v">{{ sizeText(row.bytes) }}</span>
         </div>
       </div>
-      <div v-else class="ov-eg-empty">{{ t("overview_ext.clients_empty") }}</div>
+      <div v-else class="ov-eg-empty">
+        {{ t("overview_ext.clients_empty") }}
+      </div>
       <div class="ov-cl-foot">
-        <span>{{ t("overview_ext.clients_foot_online", { n: onlineText }) }}</span>
+        <span>{{
+          t("overview_ext.clients_foot_online", { n: onlineText })
+        }}</span>
         <span v-if="props.total !== null">
           {{ t("overview_ext.clients_foot_all", { n: props.total }) }}
         </span>
