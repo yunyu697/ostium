@@ -32,7 +32,7 @@ import AppMark from "@/components/apps/AppMark.vue";
 import PortOwnerCard from "@/components/apps/PortOwnerCard.vue";
 import ServiceAppsCard from "@/components/platform/ServiceAppsCard.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
-import { APP_ROUTE } from "@/router/navigation";
+import { appRouteOf } from "@/router/navigation";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -279,9 +279,10 @@ function configure(kind: string) {
   open.value = true;
 }
 
-/** 详情页（启停、信息面、日志）以前只能手输 URL 才到得了，从卡片补一个入口。 */
-function openDetail(kind: string) {
-  const name = APP_ROUTE[kind];
+/** 设置落点在 `APP_ROUTE` 一张表里（四个核心应用走 AppDetail，AdGuard / Mosquitto /
+ *  Docker 走各自功能页）。表里查不到就不出按钮——宁可少一个入口，也不留点了不动的按钮。 */
+function openSettings(kind: string) {
+  const name = appRouteOf(kind);
   if (name) router.push({ name });
 }
 
@@ -474,12 +475,12 @@ onMounted(reload);
             </n-button>
 
             <n-button
-              v-if="app.installed"
+              v-if="app.installed && appRouteOf(app.kind)"
               size="small"
               class="app-btn app-btn--quiet"
-              @click="openDetail(app.kind)"
+              @click="openSettings(app.kind)"
             >
-              {{ t("apps.act_detail") }}
+              {{ t("apps.act_settings") }}
             </n-button>
 
             <!-- 没装、只剩一份配置：给的是「清除配置」，不是「卸载」 -->

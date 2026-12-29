@@ -77,7 +77,7 @@ export default {
   act_enable: "启用",
   act_disable: "停用",
   act_reenable: "重新启用",
-  act_detail: "详情",
+  act_settings: "设置",
   act_uninstall: "卸载",
   act_purge: "清除配置",
   disable_title: "停用 {name}？",

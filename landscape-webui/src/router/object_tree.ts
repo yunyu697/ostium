@@ -189,18 +189,6 @@ export const RAIL_GROUPS: RailGroup[] = [
   },
 ];
 
-/** 应用实例 → 路由名。mihomo / sing-box / tailscale / zerotier 走 APP_ROUTE（详情页）；
- *  AdGuard / Mosquitto / Docker 各自有独立页。没有落点的应用不列，不编假入口。 */
-export const APP_ROUTE_ALL: Record<string, string> = {
-  mihomo: "routes.app-mihomo",
-  "sing-box": "routes.app-singbox",
-  tailscale: "routes.app-tailscale",
-  zerotier: "routes.app-zerotier",
-  adguard: "routes.adguard",
-  mosquitto: "routes.mosquitto",
-  docker: "routes.docker",
-};
-
 /** 应用 IC 徽标（帧 L25–29 的两字样式） */
 export const APP_BADGE: Record<string, string> = {
   mihomo: "mi",

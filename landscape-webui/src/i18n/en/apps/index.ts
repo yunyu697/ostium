@@ -78,7 +78,7 @@ export default {
   act_enable: "Enable",
   act_disable: "Disable",
   act_reenable: "Re-enable",
-  act_detail: "Details",
+  act_settings: "Settings",
   act_uninstall: "Uninstall",
   act_purge: "Clear config",
   disable_title: "Disable {name}?",

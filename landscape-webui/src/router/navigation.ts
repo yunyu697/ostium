@@ -13,13 +13,29 @@ export interface NavigationItem {
   disabled?: boolean;
 }
 
-/** kind → 该应用自己的路由名。应用管理页的卡片靠这个跳详情。 */
+/**
+ * kind → 该应用「设置」落在哪一页。卡片上的设置按钮、侧栏应用行都读这一份，
+ * 全站只有这一张表（原先还有一份 `APP_ROUTE_ALL`，两份表必然漂移）。
+ *
+ * 四个核心应用（mihomo / sing-box / tailscale / zerotier）的设置是
+ * `AppDetail`（`/apps/<kind>`，同一个组件按 props 分 kind）；AdGuard /
+ * Mosquitto / Docker 不另造设置页，落它们各自的功能页——页面里就是那份配置，
+ * 再复制一份设置表单只会出现两处可改的地方。
+ */
 export const APP_ROUTE: Record<string, string> = {
   mihomo: "routes.app-mihomo",
   "sing-box": "routes.app-singbox",
   tailscale: "routes.app-tailscale",
   zerotier: "routes.app-zerotier",
+  adguard: "routes.adguard",
+  mosquitto: "routes.mosquitto",
+  docker: "routes.docker",
 };
+
+/** 某类应用的设置落点；没有落点返回 undefined（调用方据此不出按钮，而非点了不动）。 */
+export function appRouteOf(kind: string): string | undefined {
+  return APP_ROUTE[kind];
+}
 
 /**
  * 侧栏结构按 `docs/design/proposals/ostium-ia.html` 的 NAV 逐组对齐：

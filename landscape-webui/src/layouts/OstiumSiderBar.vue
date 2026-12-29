@@ -66,10 +66,13 @@ import {
 } from "@/api/systemConfigRevision";
 import type { NetDev } from "@/lib/network/dev";
 import type { IfaceRealtimeStat } from "@landscape-router/types/api/schemas";
-import { navigation, type NavigationItem } from "@/router/navigation";
+import {
+  appRouteOf,
+  navigation,
+  type NavigationItem,
+} from "@/router/navigation";
 import {
   APP_BADGE,
-  APP_ROUTE_ALL,
   RAIL_GROUPS,
   RAIL_NOTE_KEY,
   badgeOfIface,
@@ -341,7 +344,7 @@ const duplicatedIface = computed(() =>
 
 const appRows = computed<RailRow[]>(() =>
   appsCatalog.enabledKinds.flatMap((kind) => {
-    const name = APP_ROUTE_ALL[kind];
+    const name = appRouteOf(kind);
     if (!name) return [];
     return [
       {
