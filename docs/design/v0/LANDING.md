@@ -1258,3 +1258,69 @@ N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.
 探针：`refocus-2026-12-27\node\probe-n63-real.mjs`（puppeteer 直连 220，`ignore-certificate-errors`，注入系统 token，两档视口 + 应用页，不 mock 任何请求）。
 
 门禁：`scripts/ci_local.sh --strict` 17 项全绿（`sha=3bbd1a4de`）；`release_220.sh` 部署 verify 四项一致（二进制 72,484,432 B、sha256 `578dbcde0fabb6e4…`、`/api/version git=3bbd1a4de`、web index `a2fbf2172ebea715…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-3bbd1a4de-20261229-145508`。
+### §6.46 N64：左栏「接口 · 物理」成员判据改 `physical`，端口读数改三档（26.14.4 / `48a81b122`）
+
+#### 帧元素
+
+帧 f-t2 左栏两组：L232 组头「接口 · 物理」，L233–235 三行 `eth0 · 2.5G 1G 全双工` / `eth1 · 2.5G 807M` / `wlan0 · 5G 21 台`；L227 组头「链路 · WAN / LAN」，L228–231 四行。帧 L21/L22 的端口读数是两种形态：协商速率+双工，或吞吐。
+
+#### 落点
+
+| 件 | 文件 | 改动 |
+| --- | --- | --- |
+| 成员判据 / 读数 / 切分 | `landscape-webui/src/lib/rail/iface_rows.ts`（新） | `iface_facts`、`select_port_facts`、`port_reading`、`format_link_speed`、`format_port_rate`、`split_iface_rows`、`duplicate_ifindex` |
+| 左栏接线 | `landscape-webui/src/layouts/OstiumSiderBar.vue` | `wanRows` 改由 WanLink 生成、`ifaceRows` 改由 `split_iface_rows` 生成、新增 `iface-port` 读数分支、`loadObjects()` 并取 `link-diagnostics` 与 `wan-links`、端口读数 15s 跟随刷新 |
+| 行类型 | `landscape-webui/src/router/object_tree.ts` | `RailReading` 加 `iface-port`、`RailRow` 加 `ifindex` |
+| 接口契约 | `landscape-webui/src/api/systemLinkDiagnostics.ts` | 三字段 + `get_link_diagnostics({ethtool})` |
+| 后端 | `landscape-webserver/src/system/link_diag.rs` | `rx_bps/tx_bps/rate_window_secs`、`RateSample` 内存差分（15s 窗口）、`rate_deltas` 纯函数、`LinkDiagQuery{ethtool}` |
+| 文案 | `src/i18n/{zh,en}/routes.ts` | `rail_iface_link_duplex` / `rail_duplex_full` / `rail_duplex_half` |
+
+#### 机侧读数（220，部署 `git=48a81b122`、`version=26.14.4`）
+
+| 项 | 读数 |
+| --- | --- |
+| 链路组 | `ENS18 11.6M↓`、`br-lan 0 台` |
+| 接口 · 物理组 | `ens19 0`（一行） |
+| 左栏合计 | 19 行 / 18 个读数 / `未知` 0 个 |
+| chips | 全部 19 · 链路 1 · 设备 2 · 应用 7 |
+| `link-diagnostics?ethtool=false` | 10 个口；`physical=true` 只有 `ens18`(idx 2)、`ens19`(idx 3)；`window 15`；`ens18 rx_bps 9214 / tx_bps 5296`；`ens19 rx_bps 0 / tx_bps 0` |
+| `services/wan-links` | 1 条 `id=26f5f2f0…`、`name=""`、`attach_iface_name="ens18"` |
+
+#### 与帧不同（现场事实，不是缺口）
+
+1. **接口组 1 行 vs 帧 3 行**：220 只有 `ens18`、`ens19` 两个硬件口。`ens18` 已被 WanLink 占用作链路行，物理组让开这个 ifindex（一个 ifindex 在左栏只出现一次），余 `ens19` 一行。
+2. **帧 L21「1G 全双工」在本现场不可达**：`/sys/class/net/ens18|ens19/speed = -1`、`duplex = unknown`，`ethtool` 在 220 上同样报 Unknown（virtio 网卡）。第一档取不到，落到第二档。
+3. **`ens19 0` vs 帧 `807M`**：端口空转，sysfs 差分 `rx 0 / tx 0`，读数是 0 bps。帧那台机器上有真流量；不是把 0 写成「未知」。
+4. **行名不带 `· 2.5G`**：帧行名把链路速率串进名字（`eth0 · 2.5G`）。这里协商速率取不到，名字不能编链路速率，只写端口名。
+5. **链路组 2 行 vs 帧 4 行**：现场 WanLink 对象 1 条、LAN 桥 1 条（`br-lan`）。
+
+#### 落地改动
+
+1. **成员判据单一来源**：`iface_facts()` 只认 `link-diagnostics` 的 `physical`（后端 `device` 目录是否存在）。删掉 `isWan/isBridge/isPhysical` 那套「dev_kind 不是 bridge/vlan、名字不是 ppp」的猜法——正是它把 `mihomo-tun`、`tailscale0`、`ztad7qb777`、`veth1544457` 四个虚拟口当成硬件口，四个都没有速率，于是整组四行写「未知」。
+2. **诊断没拿到时物理组为空**：不退回猜法，也不拿端口名去猜（宁可不显示）。
+3. **链路行来自链路对象**：`split_iface_rows()` 用 WanLink 的 `attach_iface_name` 找口，`label = name || attach_iface_name.toUpperCase()`；行键 `wan{index}`，`ifindex` 随行进 `RailRow`。
+4. **端口读数三档**：`port_reading()` 依次取「协商速率+双工 → `rx_bps+tx_bps` 吞吐 → 不出数」。第三档写空字符串，不写「未知」——帧里没有这个值形态。双工只在速率同时存在时出，单独一个「全双工」不是读数。
+5. **后端补 sysfs 差分**：`poll_once()` 每 15s 记一次 `statistics/rx_bytes|tx_bytes`，与上一轮计数差分算 bps 存进内存 `RateSample`；`snapshot()` 只搬运上一轮算好的速率，不在请求里现算（否则窗口长度随访问节奏变）。计数变小（网卡重建）那一轮该口不出数，不把重置算成负速率。
+6. **`ethtool` 变可选查询参数**：侧栏是常驻组件，常态刷新传 `?ethtool=false` 只读 sysfs，不再每次起十来个 ethtool 进程；轻量采样的 note 改口径为「本次采样未调用 ethtool」，不再冒充「ethtool 不可用」。
+7. **同一对象两行的闸**：`duplicate_ifindex()` 返回重复 ifindex，空数组才通过；单测覆盖「链路行与端口行抢同一个口」。
+
+#### 推翻判死
+
+- **「虚拟口也有端口读数」这条路判死推翻**。N64 取证阶段曾按「`iface_stats` 里没有条目 ⇒ 这些口没有流量 ⇒ 只能留未知」设想给虚拟口补数。实际情况是 eBPF 的 `iface_stats` 只覆盖挂了 `clsact` 的口（220 只有 `ens18` 与 `br-lan`），「没有条目」不等于「没有流量」；而 `/sys/class/net/*/statistics` 是内核计数、覆盖所有网口。端口读数的正确来源是 sysfs 差分，不是 eBPF。
+- **「接口组保持名字猜法、只补读数」判死推翻**：猜法本身就是那四行「未知」的来源，补读数只是把错对象美容。
+
+#### 降级
+
+1. **端口读数与 WAN 行不是同一来源、也不是同一窗口**：WAN 行用 eBPF `iface_stats`（5s 刷新），端口读数用 sysfs 差分（15s 窗口）。两处读数不可互相校验，也不做统一；这套分工只适用于「WAN 行看链路流量、端口行看硬件口」这个用法。
+2. **帧 L21 的协商速率形态在本现场不可达**：要出 `1G 全双工`，得换成能报 speed/duplex 的物理网卡（virtio 报不出来）。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 一屏 | `Temp\n64-fin\n64-real-2560.png` | 237,344 |
+| 1440 一屏 | `Temp\n64-fin\n64-real-1440.png` | 94,769 |
+
+探针：`probe-n64-dump.mjs`（puppeteer 直连 220、`--ignore-certificate-errors`、注入系统 token、两档视口、逐组逐行导出 name/val，不 mock 任何请求）。
+
+门禁：`scripts/ci_local.sh --strict` 17 项全绿（`sha=48a81b122`）；`link_diag` 单测 9/9（新增 `rate_deltas` 四例：两样本前不出数、窗口 0 不出数、bps 换算、计数重置与单方向归零不出数、静止口给 0）；前端 `vue-tsc` 0 错 / `vitest` 30 文件 192 例 / `build` 通过 / `frame:check` 通过。部署 verify 四项一致（二进制 72,519,888 B、`sha256 cdf882b51de0dfe5…`、`/api/version git=48a81b122`、web index `5a68b323f5534dca…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-48a81b122-20261229-161555`。
