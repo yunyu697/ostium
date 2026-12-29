@@ -225,6 +225,15 @@ fn iface_rank(state: &str) -> u8 {
     }
 }
 
+/// 同名同状态时按"是不是那块真网卡"再排一次：`ens/eth/enp/eno/ppp/wg/wlan/bond` 这类
+/// 物理口与主口在前，`br-/docker/veth/virbr/lo/tun` 这类虚拟与网桥垫底。默认口落在
+/// WAN 口上比落在 docker 网桥上合理——桥上的流量按容器分，抓它看不出路由在做什么。
+fn iface_kind(name: &str) -> u8 {
+    const MAIN: [&str; 10] =
+        ["ens", "eth", "enp", "eno", "enx", "ppp", "wg", "wlan", "wlp", "bond"];
+    if MAIN.iter().any(|p| name.starts_with(p)) { 0 } else { 1 }
+}
+
 fn read_ifaces_in(root: &Path) -> Vec<CaptureIface> {
     let mut out = Vec::new();
     let Ok(entries) = fs::read_dir(root) else {
@@ -248,7 +257,12 @@ fn read_ifaces_in(root: &Path) -> Vec<CaptureIface> {
             state,
         });
     }
-    out.sort_by(|a, b| iface_rank(&a.state).cmp(&iface_rank(&b.state)).then(a.name.cmp(&b.name)));
+    out.sort_by(|a, b| {
+        iface_rank(&a.state)
+            .cmp(&iface_rank(&b.state))
+            .then(iface_kind(&a.name).cmp(&iface_kind(&b.name)))
+            .then(a.name.cmp(&b.name))
+    });
     out
 }
 
@@ -552,6 +566,7 @@ mod tests {
         for (name, mac, state) in [
             ("br-lan", "b2:88:d3:1a:a9:05", "down"),
             ("ens18", "bc:24:11:8d:5b:0f", "up"),
+            ("br-5e9bc0f33e57", "02:42:9f:d7:ed:4d", "up"),
             ("tailscale0", "", "unknown"),
         ] {
             let dir = root.join(name);
@@ -561,7 +576,8 @@ mod tests {
         }
         let got = read_ifaces_in(root);
         let names: Vec<&str> = got.iter().map(|i| i.name.as_str()).collect();
-        assert_eq!(names, ["ens18", "tailscale0", "br-lan"]);
+        // 机器上同为 up 的还有 docker 网桥；默认口要落在 ens18 这种主口上，不在桥上
+        assert_eq!(names, ["ens18", "br-5e9bc0f33e57", "tailscale0", "br-lan"]);
         assert_eq!(got[0].state, "up");
     }
 }
