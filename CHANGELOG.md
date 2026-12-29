@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.14.6 — 2026-12-29
+
+### `/links` 补「虚拟私有」与「容器网段」两类行（N53，`git=7c18466e7`）
+
+- 帧 f-t2 的 L340–367 两行此前在清单里没有：`Tailscale 出口 / 虚拟网 · 4 节点 · 出口节点 1 / 虚拟私有`、`Docker 网桥 / docker0 · 3 容器 / 172.17.0.0/16 / 容器网段`。§6.35 的覆盖表曾把两行记成「无后端源」，实际字段都在既有接口里——`/apps/tailscale/status` 的 `peer_count` / `online_peers` / `prefs.exit_node_id`，`/docker/networks` 的网络对象 `iface_name` / `containers` / `ip_info`。两个接口都是既有路由，没有为这两行新增后端接口。
+- 行组装收在 `landscape-webui/src/lib/links/extra_rows.ts` 的 `subnet_text` / `docker_bridge_rows` / `tailscale_sub_parts`，视图只喂数据不拼字符串，12 例单测。
+- **首轮取证照出两处口径错误**，同批修：① 后端 `convert_network` 对所有网络都拼 `br-{id[..12]}` 当接口名，连 `host` / `null` / 无 driver 的内置网络也给出 `br-72cc3466000e` 这类本机不存在的接口，清单照着出了两行假行——改为 `pick_iface_name()` 先按 driver 判（只认 `bridge` / `macvlan` / `ipvlan`），再用 `get_interface_index_by_name` 验接口真实存在，4 例单测。② 前端把「数组第一个网桥」当帧上的「Docker 网桥」，现场第一个是 `br-13620f6862c6`、`docker0` 被挤到第四行且缺网段——改为 `docker0` 固定占帧位并取帧名，其余按接口名升序带网络名，现场没有 `docker0` 时任何行都不套帧名（2 例单测）。
+- 220 真机（`26.14.6 / git=7c18466e7`）两档一致四行：`ens18 / 静态 · ens18 / 静态地址`、`Tailscale 出口 / 虚拟网 · 3 节点 · 出口节点 0 / 虚拟私有 / 2 台`、`Docker 网桥 / docker0 · 0 容器 · 172.17.0.0/16 / 容器网段 / 0 容器`、`Docker netdata_default / br-5e9bc0f33e57 · 1 容器 · 172.19.0.0/16`；`未知` 0、`doc_overflow` 0、console 0 错。质量两列照帧第二行样式写「— 未探测」（虚拟网与容器网段没有探测源），`tailscale0` / `docker0` 不在 `interfaces/all_old` 清单里故吞吐恒 0。判据进 `LANDING §6.48`。
+
 ## 26.14.5 — 2026-12-29
 
 ### 门禁：`Code Quality Check` 的前端类型检查补上类型生成（N66）

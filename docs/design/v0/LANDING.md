@@ -622,8 +622,8 @@ N47 之后剩下的缺口不是页面，而是链路：帧 `screens.html` 里的
 | --- | --- | --- |
 | WAN 链路（PPPoE / DHCP / 静态） | `services/wan-links` + `wan-links/status` | 有 |
 | 内网口 / 桥接 / 无线回传 | `interfaces/all_old`（`zone_type=lan`，`dev_kind` 分桥/无线） | 有 |
-| 虚拟私有（Tailscale 出口 / 节点数） | 无按对象的节点计数接口 | 缺，进 N53 |
-| 容器网段（Docker 网桥 / 容器数） | 只有容器列表，没有网络对象接口 | 缺，进 N53 |
+| 虚拟私有（Tailscale 出口 / 节点数） | `apps/tailscale/status`（`peer_count` / `online_peers` / `prefs.exit_node_id`） | 有（N53 接住，§6.48） |
+| 容器网段（Docker 网桥 / 容器数） | `docker/networks`（网络对象 `iface_name` / `containers` / `ip_info`） | 有（N53 接住，§6.48） |
 
 ### 两档机侧读数（`probe-links.mjs`，夹具：3 WAN + 3 LAN 接口）
 
@@ -1399,3 +1399,77 @@ BR  br-lan 桥接      / 4 口
 探针：`Temp\n65_shot.mjs`（playwright-core 直连 220、`ignoreHTTPSErrors`、注入系统 token、两档视口、逐组逐行导出 badge/name/value、统计 `未知` 与 `doc_overflow`，不 mock 任何请求）。两图经 `FileBatchUpload` 上传后 `curl -sL` GET 复核：200 / `image/png` / 字节数与本地一致（306,670 与 135,213）。
 
 门禁：`scripts/ci_local.sh` 六个 job 全部覆盖且全绿、17 项全绿盖章（`sha=53c6e0bfd`）；`link_rows.test.ts` 18 例（含徽标三例）。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `769e86c7a50c24f6…`、`/api/version git=53c6e0bfd version=26.14.5`、web 资产 7 个引用逐个 sha256 对齐），回滚点 `/root/.ostium/bak-deploy-53c6e0bfd-20261229-184631`。
+
+### §6.48 N53：`/links` 补「虚拟私有」与「容器网段」两类行（26.14.6 / `7c18466e7`）
+
+#### 帧元素
+
+帧 f-t2 L340–353 一行、L354–367 一行，九列逐字：
+
+```
+Tailscale 出口                     / 虚拟网 · 4 节点 · 出口节点 1   / 虚拟私有 / 在用 / 48 / 12 / 28ms · 0.2% / 0 / 2 台 / 进入 →
+Docker 网桥                        / docker0 · 3 容器 · 172.17.0.0/16 / 容器网段 / 在用 / 12 / 3  / 0.3ms · 0.0% / 0 / 3 容器 / 进入 →
+```
+
+两行都是「对象名 + 三段副行」的形态：副行每段各自有字段（节点数、出口节点、网桥名、容器数、网段），不是一段拼接文案。
+
+#### 落点
+
+| 件 | 文件 | 改动 |
+| --- | --- | --- |
+| 行源 | `landscape-webui/src/api/docker.ts` | 新增 `DockerNetworkInfo` 与 `get_docker_networks()`（`GET /docker/networks`，不新增后端路由） |
+| 行口径 | `landscape-webui/src/lib/links/extra_rows.ts`（新）、`extra_rows.test.ts`（新） | `subnet_text`、`docker_bridge_rows`（默认网桥 `docker0` 占帧位、其余按接口名升序）、`tailscale_sub_parts`；12 例单测 |
+| 清单接线 | `landscape-webui/src/views/Links.vue` | `tsStatus` / `dockerNets` 两个 ref、`ifaceIndex()`、`refresh()` 九项 `allSettled`、`rows` 末尾两段 |
+| 网桥判据 | `landscape/src/docker/network.rs` | `pick_iface_name()`（只认 `bridge`/`macvlan`/`ipvlan`）+ `get_interface_index_by_name` 验接口存在，`host`/`none`/无 driver 一律空；4 例单测 |
+| 文案 | `landscape-webui/src/i18n/{zh,en}/links/index.ts` | `type.virtual` / `type.container`、`name_tailscale` / `name_docker`、`sub_tailscale`、`containers_n` |
+
+#### 机侧读数（220，部署 `git=7c18466e7`、`version=26.14.6`、远端 sha256 `623dcfb07fdec1b0…`）
+
+两档（2560×1440 / 1440×900）逐字相同：
+
+| 行 | 对象 | 副行 | 类型 | 状态 | 下行/上行 | 延迟/丢包 | 今日断开 | 经它出去 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `ens18` | `静态 · ens18` | 静态地址 | 在用 | `0.1 / 0.1` | `696.7ms · 25.0%` | 0 | — |
+| 2 | `Tailscale 出口` | `虚拟网 · 3 节点 · 出口节点 0` | 虚拟私有 | 在用 | `0 / 0` | `— 未探测` | 0 | `2 台` |
+| 3 | `Docker 网桥` | `docker0 · 0 容器 · 172.17.0.0/16` | 容器网段 | 在用 | `0 / 0` | `— 未探测` | 0 | `0 容器` |
+| 4 | `Docker netdata_default` | `br-5e9bc0f33e57 · 1 容器 · 172.19.0.0/16` | 容器网段 | 在用 | `0 / 0` | `— 未探测` | 0 | `1 容器` |
+
+合计：行 4 条 / `未知` 0 / `doc_overflow` 0 / console 0 错 / 4xx 0 条。表头九列与帧逐字一致（对象 / 类型 / 状态 / 下行·上行 / 延迟·丢包 / 今日断开 / 经它出去 / 24 小时 / 空）。
+
+#### 与帧不同（现场事实）
+
+1. **`3 节点` vs 帧 `4 节点`**：取 `/apps/tailscale/status` 的 `peer_count`，220 上对端就是 3 台。
+2. **`出口节点 0` vs 帧 `1`**：取 `prefs.exit_node_id` 是否选中。220 的 Tailscale 没选出口节点，所以是 0 —— 这是「有没有选」的状态值，不拿「可选作出口的节点数」冒充。
+3. **`0 容器` vs 帧 `3 容器`**：`docker0` 上当前没有容器；另一条自定义网络 `netdata_default` 上有 1 台，单独成行（帧那一行是默认网桥，不是「所有容器求和」）。
+4. **`0 / 0` vs 帧 `48 / 12` 与 `12 / 3`**：`tailscale0`、`docker0` 在本机网卡表里没有对应 ifindex 记录，吞吐取不到就写 0（`mbps(0)`），不写「未知」。
+5. **`— 未探测` vs 帧 `28ms · 0.2%` / `0.3ms · 0.0%`**：质量探测只对 WAN 目标配，虚拟网与容器网段没有探测源，列里与帧第二行样式一致地写「— 未探测」。
+
+#### 落地改动
+
+1. **不判死、直接接行源**：帧这两行在 §6.35 的覆盖表里被记成「无接口」，本轮核到字段都在——Tailscale 的 `peer_count` / `online_peers` / `prefs.exit_node_id` 在 `/apps/tailscale/status` 已有，容器网络对象在 `/docker/networks` 已有。两个都是既有接口，没有为这两行新增后端路由。
+2. **网桥只认真网桥**：首轮取证暴露 `host` / `null` / 无 driver 的内置网络也拼出了 `br-{id}` 当接口名（`br-72cc3466000e` 这类本机不存在的接口），清单照此出了两行假行。改在 `pick_iface_name()` 里先按 driver 判，再用 `get_interface_index_by_name` 验真接口存在——判据放在行源上游，前端不做二次猜测。
+3. **默认网桥占帧位**：首轮把「数组第一个网桥」当帧上的「Docker 网桥」，现场第一个是 `br-13620f6862c6`，`docker0` 被挤到第四行、且副行没有网段。改为 `docker0` 固定占帧位并取帧名，其余按接口名升序、名字带网络名；现场若没有 `docker0` 则任何行都不套帧名（单测覆盖）。
+4. **行组装单源**：副行三段拼接、容器计数、默认网桥判定全在 `extra_rows.ts` 一处，视图只喂数据与渲染；单测 12 例（`ip_info` 缺失、空地址、前缀缺失、`iface_name` 空过滤、默认网桥占位、无 `docker0` 不套帧名、容器 0、网段缺失、出口 0/1、节点 0）。
+
+#### 推翻判死
+
+- **「虚拟私有行缺后端源」推翻**：§6.35 覆盖表记的是「无按对象的节点计数接口」。实际 `/apps/tailscale/status` 就带 `peer_count`、`online_peers`、`prefs`，同一响应里已有，不需要新接口。
+- **「容器网段行只有容器列表」推翻**：`/docker/networks` 返回的是网络对象（`iface_name`、`containers`、`ip_info`），容器列表 `/docker/containers` 只是另一个视角。用网络对象出行才对得上帧的「一行一个网桥」。
+
+#### 降级
+
+1. **质量两列无探测源**：`quality: null` → 渲染「— 未探测」。给虚拟网与容器网段造探测点要新增探测目标与调度，属另一件事，本轮不做。
+2. **「经它出去」的口径**：Tailscale 行用 `online_peers`（在网节点数），Docker 行用该网络的容器条数；两处都不是「按出口归属统计的设备数」，因为这类归属数据后端没有。
+3. **`tailscale0` / `docker0` 的吞吐**：本机网卡索引表里没有这两个名字（虚拟网卡与容器网桥不在 `interfaces/all_old` 的清单里），吞吐恒为 0；有索引时自动生效，没有就不猜。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 一屏 | `Temp\n53shots\n53-links-2560.png` | 155,264 |
+| 1440 一屏 | `Temp\n53shots\n53-links-1440.png` | 126,914 |
+
+探针：`Temp\n53_shot.mjs`（playwright-core 直连 220 的 `/links`、`ignoreHTTPSErrors`、注入系统 token、两档视口、导出表头九列与每行对象名/副行/九列值、统计 `未知` 与 `doc_overflow`，不 mock 请求）。两图经 `FileBatchUpload` 上传后 `curl -sL` GET 复核：200 / `image/png` / 字节数与本地一致（155,264 与 126,914）。
+
+门禁：`scripts/ci_local.sh --strict` 全绿（`sha=7c18466e7`）；前端 `extra_rows.test.ts` 12 例、后端 `docker::network` 4 例、`vue-tsc` 0 错、`frame:check` 绿。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `623dcfb07fdec1b0…`、`/api/version git=7c18466e7 version=26.14.6`、web 资产 7 个引用逐个 sha256 对齐），回滚点 `/root/.ostium/bak-deploy-7c18466e7-20261229-212014`。
+
