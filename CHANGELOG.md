@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.14.8 — 2026-12-29
+
+### 规则三行各自一页：`/rules/:scope` 与 `GET /apps/rules`（N3-a，`git=5f9faf3b2`）
+
+- 定稿左栏底注是「对象就是目录：点谁，进谁的家页」，而规则三行（直连 / 代理 / 阻断）原先共落 `/flow`——同一路由名，左栏的唯一 `on` 态判据只认第一次命中，点「阻断规则」看到的是「直连规则」被选中。三行改落 `/rules/direct|proxy|block`，一页一组。
+- 规则清单不是 `/flow` 的对象：`/flow` 说的是「谁在分流（入口规则 → 出口）」，内核配置里的规则条目是另一件事。后端新增 `GET /apps/rules?scope=direct|proxy|block`，返回 `{kind, file, scope, total, counts, shown, truncated, items[]}`（上限 500 条），非法 `scope` 回 400。
+- 解析改成「先出 `RuleItem` 列表，再由列表出计数」，`/readouts` 与 `/rules` 共用同一份：mihomo 取 `rules:` 段每行（先剥 `,no-resolve` 尾标，目标取末个逗号后的词），sing-box 取 `route.rules[].outbound`，`action: sniff` 与 `route.final` 不计数。规则的归类闭集由 `RuleScope::of_target` 判定，两个内核同一口径。只被单测使用的两个薄包装函数加 `#[cfg(test)]`——不让线上留一个只有测试会走的入口（clippy 的 `dead_code` 会直接红）。
+- 左栏唯一 `on` 态抽成 `object_tree.ts` 的 `railRowMatches(row, routeName, routeParams, activeMenu)`：动作行永不 on、路由名要对上、行上带 `params` 时必须逐个相等。组件只取第一次命中，判据只有一处。
+- 新增 `landscape-webui/src/router/rules_rail.test.ts` 6 例：三行落点两两不同、`scope` 闭集齐全、三行都带 `rules` 读数、阻断页只点亮阻断行、路由参数缺失时三行都不亮、动作行永不 on。证伪：把阻断行的 `scope` 改成 `direct` → 3 例红，恢复即绿（全量 234 例）。
+- 220 真机（`26.14.8 / git=5f9faf3b2`）两档一致：`/rules/direct` 表头五列（序位 / 类型 / 匹配 / 去向 / 归类）、表头高 36 内距 16、行 56、`docOverflow` 0、console 0 错；mihomo `config.yaml` 共 93 条，直连 76 / 代理 16 / 阻断 1，左栏三行读数 76 / 16 / 1 与页内 chip 同数；从左栏点「代理规则」「阻断规则」落 `/rules/proxy`、`/rules/block`，标题与点亮行逐条对上（每次只亮一行）。判据进 `LANDING §6.50`；降级两条：只读清单不可增删改、截断上限 500 只对超长配置生效。
+
 ## 26.14.7 — 2026-12-29
 
 ### 应用卡片设置入口收口：七类应用都有落点，不再有空动作（N6，`git=bd9849baa`）

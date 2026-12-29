@@ -1552,3 +1552,83 @@ Docker 网桥                        / docker0 · 3 容器 · 172.17.0.0/16 / �
 
 门禁：`scripts/ci_local.sh --strict` 全绿（`sha=bd9849baa`，17 项）；前端 `app_route.test.ts` 6 例、全量 228 例 / 33 文件、`vue-tsc` 0 错、`frame:check` 绿。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `54ecab026fb2c0fc…`、`/api/version git=bd9849baa version=26.14.7`、web index 与 7 个资产引用逐个 sha256 对齐、静态页引用缺失 0），回滚点 `/root/.ostium/bak-deploy-bd9849baa-20261229-224207`。
 
+
+### §6.50 N3-a：规则三行各自一页（26.14.8 / `5f9faf3b2`）
+
+#### 依据
+
+帧 f-t2 的规则组三行（L31 直连规则 / L32 代理规则 / L33 阻断规则）与左栏底注（L42「对象就是目录：点谁，进谁的家页」）。原状是 `object_tree.ts` 里三行 `name` 都是 `routes.flow`——一个路由名，一条左栏行只能靠「第一次命中」点亮，所以点哪一行都亮第一行，用户看不出自己在哪一组。三条判据：
+
+| 判据 | 出处 | 落地前实况 |
+| --- | --- | --- |
+| 一对象一页 | LANDING L13、L534 | 三行共落 `/flow`，实际只有一个页 |
+| 唯一 `on` 态 | 帧 L25 只有一行是 on | 三行同名，只能点亮第一行 |
+| 规则条目与 Flow 不是一个对象 | LANDING §6.32、`/flow` 页头口径（入口规则 → 出口） | 规则条目没有落点，`/flow` 也不该塞内核配置条目 |
+
+#### 落点
+
+| 件 | 文件 | 改动 |
+| --- | --- | --- |
+| 接口 | `landscape-webserver/src/apps/readouts.rs` | 新增 `RuleScope`（direct / proxy / block 闭集，`key` / `parse` / `of_target`）、`RuleItem`、`items_mihomo_yaml`、`items_singbox_json`、`SINGBOX_MATCH_FIELDS` + `match_field_of`、`counts_of`；`/readouts` 与 `/rules` 共用一份解析（`counts_*` 退成薄包装且只在单测里编） |
+| 路由 | 同上 | `GET /apps/rules?scope=`（`RulesQuery` + `ApiQuery`），非法 scope 回 400「规则归类只接受 direct / proxy / block」；上限 `RULES_MAX_ITEMS = 500` |
+| 页 | `landscape-webui/src/views/Rules.vue`（新） | T2 清单骨架：页头（标题 + 来源句 + `PageFresh`）→ 白砖内砖头（三枚归类 chip + 搜索 + 右缘读数）→ `ListTable` `density="line"` 五列（序位 / 类型 / 匹配 / 去向 / 归类），无 `@select` 即静态不可点 |
+| 接口层 | `landscape-webui/src/api/apps.ts` | `AppRuleScope` / `AppRuleItem` / `AppRulesPage` + `get_apps_rules(scope?)` |
+| 路由表 | `landscape-webui/src/router/index.ts` | `{ path: "/rules/:scope", name: "routes.rules" }` |
+| 左栏 | `landscape-webui/src/router/object_tree.ts` | `RailRow` 增 `params`；三行改带 `scope`；新增 `railRowMatches()` 作为唯一 `on` 态判据 |
+| 左栏组件 | `landscape-webui/src/layouts/OstiumSiderBar.vue` | `onKey` 走 `railRowMatches`，`openRow` 传 `params` |
+| 文案 | `landscape-webui/src/i18n/{zh,en}/rules/index.ts`（新）、两侧 `index.ts`、`routes.ts` | 规则页全键 + `routes.rules` 面包屑键 |
+| 闸 | `landscape-webui/src/router/rules_rail.test.ts`（新） | 6 例：三行落点两两不同 / scope 闭集齐全 / 三行都带 `rules` 读数 / 阻断页只点亮阻断行 / 参数缺失时三行都不亮 / 动作行永不 on |
+
+#### 机侧读数（220，部署 `git=5f9faf3b2`、`version=26.14.8`、远端 sha256 `54ecab026fb2c0fc…`）
+
+| 项 | 2560×1440 | 1440×900 |
+| --- | --- | --- |
+| 页标题 | 直连规则 | 直连规则 |
+| 来源句 | 来自 mihomo 的 config.yaml · 共 93 条 | 同左 |
+| 三枚 chip | 直连 76（on）/ 代理 16 / 阻断 1 | 同左 |
+| 表头五列 | 序位 / 类型 / 匹配 / 去向 / 归类 | 同左 |
+| 表头高 · 内距 | 36 · 16 | 36 · 16 |
+| 行高 · 行数 | 56 · 76 | 56 · 76 |
+| 右缘读数 | 显示 76 / 本组 76 条 · 三类共 93 条 | 同左 |
+| `docOverflow` · console | 0 · 0 | 0 · 0 |
+
+三行首条与左栏读数：`#1 GEOSITE private DIRECT 直连`、`#2 GEOIP private DIRECT 直连`、`#3 IP-CIDR 127.0.0.0/8 DIRECT 直连`；左栏 `直连规则 76` / `代理规则 16` / `阻断规则 1`，与 chip 同数。
+
+从左栏点另两行（落点、标题、点亮行）：
+
+| 点的那行 | 落点 | 页标题 | 左栏 on 行 | 行数 |
+| --- | --- | --- | --- | --- |
+| 代理规则 | `/rules/proxy` | 代理规则 | 仅「代理规则」 | 16 |
+| 阻断规则 | `/rules/block` | 阻断规则 | 仅「阻断规则」 | 1 |
+
+两档都只亮一行，另两行不亮。
+
+#### 与设计不同
+
+1. **规则页没有 420 面板**：帧 T2 的右侧面板是「选中一条看详情」，而一条规则除类型 / 匹配 / 去向 / 归类之外没有别的字段可看（内核配置里就这些），面板会变成同一行内容的第二份排印。行是静态的，不接 `@select`。
+2. **面包屑只印「规则」不印组名**：组名已在页标题（直连规则 / 代理规则 / 阻断规则）与左栏 `on` 行上，面包屑再印一次就是三处同字。
+
+#### 落地改动
+
+1. **解析不再有第二套**：`/readouts` 的计数与 `/rules` 的清单都从同一个 `RuleItem` 列表出数。原先计数是从文本里直接数行，清单另起一套解析的话，两处对同一条逻辑规则的内层逗号、尾标、`action` 处理迟早不一致。
+2. **同一路由多行要按参数区分**：三行同名不同 scope，`onKey` 若只比路由名，三行会一起亮（或只亮第一行）。判据抽成 `railRowMatches()` 一处，组件不再自己写一份比较逻辑；测试直接打这个函数，改判据只有一处会红。
+3. **参数缺失时一行都不亮**：`/rules`（无 scope）走不到「点亮第一行」这条老路——宁可无 on 态，也不给一个错的 on 态。
+4. **只有测试会走的生产函数不留**：两个薄包装被 clippy 的 `dead_code` 抓出来（`-D warnings` 直接红），改成 `#[cfg(test)]`。留着一个线上永远不调用的入口，等于给下一个人一条走不通的路。
+
+#### 降级
+
+1. **清单只读**：本批不做规则的新增 / 删除 / 排序。内核配置的写入要走各自应用的配置生成与重载链，与「给规则一个家页」不是同一件事，硬塞进来会让这一页同时是只读清单与写配置入口。
+2. **截断上限 500 只对超长配置生效**：现场 93 条远未触顶，`truncated` 分支在本机不可达；页上仍有明说文案，触顶时不会静默少条。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 直连 | `Temp\n3ashots\n3a-rules-direct-2560.png` | 179,089 |
+| 2560 代理 | `Temp\n3ashots\n3a-rules-proxy-2560.png` | 185,547 |
+| 2560 阻断 | `Temp\n3ashots\n3a-rules-block-2560.png` | 110,468 |
+| 1440 直连 | `Temp\n3ashots\n3a-rules-direct-1440.png` | 112,732 |
+
+探针：`Temp\n3a_shot.mjs`（两档视口、注 `localStorage.LANDSCAPE_TOKEN`、`ignoreHTTPSErrors`、读标题 / 来源句 / 三枚 chip / 表头五列 / 行数与头三行 / 表头高与内距 / 行高 / 左栏 `on` 行与三行读数 / `docOverflow` / console，再按 `title` 属性从左栏点另两行并回读落点与点亮行，不 mock 请求）。四图经 `FileBatchUpload` 上传后 `curl -sL --max-redirs 5` GET 复核：200 / `image/png` / 字节数与本地一致。
+
+门禁：`scripts/ci_local.sh --strict` 全绿（`sha=4ef071430`，17 项全绿盖章）+ 发版脚本内重跑一次全绿（`sha=5f9faf3b2`）；后端 `cargo test -p landscape-webserver apps::readouts` 9 例、前端 `vitest` 34 文件 234 例（新增 `rules_rail.test.ts` 6 例）、`vue-tsc` 0 错、`frame:check` 绿。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `54ecab026fb2c0fc…`、`/api/version git=5f9faf3b2 version=26.14.8`、web 资产逐个 sha256 对齐、静态页引用缺失 0），回滚点 `/root/.ostium/bak-deploy-5f9faf3b2-20261230-001134`。
