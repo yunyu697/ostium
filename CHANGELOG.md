@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.14.10 — 2026-12-30
+
+### 平台应用的接线与影响面：三张卡不再「读不到」（N3-d）
+
+- `/apps/manage` 的七张卡里有三张（AdGuard Home / Mosquitto / Docker）连着调 `GET /apps/{kind}/impact` 与 `…/connection` 一律 400：两个 handler 都走 `resolve(&kind)`，而 `AppId::from_key` 只认四个核心应用。界面 `catch` 成「读不到 / —」不崩，于是「谁在听、谁指着它」永远说不清，停用前的后果也没法摆给用户看。
+- 新增 `apps/mod.rs::resolve_any(kind)`：四个核心 + 三个平台都算已知应用，只服务这两个只读口子；`resolve()` 原样保留，启停 / 配置 / 内核这些「必须真是核心应用」的路径不受影响。两个单测钉住边界——`every_manage_card_is_a_known_kind` 与 `platform_kind_is_not_a_core_app`。
+- `connection.rs::process_names` 从 `AppId` 改成 kind 串，补 `AdGuardHome` / `mosquitto` / `dockerd` + `containerd`；入口仍只来自 `ss` 真监听、按进程归属。平台应用没有自己接管的出口网卡，`egress` 返 `{"supported":false,"reason":"platform_app_has_no_egress_iface"}`，界面按既有文案写「不参与出口」。
+- `impact.rs` 新增 `preview_kind(state, kind)`（`preview(AppId)` 删掉，不留两条入口）：核心应用仍从能力清单取端口与网卡；平台应用的端口取 `ss` 此刻的真监听（Mosquitto 端口可改，抄常量会在改完后判错），网卡只有 Docker 的 `docker0`——FLOW 把它当出口网卡时，停 Docker 就断那条流。静态 NAT 命中仍走同一份 `nat_hits_app`。
+- 判死「给平台应用也建能力清单条目」：`AppId` 闭集是给「有 profile、有启停、有内核版本」的应用用的，塞进去会让 `is_proxy_app` / `impact_ifaces` / 内核升级这些按闭集写的判据全部重审。缺的是一条按 kind 的判断，不是一张清单。
+- 降级三条：平台应用 `pending_restore` 恒 0（不走停用前置的置灰/回放）；没起来的平台服务入口为空、界面写「未监听」；本机未装 AdGuard / Mosquitto 的现场只验到「不参与出口 + 引用 0」这一步。
+- 同一次取证抓到并修掉：「资源」栏对运行中的平台应用写「未运行」。`/api/v1/apps` 里三者 `running` 都是 true、`resource` 都是 null（面板不采平台服务的 CPU/内存计数），前端 `resourceText` 把 `!running || !resource` 归成一句「未运行」，同一张卡上就出现「资源 未运行 / 入口 3000 在听」。改为运行中无资源行时写「未采集」（`apps.resource_uncollected`，中英各一条），未运行才写「未运行」。
+- 220 读数（部署 `5e1ea20be`，两档同值）：14 条 `impact`/`connection` 全 200（含原本 400 的六条），其余 4xx 只有注入 token 前那 1 条 401 `/system/config/ui`；文档横向溢出 0。三张平台卡：AdGuard Home 入口 `3000 tcp、5353 tcp+udp · 仅本机`、Mosquitto `1883 tcp · 全部网卡`、Docker `41777 tcp · 仅本机`，出口均「不参与出口」、引用「无引用」；mihomo 读数不回退（`mihomo-tun · 接线在用`）。
+- 判据进 `LANDING §6.53`。
 ## Unreleased — 2026-12-30
 
 ### 对象家页收口：T3 分区导航判死，「全部页面」改判目录级入口（N3-c，文档批无版本）

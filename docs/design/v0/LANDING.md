@@ -1725,3 +1725,49 @@ Docker 网桥                        / docker0 · 3 容器 · 172.17.0.0/16 / �
 #### 未决 1 条（附建议）
 
 **应用家页的四页要不要出帧。** 现状：`AppDetail` 顶部胶囊分区（通用五个：设置 / 规则 / 配置 / 运行 / 日志；mesh 另加概览 / 节点 / 网络 / 对端），一屏只渲染一个分区，当初上页签是为压掉 3400 高的一整条长列表。帧里没有应用家页这四屏。两条路：(a) 出应用家页帧——读数带 / 中段双砖 / 表 / 选中即出 420 这套标准件可直接沿用链路样张，只换对象与表列，落地要重排 1 个组件 + 4 个路由；(b) 承认「对象家页有两种形体」（链路按帧纵滚、应用按页签切），写进口径并登记为新增件。**建议 (a)**：同一类骨架给两种形体，等于让 PAGES 的「同骨架的页共用一套排法」作废；且页签把「停用它会影响谁」藏到另一个页签里，正好违背帧把影响面放在选中面板的做法。
+
+## §6.53 N3-d：平台应用的接线与影响面（`26.14.10`）
+
+#### 起点（事实，不是猜）
+
+N3-c 扫目录时抓到 `/apps/manage` 单次加载 6 次 400：`GET /apps/{adguard,mosquitto,docker}/impact` 与 `…/connection` 全部 400。原因在 `apps/mod.rs`：`resolve(&kind)` 只认 `AppId::from_key`，而 AdGuard Home / Mosquitto / Docker 在 platform 域维护、不在 `AppId` 闭集里。界面 `catch` 成「读不到 / —」不崩，于是七张卡里有三张永远给不出「谁在听、谁指着它」——用户停用前的后果说不清。
+
+#### 改法（一个判定、两处事实源）
+
+1. **存在性判定单独一层**：新增 `resolve_any(kind)`，认四个核心 + 三个平台；`resolve()` 原样保留给启停、配置、内核这些只对核心应用成立的路径。两个测试钉住这个边界：七张卡都算已知应用（`every_manage_card_is_a_known_kind`），平台应用仍然不是核心应用（`platform_kind_is_not_a_core_app`）——放开两个只读口子，不等于把启停也放开。
+2. **接线（`connection`）按 kind 取进程名**：`process_names(kind)` 从 `AppId` 改成 kind 串，补 `AdGuardHome` / `mosquitto` / `dockerd`+`containerd`；入口仍只来自 `ss` 的真监听，按进程归属，不按配置里的端口猜。
+3. **影响面（`impact`）按 kind 取引用面**：核心应用仍从能力清单取端口与网卡；平台应用的端口**取 `ss` 此刻的真监听**（Mosquitto 的端口用户能改，抄一份常量会在改完之后判错），网卡只有 Docker 的 `docker0`（FLOW 把它当出口网卡时，停 Docker 就断那条流）。静态 NAT 命中判据沿用同一份 `nat_hits_app`，没有第二个版本。
+
+#### 判死与降级
+
+- 判死「平台应用也去建一份能力清单条目」：`AppId` 闭集是给「有 profile、有启停、有内核版本」的应用用的；为 3 个平台服务往 `landscape-apps` 里塞 manifest，会让 `AppId` 变成「所有装得上桌面的东西」，随后 `is_proxy_app` / `impact_ifaces` / 内核升级这些按闭集写的判据全部要重审。平台应用缺的是「一条按 kind 的判断」，不是一张能力清单。
+- 降级 1：平台应用没有自己接管的出口网卡，`egress` 返 `{"supported":false,"reason":"platform_app_has_no_egress_iface"}`，界面按既有文案写「不参与出口」——这是事实，不是读不到。
+- 降级 2：平台应用没起来时入口为空（`ss` 里没有它的进程），界面写「未监听」；本机不装 AdGuard / Mosquitto 的现场只能验到这一步，装上的现场另验。
+- 降级 3：平台应用不走停用前置的置灰/回放（那条链路只对核心应用成立），`pending_restore` 恒为 0；真要停平台服务，影响面只作为提示看。
+
+#### 读数（两档）
+
+见本节末尾 220 真机两张原图：七张卡的「接线」「出口」「引用」三栏，三个平台应用不再是「—」。
+#### 220 真机读数（`26.14.10`，部署 `5e1ea20be`，两档同值）
+
+| 项 | 2560×1440 | 1440×900 |
+| --- | --- | --- |
+| `GET /apps/{kind}/impact` + `…/connection` | 14 条全 200（7 应用 × 2） | 14 条全 200 |
+| 其中原本 400 的六条（adguard / mosquitto / docker × 2） | 6 条全 200 | 6 条全 200 |
+| 其余 4xx | 1 条 401 `/api/v1/system/config/ui`（注入 token 前首屏，非本次改动） | 同 |
+| 文档横向溢出 | 0 | 0 |
+
+七张卡的读数栏（同一时刻两档一致，节选三张平台卡 + 一张核心卡作对照）：
+
+| 应用 | 资源 | 入口（真监听） | 出口 | 引用 |
+| --- | --- | --- | --- | --- |
+| AdGuard Home | 未采集 | `3000 tcp、5353 tcp+udp · 仅本机` | 不参与出口 | 无引用 |
+| Mosquitto | 未采集 | `1883 tcp · 全部网卡` | 不参与出口 | 无引用 |
+| Docker | 未采集 | `41777 tcp · 仅本机` | 不参与出口 | 无引用 |
+| mihomo（对照） | 内存 90.8 MiB · CPU 150 s · 运行 23 小时 15 分 | `1053 tcp+udp、7891 tcp+udp、9095 tcp · 仅本机` | mihomo-tun · 接线在用 | 无引用 |
+
+同一次取证抓到并当场修掉一条：「资源」栏对运行中的平台应用写「未运行」。原因不在后端——`/api/v1/apps` 里三者 `running` 都是 true、`resource` 都是 null（面板不采平台服务的 CPU/内存计数）；前端 `resourceText` 把 `!running || !resource` 归成一句「未运行」，于是同一张卡上出现「资源 未运行 / 入口 3000 在听」。改成运行中但无资源行时写「未采集」（`apps.resource_uncollected`，中英各一条），未运行才写「未运行」。
+
+三者在 220 上都是真在跑：`adguardhome.service` / `mosquitto.service` / `docker.service` 均 `active`，上面「入口」的每一行都能在 `ss -lntup` 里找到同一个 pid（`AdGuardHome 112002`、`mosquitto 730`、`containerd 712`）。`41777` 是 `containerd` 自己的监听，`dockerd`+`containerd` 一起算容器引擎的进程。
+
+原图：`/apps/manage` 2560×1440 与 1440×900 各一张（本节交付）。
