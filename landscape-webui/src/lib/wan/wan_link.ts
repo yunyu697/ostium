@@ -68,6 +68,10 @@ function default_nat_range(): PortRange {
 export class WanLink {
   id: string;
   name: string;
+  /** 运营商名（电信 / 联通 / 移动 …）；空串 = 未填。 */
+  isp: string;
+  /** 额定带宽（Mbps，套餐值）；`0` = 未填。不是协商速率。 */
+  rated_mbps: number;
   attach_iface_name: string;
   link_chain_id: number;
   kind: WanLinkKind;
@@ -82,6 +86,8 @@ export class WanLink {
   constructor(obj?: Partial<WanLink> & { attach_iface_name?: string }) {
     this.id = obj?.id ?? ZERO_UUID;
     this.name = obj?.name ?? "";
+    this.isp = obj?.isp ?? "";
+    this.rated_mbps = obj?.rated_mbps ?? 0;
     this.attach_iface_name = obj?.attach_iface_name ?? "";
     this.link_chain_id = obj?.link_chain_id ?? 0;
     this.kind = obj?.kind ?? { t: "ethernet" };

@@ -25,6 +25,11 @@ export default {
   notfound_hint: "这条链路可能已被删除或改名；回到清单页重选。",
   notfound_action: "回链路清单",
 
+  s0_t: "0 · 线路标识",
+  s0_s: "只用于左栏链路行名，不参与出网",
+  ident_isp: "运营商",
+  ident_isp_ph: "电信 / 联通 / 移动",
+  ident_mbps: "额定带宽",
   s1_t: "1 · 拨号",
   s1_s: "怎么连上上游",
   dial_kind: "拨号方式",

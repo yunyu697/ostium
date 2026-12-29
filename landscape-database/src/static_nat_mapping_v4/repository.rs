@@ -286,6 +286,8 @@ mod tests {
             .upsert(WanLinkConfig {
                 id: Uuid::new_v4(),
                 name: String::new(),
+                isp: String::new(),
+                rated_mbps: 0,
                 attach_iface_name: attach.to_string(),
                 link_chain_id: 0,
                 kind: WanLinkKind::Ethernet,
@@ -542,6 +544,8 @@ mod tests {
             .upsert(landscape_common::wan_link::WanLinkConfig {
                 id,
                 name: String::new(),
+                isp: String::new(),
+                rated_mbps: 0,
                 attach_iface_name: "eth0".to_string(),
                 link_chain_id: 0,
                 kind: landscape_common::wan_link::WanLinkKind::Ethernet,

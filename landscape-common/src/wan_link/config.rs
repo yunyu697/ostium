@@ -22,6 +22,12 @@ use super::runtime::{DEFAULT_HEALTH_INTERVAL_SECS, DEFAULT_HEALTH_TIMEOUT_MS};
 pub const LINK_CHAIN_ID_MIN: u16 = 1;
 pub const LINK_CHAIN_ID_MAX: u16 = 1023;
 
+/// 运营商名的字符上限（左栏一行里只放得下一段短名）。
+pub const MAX_ISP_CHARS: usize = 16;
+
+/// 额定带宽上限（Mbps）。留出 100G 口的位置，再往上就该走协商速率了。
+pub const MAX_RATED_MBPS: u32 = 100_000;
+
 /// Smallest free chain slot, skipping `used`.
 pub fn allocate_link_chain_id(used: impl IntoIterator<Item = u16>) -> Option<u16> {
     let used: std::collections::HashSet<u16> = used.into_iter().collect();
@@ -40,6 +46,14 @@ pub struct WanLinkConfig {
     /// Pure remark; the reference key is the uuid.
     #[serde(default)]
     pub name: String,
+    /// 运营商名（电信 / 联通 / 移动 …）。纯展示：左栏链路行的第二段，
+    /// 不参与任何数据面决策。空串 = 未填，左栏就不出这一段。
+    #[serde(default)]
+    pub isp: String,
+    /// 额定带宽（Mbps，套餐值，不是协商速率）。`0` = 未填。
+    /// 左栏链路行的第三段；协商速率由端口行自己报，两者不是一回事。
+    #[serde(default)]
+    pub rated_mbps: u32,
     /// The kernel interface the link rides on. Always the underlying
     /// physical attach iface; for pppd links the pppX device is carried in
     /// the `Pppd` variant's `ppp_iface_name` (see
@@ -377,6 +391,30 @@ impl ValidatableConfig for WanLinkConfig {
             });
         }
 
+        // 左栏一行只有一段短名：长度与可见字符都卡在这里，别让换行/控制符混进去。
+        let isp = self.isp.trim();
+        if isp.chars().count() > MAX_ISP_CHARS {
+            return Err(ServiceConfigError::InvalidConfig {
+                reason: format!(
+                    "isp must be at most {MAX_ISP_CHARS} characters (got {})",
+                    isp.chars().count()
+                ),
+            });
+        }
+        if isp.chars().any(char::is_control) {
+            return Err(ServiceConfigError::InvalidConfig {
+                reason: "isp must not contain control characters".to_string(),
+            });
+        }
+        if self.rated_mbps > MAX_RATED_MBPS {
+            return Err(ServiceConfigError::InvalidConfig {
+                reason: format!(
+                    "rated_mbps ({}) must be 0 (unset) or at most {MAX_RATED_MBPS}",
+                    self.rated_mbps
+                ),
+            });
+        }
+
         match &self.kind {
             WanLinkKind::Ethernet => {}
             WanLinkKind::Pppd { ppp_iface_name, peer_id, password, ac, plugin } => {
@@ -516,6 +554,35 @@ mod tests {
             "attach_iface_name": "eth0"
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn isp_and_rated_mbps_default_to_unset() {
+        // 老配置里没有这两列：反序列化要当成「未填」，不能报错也不能编值。
+        let config = minimal();
+        assert_eq!(config.isp, "");
+        assert_eq!(config.rated_mbps, 0);
+    }
+
+    #[test]
+    fn validates_isp_and_rated_mbps() {
+        let mut config = minimal();
+        config.isp = "电信".to_string();
+        config.rated_mbps = 1000;
+        assert!(config.validate().is_ok());
+
+        config.isp = "x".repeat(MAX_ISP_CHARS + 1);
+        assert!(config.validate().is_err(), "over-long isp is rejected");
+
+        config.isp = "电\n信".to_string();
+        assert!(config.validate().is_err(), "control characters are rejected");
+
+        config.isp = String::new();
+        config.rated_mbps = MAX_RATED_MBPS + 1;
+        assert!(config.validate().is_err(), "rated_mbps above the cap is rejected");
+
+        config.rated_mbps = 0;
+        assert!(config.validate().is_ok(), "0 means unset and is allowed");
     }
 
     #[test]

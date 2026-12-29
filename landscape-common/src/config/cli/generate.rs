@@ -230,6 +230,8 @@ impl ConfigCliArgs {
         let mut link = WanLinkConfig {
             id: gen_database_uuid(),
             name: wan_iface.to_string(),
+            isp: String::new(),
+            rated_mbps: 0,
             attach_iface_name: wan_iface.to_string(),
             link_chain_id: 0,
             kind: WanLinkKind::Ethernet,

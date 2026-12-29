@@ -20,6 +20,9 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: DBId,
     pub name: String,
+    /// 运营商名与额定带宽（Mbps，0 = 未填）：左栏链路行的展示段。
+    pub isp: String,
+    pub rated_mbps: u32,
     pub attach_iface_name: String,
     pub link_chain_id: u16,
     pub kind: DBJson,
@@ -104,6 +107,8 @@ impl From<Model> for WanLinkConfig {
         WanLinkConfig {
             id: entity.id,
             name: entity.name,
+            isp: entity.isp,
+            rated_mbps: entity.rated_mbps,
             attach_iface_name: entity.attach_iface_name,
             link_chain_id: entity.link_chain_id,
             kind: serde_json::from_value(entity.kind).unwrap(),
@@ -129,6 +134,8 @@ impl From<WanLinkConfig> for ActiveModel {
 impl UpdateActiveModel<ActiveModel> for WanLinkConfig {
     fn update(self, active: &mut ActiveModel) {
         active.name = Set(self.name);
+        active.isp = Set(self.isp);
+        active.rated_mbps = Set(self.rated_mbps);
         active.attach_iface_name = Set(self.attach_iface_name);
         active.link_chain_id = Set(self.link_chain_id);
         active.kind = Set(serde_json::to_value(&self.kind).unwrap());
@@ -154,6 +161,8 @@ mod tests {
             CREATE TABLE wan_links (
                 id TEXT PRIMARY KEY NOT NULL,
                 name TEXT NOT NULL DEFAULT '',
+                isp TEXT NOT NULL DEFAULT '',
+                rated_mbps INTEGER NOT NULL DEFAULT 0,
                 attach_iface_name TEXT NOT NULL,
                 link_chain_id INTEGER NOT NULL DEFAULT 0,
                 kind TEXT NOT NULL,

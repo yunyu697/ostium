@@ -46,6 +46,15 @@ import {
   port_reading,
   split_iface_rows,
 } from "@/lib/rail/iface_rows";
+import {
+  bridge_label,
+  bridge_port_count,
+  lan_label,
+  pick_ipv4,
+  wan_link_active,
+  wan_reading,
+} from "@/lib/rail/link_rows";
+import { get_runtime_ip_addresses } from "@/api/services/ip_config";
 import { list_alerts } from "@/api/systemAlerts";
 import {
   download_config_revision,
@@ -92,9 +101,19 @@ const ifaceStats = ref<IfaceRealtimeStat[]>([]);
 /** 硬件口事实的唯一来源：`link-diagnostics` 的 `physical` / 协商速率 / sysfs 差分吞吐。 */
 const linkDiag = ref<LinkInterface[]>([]);
 /** 链路行来自链路对象（WanLink），不再拿「zone=wan 的端口」冒充链路。 */
-const wanLinks = ref<{ id: string; name: string; attach_iface_name: string }[]>(
-  [],
-);
+const wanLinks = ref<
+  {
+    id: string;
+    name: string;
+    isp?: string;
+    rated_mbps?: number;
+    link_chain_id?: number;
+    attach_iface_name: string;
+    active?: boolean;
+  }[]
+>([]);
+/** LAN 行的运行时地址（`/services/ip/runtime-addresses/{iface}` 实读），按接口名索引。 */
+const lanIps = ref<Record<string, string>>({});
 const alarmUnacked = ref<number | null>(null);
 const revisions = ref<ConfigRevisionMeta[]>([]);
 const revisionsLoadFailed = ref(false);
@@ -163,8 +182,17 @@ function readingOf(row: RailRow): string {
       if (r.kind === "rate") return format_port_rate(r.bps);
       return "";
     }
+    case "wan-link": {
+      // 帧 L16–17：链路在跑给吞吐（`862↓`），没在跑给「待机」，在跑但没采到吞吐就不出数。
+      const r = wan_reading(row.standby !== true, row.bps ?? null);
+      if (r.kind === "standby") return t("routes.rail_wan_standby");
+      if (r.kind === "rate") return formatBps(r.bps);
+      return "";
+    }
     case "lan-hosts":
       return t("routes.rail_hosts", { n: lanDevices.devices.length });
+    case "bridge-ports":
+      return t("routes.rail_bridge_ports", { n: row.ports ?? 0 });
     case "app-run": {
       // 先给帧里的那种读数（节点 / 容器），拿不到才退回运行态
       const extra = appRail.value[row.appKind ?? ""];
@@ -229,31 +257,60 @@ const ifaceSplit = computed(() =>
 );
 
 const wanRows = computed<RailRow[]>(() =>
-  ifaceSplit.value.wan.map((slot, i) => ({
-    key: slot.key,
-    ifindex: slot.ifindex,
-    label: slot.label,
-    badge: badgeOfIface(slot.facts?.name ?? slot.label, i + 1),
-    // 帧 L16–17 的 WAN 行是链路对象，落它的家页（T2 清单，帧 f-t2）
-    name: "routes.links",
-    reading: "iface-rate",
-    filter: "link",
-    frame: "L16–17 WAN 行",
-  })),
+  ifaceSplit.value.wan.map((slot, i) => {
+    // 吞吐与端口行同源（`link-diagnostics` 的 sysfs 差分），在跑才谈吞吐；
+    // 没在跑的链路是「待机」，不给数字。
+    const facts = slot.facts;
+    const bps =
+      facts && facts.rx_bps !== null && facts.tx_bps !== null
+        ? facts.rx_bps + facts.tx_bps
+        : (facts?.rx_bps ?? facts?.tx_bps ?? null);
+    const active = slot.link?.active !== false;
+    return {
+      key: slot.key,
+      ifindex: slot.ifindex,
+      label: slot.label,
+      badge: badgeOfIface(slot.facts?.name ?? slot.label, i + 1),
+      // 帧 L16–17 的 WAN 行是链路对象，落它的家页（T2 清单，帧 f-t2）
+      name: "routes.links",
+      reading: "wan-link" as const,
+      bps,
+      standby: !active,
+      filter: "link" as const,
+      frame: "L16–17 WAN 行",
+    };
+  }),
 );
 
+/** 帧 L18：`LAN 192.168.10.1 / 34 台`——地址是运行时地址，台数是设备目录条数。 */
 const lanRows = computed<RailRow[]>(() =>
   ifaceList.value
     .filter((d) => isBridge(d) && String(d.zone_type) === "lan")
     .map((d, i) => ({
       key: "lan" + d.index,
-      ifindex: d.index,
-      label: d.name,
+      label: lan_label(lanIps.value[d.name]),
       badge: badgeOfIface(d.name, i + 3),
       name: "routes.lan-devices",
-      reading: "lan-hosts",
-      filter: "device",
-      frame: "L18–19 LAN / 桥接行",
+      reading: "lan-hosts" as const,
+      filter: "link" as const,
+      frame: "L18 LAN 行",
+    })),
+);
+
+/** 帧 L19：`br-lan 桥接 / 4 口`——口数是挂在桥下面的接口数，与接口页同源。 */
+const bridgeRows = computed<RailRow[]>(() =>
+  ifaceList.value
+    .filter((d) => isBridge(d) && String(d.zone_type) === "lan")
+    .map((d, i) => ({
+      key: "br" + d.index,
+      ifindex: d.index,
+      label: bridge_label(d.name),
+      badge: badgeOfIface(d.name, i + 4),
+      name: "routes.net-settings",
+      reading: "bridge-ports" as const,
+      ports: bridge_port_count(d.index, ifaceList.value),
+      filter: "link" as const,
+      frame: "L19 桥接行",
     })),
 );
 
@@ -272,7 +329,11 @@ const ifaceRows = computed<RailRow[]>(() =>
 
 /** 同一对象不许在左栏出现两次（N63 那种「两处各补一行」的缺陷，靠这条闸拦）。 */
 const duplicatedIface = computed(() =>
-  duplicate_ifindex([...wanRows.value, ...lanRows.value, ...ifaceRows.value]),
+  duplicate_ifindex([
+    ...wanRows.value,
+    ...bridgeRows.value,
+    ...ifaceRows.value,
+  ]),
 );
 
 const appRows = computed<RailRow[]>(() =>
@@ -301,7 +362,8 @@ const appsRunningCount = computed(
 );
 
 function rowsOf(group: RailGroup): RailRow[] {
-  if (group.dynamic === "link") return [...wanRows.value, ...lanRows.value];
+  if (group.dynamic === "link")
+    return [...wanRows.value, ...lanRows.value, ...bridgeRows.value];
   if (group.dynamic === "iface") return ifaceRows.value;
   if (group.dynamic === "app") return appRows.value;
   return group.rows ?? [];
@@ -462,6 +524,29 @@ async function loadAppReadings() {
   }
 }
 
+/**
+ * LAN 行的地址：只对本机 zone=lan 的桥问运行时地址，拿 netlink 实读的 IPv4。
+ * 地址每次随对象清单一起刷（与端口读数同一次 15s 节拍），读不到就只留 `LAN`，不编地址。
+ */
+async function loadLanIps() {
+  const bridges = ifaceList.value
+    .filter((d) => isBridge(d) && String(d.zone_type) === "lan")
+    .map((d) => d.name);
+  if (bridges.length === 0) return;
+  const settled = await Promise.all(
+    bridges.map((name) =>
+      get_runtime_ip_addresses(name)
+        .then((addrs) => [name, pick_ipv4(addrs)] as const)
+        .catch(() => [name, null] as const),
+    ),
+  );
+  const next: Record<string, string> = {};
+  for (const [name, ip] of settled) {
+    if (ip) next[name] = ip;
+  }
+  lanIps.value = next;
+}
+
 async function loadObjects() {
   const [list, statsResp, alertResp, diag, wan] = await Promise.all([
     ifaces().catch(() => null),
@@ -475,7 +560,17 @@ async function loadObjects() {
   if (statsResp) ifaceStats.value = statsResp;
   alarmUnacked.value = alertResp ? Number(alertResp.unacked ?? 0) : null;
   linkDiag.value = diag?.interfaces ?? [];
-  wanLinks.value = wan ?? [];
+  wanLinks.value = (wan ?? []).map((l) => ({
+    id: l.id,
+    name: l.name,
+    isp: l.isp,
+    rated_mbps: l.rated_mbps,
+    link_chain_id: l.link_chain_id,
+    attach_iface_name: l.attach_iface_name,
+    // 「在跑 / 待机」与后端 `WanLinkConfig::active()` 同一口径
+    active: wan_link_active(l),
+  }));
+  void loadLanIps();
 
   try {
     const rev = await list_config_revisions();
@@ -533,6 +628,7 @@ onMounted(() => {
         linkDiag.value = d?.interfaces ?? [];
       })
       .catch(() => undefined);
+    void loadLanIps();
   }, 15000);
 });
 

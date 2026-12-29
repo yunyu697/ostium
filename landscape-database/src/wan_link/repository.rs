@@ -332,6 +332,8 @@ mod tests {
         WanLinkConfig {
             id,
             name: String::new(),
+            isp: String::new(),
+            rated_mbps: 0,
             attach_iface_name: attach.to_string(),
             link_chain_id: 0,
             kind,

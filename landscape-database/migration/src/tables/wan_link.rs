@@ -6,6 +6,8 @@ pub enum WanLinks {
     Table,
     Id,
     Name,
+    Isp,
+    RatedMbps,
     AttachIfaceName,
     LinkChainId,
     Kind,

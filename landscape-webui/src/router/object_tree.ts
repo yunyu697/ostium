@@ -25,7 +25,9 @@ export type RailFilter = "link" | "device" | "app";
 export type RailReading =
   | "iface-rate" // 该接口当前上下行速率（iface_stats）
   | "iface-port" // 硬件口读数：协商速率+双工（帧 L21）→ sysfs 差分吞吐（帧 L22）
+  | "wan-link" // WAN 链路行读数：吞吐（帧 L16）→ 待机（帧 L17）
   | "lan-hosts" // LAN 在网设备数
+  | "bridge-ports" // 桥接口数（帧 L19）
   | "app-run" // 应用是否在跑
   | "rules" // 规则条数（判死、不出读数：要新增后端接口读内核 /rules，见 LANDING §6.41）
   | "alerts" // 未处理告警数
@@ -56,6 +58,12 @@ export interface RailRow {
   needsData?: boolean;
   /** 这一行背后是哪个网口。同一 ifindex 在左栏只许出现一次（lib/rail/iface_rows 的闸）。 */
   ifindex?: number | null;
+  /** `wan-link` 读数：该链路本轮吞吐（bps）；`null` = 没采到，不出数。 */
+  bps?: number | null;
+  /** `wan-link` 读数：链路未启用（帧「待机」）。 */
+  standby?: boolean;
+  /** `bridge-ports` 读数：挂在桥下面的接口数。 */
+  ports?: number;
 }
 
 export interface RailGroup {

@@ -103,6 +103,8 @@ export default {
   rail_back_tree: "Back to object tree",
   rail_empty: "No object list yet — check whether the backend is running.",
   rail_hosts: "{n} hosts",
+  rail_wan_standby: "Standby",
+  rail_bridge_ports: "{n} ports",
   rail_app_on: "Running",
   rail_app_off: "Stopped",
   rail_app_peers: "{n} nodes",

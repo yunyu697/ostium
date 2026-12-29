@@ -100,6 +100,10 @@ const natRules = ref<StaticNatMappingV4ConfigView[]>([]);
 const dnsAvg = ref<number | null>(null);
 
 interface Draft {
+  /** 运营商（帧左栏 `WAN1 电信 1000M` 的第二段）；空串 = 未填。 */
+  isp: string;
+  /** 额定带宽 Mbps（第三段）；`null` = 未填。 */
+  ratedMbps: number | null;
   kindT: KindT;
   pppIface: string;
   account: string;
@@ -113,6 +117,8 @@ interface Draft {
 }
 
 const draft = reactive<Draft>({
+  isp: "",
+  ratedMbps: null,
   kindT: "ethernet",
   pppIface: "",
   account: "",
@@ -198,6 +204,8 @@ const changeKeys = computed<string[]>(() => {
   const o = origin.value;
   if (!o) return [];
   const out: string[] = [];
+  if (draft.isp.trim() !== o.isp.trim() || draft.ratedMbps !== o.ratedMbps)
+    out.push("ident");
   if (draft.kindT !== o.kindT) out.push("kind");
   else if (
     draft.account !== o.account ||
@@ -217,6 +225,7 @@ const changeKeys = computed<string[]>(() => {
 });
 const changeLabels = computed(() => {
   const map: Record<string, string> = {
+    ident: t("link_settings.s0_t"),
     kind: t("link_settings.s1_t"),
     dial: t("link_settings.dial_account"),
     pkt: t("link_settings.pkt_size"),
@@ -227,7 +236,8 @@ const changeLabels = computed(() => {
 });
 const linkDirty = computed(() =>
   changeKeys.value.some(
-    (k) => k === "kind" || k === "dial" || k === "pkt" || k === "probe",
+    (k) =>
+      k === "ident" || k === "kind" || k === "dial" || k === "pkt" || k === "probe",
   ),
 );
 const foDirty = computed(() => changeKeys.value.includes("fo"));
@@ -316,6 +326,8 @@ function fill(l: WanLink) {
   let d: Draft;
   if (k.t === "pppd") {
     d = {
+      isp: l.isp ?? "",
+      ratedMbps: l.rated_mbps > 0 ? l.rated_mbps : null,
       kindT: "pppd",
       pppIface: k.ppp_iface_name ?? "",
       account: k.peer_id ?? "",
@@ -329,6 +341,8 @@ function fill(l: WanLink) {
     };
   } else if (k.t === "pppoe_native") {
     d = {
+      isp: l.isp ?? "",
+      ratedMbps: l.rated_mbps > 0 ? l.rated_mbps : null,
       kindT: "pppoe_native",
       pppIface: "",
       account: k.username ?? "",
@@ -342,6 +356,8 @@ function fill(l: WanLink) {
     };
   } else {
     d = {
+      isp: l.isp ?? "",
+      ratedMbps: l.rated_mbps > 0 ? l.rated_mbps : null,
       kindT: "ethernet",
       pppIface: "",
       account: "",
@@ -460,6 +476,9 @@ async function save() {
   try {
     if (linkDirty.value) {
       const l = link.value;
+      // 线路标识：左栏链路行名用的两段，纯展示，不参与数据面。
+      l.isp = draft.isp.trim();
+      l.rated_mbps = draft.ratedMbps ?? 0;
       l.kind = buildKind() as any;
       l.mss = {
         enable: draft.clampSize !== null,
@@ -635,6 +654,46 @@ onBeforeUnmount(clear_page_object);
     <n-spin v-else :show="loading">
       <div v-if="link" class="ls-body">
         <div class="ls-left">
+          <!-- 节 0 · 线路标识（左栏链路行名 WAN1 电信 1000M 的两段） -->
+          <section class="ls-brick">
+            <div class="ls-bh">
+              <span class="ls-bh__t">{{ t("link_settings.s0_t") }}</span>
+              <span class="ls-bh__s">{{ t("link_settings.s0_s") }}</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-row">
+                <span class="form-label">{{
+                  t("link_settings.ident_isp")
+                }}</span>
+                <div class="form-ctl is-auto">
+                  <n-input
+                    v-model:value="draft.isp"
+                    :maxlength="16"
+                    :placeholder="t('link_settings.ident_isp_ph')"
+                  />
+                </div>
+              </div>
+              <div class="form-row">
+                <span class="form-label">{{
+                  t("link_settings.ident_mbps")
+                }}</span>
+                <div class="form-ctl is-auto">
+                  <n-input-number
+                    v-model:value="draft.ratedMbps"
+                    :min="1"
+                    :max="100000"
+                    :show-button="false"
+                    :placeholder="'—'"
+                  >
+                    <template #suffix>
+                      <span class="form-hint">Mbps</span>
+                    </template>
+                  </n-input-number>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <!-- 节 1 · 拨号（帧 L790） -->
           <section class="ls-brick">
             <div class="ls-bh">

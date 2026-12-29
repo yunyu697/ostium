@@ -1,5 +1,7 @@
 import type { LinkInterface } from "@/api/systemLinkDiagnostics";
 
+import { wan_link_label } from "./link_rows";
+
 /** 只取侧栏真正会用到的网口字段，好让成员/读数判据能在单测里直接构造。 */
 export interface IfaceLike {
   name: string;
@@ -127,7 +129,15 @@ export function port_reading(facts: IfaceFacts): PortReading {
 export interface RailWanLink {
   id: string;
   name: string;
+  /** 运营商（电信 / 联通 …）；空串 = 未填。 */
+  isp?: string;
+  /** 额定带宽（Mbps）；`0` = 未填。 */
+  rated_mbps?: number;
+  /** 后端分配的链路槽号（帧行名里的 `WAN{1}`）。 */
+  link_chain_id?: number;
   attach_iface_name: string;
+  /** 链路是否启用；缺省按启用看待。 */
+  active?: boolean;
 }
 
 export interface IfaceSlot {
@@ -136,6 +146,8 @@ export interface IfaceSlot {
   ifindex: number | null;
   label: string;
   facts: IfaceFacts | null;
+  /** 只有 WAN 行带：这一行对应的链路对象（读数要判「在跑 / 待机」）。 */
+  link?: RailWanLink;
 }
 
 /**
@@ -154,13 +166,13 @@ export function split_iface_rows(
 
   const wan = wanLinks.map((link) => {
     const f = by_name.get(link.attach_iface_name) ?? null;
-    const label =
-      link.name.trim() || link.attach_iface_name.toUpperCase() || "WAN";
     return {
       key: f ? `wan${f.index}` : `wan-${link.id}`,
       ifindex: f?.index ?? null,
-      label,
+      // 行名只在这里算一次（`wan_link_label`），别处不许再拼一套。
+      label: wan_link_label(link),
       facts: f,
+      link,
     };
   });
 

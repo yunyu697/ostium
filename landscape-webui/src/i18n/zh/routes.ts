@@ -104,6 +104,8 @@ export default {
   rail_back_tree: "返回对象树",
   rail_empty: "还没读到对象清单，检查后端是否在跑。",
   rail_hosts: "{n} 台",
+  rail_wan_standby: "待机",
+  rail_bridge_ports: "{n} 口",
   rail_app_on: "运行",
   rail_app_off: "已停",
   rail_app_peers: "{n} 节点",

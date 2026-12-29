@@ -19,6 +19,11 @@ export default {
     "This link may have been deleted or renamed. Pick another on the list page.",
   notfound_action: "Back to links",
 
+  s0_t: "0 · Line identity",
+  s0_s: "Only used for the rail link label, never for routing",
+  ident_isp: "Carrier",
+  ident_isp_ph: "China Telecom / Unicom / Mobile",
+  ident_mbps: "Rated speed",
   s1_t: "1 · Dial",
   s1_s: "How it reaches upstream",
   dial_kind: "Dial mode",
