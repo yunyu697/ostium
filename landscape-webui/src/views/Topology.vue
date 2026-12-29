@@ -20,6 +20,7 @@ import {
   link_verdict,
 } from "@/lib/network/link_diag";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
+import { topology_node_count } from "@/lib/topology/node_count";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 import type { IconRole } from "@/icons/lucide.gen";
 
@@ -345,7 +346,7 @@ function refresh_all() {
         <div class="pg-head__meta" data-testid="topology-meta">
           {{
             t("topology.head_meta", {
-              nodes: devs.length,
+              nodes: topology_node_count(devs.length, lldp_peers),
               peers: lldp_peers,
               at: lldp_at || "—",
             })
