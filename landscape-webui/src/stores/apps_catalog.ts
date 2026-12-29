@@ -14,11 +14,16 @@ import { orderApps } from "@/lib/apps/order";
 // 复用在途请求，谁先来谁发，其余都等同一个结果。
 let inflight: Promise<void> | null = null;
 
+/** 首屏那次读取失败时，隔多久重试一次（毫秒）。见 LOAD 里的说明。 */
+const RETRY_DELAY_MS = 400;
+
 export const useAppsCatalog = defineStore("apps-catalog", {
   state: () => ({
     apps: [] as AppSummary[],
     loaded: false,
     loading: false,
+    /** 最近一次读取失败的原因；空串表示没有失败。不许在这里静默：读不到要能被看见。 */
+    error: "",
   }),
   getters: {
     ordered: (state): AppSummary[] => orderApps(state.apps),
@@ -35,12 +40,23 @@ export const useAppsCatalog = defineStore("apps-catalog", {
       this.loading = true;
       inflight = (async () => {
         try {
-          const list = await list_apps();
-          // 空列表也要落下来：用户把所有应用都停用时，侧边栏应当回到只剩「应用管理」
-          this.apps = Array.isArray(list) ? list : [];
+          this.apps = await this.fetchOnce();
           this.loaded = true;
-        } catch {
-          // 后端还没部署时留空，界面用自己的兜底，不在这里报错
+          this.error = "";
+        } catch (e) {
+          // 首屏有一次已知竞态：面板刚启动 / 刚切 token 时，这个读请求可能比
+          // 会话查询更早落地，被 401 拒掉。以前这里静默留空，结果整组应用行
+          // 从侧栏永久消失，界面还剩一个「应用 0」冒充真实读数。
+          // 现在记下原因并重试一次；两次都失败才算真失败，且在左栏显示「未取到」。
+          this.error = describe(e);
+          try {
+            await sleep(RETRY_DELAY_MS);
+            this.apps = await this.fetchOnce();
+            this.loaded = true;
+            this.error = "";
+          } catch (e2) {
+            this.error = describe(e2);
+          }
         } finally {
           this.loading = false;
         }
@@ -51,5 +67,24 @@ export const useAppsCatalog = defineStore("apps-catalog", {
         inflight = null;
       }
     },
+    async fetchOnce(): Promise<AppSummary[]> {
+      const list = await list_apps();
+      // 空列表也要落下来：用户把所有应用都停用时，侧边栏应当回到只剩「应用管理」
+      return Array.isArray(list) ? list : [];
+    },
   },
 });
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function describe(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (typeof e === "string") return e;
+  try {
+    return JSON.stringify(e).slice(0, 200);
+  } catch {
+    return String(e);
+  }
+}

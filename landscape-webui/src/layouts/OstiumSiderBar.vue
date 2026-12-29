@@ -251,6 +251,12 @@ const appRows = computed<RailRow[]>(() =>
   }),
 );
 
+/** 组标题「应用 · 运行 N」的 N：与行内运行态同一个判据（appsRuntime.isRunning），不另算一套。 */
+const appsRunningCount = computed(
+  () =>
+    appRows.value.filter((r) => appsRuntime.isRunning(r.appKind ?? "")).length,
+);
+
 function rowsOf(group: RailGroup): RailRow[] {
   if (group.dynamic === "link") return [...wanRows.value, ...lanRows.value];
   if (group.dynamic === "iface") return ifaceRows.value;
@@ -554,14 +560,26 @@ watch(
         :class="{ 'is-on': filter === 'app' }"
         @click="filter = 'app'"
       >
-        {{ t("routes.rail_app") }} {{ counts.app }}
+        {{ t("routes.rail_app") }}
+        {{ appsCatalog.loaded ? counts.app : "—" }}
       </button>
     </div>
 
     <div class="rt-scroll">
       <template v-if="view === 'tree'">
         <div v-for="group in visibleGroups" :key="group.key" class="rt-group">
-          <div v-if="expanded" class="rt-grp">{{ t(group.labelKey) }}</div>
+          <div v-if="expanded" class="rt-grp">
+            {{ t(group.labelKey) }}
+            <span v-if="group.key === 'apps'">{{
+              appsCatalog.loaded ? appsRunningCount : "—"
+            }}</span>
+            <span
+              v-if="group.key === 'apps' && appsCatalog.error"
+              class="rt-err"
+              :title="appsCatalog.error"
+              >未取到</span
+            >
+          </div>
           <button
             v-for="row in group.rows"
             :key="row.key"

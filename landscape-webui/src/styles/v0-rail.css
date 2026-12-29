@@ -106,6 +106,13 @@ html[data-skin="hig"] .m3-rail.rt-rail {
   padding-top: var(--v0-rail-grp-fs);
 }
 
+/* 组头里的失败标记：目录读不到时不许只留一个 0 冒充读数，就在组头把「未取到」摆出来 */
+.rt-err {
+  margin-left: 6px;
+  color: var(--v0-warn, #b45309);
+  letter-spacing: 0;
+}
+
 /* 对象行：帧 L16–41（44 高、0-16 内距、10 gap、名 13、读数 11.5） */
 .rt-obj {
   width: 100%;
