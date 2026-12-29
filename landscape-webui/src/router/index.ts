@@ -22,6 +22,7 @@ import EventLog from "@/views/EventLog.vue";
 import Portal from "@/views/Portal.vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import Flow from "@/views/Flow.vue";
+import Rules from "@/views/Rules.vue";
 import FlowDetail from "@/views/FlowDetail.vue";
 import RuleChain from "@/views/RuleChain.vue";
 import EgressScopes from "@/views/status/EgressScopes.vue";
@@ -178,6 +179,11 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/flow",
     name: "routes.flow",
     component: Flow,
+  },
+  {
+    path: "/rules/:scope",
+    name: "routes.rules",
+    component: Rules,
   },
   {
     path: "/flow/rule-chain",

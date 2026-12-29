@@ -20,6 +20,7 @@ export default {
   "nat-v6": "NAT 与映射（IPv6）",
   upnp: "UPnP 与 DMZ",
   flow: "分流策略",
+  rules: "规则",
   "rule-chain": "规则链解释",
   "flow-detail": "Flow 详情",
   docker: "Docker 管理",

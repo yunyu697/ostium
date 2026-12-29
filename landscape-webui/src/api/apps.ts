@@ -594,6 +594,43 @@ export async function get_apps_readouts(): Promise<{
   return appsAxios.get("/readouts");
 }
 
+/** 规则归类。左栏三行、规则页三枚 chip、接口的 `scope` 参数共用这一组词。 */
+export type AppRuleScope = "direct" | "proxy" | "block";
+
+/** 规则清单里的一行：类型 / 匹配内容 / 去向 / 归类，`index` 是内核配置里的序位（1 起）。 */
+export interface AppRuleItem {
+  index: number;
+  type: string;
+  value: string;
+  target: string;
+  scope: AppRuleScope;
+}
+
+/** 规则清单：与 `/readouts` 同一份解析、同一个主出口内核。 */
+export interface AppRulesPage {
+  kind: AppKind;
+  file: string;
+  /** 本次过滤的归类；不传时是 `null`（全部）。 */
+  scope: AppRuleScope | null;
+  total: number;
+  counts: { direct: number; proxy: number; block: number };
+  /** 本次给了多少行（服务端上限 500） */
+  shown: number;
+  /** 超过上限被截断；界面要明说，不静默少行 */
+  truncated: boolean;
+  items: AppRuleItem[];
+}
+
+/**
+ * 主出口内核的规则清单。`rules: null` 与 `/readouts` 同义：没有启用的代理内核、
+ * 或配置文件读不到——此时整组不出数，不写 0 条。
+ */
+export async function get_apps_rules(
+  scope?: AppRuleScope,
+): Promise<{ rules: AppRulesPage | null }> {
+  return appsAxios.get("/rules", { params: scope ? { scope } : {} });
+}
+
 // ---------------------------------------------------------------- 内核版本
 
 /** 更新通道：稳定版 / 预览版（预发布）。 */

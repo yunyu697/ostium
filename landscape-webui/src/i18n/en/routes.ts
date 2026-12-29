@@ -19,6 +19,7 @@ export default {
   "nat-v6": "NAT & Mapping (IPv6)",
   upnp: "UPnP & DMZ",
   flow: "Traffic Policies",
+  rules: "Rules",
   "rule-chain": "Rule Chain Trace",
   "flow-detail": "Flow detail",
   docker: "Docker Management",

@@ -76,6 +76,7 @@ import {
   RAIL_GROUPS,
   RAIL_NOTE_KEY,
   badgeOfIface,
+  railRowMatches,
   type RailFilter,
   type RailGroup,
   type RailRow,
@@ -399,15 +400,11 @@ const visibleGroups = computed(() =>
 
 const activeMenu = computed(() => String(route.meta.activeMenu ?? route.name));
 
-/** 帧 L25 只有一行是 on 态：同名的多行（直连/代理/阻断 → /flow，固件/关于 → /about）
- *  只点亮第一行，不让三行同时变蓝。 */
+/** 帧 L25 只有一行是 on 态。判据在 `object_tree.railRowMatches` 里，组件只取第一次命中
+ *  （固件/关于两行同落 `/about`；规则三行虽同名但各带 `params.scope`，按参数区分）。 */
 const onKey = computed(() => {
-  const rows = allRows.value;
-  const hit = rows.find(
-    (r) =>
-      !r.action &&
-      r.name &&
-      (r.name === activeMenu.value || r.name === String(route.name)),
+  const hit = allRows.value.find((r) =>
+    railRowMatches(r, String(route.name), route.params, activeMenu.value),
   );
   return hit?.key ?? null;
 });
@@ -422,7 +419,7 @@ function openRow(row: RailRow) {
     void exportConfig();
     return;
   }
-  if (row.name) router.push({ name: row.name });
+  if (row.name) router.push({ name: row.name, params: row.params });
 }
 
 /** 帧「导出配置」= 取最近一份配置版本下载；没有版本就不动，并给出原因。 */

@@ -10,13 +10,12 @@
  * 由 OstiumSiderBar 从后端读出来再套结构。每一行带 `frame`：指回帧行号，
  * 便于逐件核对（LANDING §6.33「帧里没有的元素一律标为新增并论证」）。
  *
- * 与帧不同的两处，都写在下面并附理由：
- *   1) chip 的计数取「该类行数」，不取帧里的对象总数（帧的「设备 34」含终端设备，
- *      而树里只列接口级对象——计数与行数不一致会让筛选看起来失灵）。
- *   2) 规则组三行（L31–33）不出读数：帧给的是规则条数，要出这个数必须新增后端只读
- *      接口去读内核控制器的 `/rules`（前端不能直连控制器），而本机唯一能编译后端的
- *      副本落后三十多批，全量重同步 + 编译的代价远超三行导航装饰；帧里也没有「未知」
- *      两个字，所以不写占位，直接不出读数（LANDING §6.41）。
+ * 与帧不同的是 chip 的计数：取「该类行数」，不取帧里的对象总数（帧的「设备 34」
+ * 含终端设备，而树里只列接口级对象——计数与行数不一致会让筛选看起来失灵）。
+ *
+ * 规则组三行（L31–33）不共落一页：三行各落 `/rules/:scope`（direct / proxy / block），
+ * 页上的清单与左栏的读数出自同一个接口（`GET /apps/rules` 与 `GET /apps/readouts`
+ * 共用一份解析）。三行同落 `/flow` 时左栏只能点亮第一行，用户看不出在哪一组。
  */
 import type { AppKind } from "@/api/apps";
 
@@ -29,7 +28,7 @@ export type RailReading =
   | "lan-hosts" // LAN 在网设备数
   | "bridge-ports" // 桥接口数（帧 L19）
   | "app-run" // 应用是否在跑
-  | "rules" // 规则条数（判死、不出读数：要新增后端接口读内核 /rules，见 LANDING §6.41）
+  | "rules" // 规则条数（`GET /apps/readouts`，与 `/rules` 页同一份解析）
   | "alerts" // 未处理告警数
   | "backups" // 配置备份份数
   | "update" // 可升级版本数
@@ -46,6 +45,8 @@ export interface RailRow {
   badge: string;
   /** 点击去哪；`action` 是动作行（帧「导出配置」不是页面） */
   name?: string;
+  /** 同一路由的不同对象：规则三行各落 `/rules/:scope` 一页，靠这里区分。 */
+  params?: Record<string, string>;
   action?: "export-config";
   reading?: RailReading;
   /** 该行归属哪枚 chip；没有 filter 的行只在「全部」下出现（规则 / 系统 / 快捷） */
@@ -104,7 +105,8 @@ export const RAIL_GROUPS: RailGroup[] = [
         key: "rule-direct",
         labelKey: "routes.rail_rule_direct",
         badge: "DR",
-        name: "routes.flow",
+        name: "routes.rules",
+        params: { scope: "direct" },
         reading: "rules",
         frame: "L31 直连规则",
       },
@@ -112,7 +114,8 @@ export const RAIL_GROUPS: RailGroup[] = [
         key: "rule-proxy",
         labelKey: "routes.rail_rule_proxy",
         badge: "PX",
-        name: "routes.flow",
+        name: "routes.rules",
+        params: { scope: "proxy" },
         reading: "rules",
         frame: "L32 代理规则",
       },
@@ -120,7 +123,8 @@ export const RAIL_GROUPS: RailGroup[] = [
         key: "rule-block",
         labelKey: "routes.rail_rule_block",
         badge: "BL",
-        name: "routes.flow",
+        name: "routes.rules",
+        params: { scope: "block" },
         reading: "rules",
         frame: "L33 阻断规则",
       },
@@ -214,3 +218,25 @@ export function badgeOfIface(name: string, index: number): string {
 
 /** 帧 L42 的底注，一字不改 */
 export const RAIL_NOTE_KEY = "routes.rail_note";
+
+/**
+ * 某一「当前路由」是否命中这一行——左栏唯一 on 态由它判，组件里不再写一份。
+ *
+ * 三条判据：
+ *   1. 动作行（导出配置）不是页面，永不 on；
+ *   2. 路由名要对上（`meta.activeMenu` 让详情页也能点亮它的父页面）；
+ *   3. 行上带 `params` 时必须逐个相等——规则三行同名不同 scope，不比参数会三行一起亮。
+ */
+export function railRowMatches(
+  row: RailRow,
+  routeName: string | null | undefined,
+  routeParams: Record<string, unknown>,
+  activeMenu?: string | null,
+): boolean {
+  if (row.action || !row.name) return false;
+  if (!(row.name === activeMenu || row.name === routeName)) return false;
+  if (!row.params) return true;
+  return Object.entries(row.params).every(
+    ([key, value]) => String(routeParams[key] ?? "") === value,
+  );
+}
