@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.14.5 — 2026-12-29
+
+### 左栏链路组按帧补形：运营商 / 额定带宽进配置，LAN 与桥行落齐，徽标改按对象给（N65，`git=53c6e0bfd`）
+
+- 帧 f-t2 的「链路 · WAN / LAN」四行是四个**链路对象**，不是四个网口：`WAN1 电信 1000M / 862↓`、`WAN2 联通 300M / 待机`、`LAN 192.168.10.1 / 34 台`、`br-lan 桥接 / 4 口`。此前链路组只出两行真值，行名只能拼端口名——`WanLinkConfig` 里没有运营商与额定带宽。按「补后端接口、不降级」的做法加 `isp: String` 与 `rated_mbps: u32` 两列（`#[serde(default)]`，doc 明写「纯展示、0=未填、不是协商速率」；`MAX_ISP_CHARS=16`、`MAX_RATED_MBPS=100_000`，`validate()` 校验 trim 后字符数、禁控制符、`0` 合法），配套 DB entity、迁移 `m20261229_090000_wan_link_isp_rated`（`has_column` 探列、默认 `""`/`0`）与 `tables/wan_link.rs`，九处结构体字面量逐个补齐。
+- 前端新建 `landscape-webui/src/lib/rail/link_rows.ts`：`wan_link_label`（备注名 → `WAN{link_chain_id}` + 运营商 + `{rated}M` 缺段不出 → 端口名兜底）、`format_rated`、`wan_link_active`（与后端 `active()` 同口径：PPPoE 只认 v4，以太网 v4 或 PD 任一启用）、`wan_reading`（在跑给吞吐 / 未启用给 `待机` / 启用但没采到吞吐不出数）、`lan_label`、`bridge_label`、`bridge_port_count`（`controller_id` 同源，不读 `brif`）、`pick_ipv4`、`wan_badge`，18 例单测。左栏 `wanRows` / `lanRows` / `bridgeRows` 三个 computed 接上，`loadLanIps()` 与对象刷新同 15s 节拍，`readingOf` 加 `wan-link` 与 `bridge-ports` 两分支。
+- **徽标按对象给，不按端口名截断**：链路行取链路槽号 `W1`，LAN 行固定 `LA`，桥行固定 `BR`；接口行才用端口名前两字（`en`/`et`/`wf`）。此前三行都取端口名，机侧出现 `[en] WAN1 电信 1000M` 与 `[BR] LAN 192.168.5.1` 的错位，这一处是真机截图才照出来的。
+- `LinkSettings` 新增「0 · 线路标识」节（运营商 + 额定带宽 Mbps），并入 `changeKeys`/`linkDirty`/`save()`；现场这两段就是经这条入口写进 220 的。
+- 220 真机（`26.14.5 / git=53c6e0bfd`）：`[W1] WAN1 电信 1000M => 767K↓`、`[LA] LAN 192.168.5.1 => 0 台`、`[BR] br-lan 桥接 => 0 口`、物理组 `[en] ens19 => 0`，18 行 / `未知` 0 / `doc_overflow` 0、两档 `rail_w 288` 一致；`services/wan-links` 写入回读 `("", "电信", 1000, 1)`，`/status` 仍 `running`。与帧不同的四处都是现场事实（只一条 WanLink 故 3 行 vs 4 行、站点地址 `192.168.5.1`、`br-lan` 无载波 `0 台`/`0 口`、`767K↓` vs `862↓`）。判据进 `LANDING §6.47`；降级两条：`待机` 形态在本现场不可达（造它要关掉承载管理口的 v4、切断取证通道）、`isp`/`rated_mbps` 只到配置与展示层不进数据面。
+
 ## 26.14.4 — 2026-12-29
 
 ### 左栏对象树六行真读数（N60）、220 运行级回读（N61）、平台应用合并（N62）、Docker 落齐（N63）

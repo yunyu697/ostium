@@ -1324,3 +1324,78 @@ N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.
 探针：`probe-n64-dump.mjs`（puppeteer 直连 220、`--ignore-certificate-errors`、注入系统 token、两档视口、逐组逐行导出 name/val，不 mock 任何请求）。
 
 门禁：`scripts/ci_local.sh --strict` 17 项全绿（`sha=48a81b122`）；`link_diag` 单测 9/9（新增 `rate_deltas` 四例：两样本前不出数、窗口 0 不出数、bps 换算、计数重置与单方向归零不出数、静止口给 0）；前端 `vue-tsc` 0 错 / `vitest` 30 文件 192 例 / `build` 通过 / `frame:check` 通过。部署 verify 四项一致（二进制 72,519,888 B、`sha256 cdf882b51de0dfe5…`、`/api/version git=48a81b122`、web index `5a68b323f5534dca…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-48a81b122-20261229-161555`。
+
+### §6.47 N65：左栏链路组四行按帧补形（26.14.5 / `53c6e0bfd`）
+
+#### 帧元素
+
+帧 f-t2 左栏 L227 组头「链路 · WAN / LAN」，L228–231 四行逐字：
+
+```
+W1  WAN1 电信 1000M  / 862↓
+W2  WAN2 联通 300M   / 待机
+LA  LAN 192.168.10.1 / 34 台
+BR  br-lan 桥接      / 4 口
+```
+
+四个值分别是：链路吞吐、链路未启用、LAN 运行时地址与设备数、桥接口数；四个徽标是链路槽号与固定两字（`W*` / `LA` / `BR`），不是端口名截断。
+
+#### 落点
+
+| 件 | 文件 | 改动 |
+| --- | --- | --- |
+| 配置两列 | `landscape-common/src/wan_link/config.rs` | `isp: String`、`rated_mbps: u32`（`#[serde(default)]`，doc 明写「纯展示、0=未填、不是协商速率」）；`MAX_ISP_CHARS=16`、`MAX_RATED_MBPS=100_000`；`validate()` 校验 trim 后字符数、禁控制符、`0` 合法 |
+| 库表 | `landscape-database/src/wan_link/entity.rs`、`migration/src/m20261229_090000_wan_link_isp_rated.rs`（新）、`migration/src/lib.rs`、`migration/src/tables/wan_link.rs` | 两列 + 迁移（`has_column` 探列、默认 `""`/`0`） |
+| 行口径 | `landscape-webui/src/lib/rail/link_rows.ts`（新）、`link_rows.test.ts`（新） | `wan_link_label`、`format_rated`、`wan_link_active`、`wan_reading`、`lan_label`、`bridge_label`、`bridge_port_count`、`pick_ipv4`、`wan_badge`、`LAN_BADGE`/`BRIDGE_BADGE` |
+| 左栏接线 | `landscape-webui/src/layouts/OstiumSiderBar.vue` | `wanRows`（链路读数取 `link-diagnostics` 的 rx+tx、未启用即 `待机`）、`lanRows`（运行时 IPv4 + 设备条数）、`bridgeRows`（`bridge_port_count`）、`loadLanIps()` 15s 同刷、`readingOf` 加 `wan-link`/`bridge-ports` |
+| 徽标 | 同上 + `src/router/object_tree.ts` | 链路行徽标改由 `wan_badge(link_chain_id)` 产出（`W1`/`W2`），LAN 固定 `LA`、桥固定 `BR`；不再拿 `ens18` 的前两字当徽标 |
+| 设置页 | `landscape-webui/src/views/LinkSettings.vue` | 新增「0 · 线路标识」节（运营商 + 额定带宽 Mbps），`changeKeys` 加 `ident`、并入 `linkDirty` 与 `save()` |
+| 文案 | `src/i18n/{zh,en}/routes.ts`、`{zh,en}/link_settings/index.ts` | `rail_wan_standby`、`rail_bridge_ports`、`s0_t`/`s0_s`/`ident_isp`/`ident_isp_ph`/`ident_mbps` |
+
+#### 机侧读数（220，部署 `git=53c6e0bfd`、`version=26.14.5`）
+
+| 项 | 读数 |
+| --- | --- |
+| 链路组 | `[W1] WAN1 电信 1000M => 767K↓`、`[LA] LAN 192.168.5.1 => 0 台`、`[BR] br-lan 桥接 => 0 口` |
+| 接口 · 物理组 | `[en] ens19 => 0`（一行） |
+| 徽标 | 链路行 `W1`、LAN `LA`、桥 `BR`——与帧逐行一致 |
+| 左栏合计 | 18 行 / `未知` 0 个 / `doc_overflow` 0 / `rail_w 288`（2560 与 1440 两档同读数） |
+| chips | 全部 20 · 链路 3 · 设备 1 · 应用 7 |
+| 写入回读 | `services/wan-links` 前 `('', '', 0, 1)` → 后 `('', '电信', 1000, 1)`；`/status` 仍 `state=running` |
+
+#### 与帧不同（现场事实，不是缺口）
+
+1. **链路组 3 行 vs 帧 4 行**：220 只有一条 WanLink（`id=26f5f2f0…`、`attach=ens18`、`link_chain_id=1`）。帧第二行是备用链路，现场没有第二个 WanLink 对象——行数由对象数决定，不造空行、不拿同一对象重复占位。
+2. **`LAN 192.168.5.1` vs 帧 `192.168.10.1`**：站点地址事实，取自 `/services/ip/runtime-addresses/br-lan`。
+3. **`0 台` vs 帧 `34 台`、`0 口` vs 帧 `4 口`**：220 上 `br-lan` 无载波（`<NO-CARRIER,UP> state DOWN`）、`brif` 空、设备目录 0 条；两个读数都是真实 0，不写「未知」。
+4. **`767K↓` vs 帧 `862↓`**：同一形态、不同读数，取 `link-diagnostics` 的 `rx_bps+tx_bps`。
+5. **`[en] ens19 => 0`**：帧那台机器是 `eth*` 口（徽标 `et`、读数 `807M`）；220 是 virtio `ens19`，无载波无协商速率，落到第二档差分的 0 bps。
+
+#### 落地改动
+
+1. **不降级、补后端接口**：帧的 `电信` / `1000M` 两段在 `WanLinkConfig` 里没有字段，按「判死就补接口重开」的做法加 `isp` 与 `rated_mbps` 两列（含迁移、校验、单测），而不是把运营商写死在文案里或从接口名猜。
+2. **行名单一来源**：`wan_link_label()` 一处产出——用户备注名优先，其次「`WAN{link_chain_id}` + 运营商 + `{rated}M`」缺段不出，最后端口名兜底；端口行不再各自拼一套。
+3. **徽标按对象类型给**：链路行取槽号 `W1`、LAN 取 `LA`、桥取 `BR`；接口行才用端口名前两字（`en`/`et`/`wf`）。此前三行徽标都取端口名，出现 `[en] WAN1…`、`[BR] LAN…` 的错位。
+4. **读数不编数**：链路未启用才写 `待机`，启用但没采到吞吐写空；桥口数与 LAN 台数同源（`controller_id`、设备目录），取不到就是 0 或不出数，不写「未知」。
+5. **设置页给入口**：运营商与额定带宽在 `LinkSettings` 的「0 · 线路标识」节可改，值随保存落库并即时反映到左栏行名——现场这两段就是经这条入口写进去的。
+
+#### 推翻判死
+
+- **「帧 WAN 行只要端口名 + 读数就够了」推翻**：帧 L228 的行名是链路对象的三段（槽号 / 运营商 / 额定带宽），端口名只能表达「哪块网卡」，表达不了「哪条线路、多少带宽」。
+- **「徽标可以沿用接口行规则」推翻**：接口行的规则是「名字前两字」，用它生成链路行会得到 `en`；帧四行徽标是对象类型与槽号，不是名字。
+
+#### 降级
+
+1. **`待机` 形态在本现场不可达**：要造出一条「没在跑」的 WanLink，只能把 220 唯一链路的 v4 开关关掉，而这条链路承载管理网口 `10.0.0.220` 的地址——关掉即切断取证通道，无法在关机后仍回读并恢复。该形态由 `wan_reading(active=false)` 的单测与 `readingOf` 的 `standby` 分支覆盖，不在 220 上强行构造。
+2. **`isp` / `rated_mbps` 只到配置与展示层**：`RuntimeWanLinkConfig` / 数据面不读这两列（它们是买来的套餐信息，不是协商结果）。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 一屏 | `Temp\n65shots2\n65-rail-2560.png` | 306,670 |
+| 1440 一屏 | `Temp\n65shots2\n65-rail-1440.png` | 135,213 |
+
+探针：`Temp\n65_shot.mjs`（playwright-core 直连 220、`ignoreHTTPSErrors`、注入系统 token、两档视口、逐组逐行导出 badge/name/value、统计 `未知` 与 `doc_overflow`，不 mock 任何请求）。两图经 `FileBatchUpload` 上传后 `curl -sL` GET 复核：200 / `image/png` / 字节数与本地一致（306,670 与 135,213）。
+
+门禁：`scripts/ci_local.sh` 六个 job 全部覆盖且全绿、17 项全绿盖章（`sha=53c6e0bfd`）；`link_rows.test.ts` 18 例（含徽标三例）。部署由 `scripts/release_220.sh` 完成，verify 四项一致（远端 sha256 `769e86c7a50c24f6…`、`/api/version git=53c6e0bfd version=26.14.5`、web 资产 7 个引用逐个 sha256 对齐），回滚点 `/root/.ostium/bak-deploy-53c6e0bfd-20261229-184631`。
