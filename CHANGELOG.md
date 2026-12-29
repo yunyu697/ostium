@@ -2,7 +2,7 @@
 
 ## 26.14.4 — 2026-12-29
 
-### 左栏对象树六行真读数（N60）与 220 运行级回读（N61）
+### 左栏对象树六行真读数（N60）、220 运行级回读（N61）、平台应用合并（N62）、Docker 落齐（N63）
 
 - 左栏「应用 · 运行 5」与「规则 · 3 组」原先只有两行有源、其余五处不出数（`§6.41` 曾按「后端没有字段」判死）。这批把判死推翻重做：新增 `GET /api/v1/apps/readouts` 一个聚合接口，主出口内核由后端按帧序（`mihomo` → `sing-box`，取第一个已启用且配置存在者）选一次，前端不重复实现；规则三类按内核形态分派——mihomo 只认**顶层** `rules:` 段（`proxies` / `proxy-groups` 也是 `- ` 开头，一并吃会把节点当规则）、剥掉 `,no-resolve` 尾标、按最后一个逗号取目标，`DIRECT` 记直连、`REJECT*` / `BLOCK*` 记阻断；sing-box 读 `route.rules[].outbound`、跳过 `action` 类规则、`route.final` 不计入三类。
 - 内存不另开口子：`GET /apps` 的 `resource.memory_bytes`（systemd `MemoryCurrent`）本来就在返回体里，左栏直接取；并且**只对 mihomo / sing-box 取**——`resource` 覆盖全部 systemd 服务，无条件读会把 AdGuard / Mosquitto 行写成 MB。
@@ -12,6 +12,7 @@
 - 判据与机侧读数进 `docs/design/v0/LANDING.md §6.42`，并就地标注 `§6.41` 的五条降级已推翻（原文保留）。
 - 220 真机回读（`26.14.4 / git=122dcb6d3`）：左栏「应用 4 / 应用 · 运行 4 / 规则 76·16·1 / 拓扑 10 节点」与接口逐项一致（`/apps/readouts` → `direct 76 / proxy 16 / block 1`，`/apps` → 97MB / 79MB）。真机暴露并修复两处：应用目录读取失败被静默成「应用 0」（`apps_catalog` 加 `error` 态、失败 400ms 重试一次、左栏出「未取到」）；拓扑页页头按 `devs.length` 少算路由核心那一个节点（改用 `topology_node_count`）。判据进 `LANDING §6.43`。
 - **`GET /apps` 补到现场六条（N62，`git=bde3ab5fa`）**：`list_apps()` 只转 `AppId` 闭集四条（mihomo / sing-box / Tailscale / ZeroTier），而 AdGuard Home 与 Mosquitto 在 platform 域安装维护——两台在 220 上都装着在跑，界面却不出行，N60 补的拦截率与订阅数因此没有落点。两个 platform 模块各加 `apps_entry()`（字段与闭集四条对齐：`kind` / `name` / `summary` / `configured` / `ready` / `enabled` / `installed` / `running` / `listening` / `version` / `resource` / `minimal` / `probes`），`status_snapshot()` 改 `pub(crate)`，`list_apps()` 末尾按同一份列表合并；读数不进 `/apps`，拦截率与订阅数仍各走各的 stats 接口，同一个数字不在两处各算一遍。真机：chips「应用 6」、组头「应用 · 运行 6」，应用行 mihomo 97MB / sing-box 79MB / adguard `0% 拦` / mosquitto `0 订阅` / tailscale 2 节点 / zerotier 运行，`/apps/manage` 六卡。与帧的三处数值差（`0%` vs `62%`、`0 订阅` vs `12`、六行 vs 五行）是现场决定，判据进 `LANDING §6.44`；同时推翻 `§6.43` 三条错判（AdGuard/Mosquitto 并非未安装、「老装只能重装才能读拦截率」、`220 没有 broker`）。
+- **`GET /apps` 补 Docker，帧应用组第五行落齐（N63，`git=3bbd1a4de`）**：Docker 是容器运行时，既不在 `AppId` 闭集也不在 platform 域，`/apps` 走完前面六条仍少这一行；而左栏 docker 分支、`/docker/containers`、`docker/host.rs` 的事实读取在 N59 就都在，缺的只是「对象不存在」。`docker/host.rs` 加 `pub(crate) apps_facts()`（`HostFacts` 字段在模块内 private、`/host` 需 `State<LandscapeApp>` 而 `list_apps()` 无 State，`status()` 不能直接复用），`docker/mod.rs` 加 `apps_entry()`，`apps/mod.rs` 追加第三条；容器数不进 `/apps`，仍由 `/docker/containers` 给。同批发现在真机上的 N62 缺陷：概览应用砖「应用 10 · 在跑 8」，AdGuard / Mosquitto / Docker 各占两格（`/apps` 补齐后 `appCells` 仍无条件 push 这三条；字面值全对，所有值闸都绿）——`appCells` 改 Map 按 kind 收口，Docker 格改 `N 容器` 与左栏同口径。真机（`26.14.4 / git=3bbd1a4de`）：chips「应用 7」、组头「应用 · 运行 7」，七行含 `docker 1 容器`，概览「应用 7 个 · 7 在跑」、`Docker 1 容器`，`/apps/manage` 七卡；`1 容器` vs 帧 `3 容器` 是 220 只有 netdata 一个容器的现场读数，不造假。判据进 `LANDING §6.45`；推翻 `§6.44` 的「Docker 行单独一批、容器数走 compose 口径」。
 
 
 

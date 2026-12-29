@@ -1182,3 +1182,79 @@ N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.
 探针：`refocus-2026-12-27\node\probe-n62-real.mjs`（puppeteer 直连 220，`ignore-certificate-errors`，注入系统 token，两档视口 + 应用页，不 mock 任何请求）。
 
 门禁：`scripts/ci_local.sh --strict` 17 项全绿（check 24s / clippy 30s / test-webserver 116s / e2e 115s / frontend 20s / frontend-types 35s / frontend-tests 7s）；`release_220.sh` 部署 verify 四项一致（二进制 `2de25130568b508b…`、`/api/version git=bde3ab5fa`、web index `be0662d49d5225dc…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-bde3ab5fa-20261229-131604`。
+### §6.45 N63：应用组补 Docker，帧第五行落齐；概览应用砖去重（26.14.4 / `3bbd1a4de`）
+
+#### 帧元素
+
+帧 f-t2（`screens.html` L223–492）的「应用」组：组头 `应用 · 运行 5`，五行 `mihomo 86MB` / `AdGuard Home 62% 拦` / `Mosquitto 12 订阅` / `Tailscale 4 节点` / `Docker 3 容器`。
+
+#### 落点
+
+| 位置 | 选择器 / 字段 | 出处 |
+| --- | --- | --- |
+| 行 | `OstiumSiderBar.vue` `readingOf` 的 `kinds.includes("docker")` 分支 → `get_docker_container_summarys()` → `t("routes.rail_app_containers", { n })` | L409–420 |
+| 对象本身 | `GET /api/v1/apps` 的 `apps[]` | 本批新增 docker 条目 |
+| 组头 | `apps_catalog.runningCount` = `apps.filter(a => a.running).length` | `src/stores/apps_catalog.ts` |
+| chips | `enabledKinds()` 长度 | 同上 |
+| 概览应用砖 | `Overview.vue` `appCells` | 本批改 Map 收口 |
+
+行早就接上了（N59），缺的是对象不在 `/apps` 里：容器数接口在跑、前端分支能用，只是没有任何一条让左栏知道「Docker 这个对象存在」。
+
+#### 机侧读数（220，部署 `git=3bbd1a4de`，`version=26.14.4`）
+
+| 位置 | 读数 | 与接口对照 |
+| --- | --- | --- |
+| 顶栏 chips | 全部 23 / 链路 2 / 设备 5 / 应用 7 | `GET /api/v1/apps` 七条 |
+| 组头 | 应用 · 运行 7 | 七条全 `running=true` |
+| 应用行（2560） | mihomo 97MB、sing-box 79MB、adguard `0% 拦`、mosquitto `0 订阅`、tailscale `3 节点`、zerotier `运行`、docker `1 容器` | `memory_bytes` 102,051,840 / 82,993,152 / 65,081,344 / 15,228,928；`platform/adguard/stats` `queries 259 / blocked 0 / 0.0%`；`platform/mosquitto/subscriptions` `count 0`；`apps/tailscale/status` `tailscale.peer_count 3`；`docker/containers` 长度 1 |
+| 应用行（1440） | 同上七行，读数一致 | 同一份接口 |
+| 概览应用砖 | 应用 7 个 · 7 在跑；七格 `mihomo 97 MB` / `sing-box 79 MB` / `Tailscale 62 MB` / `ZeroTier 15 MB` / `AdGuard Home v1.0.2 · :5353` / `Mosquitto 0 个账号` / `Docker 1 容器` | 同上；Docker 格取 `/docker/containers` 长度 |
+| `/apps/manage`（2560） | 七卡，卡数 7 | `GET /api/v1/apps` 七条 |
+| 版式 | rail 288×1440 / 288×900，横向溢出 0 / 0 | — |
+| console 错 / 页面错 | 2560 档 1（`Failed to load generic UI config`，首载 401 的老问题）/ 1440 档 0 | 已挂 TODO |
+
+#### 与帧不同（现场决定，不是缺口）
+
+1. **七行 vs 帧五行**：帧五个是示例。220 上真在跑的是 mihomo、sing-box、AdGuard Home、Mosquitto、Tailscale、ZeroTier、Docker 七个，Docker 落齐后行数由现场对象决定。
+2. **Docker `1 容器` vs 帧 `3 容器`**：220 只有 `netdata` 一个容器（`docker ps -a` 一条、`/docker/containers` 长度 1）。读数是真的，不造假容器凑 3。
+3. **AdGuard `0% 拦` vs 帧 `62% 拦`**：220 的 AdGuard 没有启用过滤规则，`blocked 0 / queries 259`。
+4. **Mosquitto `0 订阅` vs 帧 `12 订阅`**：broker 在跑，没有客户端订阅。
+5. **Tailscale `3 节点` vs 帧 `4 节点`**：`peer_count 3`；§6.44 记的是 2，现场多了一台。
+6. **ZeroTier 行 `运行`**：帧里没有这一行。zerotier 没有能当读数的数量字段（`listen 127.0.0.1:9994`），退回运行态；要出数先得定「ZeroTier 的什么算读数」，属口径决策。
+
+#### 落地改动
+
+1. **`docker/host.rs` 加 `apps_facts()`（`pub(crate)`）**：收口 installed / version / active / enabled / socket 五项。`HostFacts` 的字段在模块内是 private，`apps` 那边直接读编译不过；`/host` 的 `DockerHostStatus` 要 `State<LandscapeApp>`，而 `list_apps()` 拿不到 State，所以 `status()` 不能直接复用。
+2. **`docker/mod.rs` 加 `apps_entry()`**：与 platform 两个 `apps_entry()` 同形，字段对齐 `AppId` 闭集四条（`kind/name/summary/configured/ready/enabled/installed/running/listening/version/resource/minimal/probes`）。容器数不进 `/apps`，仍由 `/docker/containers` 给。
+3. **`apps/mod.rs` `list_apps()` 追加第三条**。
+4. **`Overview.vue` `appCells` 改 Map 按 kind 收口**：`/apps` 出全量清单，adguard / mosquitto / docker 三段细读数在同一个 key 上覆盖 summary 与 tone，不再 push。
+5. **`Overview.vue` Docker 格 summary 改 `N 容器`**：多取一次 `/docker/containers`；左栏给的是 `N 容器`，概览不能给「运行中」。
+
+#### 本批真机暴露的缺陷（N62 引入）
+
+部署 `d0e82f962` 后，概览应用砖读作「应用 10 · 在跑 8」，AdGuard / Mosquitto / Docker 各占两格（`AD AdGuard Home 运行中` 与 `AG AdGuard Home v1.0.2·5353`、`MO ×2`、`DO ×2`）。
+
+原因是 `/apps` 补齐之后 `appCells` 仍在循环后无条件 push 这三条。这条缺陷的特质值得记下来：**字面值全对**——每个读数是真值、每个 key 存在、类型检查与单测与 e2e 全绿、帧令牌值闸也绿，错的只是「同一个对象出现两次」。所有值闸都对它无感，只有把真机截图与 `/apps` 条数对着数才看得见。
+
+修在 `37278e19b`（去重）与 `3bbd1a4de`（Docker 格给容器数），两次都重新出包并重新取证，最终读数是 `3bbd1a4de` 这两档。
+
+#### 推翻判死
+
+- **§6.44「降级 1：Docker 行仍不在列表，容器数要从 compose 口径取，与这六条不是同一套来源，单独一批做」判错方向**。缺口不是「容器数取不到」：`/docker/containers` 在 N59 就接进左栏并且能用、`docker/host.rs` 也有完整的 installed/active/enabled 事实。缺的只是 `/apps` 不列 docker 这一类，补一条条目即可，不需要新开一批、也不需要 compose 口径。
+
+#### 降级
+
+1. **AdGuard `0%` 只给数字不解释原因**（承 §6.44）：要说「为什么一条没拦」，先得有「规则未启用」的判据。
+2. **ZeroTier 行退回运行态**：如上第 6 条，缺读数口径。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 一屏（概览七格 + 左栏七行） | `refocus-2026-12-27\fin\n63-real-2560.png` | 248,836 |
+| 1440 一屏 | `refocus-2026-12-27\fin\n63-real-1440.png` | 98,872 |
+| 2560 应用管理页（七卡） | `refocus-2026-12-27\fin\n63-real-2560-apps.png` | 164,556 |
+
+探针：`refocus-2026-12-27\node\probe-n63-real.mjs`（puppeteer 直连 220，`ignore-certificate-errors`，注入系统 token，两档视口 + 应用页，不 mock 任何请求）。
+
+门禁：`scripts/ci_local.sh --strict` 17 项全绿（`sha=3bbd1a4de`）；`release_220.sh` 部署 verify 四项一致（二进制 72,484,432 B、sha256 `578dbcde0fabb6e4…`、`/api/version git=3bbd1a4de`、web index `a2fbf2172ebea715…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-3bbd1a4de-20261229-145508`。
