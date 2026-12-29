@@ -278,7 +278,10 @@ const trafficTotal = computed(() =>
 // ───────────────────────────────────────────── 应用砖
 
 const appCells = computed<AppCell[]>(() => {
-  const cells: AppCell[] = [];
+  // 一条应用只出一格：`/apps` 已经是全量清单（mihomo / sing-box / tailscale / zerotier /
+  // adguard / mosquitto / docker），下面那三段只是在同一个 key 上换成更细的读数
+  // （版本·端口 / 账号数 / 容器运行时），覆盖而不是再 push 一格。
+  const cells = new Map<string, AppCell>();
   const badge: Record<string, string> = {
     mihomo: "mi",
     "sing-box": "sb",
@@ -287,7 +290,7 @@ const appCells = computed<AppCell[]>(() => {
   };
   for (const app of apps.value) {
     const mb = app.resource?.memory_bytes;
-    cells.push({
+    cells.set(app.kind, {
       key: app.kind,
       name: app.name,
       badge: badge[app.kind] ?? app.kind.slice(0, 2),
@@ -302,7 +305,7 @@ const appCells = computed<AppCell[]>(() => {
     });
   }
   if (adguard.value) {
-    cells.push({
+    cells.set("adguard", {
       key: "adguard",
       name: "AdGuard Home",
       badge: "ag",
@@ -319,7 +322,7 @@ const appCells = computed<AppCell[]>(() => {
     });
   }
   if (mosquitto.value) {
-    cells.push({
+    cells.set("mosquitto", {
       key: "mosquitto",
       name: "Mosquitto",
       badge: "mo",
@@ -338,7 +341,7 @@ const appCells = computed<AppCell[]>(() => {
     });
   }
   if (dockerHost.value) {
-    cells.push({
+    cells.set("docker", {
       key: "docker",
       name: "Docker",
       badge: "do",
@@ -354,7 +357,7 @@ const appCells = computed<AppCell[]>(() => {
           : "off",
     });
   }
-  return cells;
+  return Array.from(cells.values());
 });
 
 const appRunning = computed(
