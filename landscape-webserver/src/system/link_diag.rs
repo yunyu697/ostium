@@ -823,7 +823,8 @@ mod tests {
         assert_eq!(iface.stats.rx_bytes, None);
         assert_eq!(iface.crc_errors, None);
         assert_eq!(iface.carrier, None);
-        assert!(iface.notes.iter().any(|n| n.contains("ethtool 不可用")));
+        // 轻量采样只是「没做那一步」，note 里写清楚，别让它看起来像故障
+        assert!(iface.notes.iter().any(|n| n.contains("未调用 ethtool")));
     }
 
     #[test]
