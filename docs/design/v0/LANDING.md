@@ -1075,3 +1075,57 @@ N59 收口时把帧 L25–27、L31–33、L40 六行判成「不出数」（§6.
 夹具：5 个应用全启用、`mihomo` 给 `memory_bytes = 86MB`、AdGuard `blocked_percent = 62`、Mosquitto `count = 12`、`peer_count = 4`、容器 3 条、规则三类 2180 / 1180 / 760。AdGuard / Mosquitto 的夹具**故意也给了 `resource.memory_bytes`**，用来验证「只有代理内核读内存」这条边界——它们没被写成 MB。
 
 门禁：`vue-tsc --noEmit` 0 错、`npm run build` 通过、`npm test` 29 文件 178 例（新增 `lib/topology/node_count.test.ts` 4 例）、`frame:check` 通过；后端 `cargo check -p landscape-webserver` 绿（28.75s）、`cargo test -p landscape-webserver readouts` 5 例全过。
+
+### §6.43 N61：220 真机运行级回读（26.14.4 / `122dcb6d3`）
+
+帧元素：f-t2 左栏对象树六行读数（应用五行内存/拦截率/订阅、规则三行条数、拓扑行节点数）、f-t5 拓扑页页头节点数。
+
+落点：`OstiumSiderBar.vue` 的 `readingOf()` 分支；`Topology.vue` 页头 `topology.head_meta` 的 `nodes`。
+
+#### 机侧读数（220，部署 `git=122dcb6d3`，`version=26.14.4`）
+
+| 位置 | 读数 | 与接口对照 |
+| --- | --- | --- |
+| 顶栏 chips | 全部 20 / 链路 2 / 设备 5 / 应用 4 | `GET /api/v1/apps` 四项 |
+| 组头 | 应用 · 运行 4、规则 · 3 组 | `apps` 四项 `running=true` |
+| 应用行 | mihomo 97MB、sing-box 79MB、tailscale 3 节点、zerotier 运行 | `resource.memory_bytes` 102,371,328 / 82,841,600（97.6 / 79.0 → 97 / 79） |
+| 规则三行 | 76 / 16 / 1 | `GET /api/v1/apps/readouts` → `direct 76 / proxy 16 / block 1 / total 93` |
+| 拓扑行 | 10 节点 | `topology_node_count(9, 0)` = 9 + 核心 1 |
+| 拓扑页页头 | 10 节点 · LLDP 对端 0 | 同一规则（修复前是 `devs.length` = 9） |
+| 版式 | rail 288×1440 / 288×900，横向溢出 0，页面横溢 0 | 1440 档纵向滚动 368px（真机 20 行 > 帧 18 行，左栏本就是滚动区） |
+| 未知值 | 5（`mihomo-tun`/`tailscale0`/`veth`/`zt`/`br` 未读到 IP，与帧同位置同文案） | — |
+
+#### 与帧不同（现场决定，不是缺口）
+
+1. **应用五行 → 现场四行**：220 只装了 `mihomo / sing-box / Tailscale / ZeroTier`，AdGuard 与 Mosquitto 未安装，左栏不出这两行（不造假行补位）。
+2. **AdGuard 拦截率不出数**：`GET /api/v1/platform/adguard/stats` → `{"available":false,"queries":0,"blocked":0,"blocked_percent":null}` 且带 `note:"安装时没保存管理员密码，重装一次 AdGuard 即可读到拦截率"`；该行按帧退回运行态，不写 0%。
+3. **Mosquitto 订阅数 0**：装上 `mosquitto-clients` 后 `GET /api/v1/platform/mosquitto/subscriptions` → `{"available":true,"count":0}`；220 的 docker 只有 `netdata` 在跑，没有 broker，帧里的「12 订阅」在该现场不可能出现。
+4. **1440 档纵向滚动 368px**：真机对象树 20 行（帧 f-t2 是 18 行），超出的部分在左栏滚动区里，横溢 0。
+
+#### 落地改动
+
+- `6db40cad21`：应用目录读取失败不再静默。`apps_catalog` 加 `error` 态、失败后 400ms 重试一次；左栏 chip 在未取到时出「—」、组头补运行数（与行内运行态同一个判据）、失败出「未取到」。真机验证：一次 401 后（重启换了 `SECRET_KEY`，旧 token 失效）左栏此前会静默成「应用 0」，现在刷新一次即恢复「应用 4」。
+- `122dcb6d`：拓扑页页头节点数改用 `topology_node_count(devs, peers)`，与左栏行、画布同一条规则；修复前页头写 `devs.length`，与左栏差 1 个路由核心。
+
+#### 推翻判死
+
+- **「生产包应用读数为 0 是打包或后端问题」判错**。同源码同后端、dev 满而生产空，真因是首载 401 之后前端 catch 住错误、store 不重试、界面不报错；用新 token 重载即四项齐全。修复方向是让失败可见并重试，不是改打包。
+- §6.42 的「本机编不了后端」已在该节推翻，本节沿用 WSL `/home/tyler/ostium` + `release_220.sh` 整链。
+
+#### 降级（新）
+
+1. AdGuard 拦截率：老装实例没有 `admin_password`，要么重装一次，要么在设置页手填口令；未做前该行不出百分比。
+2. Mosquitto 订阅数：现场无 broker 时为 0，不是「未取到」。
+3. 首载 401 时 `preference.loadPreference()` 只 `console.error`（`Failed to load generic UI config`），不重试也不提示；注入登录态后刷新即正常，已挂 TODO。
+
+#### 取证（本机取证目录，未入仓库）
+
+| 档 | 文件 | 字节 |
+| --- | --- | --- |
+| 2560 一屏（概览 + 左栏） | `refocus-2026-12-27\fin\n61-real-2560.png` | 252,062 |
+| 1440 一屏（概览 + 左栏） | `refocus-2026-12-27\fin\n61-real-1440.png` | 99,440 |
+| 2560 拓扑页（页头 10 节点） | `refocus-2026-12-27\fin\n61-real-2560-topo.png` | 198,687 |
+
+探针：`refocus-2026-12-27\node\probe-n61-real.mjs`（puppeteer 直连 220，`ignore-certificate-errors`，注入系统 token，两档视口 + 拓扑档；不 mock 任何请求）。
+
+门禁：`npx prettier --check .` 全过、`vue-tsc --noEmit` 0 错、`vitest` 29 文件 178 例、`npm run build` 通过、`frame:check` 通过；`scripts/release_220.sh` 17 项门禁全绿，部署 verify 四项一致（二进制 `630ff45c45c78d62…`、`/api/version git=122dcb6d3`、web index `be0662d49d5225dc…`、7 个 web 引用逐个对齐），回滚点 `/root/.ostium/bak-deploy-122dcb6d3-20261229-115918`。
