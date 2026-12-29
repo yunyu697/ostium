@@ -190,7 +190,48 @@ jobs:
             ! -name 'vmlinux.h' \
             -print0 | xargs -0 clang-format-19 --dry-run --Werror
 
+  # 前端类型检查读的是 gitignore 的生成类型（`landscape-types/src/api` 与
+  # `openapi.json` 都不入库）：本机拿到的是上一轮留下的旧产物，checkout 之后则
+  # 什么都没有。缺 `openapi.json` 时 `@landscape-router/types/api/schemas` 整个模块
+  # 不存在，import 全报 TS2307、元素类型退化成 any，连带一串 TS7006——那不是在报
+  # 真错，是在报「根本没生成类型」。所以先把 spec 生成出来，交给前端 job 落地。
+  openapi-spec:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install build toolchain
+        run: ./scripts/setup_ubuntu_build.sh
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.98.0
+
+      - name: Cache cargo registry
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      # 与 build-and-release.yml 的 linux-build 同一条命令，产物与发版链同源。
+      - name: Export OpenAPI spec
+        run: cargo test --locked -p landscape-webserver export_openapi_json -- --ignored --nocapture
+
+      - name: Upload OpenAPI spec
+        uses: actions/upload-artifact@v7
+        with:
+          name: openapi-spec
+          path: landscape-types/openapi.json
+
   frontend-format-check:
+    needs: openapi-spec
     runs-on: ubuntu-latest
     
     steps:
@@ -206,8 +247,19 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
+      - name: Download OpenAPI spec
+        uses: actions/download-artifact@v8
+        with:
+          name: openapi-spec
+          path: landscape-types
+
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
+
+      # 生成之后 vue-tsc / vitest 读到的类型才与发版链同源；缺这一步，下面两条
+      # 命令跑的是「没有类型包」的代码，绿红都不作数。
+      - name: Generate types
+        run: pnpm --filter @landscape-router/types generate
 
       - name: Check frontend code formatting
         run: pnpm --filter landscape-webui run format:check
