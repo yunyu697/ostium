@@ -361,6 +361,13 @@ pub(crate) async fn read_facts() -> HostFacts {
     }
 }
 
+/// `/apps` 那一条要的五个事实：装没装、版本、服务在不在跑、开没开机自启、socket 通不通。
+/// `HostFacts` 的字段在这个模块里是 private，`apps` 那边直接读会编译不过，所以在这里收口一次。
+pub(crate) async fn apps_facts() -> (bool, Option<String>, bool, bool, bool) {
+    let f = read_facts().await;
+    (f.installed, f.version, f.active, f.enabled, docker_socket())
+}
+
 async fn wait_active(secs: u64) -> bool {
     for _ in 0..secs {
         if is_active().await {

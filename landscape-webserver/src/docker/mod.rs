@@ -38,6 +38,27 @@ pub fn get_docker_paths() -> OpenApiRouter<LandscapeApp> {
         .merge(get_docker_networks_paths())
 }
 
+/// `/apps` 的一条：Docker 是容器运行时，不在 `AppId` 闭集里，帧 f-t2 的「应用」组有这一行。
+/// 只给状态；容器数由 `/docker/containers` 给，左栏读数分支已有，不在这里再算一遍。
+pub(crate) async fn apps_entry() -> serde_json::Value {
+    let (installed, version, active, enabled, socket) = host::apps_facts().await;
+    serde_json::json!({
+        "kind": "docker",
+        "name": "Docker",
+        "summary": "容器运行时",
+        "configured": installed,
+        "ready": socket,
+        "enabled": enabled,
+        "installed": installed,
+        "running": active,
+        "listening": socket,
+        "version": version.unwrap_or_default(),
+        "resource": serde_json::Value::Null,
+        "minimal": false,
+        "probes": Vec::<serde_json::Value>::new(),
+    })
+}
+
 #[utoipa::path(
     get,
     path = "/host",

@@ -296,6 +296,9 @@ async fn list_apps() -> ApiResult {
     // 没有落点。这里按同一份列表合并，读数仍各走各的 stats 接口。
     items.push(crate::platform::adguard::apps_entry().await);
     items.push(crate::platform::mosquitto::apps_entry().await);
+    // Docker 是帧 f-t2 应用组的第五行，同样不在 `AppId` 闭集里；容器数由 `/docker/containers`
+    // 给，这里只补状态，避免同一件事两处各算一遍。
+    items.push(crate::docker::apps_entry().await);
     Ok(Json(serde_json::json!({ "apps": items })))
 }
 
