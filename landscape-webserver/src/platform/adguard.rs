@@ -189,7 +189,7 @@ fn write_manifest(m: &Manifest) -> Result<(), String> {
     fs::write(manifest_path(), body).map_err(|e| format!("写入清单失败：{e}"))
 }
 
-async fn status_snapshot() -> AdguardStatus {
+pub(crate) async fn status_snapshot() -> AdguardStatus {
     let installed = bin_path().is_file();
     let (running, enabled) = if installed { unit_state().await } else { (false, false) };
     let version = if installed { current_version().await } else { String::new() };
@@ -554,6 +554,28 @@ async fn apply_version(version: &str, upstream: &str) -> Result<AdguardInstallRe
         status: status_snapshot().await,
         version: version.to_string(),
         admin_password: password,
+    })
+}
+
+/// `/apps` 的一条：AdGuard Home 由 platform 域安装维护，不在 `AppId` 闭集里。
+/// 帧 f-t2 的「应用」组有这一行，`/apps` 不补，左栏与 `/apps/manage` 就永远少一行，
+/// 拦截率（`/platform/adguard/stats`）也没有落点。这里只给状态字段，读数仍走 stats。
+pub(crate) async fn apps_entry() -> serde_json::Value {
+    let st = status_snapshot().await;
+    serde_json::json!({
+        "kind": "adguard",
+        "name": "AdGuard Home",
+        "summary": "DNS 过滤上游，不接管 53 端口",
+        "configured": st.installed,
+        "ready": st.installed,
+        "enabled": st.enabled,
+        "installed": st.installed,
+        "running": st.running,
+        "listening": st.running,
+        "version": st.current_version,
+        "resource": serde_json::Value::Null,
+        "minimal": false,
+        "probes": Vec::<serde_json::Value>::new(),
     })
 }
 

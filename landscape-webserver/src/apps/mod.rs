@@ -290,6 +290,12 @@ async fn list_apps() -> ApiResult {
             "probes": s.probes,
         }));
     }
+    // 帧 f-t2 的「应用」组是 mihomo / AdGuard Home / Mosquitto / Tailscale / Docker：
+    // AdGuard 与 Mosquitto 在 platform 域安装维护，不在 `AppId` 闭集里，只在上面四条
+    // 里转一圈的话，左栏、`/apps/manage`、搜索候选都会少这两行，拦截率与订阅数也就
+    // 没有落点。这里按同一份列表合并，读数仍各走各的 stats 接口。
+    items.push(crate::platform::adguard::apps_entry().await);
+    items.push(crate::platform::mosquitto::apps_entry().await);
     Ok(Json(serde_json::json!({ "apps": items })))
 }
 

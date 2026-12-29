@@ -382,7 +382,7 @@ async fn restart(port: u16) -> Result<(), String> {
     Err(format!("{UNIT} 没有在端口 {port} 上就绪：{}", tail.trim()))
 }
 
-async fn status_snapshot() -> MosquittoStatus {
+pub(crate) async fn status_snapshot() -> MosquittoStatus {
     let installed = package_installed().await;
     let (running, enabled) = unit_state().await;
     let config = read_config();
@@ -594,6 +594,27 @@ async fn remove_user(username: &str) -> Result<MosquittoStatus, String> {
         return Err(format!("删除 Mosquitto 用户失败：{detail}"));
     }
     apply_user_change().await
+}
+
+/// `/apps` 的一条：Mosquitto 由 platform 域安装维护，不在 `AppId` 闭集里。
+/// 帧 f-t2 的「应用」组有这一行，`/apps` 不补就少一行，订阅数也没有落点。
+pub(crate) async fn apps_entry() -> serde_json::Value {
+    let st = status_snapshot().await;
+    serde_json::json!({
+        "kind": "mosquitto",
+        "name": "Mosquitto",
+        "summary": "MQTT 消息代理",
+        "configured": st.installed,
+        "ready": st.installed,
+        "enabled": st.enabled,
+        "installed": st.installed,
+        "running": st.running,
+        "listening": st.running,
+        "version": st.current_version,
+        "resource": serde_json::Value::Null,
+        "minimal": false,
+        "probes": Vec::<serde_json::Value>::new(),
+    })
 }
 
 #[utoipa::path(
