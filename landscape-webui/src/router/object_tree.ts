@@ -47,6 +47,9 @@ export interface RailRow {
   name?: string;
   /** 同一路由的不同对象：规则三行各落 `/rules/:scope` 一页，靠这里区分。 */
   params?: Record<string, string>;
+  /** 落点页里的对象选择走查询串：桥行与接口行同落 `/net-settings`，
+   *  `?iface=<name>` 才是「点谁看谁」（路由没有该段参数，放 params 会被路由丢掉）。 */
+  query?: Record<string, string>;
   action?: "export-config";
   reading?: RailReading;
   /** 该行归属哪枚 chip；没有 filter 的行只在「全部」下出现（规则 / 系统 / 快捷） */
@@ -222,21 +225,33 @@ export const RAIL_NOTE_KEY = "routes.rail_note";
 /**
  * 某一「当前路由」是否命中这一行——左栏唯一 on 态由它判，组件里不再写一份。
  *
- * 三条判据：
+ * 四条判据：
  *   1. 动作行（导出配置）不是页面，永不 on；
  *   2. 路由名要对上（`meta.activeMenu` 让详情页也能点亮它的父页面）；
- *   3. 行上带 `params` 时必须逐个相等——规则三行同名不同 scope，不比参数会三行一起亮。
+ *   3. 行上带 `params` 时必须逐个相等——规则三行同名不同 scope，不比参数会三行一起亮；
+ *   4. 行上带 `query` 时也必须逐个相等——桥行与接口行同落 `/net-settings`，
+ *      不比 `?iface=` 会把「点 eth0」点亮成「br-lan」；路由没带该查询串时这几行都不亮
+ *      （那一页是清单，不是某个对象的家页）。
  */
 export function railRowMatches(
   row: RailRow,
   routeName: string | null | undefined,
   routeParams: Record<string, unknown>,
   activeMenu?: string | null,
+  routeQuery: Record<string, unknown> = {},
 ): boolean {
   if (row.action || !row.name) return false;
   if (!(row.name === activeMenu || row.name === routeName)) return false;
-  if (!row.params) return true;
-  return Object.entries(row.params).every(
-    ([key, value]) => String(routeParams[key] ?? "") === value,
-  );
+  if (row.params) {
+    const ok = Object.entries(row.params).every(
+      ([key, value]) => String(routeParams[key] ?? "") === value,
+    );
+    if (!ok) return false;
+  }
+  if (row.query) {
+    return Object.entries(row.query).every(
+      ([key, value]) => String(routeQuery[key] ?? "") === value,
+    );
+  }
+  return true;
 }

@@ -314,6 +314,8 @@ const bridgeRows = computed<RailRow[]>(() =>
       label: bridge_label(d.name),
       badge: BRIDGE_BADGE,
       name: "routes.net-settings",
+      // 桥是对象：落接口清单并定位到这张桥（同一路由的另一行是接口行，不比查询串会点谁亮谁错）
+      query: { iface: d.name },
       reading: "bridge-ports" as const,
       ports: bridge_port_count(d.index, ifaceList.value),
       filter: "link" as const,
@@ -328,6 +330,8 @@ const ifaceRows = computed<RailRow[]>(() =>
     label: slot.label,
     badge: badgeOfIface(slot.facts?.name ?? slot.label, i + 1),
     name: "routes.net-settings",
+    // 落接口清单并定位到这张口；`label` 带「· 2.5G」后缀，查询串只认接口名
+    query: { iface: slot.facts?.name ?? slot.label },
     reading: "iface-port",
     filter: "device",
     frame: "L21–23 接口行",
@@ -404,7 +408,13 @@ const activeMenu = computed(() => String(route.meta.activeMenu ?? route.name));
  *  （固件/关于两行同落 `/about`；规则三行虽同名但各带 `params.scope`，按参数区分）。 */
 const onKey = computed(() => {
   const hit = allRows.value.find((r) =>
-    railRowMatches(r, String(route.name), route.params, activeMenu.value),
+    railRowMatches(
+      r,
+      String(route.name),
+      route.params,
+      activeMenu.value,
+      route.query,
+    ),
   );
   return hit?.key ?? null;
 });
@@ -419,7 +429,8 @@ function openRow(row: RailRow) {
     void exportConfig();
     return;
   }
-  if (row.name) router.push({ name: row.name, params: row.params });
+  if (row.name)
+    router.push({ name: row.name, params: row.params, query: row.query });
 }
 
 /** 帧「导出配置」= 取最近一份配置版本下载；没有版本就不动，并给出原因。 */

@@ -9,6 +9,7 @@ import {
 } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMessage } from "naive-ui";
+import { useRoute } from "vue-router";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 
 import PageFresh from "@/components/layout/PageFresh.vue";
@@ -613,14 +614,18 @@ function formatSqmRate(kbps: number) {
     : `${kbps} kbit/s`;
 }
 
-const queryIface = new URLSearchParams(window.location.search).get("iface");
+/* 左栏「点谁看谁」：桥行 / 接口行都落本页，靠 `?iface=<name>` 指定对象。
+   查询串要跟着路由变（SPA 内换行不会重新 mount，读一次 `window.location.search` 只会认第一次）。 */
+const route = useRoute();
+const queryIface = computed(() => String(route.query.iface ?? ""));
 
 watch(
   devs,
   (list) => {
     if (!list.length) return;
-    if (queryIface && list.some((d) => d.name === queryIface)) {
-      selectedName.value = queryIface;
+    const want = queryIface.value;
+    if (want && list.some((d) => d.name === want)) {
+      selectedName.value = want;
       return;
     }
     if (
@@ -632,6 +637,12 @@ watch(
   },
   { immediate: true },
 );
+
+/* 同页内再从左栏点另一张口：设备列表不变，上面的 watch 不会触发，这里补一次。 */
+watch(queryIface, (want) => {
+  if (want && devs.value.some((d) => d.name === want))
+    selectedName.value = want;
+});
 
 onMounted(async () => {
   await store.UPDATE_INFO();
