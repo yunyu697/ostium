@@ -197,4 +197,7 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
 
 - **常驻闸**：`landscape-webui/src/lib/ui/pagePrimaryAction.test.ts`（进 `frontend-tests`）。表驱动 18 页：取页面模板第一个 `pg-head` / `ov-bar` 块 → 去掉 `n-popover` / `n-modal` / `n-drawer` 子树 → 数 `type="primary"`，`v-if` / `v-else` 互斥对算 1；个数不等于表内 `expect`、块找不到、文件不在都红。回放（测试内 `it`）：抹掉 `Links.vue` 页头 primary 变 1 → 0；popover 内 primary 不计、互斥对算 1、并列两个 primary 计 2。
 - **复跑读数**（`python docs/design/audit-2026-12-31-u1/audit.py`）：18 页 C1 原始计数 15 页 = 1、Guard = 2（互斥对 → 算 1）、Gateway = 2（popover 内 1 个 → 算 1）、Config = 0（豁免）→ 可见 primary 全部 = 1（Config 豁免）。
-- **未补**：机侧两档截图（220 不可达，`DT-2825`）。
+- **机侧实测（2026-12-31，220 现役 `26.14.14 / git=50ed83534 / web_git=50ed83534`，Playwright 2560×1440 与 1440×900）**：
+  - 页头可见 `type="primary"` 读数（两档一致）：Overview `.ov-bar` 1 个「去处理告警」（现场未确认告警 > 0，走 `next_alerts` 分支）、LinkQuality `pg-head lq-head` 1 个「调阈值」、Topology 1 个「去内外网设置」、Rules 1 个「规则链解释」、NetSettings 1 个「添加接口」（现役文案，键 `netset.add_interface`）、Config 0 个（豁免，页头只有「刷新」）；6 页 `pg-head` / `.ov-bar` 均找到，`overflowX` 全 false。
+  - 点击落点（2560 档）：Overview → `/alerts`；LinkQuality → `/network/wan-quality`；Topology → `/net-settings`；Rules → `/flow/rule-chain`；NetSettings 点「添加接口」→ 同页打开 `n-modal` 1 个、路径不变。
+  - 截图 12 张（6 页 × 2 档）在本机 `~/shots/u1f1-<page>-<w>.png`，按「真机截图不入仓」仅交付不提交。
