@@ -1,0 +1,147 @@
+# R3 误判治法：A 无据误判 + B 判据本身错（盘点段）
+
+> 口径来源：`TODO.md` R3 行、`docs/design/refocus-2026-12-27.md` §2.1 L1/L2。范围 = 上网 + 安全两区的**状态字段**与**现有判据**。
+> 本段只做静态盘点与代码取证，不改产品代码、不改文案；待修项按单项开 `R3-F*`，一项一批。
+> 源码基线 `1ee92998`（R2-F2 文档提交）。机侧复现统一在 220 上做；220 当前不可达（`DT-2825`），凡标「待真机」的条目均在 220 恢复后补。
+
+## 0 结论摘要
+
+| # | 结论 | 证据 |
+| --- | --- | --- |
+| 1 | 上网 + 安全 18 个页面共 **175** 处兜底/占位（机器枚举），其中**伪 0 读数 74**、**伪空态 46**、缺失占位 55 | §1 表 |
+| 2 | 后端状态结构体把「未知」显式表达为 `Option`（`WanFailoverLinkView` 6 个、`WanFailoverSnapshot` 6 个、`WanQualitySample` 4 个、`SafeModeStatus` 2 个、`DnsStatus` 4 个）→ 前端必须三态，兜成 0/false 即误判 | §2.1 表 |
+| 3 | 已有 **4 处三态样板**可照抄（`healthy === true/false` 其余未知、`loss_pct != null`、`rtt_avg_ms === null` 单独占位、`active_sessions === null` 单独占位） | §2.4 |
+| 4 | 实违例 **6 类**（V1–V6），最严重一条在**写入侧**：`LinkSettings.vue:485` 把用户没填的限速写成 `0` 提交 | §2.3 |
+| 5 | 判据侧：`LANDING.md` §6.65 判据 12 / 13 都没有「什么情况下会错」与反例用例 → B 类缺口；同一判据在两处有等价表述（§6.65 判据 13 与 `audit-2026-12-30-r2/README.md` §3.1 C7、§4.2），违反「同一判据只留一处定义」 | §3 |
+| 6 | 本段不进产品代码；待修项 6 条进 §4，按单项批推进 | §4 |
+
+## 1 机器枚举方法与读数
+
+枚举只做「数」不做判断：命中即计入，分类按兜底值的语义。
+
+前端（`landscape-webui/src`）：
+
+```
+# 兜底 / 占位：?? 0 | ?? '-' | ?? '—' | ?? [] | ?? '' | || 0 | || [] | || '-'
+\?\?\s*(?:'-'|"-"|'—'|"—"|0|'0'|\[\]|''|"")\s*|\|\|\s*(?:\[\]|0|'-'|"-")
+```
+
+后端（`landscape-webserver/src` + `landscape-common/src`）：
+
+```
+# 可空状态字段
+^\s*pub\s+\w+:\s*Option<
+```
+
+| 页面 | 伪 0 读数 | 伪空态 | 缺失占位 | 合计 |
+| --- | --- | --- | --- | --- |
+| `views/LinkSettings.vue` | 3 | 10 | 17 | 30 |
+| `views/Overview.vue` | 19 | 5 | 0 | 24 |
+| `views/Links.vue` | 17 | 4 | 1 | 22 |
+| `views/LinkQuality.vue` | 8 | 8 | 6 | 22 |
+| `views/NetSettings.vue` | 8 | 1 | 5 | 14 |
+| `views/Guard.vue` | 4 | 3 | 7 | 14 |
+| `views/LinkDetail.vue` | 3 | 5 | 5 | 13 |
+| `views/WanQuality.vue` | 6 | 2 | 2 | 10 |
+| `views/WifiGuestAp.vue` | 4 | 2 | 1 | 7 |
+| `views/Topology.vue` | 1 | 1 | 5 | 7 |
+| `views/WanFailover.vue` | 0 | 2 | 2 | 4 |
+| `views/RuleChain.vue` | 0 | 2 | 2 | 4 |
+| `views/Rules.vue` | 0 | 1 | 1 | 2 |
+| `views/Capture.vue` | 0 | 0 | 1 | 1 |
+| `views/GuestNetwork.vue` | 1 | 0 | 0 | 1 |
+| `views/Speedtest.vue` / `views/Config.vue` / `views/Gateway.vue` | 0 | 0 | 0 | 0 |
+| **合计** | **74** | **46** | **55** | **175** |
+
+> 口径说明：「伪 0 读数」= 用 `0` 填补一个本该「未知」的数值；「伪空态」= 用 `[]` 填补一次取数失败；「缺失占位」= 用 `-` / `—` / `''` 占位（占位本身不违法，只有在同页存在三态表达时才判违例）。计数只用于排优先级，判违例见 §2.3。
+
+## 2 A 类：无据误判
+
+### 2.1 后端状态字段的来源与可空性
+
+| 结构 | 字段 | 来源 | 可空语义 | 出处 |
+| --- | --- | --- | --- | --- |
+| `WanFailoverLinkView` | `healthy` / `loss_pct` / `rtt_avg_ms` / `jitter_ms` / `last_probe_ts` / `last_error` | 探测采样落盘后的最近一条 | `healthy: None` = **尚未探测**，不是「不健康」 | `landscape-webserver/src/system/wan_failover.rs:131–143` |
+| `WanFailoverSnapshot` | `primary_link_id` / `active_link_id` / `state_since` / `last_switch_ts` / `last_switch_reason` / `active_sessions` | 切换状态文件 + 会话计数 | 全可空；`active_link_id: None` = 没有出口在跑 | `wan_failover.rs:158–177` |
+| `WanQualitySample` | `rtt_avg_ms` / `rtt_min_ms` / `rtt_max_ms` / `jitter_ms` | 探测采样 | 可空（失败或无样本） | `wan_quality.rs:99–102` |
+| `WanQualityTargetView` | `latest` / `last_error` | 同上 | `latest: None` = 这一个目标还没出过样本 | `wan_quality.rs:106–114` |
+| `WanQualitySnapshot` | `updated_at` | 快照写入时间 | 可空 = 还没有快照 | `wan_quality.rs:118–121` |
+| `SafeModeStatus` | `session` / `outcome`（另 `applied_revision` / `backup_revision`） | `/root/.ostium/safe-mode/` 下的会话与结果文件 | `session: None` = 没有进行中的会话 | `safe_mode.rs:52–73` |
+| `DnsStatus` | `tcp_error` / `doh_error` / `last_error` / `advertised_doh` | 运行时观测 | `None` ≠「无错误」，须与 `enabled` 一起读 | `landscape-common/src/dns/status.rs:25–30,59` |
+| `CaptureSnapshot` | `ended_at` | 抓包会话元数据 | 可空 = 仍在跑 | `capture.rs:51,76` |
+
+### 2.2 前端都已经把「未知」当成了什么
+
+| 写法 | 语义后果 | 出现处（代表） |
+| --- | --- | --- |
+| `mbps(rate?.down ?? 0)` | 速率没有 → 页面显示 `0.0 Mbps`，与「链路空闲」不可区分 | `views/Links.vue:184–185,221–222,255–256,284–285`；`LinkDetail.vue:381–382`；`Overview.vue:166` |
+| `(latest.value.loss ?? 0) >= thr` | 没有采样 → 判成 0% 丢包 → 落在「正常」分支 | `views/LinkQuality.vue:126–127` |
+| `summary?.rtt_max_ms ?? 0` | 没有摘要 → 显示 `0 ms` | `views/LinkQuality.vue:158–159` |
+| `Number(x) || 0` | 字段非数字 → 当 0 参与求和/排序 | `views/Overview.vue:199,237,382,424,432,583` |
+| `dkNet.status === "fulfilled" ? (dkNet.value ?? []) : []` | 取数失败与「真的空」同形 | `views/Links.vue:399` |
+| `l.rated_mbps = draft.ratedMbps ?? 0` | **写入侧**：用户没填限速 → 提交 0 | `views/LinkSettings.vue:485` |
+
+### 2.3 违例清单（V，判定为违例，不是「待核」）
+
+| ID | 违例 | 后果 | 修法（唯一） |
+| --- | --- | --- | --- |
+| V1 | 速率读数 `rate?.down ?? 0`（6 文件多处，见 §2.2 首行） | 无读数与 0 速率同形，用户以为链路在跑但没流量 | 读数三态：`null` → 显式「未知」占位，且不给 0 的条形长度；`0` 才画空条 |
+| V2 | `loss ?? 0` 参与阈值判定 | 未探测被判「正常」，掩盖故障 | 阈值判定前先判 `null`，三态里「未知」不落 good/bad 任一支 |
+| V3 | `summary?.rtt_max_ms ?? 0` | 无摘要显示 0 ms，读数伪造 | 同上，`null` → 未知占位 |
+| V4 | `Number(x) || 0` 求和 | 字符串/缺失被当 0，汇总不可信 | 求和前过滤非有限数，缺项单列「N 项无读数」 |
+| V5 | `?? []` 抹平取数失败 | 失败显示空列表，用户以为本来就没有 | 失败与空分开：失败给错误态与重试，空给空态 |
+| V6 | 表单提交 `draft.ratedMbps ?? 0` | 未填被写成 0，后端存下一个「额定 0」的假配置 | 未填 → 不提交该字段（`undefined` 而非 `0`），或显式必填校验 |
+
+### 2.4 合规样板（照这四处抄）
+
+| ID | 样板 | 出处 |
+| --- | --- | --- |
+| P1 | `healthy === true` → 成功色；`healthy === false` → 错误色；其余落「未知」文案，不落任一色 | `views/WanFailover.vue:434–441` |
+| P2 | `target.latest?.loss_pct != null` 才进 100% / 降级判定 | `views/WanQuality.vue:343–356` |
+| P3 | `item.rtt_avg_ms === null` 单独占位，不参与缩放 | `views/WanQuality.vue:402–404` |
+| P4 | `snapshot.active_sessions === null` 显示「未知」，不显示 0 | `views/WanFailover.vue:563–569` |
+
+## 3 B 类：判据本身错
+
+### 3.1 现有判据与缺口
+
+| 判据 | 定义处 | 有「什么情况下会错」 | 有会红反例 | 缺口 |
+| --- | --- | --- | --- | --- |
+| §6.65 判据 12（冲突消解写在存储层或页面） | `docs/design/v0/LANDING.md:2285` | 无 | 无脚本化反例 | 缺两条 |
+| §6.65 判据 13（会不会锁在外面由后端从内核事实推） | `LANDING.md:2287` | 无 | 有单测（`prefix_contains_*`、`zone_change_lockout_is_409_and_carries_source`），但只在 `check` 里跑，不是「先跑红再转绿」的可回放反例 | 缺会错条件 |
+| UFA 静态契约（P0/P1/P2） | `ui-feature-audit` lint + 提交钩子 | 无（判据只写「不许」，不写「什么时候会漏」） | 无 | 缺两条 |
+| 同一判据多处定义 | 判据 13 在 `LANDING.md:2287` 与 `audit-2026-12-30-r2/README.md` §3.1 C7 / §4.2 各写一遍 | — | — | 违反「只留一处定义」：正文只留 `LANDING`，其余改成指向 |
+
+### 3.2 反例用例的格式（本段立）
+
+每条判据在 `LANDING` 的定义处追加两行：
+
+```
+- 会错：<具体输入/状态组合> → <会得出的错结论>
+- 反例：<用例文件:用例名>（先红：<改坏什么>；后绿：<改回后读数>）
+```
+
+## 4 待修项（R3-F*）
+
+| ID | 内容 | 出口判据 | 依赖 |
+| --- | --- | --- | --- |
+| R3-F1 | V1 速率读数三态：链路列表 / 链路详情 / 概览三处，未知不画 0 | 三处页面在「无速率」时显式「未知」，`0` 只表示真空；纯函数单测覆盖三态 | 无 |
+| R3-F2 | V2 + V3 质量判定三态：未探测不落 good/bad | `LinkQuality` 阈值判定对 `null` 走「未知」分支，单测三条 | 无 |
+| R3-F3 | V4 + V5 汇总与列表：非有限数不进求和，取数失败与空态分开 | 概览求和给出「N 项无读数」；列表失败态与空态视觉与文案不同 | 无 |
+| R3-F4 | V6 表单侧推断：未填不写 0 | `LinkSettings` 提交体不含未填字段；后端收到 `0` 与「缺字段」行为可区分 | 需后端确认字段可缺省 |
+| R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 无 |
+| R3-F6 | 后端字段来源标注：§2.1 八张结构的可空语义写进 OpenAPI 描述 | `openapi.json` 中上述字段 `description` 含「可空 = 什么」；`frontend-types` 重生后类型注释可见 | 无 |
+
+> 顺序建议：R3-F1 → R3-F2 → R3-F3 → R3-F5 → R3-F6 → R3-F4（R3-F4 要先核后端字段缺省语义）。
+
+## 5 复现模板
+
+```powershell
+# 前端兜底点重数（改完一批后核对总数下降）
+$w = 'C:\Users\Tyler Zhang\Doubao\chats\38457613220875522\landscape\landscape-webui\src'
+$rx = [regex]'\?\?\s*(?:''-''|"-"|''—''|"—"|0|''0''|\[\]|''''|"")\s*|\|\|\s*(?:\[\]|0|''-''|"-")'
+Get-ChildItem "$w\views" -Filter *.vue | ForEach-Object {
+  $n = $rx.Matches([IO.File]::ReadAllText($_.FullName)).Count
+  "{0}`t{1}" -f $_.Name, $n
+}
+```
