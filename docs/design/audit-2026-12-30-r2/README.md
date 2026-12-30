@@ -193,7 +193,7 @@
 | 另两个入口直接调 API，无确认 | `setZone()` 直接 `change_zone` | `components/iface/IfaceSettingsForm.vue:136–148`；`components/topology/TopologyDetailPanel.vue:584` |
 
 **结论**：把管理面所在口改成 WAN、关掉运行时、或挂到别的桥上，面板会立即不可达；后端没有判据可拦，前端三个入口只有一个给提示。这是本批唯一「互斥必须拦」的真项。
-**消解策略（单一出口，不新造对象）**：把「改区域前确认」收敛成前端唯一函数 `confirmZoneChange()`，三个入口全部复用；文案写明「该口若正是你访问面板的路径，保存后立即失联」。后端不加「管理口」概念。→ `R2-F2`。
+**消解策略（2026-12-30 已落地，`R2-F2`）**：判据只能在后端（前端自报不可信），但不需要新造「管理口」这个对象 —— 它可以从内核地址推：拿 `addresses_by_iface_name(iface)` 的每条前缀去套请求源地址（`prefix_contains` 纯函数，v4/v6 各判、跨族一律不命中）。`change_zone` 在拆 DHCP/清服务**之前**算这条判据，命中且 `confirm_lockout=false` 即 `409 iface.zone_change_would_lockout`。前端收敛成唯一写出口 `useZoneChange().submitZoneChange()`：先问只读的 `POST /interfaces/zone/preview`（返回 `carries_current_session` / `source` / `addresses` / `current_zone`），命中时把「改完当场断线」摆到操作员眼前，看过才写 `confirm_lockout=true`。三个手动入口（区域弹窗、接口设置表单、拓扑连线草稿）全部走它；PPPoE 建链仍直调，由后端兜底 —— 建链落到管理面那个口时同样 409。
 
 
 **C8 TOTP 与 fail2ban —— 叠加、文案干净；但两步验证的错码也计入封禁**
@@ -215,7 +215,7 @@
 | R2-b2 | C2 切换两套语义判定 | §3.1 | 已完成（2026-12-30，判为不同层、可叠加；L4 缺口转 `R2-F1`） |
 | R2-b3 | C3–C8 逐条判定 | §3.1 | 已完成（8 条全判：5 条叠加、1 条判死、1 条真互斥转 `R2-F2`、1 条部分覆盖转 `R2-F1`） |
 | R2-F1 | 页面可见口径组：① 整机主备与分流域切换互声明「另一套也在跑」；② 两个 `http_endpoint` 改名区分；③ v6 静态 NAT 目标只取后 64 位；④ quality 与 failover 读数不可互比；⑤ 两步验证错码也计入封禁、被封只能 SSH 自救；⑥ 安全模式的覆盖边界（25 类配置表在内，分流域状态与四份系统设置 JSON 不在内） | §3.1 C2/C5/C4/C3/C8 | 已完成代码（2026-12-30，`07b46823`）：六条落点见 §4.1；机侧截图待 220 恢复 |
-| R2-F2 | 改区域确认收敛成唯一出口：`confirmZoneChange()` 供 `IfaceSettingsForm` / `TopologyDetailPanel` / `IfaceChangeZone` 三处复用，文案写明可能失联 | §3.1 C7 | 待开工 |
+| R2-F2 | 改区域承载当前会话时不许静默断线：后端按内核地址前缀判「该口是否承载当前请求源」，命中且未确认即 409 `iface.zone_change_would_lockout`；前端收敛成唯一写出口 `useZoneChange()`，先只读预演再确认 | §3.1 C7 | 已完成代码（2026-12-30）：落点见 §4.2；机侧取证待 220 恢复 |
 | R2-c | 消解策略落页面可见文案 | L4 判据 | 待开工（R2-F1 已吃掉上网+安全的六条；余项在 R3 之后） |
 
 ### 4.1 R2-F1 落点（文案 → 页面，行号为 `07b46823` 处）
@@ -232,6 +232,26 @@
 | ⑥ | 安全模式覆盖边界 | `safe_mode.safe_mode_rollback_body` | `i18n/zh/safe_mode.ts:14` | 安全模式「立即回滚」确认弹窗 |
 
 英文侧同名键同步（`i18n/en/**`，行号同位置）。门禁读数：`--only frontend,frontend-types,frontend-tests` → PASS 19s / 35s / 8s（`GATE_EXIT=0`）。
+
+### 4.2 R2-F2 落点（判据 → 出口 → 三个入口）
+
+| 层 | 落点 | 读法 |
+| --- | --- | --- |
+| 判据原语 | `landscape/src/netlink/address.rs` `prefix_contains(iface_addr, prefix_len, peer)` | v4/v6 各判；`/0` 覆盖全部；v4 口不吃 v6 源、v6 口不吃 v4 源（跨族恒 false）。单测 2 条：`prefix_contains_matches_ipv4_inside_and_outside`、`prefix_contains_matches_ipv6_and_rejects_cross_family` |
+| 判据入口 | `landscape-webserver/src/interfaces.rs` `iface_carries_source(iface, source)` | 遍历该口内核地址，任一前缀包含源地址即「承载」；无地址（口没起来）即不承载 |
+| 拦截点 | 同文件 `change_zone` | 在 `ensure_iface_wiring_editable` 之后、`ensure_zone_change_allowed` 与拆 DHCP/清服务**之前**；`ConnectInfo<SocketAddr>` 取源地址 |
+| 错误 | `landscape-webserver/src/error/mod.rs` `IfaceZoneChangeWouldLockout` | `error_id=iface.zone_change_would_lockout`、409、`args={iface_name, source}`、公开文案「接口 X 正承载当前面板连接（Y），改区会立刻断线」。字段名用 `peer` 不用 `source`（thiserror 把 `source` 当错误链保留字） |
+| 预演 | `POST /api/v1/interfaces/zone/preview` → `ZoneChangePreview` | 只读：`{iface_name, zone, current_zone, carries_current_session, source, addresses}`；不改任何状态，前端据此决定要不要弹断线确认 |
+| 请求体 | `landscape-common/src/dev/iface.rs` `ChangeZone.confirm_lockout` | `#[serde(default)]`：不传即 false（PPPoE 等直调点天然被拦），传 true 表示操作员已看过说明 |
+| 唯一出口 | `landscape-webui/src/lib/network/zoneChange.ts` `useZoneChange()` | `preview()` → `needsLockoutConfirm()` → `askLockout()`（n-dialog 确认）→ `change_zone(zoneChangeBody())`；返回 `false` 表示操作员取消、未发请求 |
+| 纯函数 | `landscape-webui/src/lib/network/zoneChangePolicy.ts` | `needsLockoutConfirm` / `zoneChangeBody` / `lockoutSummary`；单独成文件是为了单测不把 naive-ui、axios、pinia 拉进测试进程 |
+| 入口①区域弹窗 | `components/iface/IfaceChangeZone.vue` | 打开时预演，承载则在本弹窗内加一条 `type="error"` 的内联说明（这就是「看过说明」的现场），清空第二个确认框 |
+| 入口②接口设置 | `components/iface/IfaceSettingsForm.vue` `setZone()` | 走 `submitZoneChange`，取消即不动界面、不弹错误 |
+| 入口③拓扑草稿 | `components/topology/TopologyDetailPanel.vue` `op.kind==="zone"` | 同一出口；操作员取消则中止整份接线草稿（不留半份改动），不弹错误 |
+| 文案 | `i18n/{zh,en}/interface/index.ts` 四键 | `zone_change_lockout_title` / `_body` / `_continue` / `_inline`；正文写明「改完只能到设备所在网段重连」 |
+| 类型绑定 | `landscape-types/src/api/{schemas,interfaces}` | 由 `gen_ts_bindings.sh` 就地重生成：`changeZone.confirm_lockout?`、`zoneChangePreview` 及三条信封 schema、`previewZoneChange()` |
+
+门禁读数：`--only check` PASS 93s；`--only fmt,clippy,test-webserver,scripts` 见 §4.2 尾注；`--only frontend,frontend-types,frontend-tests` PASS 19s / 36s / 8s（`GATE_EXIT=0`）。
 
 ## 5 复现步骤模板（220 恢复后按此执行）
 

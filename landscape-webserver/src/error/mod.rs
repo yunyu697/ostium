@@ -92,6 +92,9 @@ pub enum LandscapeApiError {
     AppWiringReadonly { iface_name: String },
     #[error("app wiring store unavailable: {0}")]
     AppWiringStore(String),
+    /// 改区会让当前面板会话立刻断掉：判据来自内核地址前缀，不来自前端自报。
+    #[error("interface {iface_name} carries the current panel session from {peer}")]
+    IfaceZoneChangeWouldLockout { iface_name: String, peer: String },
     #[error("management access whitelist invalid: {0}")]
     ManagementAccessValidation(String),
     #[error("management access change would lock out the current source: {0}")]
@@ -255,6 +258,7 @@ impl LandscapeApiError {
             Self::Database(e) => e.error_id(),
             Self::AppWiringReadonly { .. } => "wiring.interface_readonly",
             Self::AppWiringStore(_) => "wiring.store_unavailable",
+            Self::IfaceZoneChangeWouldLockout { .. } => "iface.zone_change_would_lockout",
             Self::ManagementAccessValidation(_) => "management_access.invalid",
             Self::ManagementAccessConflict(_) => "management_access.would_lock_out",
             Self::ManagementAccessApply(_) => "management_access.apply_failed",
@@ -351,6 +355,7 @@ impl LandscapeApiError {
             Self::Database(e) => StatusCode::from_u16(e.http_status_code()).unwrap(),
             Self::AppWiringReadonly { .. } => StatusCode::CONFLICT,
             Self::AppWiringStore(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::IfaceZoneChangeWouldLockout { .. } => StatusCode::CONFLICT,
             Self::ManagementAccessValidation(_) => StatusCode::BAD_REQUEST,
             Self::ManagementAccessConflict(_) => StatusCode::CONFLICT,
             Self::ManagementAccessApply(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -449,6 +454,9 @@ impl LandscapeApiError {
                 serde_json::json!({ "iface_name": iface_name })
             }
             Self::AppWiringStore(_) => serde_json::json!({}),
+            Self::IfaceZoneChangeWouldLockout { iface_name, peer } => {
+                serde_json::json!({ "iface_name": iface_name, "source": peer })
+            }
             Self::ManagementAccessValidation(_)
             | Self::ManagementAccessConflict(_)
             | Self::ManagementAccessApply(_) => serde_json::json!({}),
@@ -546,6 +554,9 @@ impl LandscapeApiError {
                 format!("接口 {iface_name} 由应用接线托管，不能直接改区域或上级")
             }
             Self::AppWiringStore(_) => "应用接线库尚未初始化".to_string(),
+            Self::IfaceZoneChangeWouldLockout { iface_name, peer } => {
+                format!("接口 {iface_name} 正承载当前面板连接（{peer}），改区会立刻断线")
+            }
             Self::ManagementAccessValidation(message)
             | Self::ManagementAccessConflict(message)
             | Self::ManagementAccessApply(message) => message.clone(),
@@ -747,6 +758,24 @@ mod tests {
         assert_eq!(e.http_status(), StatusCode::CONFLICT);
         assert_eq!(e.error_args(), serde_json::json!({ "iface_name": "mihomo-tun" }));
         assert_eq!(e.to_public_message(), "接口 mihomo-tun 由应用接线托管，不能直接改区域或上级");
+    }
+
+    #[test]
+    fn zone_change_lockout_is_409_and_carries_source() {
+        let e = LandscapeApiError::IfaceZoneChangeWouldLockout {
+            iface_name: "br-lan".to_string(),
+            peer: "10.0.0.23".to_string(),
+        };
+        assert_eq!(e.error_id(), "iface.zone_change_would_lockout");
+        assert_eq!(e.http_status(), StatusCode::CONFLICT);
+        assert_eq!(
+            e.error_args(),
+            serde_json::json!({ "iface_name": "br-lan", "source": "10.0.0.23" })
+        );
+        assert_eq!(
+            e.to_public_message(),
+            "接口 br-lan 正承载当前面板连接（10.0.0.23），改区会立刻断线"
+        );
     }
 
     #[test]

@@ -1,5 +1,8 @@
-use axum::extract::{Path, State};
-use landscape::{get_existing_linklocal, get_iface_by_name, set_iface_ip_no_limit};
+use axum::extract::{ConnectInfo, Path, State};
+use landscape::{
+    addresses_by_iface_name, get_existing_linklocal, get_iface_by_name, prefix_contains,
+    set_iface_ip_no_limit,
+};
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::dev::iface::{IfaceTopology, IfacesInfo};
 use landscape_common::service::controller::ConfigStoreController;
@@ -11,7 +14,7 @@ use landscape_common::{
     config_service::iface::{IfaceZoneType, WifiMode},
     dev::iface::{AddController, ChangeZone},
 };
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use tracing::error;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -33,6 +36,18 @@ async fn ensure_iface_wiring_editable(iface_name: &str) -> Result<(), LandscapeA
     }
 }
 
+/// 该网口是否承载当前面板会话。
+///
+/// 判据是内核地址：面板监听的地址来自网口配置，配置库里没有「管理口」这个字段，
+/// 所以只能拿网口的**内核地址前缀**去套请求源地址。前缀里不含源地址就不是管理面。
+/// 同族之外一律不命中（IPv4 网口不吃 IPv6 源地址），宁可漏判也不误把别的口当管理面。
+async fn iface_carries_source(iface_name: &str, source: IpAddr) -> bool {
+    addresses_by_iface_name(iface_name.to_string())
+        .await
+        .into_iter()
+        .any(|info| prefix_contains(info.address, info.prefix_len, source))
+}
+
 pub fn get_iface_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_ifaces_old))
@@ -45,6 +60,7 @@ pub fn get_iface_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(delete_vlan))
         .routes(routes!(delete_bridge))
         .routes(routes!(set_controller))
+        .routes(routes!(preview_zone_change))
         .routes(routes!(change_zone))
         .routes(routes!(change_dev_status))
         .routes(routes!(change_dev_boot_status))
@@ -239,6 +255,57 @@ async fn set_controller(
 }
 
 // 切换 网卡 所属区域
+// 改区前预演：只读，不产生副作用。界面拿它决定要不要把「会断线」写进确认框。
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct ZoneChangePreview {
+    pub iface_name: String,
+    pub zone: IfaceZoneType,
+    pub current_zone: Option<IfaceZoneType>,
+    /// 该口是否承载当前请求的源地址（即「改它会把自己切掉」）
+    pub carries_current_session: bool,
+    /// 当前请求源地址，界面直接显示，不让前端自己推断
+    pub source: String,
+    /// 该口当前内核地址（含前缀），用来解释判定依据
+    pub addresses: Vec<String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/zone/preview",
+    tag = "Interfaces",
+    operation_id = "preview_zone_change",
+    request_body = ChangeZone,
+    responses((status = 200, description = "Success", body = CommonApiResp<ZoneChangePreview>))
+)]
+async fn preview_zone_change(
+    State(state): State<LandscapeApp>,
+    connect_info: ConnectInfo<SocketAddr>,
+    JsonBody(change): JsonBody<ChangeZone>,
+) -> LandscapeApiResult<ZoneChangePreview> {
+    let source = connect_info.0.ip();
+    let addrs = addresses_by_iface_name(change.iface_name.clone()).await;
+    let carries_current_session =
+        addrs.iter().any(|info| prefix_contains(info.address, info.prefix_len, source));
+    let current_zone = state
+        .managed
+        .iface_config_service
+        .get_iface_config(change.iface_name.clone())
+        .await
+        .map(|config| config.zone_type);
+    LandscapeApiResp::success(ZoneChangePreview {
+        iface_name: change.iface_name,
+        zone: change.zone,
+        current_zone,
+        carries_current_session,
+        source: source.to_string(),
+        addresses: addrs
+            .iter()
+            .map(|info| format!("{}/{}", info.address, info.prefix_len))
+            .collect(),
+    })
+}
+
+// 切换 网卡 所属区域
 #[utoipa::path(
     post,
     path = "/zone",
@@ -249,9 +316,21 @@ async fn set_controller(
 )]
 async fn change_zone(
     State(state): State<LandscapeApp>,
+    connect_info: ConnectInfo<SocketAddr>,
     JsonBody(change_zone): JsonBody<ChangeZone>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&change_zone.iface_name).await?;
+    // 改区会把该口的 L3 地址拆掉：若这个口正承载当前面板会话，操作员没看过说明就不许改。
+    // 判据在拆服务之前算，避免「先拆后拒」停在半拆状态。
+    if !change_zone.confirm_lockout {
+        let source = connect_info.0.ip();
+        if iface_carries_source(&change_zone.iface_name, source).await {
+            return Err(LandscapeApiError::IfaceZoneChangeWouldLockout {
+                iface_name: change_zone.iface_name.clone(),
+                peer: source.to_string(),
+            });
+        }
+    }
     // 先判能不能改，再拆服务：判据在拆完之后才发现不过，接口就停在半拆状态。
     state
         .managed

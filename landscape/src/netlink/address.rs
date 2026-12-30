@@ -287,6 +287,26 @@ pub async fn add_address_with_handle(
     }
 }
 
+/// 某个网口地址（带前缀长度）是否覆盖给定源地址。
+///
+/// 这是「该口是否承载当前面板会话」的唯一判据：面板监听地址是内核地址，
+/// 不是配置库里的字段，所以只能拿 `addresses_by_iface_name` 的前缀去套源地址。
+pub fn prefix_contains(iface_addr: IpAddr, prefix_len: u8, peer: IpAddr) -> bool {
+    match (iface_addr, peer) {
+        (IpAddr::V4(iface), IpAddr::V4(peer)) => {
+            let len = prefix_len.min(32);
+            let mask = if len == 0 { 0 } else { u32::MAX << (32 - len) };
+            (u32::from(iface) & mask) == (u32::from(peer) & mask)
+        }
+        (IpAddr::V6(iface), IpAddr::V6(peer)) => {
+            let len = prefix_len.min(128);
+            let mask = if len == 0 { 0 } else { u128::MAX << (128 - len) };
+            (u128::from(iface) & mask) == (u128::from(peer) & mask)
+        }
+        _ => false,
+    }
+}
+
 pub fn get_existing_linklocal(iface_name: &str) -> Option<std::net::Ipv6Addr> {
     let output = std::process::Command::new("ip")
         .args(["-6", "addr", "show", "dev", iface_name, "scope", "link"])
@@ -360,5 +380,28 @@ mod tests {
     #[test]
     fn returns_none_without_address_attributes() {
         assert!(LandscapeSingleIpInfo::new(message(24, true, vec![])).is_none());
+    }
+
+    #[test]
+    fn prefix_contains_matches_ipv4_inside_and_outside() {
+        let iface: IpAddr = "10.0.0.2".parse().unwrap();
+        assert!(prefix_contains(iface, 24, "10.0.0.77".parse().unwrap()));
+        assert!(!prefix_contains(iface, 24, "10.0.1.77".parse().unwrap()));
+        // /32 只匹配它自己
+        assert!(prefix_contains(iface, 32, iface));
+        assert!(!prefix_contains(iface, 32, "10.0.0.3".parse().unwrap()));
+        // /0 覆盖全部，不能因为「前缀为 0」就永远不命中
+        assert!(prefix_contains(iface, 0, "203.0.113.9".parse().unwrap()));
+    }
+
+    #[test]
+    fn prefix_contains_matches_ipv6_and_rejects_cross_family() {
+        let iface: IpAddr = "fd00:1::1".parse().unwrap();
+        assert!(prefix_contains(iface, 64, "fd00:1::abcd".parse().unwrap()));
+        assert!(!prefix_contains(iface, 64, "fd00:2::abcd".parse().unwrap()));
+        assert!(prefix_contains(iface, 128, iface));
+        // IPv4 与 IPv6 互不算「同网」，否则会把源地址误判成管理面
+        assert!(!prefix_contains(iface, 0, "10.0.0.77".parse().unwrap()));
+        assert!(!prefix_contains("10.0.0.2".parse().unwrap(), 0, iface));
     }
 }

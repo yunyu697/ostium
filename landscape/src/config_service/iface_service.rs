@@ -309,7 +309,7 @@ impl IfaceManagerService {
 
     pub async fn change_zone(
         &self,
-        ChangeZone { iface_name, zone }: ChangeZone,
+        ChangeZone { iface_name, zone, .. }: ChangeZone,
     ) -> Result<(), IfaceError> {
         self.ensure_zone_change_allowed(&iface_name, zone.clone()).await?;
         let link_config = if let Some(link_config) = self.get_iface_config(iface_name.clone()).await
@@ -534,7 +534,7 @@ mod tests {
         for zone in [IfaceZoneType::Lan, IfaceZoneType::Wan, IfaceZoneType::Undefined] {
             let name = format!("ghost-{zone:?}");
             assert!(matches!(
-                err(svc.change_zone(ChangeZone { iface_name: name.clone(), zone }).await),
+                err(svc.change_zone(ChangeZone { iface_name: name.clone(), zone, confirm_lockout: false }).await),
                 IfaceError::NotFound { iface_name } if iface_name == name
             ));
             assert!(svc.get_iface_config(name).await.is_none());

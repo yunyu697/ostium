@@ -11,7 +11,6 @@ import {
   add_controller,
   change_iface_boot_status,
   change_iface_status,
-  change_zone,
   delete_bridge,
 } from "@/api/network";
 import { get_wan_link_runtime_status } from "@/api/services/wan_link";
@@ -42,6 +41,7 @@ import {
   type WiringOwn,
 } from "@/lib/network/wiring";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
+import { useZoneChange } from "@/lib/network/zoneChange";
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useWanLinkStore } from "@/stores/wan_link";
@@ -65,6 +65,7 @@ const emit = defineEmits(["close"]);
 const { t, te } = useI18n();
 const dialog = useDialog();
 const message = useMessage();
+const { submitZoneChange } = useZoneChange();
 const frontEndStore = useFrontEndStore();
 const ifaceNodeStore = useIfaceNodeStore();
 const themeVars = useThemeVars();
@@ -581,7 +582,15 @@ async function saveWiring() {
           master_ifindex: null,
         });
       } else if (op.kind === "zone") {
-        await change_zone({ iface_name: op.iface, zone: op.zone });
+        const written = await submitZoneChange({
+          ifaceName: op.iface,
+          zone: op.zone,
+        });
+        // 操作员在断线确认框上取消 = 整份接线草稿都别提交，别把半份改动落下去
+        if (!written) {
+          wiring_error.value = undefined;
+          return;
+        }
       } else {
         await add_controller({
           link_name: op.iface,

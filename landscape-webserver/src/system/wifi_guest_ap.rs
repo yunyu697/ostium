@@ -745,6 +745,7 @@ async fn ensure_iface_zone(app: &LandscapeApp, ap: &mut WifiGuestAp) -> Result<(
         .change_zone(ChangeZone {
             iface_name: ap.iface.clone(),
             zone: IfaceZoneType::Lan,
+            confirm_lockout: false,
         })
         .await
         .map_err(|err| format!("把 {} 登记到 LAN 分区失败：{err}", ap.iface))?;
@@ -764,6 +765,7 @@ async fn release_iface_zone(app: &LandscapeApp, ap: &WifiGuestAp) {
         .change_zone(ChangeZone {
             iface_name: ap.iface.clone(),
             zone: IfaceZoneType::Undefined,
+            confirm_lockout: false,
         })
         .await;
 }

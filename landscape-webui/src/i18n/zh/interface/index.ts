@@ -25,6 +25,12 @@ export default {
   change_zone_warning_2:
     "且建议将当前网卡在 `/etc/network/interfaces` 中的 IP 配置方式设置为 manual",
   zone_undefined: "未分区",
+  zone_change_lockout_title: "这个接口正承载你当前的面板连接",
+  zone_change_lockout_body:
+    "{iface} 的地址 {addresses} 覆盖了你现在的来源地址 {source}。改成 {zone} 会立刻拆掉它的 L3 地址，当前页面当场断线，改完只能到设备所在网段重连。",
+  zone_change_lockout_continue: "我明白，继续改区",
+  zone_change_lockout_inline:
+    "该接口地址 {addresses} 覆盖你当前来源 {source}，确认改区后本页面会立即断线。",
   console_parse_bitmask_failed: "解析位掩码失败:",
   console_get_config_failed: "获取配置失败:",
   console_save_config_failed: "保存配置失败:",

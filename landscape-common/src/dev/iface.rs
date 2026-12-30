@@ -45,6 +45,10 @@ pub struct AddController {
 pub struct ChangeZone {
     pub iface_name: String,
     pub zone: IfaceZoneType,
+    /// 该口正承载当前面板会话时，操作员看过「会立刻断线」的说明后才由前端置 true。
+    /// 后端不拿它当依据，只拿它当放行条件：判据本身来自内核地址，不是前端自报。
+    #[serde(default)]
+    pub confirm_lockout: bool,
 }
 
 #[derive(Serialize, Debug, Clone)]

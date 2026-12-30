@@ -35,7 +35,7 @@ pub use crate::netlink::link::get_iface_by_name;
 pub use netlink::address::set_iface_ip as set_iface_ip_no_limit;
 pub use netlink::address::{
     LandscapeSingleIpInfo, addresses_by_iface_id, addresses_by_iface_name, get_existing_linklocal,
-    get_ppp_address,
+    get_ppp_address, prefix_contains,
 };
 pub use netlink::convert::{
     convert_link_kind, convert_link_state, convert_link_type, parse_link_message,

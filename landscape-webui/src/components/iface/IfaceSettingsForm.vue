@@ -11,11 +11,11 @@ import {
   add_controller,
   change_iface_boot_status,
   change_iface_status,
-  change_zone,
   delete_bridge,
   delete_vlan,
 } from "@/api/network";
 import type { NetDev } from "@/lib/network/dev";
+import { useZoneChange } from "@/lib/network/zoneChange";
 
 const props = defineProps<{
   node: NetDev;
@@ -32,6 +32,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const message = useMessage();
 const dialog = useDialog();
+const { submitZoneChange } = useZoneChange();
 
 const zoneBusy = ref(false);
 const bootBusy = ref(false);
@@ -138,7 +139,12 @@ async function setZone(zone: IfaceZoneType) {
   if (props.readonly || zoneBusy.value || zone === props.node.zone_type) return;
   zoneBusy.value = true;
   try {
-    await change_zone({ iface_name: props.node.name, zone });
+    // 唯一写出口：承载当前会话的口会被后端 409，这里先问一句再把「会断线」摆出来
+    const written = await submitZoneChange({
+      ifaceName: props.node.name,
+      zone,
+    });
+    if (!written) return;
     emit("refresh");
     message.success(t("netset.fact_saved", { name: props.node.name }));
   } catch (e: any) {

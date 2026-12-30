@@ -29,6 +29,13 @@ export default {
   change_zone_warning_2:
     "It is recommended to set the IP configuration method in `/etc/network/interfaces` to manual",
   zone_undefined: "Unassigned",
+  zone_change_lockout_title:
+    "This interface carries your current panel session",
+  zone_change_lockout_body:
+    "{iface} holds {addresses}, which covers your current source {source}. Switching it to {zone} tears its L3 addresses down immediately, this page disconnects, and you can only reconnect from that interface subnet.",
+  zone_change_lockout_continue: "I understand, change zone",
+  zone_change_lockout_inline:
+    "This interface holds {addresses}, covering your current source {source}; confirming will disconnect this page right away.",
   console_parse_bitmask_failed: "Failed to parse bitmask:",
   console_get_config_failed: "Failed to get config:",
   console_save_config_failed: "Failed to save config:",

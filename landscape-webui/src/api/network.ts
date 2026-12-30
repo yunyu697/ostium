@@ -8,6 +8,7 @@ import {
   createBridge,
   deleteBridge as delete_bridge,
   changeZone as change_zone,
+  previewZoneChange as preview_zone_change,
   changeDevStatus as change_iface_status,
   changeWifiMode as change_wifi_mode,
 } from "@landscape-router/types/api/interfaces/interfaces";
@@ -23,6 +24,7 @@ export {
   set_controller,
   delete_bridge,
   change_zone,
+  preview_zone_change,
   change_iface_status,
   change_wifi_mode,
 };
