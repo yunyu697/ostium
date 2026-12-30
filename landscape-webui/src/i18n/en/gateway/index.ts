@@ -122,4 +122,19 @@ export default {
   rules_empty:
     "No gateway rules yet. Create one to forward requests by domain (or SNI) to an upstream, which is how an internal service gets exposed on a port.",
   add_domain: "Add Domain",
+  anchor_what:
+    "Service Gateway: reverse-proxies external HTTP / HTTPS requests to local or LAN upstream services by domain or SNI.",
+  anchor_layer:
+    "Application access entry layer: after DNS and TLS and before backend upstreams; it only handles HTTP / HTTPS on gateway ports and does not participate in datapath forwarding.",
+  anchor_impact:
+    "Clients reaching internal services through gateway domains and ports; a listener fault or rule change makes the matching site unreachable.",
+  anchor_step_client: "External client",
+  anchor_step_gateway: "Service gateway HTTP / HTTPS",
+  anchor_step_upstream: "Backend upstream",
+  anchor_effective_loading: "Loading gateway status…",
+  anchor_effective_unknown: "Gateway status unavailable (unknown)",
+  anchor_entry_on: "HTTPS :{port}",
+  anchor_entry_off: "Not listening",
+  anchor_effective:
+    "Gateway: {service} · entry {entry} · {rules} forwarding rules",
 };

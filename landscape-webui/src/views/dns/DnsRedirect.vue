@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { get_dns_redirects } from "@/api/dns_rule/redirect";
 import PageSubnav from "@/components/layout/PageSubnav.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import type { DNSRedirectRule } from "@landscape-router/types/api/schemas";
 import { computed, ref, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
@@ -10,6 +11,7 @@ const redirect_rules = ref<DNSRedirectRule[]>([]);
 const { t } = useI18n();
 const fetchIntervalStore = useFetchIntervalStore();
 const loading = ref(true);
+const load_error = ref(false);
 const show_edit_modal = ref(false);
 
 /* 段头按状态收窄（C25）：计数取未叠加筛选的全量，0 条的项照样显示。 */
@@ -18,11 +20,13 @@ const filter = ref<RuleFilter>("all");
 
 async function refresh_rules() {
   loading.value = true;
+  load_error.value = false;
   try {
     redirect_rules.value = await get_dns_redirects();
     fetchIntervalStore.last_update = Date.now();
   } catch {
     redirect_rules.value = [];
+    load_error.value = true;
   } finally {
     loading.value = false;
   }
@@ -37,6 +41,22 @@ const stats = computed(() => {
     disabled: list.length - enabled,
     flow: list.filter((rule) => (rule.apply_flows?.length ?? 0) > 0).length,
   };
+});
+
+const anchor_steps = computed(() => [
+  { label: t("dns.redirect_anchor_step_client") },
+  { label: t("dns.redirect_anchor_step_redirect"), active: true },
+  { label: t("dns.redirect_anchor_step_upstream") },
+]);
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("dns.redirect_anchor_loading");
+  if (load_error.value) return t("dns.redirect_anchor_unknown");
+  return t("dns.redirect_anchor_effective", {
+    total: stats.value.total,
+    enabled: stats.value.enabled,
+    flow: stats.value.flow,
+  });
 });
 
 const visible_rules = computed(() => {
@@ -62,6 +82,14 @@ onMounted(refresh_rules);
         }}</n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('dns.redirect_anchor_what')"
+      :layer="t('dns.redirect_anchor_layer')"
+      :impact="t('dns.redirect_anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <PageSubnav
       :items="[

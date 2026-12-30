@@ -139,4 +139,18 @@ export default {
   close: "Close",
   cancel: "Cancel",
   logs_reload: "Reload",
+  anchor_what:
+    "Login Guard (fail2ban): counts failed logins for SSH, Ostium admin auth and Mosquitto auth, and temporarily bans source IPs that exceed the threshold.",
+  anchor_layer:
+    "Authentication front layer for host services: checks source IPs before sshd, the Ostium admin entry and Mosquitto; it does not block normal datapath forwarding.",
+  anchor_impact:
+    "Source IPs attempting to log in to protected services; an IP that crosses the threshold cannot reach the matching ports during the ban time.",
+  anchor_step_source: "Source IP",
+  anchor_step_count: "Failures / threshold",
+  anchor_step_ban: "Ban / allow",
+  anchor_effective_loading: "Loading Login Guard status…",
+  anchor_effective_unknown: "Status unavailable (unknown)",
+  anchor_effective_missing: "Not installed · not active",
+  anchor_effective:
+    "{service} · {jails}/{total} protection surfaces · {bans} IPs banned",
 };

@@ -13,6 +13,7 @@ import {
   type FirewallBlacklistStat,
 } from "@/api/firewall_blacklist";
 import FirewallBlacklistEditModal from "@/components/firewall/FirewallBlacklistEditModal.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import ListTable from "@/components/common/ListTable.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import PageFresh from "@/components/layout/PageFresh.vue";
@@ -27,6 +28,7 @@ const store = useIfaceNodeStore();
 const wanStore = useWanLinkStore();
 
 const loading = ref(false);
+const loaded = ref(false);
 const error = ref("");
 
 const configs = ref<FirewallBlacklistRule[]>([]);
@@ -299,6 +301,7 @@ async function read_configs() {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     loading.value = false;
+    loaded.value = true;
   }
 }
 
@@ -333,6 +336,23 @@ const rule_cols = computed<ListColumn[]>(() => [
   { key: "updated", label: t("firewall.fw_col_updated"), w: "136px" },
   { key: "ops", label: t("firewall.fw_col_ops"), w: "148px", align: "right" },
 ]);
+
+const anchor_steps = computed(() => [
+  { label: t("firewall.fw_anchor_step_wan") },
+  { label: t("firewall.fw_anchor_step_rule"), active: true },
+  { label: t("firewall.fw_anchor_step_drop") },
+]);
+
+const anchor_effective = computed(() => {
+  if (!loaded.value) return t("firewall.fw_anchor_effective_loading");
+  if (error.value) return t("firewall.fw_anchor_effective_unknown");
+  return t("firewall.fw_anchor_effective", {
+    on: wanEnabled.value,
+    total: wanTotal.value,
+    rules: configs.value.length,
+    active: activeCount.value,
+  });
+});
 </script>
 
 <template>
@@ -350,6 +370,14 @@ const rule_cols = computed<ListColumn[]>(() => [
       </div>
       <PageFresh @refresh="read_configs" />
     </div>
+
+    <ConceptAnchor
+      :what="t('firewall.fw_anchor_what')"
+      :layer="t('firewall.fw_anchor_layer')"
+      :impact="t('firewall.fw_anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="error" type="error" :title="t('common.load_error')">
       <n-flex align="center" justify="space-between" :size="12">

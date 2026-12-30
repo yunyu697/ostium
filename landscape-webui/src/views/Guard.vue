@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import ListTable from "@/components/common/ListTable.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import {
@@ -76,6 +77,7 @@ const snapshot = ref<GuardStatus>(emptyStatus());
 const form = reactive<GuardConfig>(defaultConfig());
 const ignoreText = ref(form.ignoreip.join(" "));
 const loading = ref(false);
+const loaded = ref(false);
 const loadError = ref("");
 const busy = ref("");
 /* 被点中的防护面：C 段列它的封禁 IP，解封就地做（T5「选中即出该对象的动作」）。 */
@@ -136,6 +138,26 @@ const jails_on = computed(() => {
 const jails_tone = computed(() => {
   if (!snapshot.value.installed) return "is-off";
   return jails_on.value === JAILS.length ? "" : "is-warn";
+});
+
+const anchor_steps = computed(() => [
+  { label: t("guard.anchor_step_source") },
+  { label: t("guard.anchor_step_count"), active: true },
+  { label: t("guard.anchor_step_ban") },
+]);
+
+const anchor_effective = computed(() => {
+  if (!loaded.value) return t("guard.anchor_effective_loading");
+  if (loadError.value || !snapshot.value.supported) {
+    return t("guard.anchor_effective_unknown");
+  }
+  if (!snapshot.value.installed) return t("guard.anchor_effective_missing");
+  return t("guard.anchor_effective", {
+    service: service_text.value,
+    jails: jails_on.value,
+    total: JAILS.length,
+    bans: snapshot.value.banned_total,
+  });
 });
 
 const now_items = computed(() => [
@@ -434,6 +456,7 @@ async function refresh() {
     loadError.value = errorText(error);
   } finally {
     loading.value = false;
+    loaded.value = true;
   }
 }
 
@@ -669,6 +692,14 @@ onMounted(async () => {
         </div>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('guard.anchor_what')"
+      :layer="t('guard.anchor_layer')"
+      :impact="t('guard.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <NAlert v-if="loadError" type="error" :bordered="false" class="gd-alert">
       <span>{{ loadError }}</span>

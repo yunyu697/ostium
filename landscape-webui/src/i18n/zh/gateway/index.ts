@@ -118,4 +118,18 @@ export default {
   rules_empty:
     "还没有网关规则。新建一条后，按域名（或 SNI）把请求转发到指定上游，就能把内部服务暴露到某个端口。",
   add_domain: "添加域名",
+  anchor_what:
+    "服务网关：按域名或 SNI 把外部 HTTP / HTTPS 请求反向代理到本机或内网的上游服务。",
+  anchor_layer:
+    "应用访问入口层：位于 DNS 与 TLS 之后、后端上游服务之前；只处理进入网关端口的 HTTP / HTTPS，不参与数据面转发。",
+  anchor_impact:
+    "通过网关域名和端口访问内部服务的客户端；监听异常或规则改动会直接让对应站点不可达。",
+  anchor_step_client: "外部客户端",
+  anchor_step_gateway: "服务网关 HTTP / HTTPS",
+  anchor_step_upstream: "后端上游服务",
+  anchor_effective_loading: "正在读取网关状态…",
+  anchor_effective_unknown: "网关状态未读到（未知）",
+  anchor_entry_on: "HTTPS :{port}",
+  anchor_entry_off: "未监听",
+  anchor_effective: "网关状态：{service} · 入口 {entry} · 转发规则 {rules} 条",
 };

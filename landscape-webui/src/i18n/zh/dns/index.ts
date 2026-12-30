@@ -218,4 +218,30 @@ export default {
   redirect_stat_disabled_note: "暂不生效的规则",
   redirect_stat_flow: "绑定流",
   redirect_stat_flow_note: "指定了生效流",
+  upstream_anchor_what:
+    "DNS 上游：决定路由器把内网解析请求转发给哪些上游解析器，可配置多个地址并发或回退。",
+  upstream_anchor_layer:
+    "DNS 解析链路后半段：位于重定向规则之后，未被改写或阻断的域名交给上游解析器。",
+  upstream_anchor_impact:
+    "所有使用路由器 DNS 的内网设备解析请求；上游不可达或地址校验失败时，对应域名解析失败。",
+  upstream_anchor_step_client: "内网设备",
+  upstream_anchor_step_rule: "DNS 重定向",
+  upstream_anchor_step_upstream: "上游解析器",
+  upstream_anchor_loading: "正在读取 DNS 上游…",
+  upstream_anchor_unknown: "上游列表未读到（未知）",
+  upstream_anchor_effective:
+    "上游 {total} 条 · 解析地址 {ips} 个 · IP 校验 {check} 条",
+  redirect_anchor_what:
+    "DNS 重定向：按域名改写解析结果、指定走哪条流或上游，或直接返回空结果拦截广告域名。",
+  redirect_anchor_layer:
+    "DNS 解析链路前半段：客户端请求进入路由器 DNS 后、转发给上游之前按域名匹配。",
+  redirect_anchor_impact:
+    "内网设备对命中域名的解析请求；命中后结果被改写或直接阻断，不再到达上游。",
+  redirect_anchor_step_client: "内网设备",
+  redirect_anchor_step_redirect: "重定向规则",
+  redirect_anchor_step_upstream: "上游 / 空结果",
+  redirect_anchor_loading: "正在读取重定向规则…",
+  redirect_anchor_unknown: "重定向规则未读到（未知）",
+  redirect_anchor_effective:
+    "重定向规则 {total} 条 · 启用 {enabled} 条 · 绑定 Flow {flow} 条",
 };

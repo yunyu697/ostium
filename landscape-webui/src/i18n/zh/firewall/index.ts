@@ -105,4 +105,35 @@ export default {
   nat_stat_bound_note: "限定入口的规则",
   nat_stat_target: "已设目标",
   nat_stat_target_note: "指定了内网设备",
+  fw_anchor_what:
+    "WAN 入口黑名单：按来源 IP 或地区拦截进入本机的流量。它只拦来源，不等于整机默认拒绝防火墙。",
+  fw_anchor_layer:
+    "WAN 入站入口层：数据包进入路由器后按来源地址匹配黑名单，未命中才继续转发或进入端口映射；出站流量不由这页拦截。",
+  fw_anchor_impact:
+    "所有从 WAN 进入的流量；来源命中黑名单会被丢弃，访问管理面或映射端口也会被一并挡住。",
+  fw_anchor_step_wan: "WAN 入站",
+  fw_anchor_step_rule: "黑名单匹配",
+  fw_anchor_step_drop: "放行 / 丢弃",
+  fw_anchor_effective_loading: "正在读取 WAN 防火墙与黑名单…",
+  fw_anchor_effective_unknown: "读数不可用（未知）",
+  fw_anchor_effective:
+    "WAN 防火墙 {on}/{total} 已开启 · 黑名单 {rules} 条（生效 {active}）",
+  nat_anchor_loading: "正在读取映射规则…",
+  nat_anchor_unknown: "映射规则未读到（未知）",
+  nat_anchor_effective: "{total} 条映射 · {enabled} 条启用",
+  nat_anchor_step_wan: "WAN 外部端口",
+  nat_anchor_step_dnat: "静态映射转发",
+  nat_anchor_step_lan: "内网设备端口",
+  nat_v4_anchor_what:
+    "IPv4 端口映射（DNAT）：把外部访问的指定端口固定改写目标到内网 IPv4 设备的端口。",
+  nat_v4_anchor_layer:
+    "数据面的静态 NAT 层：WAN 入站后、转发到内网前改写目标地址与端口；未命中时继续走普通转发。",
+  nat_v4_anchor_impact:
+    "访问所选 WAN 入口指定外部端口的连接；改写后只落到目标内网设备的对应端口。",
+  nat_v6_anchor_what:
+    "IPv6 端口映射（静态 DNAT）：把外部访问的指定端口改写目标到内网 IPv6 设备。",
+  nat_v6_anchor_layer:
+    "数据面的静态 NATv6 层：入站后按目标地址后 64 位、端口与协议匹配并改写目标。",
+  nat_v6_anchor_impact:
+    "访问路由器外部端口并命中目标地址后 64 位的连接；改写后落到对应的内网 IPv6 设备。",
 };

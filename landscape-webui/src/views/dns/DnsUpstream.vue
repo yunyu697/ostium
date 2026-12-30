@@ -4,6 +4,7 @@ import {
   get_dns_upstreams,
 } from "@/api/dns_rule/upstream";
 import ListTable from "@/components/common/ListTable.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import DetailDrawer from "@/components/common/DetailDrawer.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import { upstream_mode_exhibit_name, UPSTREAM_OPTIONS } from "@/lib/dns";
@@ -19,14 +20,17 @@ const { t } = useI18n();
 const frontEndStore = useFrontEndStore();
 const fetchIntervalStore = useFetchIntervalStore();
 const loading = ref(true);
+const load_error = ref(false);
 
 async function refresh_rules() {
   loading.value = true;
+  load_error.value = false;
   try {
     redirect_rules.value = await get_dns_upstreams();
     fetchIntervalStore.last_update = Date.now();
   } catch {
     redirect_rules.value = [];
+    load_error.value = true;
   } finally {
     loading.value = false;
   }
@@ -40,6 +44,22 @@ const stats = computed(() => {
     check: list.filter((rule) => rule.enable_ip_validation).length,
     bind: list.filter((rule) => rule.bind_config).length,
   };
+});
+
+const anchor_steps = computed(() => [
+  { label: t("dns.upstream_anchor_step_client") },
+  { label: t("dns.upstream_anchor_step_rule") },
+  { label: t("dns.upstream_anchor_step_upstream"), active: true },
+]);
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("dns.upstream_anchor_loading");
+  if (load_error.value) return t("dns.upstream_anchor_unknown");
+  return t("dns.upstream_anchor_effective", {
+    total: stats.value.total,
+    ips: stats.value.ips,
+    check: stats.value.check,
+  });
 });
 
 onMounted(() => {
@@ -192,6 +212,14 @@ function domain_of(rule: DnsUpstreamConfig): string {
         }}</n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('dns.upstream_anchor_what')"
+      :layer="t('dns.upstream_anchor_layer')"
+      :impact="t('dns.upstream_anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <PageSubnav
       :items="[

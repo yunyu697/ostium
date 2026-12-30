@@ -108,4 +108,35 @@ export default {
   nat_stat_bound_note: "Limited to one ingress",
   nat_stat_target: "With target",
   nat_stat_target_note: "Internal device set",
+  fw_anchor_what:
+    "WAN ingress blacklist: blocks traffic entering the router by source IP or region. It only filters sources and is not a default-deny firewall for the whole box.",
+  fw_anchor_layer:
+    "WAN ingress layer: packets entering the router match the blacklist by source address before forwarding or port mapping; outbound traffic is not filtered here.",
+  fw_anchor_impact:
+    "All traffic entering from WAN; matching sources are dropped, including access to the management plane or mapped ports.",
+  fw_anchor_step_wan: "WAN ingress",
+  fw_anchor_step_rule: "Blacklist match",
+  fw_anchor_step_drop: "Allow / drop",
+  fw_anchor_effective_loading: "Loading WAN firewall and blacklist…",
+  fw_anchor_effective_unknown: "Reading unavailable (unknown)",
+  fw_anchor_effective:
+    "WAN firewall on {on}/{total} · {rules} blacklist rules ({active} active)",
+  nat_anchor_loading: "Loading mapping rules…",
+  nat_anchor_unknown: "Mapping rules unavailable (unknown)",
+  nat_anchor_effective: "{total} mappings · {enabled} enabled",
+  nat_anchor_step_wan: "WAN external port",
+  nat_anchor_step_dnat: "Static NAT forwarding",
+  nat_anchor_step_lan: "LAN device port",
+  nat_v4_anchor_what:
+    "IPv4 port mapping (DNAT): rewrites the destination of external connections on a fixed port to a port on a LAN IPv4 device.",
+  nat_v4_anchor_layer:
+    "Static NAT layer in the datapath: after WAN ingress and before forwarding to LAN, it rewrites destination address and port; unmatched traffic keeps normal forwarding.",
+  nat_v4_anchor_impact:
+    "Connections to the selected WAN ingress on the configured external port; after rewriting they land only on the target LAN device port.",
+  nat_v6_anchor_what:
+    "IPv6 port mapping (static DNAT): rewrites the destination of external connections on a fixed port to a LAN IPv6 device.",
+  nat_v6_anchor_layer:
+    "Static NATv6 layer in the datapath: after ingress it matches the last 64 bits of the destination address, port and protocol, then rewrites the destination.",
+  nat_v6_anchor_impact:
+    "Connections to a router external port whose target matches the last 64 bits; after rewriting they land on the matching LAN IPv6 device.",
 };

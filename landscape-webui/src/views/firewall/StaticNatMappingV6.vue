@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ListTable from "@/components/common/ListTable.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import PageSubnav from "@/components/layout/PageSubnav.vue";
@@ -43,6 +44,21 @@ const stats = computed(() => {
     bound: list.filter((rule) => rule.wan_link_id).length,
     target: list.filter((rule) => rule.lan_target).length,
   };
+});
+
+const anchor_steps = computed(() => [
+  { label: t("firewall.nat_anchor_step_wan") },
+  { label: t("firewall.nat_anchor_step_dnat"), active: true },
+  { label: t("firewall.nat_anchor_step_lan") },
+]);
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("firewall.nat_anchor_loading");
+  if (load_error.value) return t("firewall.nat_anchor_unknown");
+  return t("firewall.nat_anchor_effective", {
+    total: stats.value.total,
+    enabled: stats.value.enabled,
+  });
 });
 
 function rule_name(rule: StaticNatMappingV6Config): string {
@@ -140,6 +156,14 @@ onMounted(() => {
         }}</n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('firewall.nat_v6_anchor_what')"
+      :layer="t('firewall.nat_v6_anchor_layer')"
+      :impact="t('firewall.nat_v6_anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <PageSubnav
       :items="[

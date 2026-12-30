@@ -14,6 +14,7 @@ import {
   get_service_status_label,
   get_service_status_tag_type,
 } from "@/lib/network/services";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import { list_apps, type AppSummary } from "@/api/apps";
 import { get_app_wirings, type AppWiring } from "@/api/wiring";
 
@@ -180,6 +181,27 @@ const gateway_entry_note = computed(() =>
     ? `HTTP ${status.value.http_port} · HTTPS ${status.value.https_port}`
     : t("gateway.stat_entry_off"),
 );
+
+const anchor_steps = computed(() => [
+  { label: t("gateway.anchor_step_client") },
+  { label: t("gateway.anchor_step_gateway"), active: true },
+  { label: t("gateway.anchor_step_upstream") },
+]);
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("gateway.anchor_effective_loading");
+  if (load_error.value || !status.value) {
+    return t("gateway.anchor_effective_unknown");
+  }
+  const entry = gateway_running.value
+    ? t("gateway.anchor_entry_on", { port: status.value.https_port })
+    : t("gateway.anchor_entry_off");
+  return t("gateway.anchor_effective", {
+    service: gateway_service.value.label,
+    entry,
+    rules: rules.value.length,
+  });
+});
 
 async function saveGatewayConfig(showSuccess = true) {
   await update_gateway_config({
@@ -361,6 +383,15 @@ watch(
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('gateway.anchor_what')"
+      :layer="t('gateway.anchor_layer')"
+      :impact="t('gateway.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
+
     <n-alert
       v-if="status?.last_error"
       type="error"

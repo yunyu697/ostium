@@ -74,4 +74,16 @@ export default {
   outcome_rejected: "Rejected",
   outcome_deleted: "Deleted",
   outcome_expired: "Expired",
+  anchor_what:
+    "Two on-demand pinhole paths on one page: UPnP / NAT-PMP lets LAN apps request temporary port mappings; DMZ forwards any inbound traffic not matched by other rules to one designated LAN device.",
+  anchor_layer:
+    "WAN inbound DNAT layer after static port mappings: UPnP temporary mappings take precedence, and DMZ only receives remaining unmatched traffic.",
+  anchor_impact:
+    "LAN apps requesting mappings and external connections to those ports; enabling DMZ maximizes the device's inbound exposure.",
+  anchor_step_lan: "LAN app / device",
+  anchor_step_open: "UPnP mapping / DMZ",
+  anchor_step_wan: "WAN ingress",
+  anchor_effective_loading: "Loading UPnP and DMZ status…",
+  anchor_effective_unknown: "Status unavailable (unknown)",
+  anchor_effective: "UPnP {upnp} · {mappings} temporary mappings · DMZ {dmz}",
 };

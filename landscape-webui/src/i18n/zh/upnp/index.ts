@@ -72,4 +72,16 @@ export default {
   outcome_rejected: "拒绝",
   outcome_deleted: "删除",
   outcome_expired: "过期",
+  anchor_what:
+    "同页两条按需开洞通道：UPnP / NAT-PMP 由内网应用申请临时端口映射；DMZ 把没有被其他规则匹配的入站流量兜底转给一台指定内网设备。",
+  anchor_layer:
+    "WAN 入站 DNAT 层，位于静态端口映射之后：UPnP 临时映射优先，DMZ 只接收其余未命中流量。",
+  anchor_impact:
+    "内网申请映射的应用，以及从外部主动访问这些端口的连接；开启 DMZ 等于把这台设备的入站暴露面放到最大。",
+  anchor_step_lan: "内网应用 / 设备",
+  anchor_step_open: "UPnP 映射 / DMZ",
+  anchor_step_wan: "WAN 入站",
+  anchor_effective_loading: "正在读取 UPnP 与 DMZ 状态…",
+  anchor_effective_unknown: "状态未读到（未知）",
+  anchor_effective: "UPnP {upnp} · 临时映射 {mappings} 条 · DMZ {dmz}",
 };

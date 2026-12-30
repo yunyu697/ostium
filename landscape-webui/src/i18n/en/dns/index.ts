@@ -224,4 +224,30 @@ export default {
   redirect_stat_disabled_note: "Currently inactive",
   redirect_stat_flow: "Flow bound",
   redirect_stat_flow_note: "Scoped to a flow",
+  upstream_anchor_what:
+    "DNS upstreams: which resolvers the router forwards LAN DNS queries to; multiple addresses can be configured for concurrency or fallback.",
+  upstream_anchor_layer:
+    "Second half of the DNS resolution path: after redirect rules, domains not rewritten or blocked go to the upstream resolvers.",
+  upstream_anchor_impact:
+    "DNS queries from every LAN device using the router's DNS; if an upstream is unreachable or address validation fails, those domains fail to resolve.",
+  upstream_anchor_step_client: "LAN device",
+  upstream_anchor_step_rule: "DNS redirect",
+  upstream_anchor_step_upstream: "Upstream resolver",
+  upstream_anchor_loading: "Loading DNS upstreams…",
+  upstream_anchor_unknown: "Upstream list unavailable (unknown)",
+  upstream_anchor_effective:
+    "{total} upstreams · {ips} resolver addresses · {check} with IP validation",
+  redirect_anchor_what:
+    "DNS redirect: rewrites answers by domain, directs them to a specific flow or upstream, or returns empty results to block ad domains.",
+  redirect_anchor_layer:
+    "First half of the DNS resolution path: matches by domain after a client query reaches the router DNS and before it is sent upstream.",
+  redirect_anchor_impact:
+    "Queries from LAN devices for matching domains; hits are rewritten or blocked before reaching any upstream.",
+  redirect_anchor_step_client: "LAN device",
+  redirect_anchor_step_redirect: "Redirect rule",
+  redirect_anchor_step_upstream: "Upstream / empty answer",
+  redirect_anchor_loading: "Loading redirect rules…",
+  redirect_anchor_unknown: "Redirect rules unavailable (unknown)",
+  redirect_anchor_effective:
+    "{total} redirect rules · {enabled} enabled · {flow} bound to a flow",
 };

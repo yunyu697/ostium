@@ -31,6 +31,7 @@ import {
 import { link_label, wan_link_options } from "@/lib/wan/wan_link";
 import { useWanLinkStore } from "@/stores/wan_link";
 import ListTable from "@/components/common/ListTable.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import type { ListColumn } from "@/components/common/listTable";
 
 const { t } = useI18n();
@@ -80,6 +81,23 @@ const dirty = ref(false);
 
 const wan_options = computed(() => wan_link_options(wanLinkStore.links));
 const mappings = computed(() => status.value.mappings);
+const anchor_steps = computed(() => [
+  { label: t("upnp.anchor_step_lan") },
+  { label: t("upnp.anchor_step_open"), active: true },
+  { label: t("upnp.anchor_step_wan") },
+]);
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("upnp.anchor_effective_loading");
+  if (load_error.value) return t("upnp.anchor_effective_unknown");
+  return t("upnp.anchor_effective", {
+    upnp: status.value.enabled ? t("upnp.enabled_on") : t("upnp.enabled_off"),
+    mappings: mappings.value.length,
+    dmz: dmz.value.enabled
+      ? (dmz.value.target_ip ?? t("upnp.anchor_effective_unknown"))
+      : t("upnp.dmz_off"),
+  });
+});
 const wan_label = computed(() => {
   const id = status.value.wan_link_id;
   if (!id) return t("upnp.field_wan_link_auto");
@@ -291,6 +309,14 @@ const audit_cols = computed<ListColumn[]>(() => [
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('upnp.anchor_what')"
+      :layer="t('upnp.anchor_layer')"
+      :impact="t('upnp.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="load_error" type="error" class="up-alert">
       {{ load_error }}

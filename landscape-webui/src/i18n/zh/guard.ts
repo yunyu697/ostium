@@ -129,4 +129,17 @@ export default {
   close: "关闭",
   cancel: "取消",
   logs_reload: "重新读取",
+  anchor_what:
+    "登录防护（fail2ban）：统计 SSH、Ostium 管理认证与 Mosquitto 认证的失败次数，超过阈值就临时封禁来源 IP。",
+  anchor_layer:
+    "主机服务的认证前置层：位于 sshd、Ostium 管理入口与 Mosquitto 服务之前检查来源 IP，不拦截正常数据面转发。",
+  anchor_impact:
+    "尝试登录受保护服务的来源 IP；触发阈值的 IP 在封禁时长内无法再访问对应端口。",
+  anchor_step_source: "来源 IP",
+  anchor_step_count: "失败计数 / 阈值",
+  anchor_step_ban: "封禁 / 放行",
+  anchor_effective_loading: "正在读取登录防护状态…",
+  anchor_effective_unknown: "状态未读到（未知）",
+  anchor_effective_missing: "未安装 · 当前未生效",
+  anchor_effective: "{service} · 防护面 {jails}/{total} · 已封禁 {bans} 个 IP",
 };
