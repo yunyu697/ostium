@@ -140,6 +140,9 @@ if [[ "${ROOT}" == *" "* && "${NOSYNC}" -eq 0 ]]; then
     RELOC=(--no-sync)
     [[ -n "${ONLY}" ]] && RELOC+=(--only "${ONLY}")
     [[ "${STRICT}" -eq 1 ]] && RELOC+=(--strict)
+    # --web（前端章）必须一起带过去：漏掉它副本里就按「全量」判，六个判据跑完也只落一条
+    # 「未跑: 11 项」的结论、盖不出 web 章，`release_220.sh --web-only` 只能读上一枚旧全量章。
+    [[ "${WEB_ONLY}" -eq 1 ]] && RELOC+=(--web)
     cd "${TREE}" || exit 1
     exec bash "${TREE}/scripts/ci_local.sh" "${RELOC[@]}"
 fi
