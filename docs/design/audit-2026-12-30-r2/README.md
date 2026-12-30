@@ -93,15 +93,14 @@
 | --- | --- | --- | --- | --- |
 | C1 | `WanLinkConfig`（`/services/wan-links`）vs `RouteWanServiceConfig`（`PUT /services/wan`） | 已判：**两个不同对象，叠加**（§3.1） | — | 已判 |
 | C2 | `/system/wan-failover`（整机主备）vs `apps/wiring scopes/{id}/switch`、`standby`、`takeover`（分流域出口） | 已判：**两个不同对象，可叠加**；风险在命名（§3.1） | — | 已判 |
-| C3 | O6 的 `check_interval_secs` 探测 vs O7 的 `interval_secs` 探测 | 叠加（可接受），但界面须写明是两套节拍 | 两页是否各自声明「另一套也在探测同一链路」 | 待核 |
+| C3 | `/system/wan-quality` 与 `/system/wan-failover` 两套探测 | 已判：**叠加、不冲突；读数不可互比**（§3.1） | — | 已判 |
 | C4 | NAT6 表无端口重叠校验 | 已判：**不是缺口，键含主机后缀；判死不修**（§3.1） | — | 已判 |
 | C5 | `/dns/upstreams` vs `/system/config/edit/dns/{cache,doh}` | 已判：**字段不重叠、各管一段；命名歧义转 L4**（§3.1） | — | 已判 |
 | C6 | 安全模式 `apply` vs 上述全部写入口 | 覆盖（设计如此） | apply 的覆盖面（整份 init 配置？含 sqlite 表？）、超时回滚是否覆盖 sqlite | 待核 |
-| C7 | 改管理口 `zone`/`boot`/`status` vs 管理面自身可达性 | 互斥（自锁） | 前端 risk guard 覆盖哪些动作（`iface_risk_guard` 是否只在部分入口挂） | 待核 |
-| C8 | TOTP 与 fail2ban 两套登录防护 | 叠加（不同层） | 是否有「只开一个」的误导性文案 | 待核 |
+| C7 | 改管理面所在口的 `zone`/`status` vs 管理面可达性 | 已判：**真互斥、无判据；确认弹窗只挂了一个入口**（§3.1） | — | 已判 |
+| C8 | TOTP 与 fail2ban | 已判：**叠加、文案无误导；但有真实副作用**（错码也计入封禁）（§3.1） | — | 已判 |
 
 ### 3.1 已判（2026-12-30）
-
 **C1 `WanLinkConfig` vs `RouteWanServiceConfig` —— 两个不同对象，叠加，不是覆盖**
 
 | 事实 | 读数 | 出处 |
@@ -124,6 +123,20 @@
 
 **结论**：scope 切的是「哪些 CIDR 走哪个应用出口」，整机主备切的是默认路由的主/备链路；两者作用层不同，可同时存在。
 **L4 缺口（真实、要修）**：两个页面都叫「切换 / 回切」，没有一个地方写「另一套也在跑」。用户在产品里只看到其中一页时，会以为改一处就改了全部 → 记 `R2-F1`（页面可见口径），不改后端。
+
+**C3 两套 WAN 探测 —— 叠加、不冲突；读数不可互比**
+
+| 事实 | 读数 | 出处 |
+| --- | --- | --- |
+| failover 复用 quality 的 ping 底层，不自己造探测器 | `use crate::system::wan_quality::ping_host;` | `landscape-webserver/src/system/wan_failover.rs:31` |
+| quality 的底层是 `ping -c N -i 0.2 -W 1 [-I iface] host` | 参数表 | 同目录 `wan_quality.rs:663–679` |
+| failover 额外给「非当前链路」临时加一条 host 路由再 ping | `set_probe_host_route(…, add)` + `ping_host(&link.iface, probe_host, 3)` | `wan_failover.rs:444–469` |
+| 两套节拍各自取值域：quality 5–300 秒、failover 5–60 秒 | 两处 clamp + validate | `wan_quality.rs:507、599`；`wan_failover.rs:269、339` |
+| quality 只观测：只读 `/proc/net/route`，不改路由 | `detect_default_route` 读文件 | `wan_quality.rs:569–571` |
+| failover 才改路由（切换动作） | R1 §2.3 已核 | `wan_failover.rs:1061–1148` |
+
+**结论**：两者是「质量观测与历史」与「切换判据」两件事，可同时开；同一目标同口时 ICMP 会重复（3 包/轮），代价可忽略，**不构成冲突**。
+**读数不可互比（L4 要写）**：机制不同（quality 用 `ping -I`，failover 用临时 host 路由），两页可能同时出现「质量差但没切换」或反之，用户不能拿一页的数当另一页的证据 → 并入 `R2-F1`。
 
 **C4 v6 静态 NAT「没有端口重叠校验」—— 不是缺一半，是语义不同（判死，不修）**
 
@@ -151,7 +164,29 @@
 **结论**：两处没有同一个字段的第二个写入口——文件侧没有上游列表，sqlite 侧没有缓存/监听参数。**不构成覆盖，无需消解**。
 **L4 缺口（真实、要修）**：两个 `http_endpoint` 同名不同义（文件侧＝本机 DoH 服务的 URL 路径，upstream 侧＝上游 DoH 的路径），界面若都叫「DoH 端点」会误导 → 并入 `R2-F1` 的可见口径组。
 
+**C7 改管理面所在口 —— 真互斥，但产品里没有「管理口」这个判据**
 
+| 事实 | 读数 | 出处 |
+| --- | --- | --- |
+| 唯一守卫只拦「应用 TUN 接线」的接口，与管理面可达性无关 | `ensure_iface_wiring_editable` → `iface_is_app_wired` | `landscape-webserver/src/interfaces.rs:26–34` |
+| 11 个 `/interfaces` 写入口里 9 个挂了守卫；`create_bridge`(:165)、`create_vlan`(:199) 不挂（新建对象不碰已接线接口，合理） | 逐入口读数 | 同上 `:148、181、215、233、254、305、325、345、380` |
+| 三目录 grep **零命中** `management_iface` / `is_management`：后端没有「哪条口在承载管理面」的概念 | 0 结果 | `landscape-webserver/src`、`landscape/src`、`landscape-common/src` |
+| 「改区域」确认弹窗只被一个入口使用 | `IfaceChangeZone.vue`（`change_zone_warning_1/2`） | `landscape-webui/src/components/iface/IfaceChangeZone.vue:62–70` |
+| 另两个入口直接调 API，无确认 | `setZone()` 直接 `change_zone` | `components/iface/IfaceSettingsForm.vue:136–148`；`components/topology/TopologyDetailPanel.vue:584` |
+
+**结论**：把管理面所在口改成 WAN、关掉运行时、或挂到别的桥上，面板会立即不可达；后端没有判据可拦，前端三个入口只有一个给提示。这是本批唯一「互斥必须拦」的真项。
+**消解策略（单一出口，不新造对象）**：把「改区域前确认」收敛成前端唯一函数 `confirmZoneChange()`，三个入口全部复用；文案写明「该口若正是你访问面板的路径，保存后立即失联」。后端不加「管理口」概念。→ `R2-F2`。
+
+**C8 TOTP 与 fail2ban —— 叠加、文案干净；但两步验证的错码也计入封禁**
+
+| 事实 | 读数 | 出处 |
+| --- | --- | --- |
+| `ostium-auth` jail 匹配任意 `ostium_auth_failed ip=<HOST>` 行，不分失败原因 | `render_ostium_filter()` | `landscape-webserver/src/platform/fail2ban.rs:263–265` |
+| 写这条日志的调用点三处：challenge 用户不符、动态码不符、密码不符 | `record_auth_failure(...)` | `landscape-webserver/src/auth/mod.rs:492、514、548` |
+| 页面文案没有「开两步验证就不需要 fail2ban」这类误导 | 两步验证卡只讲自身 | `landscape-webui/src/i18n/zh/config/totp.ts:2–33` |
+
+**结论**：两层分别防「猜到密码」与「反复猜」，叠加正确，**不改判定逻辑**。
+**真实副作用（L4 要写）**：开了两步验证后，连续输错动态码同样会被 fail2ban 封 IP；一旦被封，面板本身不可达，自救只能走 SSH（`fail2ban-client unban`）。guard 页的解封按钮对被封的人不可用 → 并入 `R2-F1` 文案。
 ## 4 待修项登记（初版，逐条单项开工）
 
 | 编号 | 事项 | 出处 | 状态 |
@@ -159,8 +194,9 @@
 | R2-a | 写入口全集 + 22 对象清单（本文 §1/§2） | 本段 | 本轮 |
 | R2-b1 | C1 WAN 两套模型判定 | §3.1 | 已完成（2026-12-30，判为两个不同对象、叠加） |
 | R2-b2 | C2 切换两套语义判定 | §3.1 | 已完成（2026-12-30，判为不同层、可叠加；L4 缺口转 `R2-F1`） |
-| R2-b3 | C3–C8 逐条判定 | §3.1 | 进行中（C4 / C5 已判：一个判死、一个不构成覆盖；余 C3 / C6 / C7 / C8） |
-| R2-F1 | 页面可见口径组：① 整机主备与分流域切换互相声明「另一套也在跑」；② 两个 `http_endpoint` 改名区分（本机 DoH 路径 / 上游 DoH 路径）；③ v6 静态 NAT 目标只取后 64 位要写在输入框旁 | §3.1 C2/C5/C4 | 待开工 |
+| R2-b3 | C3–C8 逐条判定 | §3.1 | 进行中（C3/C4/C5/C7/C8 已判；**余 C6 安全模式覆盖面**） |
+| R2-F1 | 页面可见口径组：① 整机主备与分流域切换互声明「另一套也在跑」；② 两个 `http_endpoint` 改名区分；③ v6 静态 NAT 目标只取后 64 位；④ quality 与 failover 读数不可互比；⑤ 两步验证错码也计入封禁、被封只能 SSH 自救 | §3.1 C2/C5/C4/C3/C8 | 待开工 |
+| R2-F2 | 改区域确认收敛成唯一出口：`confirmZoneChange()` 供 `IfaceSettingsForm` / `TopologyDetailPanel` / `IfaceChangeZone` 三处复用，文案写明可能失联 | §3.1 C7 | 待开工 |
 | R2-c | 消解策略落页面可见文案 | L4 判据 | 待开工 |
 
 ## 5 复现步骤模板（220 恢复后按此执行）
