@@ -17,6 +17,7 @@
 ⑤ 门禁与部署：`ci_local.sh --strict` 六 job 全覆盖全绿（`full=1 web=0 gates=17 sha=55e06198d`，06:11:05Z，clippy 84s / test-webserver 198s）；`release_220.sh` release 构建 16m51s（06:28:44Z `build ok`）→ 部署 06:29:20Z，章到部署 **18m15s**；bin `72,588,144 B` / sha256 `f4e46bd6…`、静态 `index 9eaf0a36…`、`PRUNED 0 / PRUNE_MISSING 0`、`/api/version` = `26.14.14 / git 55e06198d / web_git 55e06198d`，备份 `bak-deploy-55e06198d-20261230-142845`。
 ⑥ 220 反证：同一步骤断开后 t+05s `true` → **t+10s `false`**、`wan_history` **1**（记下 `50.5 Mbps / 23.2 Mbps / 5 ms`、25,000,000 B、3.96s）；同一次运行内再发 POST 仍 `409 speedtest.conflict`「已有 WAN 测速在运行」，跑完 `hist=2`。
 ⑦ 机侧两档：`/speedtest` 2560×1440 与 1440×900 均无「正在测速」、最近读数 `下行 50.5 / 上行 23.2 / 延迟 5 ms`、历史「显示 1 / 5」、`overflowX 0`、`pageerror` 空。判据进 `LANDING §6.58`。
+⑧ 官方产物：tag `v26.14.14`（`396811f2`）触发 `Build and Release` run `52697158647`，九个构建 job 与 `Code Quality Check` 全绿（含 `ubuntu-24.04-arm` 原生 `aarch64`），07:18:12Z 出 Release 正式版 22 个资产（`ostium-webserver-x86_64` 63,198,192 B、`static.zip` 2,911,925 B、`ostium-update.json` 1,460 B `version 26.14.14`、`openapi.json` 1,238,183 B、`SHASUM256sum.txt` 1,979 B 等）；CI 的 x86_64 与机上 72,588,144 B 不同源，互不替代。
 
 历史 2026-12-30（N69 十页失败提示只说一次并加闸防复发，`26.14.13` 页面批次）：
 ① 起因：N68 在 `/speedtest` 真跑失败现场照出同一次 4xx 弹两条、第二条 `[object Object]`；根子是拦截器已按 `error_id + args` 翻文案并 `markDisplayed`，十个页面又在 catch 里各拼一份 `errorText()` + `message.error()`，而 `reject` 出来的是响应体对象。

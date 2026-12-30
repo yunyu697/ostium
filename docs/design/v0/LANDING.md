@@ -2039,6 +2039,8 @@ N68 在 `/speedtest` 取失败现场时是人为中断的：点「开始测速�
 
 发布链：全量 17 项门禁全绿（`full=1 web=0 gates=17 sha=55e06198d`，06:11:05Z）→ Rust release 构建 16m51s（06:28:44Z `build ok`）→ 部署 06:29:20Z，**章到部署 18m15s**。二进制 `72,588,144 B` / sha256 `f4e46bd6…`（备份 `bak-deploy-55e06198d-20261230-142845`），静态 `index 9eaf0a36…`、`PRUNED 0 / PRUNE_MISSING 0`、`/api/version` = `26.14.14 / git 55e06198d / web_git 55e06198d`。
 
+官方产物：tag `v26.14.14`（annotated，打在文档提交 `396811f2`）→ `Build and Release` run `52697158647` 九个构建 job + `Code Quality Check` 全绿（含 `ubuntu-24.04-arm` 原生 `aarch64`，07:18:12Z 出 Release）→ Release `v26.14.14` 正式版 22 个资产：`ostium-webserver-x86_64` 63,198,192 B、`-aarch64` 52,184,192 B、`-riscv64` 50,589,288 B、`-loongarch64` 60,568,752 B、`-s390x` 64,779,992 B 及各自 `-static` 变体、`redirect_pkg_handler-*` 9 份、`static.zip` 2,911,925 B、`openapi.json` 1,238,183 B、`ostium-update.json` 1,460 B（`version 26.14.14`、`published_date 2026-12-30T07:17:48Z`）、`SHASUM256sum.txt` 1,979 B。CI 的 `x86_64` 63,198,192 B 与机上 72,588,144 B 不是同一份（只有本机 release 带 LTO fat 才上机），二者互不替代。
+
 #### 界面（机侧两档）
 
 同一页面在两档都读到：`正在测速` 文案 **不出现**、最近读数 `下行 50.5 Mbps / 上行 23.2 Mbps / 延迟 5 ms / 测试时刻 2026-12-30 14:30:58`、历史「显示 1 / 5」、`overflowX 0`、`pageerror` 空。
