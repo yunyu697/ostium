@@ -52,4 +52,12 @@ pub enum IfaceError {
     #[error("failed to update the controller of '{iface_name}'")]
     #[api_error(id = "iface.set_controller_failed", status = 500)]
     SetControllerFailed { iface_name: String },
+
+    /// 设备层属性（wifi 模式、XPS/RPS 位图）没能写进内核。
+    ///
+    /// 这类属性是「改了网卡本身」而不是「改了配置」：写不进去时必须让调用方看见失败，
+    /// 不能把设备没改、配置已改的状态包成 200。
+    #[error("failed to apply {attr} on interface '{iface_name}'")]
+    #[api_error(id = "iface.apply_failed", status = 500)]
+    ApplyFailed { iface_name: String, attr: String },
 }

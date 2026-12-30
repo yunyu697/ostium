@@ -295,24 +295,44 @@ impl IfaceManagerService {
         Ok(())
     }
 
-    pub async fn change_wifi_mode(&self, iface_name: String, mode: WifiMode) {
-        let link_config = if let Some(link_config) = self.get_iface_config(iface_name.clone()).await
-        {
-            Some(link_config)
-        } else {
-            get_iface_by_name(&iface_name).await.map(|iface| from_phy_dev(&iface))
-        };
+    /// 切 wifi 模式。
+    ///
+    /// 顺序固定：先确认接口存在 → 先让内核改设备 → 改成功才落配置库。
+    /// 反过来（先落库再改设备）会留下「配置说 AP、设备还是 managed」的假成功，
+    /// 而失败又只记日志时，界面看到的就是「点了没反应」。
+    pub async fn change_wifi_mode(
+        &self,
+        iface_name: String,
+        mode: WifiMode,
+    ) -> Result<(), IfaceError> {
+        self.ensure_iface_exists(&iface_name).await?;
 
-        if let Some(mut link_config) = link_config {
-            // 如果设置为 client 需要清理 controller 配置
-            if matches!(mode, WifiMode::Client) {
-                crate::set_controller(&iface_name, None).await;
-                link_config.controller_name = None;
-            }
-            crate::using_iw_change_wifi_mode(&link_config.name, &mode);
-            link_config.wifi_mode = mode;
-            self.set_iface_config(link_config).await;
+        let mut link_config =
+            if let Some(link_config) = self.get_iface_config(iface_name.clone()).await {
+                link_config
+            } else if let Some(iface_info) = get_iface_by_name(&iface_name).await {
+                from_phy_dev(&iface_info)
+            } else {
+                return Err(IfaceError::NotFound { iface_name });
+            };
+
+        if let Err(err) = crate::using_iw_change_wifi_mode(&link_config.name, &mode) {
+            tracing::error!("change wifi mode for {} failed: {err}", link_config.name);
+            return Err(IfaceError::ApplyFailed {
+                iface_name: link_config.name,
+                attr: "wifi_mode".to_string(),
+            });
         }
+
+        // 如果设置为 client 需要清理 controller 配置
+        if matches!(mode, WifiMode::Client) {
+            crate::set_controller(&iface_name, None).await;
+            link_config.controller_name = None;
+        }
+
+        link_config.wifi_mode = mode;
+        self.set_iface_config(link_config).await;
+        Ok(())
     }
 
     /// 接口是否既不在配置库、也不在内核里。写操作前必须先过这一关，
@@ -363,38 +383,57 @@ impl IfaceManagerService {
         Ok(())
     }
 
+    /// 开/关 XPS-RPS 软负载。
+    ///
+    /// 与 wifi 模式同口径：设备层写成功才落配置库，写失败（`/sys` 只读、队列文件不在）
+    /// 一律返错，不再「日志一条、接口 200」。
     pub async fn change_cpu_balance(
         &self,
         iface_name: String,
         balance: Option<IfaceCpuSoftBalance>,
-    ) {
-        let link_config = if let Some(link_config) = self.get_iface_config(iface_name.clone()).await
-        {
-            Some(link_config)
-        } else {
-            get_iface_by_name(&iface_name).await.map(|iface| from_phy_dev(&iface))
-        };
+    ) -> Result<(), IfaceError> {
+        self.ensure_iface_exists(&iface_name).await?;
 
-        if let Some(mut link_config) = link_config {
-            match (&link_config.xps_rps, balance) {
-                (None, Some(config)) | (Some(_), Some(config)) => {
-                    setting_iface_balance(&link_config.name, config.clone()).unwrap();
-                    link_config.xps_rps = Some(config);
+        let mut link_config =
+            if let Some(link_config) = self.get_iface_config(iface_name.clone()).await {
+                link_config
+            } else if let Some(iface_info) = get_iface_by_name(&iface_name).await {
+                from_phy_dev(&iface_info)
+            } else {
+                return Err(IfaceError::NotFound { iface_name });
+            };
+
+        match (&link_config.xps_rps, balance) {
+            (_, Some(config)) => {
+                if let Err(err) = setting_iface_balance(&link_config.name, config.clone()) {
+                    tracing::error!("setting cpu balance for {} failed: {err:?}", link_config.name);
+                    return Err(IfaceError::ApplyFailed {
+                        iface_name: link_config.name,
+                        attr: "xps_rps".to_string(),
+                    });
                 }
-                (Some(_), None) => {
-                    link_config.xps_rps = None;
-                    crate::wan_service::setting_iface_balance(
-                        &link_config.name,
-                        IfaceCpuSoftBalance { xps: "0".into(), rps: "0".into() },
-                    )
-                    .unwrap();
-                }
-                (None, None) => {
-                    // nothing to do
-                }
+                link_config.xps_rps = Some(config);
             }
-            self.set_iface_config(link_config).await;
+            (Some(_), None) => {
+                if let Err(err) = crate::wan_service::setting_iface_balance(
+                    &link_config.name,
+                    IfaceCpuSoftBalance { xps: "0".into(), rps: "0".into() },
+                ) {
+                    tracing::error!("reset cpu balance for {} failed: {err:?}", link_config.name);
+                    return Err(IfaceError::ApplyFailed {
+                        iface_name: link_config.name,
+                        attr: "xps_rps".to_string(),
+                    });
+                }
+                link_config.xps_rps = None;
+            }
+            (None, None) => {
+                // nothing to do
+            }
         }
+
+        self.set_iface_config(link_config).await;
+        Ok(())
     }
 
     async fn set_iface_config(&self, config: NetworkIfaceConfig) {
@@ -430,7 +469,9 @@ impl ConfigStoreController for IfaceManagerService {
 mod tests {
     use super::validate_vlan_request;
     use crate::config_service::iface_service::IfaceManagerService;
-    use landscape_common::config_service::iface::{IfaceError, IfaceZoneType};
+    use landscape_common::config_service::iface::{
+        IfaceCpuSoftBalance, IfaceError, IfaceZoneType, WifiMode,
+    };
     use landscape_common::dev::iface::ChangeZone;
     use landscape_database::provider::LandscapeDBServiceProvider;
 
@@ -463,6 +504,34 @@ mod tests {
             ));
             assert!(svc.get_iface_config(name).await.is_none());
         }
+    }
+
+    /// R1-F1：wifi 模式与 XPS/RPS 两条改写以前不查存在性，接口被打成 200、
+    /// 配置库里也不会出现这一行。现在必须先老实报 not found，且不落库。
+    #[tokio::test]
+    async fn wifi_mode_and_cpu_balance_on_unknown_iface_fail_instead_of_pretending() {
+        let provider = LandscapeDBServiceProvider::mem_test_db().await;
+        let svc = service(provider);
+
+        let name = "ghost-wifi".to_string();
+        assert!(matches!(
+            err(svc.change_wifi_mode(name.clone(), WifiMode::Client).await),
+            IfaceError::NotFound { iface_name } if iface_name == name
+        ));
+        assert!(svc.get_iface_config(name.clone()).await.is_none());
+
+        let name = "ghost-xps".to_string();
+        assert!(matches!(
+            err(
+                svc.change_cpu_balance(
+                    name.clone(),
+                    Some(IfaceCpuSoftBalance { xps: "1".into(), rps: "1".into() })
+                )
+                .await
+            ),
+            IfaceError::NotFound { iface_name } if iface_name == name
+        ));
+        assert!(svc.get_iface_config(name).await.is_none());
     }
 
     #[test]

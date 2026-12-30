@@ -83,6 +83,7 @@ import authErr from "./error/auth";
 import configErr from "./error/config";
 import serviceErr from "./error/service";
 import commonErr from "./error/common";
+import ifaceErr from "./error/iface";
 
 export default {
   common,
@@ -173,5 +174,6 @@ export default {
     ...configErr,
     ...serviceErr,
     ...commonErr,
+    ...ifaceErr,
   },
 };

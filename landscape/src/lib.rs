@@ -110,7 +110,9 @@ pub async fn init_devs(network_config: Vec<NetworkIfaceConfig>) {
 
         for config in network_config.iter() {
             // 检查 wifi 类型
-            using_iw_change_wifi_mode(&config.name, &config.wifi_mode);
+            if let Err(e) = using_iw_change_wifi_mode(&config.name, &config.wifi_mode) {
+                tracing::error!("setting wifi mode for {} error: {e}", config.name);
+            }
 
             // Setting Iface Balance
             if let Some(balance) = &config.xps_rps
@@ -219,21 +221,28 @@ pub async fn init_devs(network_config: Vec<NetworkIfaceConfig>) {
     }
 }
 
-pub fn using_iw_change_wifi_mode(iface_name: &str, mode: &WifiMode) {
+/// 切 wifi 模式。失败必须回给调用方：`iw` 缺失、权限不足、设备不支持 `__ap` 都算失败，
+/// 以前这里 `.unwrap()`，在 release（panic=abort）下会把整个 daemon 带走。
+pub fn using_iw_change_wifi_mode(iface_name: &str, mode: &WifiMode) -> Result<(), String> {
     tracing::debug!("setting {} to mode: {:?}", iface_name, mode);
-    match mode {
-        WifiMode::Undefined => {}
-        WifiMode::Client => {
-            std::process::Command::new("iw")
-                .args(["dev", iface_name, "set", "type", "managed"])
-                .output()
-                .unwrap();
-        }
-        WifiMode::AP => {
-            std::process::Command::new("iw")
-                .args(["dev", iface_name, "set", "type", "__ap"])
-                .output()
-                .unwrap();
-        }
+    let iw_type = match mode {
+        WifiMode::Undefined => return Ok(()),
+        WifiMode::Client => "managed",
+        WifiMode::AP => "__ap",
+    };
+
+    let output = std::process::Command::new("iw")
+        .args(["dev", iface_name, "set", "type", iw_type])
+        .output()
+        .map_err(|e| format!("run iw failed: {e}"))?;
+
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "iw dev {iface_name} set type {iw_type} exited with {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ))
     }
 }

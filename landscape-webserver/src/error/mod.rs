@@ -760,6 +760,23 @@ mod tests {
         assert_eq!(e.to_public_message(), "interface 'NoSuchIface0' not found");
     }
 
+    /// R1-F1：设备层属性（wifi 模式 / XPS-RPS）没写进内核时必须返 500 + 具名 id，
+    /// 不能再落成 200，也不许只留在日志里。
+    #[test]
+    fn device_attribute_apply_failure_is_500_and_names_the_attr() {
+        let e = LandscapeApiError::from(IfaceError::ApplyFailed {
+            iface_name: "wlan0".to_string(),
+            attr: "wifi_mode".to_string(),
+        });
+        assert_eq!(e.error_id(), "iface.apply_failed");
+        assert_eq!(e.http_status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            e.error_args(),
+            serde_json::json!({ "iface_name": "wlan0", "attr": "wifi_mode" })
+        );
+        assert_eq!(e.to_public_message(), "failed to apply wifi_mode on interface 'wlan0'");
+    }
+
     #[test]
     fn direct_db_error_conflict_maps_to_409_conflict() {
         let e = LandscapeApiError::Database(DbError::Conflict);

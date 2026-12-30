@@ -342,7 +342,8 @@ async fn change_wifi_mode(
     State(state): State<LandscapeApp>,
     ApiPath((iface_name, mode)): ApiPath<(String, WifiMode)>,
 ) -> LandscapeApiResult<()> {
-    state.managed.iface_config_service.change_wifi_mode(iface_name, mode).await;
+    ensure_iface_wiring_editable(&iface_name).await?;
+    state.managed.iface_config_service.change_wifi_mode(iface_name, mode).await?;
     LandscapeApiResp::success(())
 }
 
@@ -376,6 +377,7 @@ async fn set_cpu_balance(
     Path(iface_name): Path<String>,
     JsonBody(balance): JsonBody<Option<IfaceCpuSoftBalance>>,
 ) -> LandscapeApiResult<()> {
-    state.managed.iface_config_service.change_cpu_balance(iface_name, balance).await;
+    ensure_iface_wiring_editable(&iface_name).await?;
+    state.managed.iface_config_service.change_cpu_balance(iface_name, balance).await?;
     LandscapeApiResp::success(())
 }

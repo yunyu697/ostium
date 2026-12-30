@@ -21,8 +21,15 @@ const props = defineProps<{
 
 async function change_mode() {
   const mode = props.show_switch.wifi ? WifiMode.client : WifiMode.ap;
-  await stop_and_del_iface_wifi(props.iface_name);
-  await change_wifi_mode(props.iface_name, mode);
+  try {
+    // 先停服务再切模式：设备被 hostapd 占着时 iw 会失败。
+    // 但只有真的切成功了才 emit refresh，失败交给拦截器弹提示、界面保持原状。
+    await stop_and_del_iface_wifi(props.iface_name);
+    await change_wifi_mode(props.iface_name, mode);
+  } catch (error) {
+    console.error(error);
+    return;
+  }
   emit("refresh");
 }
 </script>

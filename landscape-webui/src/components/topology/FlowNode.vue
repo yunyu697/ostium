@@ -281,7 +281,7 @@ const node_style = computed(() => ({
 
       <div class="topology-node__header-actions">
         <WifiModeChange
-          v-if="show_switch.wifi || show_switch.station"
+          v-if="(show_switch.wifi || show_switch.station) && !is_app_wired"
           :iface_name="node.name"
           :wifi_info="node.wifi_mode"
           :show_switch="show_switch"
