@@ -94,8 +94,8 @@
 | C1 | `WanLinkConfig`（`/services/wan-links`）vs `RouteWanServiceConfig`（`PUT /services/wan`） | 已判：**两个不同对象，叠加**（§3.1） | — | 已判 |
 | C2 | `/system/wan-failover`（整机主备）vs `apps/wiring scopes/{id}/switch`、`standby`、`takeover`（分流域出口） | 已判：**两个不同对象，可叠加**；风险在命名（§3.1） | — | 已判 |
 | C3 | O6 的 `check_interval_secs` 探测 vs O7 的 `interval_secs` 探测 | 叠加（可接受），但界面须写明是两套节拍 | 两页是否各自声明「另一套也在探测同一链路」 | 待核 |
-| C4 | NAT6 表无端口重叠校验 | 疑「缺口」 | v6 映射的冲突键是什么（端口 / 前缀）；UPnP 是否会写 v6 | 待核 |
-| C5 | `/dns/upstreams` vs `/system/config/edit/dns/{cache,doh}` | 疑「两套 DNS 配置源」 | cache/DoH 走 SystemConfigEditor 改 init 配置、upstream 走 sqlite；同一份运行时 DNS 由谁组装 | 待核 |
+| C4 | NAT6 表无端口重叠校验 | 已判：**不是缺口，键含主机后缀；判死不修**（§3.1） | — | 已判 |
+| C5 | `/dns/upstreams` vs `/system/config/edit/dns/{cache,doh}` | 已判：**字段不重叠、各管一段；命名歧义转 L4**（§3.1） | — | 已判 |
 | C6 | 安全模式 `apply` vs 上述全部写入口 | 覆盖（设计如此） | apply 的覆盖面（整份 init 配置？含 sqlite 表？）、超时回滚是否覆盖 sqlite | 待核 |
 | C7 | 改管理口 `zone`/`boot`/`status` vs 管理面自身可达性 | 互斥（自锁） | 前端 risk guard 覆盖哪些动作（`iface_risk_guard` 是否只在部分入口挂） | 待核 |
 | C8 | TOTP 与 fail2ban 两套登录防护 | 叠加（不同层） | 是否有「只开一个」的误导性文案 | 待核 |
@@ -124,6 +124,34 @@
 
 **结论**：scope 切的是「哪些 CIDR 走哪个应用出口」，整机主备切的是默认路由的主/备链路；两者作用层不同，可同时存在。
 **L4 缺口（真实、要修）**：两个页面都叫「切换 / 回切」，没有一个地方写「另一套也在跑」。用户在产品里只看到其中一页时，会以为改一处就改了全部 → 记 `R2-F1`（页面可见口径），不改后端。
+
+**C4 v6 静态 NAT「没有端口重叠校验」—— 不是缺一半，是语义不同（判死，不修）**
+
+| 事实 | 读数 | 出处 |
+| --- | --- | --- |
+| v4 静态表键只含 **WAN 侧端口 + 协议**，值是 LAN 地址，所以同端口必然互斥 → 必须校验 | v4 三条守卫 | `landscape-database/src/static_nat_mapping_v4/repository.rs:140、148–172、245–258` |
+| v6 静态表键含 **目标主机 suffix + 端口 + 协议**，值只有 /64 前缀 | `static_nat6_mapping_key{port,l4_protocol,ip_suffix}` / `_value{lan_prefix[8]}` | `landscape-ebpf\src\bpf\nat\nat6_static.h:8–19` |
+| 同一主机重复规则的同键条目值相同（`Address` 目标只留后缀，前缀由 WAN 决定） | `suffix_only_addr(*ipv6)` | `landscape-database/src/static_nat_mapping_v6/repository.rs:112` |
+| 一条规则内多个目标地址按 suffix 去重，ULA 优先，每个 suffix 只出一条 | `targets_by_suffix` → `ula.or_else(gua)` | 同上 `:131–150` |
+| `All`（端口 0）+ 显式 `Ports` 是设计上的叠加：先查精确端口，未命中回落端口 0 | `nat6_lookup_static`：`key.port=0` 二次查 | `landscape-ebpf\src\bpf\nat\nat6_map_ops.h:29–36` |
+
+**结论**：v4 的键是 WAN 端口，同端口必须唯一；v6 的键是 LAN 主机，跨主机天然不相交，同主机同键的值又必然相同 → **无重叠可判，加校验只是伪需求**。判死，不改代码。
+**登记边界（L4 口径，非缺陷）**：`Address` 目标只取后 64 位（`:112`），前缀由 WAN 决定；界面若让用户以为填整条地址都生效，属文案问题。
+
+**C5 DNS「两套配置源」—— 字段不重叠、各管一段；歧义在命名**
+
+| 事实 | 读数 | 出处 |
+| --- | --- | --- |
+| 文件侧只有缓存参数与 DoH 监听：`capacity/ttl/negative_ttl/adguard_filter/adguard_port` + `listen_port/http_endpoint` | `LandscapeDnsConfig{cache,doh}` 全 9 字段 | `landscape-common/src/sys_config/dns/config.rs:6–41` |
+| 文件侧经 `RuntimeConfigSource` 转 `CacheRuntimeConfig`/`DohRuntimeConfig`，用 watch 通道热发布 | `dns_cache_tx.send_replace` | `landscape/src/sys_service/config_service.rs:33–48、552–572` |
+| sqlite 侧是上游服务器列表，mode ∈ Plaintext/Tls/Https{domain,http_endpoint}/Quic | `DnsUpstreamMode` | `landscape-common/src/dns/upstream.rs:9–22` |
+| 启用 AdGuard 过滤时保存前会真发一次 DNS 探询，答不出就拒存 | `probe_filter_upstream` → `AdguardUnreachable` | `landscape-common/src/sys_config/dns/probe.rs:24–56` |
+| DoH 端口与 53 冲突被拒 | `checked_doh_port` → `DohPortConflict` | `landscape-common/src/sys_config/dns/runtime.rs:72–79` |
+
+**结论**：两处没有同一个字段的第二个写入口——文件侧没有上游列表，sqlite 侧没有缓存/监听参数。**不构成覆盖，无需消解**。
+**L4 缺口（真实、要修）**：两个 `http_endpoint` 同名不同义（文件侧＝本机 DoH 服务的 URL 路径，upstream 侧＝上游 DoH 的路径），界面若都叫「DoH 端点」会误导 → 并入 `R2-F1` 的可见口径组。
+
+
 ## 4 待修项登记（初版，逐条单项开工）
 
 | 编号 | 事项 | 出处 | 状态 |
@@ -131,8 +159,8 @@
 | R2-a | 写入口全集 + 22 对象清单（本文 §1/§2） | 本段 | 本轮 |
 | R2-b1 | C1 WAN 两套模型判定 | §3.1 | 已完成（2026-12-30，判为两个不同对象、叠加） |
 | R2-b2 | C2 切换两套语义判定 | §3.1 | 已完成（2026-12-30，判为不同层、可叠加；L4 缺口转 `R2-F1`） |
-| R2-b3 | C3–C8 逐条判定 | §3 | 待开工 |
-| R2-F1 | 两套切换的页面可见口径：`/network/wan-failover` 与分流域切换互相声明「另一套也在跑」 | §3.1 C2 | 待开工 |
+| R2-b3 | C3–C8 逐条判定 | §3.1 | 进行中（C4 / C5 已判：一个判死、一个不构成覆盖；余 C3 / C6 / C7 / C8） |
+| R2-F1 | 页面可见口径组：① 整机主备与分流域切换互相声明「另一套也在跑」；② 两个 `http_endpoint` 改名区分（本机 DoH 路径 / 上游 DoH 路径）；③ v6 静态 NAT 目标只取后 64 位要写在输入框旁 | §3.1 C2/C5/C4 | 待开工 |
 | R2-c | 消解策略落页面可见文案 | L4 判据 | 待开工 |
 
 ## 5 复现步骤模板（220 恢复后按此执行）
