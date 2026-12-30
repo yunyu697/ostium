@@ -18,7 +18,7 @@
 #   bash scripts/ci_local.sh --changed --plan # 只打印改动面会选哪些门禁，不执行
 #   bash scripts/ci_local.sh --strict        # 未覆盖（SKIP）或未跑（少跑）都算失败
 #   bash scripts/ci_local.sh --web           # 只改前端页面的批次：跑页面判据集并盖 web 章（full=0 web=1）
-#                                            # 默认集 = frontend,frontend-types,frontend-tests,frame,docs-progress,scripts
+#                                            # 默认集 = frontend,frontend-types,frontend-tests,frame,docs,scripts
 #                                            # 章只对静态换版有效；二进制必须原封不动复用（部署侧校验）
 #
 # 对照 check.yml 的六个 job：
@@ -82,11 +82,11 @@ if [[ -n "${ONLY}" && ( -n "${RANGE}" || -n "${CHREF}" ) ]]; then
 fi
 
 # --web 的默认门禁集：页面批次能影响到的全部判据。显式给了 --only 就尊重调用方（但仍不许跳过前端三件）。
-# docs-progress 也在里面：页面批次通常会顺手改 PROGRESS/CHANGELOG，渲染不同步属于同一批的错。
+# docs（PROGRESS 渲染同步）也在里面：页面批次通常会顺手改 PROGRESS/CHANGELOG，渲染不同步属于同一批的错。
 if [[ "${WEB_ONLY}" -eq 1 && -z "${ONLY}" ]]; then
     # scripts 也在里面：它几秒钟就跑完（bash -n + 契约脚本的 --self-test + 部署门禁拒绝路径），
     # 而发布链本身就在 scripts/ 下——页面批次顺手改了 release/deploy 脚本同样要被抓。
-    ONLY="frontend,frontend-types,frontend-tests,frame,docs-progress,scripts"
+    ONLY="frontend,frontend-types,frontend-tests,frame,docs,scripts"
 fi
 
 # 改动面 → 门禁的映射只写在这里；pre-push 钩子不再自带一份规则（两处规则会各自跑偏）。
@@ -171,6 +171,7 @@ UNCOVERED=0
 NOTRUN=""
 SUMMARY=""
 RAN=0
+RAN_NAMES=''
 
 now() { date +%s; }
 
@@ -190,6 +191,7 @@ run_gate() {
     if "$@" >> "${LOG}" 2>&1; then
         end=$(now)
         RAN=$((RAN + 1))
+        RAN_NAMES="${RAN_NAMES} ${name}"
         printf 'PASS  %-16s %3ss\n' "${name}" $((end - start))
         mark "$(printf 'PASS|%s|%ss' "${name}" $((end - start)))"
     else
@@ -420,9 +422,16 @@ if [[ "${FAILED}" -ne 0 ]]; then
     exit 1
 fi
 if [[ "${WEB_ONLY}" -eq 1 ]]; then
-    # 前端章：选中项必须全跑完（没 SKIP、没少跑），且至少 4 项——否则章等于空章。
-    if [[ "${UNCOVERED}" -ne 0 || -n "${NOTRUN}" || "${RAN}" -lt 4 ]]; then
-        echo "结论: --web：有前端判据未覆盖或未跑（SKIP:${UNCOVERED} 未跑:${NOTRUN:-无} 实跑:${RAN}），不盖章" >&2
+    # 前端章：选中的每一项都必须真跑完（没 SKIP、没漏跑），且至少 4 项——否则章等于空章。
+    # 判据只比"选中集"内的项，不能直接拿全量 NOTRUN：全量里另外 11 项本来就不该跑，
+    # 用它们判断会让 --web 永远盖不出章（2026-12-30 首次实跑撞到）。
+    WEB_MISSING=""
+    IFS=','
+    for tok in ${ONLY}; do
+        [[ " ${RAN_NAMES} " == *" ${tok} "* ]] || WEB_MISSING="${WEB_MISSING} ${tok}"
+    done
+    if [[ "${UNCOVERED}" -ne 0 || -n "${WEB_MISSING}" || "${RAN}" -lt 4 ]]; then
+        echo "结论: --web：有前端判据未覆盖或未跑（SKIP:${UNCOVERED} 未跑:${local_missing:-无} 实跑:${RAN}），不盖章" >&2
         exit 1
     fi
     stamp_web

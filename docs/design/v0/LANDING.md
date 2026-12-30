@@ -1918,7 +1918,7 @@ N3-c 扫目录时抓到 `/apps/manage` 单次加载 6 次 400：`GET /apps/{adgu
 #### 判据：章分两类
 
 - **全量章**：`ci_local.sh` 全 17 项跑完（无 SKIP、无少跑）才写，`result=pass / full=1 / web=0`，可部署二进制。
-- **web 章**：`ci_local.sh --web` 跑 `frontend,frontend-types,frontend-tests,frame,docs-progress,scripts`，全跑完且实跑 ≥4 项才写，`result=pass / full=0 / web=1`，**只能用来换静态**。
+- **web 章**：`ci_local.sh --web` 跑 `frontend,frontend-types,frontend-tests,frame,docs,scripts`，全跑完且实跑 ≥4 项才写，`result=pass / full=0 / web=1`，**只能用来换静态**。判据比的是「选中集是否都跑过」（`RAN_NAMES`），不是全量的 `NOTRUN`——拿全量的未跑清单比，web 章永远盖不出来。
 - 两类章都写 `sha=`（写章时的 HEAD）与 `gates=`（实跑项数）；全量章补了 `web=0`，否则老章没有该字段、deploy 侧会把它当"不是 web 章"或"是 web 章"两种里的一种去猜。
 
 `scripts` 进了 web 默认集：它几秒钟跑完（`bash -n` + 几个契约脚本的 `--self-test` + 新增的部署门禁自测），而发布链本身就在 `scripts/` 下——页面批次顺手改 `release/deploy` 脚本同样要被抓。
@@ -1928,7 +1928,7 @@ N3-c 扫目录时抓到 `/apps/manage` 单次加载 6 次 400：`GET /apps/{adgu
 1. 章必须是 web 章、`gates ≥ 4`、`sha` 与 `--git` 一致；web 分支**不做**全量分支那条"后续仅文档变更"豁免——静态页是字节级换版，不是文档。
 2. 不传二进制、不重启：先读远端现役 `sha256(ostium-webserver)`，与 `deploy-history.log` 上一条 `bin_sha256` 逐位比对，不等即拒。这条是「上机二进制来自官方打包链」铁律的落地方式——页面批次不重编 Rust，若允许随手给个二进制，铁律就退化成口头承诺。
 3. 上传后写 `static/web-git.txt`（内容为本次提交号），历史行记 `mode=web`、`web_git=`，`bin_bytes=reuse`、`backup=-`；备份轮转不跑（没换二进制，没有可轮转的对象）。
-4. 孤儿清理的豁免名单从 `index.html|sw.js` 扩到 `index.html|sw.js|web-git.txt`——否则按引用闭包一删，`web-git.txt` 就是"孤儿"，界面上的前端版本号隔一次部署消失一次。
+4. 孤儿清理的豁免名单从 `index.html|sw.js` 扩到 `index.html|sw.js|web-git.txt|scalar/*`——否则按引用闭包一删，`web-git.txt` 与后端文档页的 Scalar 资产就是"孤儿"，界面版本号与 `/api/docs` 一起坏（下面「顺手修掉的缺陷」一节）。
 5. `/api/version` 增 `web_git`（读 `<web_root>/web-git.txt`，trim、空串按无）：`git` 是"二进制由哪个提交构建"，`web_git` 是"静态页是哪个提交"。两个号分开报，web-only 换版后不会出现"界面换了、版本号没动"的错觉。后端没这个字段时 deploy 只比 index sha 并在日志里明说降级。
 
 #### 前端
@@ -1946,6 +1946,25 @@ N3-c 扫目录时抓到 `/apps/manage` 单次加载 6 次 400：`GET /apps/{adgu
 - 降级：web-only 不跑 `--rollback-test`（没有二进制可回滚）；静态回滚仍走 `static.prev`。
 - 未做：`web_hotswap.sh` 这条更轻的旧通道仍保留但不再是主路径——它只做替换与自校验，没有章、没有记录，不能作为交付证据。
 
-#### 220 实测
+#### 顺手修掉的缺陷：孤儿闭包只认 `index.html`
 
-（本节读数在部署后补写。）
+第一次 web-only 通道把 `scalar/standalone.js`、`scalar/style.css` 判成孤儿删了（`PRUNED 2`，静态目录 9432K→5500K）。根子不在新通道：`static_audit_body` 算引用闭包只从 `index.html` 取根，而这两个文件是**后端自己吐的页面**引用 —— `/api/docs` 里写着 `<script src="/scalar/standalone.js">` 与 `<link href="/scalar/style.css">`，`index.html` 从不提它们。所以它们一直是"孤儿"，只是以前的部署没开 prune 才没被杀到。
+
+修法是把引用根从"一个文件"扩成"一个文件集"：除了 `index.html`，再把 `curl …/api/docs` 抽出的 `(src|href)="/…"` 并进 `refs.txt`；孤儿分支对 `scalar/*` 再补一条硬豁免兜底（后端页面换写法时不至于又断）。修后重跑 web-only：`PRUNED 0 / PRUNE_MISSING 0`、目录 9432K→9432K。
+
+核验口径也要一起改：`/ui/scalar/*` 走 SPA 回退，**永远**回 `200 + index.html`，拿它判资产在不在会得出假绿；要看 `/scalar/*`（`/api/docs` 引用的绝对路径）——现测 `standalone.js` `200 text/javascript 3,728,126 B`、`style.css` `200 text/css 291,327 B`。
+
+#### 220 实测（`26.14.13`，2026-12-30）
+
+两条链都在节点 `root@10.0.0.220` 实跑，提交 `e1283898`。
+
+| 通道 | 门禁章 | 出包 | 部署记录 |
+|---|---|---|---|
+| 全量 | `full=1 web=0 gates=17 sha=e12838988` 03:53:44Z | Rust release 17m13s，bin `72,564,272 B` / sha256 `c5c755ec…` | 04:11:53Z `mode=bin git=e12838988 web_git=e12838988 api_verify=ok static_check=missing:0 orphan:0 backup=bak-deploy-e12838988-20261230-121135` |
+| web-only | `full=0 web=1 gates=6 sha=e12838988` 04:17:34Z | 只跑前端构建 | 04:19:34Z `mode=web bin_bytes=reuse bin_sha256=c5c755ec… api_verify=bin-reused backup=- ci=web gates=6` |
+
+- 时间：章完成→部署完成，全量 **18m09s**（03:53:44→04:11:53），web-only **2m00s**（04:17:34→04:19:34）；同一条通道还跑过一条 04:18:38 的记录（`PRUNED 2`，就是上面那个缺陷）。
+- 线上：`/api/version` = `{"version":"26.14.13","git":"e12838988","web_git":"e12838988","web_index_sha256":"724a76f2…"}`；`/root/.ostium/static/web-git.txt` 内容 `e12838988`（10 B）。
+- 界面：概览页版本脚注 2560×1440 与 1440×900 两档机侧读数均为 `git e12838988 · 页面 e12838988 · 静态页 724a76f2`，脚注高 18px，`docOverflowX 0`，控制台无报错——三段号都在，说明 `web_git` 这条链（写文件 → 读文件 → API → 前端）通了，不是只通了文件。
+
+原图：`/`（概览页）2560×1440 与 1440×900 各一张，图随本节交付。

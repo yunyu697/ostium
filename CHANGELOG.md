@@ -5,10 +5,12 @@
 ### 发布链按改动面拆分：页面批次只换静态，不再重编整份二进制（N71）
 
 - 实测：`deploy-history.log` 前 12 条链从「门禁章时间」到「部署完成」中位 **16.7 分钟**，几乎全花在 Rust release 构建上（前端 dist 只几十秒）。只改 `.vue` 与 i18n 的批次也在付这份钱，所以按改动面切，而不是按轮数攒着编——攒着编会让前几批拿不到机侧截图，每批闭环直接断。
-- 门禁章分两类：全量章（17 项全跑，`full=1 web=0`）可部署二进制；web 章（`ci_local.sh --web`，跑 `frontend / frontend-types / frontend-tests / frame / docs-progress / scripts`，实跑 ≥4 项，`full=0 web=1`）只能换静态。全量章补写 `web=0`，两类章互相不会误认。
+- 门禁章分两类：全量章（17 项全跑，`full=1 web=0`）可部署二进制；web 章（`ci_local.sh --web`，跑 `frontend / frontend-types / frontend-tests / frame / docs / scripts`，实跑 ≥4 项，`full=0 web=1`）只能换静态。全量章补写 `web=0`，两类章互相不会误认。
 - 新增 `deploy_220.sh --web-only` 与 `release_220.sh --web-only`：不传二进制、不重启，前置条件是 web 章 + 章上提交与 `--git` 一致 + 远端现役 `sha256(ostium-webserver)` 与部署记录上一条 `bin_sha256` 逐位相同；上传后写 `static/web-git.txt`、历史行记 `mode=web` / `web_git=` / `bin_bytes=reuse`，`web-only` 下不跑备份轮转与真回滚。孤儿清理豁免名单扩到 `web-git.txt`，否则它每轮都被当孤儿删掉。
 - `/api/version` 增 `web_git`（读 `<web_root>/web-git.txt`，trim、空值按无，含两个单测）：`git` 是「二进制由哪个提交构建」，`web_git` 是「静态页是哪个提交」。概览页版本脚注相应改成 `git <9> · 前端 <9> · 静态页 <8>`，`LandscapeVersionInfo` 补 `web_git`，老后端缺字段时不显示该段。
 - 新增 `scripts/test_deploy_guards.sh` 并挂进 `scripts` 门禁：桩掉 `sshpass`、在临时目录造章与部署记录，跑同一个 `deploy_220.sh`，覆盖 7 条路径（无章 / 全量章借口 web-only / web 章只跑 3 项 / 章上提交不是 HEAD / 现役 sha 与记录不同 / 记录里读不到 bin_sha256 / 两者都成立时放行）。删掉任一前置判断，对应用例立刻变红。
+- **同批修掉一个存量缺陷**：`static_audit_body` 的引用闭包只从 `index.html` 取根，而后端自己吐的 `/api/docs` 页面引着 `/scalar/standalone.js` 与 `/scalar/style.css`，这两个文件从来不在 `index.html` 里 → 一直是「孤儿」，第一次开 prune 就被删（`PRUNED 2`，9432K→5500K），文档页白屏。修法：引用根改成文件集（`index.html` + `curl /api/docs` 抽出的 `(src|href)="/…"`），孤儿分支对 `scalar/*` 再补硬豁免。修后重跑 `PRUNED 0`、目录 9432K→9432K。核验口径同步更正：`/ui/scalar/*` 是 SPA 回退、永远 200 + index.html，要看 `/scalar/*`。
+- 220 实测（提交 `e1283898`）：全量链章 `full=1 web=0 gates=17` 03:53:44Z → bin 72,564,272 B / sha256 `c5c755ec…` → 部署 04:11:53Z，章到部署 **18m09s**；web-only 链 `full=0 web=1 gates=6` 04:17:34Z → 04:19:34Z，**2m00s**，记录 `mode=web bin_bytes=reuse bin_sha256=c5c755ec… api_verify=bin-reused backup=-`。线上 `/api/version` = `26.14.13 / git=e12838988 / web_git=e12838988`，`web-git.txt` 10 B。概览页版本脚注两档机侧读数均 `git e12838988 · 页面 e12838988 · 静态页 724a76f2`（脚注高 18、横向溢出 0、无控制台报错）。
 - 判死「按轮数攒着编」「web-only 也写全量章」；降级：web-only 不跑 `--rollback-test`，静态回滚仍走 `static.prev`。判据进 `LANDING §6.56`。
 ## 26.14.12 — 2026-12-30
 

@@ -270,6 +270,17 @@ if [ ! -f "$D/index.html" ]; then echo "INDEX missing"; exit 0; fi
 echo "INDEX_SHA $(sha256sum "$D/index.html" | cut -d' ' -f1)"
 grep -oE '(src|href)="[^"]+"' "$D/index.html" | sed -E 's/^(src|href)="//; s/"$//' \
     | grep -vE '^(https?:)?//|^data:' | sed -E 's#^\./##; s#^/ui/##; s#^/##' | sort -u > /tmp/refs.txt
+# `/api/docs`（后端自带的 Scalar 接口文档页）直接引 /scalar/standalone.js 与 /scalar/style.css，
+# 这两个文件也在 static/ 里，但 index.html 不引用。只按 index.html 算闭包会把它们判成孤儿删掉，
+# 文档页随即白屏（2026-12-30 实测：prune 删掉 2 个 scalar 文件，/ui/scalar/standalone.js 变成
+# SPA 回退、返回 index.html 而状态码仍是 200，不查内容根本看不出来）。
+# 所以把「后端自己吐的页面」也算成引用根；取不到时按下面的 scalar/ 豁免兜底。
+if command -v curl >/dev/null 2>&1; then
+    curl -sk --max-time 8 "https://127.0.0.1:${API_PORT:-443}/api/docs" 2>/dev/null \
+        | grep -oE '(src|href)="/[^"]+"' | sed -E 's/^(src|href)="//; s/"$//' \
+        | grep -vE '^//' | sed -E 's#^/##' >> /tmp/refs.txt
+fi
+sort -u /tmp/refs.txt -o /tmp/refs.txt
 : > /tmp/refs2.txt
 while IFS= read -r a; do
     dir="${a%/*}"; [ "$dir" = "$a" ] && dir="."
@@ -316,7 +327,7 @@ if [ "$MODE" = "prune" ]; then
     N=0
     while IFS= read -r f; do
         grep -qxF "$f" /tmp/refs.txt && continue
-        case "$f" in index.html|sw.js|web-git.txt) continue;; esac
+        case "$f" in index.html|sw.js|web-git.txt|scalar/*) continue;; esac
         rm -f -- "$f" && echo "PRUNE $f"; N=$((N+1))
     done < <(find . -type f | sed 's|^\./||' | sort)
     echo "PRUNED $N"
@@ -332,7 +343,7 @@ if [ "$MODE" = "prune" ]; then
 fi
 find . -type f | sed 's|^\./||' | sort | while IFS= read -r f; do
     grep -qxF "$f" /tmp/refs.txt && continue
-    case "$f" in index.html|sw.js|web-git.txt) continue;; esac
+    case "$f" in index.html|sw.js|web-git.txt|scalar/*) continue;; esac
     echo "ORPHAN $f"
 done
 rm -f /tmp/refs.txt
