@@ -2219,3 +2219,25 @@ N68 在 `/speedtest` 取失败现场时是人为中断的：点「开始测速�
 
 - 判死「给 `/vlan`、`/bridge` 各写一套内核删除命令」：内核侧就一条按名字删 link，分叉只会让两条路径再次漂移；守卫加在共用入口前即可。
 - 未做：VLAN 删除的正样本在 220 上仍拿不到（该机无干净未分配以太口，建 VLAN 先被 `409 iface.vlan_parent_zone` 拦住），同一条内核删除路径的正样本只能靠「建桥 → 删桥」覆盖。
+## 6.63 开关型写动作的成功提示与失败提示去重（2026-12-30 · R1-F4）
+
+R1 的真机回读记下一条一致性缺口：「开机启用」切换成功什么都不说，只靠开关翻位暗示，而同页的改区域、上下线也一样。这三处都是同一个形状——`try { await api(); emit("refresh") } catch { message.error(...) }`：
+
+| 问题 | 现场 |
+| --- | --- |
+| 成功无确认 | 开关翻位是唯一反馈；刷新后读数与开关同值，也看不出「写成功了」还是「只是本地翻了」 |
+| 失败弹两条 | 拦截器已按 `error_id` 翻好中文并 `markDisplayed`，页内又 `message.error` 一次 |
+| 第二条是空串 | 页内拼的是 `t("netset.fact_save_failed", { message: e?.response?.data?.message || e?.message || "" })`；拦截器 `reject(error.response.data)`，页面拿到的是 body 本身，`e.response` 恒空 → 提示退化成「保存失败：」 |
+
+改法（`IfaceSettingsForm.vue` 的 `setZone` / `setBoot` / `setAdminUp` 三处）：成功追加 `message.success(t("netset.fact_saved", { name: props.node.name }))`（i18n zh/en 各 1 键，与同页其它写动作同句式）；catch 改 `if (e?.displayed) return;` + `message.error(t("netset.fact_save_failed", { message: e?.message || "" }))`——拦截器已解释过的错误不再说第二遍，只有拦截器没接（无 `displayed` 标记）时才用页内兜底。
+
+读数：`ci_local.sh --only frontend-types,frontend-tests,frontend,scripts` 四项 PASS（19s / 34s / 7s / 4s），提交 `0a3c49c9`。**220 侧未部署、未取证**——本机已不在 `10.0.0.0/24`，`10.0.0.220` 与 Tailscale `100.64.18.19` 均不可达（与 §6.62 同一阻塞），界面读数待部署后补。
+
+#### 判据（新立）
+
+9. **开关型写动作也要给结果**：开关翻位只说明「用户点了」，不是「写成功了」；成功一句、失败一句（由拦截器统一说），不允许「翻位即反馈」。
+10. **页面兜底提示必须按 `displayed` 让位**：拦截器已弹过就不要再弹；兜底文案也不许拼 `e.response.data.message`，那里取不到东西。
+
+#### 普查出项（挂账，不在本批修）
+
+- `NetSettings.vue` 七处创建 / 保存失败的内联文案用同一写法（`:400 / :447 / :486 / :540 / :570 / :588 / :604`），内联会显示「创建失败：」空消息。拦截器已弹中文，故不阻断操作、只影响定位，登记为 `R1-F7` 挂账，等下一次动创建流时一并改。
