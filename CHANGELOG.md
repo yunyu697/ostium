@@ -2,6 +2,14 @@
 
 ## 26.14.13 — 2026-12-30
 
+### 失败提示只说一次：十页扫全并加闸防复发（N69，仅静态页）
+
+- 起因：拦截器（`src/api/index.ts`）在 4xx/5xx 时已按 `error_id + args` 翻好文案、弹一次、`markDisplayed`，十个页面又在 `catch` 里各写一份本地 `errorText()` + `message.error()`，同一次失败弹两条，第二条是 `[object Object]`（`reject` 出来的是响应体对象）。十页：Adguard / Alerts / Docker / Frp / Guard / Mosquitto / Portal / RuleChain / WakeOnLan / WireGuard。
+- 改法：删 10 份本地 `errorText()`；`message.error(errorText(x))` → `notifyError(message, x)`（`body.displayed` 为真则跳过）；从 `@/lib/http/error` 引共享实现，`errorText` 只留给页内展示（`loadError` / `requestError`）。RuleChain 保留域内兜底，改名 `failureText()`，内部先走共享 `errorText`、只在空值或 `[object Object]` 时用 i18n，同时删掉 catch 里那行重复 toast 与不再需要的 `useMessage`。
+- 防复发：新增 `scripts/check_error_toast.sh`（禁本地 `function errorText(`、禁 `message.error(errorText(`，自带 `--self-test` 证明会红），挂进 `ci_local.sh` 的 `scripts` 门禁。
+- 220 实测（提交 `c583485b`）：web-only 部署章 `sha=c583485b4 gates=6`，`web index` 线上=本地 `d64cd2af…`，7 个引用逐个 sha256 对齐，`/api/version web_git=c583485b`，`PRUNED 0`，二进制未动。失败现场（`/wol` 提交重复 MAC → `409 wol.conflict`「该 MAC 已在列表里」）两档均只 **1 条** toast、文案正确、无 `[object Object]`、`pageerror` 空；测试设备当场删除。
+- 判死「页面自己再弹一次」与本地 `String()` 版 `errorText`；判据进 `LANDING §6.57`。
+
 ### 发布链按改动面拆分：页面批次只换静态，不再重编整份二进制（N71）
 
 - 实测：`deploy-history.log` 前 12 条链从「门禁章时间」到「部署完成」中位 **16.7 分钟**，几乎全花在 Rust release 构建上（前端 dist 只几十秒）。只改 `.vue` 与 i18n 的批次也在付这份钱，所以按改动面切，而不是按轮数攒着编——攒着编会让前几批拿不到机侧截图，每批闭环直接断。

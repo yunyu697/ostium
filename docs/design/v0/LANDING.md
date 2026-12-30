@@ -1968,3 +1968,36 @@ N3-c 扫目录时抓到 `/apps/manage` 单次加载 6 次 400：`GET /apps/{adgu
 - 界面：概览页版本脚注 2560×1440 与 1440×900 两档机侧读数均为 `git e12838988 · 页面 e12838988 · 静态页 724a76f2`，脚注高 18px，`docOverflowX 0`，控制台无报错——三段号都在，说明 `web_git` 这条链（写文件 → 读文件 → API → 前端）通了，不是只通了文件。
 
 原图：`/`（概览页）2560×1440 与 1440×900 各一张，图随本节交付。
+
+## §6.57 N69：十页失败提示只说一次，并加闸防复发（`26.14.13` 页面批次）
+
+起因是 N68 在 `/speedtest` 真跑失败现场时照出来的：同一次 4xx 弹了两条，第二条是 `[object Object]`。根子在两处各写了一遍——拦截器（`src/api/index.ts`）已经按 `error_id + args` 翻好文案、弹一次、`markDisplayed`，页面却在 `catch` 里自己拼 `errorText()` 再 `message.error()`；而 `reject` 出来的是响应体对象，`String(obj)` 就是 `[object Object]`。
+
+十个页面是同一份复制粘贴：`Adguard / Alerts / Docker / Frp / Guard / Mosquitto / Portal / RuleChain / WakeOnLan / WireGuard`（`Capture` 与 `Speedtest` 在 N68 已接共享层）。
+
+**改法（每页只做三件事）**
+
+1. 删本地 `errorText()`（10 页共 10 份，Docker 那份还会 `JSON.stringify`，把后端对象直接塞给用户）。
+2. `message.error(errorText(error))` → `notifyError(message, error)`；`notifyError` 见 `body.displayed` 为真就跳过，等于「拦截器弹过的不再弹」。
+3. 从 `@/lib/http/error` 引入 `errorText` / `notifyError`（`errorText` 只留给页内展示，如 `loadError`、`requestError`）。
+
+`RuleChain` 与其它九页不同：它的页内 `n-alert` 要说「规则链读取失败」，所以保留一层域内包装，改名 `failureText()`，内部先走共享 `errorText`，只在拿到空值或 `[object Object]` 时才用 i18n 兜底；同时删掉 `runTrace` catch 里那行 `message.error(...)`，也不再需要 `useMessage`。
+
+**防复发闸**：新增 `scripts/check_error_toast.sh`，判据两条——`src/` 下不许出现本地 `function errorText(`，不许出现 `message.error(errorText(`。脚本自带 `--self-test`（造一条违规样本，证明这枚闸会红），并挂进 `ci_local.sh` 的 `scripts` 门禁；顺带让 `--self-test` 的退出码成为放行条件之一。
+
+**220 机侧读数（提交 `c583485b`，web-only 部署）**
+
+- 部署：`release_220.sh --web-only --git c583485b` → 章 `sha=c583485b4 gates=6 time=05:25:30Z` → 上传 → `web index 本地=d64cd2af… 线上=d64cd2af…`、7 个引用逐个 sha256 对齐、`/api/version web_git=c583485b`、`PRUNED 0 / PRUNE_MISSING 0`、目录 9428K→9428K、二进制未动（`c5c755ec…`）。
+- 失败现场：先经 API 建一条 MAC `AA:BB:CC:DD:EE:0A` 的设备（`ens18`），再在 `/wol` 表单里用同一个 MAC 提交 → 后端 `409 {"error_id":"wol.conflict","message":"该 MAC 已在列表里"}`。
+- 两档都只出 **1 条** toast，文案为「该 MAC 已在列表里」，无 `[object Object]`，`pageerror` 空：
+
+| 档位 | `.wol-form` | toast 条数 | 文案 | 控制台报错 |
+|---|---|---|---|---|
+| 2560×1440 | 1 | **1** | 该 MAC 已在列表里 | 0 |
+| 1440×900 | 1 | **1** | 该 MAC 已在列表里 | 0 |
+
+- 测试数据当场删除（`DELETE /api/v1/system/wol/devices/wol-1798608490713` → 200，设备列表回到空）。
+
+判死「页面自己再弹一次」与「本地 `String()` 版 `errorText`」；判据口径：同一次失败在界面上只能有一条提示，且提示必须是给人看的话。
+
+原图：`/wol` 冲突现场 2560×1440 与 1440×900 各一张（两张均只一条 toast），图随本节交付。
