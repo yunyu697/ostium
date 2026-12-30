@@ -11,6 +11,7 @@ import {
   type LldpPeerDiff,
   type LldpSnapshot,
 } from "@/api/systemLldp";
+import type { Peer, PeerLink } from "@/lib/network/lldp_peers";
 
 // LLDP 是周期发送的（通常 30 秒一次），15 秒拉一次就能在两轮内看到新邻居与过期。
 const POLL_MS = 15_000;
@@ -87,9 +88,13 @@ export const useLldpStore = defineStore("lldp", () => {
     }
   }
 
+  function claim_key(iface: string, chassis_id: string, port_id: string) {
+    return `${iface}|${chassis_id}|${port_id}`;
+  }
+
   /** 收编一条线：只写确认台账，不改接口配置。 */
   async function CLAIM_LINK(link: LldpDiffLink, note: string | null = null) {
-    claiming.value = `${link.iface}|${link.chassis_id}|${link.port_id}`;
+    claiming.value = claim_key(link.iface, link.chassis_id, link.port_id);
     try {
       await create_lldp_peer_claim({
         iface: link.iface,
@@ -98,6 +103,29 @@ export const useLldpStore = defineStore("lldp", () => {
         port_id: link.port_id,
         port_kind: link.port_kind,
         system_name: link.system_name,
+        note,
+      });
+      await UPDATE_DIFF();
+    } finally {
+      claiming.value = "";
+    }
+  }
+
+  /** 拓扑对端节点上的直接收编：从合并后的 Peer/PeerLink 取字段，不依赖差异清单先到。 */
+  async function CLAIM_PEER_LINK(
+    peer: Pick<Peer, "chassis_id" | "chassis_kind" | "system_name">,
+    link: Pick<PeerLink, "iface" | "port_id" | "port_kind">,
+    note: string | null = null,
+  ) {
+    claiming.value = claim_key(link.iface, peer.chassis_id, link.port_id);
+    try {
+      await create_lldp_peer_claim({
+        iface: link.iface,
+        chassis_id: peer.chassis_id,
+        chassis_kind: peer.chassis_kind,
+        port_id: link.port_id,
+        port_kind: link.port_kind,
+        system_name: peer.system_name,
         note,
       });
       await UPDATE_DIFF();
@@ -181,6 +209,7 @@ export const useLldpStore = defineStore("lldp", () => {
     UPDATE_INFO,
     UPDATE_DIFF,
     CLAIM_LINK,
+    CLAIM_PEER_LINK,
     UNCLAIM_LINK,
     START,
     STOP,

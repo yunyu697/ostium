@@ -8,7 +8,7 @@ import LinkDiagBadge from "@/components/topology/LinkDiagBadge.vue";
 import LldpNeighborSection from "@/components/topology/LldpNeighborSection.vue";
 import MobileInterfaceList from "@/components/topology/MobileInterfaceList.vue";
 import NetFlow from "@/components/topology/NetFlow.vue";
-import PeerDetailCard from "@/components/topology/PeerDetailCard.vue";
+import TopologyDetailPanel from "@/components/topology/TopologyDetailPanel.vue";
 import AppIcon from "@/components/icons/AppIcon.vue";
 import { useMobileLayout } from "@/composables/useMobileLayout";
 import { useIfaceNodeStore } from "@/stores/iface_node";
@@ -16,10 +16,11 @@ import { useLinkDiagStore } from "@/stores/linkDiag";
 import { useLldpStore } from "@/stores/lldpNeighbors";
 import { useTopologyPeerStore } from "@/stores/topologyPeers";
 import {
-  format_link_speed,
   link_is_down,
   link_verdict,
 } from "@/lib/network/link_diag";
+import type { PeerLink } from "@/lib/network/lldp_peers";
+import { peer_link_claim_state } from "@/lib/topology/object_ops";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
 import { topology_node_count } from "@/lib/topology/node_count";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
@@ -170,58 +171,19 @@ const selectedPeer = computed(() => peerStore.get_by_id(selectedPeerId.value));
 const peer_now = computed(
   () => lldpStore.snapshot?.collected_at ?? Math.floor(Date.now() / 1000),
 );
+const peer_action_error = ref("");
+const peer_link_states = computed(() => {
+  const peer = selectedPeer.value;
+  if (peer === null) return [];
+  return peer.links.map((link) => ({
+    link,
+    state: peer_link_claim_state(lldpStore.diff, peer, link),
+  }));
+});
 
 /* ---- T6 骨架（N43）：选中读数放画布右侧 420，未选中即 0 宽不占位 ---- */
 const panel_open = computed(
   () => detailNode.value !== null || selectedPeer.value !== null,
-);
-const link_of = (name: string) => linkDiagStore.get_by_name(name);
-/** 四读数全部取自已有的 link_diag 与节点快照；读不到的落「—」，不印 0。 */
-const panel_readings = computed(() => {
-  const dev = detailNode.value;
-  if (dev === null) return [];
-  const link = link_of(dev.name);
-  const duplex = link?.duplex ?? null;
-  return [
-    {
-      key: "speed",
-      label: t("topology.sel.speed"),
-      value: format_link_speed(link?.speed_mbps),
-      note: duplex === null ? "" : String(duplex),
-    },
-    {
-      key: "mtu",
-      label: t("topology.sel.mtu"),
-      value: link?.mtu == null ? "—" : String(link.mtu),
-      note: "",
-    },
-    {
-      key: "zone",
-      label: t("topology.sel.zone"),
-      value: zoneLabel(dev.zone_type),
-      note: typeLabel(dev),
-    },
-    {
-      key: "attach",
-      label: t("topology.sel.attach"),
-      value: attachPoint(dev),
-      note: dev.controller_name ?? "",
-    },
-  ];
-});
-const panel_mac = computed(() => {
-  const dev = detailNode.value;
-  const mac =
-    link_of(dev?.name ?? "")?.mac ?? dev?.perm_mac ?? dev?.mac ?? null;
-  return mac === null || mac === "" ? "—" : String(mac);
-});
-const panel_peers = computed(() => {
-  const dev = detailNode.value;
-  if (dev === null) return [];
-  return peerStore.by_iface.get(dev.name) ?? [];
-});
-const panel_services = computed(() =>
-  detailNode.value === null ? "—" : serviceEntry(detailNode.value),
 );
 /** 对端 TTL 按最后一次采样时间算剩余秒，负数说明快照已过期（照实写，不补成 0）。 */
 const panel_peer_ttl = computed(() => {
@@ -230,11 +192,6 @@ const panel_peer_ttl = computed(() => {
   const left = peer.links[0].expires_at - peer_now.value;
   return `${left}s`;
 });
-const settings_href = computed(() =>
-  detailNode.value === null
-    ? "/net-settings"
-    : `/net-settings?iface=${encodeURIComponent(detailNode.value.name)}`,
-);
 /** LLDP 被动发现的边数：画布上对端节点全由它派生，图例里的「发现方式」按实数写。 */
 const lldp_peers = computed(() => lldpStore.snapshot?.neighbors.length ?? 0);
 const lldp_at = computed(() =>
@@ -247,6 +204,68 @@ function close_panel() {
   selectedIndex.value = null;
   selectedPeerId.value = null;
 }
+
+function open_peer(id: string) {
+  selectedIndex.value = null;
+  selectedPeerId.value = id;
+}
+
+function error_text(error: unknown): string {
+  if (error !== null && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim() !== "") {
+      return message;
+    }
+  }
+  return String(error);
+}
+
+function peer_link_busy(
+  state: ReturnType<typeof peer_link_claim_state>,
+  link: PeerLink,
+): boolean {
+  if (state.state === "confirmed") {
+    return lldpStore.claiming === state.claim_id;
+  }
+  if (state.state === "new") {
+    return (
+      lldpStore.claiming ===
+      `${link.iface}|${selectedPeer.value?.chassis_id ?? ""}|${link.port_id}`
+    );
+  }
+  return false;
+}
+
+async function claim_peer_link(link: PeerLink) {
+  const peer = selectedPeer.value;
+  if (peer === null) return;
+  peer_action_error.value = "";
+  try {
+    await lldpStore.CLAIM_PEER_LINK(peer, link);
+  } catch (error: unknown) {
+    peer_action_error.value = t("topology.sel.peer_claim_failed", {
+      message: error_text(error),
+    });
+  }
+}
+
+async function unclaim_peer_link(claim_id: string) {
+  peer_action_error.value = "";
+  try {
+    await lldpStore.UNCLAIM_LINK(claim_id);
+  } catch (error: unknown) {
+    peer_action_error.value = t("topology.sel.peer_claim_failed", {
+      message: error_text(error),
+    });
+  }
+}
+
+watch(selectedPeerId, (id) => {
+  peer_action_error.value = "";
+  if (id !== null && lldpStore.diff === null && lldpStore.diff_pending === "idle") {
+    void lldpStore.UPDATE_DIFF();
+  }
+});
 
 function zoneLabel(zone: IfaceZoneType): string {
   return zone === IfaceZoneType.undefined
@@ -479,38 +498,59 @@ function refresh_all() {
             </div>
           </div>
 
-          <!-- 选中读数：画布右侧 420，未选中不占位（C23） -->
-          <aside v-if="panel_open" class="pg-sel" data-testid="topology-panel">
-            <div class="pg-sel__head">
-              <i
-                :class="'pg-sel__dot is-' + (selectedPeer ? 'peer' : 'node')"
-              />
-              <b>{{
-                detailNode?.name ??
-                selectedPeer?.system_name ??
-                selectedPeer?.chassis_id ??
-                ""
-              }}</b>
-              <span class="pg-sel__meta">{{
-                detailNode
-                  ? linkStateLabel(detailNode)
-                  : t("topology.sel.lldp_peer")
-              }}</span>
-              <button
-                type="button"
-                class="pg-sel__x"
-                :aria-label="t('topology.sel.close')"
-                @click="close_panel"
-              >
-                ×
-              </button>
-            </div>
+          <!-- 选中对象：接口开就地操作面板；对端就地确认/撤销（只写确认台账） -->
+          <aside
+            v-if="panel_open"
+            class="pg-sel"
+            :class="{ 'pg-sel--ops': detailNode !== null }"
+            data-testid="topology-panel"
+          >
+            <TopologyDetailPanel
+              v-if="detailNode"
+              :key="`topology-ops-${detailNode.name}`"
+              :node="detailNode"
+              in-drawer
+              peer-selectable
+              @select-peer="open_peer"
+              @close="close_panel"
+            />
+            <template v-else-if="selectedPeer">
+              <div class="pg-sel__head">
+                <i class="pg-sel__dot is-peer" />
+                <b>{{
+                  selectedPeer.system_name ?? selectedPeer.chassis_id ?? ""
+                }}</b>
+                <span class="pg-sel__meta">{{
+                  t("topology.sel.lldp_peer")
+                }}</span>
+                <button
+                  type="button"
+                  class="pg-sel__x"
+                  :aria-label="t('topology.sel.close')"
+                  @click="close_panel"
+                >
+                  ×
+                </button>
+              </div>
 
-            <div class="pg-sel__body">
-              <!-- 选中对端：面板换成本地口侧的读数（对端自报字段只做标注，不写入配置） -->
-              <template v-if="selectedPeer">
+              <div class="pg-sel__body">
+                <!-- 对端自报字段只做标注；动作只写确认台账，不改本机接线 -->
                 <div class="pg-sel__sec">{{ t("topology.sel.peer") }}</div>
-                <div class="pg-sel__rows">
+                <div
+                  v-if="peer_link_states.length === 0"
+                  class="pg-sel__empty"
+                >
+                  {{ t("topology.sel.peer_no_links") }}
+                  <button
+                    type="button"
+                    class="pg-sel__btn"
+                    data-testid="topology-peer-refresh"
+                    @click="lldpStore.UPDATE_INFO()"
+                  >
+                    {{ t("common.retry") }}
+                  </button>
+                </div>
+                <div v-else class="pg-sel__rows">
                   <div class="pg-sel__row">
                     <span class="k">{{ t("topology.sel.chassis") }}</span>
                     <span class="v mono">{{ selectedPeer.chassis_id }}</span>
@@ -520,86 +560,80 @@ function refresh_all() {
                     <span class="v">{{ selectedPeer.system_name ?? "—" }}</span>
                   </div>
                   <div
-                    v-for="l in selectedPeer.links"
-                    :key="l.iface"
-                    class="pg-sel__row"
+                    v-for="entry in peer_link_states"
+                    :key="`${entry.link.iface}|${entry.link.port_id}`"
+                    class="pg-sel__peerrow"
+                    :data-testid="`topology-peer-link-${entry.link.iface}`"
                   >
-                    <span class="k">{{ l.iface }}</span>
-                    <span class="v"
-                      >{{ l.port_id }} · {{ l.port_desc ?? "—" }}</span
-                    >
+                    <div class="pg-sel__row">
+                      <span class="k">{{ entry.link.iface }}</span>
+                      <span class="v"
+                        >{{ entry.link.port_id }} ·
+                        {{ entry.link.port_desc ?? "—" }}</span
+                      >
+                    </div>
+                    <div class="pg-sel__peeractions">
+                      <span
+                        class="pg-sel__chip"
+                        :data-state="entry.state.state"
+                        >{{
+                          entry.state.state === "confirmed"
+                            ? t("topology.sel.peer_status_confirmed")
+                            : entry.state.state === "new"
+                              ? t("topology.sel.peer_status_new")
+                              : t("topology.sel.peer_status_unknown")
+                        }}</span
+                      >
+                      <button
+                        v-if="entry.state.state === 'new'"
+                        type="button"
+                        class="pg-sel__btn"
+                        :disabled="peer_link_busy(entry.state, entry.link)"
+                        data-testid="topology-peer-claim"
+                        @click="claim_peer_link(entry.link)"
+                      >
+                        {{ t("topology.diff.action_claim") }}
+                      </button>
+                      <button
+                        v-else-if="entry.state.state === 'confirmed'"
+                        type="button"
+                        class="pg-sel__btn"
+                        :disabled="peer_link_busy(entry.state, entry.link)"
+                        data-testid="topology-peer-unclaim"
+                        @click="unclaim_peer_link(entry.state.claim_id)"
+                      >
+                        {{ t("topology.diff.action_unclaim") }}
+                      </button>
+                      <button
+                        v-else
+                        type="button"
+                        class="pg-sel__btn"
+                        :disabled="lldpStore.diff_pending === 'loading'"
+                        data-testid="topology-peer-retry"
+                        @click="lldpStore.UPDATE_DIFF()"
+                      >
+                        {{ t("common.retry") }}
+                      </button>
+                    </div>
                   </div>
                   <div class="pg-sel__row">
                     <span class="k">{{ t("topology.sel.ttl") }}</span>
                     <span class="v">{{ panel_peer_ttl }}</span>
                   </div>
                 </div>
-              </template>
-              <template v-else>
-                <div class="pg-sel__sec">{{ t("topology.sel.now") }}</div>
-                <div class="pg-sel__kv">
-                  <div
-                    v-for="r in panel_readings"
-                    :key="r.key"
-                    class="pg-sel__cell"
-                  >
-                    <span class="k">{{ r.label }}</span>
-                    <span class="v">{{ r.value }}</span>
-                    <span v-if="r.note" class="n">{{ r.note }}</span>
-                  </div>
+                <p class="pg-sel__hint">
+                  {{ t("topology.sel.peer_claim_note") }}
+                </p>
+                <div
+                  v-if="peer_action_error"
+                  class="pg-sel__err"
+                  role="alert"
+                  data-testid="topology-peer-error"
+                >
+                  {{ peer_action_error }}
                 </div>
-
-                <div class="pg-sel__sec">{{ t("topology.sel.l2") }}</div>
-                <div class="pg-sel__rows">
-                  <div class="pg-sel__row">
-                    <span class="k">{{ t("topology.sel.mac") }}</span>
-                    <span class="v mono">{{ panel_mac }}</span>
-                  </div>
-                  <div class="pg-sel__row">
-                    <span class="k">{{ t("topology.sel.services") }}</span>
-                    <span class="v">{{ panel_services }}</span>
-                  </div>
-                </div>
-
-                <div class="pg-sel__sec">{{ t("topology.sel.lldp") }}</div>
-                <div v-if="panel_peers.length === 0" class="pg-sel__empty">
-                  {{ t("topology.sel.no_peer") }}
-                  <router-link class="list-act" :to="settings_href">
-                    {{ t("topology.sel.settings") }}
-                  </router-link>
-                </div>
-                <div v-else class="pg-sel__peers">
-                  <button
-                    v-for="p in panel_peers"
-                    :key="p.id"
-                    type="button"
-                    class="pg-sel__peer"
-                    @click="selectedPeerId = p.id"
-                  >
-                    <span class="nm">{{ p.system_name ?? p.chassis_id }}</span>
-                    <span class="meta">{{ p.chassis_id }}</span>
-                  </button>
-                </div>
-              </template>
-            </div>
-
-            <div class="pg-sel__foot">
-              <router-link
-                v-if="!selectedPeer"
-                class="list-act"
-                :to="settings_href"
-                >{{ t("topology.sel.settings") }}</router-link
-              >
-              <button
-                v-if="detailNode"
-                type="button"
-                class="list-act"
-                @click="selectedPeerId = panel_peers[0]?.id ?? null"
-                :disabled="panel_peers.length === 0"
-              >
-                {{ t("topology.sel.open_peer") }}
-              </button>
-            </div>
+              </div>
+            </template>
           </aside>
         </div>
 
@@ -1015,6 +1049,91 @@ function refresh_all() {
   border-top: 1px solid var(--hig-separator);
   flex: 0 0 auto;
 }
+/* 接口对象：右侧栏直接承载可操作面板，与移动端抽屉同一组件 */
+.pg-sel--ops {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.pg-sel--ops :deep(.topology-detail-shell) {
+  height: 100%;
+  border-radius: 12px;
+}
+.pg-sel__peerrow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hig-separator);
+}
+.pg-sel__peeractions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pg-sel__chip {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--hig-hover);
+  color: var(--hig-text3);
+  font-size: 11px;
+  line-height: 22px;
+}
+.pg-sel__chip[data-state="confirmed"] {
+  background: color-mix(in srgb, var(--hig-ok) 12%, transparent);
+  color: var(--hig-ok);
+}
+.pg-sel__chip[data-state="new"] {
+  background: color-mix(in srgb, var(--hig-warn) 14%, transparent);
+  color: var(--hig-warn);
+}
+.pg-sel__btn {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  background: var(--hig-card);
+  color: var(--hig-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pg-sel__btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--hig-accent) 45%, var(--hig-separator));
+  color: var(--hig-accent-on-tint);
+}
+.pg-sel__btn:focus-visible {
+  outline: 2px solid var(--hig-accent);
+  outline-offset: 1px;
+}
+.pg-sel__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.pg-sel__hint {
+  margin: 12px 0 0;
+  color: var(--hig-text3);
+  font-size: 11.5px;
+  line-height: 17px;
+}
+.pg-sel__err {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--hig-err);
+  border-radius: 8px;
+  color: var(--hig-err);
+  font-size: 12px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
 /* 图例带：稿侧 168 高四列；这里三列（线型 / 发现方式 / 读图）都有源 */
 .pg-legend-band {
   display: flex;
@@ -1166,6 +1285,20 @@ function refresh_all() {
   }
   .pg-iftbl th:nth-child(7) {
     width: 84px;
+  }
+}
+
+@media (max-width: 960px) {
+  .pg-graph:has(.pg-sel) {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+  .pg-graph:has(.pg-sel) .pg-canvas {
+    height: 320px;
+  }
+  .pg-sel {
+    max-height: 460px;
   }
 }
 

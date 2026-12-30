@@ -35,6 +35,8 @@ const is_bridge = computed(
 );
 /** LLDP 对端边：来源是被动发现，不是本机配置出来的接线，形态必须区分。 */
 const is_peer = computed(() => props.data?.relation === "lldp");
+/** 上联边代表 WAN 链路对象：给一条宽命中区，点线即打开链路面板。 */
+const is_uplink = computed(() => props.data?.relation === "uplink");
 
 /** 核心节点是 120×92 的竖排块：44px 圆环在上半部，环心比节点中心高 20px。
     普通接口卡直接用 Vue Flow 给的边中点（节点左右缘、垂直居中）。 */
@@ -73,6 +75,7 @@ const geometry = computed(() => {
       },
     ]"
   >
+    <path v-if="is_uplink" :d="geometry.d" class="topo-edge__hit" />
     <path :d="geometry.d" class="topo-edge__line" />
     <!-- 端口点：实心对应 live / idle，空心环对应 disabled / broken（linkEdges 1277–1283） -->
     <circle
@@ -126,6 +129,19 @@ const geometry = computed(() => {
   transition:
     stroke-opacity 0.18s ease,
     stroke-width 0.18s ease;
+}
+
+.topo-edge__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.topo-edge:has(.topo-edge__hit):hover .topo-edge__line {
+  stroke-width: 2.4;
+  stroke-opacity: 1;
 }
 
 /* 已连接 · 有数据：主色细实线 + 流动光点 */

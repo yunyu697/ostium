@@ -41,6 +41,7 @@ const emit = defineEmits<{
 const {
   fitView,
   getViewport,
+  onEdgeClick,
   onNodeClick,
   onNodesChange,
   onPaneClick,
@@ -704,6 +705,19 @@ onNodeClick(({ node }) => {
   selectedIfaceId.value = Number(node.id);
 });
 
+onEdgeClick(({ edge }) => {
+  // 上联边走的是 WAN 链路对象：点它直接打开源 WAN 口的链路配置段。
+  if (edge.data?.relation !== "uplink") {
+    return;
+  }
+  const index = Number(edge.source);
+  if (!Number.isFinite(index)) {
+    return;
+  }
+  emit("update:selected-peer", null);
+  selectedIfaceId.value = index;
+});
+
 onPaneClick(() => {
   closePanel();
   emit("update:selected-peer", null);
@@ -729,7 +743,7 @@ onPaneClick(() => {
       :edges="flowEdges"
       :nodes-draggable="false"
       :nodes-connectable="false"
-      :elements-selectable="false"
+      :elements-selectable="true"
       :connect-on-click="false"
       :zoom-on-scroll="false"
       :fit-view-on-init="false"

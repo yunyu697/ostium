@@ -2,6 +2,7 @@
 import { Close, Locked } from "@vicons/carbon";
 import InterfaceServices from "./InterfaceServices.vue";
 import PhysicalLinkSection from "./PhysicalLinkSection.vue";
+import TopologyLinkOps from "./TopologyLinkOps.vue";
 import BridgeCreateModal from "@/components/iface/BridgeCreateModal.vue";
 import PPPDCreateConfigModal from "@/components/pppd/CreatePPPDConfigModal.vue";
 import IfaceChangeZone from "@/components/iface/IfaceChangeZone.vue";
@@ -44,6 +45,7 @@ import { ServiceExhibitSwitch } from "@/lib/network/services";
 import { useZoneChange } from "@/lib/network/zoneChange";
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { useIfaceNodeStore } from "@/stores/iface_node";
+import { useTopologyPeerStore } from "@/stores/topologyPeers";
 import { useWanLinkStore } from "@/stores/wan_link";
 import { useDialog, useMessage, useThemeVars } from "naive-ui";
 import { changeColor } from "seemly";
@@ -56,11 +58,15 @@ const props = withDefaults(
     inDrawer?: boolean;
     readonly?: boolean;
     show_readonly_banner?: boolean;
+    peer_selectable?: boolean;
   }>(),
-  { show_readonly_banner: true },
+  { show_readonly_banner: true, peer_selectable: false },
 );
 
-const emit = defineEmits(["close"]);
+const emit = defineEmits<{
+  close: [];
+  "select-peer": [id: string];
+}>();
 
 const { t, te } = useI18n();
 const dialog = useDialog();
@@ -127,8 +133,15 @@ watch(() => props.node.index, resetWiringDraft, { immediate: true });
 const show_switch = computed(() => new ServiceExhibitSwitch(props.node));
 
 const wanLinkStore = useWanLinkStore();
+const peerStore = useTopologyPeerStore();
 const node_link = computed(
   () => wanLinkStore.RESOLVE_NODE_LINK(props.node.name).value,
+);
+const node_peers = computed(
+  () => peerStore.by_iface.get(props.node.name) ?? [],
+);
+const net_settings_href = computed(
+  () => `/net-settings?iface=${encodeURIComponent(props.node.name)}`,
 );
 
 const runtime_snapshot = ref<WanLinkSectionsSnapshot | undefined>(undefined);
@@ -1071,6 +1084,11 @@ async function handleDeleteBridge() {
                 >{{ t("topology.panel.manage_in_net_settings") }}</router-link
               >
             </div>
+            <TopologyLinkOps
+              v-if="node_link !== undefined && !readonly && !app_wiring"
+              :link="node_link"
+              @saved="refreshGraph"
+            />
             <section v-if="!app_wiring && !readonly" class="ifsec">
               <h4 class="ifsec-t">
                 {{ t("topology.panel.wiring_title") }}
@@ -1382,6 +1400,33 @@ async function handleDeleteBridge() {
               </span>
             </section>
 
+            <section class="ifsec" data-testid="topology-node-peers">
+              <h4 class="ifsec-t">
+                {{ t("topology.sel.lldp") }}
+              </h4>
+              <div v-if="node_peers.length === 0" class="pg-sel__empty">
+                {{ t("topology.sel.no_peer") }}
+                <router-link class="peerlink" :to="net_settings_href">{{
+                  t("topology.sel.settings")
+                }}</router-link>
+              </div>
+              <div v-else class="node-peers">
+                <button
+                  v-for="peer in node_peers"
+                  :key="peer.id"
+                  type="button"
+                  class="node-peer"
+                  :disabled="!peer_selectable"
+                  @click="emit('select-peer', peer.id)"
+                >
+                  <span class="nm">{{
+                    peer.system_name ?? peer.chassis_id
+                  }}</span>
+                  <span class="meta">{{ peer.chassis_id }}</span>
+                </button>
+              </div>
+            </section>
+
             <section class="ifsec">
               <h4 class="ifsec-t">
                 {{ t("topology.panel.relationship") }}
@@ -1402,6 +1447,11 @@ async function handleDeleteBridge() {
                 </div>
               </div>
             </section>
+            <div class="ops-more">
+              <router-link class="peerlink" :to="net_settings_href">{{
+                t("topology.panel.manage_in_net_settings")
+              }}</router-link>
+            </div>
           </div>
         </div>
       </n-scrollbar>
@@ -1771,6 +1821,77 @@ async function handleDeleteBridge() {
   color: var(--hig-text3);
   font-size: 11px;
   font-weight: 400;
+}
+
+.pg-sel__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.peerlink {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  color: var(--hig-text);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.peerlink:hover {
+  border-color: var(--hig-accent);
+  color: var(--hig-accent-on-tint);
+}
+
+.node-peers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.node-peer {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--hig-separator);
+  border-radius: var(--hig-r-ctl);
+  background: var(--hig-field);
+  color: var(--hig-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.node-peer:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.node-peer:hover:not(:disabled) {
+  border-color: var(--hig-accent);
+}
+
+.node-peer .meta {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--hig-text3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-more {
+  margin-top: 16px;
 }
 
 /* 接线设置：一个入口、三种归属、互斥（原型 .ifown / .own / .ownbody 231–245） */

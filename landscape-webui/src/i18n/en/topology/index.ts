@@ -1,6 +1,6 @@
 export default {
   page_lede:
-    "Live links between interfaces, bridges and the routing core. The topology and its detail are read-only; manage interfaces in Interfaces.",
+    "Live links between interfaces, bridges and the routing core. Act on interfaces, uplinks and peers in place and read values back here; full interface management stays in Interfaces.",
   act_net_settings: "Open Interfaces",
   stat_ifaces: "Interfaces",
   stat_ifaces_note: "Ethernet {eth} · TUN {tun}",
@@ -10,10 +10,12 @@ export default {
   stat_unzoned: "Unzoned",
   board_title: "Interface topology",
   board_note:
-    "Canvas pans and zooms · click a node or row to inspect read-only detail below · lines are derived from the current wiring · dashed = bridge membership",
-  board_readonly: "Read-only view · manage interfaces in Interfaces",
+    "Canvas pans and zooms · click a node, uplink or row to act in place · lines are derived from the current wiring · dashed = bridge membership",
+  board_readonly:
+    "Click a node or uplink to act in place · manage interfaces in Interfaces",
   canvas_title: "Topology canvas",
-  canvas_hint: "Display only · drag to pan; nodes and wiring cannot be edited",
+  canvas_hint:
+    "Shows the current wiring; click a node or uplink to act in place, drag to pan",
   canvas_tools: "Canvas view tools",
   interfaces: "Network interfaces",
   list_view: "List",
@@ -127,7 +129,7 @@ export default {
   },
   head_meta: "{nodes} nodes · {peers} LLDP peers · sampled {at}",
   canvas_note:
-    "Fixed coordinates · uplink left, gateway centre, storage and endpoints right; click a node to open its context",
+    "Fixed coordinates · uplink left, gateway centre, storage and endpoints right; click a node or uplink to act in place",
   legend_band: {
     title: "Lines and how to read this",
     note: "only facts this box can read",
@@ -136,7 +138,7 @@ export default {
     discover_text: "LLDP passive listener: {count} peers · last at {at}",
     read: "Reading the graph",
     read_text:
-      "Click a node to open its readings on the right; peer nodes come from LLDP, and local interface config is changed only in Network settings.",
+      "Click a node to open its panel: start/stop, wiring and zone for ports, link identity for WAN ports, record or unconfirm a peer; saved values are read back on the same page.",
   },
   sel: {
     now: "Now",
@@ -150,6 +152,7 @@ export default {
     lldp: "LLDP peers",
     lldp_peer: "LLDP peer",
     no_peer: "No peer discovered on this port",
+    peer_no_links: "This peer has no local port record yet",
     peer: "Peer",
     chassis: "Chassis ID",
     peer_name: "System name",
@@ -157,6 +160,31 @@ export default {
     settings: "Open settings",
     open_peer: "Open peer",
     close: "Close readings",
+    peer_status_confirmed: "Confirmed",
+    peer_status_new: "Not recorded",
+    peer_status_unknown: "Waiting for diff",
+    peer_claim_failed: "Action failed: {message}",
+    peer_claim_note:
+      "Recording only writes the peer-confirmation ledger; local interfaces and manual wiring are not changed. It returns to unrecorded when the peer stops LLDP.",
+  },
+  link_ops: {
+    title: "Link settings",
+    isp: "ISP",
+    isp_ph: "e.g. China Telecom",
+    rated: "Rated bandwidth",
+    rated_unit: "Mbps",
+    save: "Save link",
+    saving: "Saving…",
+    saved: "Link saved",
+    cancel: "Discard",
+    unsaved: "Unsaved changes",
+    clean: "Matches backend",
+    note: "Only changes link identity and rating, not wiring; reads the current value back from the backend after saving.",
+    invalid_isp: "ISP is at most 16 characters and cannot contain control characters",
+    invalid_rated:
+      "Rated bandwidth must be an integer from 1 to 100000, or empty",
+    failed: "Save failed: {message}",
+    readback_failed: "Readback mismatch after saving; please retry",
   },
   load_failed: "Could not load interfaces",
   empty_interfaces: "No network interfaces",
@@ -462,9 +490,9 @@ export default {
     source_title: "Discovered passively via LLDP",
     local_ports: "{n} local ports",
     more_links: "+{n} more local ports",
-    readonly_note: "Passive · wiring untouched",
+    readonly_note: "Passive · can confirm",
     detail_note:
-      "Read-only overlay: discovered via LLDP, manual wiring is never rewritten",
+      "Passively discovered: confirm or unconfirm in the peer panel or diff list; manual wiring is never rewritten",
     field_chassis: "Chassis ID",
     field_mgmt: "Management",
     field_desc: "System description",
