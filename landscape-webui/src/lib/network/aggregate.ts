@@ -53,3 +53,22 @@ export function countUnknown(
   }
   return n;
 }
+
+/**
+ * 均值：**只除读到的那些样本**（R3-F7）。一个都没读到 → `null`，不是 0。
+ *
+ * 与求和不同——求和的任一项未知会让合计失效，均值的分母本来就是「有多少个样本」，
+ * 所以缺样本不该把均值拽向 0：曲线有 3 个点没采到，均值仍按采到的那些点算。
+ */
+export function meanOrNull(
+  values: ReadonlyArray<number | null | undefined>,
+): number | null {
+  let total = 0;
+  let known = 0;
+  for (const v of values) {
+    if (v === null || v === undefined || !Number.isFinite(v)) continue;
+    total += v;
+    known += 1;
+  }
+  return known ? total / known : null;
+}

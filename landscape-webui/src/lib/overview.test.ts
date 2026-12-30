@@ -7,12 +7,20 @@ import {
   appendSample,
   appendUsageSample,
   buildTopTalkers,
+  curveRuns,
+  curveY,
   formatAxisTick,
   formatRate,
+  meanReading,
   niceMax,
+  peakReading,
   pickRateScale,
+  runAreaPath,
+  runLinePath,
   sumIfaceStats,
+  sumIpStats,
   toIpRates,
+  type CurveDot,
   type TrafficSample,
   wiringHealthy,
 } from "./overview";
@@ -46,6 +54,18 @@ const ip = (addr: string, ingress: number, egress: number): IpRealtimeStat =>
     },
   }) as IpRealtimeStat;
 
+/** 缺读数的口：`stats` 整块缺失（后端还没给这口采到样）。 */
+const ifaceBare = (ifindex: number): IfaceRealtimeStat =>
+  ({
+    ifindex,
+    last_report_time: 1,
+    stats: null,
+  }) as unknown as IfaceRealtimeStat;
+
+/** 目的 IP 缺读数：`stats` 缺失即这一项没读到。 */
+const ipBare = (addr: string): IpRealtimeStat =>
+  ({ ip: addr, stats: null }) as unknown as IpRealtimeStat;
+
 const sample = (
   at: number,
   ips: Array<[string, number, number]>,
@@ -55,6 +75,13 @@ const sample = (
   up: ips.reduce((sum, [, , up]) => sum + up, 0),
   ips: ips.map(([addr, down, up]) => ({ ip: addr, down, up })),
 });
+
+/** 带缺口的样本：`null` 表示那一秒没读到。 */
+const gapSample = (
+  at: number,
+  down: number | null,
+  up: number | null,
+): TrafficSample => ({ at, down, up, ips: [] });
 
 describe("rate scale", () => {
   it("uses the unit that keeps idle traffic readable", () => {
@@ -86,15 +113,28 @@ describe("rate scale", () => {
 });
 
 describe("iface aggregation", () => {
-  it("only adds interfaces that actually reported", () => {
-    const total = sumIfaceStats([iface(2, 4_000, 900)]);
+  it("每口都读到才有合计，0 也算读到了", () => {
+    const total = sumIfaceStats([iface(2, 4_000, 900), iface(3, 0, 0)]);
     expect(total).toEqual({ down: 4_000, up: 900 });
-    expect(sumIfaceStats([])).toEqual({ down: 0, up: 0 });
+    expect(sumIfaceStats([])).toEqual({ down: null, up: null });
+  });
+
+  it("缺一口不代表那口是 0：合计直接未知（R3-F7）", () => {
+    expect(sumIfaceStats([iface(2, 4_000, 900), ifaceBare(3)])).toEqual({
+      down: null,
+      up: null,
+    });
+    expect(
+      sumIpStats([ip("1.1.1.1", 4_896, 2_592), ipBare("2.2.2.2")]),
+    ).toEqual({ down: null, up: null });
   });
 
   it("maps destination stats without inventing rows", () => {
     expect(toIpRates([ip("45.32.139.184", 4_896, 2_592)])).toEqual([
       { ip: "45.32.139.184", down: 4_896, up: 2_592 },
+    ]);
+    expect(toIpRates([ipBare("2.2.2.2")])).toEqual([
+      { ip: "2.2.2.2", down: null, up: null },
     ]);
   });
 });
@@ -135,7 +175,9 @@ describe("traffic samples", () => {
     const merged = buildTopTalkers(six, 5);
     expect(merged).toHaveLength(5);
     expect(merged[4].other).toBe(true);
-    expect(merged[4].total).toBe(50);
+    // 每个 IP 只在 1 个样本里出现 → 均值除以它自身的 1 个样本，不是除以 6 个采样点；
+    // 余下两行（200 + 100）合并 = 300。旧实现按窗口长度 6 除，得到 50（R3-F7 改）
+    expect(merged[4].total).toBe(300);
   });
 
   it("does not treat stale targets as current", () => {
@@ -144,6 +186,90 @@ describe("traffic samples", () => {
     expect(buildTopTalkers([stale, fresh], 5).map((r) => r.ip)).toEqual([
       "2.2.2.2",
     ]);
+  });
+
+  it("没读到的那一秒不进均值分母，也不凭空造行（R3-F7）", () => {
+    const known = sample(1_000, [
+      ["1.1.1.1", 1_000, 0],
+      ["2.2.2.2", 0, 0],
+    ]);
+    // 这一秒 1.1.1.1 读到了 2_000，2.2.2.2 没读到（不进分母）
+    const partial: TrafficSample = {
+      at: 2_000,
+      down: 2_000,
+      up: 0,
+      ips: [
+        { ip: "1.1.1.1", down: 2_000, up: 0 },
+        { ip: "2.2.2.2", down: null, up: null },
+      ],
+    };
+    const rows = buildTopTalkers([known, partial], 5);
+    // 1.1.1.1 用两秒算：(1000 + 2000) / 2 = 1500；2.2.2.2 只用读到的第一秒 = 0
+    expect(rows.map((r) => [r.ip, r.down, r.total])).toEqual([
+      ["1.1.1.1", 1_500, 1_500],
+      ["2.2.2.2", 0, 0],
+    ]);
+
+    const noneRead: TrafficSample = {
+      at: 3_000,
+      down: null,
+      up: null,
+      ips: [{ ip: "3.3.3.3", down: null, up: null }],
+    };
+    expect(buildTopTalkers([noneRead], 5)).toEqual([]);
+  });
+});
+
+describe("bandwidth curve with gaps", () => {
+  it("读数未知不折成 0 —— 那个位置没有点", () => {
+    expect(curveY(50, 100)).toBe(100);
+    expect(curveY(0, 100)).toBe(200);
+    expect(curveY(100, 100)).toBe(0);
+    expect(curveY(null, 100)).toBe(null);
+    expect(curveY(undefined, 100)).toBe(null);
+    expect(curveY(-1, 100)).toBe(null);
+    expect(curveY(50, 0)).toBe(null);
+  });
+
+  it("缺口把线断成两段，不画一条穿过缺口的直线", () => {
+    const dots: Array<CurveDot | null> = [
+      { x: 0, y: 100 },
+      { x: 16.9, y: 120 },
+      null,
+      null,
+      { x: 67.8, y: 140 },
+    ];
+    const runs = curveRuns(dots);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toHaveLength(2);
+    expect(runs[1]).toHaveLength(1);
+    expect(runLinePath(runs[0])).toBe("M0.0 100.0 L16.9 120.0");
+    // 孤立单点不画线，交给圆点标出来
+    expect(runLinePath(runs[1])).toBe("");
+    expect(curveRuns([null, null])).toEqual([]);
+  });
+
+  it("面积只覆盖自己那一段，左右边界不外扩", () => {
+    expect(
+      runAreaPath([
+        { x: 10, y: 100 },
+        { x: 20, y: 150 },
+      ]),
+    ).toBe("M10.0 100.0 L20.0 150.0 L20.0 200 L10.0 200 Z");
+    expect(runAreaPath([{ x: 10, y: 100 }])).toBe("");
+  });
+
+  it("峰值与均值只按读到的算，全没读到就写「无」", () => {
+    const samples = [
+      gapSample(1_000, 4_000, 1_000),
+      gapSample(2_000, null, null),
+      gapSample(3_000, 2_000, 0),
+    ];
+    expect(peakReading(samples)).toBe(4_000);
+    expect(meanReading(samples, "down")).toBe(3_000);
+    expect(meanReading(samples, "up")).toBe(500);
+    expect(peakReading([gapSample(1_000, null, null)])).toBe(null);
+    expect(meanReading([gapSample(1_000, null, null)], "down")).toBe(null);
   });
 });
 

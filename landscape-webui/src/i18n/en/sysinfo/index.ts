@@ -76,6 +76,7 @@ export default {
     last_samples: "Last {n} samples",
     usage_rate: "Usage",
     no_samples: "Waiting for metric samples",
+    gap_hint: "{n} s without a reading · the line breaks there",
     peak_at: "Peak {v} at {time}",
     band_scope:
       "Window last 60s · one sample per second · peak is the window maximum · source /api/v1/connections/iface_stats · drops fall outside it, see the link page 24h",

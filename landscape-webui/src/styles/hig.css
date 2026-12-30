@@ -1677,6 +1677,11 @@ html[data-skin="hig"] .ov-lc-meta b {
   color: var(--hig-text2);
   font-variant-numeric: tabular-nums;
 }
+/* 曲线有缺口时说一句话：这几秒是没读到，不是零流量（R3-F7）。 */
+html[data-skin="hig"] .ov-lc-meta .ov-lc-gap {
+  color: var(--hig-text3);
+  font-variant-numeric: tabular-nums;
+}
 html[data-skin="hig"] .ov-lc-plate {
   display: flex;
   align-items: stretch;

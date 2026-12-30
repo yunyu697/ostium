@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { TrafficSample } from "@/lib/overview";
+import type { CurveDot, TrafficSample } from "@/lib/overview";
 import {
+  curveRuns,
+  curveY,
   formatAxisTick,
   formatRate,
+  meanReading,
   niceMax,
+  peakReading,
   pickRateScale,
+  runAreaPath,
+  runLinePath,
 } from "@/lib/overview";
 
 const props = withDefaults(
@@ -23,43 +29,59 @@ const gradientId = `ov-bw-${Math.random().toString(36).slice(2, 9)}`;
 
 const count = computed(() => Math.min(props.samples.length, 60));
 const latest = computed(() => props.samples[props.samples.length - 1]);
-const peakBps = computed(() =>
-  Math.max(0, ...props.samples.map((s) => Math.max(s.down, s.up))),
-);
-const meanDown = computed(() => {
-  if (!count.value) return 0;
-  const sum = props.samples.reduce((acc, s) => acc + s.down, 0);
-  return sum / count.value;
-});
+/** 峰值只按读到的读数取；一个都没读到 → null，hero 写「—」而不是「0」。 */
+const peakBps = computed(() => peakReading(props.samples) ?? 0);
+const meanDown = computed(() => meanReading(props.samples, "down"));
 const scale = computed(() => pickRateScale(peakBps.value));
 const topBps = computed(() => niceMax(peakBps.value));
 const topValue = computed(() => topBps.value / scale.value.divisor);
 
-const points = computed(() =>
-  props.samples.map((sample, i) => {
+/** 每一条曲线各自成序列：读数为空的位置留 null，交给 `curveRuns` 断开。 */
+function dotsOf(key: "down" | "up"): Array<CurveDot | null> {
+  return props.samples.map((sample, i) => {
     const slot = 60 - count.value + i;
-    return {
-      x: (slot / 59) * 1000,
-      down: 200 - (sample.down / topBps.value) * 200,
-      up: 200 - (sample.up / topBps.value) * 200,
-      at: sample.at,
-      sample,
-    };
-  }),
-);
-
-function path(key: "down" | "up") {
-  return points.value
-    .map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p[key].toFixed(1)}`)
-    .join(" ");
+    const y = curveY(sample[key], topBps.value);
+    return y === null ? null : { x: (slot / 59) * 1000, y };
+  });
 }
 
-const areaPath = computed(() => {
-  if (points.value.length < 2) return "";
-  const first = points.value[0];
-  const last = points.value[points.value.length - 1];
-  return `${path("down")} L${last.x.toFixed(1)} 200 L${first.x.toFixed(1)} 200 Z`;
-});
+const downDots = computed(() => dotsOf("down"));
+const upDots = computed(() => dotsOf("up"));
+
+const downRuns = computed(() => curveRuns(downDots.value));
+const upRuns = computed(() => curveRuns(upDots.value));
+
+/** 段内 ≥2 点画线，孤立的单点画成小圆点——读数不丢，也不拉假线。 */
+const downLines = computed(() =>
+  downRuns.value.map(runLinePath).filter((d) => d !== ""),
+);
+const upLines = computed(() =>
+  upRuns.value.map(runLinePath).filter((d) => d !== ""),
+);
+const downDotsAlone = computed(() =>
+  downRuns.value.filter((run) => run.length === 1).map((run) => run[0]),
+);
+const upDotsAlone = computed(() =>
+  upRuns.value.filter((run) => run.length === 1).map((run) => run[0]),
+);
+const areas = computed(() =>
+  downRuns.value.map((run) => runAreaPath(run)).filter((d) => d !== ""),
+);
+/** 有几秒没读到读数：曲线断开多少处，页面上要明说，别让人以为是零流量。 */
+const gapCount = computed(
+  () => props.samples.filter((s) => s.down === null || s.up === null).length,
+);
+
+/** 末点的圆点：取最后一个「读到的」点，末端那一秒缺采样时不画在 0 上。 */
+function lastDot(dots: Array<CurveDot | null>): CurveDot | null {
+  for (let i = dots.length - 1; i >= 0; i -= 1) {
+    const dot = dots[i];
+    if (dot) return dot;
+  }
+  return null;
+}
+const lastDownDot = computed(() => lastDot(downDots.value));
+const lastUpDot = computed(() => lastDot(upDots.value));
 
 const axisTicks = computed(() =>
   [1, 0.75, 0.5, 0.25, 0].map((ratio) =>
@@ -68,27 +90,42 @@ const axisTicks = computed(() =>
 );
 
 const currentDown = computed(() =>
-  latest.value ? formatRate(latest.value.down, scale.value) : "--",
+  latest.value && latest.value.down !== null
+    ? formatRate(latest.value.down, scale.value)
+    : "—",
 );
 const currentUp = computed(() =>
-  latest.value ? formatRate(latest.value.up, scale.value) : "--",
+  latest.value && latest.value.up !== null
+    ? formatRate(latest.value.up, scale.value)
+    : "—",
 );
 const peakText = computed(() =>
-  count.value ? formatRate(peakBps.value, scale.value) : "--",
+  count.value ? formatRate(peakBps.value, scale.value) : "—",
 );
 const meanText = computed(() =>
-  count.value ? formatRate(meanDown.value, scale.value) : "--",
+  count.value && meanDown.value !== null
+    ? formatRate(meanDown.value, scale.value)
+    : "—",
 );
 /** 窗口内最高点：hero 要在曲线上标出来，而不是只在头上给一个数。 */
 const peakPoint = computed(() => {
   if (!count.value) return null;
-  let best = 0;
+  let best = -1;
+  let bestValue: number | null = null;
   props.samples.forEach((s, i) => {
-    const cur = Math.max(s.down, s.up);
-    const top = Math.max(props.samples[best].down, props.samples[best].up);
-    if (cur > top) best = i;
+    for (const value of [s.down, s.up]) {
+      if (value === null) continue;
+      if (bestValue === null || value > bestValue) {
+        bestValue = value;
+        best = i;
+      }
+    }
   });
-  return points.value[best] ?? null;
+  if (best < 0) return null;
+  const y = curveY(bestValue, topBps.value);
+  if (y === null) return null;
+  const slot = 60 - count.value + best;
+  return { x: (slot / 59) * 1000, y, at: props.samples[best].at };
 });
 
 const spanText = computed(() =>
@@ -103,25 +140,28 @@ function timeOf(at: number) {
 
 const tip = computed(() => {
   if (hoverIndex.value == null) return null;
-  const p = points.value[hoverIndex.value];
-  if (!p) return null;
+  const sample = props.samples[hoverIndex.value];
+  if (!sample) return null;
+  const slot = 60 - count.value + hoverIndex.value;
+  const x = (slot / 59) * 1000;
   return {
-    left: `${Math.min(96, Math.max(4, (p.x / 1000) * 100))}%`,
-    time: timeOf(p.at),
-    down: formatRate(p.sample.down, scale.value),
-    up: formatRate(p.sample.up, scale.value),
+    left: `${Math.min(96, Math.max(4, (x / 1000) * 100))}%`,
+    time: timeOf(sample.at),
+    down: sample.down === null ? "—" : formatRate(sample.down, scale.value),
+    up: sample.up === null ? "—" : formatRate(sample.up, scale.value),
   };
 });
 
 function onMove(event: MouseEvent) {
-  if (!points.value.length) return;
+  if (!count.value) return;
   const el = event.currentTarget as HTMLElement;
   const rect = el.getBoundingClientRect();
   const x = ((event.clientX - rect.left) / rect.width) * 1000;
   let nearest = 0;
   let delta = Infinity;
-  points.value.forEach((p, i) => {
-    const d = Math.abs(p.x - x);
+  props.samples.forEach((_, i) => {
+    const slot = 60 - count.value + i;
+    const d = Math.abs((slot / 59) * 1000 - x);
     if (d < delta) {
       delta = d;
       nearest = i;
@@ -146,6 +186,9 @@ function onMove(event: MouseEvent) {
         <span
           >{{ t("sysinfo.overview.mean") }} <b>{{ meanText }}</b></span
         >
+        <span v-if="gapCount > 0" class="ov-lc-gap">{{
+          t("sysinfo.overview.gap_hint", { n: gapCount })
+        }}</span>
         <span>{{ spanText }}</span>
       </div>
     </div>
@@ -187,33 +230,56 @@ function onMove(event: MouseEvent) {
             <line x1="0" y1="100" x2="1000" y2="100" />
             <line x1="0" y1="150" x2="1000" y2="150" />
           </g>
-          <path v-if="areaPath" :d="areaPath" :fill="`url(#${gradientId})`" />
           <path
-            v-if="points.length > 1"
+            v-for="(d, i) in areas"
+            :key="`ar-${i}`"
+            :d="d"
+            :fill="`url(#${gradientId})`"
+          />
+          <path
+            v-for="(d, i) in downLines"
+            :key="`dl-${i}`"
             class="ov-lc-line is-down"
-            :d="path('down')"
+            :d="d"
           />
           <path
-            v-if="points.length > 1"
+            v-for="(d, i) in upLines"
+            :key="`ul-${i}`"
             class="ov-lc-line is-up"
-            :d="path('up')"
+            :d="d"
           />
-          <g v-if="peakPoint" class="ov-lc-peak">
-            <line :x1="peakPoint.x" y1="0" :x2="peakPoint.x" y2="200" />
-            <circle :cx="peakPoint.x" :cy="peakPoint.down" r="4.5" />
-          </g>
           <circle
-            v-if="points.length"
+            v-for="(dot, i) in downDotsAlone"
+            :key="`dd-${i}`"
             class="ov-lc-dot is-down"
-            :cx="points[points.length - 1].x"
-            :cy="points[points.length - 1].down"
+            :cx="dot.x"
+            :cy="dot.y"
             r="3.6"
           />
           <circle
-            v-if="points.length"
+            v-for="(dot, i) in upDotsAlone"
+            :key="`ud-${i}`"
             class="ov-lc-dot is-up"
-            :cx="points[points.length - 1].x"
-            :cy="points[points.length - 1].up"
+            :cx="dot.x"
+            :cy="dot.y"
+            r="3.6"
+          />
+          <g v-if="peakPoint" class="ov-lc-peak">
+            <line :x1="peakPoint.x" y1="0" :x2="peakPoint.x" y2="200" />
+            <circle :cx="peakPoint.x" :cy="peakPoint.y" r="4.5" />
+          </g>
+          <circle
+            v-if="lastDownDot"
+            class="ov-lc-dot is-down"
+            :cx="lastDownDot.x"
+            :cy="lastDownDot.y"
+            r="3.6"
+          />
+          <circle
+            v-if="lastUpDot"
+            class="ov-lc-dot is-up"
+            :cx="lastUpDot.x"
+            :cy="lastUpDot.y"
             r="3.6"
           />
         </svg>
@@ -224,7 +290,7 @@ function onMove(event: MouseEvent) {
             /* 峰值常落在最近一点（x≈1000），标签再居中就会越出砖右边界被裁；
              * 位置夹到 88%，竖虚线仍指真实峰点。 */
             left: `${Math.min(88, (peakPoint.x / 1000) * 100)}%`,
-            top: `${(peakPoint.down / 200) * 100}%`,
+            top: `${(peakPoint.y / 200) * 100}%`,
           }"
         >
           {{

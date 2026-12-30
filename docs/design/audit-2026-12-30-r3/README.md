@@ -13,7 +13,7 @@
 | 3 | 已有 **4 处三态样板**可照抄（`healthy === true/false` 其余未知、`loss_pct != null`、`rtt_avg_ms === null` 单独占位、`active_sessions === null` 单独占位） | §2.4 |
 | 4 | 实违例 **4 类**（V1 / V2 / V4 / V5）。V3 在 R3-F2 复核时撤销（判重：`?? 0` 只进纵轴尺度，摘要读数本已三态）；V6 在 R3-F4 复核时判死（`rated_mbps` / `overhead` 的 `0` 是后端契约里写明的「未设置」，且 `update_wan_link` 整替，写 0 与缺字段等价） | §2.3 / §4.4 |
 | 5 | 判据侧：`LANDING.md` §6.65 判据 12 / 13 原都没有「什么情况下会错」与反例用例 → B 类缺口；同一判据在两处有等价表述（判据 13 与 `audit-2026-12-30-r2/README.md` §3.1 C7、§4.2）。**R3-F5 已补**：两处各两行 + 各一条可回放反例，R2 §4.2 改成指向；补的过程里新闸抓到 1 处真违例（PPPoE 直调 `change_zone`）已修 | §3 / §4.5 |
-| 6 | 待修项 7 条进 §4（R3-F1–F7，F4 判死、F5 已完成、F6 已出代码并加闸），按单项批推进；**另记 R3-F9**：`TODO.md` 表结构机核不可行（旧表只能核到 124/145），已由 `scripts/todo_count.py` + `docs` 门禁收口 | §4 |
+| 6 | 待修项 7 条进 §4（R3-F1–F7，F4 判死、F5 / F6 / F7 已出代码），按单项批推进；**另记 R3-F9**：`TODO.md` 表结构机核不可行（旧表只能核到 124/145），已由 `scripts/todo_count.py` + `docs` 门禁收口。至此 R3 八项全部收口，余机侧取证待 220 | §4 |
 | 7 | R3-F6 的核对口径踩了一次坑：Plan 里「`openapi.json` 中字段 `description`」不能按「顶层有没有 `description`」判——utoipa 对 `Option<组件>` 把描述写在 `oneOf[0]` 的 `$ref` 兄弟位，单值响应结构还被信封内联、根本不在 `components.schemas`。按顶层判会报 72 处「缺」，实际 28 个字段全有；真正的缺口是**描述会被删掉没人发现**，故加 `scripts/check_nullable_docs.py` 接进 `scripts` 门禁 | §4.6 |
 
 ## 1 机器枚举方法与读数
@@ -136,7 +136,7 @@
 | R3-F3 | V4 + V5 汇总与列表：非有限数不进求和，取数失败与空态分开 | 概览求和「任一未知即未知」（分流占比直接置不可用并写原因）；列表失败态与空态文案不同；派生表源失败给 `—` | 无（2026-12-30 已完成代码，落点见 §4.3；页面级取证待 220） |
 | R3-F4 | V6 表单侧推断：未填不写 0 | 先核后端契约：契约把 0 定义成「未设置」则写 0 合规；有真实含义或拿 0 顶替「没读到」才算违例 | 已完成（2026-12-30 **判死为不成立，不改代码**：`rated_mbps: u32` 上限校验原文「must be 0 (unset) or at most 100000」、默认值单测 `isp_and_rated_mbps_default_to_unset`、`update_wan_link` 走整替 → 写 0 与缺字段等价；同族 SQM `overhead` 的 `if overhead > 0` 与 `upload/download_kbps` 的 `<= 0 守卫`、Guard 的区间校验均合规。取证表见 §4.4） |
 | R3-F9 | `TODO.md` 表结构机核不可行 | 脚本计数 = 表头；列数异常行判红 | 已完成（2026-12-31）：异常不止「状态黏进上一列」——R1-F3 整行断成 3 条物理行（格内 `t` 被写成 TAB）、N42 行尾与 N37 整行并成一行、7 处格内 `|` 未转义、N39a/N39b/N55 状态前缺分隔符；合计 148 行、异常 8 行、N37 整条旧表查不到。修好后按状态词核到 148/148（旧表只到 124/145）。闸为 `scripts/todo_count.py`（列数 / 状态列词头 / 3 列表按段归属；`--self-test` 5 例回放，`--write` 出表头）+ `docs` 门禁；回放表头改 147 → 红，复原 → 绿 |
-| R3-F7 | V4 的下一层：`lib/overview.ts` 的 `sumIfaceStats` / `toIpRates` 仍逐口 `\|\| 0`（hero 合计与带宽曲线、目标排行的源） | 未读到某口的读数时，合计与曲线不再用 0 补位；缺口在曲线上画成断点而不是掉到 0 | 单独立项：要改 `TrafficSample.down/up` 类型并让 `BandwidthChart` 认空段，不与本批混做 |
+| R3-F7 | V4 的下一层：`lib/overview.ts` 的 `sumIfaceStats` / `toIpRates` 仍逐口 `\|\| 0`（hero 合计与带宽曲线、目标排行的源） | 未读到某口的读数时，合计与曲线不再用 0 补位；缺口在曲线上画成断点而不是掉到 0 | 已完成（2026-12-31）：`TrafficSample.down/up`、`IpRate.down/up` 改可空；合计走 `numOrNull` + `sumOrNull`；曲线三原语按缺口断段；排行分母改按该 IP 自己的读样数。见 §4.7 |
 | R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 已完成（2026-12-30）：判据 12 补「第 N+1 个入口天然绕过」+ 闸 `zoneChangeSingleExit.test.ts`；判据 13 补「mask 不按前缀收敛」+ `prefix_contains` 回放（1 红 1 绿 → 复原 2 绿）；R2 §4.2 改指向。副产品：闸当场抓到 `views/NetSettings.vue` 直调 `change_zone`，已一并收敛。见 §4.5 |
 | R3-F6 | 后端字段来源标注：§2.1 八张结构的可空语义写进 OpenAPI 描述 | `openapi.json` 中上述字段 `description` 含「可空 = 什么」；`frontend-types` 重生后类型注释可见 | 已完成（2026-12-31）：28 个可空字段全部带字段级 `///`，重生的 spec 里逐个有 `description`（组件与信封内联两条路径都核过）；新增闸 `scripts/check_nullable_docs.py`（`scripts` 门禁，删一行 `///` 即红）。见 §4.6 |
 
@@ -257,6 +257,29 @@
 - 门禁读数：`--only check,fmt,frontend-types,scripts,docs` → check 34s / fmt 2s / frontend-types 36s / scripts 3s / docs 0s 全绿。
 
 **类型重生**：`cargo test -p landscape-webserver export_openapi_json -- --ignored --nocapture` + `bash gen_ts_bindings.sh --force`（orval v8.18.0）。产物 `landscape-types/openapi.json` 与 `src/api/**` 均被 gitignore，重生成后 `git status` 看不到，属正常。
+### 4.7 R3-F7 落点：概览的合计、曲线与排行都认「读不到」
+
+**这条是 V4 的下一层**：R3-F3 修的是「拿读数的地方」，而 `lib/overview.ts` 是**产生**这些读数的地方——它逐口 `Number(x) || 0`，缺口在这里被抹平成 0，下游再怎么写 `—` 也没用。判据仍是同一句：**flag 缺口的判据不许在下游重复定义**。
+
+| 件 | 落点 | 改成什么 |
+| --- | --- | --- |
+| 类型 | `lib/overview.ts` 的 `TrafficSample.down/up`、`IpRate.down/up` | `number \| null`：某一秒没读到就是 `null`，不是 `0` |
+| 合计 | `sumIfaceStats`、新增 `sumIpStats`、`toIpRates` | 逐项 `numOrNull` 后 `sumOrNull`——**任一口未知则合计未知**（与 R3-F3 的 SUM 判据同一处定义，不另写一套） |
+| 均值 | `lib/network/aggregate.ts` 新增 `meanOrNull` | 均值只除**读到的样本数**；一个都没读到 → `null`。求和的「任一未知即未知」不能套到均值上，两者分母语义不同，所以并列成一个并列原语而不是复用 |
+| 曲线 | `curveY` / `curveRuns` / `runLinePath` / `runAreaPath` | `curveY` 未知返回 `null`；`curveRuns` 在 `null` 处断段；单点段不画线（避免零长度路径） |
+| 峰值 | `peakReading`、`meanReading`，复用 `maxOrNull` / `meanOrNull` | 全未知 → `null`，hero 写「—」不写「峰值 0」 |
+| 组件 | `components/overview/BandwidthChart.vue` | 逐段画线与面积；孤立单点画圆点；末点取**最后一个读到的**点（原实现取 `samples[len-1]`，末端缺采样时会把圆点钉在 0 上）；顶部补「N 秒没读到读数 · 曲线在该处断开」（`sysinfo.overview.gap_hint`，zh/en） |
+| 排行 | `buildTopTalkers` | 只有 down / up 都读到的一条读数才算样本，分母是该 IP **自己的样本数**；一个样本都没有的 IP 不进榜 |
+| 采集 | `views/Overview.vue`、`components/metric/connect/live/DstTopTalkers.vue` | 后者原来自己写了两段 `|| 0` 求和，改走 `sumIpStats` |
+
+**排行分母这个改动的读数变化（如实写出，不是顺手改进）**：`buildTopTalkers` 原先把每个 IP 的累计值除以**窗口长度**，于是「本窗口才出现的 IP」被按整窗摊薄；单测里 6 个各出现 1 次的 IP，尾部合并值从 **50 变 300**（100 + 200）。这是一次语义变化：原来算的是「整窗平均速率」，现在算的是「它在场期间的平均速率」。后者符合这一列的用途（看谁在占带宽），但**口径变了**，所以在单测里写死说明，不留给人猜。
+
+**门禁与回放**
+- 单测：`overview.test.ts` 16 例 + `aggregate.test.ts` 10 例 = **26 绿**（新增：缺一口合计未知、缺项不进均值、缺口断段、单点不画线、峰值/均值全未知给 `null`）。
+- 红→绿：`sumIfaceStats` 改回 `?? 0` 折平 → **2 例红**（`每口都读到才有合计`、`缺一口不代表那口是 0`）；`curveY` 未知改返回 `200`（画到最底下）→ **1 例红**；各自复原 → **26 绿**。
+- 门禁：`--only frontend,frontend-types,frontend-tests` PASS 19s / 28s / 8s（`prettier` 已过）。
+- **页面级两档截图待 220 恢复**（与 R3-F1/F2/F3/F5 同批补）。
+
 ## 5 复现模板
 
 ```powershell

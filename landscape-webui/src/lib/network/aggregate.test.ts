@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { countUnknown, maxOrNull, numOrNull, sumOrNull } from "./aggregate";
+import {
+  countUnknown,
+  maxOrNull,
+  meanOrNull,
+  numOrNull,
+  sumOrNull,
+} from "./aggregate";
 
 describe("numOrNull", () => {
   it("数字与数字串照收", () => {
@@ -49,5 +55,23 @@ describe("countUnknown", () => {
   it("只数未知项，不做别的", () => {
     expect(countUnknown([1, null, 2, undefined])).toBe(2);
     expect(countUnknown([0, 0])).toBe(0);
+  });
+});
+
+describe("meanOrNull", () => {
+  it("只除读到的样本，0 也算读到了", () => {
+    expect(meanOrNull([10, 20])).toBe(15);
+    expect(meanOrNull([0, 0, 0])).toBe(0);
+  });
+
+  it("缺样本不进分母——读不到不等于 0，不能把均值拽低", () => {
+    expect(meanOrNull([10, null, 20])).toBe(15);
+    expect(meanOrNull([10, undefined])).toBe(10);
+    expect(meanOrNull([null, Number.NaN, 40])).toBe(40);
+  });
+
+  it("一个都没读到就没有均值", () => {
+    expect(meanOrNull([])).toBe(null);
+    expect(meanOrNull([null, undefined])).toBe(null);
   });
 });

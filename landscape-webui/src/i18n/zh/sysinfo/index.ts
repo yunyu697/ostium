@@ -75,6 +75,7 @@ export default {
     last_samples: "近 {n} 个采样",
     usage_rate: "使用率",
     no_samples: "等待 metric 采样",
+    gap_hint: "{n} 秒没读到读数 · 曲线在该处断开",
     peak_at: "峰值 {v} · {time}",
     band_scope:
       "窗口 近 60 秒 · 每秒 1 个采样 · 峰值取窗口内最高 · 来源 /api/v1/connections/iface_stats · 断线不进这个窗口，见链路页 24 小时",
