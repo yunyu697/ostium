@@ -2090,3 +2090,40 @@ N68 在 `/speedtest` 取失败现场时是人为中断的：点「开始测速�
 
 - 降级：VLAN 正样本拿不到 —— 220 上 `ens18`/`ens19` 都已在 WAN 区，`POST /interfaces/vlan`（`parent=ens19`）稳定返 `409 iface.vlan_parent_zone`，唯一未分配口是网桥/docker/veth，不做母口。
 - 判死「按轮数攒着编包」在本批再次确认不成立：本批零代码改动、零重新编包，仍拿到五项界面写证据——闭环靠的是改动面，不是轮数。
+
+## §6.60 R1-F1：两处 iface 写补守卫 + 设备属性失败返错（`fdaef969d` / `26.14.14`）
+
+#### 改了什么
+
+| 层 | 改动 | 位置 |
+| --- | --- | --- |
+| 守卫 | `change_wifi_mode`、`set_cpu_balance` 各补 `ensure_iface_wiring_editable`，守卫从七处变九处 | `landscape-webserver/src/interfaces.rs` 26–34 调用点 |
+| 错误类型 | 新增 `IfaceError::ApplyFailed { iface_name, attr }` → `iface.apply_failed` / 500 | `landscape-common/src/config_service/iface/error.rs` |
+| 服务层 | 两接口改 `Result`，开头 `ensure_iface_exists`，**先应用设备再写库**，设备失败即返错、不落假行 | `landscape/src/config_service/iface_service.rs` |
+| 设备层 | `setting_iface_balance` 先读原值 → 写 → 任一队列失败按逆序还原已写入项，再返 `DbError` | `landscape/src/wan_service/mod.rs` |
+| 崩溃面 | `using_iw_change_wifi_mode` 由「返回 () 且 `.unwrap()`」改 `Result<(), String>`（release `panic=abort` 下旧写法会把 daemon 带走） | `landscape/src/lib.rs` |
+| 前端 | `WifiModeChange` 增 `!is_app_wired`、`change_mode` 包 try/catch 失败不 emit refresh；新增 `i18n/{zh,en}/error/iface.ts` 三键 | `FlowNode.vue`、`WifiModeChange.vue`、`i18n/*/index.ts` |
+
+#### 220 反证（只读后端信封，不认界面自述）
+
+| 动作 | 期望 | 实测 |
+| --- | --- | --- |
+| `POST /interfaces/mihomo-tun/wifi_mode/ap` | 409 + `wiring.interface_readonly` | `409`，`message`「接口 mihomo-tun 由应用接线托管，不能直接改区域或上级」 |
+| `POST /interfaces/mihomo-tun/cpu_balance` | 同上 | `409`（同上） |
+| `POST /interfaces/singbox-tun/{wifi_mode/ap,cpu_balance}` | 同上 | 两发均 `409` |
+| `POST /interfaces/ghost-r1f1b/{wifi_mode/ap,cpu_balance}` | 404 + `iface.not_found` | 两发均 `404` |
+| `POST /interfaces/ens18/cpu_balance {"xps":"1","rps":"1"}` | 500 + `iface.apply_failed`，且设备不被改坏 | `500`，`args:{attr:"xps_rps",iface_name:"ens18"}`；失败前 `rx-0/rps_cpus=0`，失败后仍 `0`；`GET …/cpu_balance` 仍 `{"data":null}` |
+| 随后 `GET` 配置行 | 无假行 | `{"data":null}`（未落库） |
+
+设备层根因（root 手写 `/sys` 复核）：`ens18/queues/tx-0/xps_cpus` **文件在、写不进**——写 `1`/`0`/`f` 一律 `ENOENT`（`cat` 同报不存在），`rx-0/rps_cpus` 写 `1` 成功、写 `f` 报「值过大」。即这台 VM 的 virtio 网口 XPS 实际不可用，旧行为是「日志一条 + 落库 = 假成功」，新行为如实 500 并把已写的 RPS 还原。
+
+#### 判据（新立，跨页复用）
+
+1. **设备先成功、库后落**：`apply → store` 顺序写死；apply 失败必须 `Err`，且不得 upsert。
+2. **部分成功要回滚**：多队列/多属性写入时先记原值，任一失败按逆序还原，不允许网卡停在半套值上。
+3. **「文件在」不等于「能写」**：sysfs 上 `exists()` 通过但 `write` 返 `ENOENT` 属真实不支持，按失败处理，不做「存在即成功」推断。
+
+#### 未拿到与判死
+
+- **界面侧提示截图未拿到**：现役 `/topology` 详情面板对 `ens18` / `br-lan` 都不渲染动作轨（`rail=0`、无 `*-action-*` 按钮，只剩「现在 / 二层 / 服务入口 / 看设置 / 查看对端」），CPU 平衡入口在该页不可达 → 没有可点按钮，也就没有可截的 toast。证据改为「后端信封 + 交付包内含中文文案（`assets/index-LGgjdICP.js` 命中「不能直接改区域或上级」）+ `check_error_toast.sh` 只弹一次闸」，入口可达性另立 `R1-F5` 挂账。
+- 判死「XPS 失败也当成功」：旧实现即此路径，本批已消除。
