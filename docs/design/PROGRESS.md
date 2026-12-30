@@ -18,6 +18,7 @@
 ⑦ 220 实测（`e1283898`）：全量链章 03:53:44Z → bin 72,564,272 B / `c5c755ec…` → 部署 04:11:53Z，章到部署 **18m09s**；web-only 链 04:17:34Z → 04:19:34Z **2m00s**（`mode=web bin_bytes=reuse api_verify=bin-reused`）。线上 `/api/version` = `26.14.13 / git=e12838988 / web_git=e12838988`；概览页脚注两档机侧读数 `git e12838988 · 页面 e12838988 · 静态页 724a76f2`（脚注 18 高、横向溢出 0、无控制台报错）。
 ⑧ 判死「按轮数攒着编」「web-only 也写全量章」；降级：web-only 不跑 `--rollback-test`（没换二进制），静态回滚仍走 `static.prev`；旧 `web_hotswap.sh` 保留但不再是主路径（没有章、没有记录）。判据进 `LANDING §6.56`。
 ⑨ 取证脚本踩到的两件事一并记下：`page.reload()` 在守卫把 `/` 重定向到 `/login` 之后只刷新 `/login`（要改成注入 token 后再 `goto` 一次）；`wsl -c "… $(…) …"` 内联会把嵌套命令折叠（老坑 WT-765，改写成脚本文件）。
+⑩ 发布：tag `v26.14.13`（`f479db59`）触发 `Build and Release`，CI 全绿，Release 正式版 22 个资产（`ostium-webserver-x86_64` 63,171,248 B / `static.zip` 2,911,986 B / `ostium-update.json` 1,460 B / `SHASUM256sum.txt` / 六架构各两档）。CI 产物不作机上二进制——机上仍是本机构建那份（`c5c755ec…`，72,564,272 B）。
 
 历史 2026-12-30（N68 `/speedtest` 按 T5 单功能页骨架收口，`26.14.12`）：
 ① 起点：旧页 899 行、两张 `pg-card` 上下堆——iperf3 卡把服务端与客户端六个字段、两个动作全摊在页面，WAN 卡把下载 / 上传体积、三条 URL、历史表挤在一起，页头只有标题、主色键埋在砖里；`PAGES.md` 归 T6「可视化」，但 `#f-t6`（L1133–1324）是拓扑全图，改按 `#f-t5`（L958–1130 单功能页）落地。

@@ -12,6 +12,7 @@
 - **同批修掉一个存量缺陷**：`static_audit_body` 的引用闭包只从 `index.html` 取根，而后端自己吐的 `/api/docs` 页面引着 `/scalar/standalone.js` 与 `/scalar/style.css`，这两个文件从来不在 `index.html` 里 → 一直是「孤儿」，第一次开 prune 就被删（`PRUNED 2`，9432K→5500K），文档页白屏。修法：引用根改成文件集（`index.html` + `curl /api/docs` 抽出的 `(src|href)="/…"`），孤儿分支对 `scalar/*` 再补硬豁免。修后重跑 `PRUNED 0`、目录 9432K→9432K。核验口径同步更正：`/ui/scalar/*` 是 SPA 回退、永远 200 + index.html，要看 `/scalar/*`。
 - 220 实测（提交 `e1283898`）：全量链章 `full=1 web=0 gates=17` 03:53:44Z → bin 72,564,272 B / sha256 `c5c755ec…` → 部署 04:11:53Z，章到部署 **18m09s**；web-only 链 `full=0 web=1 gates=6` 04:17:34Z → 04:19:34Z，**2m00s**，记录 `mode=web bin_bytes=reuse bin_sha256=c5c755ec… api_verify=bin-reused backup=-`。线上 `/api/version` = `26.14.13 / git=e12838988 / web_git=e12838988`，`web-git.txt` 10 B。概览页版本脚注两档机侧读数均 `git e12838988 · 页面 e12838988 · 静态页 724a76f2`（脚注高 18、横向溢出 0、无控制台报错）。
 - 判死「按轮数攒着编」「web-only 也写全量章」；降级：web-only 不跑 `--rollback-test`，静态回滚仍走 `static.prev`。判据进 `LANDING §6.56`。
+- 发布：tag `v26.14.13` 打在 `f479db59`，GitHub Actions `Build and Release` 全绿，Release `v26.14.13`（正式版）22 个资产，含 `ostium-webserver-x86_64` 63,171,248 B、`static.zip` 2,911,986 B、`ostium-update.json` 1,460 B、`SHASUM256sum.txt` 1,979 B 与六架构各两档（含 `-static`）。CI 产物与 220 上那份本机构建不是同一个二进制（CI 不带 LTO fat），互不替代：机上仍是本机构建的那份，Release 资产供自更新通道使用。
 ## 26.14.12 — 2026-12-30
 
 ### `/speedtest` 按 T5 单功能页骨架收口，顺带把「失败弹两条、第二条是 [object Object]」修掉（N68）
