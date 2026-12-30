@@ -38,6 +38,7 @@ import {
   docker_bridge_rows,
   tailscale_sub_parts,
 } from "@/lib/links/extra_rows";
+import { compareRate, ratePairText, rateSortValue } from "@/lib/links/rate";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -50,8 +51,9 @@ interface LinkRow {
   sub: string;
   type: string;
   state: RowState;
-  /** 下行 / 上行（Mbps 数值，无单位：帧里单位由列头暗示） */
-  bw: number;
+  /** 下行速率（Mbps，无单位：帧里单位由列头暗示）；null = 没读到读数，不写 0 */
+  bw: number | null;
+  /** `下行 / 上行` 一格；一侧未知只写 `—` */
   bwText: string;
   /** 延迟 · 丢包；null = 没探测过 */
   quality: string | null;
@@ -74,7 +76,9 @@ const wanLinks = ref<
 >([]);
 const statuses = ref<Map<string, WanLinkStatus>>(new Map());
 const devs = ref<NetDev[]>([]);
-const rateByIface = ref<Map<string, { down: number; up: number }>>(new Map());
+const rateByIface = ref<
+  Map<string, { down: number | null; up: number | null }>
+>(new Map());
 const qualityByIface = ref<
   Map<string, { rtt: number | null; loss: number | null }>
 >(new Map());
@@ -118,23 +122,6 @@ function wanTypeLabel(l: {
   if (m === "dhcp_client") return t("links.type.dhcp");
   if (m === "static") return t("links.type.static");
   return t("links.type.eth");
-}
-
-function mbps(bps: number): number {
-  return Math.round((bps / 1e6) * 10) / 10;
-}
-
-function bwText(down: number, up: number): string {
-  // 帧 L291/L319：862 / 42.6；零写 0（帧 L305「0 / 0」），超过 1000 走 G（1.2G / 118）
-  const fmt = (v: number) =>
-    v === 0
-      ? "0"
-      : v >= 1000
-        ? `${(v / 1000).toFixed(1)}G`
-        : v >= 100
-          ? String(Math.round(v))
-          : v.toFixed(1);
-  return `${fmt(down)} / ${fmt(up)}`;
 }
 
 /** WAN 的 state 是六态枚举（status.rs），界面只分在用的四类 */
@@ -181,8 +168,8 @@ const rows = computed<LinkRow[]>(() => {
       sub: `${link.typeShort} · ${link.attach}`,
       type: link.typeLabel,
       state: wanState(statuses.value.get(link.id)),
-      bw: mbps(rate?.down ?? 0),
-      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      bw: rateSortValue(rate?.down),
+      bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
         : "0",
@@ -218,8 +205,8 @@ const rows = computed<LinkRow[]>(() => {
           ? t("links.type.wlan")
           : t("links.type.lan"),
       state: d.carrier === false ? "down" : "running",
-      bw: mbps(rate?.down ?? 0),
-      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      bw: rateSortValue(rate?.down),
+      bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
         : "0",
@@ -252,8 +239,8 @@ const rows = computed<LinkRow[]>(() => {
       sub: t("links.sub_tailscale", { n: parts.nodes, exit: parts.exit }),
       type: t("links.type.virtual"),
       state: ts.backend_state === "Running" ? "running" : "idle",
-      bw: mbps(rate?.down ?? 0),
-      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      bw: rateSortValue(rate?.down),
+      bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
         : "0",
@@ -281,8 +268,8 @@ const rows = computed<LinkRow[]>(() => {
         .join(" · "),
       type: t("links.type.container"),
       state: "running",
-      bw: mbps(rate?.down ?? 0),
-      bwText: bwText(mbps(rate?.down ?? 0), mbps(rate?.up ?? 0)),
+      bw: rateSortValue(rate?.down),
+      bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
         : "0",
@@ -292,7 +279,8 @@ const rows = computed<LinkRow[]>(() => {
     });
   });
 
-  return out.sort((a, b) => (sortedDesc.value ? b.bw - a.bw : a.bw - b.bw));
+  // 速率排序：没读到读数的行沉到最后，升降序都不许把它顶到前面
+  return out.sort((a, b) => compareRate(a.bw, b.bw, sortedDesc.value));
 });
 
 const counts = computed(() => ({
@@ -412,18 +400,19 @@ async function refresh() {
     statuses.value = st.status === "fulfilled" ? st.value : new Map();
     devs.value = devList.status === "fulfilled" ? devList.value : [];
 
-    const rate = new Map<string, { down: number; up: number }>();
+    // 读数缺字段就是未知，在源头就写 null——否则下游三态又被这里的 0 抹平
+    const rate = new Map<string, { down: number | null; up: number | null }>();
     if (stats.status === "fulfilled") {
       for (const s of stats.value) {
         const d = devs.value.find((x) => Number(x.index) === s.ifindex);
         rate.set(String(s.ifindex), {
-          down: s.stats?.ingress_bps ?? 0,
-          up: s.stats?.egress_bps ?? 0,
+          down: s.stats?.ingress_bps ?? null,
+          up: s.stats?.egress_bps ?? null,
         });
         if (d)
           rate.set(d.name, {
-            down: s.stats?.ingress_bps ?? 0,
-            up: s.stats?.egress_bps ?? 0,
+            down: s.stats?.ingress_bps ?? null,
+            up: s.stats?.egress_bps ?? null,
           });
       }
     }

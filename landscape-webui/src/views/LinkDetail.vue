@@ -40,6 +40,7 @@ import { get_static_nat_mappings_v4 } from "@/api/static_nat_mapping";
 import type { StaticNatMappingV4ConfigView } from "@landscape-router/types/api/schemas";
 import { useSysInfo } from "@/stores/systeminfo";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { rateReading, rateWithUnit } from "@/lib/links/rate";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -61,7 +62,11 @@ const link = ref<{
 } | null>(null);
 const status = ref<WanLinkStatus | undefined>(undefined);
 const devs = ref<NetDev[]>([]);
-const rate = ref({ down: 0, up: 0 });
+/** 这一条链路的实时速率（bps）；读不到给 null，不写 0（`/links` 同口径，见 `lib/links/rate.ts`） */
+const rate = ref<{ down: number | null; up: number | null }>({
+  down: null,
+  up: null,
+});
 const quality = ref<{
   rtt: number | null;
   loss: number | null;
@@ -88,19 +93,9 @@ const wanTypeShort = (l: {
   return t("links.type.eth");
 };
 
-function mbps(bps: number): number {
-  return Math.round((bps / 1e6) * 10) / 10;
-}
-/** 与 `/links` 同一套格式：0 写 0、≥1000 走 G、≥100 取整、其余一位小数 */
-function bwShort(v: number): string {
-  if (v === 0) return "0";
-  if (v >= 1000) return `${(v / 1000).toFixed(1)}G`;
-  if (v >= 100) return String(Math.round(v));
-  return v.toFixed(1);
-}
-function bwFull(v: number): string {
-  return `${bwShort(v)} Mbps`;
-}
+/** 读数带两个大数字：拿不到读数只写 `—`，单位跟着读数走（见 `lib/links/rate.ts`） */
+const downReading = computed(() => rateReading(rate.value.down));
+const upReading = computed(() => rateReading(rate.value.up));
 
 const ms = (at: number) => (at > 1e12 ? at : at * 1000);
 /** 连接时长按量级换单位（帧是「26 天」，短连接不该硬凑天数） */
@@ -368,7 +363,8 @@ async function refresh() {
     natRules.value = nat.status === "fulfilled" ? nat.value : [];
 
     // 带宽：按 section 名找 NetDev 的 ifindex，再取该口的 bps（pppd 行的 ppp0 与 eth0 都登记）
-    rate.value = { down: 0, up: 0 };
+    // 取数失败、没有命中的口、命中但读数缺字段，都给 null（未知），不给 0
+    rate.value = { down: null, up: null };
     // section 与 attach 都登记：pppd 行的 section 是 ppp0、attach 才是 eth0
     if (stats.status === "fulfilled" && link.value) {
       const idx = [link.value.section, link.value.attach]
@@ -378,8 +374,8 @@ async function refresh() {
       const hit = stats.value.find((s) => idx.includes(Number(s.ifindex)));
       if (hit)
         rate.value = {
-          down: hit.stats?.ingress_bps ?? 0,
-          up: hit.stats?.egress_bps ?? 0,
+          down: hit.stats?.ingress_bps ?? null,
+          up: hit.stats?.egress_bps ?? null,
         };
     }
 
@@ -501,15 +497,19 @@ onBeforeUnmount(clear_page_object);
             <div class="ld-kv">
               <span class="ld-kv__k">{{ t("link_detail.k.down") }}</span>
               <span class="ld-big">
-                {{ bwShort(mbps(rate.down))
-                }}<span class="ld-unit">{{ t("link_detail.unit.mbps") }}</span>
+                {{ downReading.text
+                }}<span v-if="downReading.kind !== 'unknown'" class="ld-unit">{{
+                  t("link_detail.unit.mbps")
+                }}</span>
               </span>
             </div>
             <div class="ld-kv">
               <span class="ld-kv__k">{{ t("link_detail.k.up") }}</span>
               <span class="ld-big">
-                {{ bwShort(mbps(rate.up))
-                }}<span class="ld-unit">{{ t("link_detail.unit.mbps") }}</span>
+                {{ upReading.text
+                }}<span v-if="upReading.kind !== 'unknown'" class="ld-unit">{{
+                  t("link_detail.unit.mbps")
+                }}</span>
               </span>
             </div>
             <div class="ld-kv">
@@ -601,7 +601,7 @@ onBeforeUnmount(clear_page_object);
                 <span class="ld-edge__v">
                   {{
                     t("link_detail.topo_edge_bw", {
-                      bw: bwFull(mbps(rate.down)),
+                      bw: rateWithUnit(rate.down),
                       rtt:
                         quality?.rtt == null
                           ? "—"
@@ -650,7 +650,7 @@ onBeforeUnmount(clear_page_object);
               <div class="ld-edge">
                 <span class="ld-edge__v">{{
                   t("link_detail.topo_edge_inner", {
-                    bw: bwFull(mbps(rate.up)),
+                    bw: rateWithUnit(rate.up),
                   })
                 }}</span>
                 <svg

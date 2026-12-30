@@ -110,6 +110,7 @@
 | §6.65 判据 12（冲突消解写在存储层或页面） | `docs/design/v0/LANDING.md:2285` | 无 | 无脚本化反例 | 缺两条 |
 | §6.65 判据 13（会不会锁在外面由后端从内核事实推） | `LANDING.md:2287` | 无 | 有单测（`prefix_contains_*`、`zone_change_lockout_is_409_and_carries_source`），但只在 `check` 里跑，不是「先跑红再转绿」的可回放反例 | 缺会错条件 |
 | UFA 静态契约（P0/P1/P2） | `ui-feature-audit` lint + 提交钩子 | 无（判据只写「不许」，不写「什么时候会漏」） | 无 | 缺两条 |
+| §6.65 判据 14（读数三态：拿不到读数不等于 0） | `LANDING.md:2289` | 有（「会错」写的是 `ingress_bps: null` + `?? 0`） | 有（`rate.test.ts`：改坏 → 5 例红，复原 → 10 例绿） | 无——判据 12/13 的补齐样板 |
 | 同一判据多处定义 | 判据 13 在 `LANDING.md:2287` 与 `audit-2026-12-30-r2/README.md` §3.1 C7 / §4.2 各写一遍 | — | — | 违反「只留一处定义」：正文只留 `LANDING`，其余改成指向 |
 
 ### 3.2 反例用例的格式（本段立）
@@ -125,14 +126,28 @@
 
 | ID | 内容 | 出口判据 | 依赖 |
 | --- | --- | --- | --- |
-| R3-F1 | V1 速率读数三态：链路列表 / 链路详情 / 概览三处，未知不画 0 | 三处页面在「无速率」时显式「未知」，`0` 只表示真空；纯函数单测覆盖三态 | 无 |
+| R3-F1 | V1 速率读数三态：链路列表 / 链路详情 / 概览三处，未知不画 0 | 三处页面在「无速率」时显式「未知」，`0` 只表示真空；纯函数单测覆盖三态 | 无（2026-12-30 已完成代码，落点见 §4.1；页面级取证待 220） |
 | R3-F2 | V2 + V3 质量判定三态：未探测不落 good/bad | `LinkQuality` 阈值判定对 `null` 走「未知」分支，单测三条 | 无 |
 | R3-F3 | V4 + V5 汇总与列表：非有限数不进求和，取数失败与空态分开 | 概览求和给出「N 项无读数」；列表失败态与空态视觉与文案不同 | 无 |
 | R3-F4 | V6 表单侧推断：未填不写 0 | `LinkSettings` 提交体不含未填字段；后端收到 `0` 与「缺字段」行为可区分 | 需后端确认字段可缺省 |
 | R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 无 |
 | R3-F6 | 后端字段来源标注：§2.1 八张结构的可空语义写进 OpenAPI 描述 | `openapi.json` 中上述字段 `description` 含「可空 = 什么」；`frontend-types` 重生后类型注释可见 | 无 |
 
-> 顺序建议：R3-F1 → R3-F2 → R3-F3 → R3-F5 → R3-F6 → R3-F4（R3-F4 要先核后端字段缺省语义）。
+> 顺序建议：R3-F2 → R3-F3 → R3-F5 → R3-F6 → R3-F4（R3-F4 要先核后端字段缺省语义）。
+
+### 4.1 R3-F1 落点表（速率读数三态）
+
+| 件 | 落点 | 说明 |
+| --- | --- | --- |
+| 判据原语 | `landscape-webui/src/lib/links/rate.ts`（新建） | `rateReading` 三态（unknown / zero / value）+ `rateText` / `ratePairText` / `rateWithUnit` / `rateSortValue` / `compareRate`；`null` / `undefined` / `NaN` / 负数 → unknown，四舍五入后为 0 才算 zero |
+| 单测 | `landscape-webui/src/lib/links/rate.test.ts`（新建，10 例） | 三态、帧口径（`862` / `42.6` / `1.2G` / `0`）、单侧未知、两侧未知、未知不进排序前排 |
+| `/links` 列表 | `views/Links.vue` | 删本地 `mbps` / `bwText`；行内 `bw: rateSortValue(rate?.down)`、`bwText: ratePairText(rate?.down, rate?.up)`；`LinkRow.bw` 改 `number \| null`；排序改 `compareRate(a.bw, b.bw, sortedDesc)` |
+| `/links/:id` 详情 | `views/LinkDetail.vue` | `rate` 改 `{ down: number \| null; up: number \| null }` 且初值 `null`；取数失败 / 无命中口 / 命中但缺字段一律 `null`（原写 `0`）；读数带用 `downReading.text` 且未知时不出单位；拓扑边用 `rateWithUnit` |
+| 概览 | `views/Overview.vue` + `components/overview/OverviewEgressCard.vue` | 已合规（`down === null ? "—"` 与 `bps === null → "—"`），本批不改；`pickRateScale(Math.max(down ?? 0, …))` 只影响单位档位、不产出读数文案，判为可接受兜底 |
+
+**兜底点读数（改前→改后，同一正则）**：`views/Links.vue` 22 → **10**、`views/LinkDetail.vue` 13 → **11**；剩下的命中都是计数累加种子（`(map.get(k) ?? 0) + 1`、`dev.online ? 1 : 0`）也不是读数，本批不动。
+**门禁读数（R3-F1）**：`--only frontend,frontend-types,frontend-tests` PASS 19s / 35s / 8s；prettier 已过（4 文件）。
+**红→绿回放**：把 `rate.ts` 的两处 `return UNKNOWN;` 换成写 0 → `vitest run src/lib/links/rate.test.ts` **5 例红**（三态 1 / 单侧未知 2 / 排序 1 / 两侧未知 1）；`cp -f` 复原 → **10 例绿**。判据由此有了可回放反例，不是「跑绿就算过」。
 
 ## 5 复现模板
 
