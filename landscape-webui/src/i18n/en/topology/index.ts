@@ -180,7 +180,8 @@ export default {
     unsaved: "Unsaved changes",
     clean: "Matches backend",
     note: "Only changes link identity and rating, not wiring; reads the current value back from the backend after saving.",
-    invalid_isp: "ISP is at most 16 characters and cannot contain control characters",
+    invalid_isp:
+      "ISP is at most 16 characters and cannot contain control characters",
     invalid_rated:
       "Rated bandwidth must be an integer from 1 to 100000, or empty",
     failed: "Save failed: {message}",

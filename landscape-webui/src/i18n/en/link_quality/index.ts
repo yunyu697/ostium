@@ -92,5 +92,5 @@ export default {
   rec_none: "—",
   rec_time: "{at}",
   rec_count: "×{n}",
-rec_empty_action: "Open Alerts",
+  rec_empty_action: "Open Alerts",
 };

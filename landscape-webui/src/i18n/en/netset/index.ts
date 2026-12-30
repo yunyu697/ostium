@@ -218,5 +218,5 @@ export default {
   sqm_need_rate: "Upload and download bandwidth must both be greater than 0",
   sqm_unsupported: "SQM is only available on a Linux host",
   sqm_last_error: "Last restore failed: {message}",
-no_member_action: "Back to interface list",
+  no_member_action: "Back to interface list",
 };

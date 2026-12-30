@@ -115,5 +115,5 @@ export default {
   legend_jitter: "抖动",
   legend_loss: "丢包",
   now: "现在",
-records_empty_action: "去告警中心",
+  records_empty_action: "去告警中心",
 };

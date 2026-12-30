@@ -178,6 +178,6 @@ export default {
   r4_recent: "最近 3 次危险动作",
   r4_recent_empty: "后端没有危险动作记录字段；本页只记录配置快照",
   r4_foot: "危险动作一屏只出现一次红，且只在上下文/危险区底部，不在顶条。",
-r2_empty_action: "去配置中心",
-r4_recent_action: "查看配置快照",
+  r2_empty_action: "去配置中心",
+  r4_recent_action: "查看配置快照",
 };

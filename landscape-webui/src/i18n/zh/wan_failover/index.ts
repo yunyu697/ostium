@@ -98,6 +98,6 @@ export default {
   force_failback_hint: "仅在主链路健康、但活动连接迟迟不归零时使用。",
   detail: "明细",
   ms: "ms",
-no_links_action: "去内外网设置",
-events_empty_action: "打开切换记录",
+  no_links_action: "去内外网设置",
+  events_empty_action: "打开切换记录",
 };

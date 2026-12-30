@@ -70,7 +70,7 @@ describe("U2 拓扑页对象操作样板", () => {
     const netflow = src("/src/components/topology/NetFlow.vue");
     expect(netflow).toContain("onEdgeClick");
     expect(netflow).toContain('edge.data?.relation !== "uplink"');
-    expect(netflow).toContain(":elements-selectable=\"true\"");
+    expect(netflow).toContain(':elements-selectable="true"');
 
     const edge = src("/src/components/topology/TopologyEdge.vue");
     expect(edge).toContain("topo-edge__hit");

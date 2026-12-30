@@ -93,5 +93,5 @@ export default {
   rec_none: "—",
   rec_time: "{at}",
   rec_count: "×{n}",
-rec_empty_action: "去告警中心",
+  rec_empty_action: "去告警中心",
 };

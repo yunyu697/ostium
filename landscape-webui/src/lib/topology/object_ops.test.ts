@@ -66,9 +66,7 @@ describe("peer_link_claim_state", () => {
 
   it("同一个本地口下另一台对端不串状态", () => {
     const diff = diff_of({
-      confirmed_links: [
-        { ...base, chassis_id: "cc:dd", claim_id: "claim-2" },
-      ],
+      confirmed_links: [{ ...base, chassis_id: "cc:dd", claim_id: "claim-2" }],
     });
     expect(peer_link_claim_state(diff, peer, link).state).toBe("new");
   });
@@ -100,9 +98,9 @@ describe("link_identity", () => {
         rated_mbps: "",
       }),
     ).toBe("invalid_isp");
-    expect(
-      link_identity_view({ isp: "电信\n移动", rated_mbps: "" }),
-    ).toBe("invalid_isp");
+    expect(link_identity_view({ isp: "电信\n移动", rated_mbps: "" })).toBe(
+      "invalid_isp",
+    );
   });
 
   it("额定带宽只收 1–100000 的整数", () => {
@@ -120,14 +118,14 @@ describe("link_identity", () => {
     expect(
       link_identity_dirty(link, { isp: " 电信 ", rated_mbps: "1000" }),
     ).toBe(false);
-    expect(
-      link_identity_dirty(link, { isp: "联通", rated_mbps: "1000" }),
-    ).toBe(true);
-    expect(
-      link_identity_dirty(link, { isp: "电信", rated_mbps: "2000" }),
-    ).toBe(true);
-    expect(
-      link_identity_dirty(link, { isp: "电信", rated_mbps: "bad" }),
-    ).toBe(true);
+    expect(link_identity_dirty(link, { isp: "联通", rated_mbps: "1000" })).toBe(
+      true,
+    );
+    expect(link_identity_dirty(link, { isp: "电信", rated_mbps: "2000" })).toBe(
+      true,
+    );
+    expect(link_identity_dirty(link, { isp: "电信", rated_mbps: "bad" })).toBe(
+      true,
+    );
   });
 });

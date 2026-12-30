@@ -15,10 +15,7 @@ import { useIfaceNodeStore } from "@/stores/iface_node";
 import { useLinkDiagStore } from "@/stores/linkDiag";
 import { useLldpStore } from "@/stores/lldpNeighbors";
 import { useTopologyPeerStore } from "@/stores/topologyPeers";
-import {
-  link_is_down,
-  link_verdict,
-} from "@/lib/network/link_diag";
+import { link_is_down, link_verdict } from "@/lib/network/link_diag";
 import type { PeerLink } from "@/lib/network/lldp_peers";
 import { peer_link_claim_state } from "@/lib/topology/object_ops";
 import { ServiceExhibitSwitch } from "@/lib/network/services";
@@ -262,7 +259,11 @@ async function unclaim_peer_link(claim_id: string) {
 
 watch(selectedPeerId, (id) => {
   peer_action_error.value = "";
-  if (id !== null && lldpStore.diff === null && lldpStore.diff_pending === "idle") {
+  if (
+    id !== null &&
+    lldpStore.diff === null &&
+    lldpStore.diff_pending === "idle"
+  ) {
     void lldpStore.UPDATE_DIFF();
   }
 });
@@ -536,10 +537,7 @@ function refresh_all() {
               <div class="pg-sel__body">
                 <!-- 对端自报字段只做标注；动作只写确认台账，不改本机接线 -->
                 <div class="pg-sel__sec">{{ t("topology.sel.peer") }}</div>
-                <div
-                  v-if="peer_link_states.length === 0"
-                  class="pg-sel__empty"
-                >
+                <div v-if="peer_link_states.length === 0" class="pg-sel__empty">
                   {{ t("topology.sel.peer_no_links") }}
                   <button
                     type="button"

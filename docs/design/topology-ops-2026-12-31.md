@@ -30,7 +30,7 @@
 
 - 纯函数单测 `landscape-webui/src/lib/topology/object_ops.test.ts`：三态判定（含 `claim_id`、同口不同对端不串状态、`diff===null` 为 unknown）、字段校验边界、草稿 dirty 判定，9 例。
 - 静态闸 `landscape-webui/src/lib/ui/topologyOps.test.ts`：锁三类对象的组件 / 写函数 / 回读路径（端口 `changeDeviceStatus` / `saveWiring` / `ifaceNodeStore.UPDATE_INFO`；对端 `topology-peer-claim/unclaim/retry` + `CLAIM_PEER_LINK` / `UNCLAIM_LINK` / `UPDATE_DIFF`；链路 `onEdgeClick` + uplink + `topo-edge__hit` + `TopologyLinkOps` + `update_wan_link(next)` + 回读 + `readback_failed`），并锁 `max-width: 960px` 单列回落，5 例。
-- 门禁读数：`ci_local.sh --only frontend-types,frontend-tests` → PASS 31s / 9s；47 个测试文件 415 例全过，其中 `object_ops.test.ts` 9 例、`topologyOps.test.ts` 5 例、U1-F2 `pageEmptyAction.test.ts` 38 例。
+- 门禁读数：`ci_local.sh --only frontend,frontend-types,frontend-tests,docs` → PASS 19s / 31s / 10s / 0s；47 个测试文件 415 例全过，其中 `object_ops.test.ts` 9 例、`topologyOps.test.ts` 5 例、U1-F2 `pageEmptyAction.test.ts` 38 例。前端格式已按 Prettier 归一（28 个告警文件，其中 22 个是 U1 落盘时未格式化的文件）。
 - 闸会红回放（在 WSL 构建副本改坏后复原）：把 `update_wan_link(next)` 改名为 `update_wan_link_x(next)` → `topologyOps.test.ts` 1 红 / 4 绿；把 `object_ops.ts` 的 `diff === null` 判断改成 `false` → `object_ops.test.ts` 1 红 / 8 绿；复原后两条分别回到 5/5、9/9。
 - 未做：220 当前不可达（`10.0.0.220:443` 与隧道 `127.0.0.1:18443` TLS 握手超时），未部署，未取 1440 / 760 / 390 机侧截图。按项目口径状态记「待验收」，不写成已验收。
 

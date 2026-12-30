@@ -1049,11 +1049,7 @@ onBeforeUnmount(clearSqmTimer);
               </button>
               <span v-if="!memberOptions.length" class="add-empty">
                 {{ t("netset.no_member") }}
-                <button
-                  type="button"
-                  class="list-act"
-                  @click="showAdd = false"
-                >
+                <button type="button" class="list-act" @click="showAdd = false">
                   {{ t("netset.no_member_action") }}
                 </button>
               </span>

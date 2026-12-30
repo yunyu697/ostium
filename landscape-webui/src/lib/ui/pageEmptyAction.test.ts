@@ -192,8 +192,10 @@ function blocks(tpl: string): Block[] {
 }
 
 function hasAction(kind: string, snip: string): boolean {
-  if (kind === "OverviewEmpty") return snip.includes("to=") && snip.includes("label");
-  if (kind === "n-empty") return snip.includes("#extra") || snip.includes("@click");
+  if (kind === "OverviewEmpty")
+    return snip.includes("to=") && snip.includes("label");
+  if (kind === "n-empty")
+    return snip.includes("#extra") || snip.includes("@click");
   if (kind === "ListTable") {
     return (
       snip.includes("empty-label") &&
@@ -262,7 +264,9 @@ describe("U1-F2 空态给动作", () => {
   });
 
   it("回放：抹掉 OverviewAppsCard 的 router-link 即红", () => {
-    const tpl = templateOf(OVERVIEW["/src/components/overview/OverviewAppsCard.vue"]);
+    const tpl = templateOf(
+      OVERVIEW["/src/components/overview/OverviewAppsCard.vue"],
+    );
     expect(audit(tpl).action).toBe(1);
     const broken = tpl.replace(/<router-link[\s\S]*?<\/router-link>/, "");
     expect(audit(broken).action).toBe(0);

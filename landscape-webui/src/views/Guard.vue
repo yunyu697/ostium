@@ -1059,7 +1059,9 @@ onMounted(async () => {
       </div>
       <div class="gd-logs-block">
         <strong>{{ t("guard.logs_audit") }}</strong>
-        <pre class="gd-logs-empty gd-logs"><template v-if="auditRaw">{{ auditRaw }}</template><template v-else>{{ t("guard.logs_empty") }} <button type="button" class="list-act" @click="openLogs">{{ t("guard.logs_reload") }}</button></template></pre>
+        <pre
+          class="gd-logs-empty gd-logs"
+        ><template v-if="auditRaw">{{ auditRaw }}</template><template v-else>{{ t("guard.logs_empty") }} <button type="button" class="list-act" @click="openLogs">{{ t("guard.logs_reload") }}</button></template></pre>
       </div>
       <div class="gd-modal-foot">
         <span class="gd-hint">{{ t("guard.logs_hint") }}</span>

@@ -374,7 +374,7 @@ watch(
         <button type="button" class="list-act" @click="retryAll">
           {{ t("common.retry") }}
         </button>
-</n-flex>
+      </n-flex>
     </n-alert>
     <n-spin :show="loading" :description="t('common.loading')">
       <n-flex vertical :size="16">

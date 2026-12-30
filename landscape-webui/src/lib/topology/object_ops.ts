@@ -1,7 +1,4 @@
-import type {
-  LldpDiffLink,
-  LldpPeerDiff,
-} from "@/api/systemLldp";
+import type { LldpDiffLink, LldpPeerDiff } from "@/api/systemLldp";
 import type { Peer, PeerLink } from "@/lib/network/lldp_peers";
 
 /** 与后端 `WanLinkConfig::validate` 的两项上限保持一致。 */

@@ -116,9 +116,7 @@ async function save() {
     </h4>
     <div class="linkops__row">
       <label class="linkops__field">
-        <span class="linkops__label">{{
-          t("topology.link_ops.isp")
-        }}</span>
+        <span class="linkops__label">{{ t("topology.link_ops.isp") }}</span>
         <input
           v-model="draft.isp"
           class="linkops__input"
@@ -130,9 +128,7 @@ async function save() {
         />
       </label>
       <label class="linkops__field">
-        <span class="linkops__label">{{
-          t("topology.link_ops.rated")
-        }}</span>
+        <span class="linkops__label">{{ t("topology.link_ops.rated") }}</span>
         <span class="linkops__rated">
           <input
             v-model="draft.rated_mbps"
@@ -143,7 +139,9 @@ async function save() {
             placeholder="—"
             data-testid="topology-link-rated"
           />
-          <span class="linkops__unit">{{ t("topology.link_ops.rated_unit") }}</span>
+          <span class="linkops__unit">{{
+            t("topology.link_ops.rated_unit")
+          }}</span>
         </span>
       </label>
     </div>
@@ -156,9 +154,7 @@ async function save() {
         @click="save"
       >
         {{
-          saving
-            ? t("topology.link_ops.saving")
-            : t("topology.link_ops.save")
+          saving ? t("topology.link_ops.saving") : t("topology.link_ops.save")
         }}
       </button>
       <button

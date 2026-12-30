@@ -130,7 +130,7 @@ function audit(tpl: string): { total: number; action: number } {
 
 function linksRetryOk(raw: string): boolean {
   return (
-    raw.includes(':empty-to="linksOk ? \'/net-settings\' : \'\'"') &&
+    raw.includes(":empty-to=\"linksOk ? '/net-settings' : ''\"") &&
     raw.includes("t('common.retry')") &&
     raw.includes(':empty-clickable="!linksOk"') &&
     raw.includes('@empty-action="refresh"') &&
@@ -141,7 +141,7 @@ function linksRetryOk(raw: string): boolean {
 function rulesRetryOk(raw: string): boolean {
   const tpl = templateOf(raw);
   return (
-    tpl.includes(":empty-label=\"empty_action_label\"") &&
+    tpl.includes(':empty-label="empty_action_label"') &&
     tpl.includes("empty-clickable") &&
     tpl.includes('@empty-action="empty_action"') &&
     raw.includes('if (error.value) return t("common.retry");') &&
