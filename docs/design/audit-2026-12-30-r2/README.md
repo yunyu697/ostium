@@ -214,9 +214,24 @@
 | R2-b1 | C1 WAN 两套模型判定 | §3.1 | 已完成（2026-12-30，判为两个不同对象、叠加） |
 | R2-b2 | C2 切换两套语义判定 | §3.1 | 已完成（2026-12-30，判为不同层、可叠加；L4 缺口转 `R2-F1`） |
 | R2-b3 | C3–C8 逐条判定 | §3.1 | 已完成（8 条全判：5 条叠加、1 条判死、1 条真互斥转 `R2-F2`、1 条部分覆盖转 `R2-F1`） |
-| R2-F1 | 页面可见口径组：① 整机主备与分流域切换互声明「另一套也在跑」；② 两个 `http_endpoint` 改名区分；③ v6 静态 NAT 目标只取后 64 位；④ quality 与 failover 读数不可互比；⑤ 两步验证错码也计入封禁、被封只能 SSH 自救；⑥ 安全模式的覆盖边界（25 类配置表在内，分流域状态与四份系统设置 JSON 不在内） | §3.1 C2/C5/C4/C3/C8 | 待开工 |
+| R2-F1 | 页面可见口径组：① 整机主备与分流域切换互声明「另一套也在跑」；② 两个 `http_endpoint` 改名区分；③ v6 静态 NAT 目标只取后 64 位；④ quality 与 failover 读数不可互比；⑤ 两步验证错码也计入封禁、被封只能 SSH 自救；⑥ 安全模式的覆盖边界（25 类配置表在内，分流域状态与四份系统设置 JSON 不在内） | §3.1 C2/C5/C4/C3/C8 | 已完成代码（2026-12-30，`07b46823`）：六条落点见 §4.1；机侧截图待 220 恢复 |
 | R2-F2 | 改区域确认收敛成唯一出口：`confirmZoneChange()` 供 `IfaceSettingsForm` / `TopologyDetailPanel` / `IfaceChangeZone` 三处复用，文案写明可能失联 | §3.1 C7 | 待开工 |
-| R2-c | 消解策略落页面可见文案 | L4 判据 | 待开工 |
+| R2-c | 消解策略落页面可见文案 | L4 判据 | 待开工（R2-F1 已吃掉上网+安全的六条；余项在 R3 之后） |
+
+### 4.1 R2-F1 落点（文案 → 页面，行号为 `07b46823` 处）
+
+| # | 口径 | 文案键 | 落点文件:行 | 显示位置 |
+| --- | --- | --- | --- | --- |
+| ① | 两套出口互不改写 | `wan_failover.enabled_hint` | `i18n/zh/wan_failover/index.ts:28` | /network/wan-failover「自动切换」行下的说明 |
+| ①' | 同上（反方向） | `wiring.scope_split_note` | `i18n/zh/wiring/index.ts:14` + `views/status/EgressScopes.vue:689` | /status/egress-scopes「作用域」段头 note |
+| ② | 两个 DoH 路径分名 | `config.doh_http_endpoint` →「本机 DoH 请求路径（面板监听）」 | `i18n/zh/config/dns.ts:23` | 设置·DNS 缓存卡 DoH 段 |
+| ②' | 同上（上游侧） | `dns.upstream_edit.url` →「上游 DoH 路径」 | `i18n/zh/dns/index.ts:93` | 上游编辑弹窗 URL 字段 |
+| ③ | 只取后 64 位 | `firewall.nat_v6_page_lede` | `i18n/zh/firewall/index.ts:97` | /routes/nat-v6 页头 |
+| ④ | 两套探测读数不通用 | `wan_failover.probe_host_hint` / `wan_quality.enabled_hint` | `i18n/zh/wan_failover/index.ts:60`、`i18n/zh/wan_quality/index.ts:11` | 两页各自的说明行 |
+| ⑤ | 错码计入封禁 | `config.totp_desc` | `i18n/zh/config/totp.ts:4` | 设置·两步验证卡说明 |
+| ⑥ | 安全模式覆盖边界 | `safe_mode.safe_mode_rollback_body` | `i18n/zh/safe_mode.ts:14` | 安全模式「立即回滚」确认弹窗 |
+
+英文侧同名键同步（`i18n/en/**`，行号同位置）。门禁读数：`--only frontend,frontend-types,frontend-tests` → PASS 19s / 35s / 8s（`GATE_EXIT=0`）。
 
 ## 5 复现步骤模板（220 恢复后按此执行）
 
