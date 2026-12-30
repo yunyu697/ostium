@@ -2169,3 +2169,53 @@ N68 在 `/speedtest` 取失败现场时是人为中断的：点「开始测速�
 
 - 判死「拓扑页 420 面板以后再补动作轨」：该面板的定位是「读数 + 一眼跳转」，`§6.43` 定的主体是画布；把 CPU 平衡塞进画布面板等于让一个设备属性动作绕开接口设置页。入口归 `/net-settings`，拓扑页只保留「看设置」。
 - 未做：`ens18` 上 XPS 无正样本（virtio 口写即 ENOENT），所以**成功路径（关弹窗 + 已保存提示）在 220 上不可实测**，只做了代码路径与失败路径；「设备不支持时怎么呈现（TX 段置灰 / 只做 RPS）」仍是 R1-F3 的产品取舍，未在本批改。
+## 6.62 删除入口先查类型与存在性：错口 409、空删 404、内核拒删 500（2026-12-30 · R1-F2）
+
+§R1 记的是「`DELETE /interfaces/vlan/{不存在}` 返 `200`」，把「什么都没删」当成功。查下去发现这不是一个返回码问题：`/vlan` 与 `/bridge` 两个删除入口在内核侧走的是同一条「按名字删 link」的路径（`ip link del <name>`），所以 `DELETE /interfaces/vlan/ens18` 会真的把物理口删掉——连同它承载的整条 WAN 配置。原来只有 `delete_vlan` 判了「link 在就算失败」，`delete_bridge` 连这层都没有。
+
+口径立成四段（写进 `IfaceError` 文档注释）：
+
+| 现场 | 结果 | error_id |
+| --- | --- | --- |
+| 配置行还在、内核 link 已经没了（清理路径） | `200`，顺手把配置行清掉 | — |
+| 配置行与内核 link 都不在 | `404` | `iface.not_found` |
+| 对象在，但类型与这个入口不符（物理口走 `/vlan`、网桥走 `/vlan`…） | `409` | `iface.delete_kind_mismatch` |
+| 对象在、类型对，内核拒绝删 | `500`（旧实现包成 `200` 或 `422`） | `iface.delete_failed` |
+
+一句话：**有事可做就成功，无事可做就报错，货不对板就拒绝**。
+
+| 落点 | 改了什么 |
+| --- | --- |
+| `landscape-common/.../iface/error.rs` | 新增 `DeleteKindMismatch { iface_name, expected, actual }`（409）、`DeleteFailed { iface_name }`（500）；文件头注释写口径 |
+| `landscape/src/config_service/iface_service.rs` | 新增模块级 `ensure_delete_kind()`（配置行缺失即放行，类型不符返 409，`actual` 走 `dev_type_label()`：physical / bridge / VLAN）与 `dev_type_label()`；`delete_bridge` / `delete_vlan` 返回类型由 `ServiceConfigError` 改为 `IfaceError`，先取配置行与 link 存在性再判；两 handler 与 `system/guest_network.rs` 的 `?` 靠既有 `From` 转换，调用方零改动 |
+| `i18n/{zh,en}/error/iface.ts` | 两条模板：`delete_kind_mismatch`（「接口 {iface_name} 的类型与这个删除入口不符：物理接口 / 网桥 / VLAN 子接口各走各的删除入口」）、`delete_failed` |
+| `IfaceSettingsForm.vue` / `TopologyDetailPanel.vue` | 删除 catch 改 `if (e?.displayed) return;`：拦截器已按 `error_id` 弹过并标记，页面再弹就是说两遍；旧写法的 `e?.response?.data?.message` 恒空（页面拿到的是 body 本身），只能靠兜底弹英文原文 |
+
+单测 `delete_endpoints_check_kind_and_presence_instead_of_pretending` 四段：物理口/网桥从 `/vlan` 删→`DeleteKindMismatch` 且配置行不动；`ghost-vlan`/`ghost-bridge` 两条入口→`NotFound`；link 没了但配置行在→`Ok` 且行被清；网桥自删成功且成员口 `controller_name` 被清空。
+
+读数：本地单测绿；`ci_local.sh --only frontend-types,frontend-tests,frontend,scripts,docs` 五项 PASS（38s/8s/18s/3s/0s）；官方链全量 `release_220.sh` 门禁章 `sha=ff0cac48b gates=17`、release 编译 17m52s、产物 72,611,760 B `sha256=c2f0f77fc4fe374d…`、部署后远端 sha256 一致、`/api/version git=ff0cac48b`、web index 本地=线上 `a9412bbd464c…`、`PRUNE_MISSING 0`、回滚点 `bak-deploy-ff0cac48b-20261230-211530`（`target/deploy-history.log` 末行）。
+
+#### 机侧反证：未取到（环境变动，不是代码问题）
+
+部署完成后（`21:15:48` 那条记录 `api_verify=ok`）准备跑四条反证——① 删不存在返 404 ② 用 `/vlan`、`/bridge` 删 `ens18` 必 409 且设备无损 ③ 建 `br-r1f2-probe` → 删 → 再删返 404 ④ `ens18` 及其配置仍在——探针全返 `000`：
+
+| 检查 | 结果 |
+| --- | --- |
+| WSL `ssh root@10.0.0.220` | `No route to host` |
+| `Test-NetConnection 10.0.0.220:22 / :443` | 均 `False` |
+| 本机 IPv4 | `10.1.1.30`（以太网 2）、`10.1.1.70`（WLAN 2）、`10.1.2.24`（以太网 3）；网关 `10.1.1.1` / `10.1.2.25` |
+| `arp -a` | 三张在网卡上都没有任何 `10.0.0.x` 邻居 |
+| Tailscale（`landscape` = `100.64.18.19`） | `ping` 全超时，`status` 显示 `tx 42036 rx 0` |
+
+结论按证据判：本机在部署成功后换了网络位置（已不在 `10.0.0.0/24`），`10.0.0.220` 现在不可达；不是 220 挂了、也不是新二进制把它弄挂了（部署那一刻远端 `sha256` 与 `/api/version` 都读得到）。四条反证因此**挂账在可达性上**，代码路径只由单测覆盖。
+
+#### 判据（新立）
+
+6. **共用一个内核原语的多个删除入口，各自都要查「这对象该不该我删」**：两个入口最终都落到 `ip link del <name>` 时，缺类型守卫等于任一口都能删掉另一类对象；返回码只是表象，破坏面是「拿 `/vlan` 删物理口会连带抹掉 WAN 配置」。
+7. **「删了但本来就没有」和「删掉了」必须能区分**：`200` 只留给「有事可做且做成了」；不存在返 404、类型不符 409、内核拒删 500。
+8. **页面 catch 拿到的不是 axios error**：本仓拦截器 `reject(error.response.data)`，所以页内只能看 `displayed` 标记决定要不要再弹，不能读 `e.response.data.message`（恒空，只会退化成英文原文兜底）。
+
+#### 判死
+
+- 判死「给 `/vlan`、`/bridge` 各写一套内核删除命令」：内核侧就一条按名字删 link，分叉只会让两条路径再次漂移；守卫加在共用入口前即可。
+- 未做：VLAN 删除的正样本在 220 上仍拿不到（该机无干净未分配以太口，建 VLAN 先被 `409 iface.vlan_parent_zone` 拦住），同一条内核删除路径的正样本只能靠「建桥 → 删桥」覆盖。
