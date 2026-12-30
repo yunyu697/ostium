@@ -22,7 +22,9 @@ use utoipa_axum::routes;
 use crate::api::{ApiPath, JsonBody};
 use crate::apps::wiring::iface_is_app_wired;
 use crate::error::LandscapeApiError;
+use crate::system::safe_mode::{arm_network_rollback, begin_network_change, cancel_network_change};
 use crate::{LandscapeApp, api::LandscapeApiResp, error::LandscapeApiResult};
+use landscape::sys_service::config_service::LandscapeConfigService;
 
 /// 应用 TUN 的接线由安装流程锁定，接口层的区域/上级变更一律拒绝。
 /// 这里必须在任何副作用（清理 DHCP、移除服务）之前调用。
@@ -213,14 +215,29 @@ async fn create_bridge(
 )]
 async fn delete_bridge(
     State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
     connect_info: ConnectInfo<SocketAddr>,
     Path(bridge_name): Path<String>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&bridge_name).await?;
     ensure_session_kept(&bridge_name, connect_info.0.ip()).await?;
-    state.remove_iface_services(&bridge_name).await;
-    state.managed.iface_config_service.delete_bridge(bridge_name).await?;
-    LandscapeApiResp::success(())
+    let mut session = begin_network_change(&config, &state.home_path).await?;
+    let mutation: Result<(), LandscapeApiError> = async {
+        state.remove_iface_services(&bridge_name).await;
+        state.managed.iface_config_service.delete_bridge(bridge_name).await?;
+        Ok(())
+    }
+    .await;
+    match mutation {
+        Ok(()) => {
+            arm_network_rollback(&state.home_path, &mut session, "network:delete_bridge")?;
+            LandscapeApiResp::success(())
+        }
+        Err(error) => {
+            cancel_network_change(&state.home_path, &session);
+            Err(error)
+        }
+    }
 }
 
 #[utoipa::path(
@@ -249,14 +266,29 @@ async fn create_vlan(
 )]
 async fn delete_vlan(
     State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
     connect_info: ConnectInfo<SocketAddr>,
     Path(vlan_name): Path<String>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&vlan_name).await?;
     ensure_session_kept(&vlan_name, connect_info.0.ip()).await?;
-    state.remove_iface_services(&vlan_name).await;
-    state.managed.iface_config_service.delete_vlan(vlan_name).await?;
-    LandscapeApiResp::success(())
+    let mut session = begin_network_change(&config, &state.home_path).await?;
+    let mutation: Result<(), LandscapeApiError> = async {
+        state.remove_iface_services(&vlan_name).await;
+        state.managed.iface_config_service.delete_vlan(vlan_name).await?;
+        Ok(())
+    }
+    .await;
+    match mutation {
+        Ok(()) => {
+            arm_network_rollback(&state.home_path, &mut session, "network:delete_vlan")?;
+            LandscapeApiResp::success(())
+        }
+        Err(error) => {
+            cancel_network_change(&state.home_path, &session);
+            Err(error)
+        }
+    }
 }
 
 #[utoipa::path(
@@ -269,6 +301,7 @@ async fn delete_vlan(
 )]
 async fn set_controller(
     State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
     connect_info: ConnectInfo<SocketAddr>,
     JsonBody(controller): JsonBody<AddController>,
 ) -> LandscapeApiResult<()> {
@@ -288,8 +321,17 @@ async fn set_controller(
             ensure_session_kept(&previous_master, connect_info.0.ip()).await?;
         }
     }
-    state.managed.iface_config_service.set_controller(controller).await?;
-    LandscapeApiResp::success(())
+    let mut session = begin_network_change(&config, &state.home_path).await?;
+    match state.managed.iface_config_service.set_controller(controller).await {
+        Ok(()) => {
+            arm_network_rollback(&state.home_path, &mut session, "network:set_controller")?;
+            LandscapeApiResp::success(())
+        }
+        Err(error) => {
+            cancel_network_change(&state.home_path, &session);
+            Err(error.into())
+        }
+    }
 }
 
 // 切换 网卡 所属区域
@@ -354,6 +396,7 @@ async fn preview_zone_change(
 )]
 async fn change_zone(
     State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
     connect_info: ConnectInfo<SocketAddr>,
     JsonBody(change_zone): JsonBody<ChangeZone>,
 ) -> LandscapeApiResult<()> {
@@ -386,22 +429,40 @@ async fn change_zone(
         None
     };
 
-    state.remove_iface_services(&change_zone.iface_name).await;
-    if let Some(config) = dhcp_v4_cleanup.as_ref() {
-        state.managed.dhcp_v4_server_service.cleanup_lingering_iface_addr_if_present(config).await;
+    let mut session = begin_network_change(&config, &state.home_path).await?;
+    let mutation: Result<(), LandscapeApiError> = async {
+        state.remove_iface_services(&change_zone.iface_name).await;
+        if let Some(config) = dhcp_v4_cleanup.as_ref() {
+            state
+                .managed
+                .dhcp_v4_server_service
+                .cleanup_lingering_iface_addr_if_present(config)
+                .await;
+        }
+        state.managed.iface_config_service.change_zone(change_zone.clone()).await?;
+        if matches!(change_zone.zone, IfaceZoneType::Wan)
+            && get_existing_linklocal(&change_zone.iface_name).is_none()
+            && let Some(iface) = get_iface_by_name(&change_zone.iface_name).await
+            && let Some(ref mac) = iface.mac
+        {
+            let ll = mac.to_ipv6_link_local();
+            if !set_iface_ip_no_limit(&change_zone.iface_name, IpAddr::V6(ll), 64).await {
+                error!("Failed to set link-local address {ll} on {}", change_zone.iface_name);
+            }
+        }
+        Ok(())
     }
-    state.managed.iface_config_service.change_zone(change_zone.clone()).await?;
-    if matches!(change_zone.zone, IfaceZoneType::Wan)
-        && get_existing_linklocal(&change_zone.iface_name).is_none()
-        && let Some(iface) = get_iface_by_name(&change_zone.iface_name).await
-        && let Some(ref mac) = iface.mac
-    {
-        let ll = mac.to_ipv6_link_local();
-        if !set_iface_ip_no_limit(&change_zone.iface_name, IpAddr::V6(ll), 64).await {
-            error!("Failed to set link-local address {ll} on {}", change_zone.iface_name);
+    .await;
+    match mutation {
+        Ok(()) => {
+            arm_network_rollback(&state.home_path, &mut session, "network:change_zone")?;
+            LandscapeApiResp::success(())
+        }
+        Err(error) => {
+            cancel_network_change(&state.home_path, &session);
+            Err(error)
         }
     }
-    LandscapeApiResp::success(())
 }
 
 #[utoipa::path(
@@ -417,6 +478,7 @@ async fn change_zone(
 )]
 async fn change_dev_status(
     State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
     connect_info: ConnectInfo<SocketAddr>,
     ApiPath((iface_name, enable_in_boot)): ApiPath<(String, bool)>,
 ) -> LandscapeApiResult<()> {
@@ -427,8 +489,17 @@ async fn change_dev_status(
     if status_change_would_lockout(enable_in_boot, carries_source) {
         return Err(lockout_error(&iface_name, source));
     }
-    state.managed.iface_config_service.change_dev_status(iface_name, enable_in_boot).await?;
-    LandscapeApiResp::success(())
+    let mut session = begin_network_change(&config, &state.home_path).await?;
+    match state.managed.iface_config_service.change_dev_status(iface_name, enable_in_boot).await {
+        Ok(()) => {
+            arm_network_rollback(&state.home_path, &mut session, "network:change_iface_status")?;
+            LandscapeApiResp::success(())
+        }
+        Err(error) => {
+            cancel_network_change(&state.home_path, &session);
+            Err(error.into())
+        }
+    }
 }
 
 #[utoipa::path(
@@ -464,13 +535,23 @@ async fn change_dev_boot_status(
 )]
 async fn change_wifi_mode(
     State(state): State<LandscapeApp>,
+    State(config): State<LandscapeConfigService>,
     connect_info: ConnectInfo<SocketAddr>,
     ApiPath((iface_name, mode)): ApiPath<(String, WifiMode)>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&iface_name).await?;
     ensure_session_kept(&iface_name, connect_info.0.ip()).await?;
-    state.managed.iface_config_service.change_wifi_mode(iface_name, mode).await?;
-    LandscapeApiResp::success(())
+    let mut session = begin_network_change(&config, &state.home_path).await?;
+    match state.managed.iface_config_service.change_wifi_mode(iface_name, mode).await {
+        Ok(()) => {
+            arm_network_rollback(&state.home_path, &mut session, "network:change_wifi_mode")?;
+            LandscapeApiResp::success(())
+        }
+        Err(error) => {
+            cancel_network_change(&state.home_path, &session);
+            Err(error.into())
+        }
+    }
 }
 
 #[utoipa::path(

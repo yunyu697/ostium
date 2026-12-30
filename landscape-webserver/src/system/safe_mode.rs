@@ -264,6 +264,61 @@ async fn start_session(
     Ok(session)
 }
 
+/// 开始一次即时生效网络写入的 commit-confirm 事务。
+/// 只留基线并占住会话（armed）；真正写入在调用方执行，成功后必须
+/// `arm_network_rollback`，失败则 `cancel_network_change`。
+pub async fn begin_network_change(
+    config: &LandscapeConfigService,
+    home: &FsPath,
+) -> Result<SafeModeSession, LandscapeApiError> {
+    let _guard = LOCK.lock().await;
+    start_session(config, home).await
+}
+
+fn mark_network_applied(
+    home: &FsPath,
+    session: &mut SafeModeSession,
+    label: &str,
+) -> Result<(), LandscapeApiError> {
+    let now = now_secs();
+    session.state = "applied".into();
+    session.applied_revision = Some(label.to_string());
+    session.heartbeat_at = now;
+    session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+    if let Err(error) = save_session(home, session) {
+        let _ = rollback_to_baseline(home, session, "state write failed");
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// 网络写入已经生效：切换为 applied 并启动独立看门狗。
+/// 若 expires_at 前没有确认，看门狗会写回基线并重启 Ostium。
+pub fn arm_network_rollback(
+    home: &FsPath,
+    session: &mut SafeModeSession,
+    label: &str,
+) -> Result<(), LandscapeApiError> {
+    ensure_restartable()?;
+    mark_network_applied(home, session, label)?;
+    if let Err(error) = spawn_watchdog(home, session) {
+        let _ = rollback_to_baseline(home, session, "watchdog spawn failed");
+        let _ = spawn_restart(home, &session.id, 1);
+        return Err(LandscapeApiError::SafeMode(format!(
+            "无法启动网络写操作看门狗，已回滚：{error}"
+        )));
+    }
+    Ok(())
+}
+
+/// 写入失败且尚无副作用：撤掉会话与基线，不触发重启。
+pub fn cancel_network_change(home: &FsPath, session: &SafeModeSession) {
+    clear_session(home);
+    if let Ok(baseline) = baseline_path(home, &session.id) {
+        let _ = fs::remove_file(baseline);
+    }
+}
+
 fn write_init(home: &FsPath, content: &str) -> Result<(), LandscapeApiError> {
     parse_and_validate_init_config(content)?;
     let init_path = home.join(landscape_common::INIT_FILE_NAME);
@@ -815,5 +870,77 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert!(baseline_path(dir.path(), "../etc/passwd").is_err());
         assert!(baseline_path(dir.path(), "ok-1").is_ok());
+    }
+
+    #[test]
+    fn network_change_marks_applied_and_keeps_baseline() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut session = session_for_test();
+        session.state = "armed".into();
+        session.applied_revision = None;
+        session.backup_revision = None;
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        fs::write(baseline_path(dir.path(), &session.id).unwrap(), "version = '1'\n").unwrap();
+        save_session(dir.path(), &session).unwrap();
+
+        mark_network_applied(dir.path(), &mut session, "network:disable_iface").unwrap();
+        let loaded = load_session(dir.path()).unwrap();
+        assert_eq!(loaded.state, "applied");
+        assert_eq!(loaded.applied_revision.as_deref(), Some("network:disable_iface"));
+        assert!(baseline_path(dir.path(), &loaded.id).unwrap().is_file());
+    }
+
+    #[test]
+    fn failed_network_change_cancels_session_and_removes_baseline() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut session = session_for_test();
+        session.state = "armed".into();
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        let baseline = baseline_path(dir.path(), &session.id).unwrap();
+        fs::write(&baseline, "version = '1'\n").unwrap();
+        save_session(dir.path(), &session).unwrap();
+
+        cancel_network_change(dir.path(), &session);
+        assert!(load_session(dir.path()).is_none());
+        assert!(!baseline.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn watchdog_timeout_restores_baseline_without_ostium_process() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::process::Command;
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut session = session_for_test();
+        session.expires_at = now_secs().saturating_sub(1);
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        let baseline = baseline_path(dir.path(), &session.id).unwrap();
+        fs::write(&baseline, "baseline-content\n").unwrap();
+        save_session(dir.path(), &session).unwrap();
+        let script = write_watchdog_script(dir.path(), &session).unwrap();
+
+        let bin = dir.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let called = bin.join("systemctl.called");
+        let stub = bin.join("systemctl");
+        fs::write(&stub, format!("#!/bin/sh\necho \"$@\" > '{}'\n", called.display())).unwrap();
+        fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let status = Command::new("/bin/sh")
+            .arg(&script)
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .status()
+            .unwrap();
+        assert!(status.success());
+        assert_eq!(
+            fs::read_to_string(dir.path().join(landscape_common::INIT_FILE_NAME)).unwrap(),
+            "baseline-content\n"
+        );
+        assert!(load_session(dir.path()).is_none());
+        let outcome = load_outcome(dir.path()).unwrap();
+        assert_eq!(outcome.state, "rolled_back");
+        assert_eq!(outcome.reason, "heartbeat timeout");
+        assert!(fs::read_to_string(&called).unwrap().contains("restart ostium.service"));
     }
 }
