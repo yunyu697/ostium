@@ -25,6 +25,7 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -171,14 +172,6 @@ const versionChips = computed(() =>
     .map((v) => ({ label: `v${v}`, value: v })),
 );
 
-function errorText(error: unknown): string {
-  const anyError = error as any;
-  if (anyError?.response?.data?.message) return anyError.response.data.message;
-  if (anyError?.response?.data) return String(anyError.response.data);
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 function applySnapshot(next: AdguardStatus) {
   snapshot.value = next;
 }
@@ -202,7 +195,7 @@ async function run(name: string, action: () => Promise<AdguardStatus>) {
   try {
     applySnapshot(await action());
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }
@@ -321,7 +314,7 @@ async function openPortal() {
     message.success(t("adguard.open_opened"));
   } catch (error) {
     win?.close();
-    message.error(errorText(error));
+    notifyError(message, error);
   }
 }
 

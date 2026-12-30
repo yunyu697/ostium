@@ -27,6 +27,7 @@ import {
 import { useI18n } from "vue-i18n";
 import ListTable from "@/components/common/ListTable.vue";
 import type { ListColumn } from "@/components/common/listTable";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -171,14 +172,6 @@ function versionValue(raw: string): number {
   return a * 1_000_000 + b * 1_000 + c;
 }
 
-function errorText(error: unknown): string {
-  const anyError = error as any;
-  if (anyError?.response?.data?.message) return anyError.response.data.message;
-  if (anyError?.response?.data) return String(anyError.response.data);
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 function applySnapshot(next: FrpStatus) {
   snapshot.value = next;
   configForm.server_addr = next.config.server_addr || "";
@@ -209,7 +202,7 @@ async function run(name: string, action: () => Promise<FrpStatus>) {
   try {
     applySnapshot(await action());
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }

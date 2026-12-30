@@ -27,6 +27,7 @@ import {
 import { useI18n } from "vue-i18n";
 import ListTable from "@/components/common/ListTable.vue";
 import type { ListColumn } from "@/components/common/listTable";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -122,11 +123,6 @@ const canAddPeer = computed(
     peerForm.name.trim().length > 0,
 );
 
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 function applySnapshot(next: WireGuardStatus) {
   snapshot.value = next;
   configForm.address = next.config.address || "10.66.0.1/24";
@@ -155,7 +151,7 @@ async function run(name: string, action: () => Promise<WireGuardStatus>) {
   try {
     applySnapshot(await action());
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }
@@ -239,7 +235,7 @@ async function showPeerConfig(peer: WireGuardPeerView) {
     clientConfig.value = await get_wireguard_peer_config(peer.id);
     clientOpen.value = true;
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   }
 }
 

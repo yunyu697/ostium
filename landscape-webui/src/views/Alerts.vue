@@ -29,6 +29,7 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t, locale } = useI18n();
 const message = useMessage();
@@ -119,11 +120,6 @@ const canSaveWindow = computed(() => {
     windowForm.end - windowForm.start <= 7 * 86400 * 1000
   );
 });
-
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
 
 function formatDateTime(secs: number | null): string {
   if (!secs) return "—";
@@ -263,7 +259,7 @@ async function acknowledge(event: AlertEvent) {
     await ack_alert(event.id);
     await refresh(true);
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busyId.value = "";
   }
@@ -276,7 +272,7 @@ async function acknowledgeAll() {
     message.success(t("alerts.acked_all", { n: result.acknowledged }));
     await refresh(true);
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     ackingAll.value = false;
   }
@@ -288,7 +284,7 @@ async function silence(event: AlertEvent, seconds: number) {
     await silence_alert(event.id, seconds);
     await refresh(true);
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busyId.value = "";
   }
@@ -327,7 +323,7 @@ async function saveScanSettings() {
     status.value = await get_alert_status();
     message.success(t("alerts.saved"));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     savingSettings.value = false;
   }
@@ -354,7 +350,7 @@ async function saveChannel(testAfter = false) {
     if (testAfter) await runWebhookTest();
     return true;
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
     return false;
   } finally {
     savingWebhook.value = false;
@@ -369,7 +365,7 @@ async function runWebhookTest() {
       message.success(t("alerts.webhook_test_ok", { n: result.attempts }));
     else message.error(t("alerts.webhook_test_fail", { error: result.error }));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     testingWebhook.value = false;
   }

@@ -23,6 +23,7 @@ import { useI18n } from "vue-i18n";
 import ListTable from "@/components/common/ListTable.vue";
 import DetailDrawer from "@/components/common/DetailDrawer.vue";
 import type { ListColumn } from "@/components/common/listTable";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -64,12 +65,6 @@ const canSave = computed(() => {
     form.base_path.trim().startsWith("/")
   );
 });
-
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  const anyError = error as { message?: string };
-  return anyError?.message ? String(anyError.message) : String(error);
-}
 
 function resetForm() {
   editingId.value = "";
@@ -139,7 +134,7 @@ async function save() {
     resetForm();
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     saving.value = false;
   }
@@ -152,7 +147,7 @@ async function remove(app: PortalApp) {
     if (editingId.value === app.id) resetForm();
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   }
 }
 
@@ -181,7 +176,7 @@ async function openApp(app: PortalApp) {
     }
   } catch (error) {
     win?.close();
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     openingId.value = "";
   }

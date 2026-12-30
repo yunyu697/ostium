@@ -13,7 +13,6 @@ import {
   NSelect,
   NSpin,
   NTag,
-  useMessage,
 } from "naive-ui";
 import type { ApiFlowConfig } from "@landscape-router/types/api/schemas";
 import { getFlowRules } from "@landscape-router/types/api/flow-rules/flow-rules";
@@ -35,13 +34,13 @@ import {
 } from "@/lib/flow/rule_chain";
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useFrontEndStore } from "@/stores/front_end_config";
+import { errorText } from "@/lib/http/error";
 
 type TagTone = "default" | "success" | "info" | "warning" | "error";
 
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
-const message = useMessage();
 const enrolledDeviceStore = useEnrolledDeviceStore();
 const frontEndStore = useFrontEndStore();
 
@@ -230,9 +229,17 @@ function resetForm() {
   formError.value = "";
 }
 
-function errorText(err: unknown): string {
+/**
+ * 本页失败文案要带一句域内默认（后端没给 message 时说「规则链读取失败」），
+ * 取文案统一走 `errorText`，不再自己 `String()`。
+ */
+function failureText(err: unknown): string {
   const payload = err as { message?: string };
-  return payload?.message || t("rule_chain.error.request_failed");
+  if (payload?.message) return payload.message;
+  const text = errorText(err);
+  return !text || text === "[object Object]"
+    ? t("rule_chain.error.request_failed")
+    : text;
 }
 
 async function runTrace() {
@@ -249,8 +256,7 @@ async function runTrace() {
   try {
     result.value = await trace_rule_chain(built.request);
   } catch (err) {
-    requestError.value = errorText(err);
-    message.error(requestError.value);
+    requestError.value = failureText(err);
   } finally {
     loading.value = false;
   }

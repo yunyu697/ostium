@@ -30,6 +30,7 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -358,14 +359,6 @@ const versionChips = computed(() =>
 
 /* ---------- 基础动作 ---------- */
 
-function errorText(error: unknown): string {
-  const anyError = error as any;
-  if (anyError?.response?.data?.message) return anyError.response.data.message;
-  if (anyError?.response?.data) return String(anyError.response.data);
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 function num_of(v: string): number {
   const n = Number(String(v).replace(/[^\d.-]/g, ""));
   return Number.isFinite(n) ? n : 0;
@@ -427,7 +420,7 @@ async function run(
     applySnapshot(await action(), sync_form);
     await load_logs();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }
@@ -456,7 +449,7 @@ async function saveConfig() {
     message.success(t("mosquitto.config_ok"));
     await load_logs();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }
@@ -475,7 +468,7 @@ async function addUser() {
     newPassword.value = "";
     message.success(t("mosquitto.user_added"));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }
@@ -488,7 +481,7 @@ async function dropUser(name: string) {
     applySnapshot(await remove_mosquitto_user(name));
     message.success(t("mosquitto.user_removed", { name }));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }

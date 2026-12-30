@@ -279,6 +279,9 @@ scripts_check() {
     bash scripts/check_scripts.sh || return 1
     # 部署门禁的拒绝路径自测：桩掉 sshpass、在临时目录造章与部署记录，证明六条拒绝真的会拦。
     bash scripts/test_deploy_guards.sh || return 1
+    # 失败提示只说一次：全站不许本地 errorText、不许重复弹窗（N69）。
+    bash scripts/check_error_toast.sh --self-test >/dev/null || return 1
+    bash scripts/check_error_toast.sh || return 1
     envelope_check
     extractor_check
     interceptor_check

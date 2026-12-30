@@ -24,6 +24,7 @@ import {
 import { useDockerStore } from "@/stores/status_docker";
 import useDockerImgTask from "@/stores/docker_img_task";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
+import { notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const themeVars = useThemeVars();
@@ -326,16 +327,6 @@ function portText(container: DockerContainerSummary): string {
   return dockerPortText(container.Ports) || t("docker.ports_none");
 }
 
-function errorText(error: any): string {
-  const raw = error?.message ?? error?.response?.data?.message ?? error;
-  if (typeof raw === "string") return raw;
-  try {
-    return JSON.stringify(raw);
-  } catch {
-    return String(raw);
-  }
-}
-
 async function reload() {
   busy.value = true;
   try {
@@ -360,7 +351,7 @@ async function runHost(action: DockerHostAction) {
     await dockerStore.refresh_host();
     fetchIntervalStore.last_update = Date.now();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
     await dockerStore.refresh_host();
   } finally {
     hostPending.value = null;
@@ -375,7 +366,7 @@ async function startContainer(container: DockerContainerSummary) {
     await start_container(name);
     await reload();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     actionBusy.value = null;
   }
@@ -389,7 +380,7 @@ async function stopContainer(container: DockerContainerSummary) {
     await stop_container(name);
     await reload();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     actionBusy.value = null;
   }
@@ -403,7 +394,7 @@ async function removeContainer(container: DockerContainerSummary) {
     await remove_container(name);
     await reload();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     actionBusy.value = null;
   }

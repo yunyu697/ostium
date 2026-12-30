@@ -28,6 +28,7 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -375,14 +376,6 @@ const object_empty_title = computed(() =>
 
 /* ---------- 动作 ---------- */
 
-function errorText(error: unknown): string {
-  const anyError = error as any;
-  if (anyError?.response?.data?.message) return anyError.response.data.message;
-  if (anyError?.response?.data) return String(anyError.response.data);
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 /* 先判旧值是否脏，再换快照：先赋 snapshot 会让 changed_count 拿新 config 做基准，
  * 脏态被抹平后把旧 form 写回界面（改了半天的输入被刷新吞掉）。 */
 function applySnapshot(next: GuardStatus, force = false) {
@@ -443,7 +436,7 @@ async function run(
     applySnapshot(await action(), force);
     await load_audit();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }
@@ -467,7 +460,7 @@ async function saveConfig() {
     message.success(t("guard.save_ok"));
     await load_audit();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }
@@ -481,7 +474,7 @@ async function unban(ip: string) {
     applySnapshot(await unban_fail2ban_ip(jail, ip), true);
     message.success(t("guard.unban_ok", { ip, jail: jailName(jail) }));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busy.value = "";
   }

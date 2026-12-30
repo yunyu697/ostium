@@ -20,6 +20,7 @@ import {
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -57,11 +58,6 @@ const canSave = computed(
     form.iface.length > 0 &&
     form.port > 0,
 );
-
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
 
 async function refresh() {
   loading.value = true;
@@ -131,7 +127,7 @@ async function save() {
     resetForm();
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     saving.value = false;
   }
@@ -144,7 +140,7 @@ async function remove(device: WolDevice) {
     message.success(t("wol.deleted"));
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   }
 }
 
@@ -157,7 +153,7 @@ async function wake(device: WolDevice) {
     );
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     const next = new Set(wakingIds.value);
     next.delete(device.id);
