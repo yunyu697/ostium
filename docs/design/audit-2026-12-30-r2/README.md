@@ -13,7 +13,7 @@
 | 1 | 上网 + 安全两区的写入口共 **214** 个（POST/PUT/DELETE，56 个 handler 文件），按对象归组后是 **22 个可写对象** | §1 表（机器枚举，正则取 `utoipa::path` 的方法 + 路径） |
 | 2 | 已确认**已消解**的冲突 1 条：静态 NAT4 表（手动 / UPnP 租约 / DMZ 三写入方）在三处统一校验里被判死 | `landscape-database/src/static_nat_mapping_v4/repository.rs:140`、`:148–172`、`:245–258` |
 | 3 | 已确认**不是冲突、只登记边界**的 2 条：`iface` 行不被 `wan_link` 写、CPU 软平衡单侧能力（R1-F3 挂账） | `landscape-database/src/wan_link/entity.rs:26`、`landscape/src/wan_service/mod.rs` |
-| 4 | 待判冲突候选 **8 条（C1–C8）**，其中 C1、C2、C5 是「同一对象两套模型」，风险最高 | §3 |
+| 4 | 待判冲突候选原 8 条（C1–C8），本段已判掉 C1 / C2（两个不同对象，属叠加），**余 6 条待核** | §3、§3.1 |
 | 5 | 本段不进产品代码；待判项按单项开 `R2-F*`，一项一批 | §4 |
 
 ## 1 写入口全集（机器枚举）
@@ -91,8 +91,8 @@
 
 | 编号 | 冲突对 | 初判 | 需核实什么 | 状态 |
 | --- | --- | --- | --- | --- |
-| C1 | `WanLinkConfig`（`/services/wan-links`）vs `RouteWanServiceConfig`（`PUT /services/wan`） | 疑「覆盖」：同一物理口的 WAN 服务两套模型 | ① 两者是否落在同一 iface 服务；② 后写的一方是否静默盖掉另一方；③ 界面里 `PUT /wan` 是否仍可达（R1 记录服务弹窗走 wan-links，`WAN 路由` 行另走 `PUT /route/wan/config`） | 待核 |
-| C2 | `/system/wan-failover`（整机主备）vs `apps/wiring scopes/{id}/switch|standby|takeover`（分流域出口） | 疑「两套切换语义被当成一套」 | ① scope 的 `standby/primary` 指哪一层（默认出口 / 分流域出口）；② 两者同时启用时谁赢；③ 两个页面是否互相提示 | 待核 |
+| C1 | `WanLinkConfig`（`/services/wan-links`）vs `RouteWanServiceConfig`（`PUT /services/wan`） | 已判：**两个不同对象，叠加**（§3.1） | — | 已判 |
+| C2 | `/system/wan-failover`（整机主备）vs `apps/wiring scopes/{id}/switch`、`standby`、`takeover`（分流域出口） | 已判：**两个不同对象，可叠加**；风险在命名（§3.1） | — | 已判 |
 | C3 | O6 的 `check_interval_secs` 探测 vs O7 的 `interval_secs` 探测 | 叠加（可接受），但界面须写明是两套节拍 | 两页是否各自声明「另一套也在探测同一链路」 | 待核 |
 | C4 | NAT6 表无端口重叠校验 | 疑「缺口」 | v6 映射的冲突键是什么（端口 / 前缀）；UPnP 是否会写 v6 | 待核 |
 | C5 | `/dns/upstreams` vs `/system/config/edit/dns/{cache,doh}` | 疑「两套 DNS 配置源」 | cache/DoH 走 SystemConfigEditor 改 init 配置、upstream 走 sqlite；同一份运行时 DNS 由谁组装 | 待核 |
@@ -100,14 +100,39 @@
 | C7 | 改管理口 `zone`/`boot`/`status` vs 管理面自身可达性 | 互斥（自锁） | 前端 risk guard 覆盖哪些动作（`iface_risk_guard` 是否只在部分入口挂） | 待核 |
 | C8 | TOTP 与 fail2ban 两套登录防护 | 叠加（不同层） | 是否有「只开一个」的误导性文案 | 待核 |
 
+### 3.1 已判（2026-12-30）
+
+**C1 `WanLinkConfig` vs `RouteWanServiceConfig` —— 两个不同对象，叠加，不是覆盖**
+
+| 事实 | 读数 | 出处 |
+| --- | --- | --- |
+| `RouteWanServiceConfig` 只有两个字段：`iface_name` + `enable` | 结构体全文 11 行 | `landscape-common/src/wan_service/wan_route/config.rs:8–20` |
+| 它的作用是「这个 WAN 口挂不挂 XDP 路由程序」 | `start()` 只按 `enable` 起停 `install_xdp_route` | `landscape/src/wan_service/wan_route_service.rs:44–90` |
+| 界面入口只暴露一个开关 | 弹窗只有 `service_enabled` 一个 computed | `landscape-webui/src/components/route/wan/RouteWanServiceEditModal.vue:26–34` |
+| `WanLinkConfig` 管的是链路本身（地址 / 拨号 / 健康检查 / MSS / 区域） | 增删改都落 `wan_link` store，不与 route wan 同表 | `landscape/src/wan_link_service/mod.rs:1056–1070` |
+
+**结论**：两者是「链路配置」与「该链路是否加速转发」两层，不互相覆盖；`PUT /services/wan` 改 `enable` 不会动 `wan_link` 行，反之亦然。
+**残留风险（登记，不修）**：`RouteWanServiceEditModal.save_config` 无本地 catch，失败只靠全局拦截器提示；链路被删时 `route_wan` 是否随之停，由 iface 事件与 service manager 决定，未在本段取证 → 归入 C6 类「生命周期」待核。
+
+**C2 `/system/wan-failover` vs `app-wiring scopes/{id}/switch` —— 两个不同对象，可叠加；风险在命名**
+
+| 事实 | 读数 | 出处 |
+| --- | --- | --- |
+| scope 的切换目标是 `preferred_primary_egress` / `standby_egress`（应用出口名），且 scope 自带 `failover_policy` / `state` / `switch_count_1h` | `scope_ownership` 表字段 | `landscape-database/src/scope_ownership/entity.rs:10–29` |
+| 切换动作要求 `to ∈ {standby, primary}`，并且在 `flapping` 锁下拒切、在 `manual_hold` 下才允许 takeover | `apply_scope_switch` 前置判据 | `landscape-webserver/src/apps/wiring.rs:2433–2470` |
+| 整机主备写的是 `/root/.ostium/wan_failover.json` + `_state.json` + `_events.json`，判据是主/备链路健康 | R1 §2.3 已核 | `landscape-webserver/src/system/wan_failover.rs:1061–1148` |
+
+**结论**：scope 切的是「哪些 CIDR 走哪个应用出口」，整机主备切的是默认路由的主/备链路；两者作用层不同，可同时存在。
+**L4 缺口（真实、要修）**：两个页面都叫「切换 / 回切」，没有一个地方写「另一套也在跑」。用户在产品里只看到其中一页时，会以为改一处就改了全部 → 记 `R2-F1`（页面可见口径），不改后端。
 ## 4 待修项登记（初版，逐条单项开工）
 
 | 编号 | 事项 | 出处 | 状态 |
 | --- | --- | --- | --- |
 | R2-a | 写入口全集 + 22 对象清单（本文 §1/§2） | 本段 | 本轮 |
-| R2-b1 | C1 WAN 两套模型判定与消解 | §3 C1 | 待开工 |
-| R2-b2 | C2 切换两套语义判定与消解 | §3 C2 | 待开工 |
+| R2-b1 | C1 WAN 两套模型判定 | §3.1 | 已完成（2026-12-30，判为两个不同对象、叠加） |
+| R2-b2 | C2 切换两套语义判定 | §3.1 | 已完成（2026-12-30，判为不同层、可叠加；L4 缺口转 `R2-F1`） |
 | R2-b3 | C3–C8 逐条判定 | §3 | 待开工 |
+| R2-F1 | 两套切换的页面可见口径：`/network/wan-failover` 与分流域切换互相声明「另一套也在跑」 | §3.1 C2 | 待开工 |
 | R2-c | 消解策略落页面可见文案 | L4 判据 | 待开工 |
 
 ## 5 复现步骤模板（220 恢复后按此执行）
