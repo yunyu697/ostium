@@ -98,7 +98,7 @@ gates_for_range() {
             *.rs|Cargo.toml|Cargo.lock|rust-toolchain*) want_rust=1 ;;
             landscape-webui/*) want_fe=1 ;;
             scripts/*.sh) want_scripts=1 ;;
-            docs/design/PROGRESS.md|docs/design/PROGRESS.html) want_docs=1 ;;
+            TODO.md|docs/design/PROGRESS.md|docs/design/PROGRESS.html) want_docs=1 ;;
         esac
     done < <(git diff --name-only "${range}" 2>/dev/null)
     if [[ "${want_rust}" -eq 1 ]]; then out="check,clippy,fmt,test-core,test-apps,test-webserver"; fi
@@ -322,6 +322,17 @@ envelope_check() {
 # 打开全是裸表格」的直接原因。生成器只读 md，--check 只比源指纹，几百毫秒。
 docs_progress() { python3 scripts/render_progress.py --check; }
 
+# ---------- docs-todo ----------
+# TODO.md 表头的「待办 N·进行中 n·…」长期手抄：一行被切成 5 列、两行被并成一行、
+# 状态文字黏进上一格，都会让某一整条待办从计数里消失而不报错（R3-F9 实测只数到 124/145）。
+# 所以先查结构（每行列数 == 本表表头列数），再由结构出数，最后拿数核表头；self-test 是回放已知故障。
+docs_todo() {
+    python3 scripts/todo_count.py --self-test &&
+        python3 scripts/todo_count.py --check
+}
+
+docs_all() { docs_progress && docs_todo; }
+
 # ---------- frame-metrics ----------
 # screens.html 是唯一视觉基线；令牌值靠人手抄进 v0-metrics.css 时，帧改一次就静默漂一次
 # （N47 表头内距、行高 118/64 两次争议都是这么来的）。dump 出 json（要 playwright），
@@ -382,11 +393,11 @@ else
     skip_gate scripts "缺 shellcheck 或 python3（脚本静态检查 + 接口信封检查都要用）"
 fi
 
-# 进度页渲染同步：python3 缺失就显式 SKIP（--strict 下算失败），不静默当绿。
+# 进度页渲染同步 + TODO 表头机核：python3 缺失就显式 SKIP（--strict 下算失败），不静默当绿。
 if command -v python3 >/dev/null 2>&1; then
-    run_gate docs docs_progress
+    run_gate docs docs_all
 else
-    skip_gate docs "没有 python3（无法校验 PROGRESS.html 与 md 同步）"
+    skip_gate docs "没有 python3（无法校验 PROGRESS.html 与 md 同步、无法核对 TODO 表头数字）"
 fi
 
 # 唯一视觉基线闸：令牌值必须等于 screens.html 帧值（纯 node，不跑浏览器）。
