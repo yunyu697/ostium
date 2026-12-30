@@ -85,7 +85,12 @@ function dotTone(row: EgressRow) {
           <span class="v">{{ rateText(row.bps) }}</span>
         </div>
       </div>
-      <div v-else class="ov-eg-empty">{{ t("overview_ext.egress_empty") }}</div>
+      <div v-else class="ov-eg-empty">
+        {{ t("overview_ext.egress_empty") }}
+        <router-link class="ov-link" :to="{ name: 'routes.wiring' }">
+          {{ t("overview_ext.egress_open") }}
+        </router-link>
+      </div>
       <RouterLink
         class="ov-eg-open"
         :to="{ name: 'routes.wiring' }"

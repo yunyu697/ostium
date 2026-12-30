@@ -104,4 +104,6 @@ export default {
     "Use only when the primary is healthy but sessions never reach zero.",
   detail: "Detail",
   ms: "ms",
+no_links_action: "Open Network & Interface Settings",
+events_empty_action: "Open switch log",
 };

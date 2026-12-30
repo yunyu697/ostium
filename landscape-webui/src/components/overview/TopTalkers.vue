@@ -70,6 +70,9 @@ function left(value: number) {
 
     <div v-else class="ov-empty">
       {{ t("sysinfo.overview.top_empty") }}
+      <router-link class="ov-link" :to="{ name: 'routes.mac-binding' }">
+        {{ t("overview_ext.clients_open") }}
+      </router-link>
     </div>
 
     <div class="ov-cap">

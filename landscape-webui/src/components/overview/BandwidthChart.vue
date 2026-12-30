@@ -204,6 +204,9 @@ function onMove(event: MouseEvent) {
       >
         <div v-if="!count" class="ov-lc-empty">
           {{ t("sysinfo.overview.no_samples") }}
+          <router-link class="ov-link" to="/links">
+            {{ t("sysinfo.overview.bw_empty_action") }}
+          </router-link>
         </div>
         <svg
           viewBox="0 0 1000 200"

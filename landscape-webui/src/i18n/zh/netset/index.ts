@@ -202,4 +202,5 @@ export default {
   sqm_need_rate: "上传与下载带宽都必须大于 0",
   sqm_unsupported: "当前系统不支持 SQM（仅 Linux 主机可用）",
   sqm_last_error: "上次恢复失败：{message}",
+no_member_action: "返回接口列表",
 };

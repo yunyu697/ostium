@@ -536,12 +536,28 @@ watch(
               v-else-if="load_error && !loading"
               :description="t('common.load_error')"
               style="padding: 32px 0"
-            />
+            >
+              <template #extra>
+                <button type="button" class="list-act" @click="refreshAll">
+                  {{ t("common.retry") }}
+                </button>
+              </template>
+            </n-empty>
             <n-empty
               v-else-if="!loading"
               :description="t('gateway.rules_empty')"
               style="padding: 32px 0"
-            />
+            >
+              <template #extra>
+                <button
+                  type="button"
+                  class="list-act"
+                  @click="show_edit_modal = true"
+                >
+                  {{ t("common.create") }}
+                </button>
+              </template>
+            </n-empty>
           </div>
         </n-card>
       </n-flex>

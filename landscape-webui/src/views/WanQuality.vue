@@ -772,6 +772,9 @@ function signed(value: number | null): string {
           :row-key="(row: any) => row.id"
           :empty-title="t('wan_quality.no_targets')"
           :empty-hint="t('wan_quality.no_targets_hint')"
+          :empty-label="t('wan_quality.add_target')"
+          empty-clickable
+          @empty-action="add_target"
           @select="pick_target"
         >
           <template #cell-name="{ row }">
@@ -900,6 +903,14 @@ function signed(value: number | null): string {
           <span v-if="!historyLoading" class="wq-dim">{{
             t("wan_quality.chart_empty_hint")
           }}</span>
+          <button
+            v-if="!historyLoading"
+            type="button"
+            class="list-act"
+            @click="add_target"
+          >
+            {{ t("wan_quality.add_target") }}
+          </button>
         </div>
         <template v-else>
           <div class="wq-chart">
@@ -1062,7 +1073,10 @@ function signed(value: number | null): string {
             </span>
           </div>
           <div v-if="!segment_rows.length" class="wq-seg__empty">
-            {{ t("wan_quality.seg_empty") }}
+            <span>{{ t("wan_quality.seg_empty") }}</span>
+            <button type="button" class="list-act" @click="load_history()">
+              {{ t("common.refresh") }}
+            </button>
           </div>
         </div>
       </div>
@@ -1124,6 +1138,9 @@ function signed(value: number | null): string {
           :row-key="(row: any, i: number) => row.id || `new-${i}`"
           :empty-title="t('wan_quality.no_targets')"
           :empty-hint="t('wan_quality.targets_hint')"
+          :empty-label="t('wan_quality.add_target')"
+          empty-clickable
+          @empty-action="add_target"
         >
           <template #cell-name="{ row }">
             <n-input
@@ -1225,6 +1242,9 @@ function signed(value: number | null): string {
           <div v-if="!recordsLoading" class="h">
             {{ t("wan_quality.records_empty_hint") }}
           </div>
+          <router-link v-if="!recordsLoading" class="list-act" to="/alerts">
+            {{ t("wan_quality.records_empty_action") }}
+          </router-link>
         </div>
         <div v-else class="wq-rec-list">
           <div v-for="ev in recordRows" :key="ev.id" class="wq-rec-row">

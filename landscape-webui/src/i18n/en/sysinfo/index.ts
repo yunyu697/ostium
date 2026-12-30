@@ -76,6 +76,7 @@ export default {
     last_samples: "Last {n} samples",
     usage_rate: "Usage",
     no_samples: "Waiting for metric samples",
+    bw_empty_action: "All links",
     gap_hint: "{n} s without a reading · the line breaks there",
     peak_at: "Peak {v} at {time}",
     band_scope:

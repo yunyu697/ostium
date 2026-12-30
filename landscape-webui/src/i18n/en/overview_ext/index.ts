@@ -70,6 +70,7 @@ const overviewExt = {
   more_title: "More",
   next_alerts: "Review alerts",
   next_wiring: "Check wiring",
+  split_empty_action: "View split rules",
 };
 
 export default overviewExt;

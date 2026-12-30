@@ -131,6 +131,24 @@ const emptyHint = computed(() => {
   if (!page.value) return t("rules.empty_hint");
   return t("rules.empty_filter_hint");
 });
+
+const empty_action_label = computed(() => {
+  if (error.value) return t("common.retry");
+  if (!page.value) return t("rules.empty_apps");
+  return t("common.clear_filters");
+});
+
+function empty_action() {
+  if (error.value) {
+    void refresh();
+    return;
+  }
+  if (!page.value) {
+    void router.push({ name: "routes.apps-manage" });
+    return;
+  }
+  q.value = "";
+}
 </script>
 
 <template>
@@ -184,6 +202,9 @@ const emptyHint = computed(() => {
         :loading="loading"
         :empty-title="emptyTitle"
         :empty-hint="emptyHint"
+        :empty-label="empty_action_label"
+        empty-clickable
+        @empty-action="empty_action"
       >
         <template #cell-index="{ row }">
           <span class="rules-idx">#{{ row.index }}</span>

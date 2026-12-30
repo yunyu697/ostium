@@ -53,7 +53,12 @@ function stamp(ms: number) {
           </span>
         </div>
       </div>
-      <div v-else class="ov-eg-empty">{{ t("overview_ext.change_empty") }}</div>
+      <div v-else class="ov-eg-empty">
+        {{ t("overview_ext.change_empty") }}
+        <router-link class="ov-link" :to="{ name: 'routes.config' }">
+          {{ t("overview_ext.change_open") }}
+        </router-link>
+      </div>
     </div>
   </section>
 </template>

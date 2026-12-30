@@ -181,4 +181,6 @@ export default {
     "No danger-action log field; this page only keeps config snapshots",
   r4_foot:
     "A danger action shows red once per screen, at the bottom of the context/danger zone — never in the top bar.",
+r2_empty_action: "Open Config",
+r4_recent_action: "View config snapshots",
 };

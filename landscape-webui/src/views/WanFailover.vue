@@ -884,6 +884,12 @@ function event_flow(event: {
           <div v-else-if="!loading" class="wf-empty">
             <div class="wf-row-title">{{ t("wan_failover.no_links") }}</div>
             <div class="wf-hint">{{ t("wan_failover.no_links_hint") }}</div>
+            <router-link
+              class="list-act"
+              :to="{ name: 'routes.net-settings' }"
+            >
+              {{ t("wan_failover.no_links_action") }}
+            </router-link>
           </div>
         </n-spin>
       </div>
@@ -941,8 +947,17 @@ function event_flow(event: {
             <div class="wf-hint">{{ event.detail || event.reason }}</div>
           </div>
         </div>
-        <div v-if="!snapshot.events.length" class="wf-hint">
+        <div
+          v-if="!snapshot.events.length"
+          class="wf-events-empty wf-hint"
+        >
           {{ t("wan_failover.events_empty") }}
+          <router-link
+            class="list-act"
+            :to="{ name: 'routes.failover-events' }"
+          >
+            {{ t("wan_failover.events_empty_action") }}
+          </router-link>
         </div>
       </div>
     </section>

@@ -71,8 +71,16 @@ const note = computed(() =>
       </div>
       <div v-else-if="props.degraded" class="ov-eg-empty">
         {{ t("overview_ext.issues_read_failed") }}
+        <router-link class="ov-link" to="/alerts">
+          {{ t("overview_ext.issues_open") }}
+        </router-link>
       </div>
-      <div v-else class="ov-eg-empty">{{ t("overview_ext.issues_empty") }}</div>
+      <div v-else class="ov-eg-empty">
+        {{ t("overview_ext.issues_empty") }}
+        <router-link class="ov-link" to="/alerts">
+          {{ t("overview_ext.issues_open") }}
+        </router-link>
+      </div>
       <div class="ov-is-foot">
         <span>{{
           t("overview_ext.issues_foot_unacked", { n: props.unacked })

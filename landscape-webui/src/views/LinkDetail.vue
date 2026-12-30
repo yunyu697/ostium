@@ -731,6 +731,9 @@ onBeforeUnmount(clear_page_object);
               <span class="ld-health__empty-h">{{
                 t("link_detail.health_empty_hint")
               }}</span>
+              <button type="button" class="list-act" @click="openH24">
+                {{ t("link_detail.health_empty_action") }}
+              </button>
             </div>
             <div v-else class="ld-health__body">
               <div class="ld-health__y">

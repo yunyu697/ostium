@@ -608,7 +608,7 @@ onBeforeUnmount(clear_page_object);
         <div v-if="historyError" class="lq-inline-error">
           {{ t("link_quality.load_fail") }} · {{ historyError }}
         </div>
-        <div v-else-if="!chart" class="lq-empty-plot">
+        <div v-else-if="!chart" class="lq-plot-wait">
           {{ t("link_quality.loading") }}
         </div>
         <div v-else class="lq-plot">
@@ -770,11 +770,14 @@ onBeforeUnmount(clear_page_object);
             <span style="flex: 1">{{ t("link_quality.seg_col_delta") }}</span>
           </div>
           <div v-if="!segments.length" class="lq-seg__empty">
-            {{
+            <span>{{
               segOnly
                 ? t("link_quality.seg_empty_over")
                 : t("link_quality.seg_foot_none")
-            }}
+            }}</span>
+            <button type="button" class="list-act" @click="load()">
+              {{ t("common.refresh") }}
+            </button>
           </div>
           <div
             v-for="s in segments"
@@ -827,7 +830,10 @@ onBeforeUnmount(clear_page_object);
             {{ recordsError }}
           </div>
           <div v-else-if="!recRows.length" class="lq-empty-plot">
-            {{ t("link_quality.rec_empty") }}
+            <span>{{ t("link_quality.rec_empty") }}</span>
+            <router-link class="list-act" to="/alerts">
+              {{ t("link_quality.rec_empty_action") }}
+            </router-link>
           </div>
           <div v-else class="lq-rec__list">
             <div v-for="e in recRows" :key="e.id" class="lq-issue">
@@ -1040,11 +1046,13 @@ onBeforeUnmount(clear_page_object);
   overflow: hidden;
 }
 
-.lq-empty-plot {
+.lq-empty-plot,
+.lq-plot-wait {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   font-size: 12px;
   color: var(--v0-faint, #98a1ad);
 }
@@ -1324,6 +1332,7 @@ onBeforeUnmount(clear_page_object);
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   font-size: 12px;
   color: var(--v0-faint, #98a1ad);
 }

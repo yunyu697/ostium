@@ -504,8 +504,21 @@ async function saveWanConfig() {
         </div>
         <p v-else-if="wanBusy" class="spt-empty">
           {{ t("speedtest.last_busy") }}
+          <button type="button" class="list-act" @click="refresh()">
+            {{ t("common.refresh") }}
+          </button>
         </p>
-        <p v-else class="spt-empty">{{ t("speedtest.last_empty") }}</p>
+        <p v-else class="spt-empty">
+          {{ t("speedtest.last_empty") }}
+          <button
+            type="button"
+            class="list-act"
+            :disabled="!snapshot.supported"
+            @click="runWan"
+          >
+            {{ t("speedtest.btn_run") }}
+          </button>
+        </p>
         <p v-if="snapshot.server.last_error" class="spt-err">
           {{ t("speedtest.last_err", { err: snapshot.server.last_error }) }}
         </p>
@@ -531,6 +544,9 @@ async function saveWanConfig() {
           :loading="loading"
           :empty-title="t('speedtest.hist_empty_title')"
           :empty-hint="t('speedtest.hist_empty_hint', { n: HISTORY_LEN })"
+          :empty-label="t('speedtest.btn_run')"
+          empty-clickable
+          @empty-action="runWan"
         >
           <template #cell-time="{ row }">
             <span class="spt-mono spt-dim">{{
@@ -603,7 +619,17 @@ async function saveWanConfig() {
             }}</span>
           </div>
         </div>
-        <p v-else class="spt-empty">{{ t("speedtest.iperf_empty") }}</p>
+        <p v-else class="spt-empty">
+          {{ t("speedtest.iperf_empty") }}
+          <button
+            type="button"
+            class="list-act"
+            :disabled="!snapshot.installed"
+            @click="openClient"
+          >
+            {{ t("speedtest.act_client") }}
+          </button>
+        </p>
         <p v-if="snapshot.last_iperf3" class="spt-foot">
           {{
             t("speedtest.iperf_last", {

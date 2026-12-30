@@ -22,4 +22,5 @@ export default {
   err_title: "规则读不到",
   err_hint: "取不到规则清单 · {err}",
   truncated: "只列出前 {shown} 条（本组共 {total} 条），其余请按归类或搜索收窄",
+empty_apps: "去应用管理",
 };

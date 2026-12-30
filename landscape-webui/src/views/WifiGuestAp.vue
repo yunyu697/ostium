@@ -502,6 +502,9 @@ onUnmounted(() => {
           :row-key="(row: any) => String(row.key)"
           :empty-title="t('wifi_guest_ap.clients_none_title')"
           :empty-hint="t('wifi_guest_ap.clients_none_hint')"
+          :empty-label="t('common.refresh')"
+          empty-clickable
+          @empty-action="load"
         >
           <template #cell-mac="{ row }">
             <span class="wgap-mono">{{ row.mac }}</span>

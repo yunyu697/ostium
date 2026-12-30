@@ -119,4 +119,5 @@ export default {
   legend_jitter: "Jitter",
   legend_loss: "Loss",
   now: "Now",
+records_empty_action: "Open Alerts",
 };

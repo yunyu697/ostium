@@ -118,4 +118,5 @@ export default {
   notfound_title: "This link does not exist",
   notfound_hint: "It may have been deleted or renamed.",
   notfound_action: "Back to all links",
+health_empty_action: "Open link quality",
 };

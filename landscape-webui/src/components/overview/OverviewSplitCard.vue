@@ -113,6 +113,12 @@ function num(v: number | null) {
       </div>
       <div v-else class="ov-eg-empty">
         {{ props.reason || t("overview_ext.split_unavailable") }}
+        <router-link
+          class="ov-link"
+          :to="{ name: 'routes.rules', params: { scope: 'proxy' } }"
+        >
+          {{ t("overview_ext.split_empty_action") }}
+        </router-link>
       </div>
     </div>
   </section>

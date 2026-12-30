@@ -374,6 +374,18 @@ const object_empty_title = computed(() =>
     : t("guard.empty_objects_off_title"),
 );
 
+const guard_empty_action_label = computed(() =>
+  snapshot.value.installed ? t("guard.logs_open") : t("guard.install"),
+);
+
+function guard_empty_action() {
+  if (snapshot.value.installed) {
+    void openLogs();
+  } else {
+    openUpdatePanel(false);
+  }
+}
+
 /* ---------- 动作 ---------- */
 
 /* 先判旧值是否脏，再换快照：先赋 snapshot 会让 changed_count 拿新 config 做基准，
@@ -730,6 +742,9 @@ onMounted(async () => {
           :selected="picked"
           :empty-title="object_empty_title"
           :empty-hint="t('guard.empty_objects_hint')"
+          :empty-label="guard_empty_action_label"
+          empty-clickable
+          @empty-action="guard_empty_action"
           @select="pick_row"
         >
           <template #cell-target="{ row }">
@@ -933,6 +948,9 @@ onMounted(async () => {
           :row-key="(row: any) => String(row.seq)"
           :empty-title="audit_empty_title"
           :empty-hint="audit_empty_hint"
+          :empty-label="guard_empty_action_label"
+          empty-clickable
+          @empty-action="guard_empty_action"
         >
           <template #cell-time="{ row }">
             <span class="gd-mono">{{ row.time }}</span>
@@ -1038,7 +1056,7 @@ onMounted(async () => {
       </div>
       <div class="gd-logs-block">
         <strong>{{ t("guard.logs_audit") }}</strong>
-        <pre class="gd-logs">{{ auditRaw || t("guard.logs_empty") }}</pre>
+        <pre class="gd-logs-empty gd-logs"><template v-if="auditRaw">{{ auditRaw }}</template><template v-else>{{ t("guard.logs_empty") }} <button type="button" class="list-act" @click="openLogs">{{ t("guard.logs_reload") }}</button></template></pre>
       </div>
       <div class="gd-modal-foot">
         <span class="gd-hint">{{ t("guard.logs_hint") }}</span>

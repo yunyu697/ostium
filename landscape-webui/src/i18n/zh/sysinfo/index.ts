@@ -75,6 +75,7 @@ export default {
     last_samples: "近 {n} 个采样",
     usage_rate: "使用率",
     no_samples: "等待 metric 采样",
+    bw_empty_action: "查看全部链路",
     gap_hint: "{n} 秒没读到读数 · 曲线在该处断开",
     peak_at: "峰值 {v} · {time}",
     band_scope:

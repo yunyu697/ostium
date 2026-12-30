@@ -122,4 +122,5 @@ export default {
   notfound_title: "这条链路不存在",
   notfound_hint: "可能已被删掉或改过名字。",
   notfound_action: "回全部链路",
+health_empty_action: "看链路质量",
 };

@@ -175,6 +175,24 @@ const emptyHint = computed(() =>
       : t("capture.empty_filter_hint"),
 );
 
+const empty_action_label = computed(() => {
+  if (loadError.value) return t("common.retry");
+  if (stateFilter.value !== "all") return t("common.clear_filters");
+  return t("capture.start");
+});
+
+function empty_action() {
+  if (loadError.value) {
+    void refresh();
+    return;
+  }
+  if (stateFilter.value !== "all") {
+    stateFilter.value = "all";
+    return;
+  }
+  openStart();
+}
+
 function formatTime(secs: number): string {
   if (!secs) return "—";
   const date = new Date(secs * 1000);
@@ -357,6 +375,9 @@ async function download(item: CaptureItem) {
         :loading="loading"
         :empty-title="emptyTitle"
         :empty-hint="emptyHint"
+        :empty-label="empty_action_label"
+        empty-clickable
+        @empty-action="empty_action"
       >
         <template #cell-time="{ row }">
           <span class="cap-mono cap-dim">{{ formatTime(row.created_at) }}</span>

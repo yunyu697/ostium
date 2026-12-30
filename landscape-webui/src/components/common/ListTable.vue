@@ -32,6 +32,8 @@ const props = withDefaults(
     emptyHint?: string;
     emptyLabel?: string;
     emptyTo?: string;
+    /** 动作是页内点击时置 true，并监听 @empty-action。 */
+    emptyClickable?: boolean;
     loading?: boolean;
   }>(),
   {
@@ -42,11 +44,15 @@ const props = withDefaults(
     emptyHint: "",
     emptyLabel: "",
     emptyTo: "",
+    emptyClickable: false,
     loading: false,
   },
 );
 
-const emit = defineEmits<{ (e: "select", key: string): void }>();
+const emit = defineEmits<{
+  (e: "select", key: string): void;
+  (e: "empty-action"): void;
+}>();
 const { t } = useI18n({ useScope: "global" });
 const inst = getCurrentInstance();
 
@@ -101,7 +107,9 @@ function keyOf(row: any, i: number): string {
       :hint="emptyHint"
       :label="emptyLabel"
       :to="emptyTo || undefined"
+      :clickable="emptyClickable"
       class="list-empty"
+      @action="emit('empty-action')"
     />
 
     <div v-else class="list-body" role="rowgroup">

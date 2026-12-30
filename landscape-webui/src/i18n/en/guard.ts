@@ -138,4 +138,5 @@ export default {
     "Shows the last 120 service lines and the last 120 failed-login audit lines.",
   close: "Close",
   cancel: "Cancel",
+logs_reload: "Reload",
 };

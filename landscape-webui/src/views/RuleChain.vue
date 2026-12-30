@@ -485,6 +485,11 @@ onMounted(async () => {
                 {{ t("rule_chain.result_empty_desc") }}
               </div>
             </template>
+            <template #extra>
+              <button type="button" class="list-act" @click="runTrace">
+                {{ t("rule_chain.query") }}
+              </button>
+            </template>
           </n-empty>
         </div>
 

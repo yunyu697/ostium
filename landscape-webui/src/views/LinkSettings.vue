@@ -1161,8 +1161,14 @@ onBeforeUnmount(clear_page_object);
                 {{ t("link_settings.r2_all") }}
               </button>
             </div>
-            <div v-if="revisionsSorted.length === 0" class="ls-steps ls-dim">
+            <div
+              v-if="revisionsSorted.length === 0"
+              class="ls-empty ls-steps ls-dim"
+            >
               {{ t("link_settings.r2_empty") }}
+              <router-link class="list-act" :to="{ name: 'routes.config' }">
+                {{ t("link_settings.r2_empty_action") }}
+              </router-link>
             </div>
             <div v-else class="ls-steps">
               <div v-for="r in revisionsSorted.slice(0, 4)" :key="r.id">
@@ -1287,8 +1293,11 @@ onBeforeUnmount(clear_page_object);
                 {{ t("link_settings.r4_confirm_body", { name: link.name }) }}
               </div>
               <div class="ls-psec">{{ t("link_settings.r4_recent") }}</div>
-              <div class="ls-11 ls-dim">
+              <div class="ls-empty ls-11 ls-dim">
                 {{ t("link_settings.r4_recent_empty") }}
+                <router-link class="list-act" :to="{ name: 'routes.config' }">
+                  {{ t("link_settings.r4_recent_action") }}
+                </router-link>
               </div>
               <div class="ls-danger__foot">
                 {{ t("link_settings.r4_foot") }}

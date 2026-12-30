@@ -715,6 +715,9 @@ onBeforeUnmount(clearSqmTimer);
               :row-key="(row: any) => row.dev.name"
               :empty-title="t('netset.empty')"
               :empty-hint="t('netset.page_lede')"
+              :empty-label="t('netset.add_interface')"
+              empty-clickable
+              @empty-action="openAdd"
               @select="onSelectRow"
             >
               <template #cell-name="{ row }">
@@ -955,6 +958,9 @@ onBeforeUnmount(clearSqmTimer);
             />
             <div v-else class="list-empty">
               <b>{{ t("netset.detail_empty") }}</b>
+              <button type="button" class="list-act" @click="openAdd">
+                {{ t("netset.add_interface") }}
+              </button>
             </div>
           </div>
         </div>
@@ -1026,9 +1032,16 @@ onBeforeUnmount(clearSqmTimer);
                 <span class="mono">{{ port.name }}</span>
                 <em>{{ memberRole(port) }}</em>
               </button>
-              <span v-if="!memberOptions.length" class="add-empty">{{
-                t("netset.no_member")
-              }}</span>
+              <span v-if="!memberOptions.length" class="add-empty">
+                {{ t("netset.no_member") }}
+                <button
+                  type="button"
+                  class="list-act"
+                  @click="showAdd = false"
+                >
+                  {{ t("netset.no_member_action") }}
+                </button>
+              </span>
             </div>
           </div>
           <div v-if="createError" class="add-err">{{ createError }}</div>

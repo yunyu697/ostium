@@ -128,4 +128,5 @@ export default {
   logs_hint: "服务日志取最近 120 行；审计取最近 120 行登录失败记录。",
   close: "关闭",
   cancel: "取消",
+logs_reload: "重新读取",
 };

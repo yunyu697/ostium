@@ -621,6 +621,10 @@ onMounted(refresh);
           :loading="loading"
           :empty-title="emptyTitle"
           :empty-hint="emptyHint"
+          :empty-to="linksOk ? '/net-settings' : ''"
+          :empty-label="linksOk ? t('links.new_link') : t('common.retry')"
+          :empty-clickable="!linksOk"
+          @empty-action="refresh"
           @select="onSelect"
         >
           <template #cell-obj="{ row }">

@@ -36,7 +36,7 @@
 
 ### 1.2 C2 空态给动作
 
-- **判法**：空态块内有可点控件（`OverviewEmpty` 的 `to`+`label`、`ListTable` 的 `empty-to`/`empty-label`、`n-empty` 的 `#extra`/`#action`、或块内 `<button>`/`<router-link>`）。**只数块级空态**（替代一整个列表 / 图表 / 面板），单元格内一行「无 24 小时数据」这类行内文案不计。
+- **判法**：空态块内有可点控件（`OverviewEmpty` 的 `to`+`label` 或 `clickable`+`label`、`ListTable` 的 `empty-label` 配合 `empty-to` 或 `empty-clickable`、`n-empty` 的 `#extra`/`#action`、或块内 `<button>`/`<router-link>`）。**只数块级空态**（替代一整个列表 / 图表 / 面板），单元格内一行「无 24 小时数据」这类行内文案不计。`lq-plot-wait` 是加载占位不是空态，不计入。
 - **会错在哪**：
   1. 只按 `class` 含 `empty` 字面量数会漏掉 `ListTable` 的 `:empty-title` 空态（渲染在共享组件里，页面模板上看不到 `-empty` 类）——本批按「组件名 + 空态类名 + `:empty-title`」三路合并计数；
   2. 空态块的外壳 div 与内层组件（`ld-toverflow__empty` 包 `OverviewEmpty`、`gnet-empty` 包 `n-empty`）会被数两次——外壳类名已排除在块记号之外；
@@ -146,8 +146,8 @@
 
 | 编号 | 事项 | 出处 | 出口判据 | 状态 |
 | --- | --- | --- | --- | --- |
-| U1-F1 | C1 首屏主行动：5 页缺 + 1 页弱（Overview / LinkQuality / Topology / Rules / Config / NetSettings） | §2.1 | 18 页逐页：`pg-head`（概览 `.ov-bar`）内可见 `type="primary"` 恰好 1 个（互斥对算 1）；闸会红；两档截图 | 待验收（2026-12-31 落地，见 §6；机侧两档截图待 220） |
-| U1-F2 | C2 空态给动作：页面级 37 块里 31 块无动作（+ 概览 12 块纯文本） | §2.2 | 空态块内均有可点控件（`OverviewEmpty` 的 `to`+`label` / `ListTable` 的 `empty-to` / `n-empty` 的 `#extra`）；闸会红 | 待开工 |
+| U1-F1 | C1 首屏主行动：5 页缺 + 1 页弱（Overview / LinkQuality / Topology / Rules / Config / NetSettings） | §2.1 | 18 页逐页：`pg-head`（概览 `.ov-bar`）内可见 `type="primary"` 恰好 1 个（互斥对算 1）；闸会红；两档截图 | 已完成（2026-12-31 落地，见 §6；机侧两档实测已补齐） |
+| U1-F2 | C2 空态给动作：页面级 37 块里 31 块无动作（+ 概览 12 块纯文本） | §2.2 | 空态块内均有可点控件（`OverviewEmpty` 的 `to`+`label` 或 `clickable`+`label` / `ListTable` 的 `empty-label` 配合 `empty-to` 或 `empty-clickable` / `n-empty` 的 `#extra`）；闸会红 | 待验收（2026-12-31 代码+闸落地，见 §7；220 未部署、未做两档目视） |
 | U1-F3 | C3 异常态给下一步：LinkQuality / LinkSettings 无刷新；Overview / LinkDetail / Topology 无页级异常态；其余页重试不在报错块内 | §2.3 | 每页取数失败时同屏有可点重试；闸会红 | 待开工 |
 
 **U1-F1 的每页候选（写出来供拍板；未定标未定）**
@@ -182,7 +182,8 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
 
 - 脚本只读 `landscape-webui/src`，不改任何文件。
 - 2026-12-31 基线 `ded0e297` 实跑输出：`TOTAL page-level C2=33 action=6`；`overview: total=15 action=3`；`--selftest` 打 `Links C1: 1 -> 0`、`GuestNetwork C2 action: [('n-empty', True)] -> [('n-empty', False)]`、`WifiGuestAp c3: (True, True, True)`。
-- 脚本数不到的 4 块文案空态（无 class 记号）在 §2.2 表里人工补记，改完对应页后按表复读。
+- 2026-12-31 U1-F2 落地后实跑：`TOTAL page-level C2=36 action=36`；`overview: total=15 action=15`；`--selftest` 新增 `NetSettings ListTable action: [('ListTable', True)] -> [('ListTable', False)]`（抹掉 `empty-label` 变红）。
+- 脚本数不到的 4 块文案空态（无 class 记号）在 §2.2 表里人工补记，改完对应页后按表复读；U1-F2 已给这 4 块补 `ls-empty`×2（LinkSettings）、`wf-events-empty`（WanFailover）、`gd-logs-empty`（Guard）记号，现在由脚本直接机核。
 
 ## 6 U1-F1 落地（2026-12-31）
 
@@ -201,3 +202,60 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
   - 页头可见 `type="primary"` 读数（两档一致）：Overview `.ov-bar` 1 个「去处理告警」（现场未确认告警 > 0，走 `next_alerts` 分支）、LinkQuality `pg-head lq-head` 1 个「调阈值」、Topology 1 个「去内外网设置」、Rules 1 个「规则链解释」、NetSettings 1 个「添加接口」（现役文案，键 `netset.add_interface`）、Config 0 个（豁免，页头只有「刷新」）；6 页 `pg-head` / `.ov-bar` 均找到，`overflowX` 全 false。
   - 点击落点（2560 档）：Overview → `/alerts`；LinkQuality → `/network/wan-quality`；Topology → `/net-settings`；Rules → `/flow/rule-chain`；NetSettings 点「添加接口」→ 同页打开 `n-modal` 1 个、路径不变。
   - 截图 12 张（6 页 × 2 档）在本机 `~/shots/u1f1-<page>-<w>.png`，按「真机截图不入仓」仅交付不提交。
+
+## 7 U1-F2 落地（2026-12-31）
+
+**公共组件**
+- `components/overview/OverviewEmpty.vue`：props 增 `clickable?: boolean`（默认 `false`），新增 `action` emit；有 `to` 时仍渲染 `router-link`，无 `to` 且 `clickable && label` 时渲染 `<button type="button" class="ov-empty-a">` 并 emit `action`。文件末尾加 scoped `button.ov-empty-a` 重置样式。
+- `components/common/ListTable.vue`：props 增 `emptyClickable?: boolean`，`defineEmits` 增 `empty-action`；把 `:clickable="emptyClickable"` 与 `@action="emit('empty-action')"` 透传给 `OverviewEmpty`。
+
+**计数口径变化**
+- `LinkQuality.vue` 原 `lq-empty-plot` 加载占位改名 `lq-plot-wait`（不算空态，样式并入 `.lq-empty-plot, .lq-plot-wait`）；页面级空态总数从 37 变 **36**。
+- 4 块文案空态补类名记号后转为机核：`LinkSettings` 两处 `ls-empty`、`WanFailover` 事件空态 `wf-events-empty`、`Guard` 日志空态 `gd-logs-empty`；`audit.py` 的 `DIVSET` 同步增这三项。
+- `audit.py` 的 `ListTable` 块改为取完整元素，判据为 `empty-label` 且（`empty-to` 或 `empty-clickable`）；避免只有 `@empty-action` 监听却没有可点入口时误判通过。
+
+**逐页落点（18 页，空态块数 = 带动作数）**
+
+| 页面 | 块数 | 空态动作 |
+| --- | --- | --- |
+| Links | 1 | `ListTable`：`linksOk` 时「新建链路」→ `/net-settings`，否则「重试」（`refresh`） |
+| LinkDetail | 3 | 健康曲线空：「看链路质量」（`openH24` → 链路质量页）；其余 2 块保持原路由 |
+| LinkQuality | 4 | 目标/找不到保持原路由；分段空「刷新」（`load()`）；记录空「去告警中心」→ `/alerts` |
+| LinkSettings | 3 | `r2_empty`/`r4_recent_empty`：「去配置中心」/「查看配置快照」→ `routes.config` |
+| NetSettings | 3 | 列表空/详情空：「添加接口」（`openAdd`）；成员空：「返回接口列表」（`showAdd = false`） |
+| WanQuality | 5 | 两处 ListTable 与图表空：「添加目标」（`add_target`）；分段空「刷新」（`load_history()`）；记录空「去告警中心」→ `/alerts` |
+| WanFailover | 2 | 无链路「去内外网设置」→ `routes.net-settings`；事件空「打开切换记录」→ `routes.failover-events` |
+| Speedtest | 4 | busy「刷新」；最近空「开始测速」（`runWan`）；历史 ListTable「开始测速」；iperf 空「客户端」（`openClient`） |
+| Topology | 1 | 对端空「看设置」→ `settings_href` |
+| RuleChain | 1 | `n-empty` `#extra`：「开始解读」（`runTrace`） |
+| Rules | 1 | 读失败「重试」；无数据「去应用管理」→ `routes.apps-manage`；筛选空「清除筛选」（`q = ""`） |
+| Guard | 3 | 两处 ListTable：已装「查看完整日志」（`openLogs`）/ 未装「安装登录防护」（`openUpdatePanel(false)`）；日志空「重新读取」（`openLogs`） |
+| Capture | 1 | 读失败「重试」；筛选空「清除筛选」（`stateFilter = "all"`）；无数据「开始抓包」（`openStart`） |
+| WifiGuestAp | 1 | `ListTable`「刷新」（`load`） |
+| GuestNetwork | 1 | 保持原「创建」`#extra`（样板） |
+| Gateway | 2 | 读失败「重试」（`refreshAll`）；规则空「新建」（`show_edit_modal = true`） |
+| Overview / Config | 0 | 无块级空态 |
+
+**概览组件（15 块 / 15 带动作；15 个文件全登记）**
+
+| 组件 | 块数 | 动作 |
+| --- | --- | --- |
+| BandwidthChart | 1 | 「查看全部链路」→ `/links`（`sysinfo.overview.bw_empty_action`） |
+| OverviewAppsCard | 1 | 「应用管理」→ `routes.apps-manage` |
+| OverviewChangesCard | 1 | 「配置中心」→ `routes.config` |
+| OverviewClientsCard | 1 | 「客户端」→ `routes.mac-binding` |
+| OverviewEgressCard | 1 | 「出站接线」→ `routes.wiring` |
+| OverviewIssuesCard | 2 | degraded / empty 均「查看告警」→ `/alerts` |
+| OverviewSplitCard | 1 | 「看分流规则」→ `routes.rules(scope=proxy)`（`overview_ext.split_empty_action`） |
+| ServicesHealth | 4 | OverviewEmpty 保持原动作；表内无接线/全健康、卡片全健康 3 处均「打开应用接线」→ `routes.wiring` |
+| TopTalkers | 1 | 「客户端」→ `routes.mac-binding`（复用 `overview_ext.clients_open`） |
+| DeviceVitalsCard / RecentEvents | 各 1 | 原有动作不动 |
+| 其余（OverviewEmpty / OverviewStats / PowerHealthSummary / ScopeTopology） | 0 | 无块级空态 |
+
+**i18n（zh/en 各新增）**：`link_detail.health_empty_action`、`link_quality.rec_empty_action`、`link_settings.r2_empty_action/r4_recent_action`、`netset.no_member_action`、`wan_quality.records_empty_action`、`wan_failover.no_links_action/events_empty_action`、`rules.empty_apps`、`guard.logs_reload`、`overview_ext.split_empty_action`、`sysinfo.overview.bw_empty_action`；其余复用既有键。
+
+**常驻闸与验证**
+- 新增 `landscape-webui/src/lib/ui/pageEmptyAction.test.ts`（进 `frontend-tests`）：与 `audit.py` 同判据；表驱动 18 页预期块数与 15 个概览组件预期块数，块缺失、改类名、丢动作或出现未登记组件文件都红；回放 4 例（抹 Links `empty-label`、抹 GuestNetwork `#extra`、抹 NetSettings `empty-clickable`、抹 OverviewAppsCard `router-link`）。
+- `python docs/design/audit-2026-12-31-u1/audit.py --selftest`：`TOTAL page-level C2=36 action=36`、`overview: total=15 action=15`；4 条回放全部命中预期（C1 1→0、GuestNetwork True→False、NetSettings ListTable True→False、WiFiC3 读数不变）。
+- 门禁：`scripts/ci_local.sh --only frontend-types` PASS（31s）；`--only frontend-tests` PASS（9s，44 文件全过）。
+- 未做：220 未部署本批改动，未做机侧两档目视；按项目口径记「待验收」，出口判据「闸会红 + 36/36 与 15/15 带动作」已满足，只缺 220 部署目视。

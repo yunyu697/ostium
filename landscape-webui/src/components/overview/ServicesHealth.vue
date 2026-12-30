@@ -112,12 +112,18 @@ const visibleRows = computed(() =>
           <tr v-if="!rows.length">
             <td colspan="5" class="ov-empty">
               {{ t("sysinfo.overview.no_wiring") }}
+              <router-link class="ov-link" :to="{ name: 'routes.wiring' }">
+                {{ t("sysinfo.overview.no_wiring_open") }}
+              </router-link>
             </td>
           </tr>
           <tr v-else-if="!visibleRows.length">
             <td colspan="5" class="ov-empty">
               <span class="ov-dot is-mint"></span>
               {{ t("sysinfo.overview.all_healthy", { n: rows.length }) }}
+              <router-link class="ov-link" :to="{ name: 'routes.wiring' }">
+                {{ t("sysinfo.overview.no_wiring_open") }}
+              </router-link>
             </td>
           </tr>
           <tr v-if="okRows.length" class="ov-svc-more">
@@ -169,6 +175,9 @@ const visibleRows = computed(() =>
         <div v-else-if="!visibleRows.length" class="ov-empty">
           <span class="ov-dot is-mint"></span>
           {{ t("sysinfo.overview.all_healthy", { n: rows.length }) }}
+          <router-link class="ov-link" :to="{ name: 'routes.wiring' }">
+            {{ t("sysinfo.overview.no_wiring_open") }}
+          </router-link>
         </div>
         <button
           v-if="okRows.length"

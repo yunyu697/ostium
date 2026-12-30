@@ -6,6 +6,14 @@
     <router-link v-if="to" class="ov-empty-a" :to="to">
       {{ label }}<span class="ov-empty-arrow" aria-hidden="true">→</span>
     </router-link>
+    <button
+      v-else-if="clickable && label"
+      type="button"
+      class="ov-empty-a"
+      @click="emit('action')"
+    >
+      {{ label }}<span class="ov-empty-arrow" aria-hidden="true">→</span>
+    </button>
   </div>
 </template>
 
@@ -17,6 +25,8 @@
  * 迟早变成三种说法。这里固定三段式，文案由调用方按 i18n 传入。
  * 只给出口链接，不做假开关——空态里没有可执行动作时就不传 to。
  */
+const emit = defineEmits<{ (e: "action"): void }>();
+
 withDefaults(
   defineProps<{
     title: string;
@@ -24,7 +34,18 @@ withDefaults(
     to?: string;
     label?: string;
     tone?: "ok" | "warn" | "bad" | "idle";
+    clickable?: boolean;
   }>(),
-  { hint: "", to: "", label: "", tone: "idle" },
+  { hint: "", to: "", label: "", tone: "idle", clickable: false },
 );
 </script>
+
+<style scoped>
+button.ov-empty-a {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+</style>

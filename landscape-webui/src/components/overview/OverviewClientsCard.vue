@@ -72,6 +72,9 @@ const onlineText = computed(() =>
       </div>
       <div v-else class="ov-eg-empty">
         {{ t("overview_ext.clients_empty") }}
+        <router-link class="ov-link" :to="{ name: 'routes.mac-binding' }">
+          {{ t("overview_ext.clients_open") }}
+        </router-link>
       </div>
       <div class="ov-cl-foot">
         <span>{{

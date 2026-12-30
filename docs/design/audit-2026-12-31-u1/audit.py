@@ -32,7 +32,8 @@ PAGES = ["Overview.vue", "Links.vue", "LinkDetail.vue", "LinkQuality.vue", "Link
 # 块级空态的类名记号（gnet-empty / rc-empty / ld-toverflow__empty 是 n-empty / OverviewEmpty 的外壳，不重复记）
 DIVSET = {"ov-lc-empty", "ov-eg-empty", "lq-empty-plot", "lq-seg__empty", "ld-health__empty",
           "wq-chart__empty", "wq-seg__empty", "wq-rec-empty", "wf-empty", "spt-empty",
-          "pg-sel__empty", "list-empty", "add-empty", "ov-empty"}
+          "pg-sel__empty", "list-empty", "add-empty", "ov-empty", "ls-empty",
+          "wf-events-empty", "gd-logs-empty"}
 TAG_RE = re.compile(r"<(/?)([A-Za-z][\w-]*)")
 
 
@@ -113,7 +114,7 @@ def blocks(tpl):
         e = tag_end(tpl, m.start())
         tag = tpl[m.start():e]
         if "empty-title" in tag:
-            out.append(("ListTable", tag))
+            out.append(("ListTable", element_at(tpl, m.start(), "ListTable")))
     for m in re.finditer(r"<([A-Za-z][\w-]*)\b", tpl):
         if m.group(0).startswith("</"):
             continue
@@ -137,7 +138,9 @@ def has_action(kind, snip):
     if kind == "n-empty":
         return ("#extra" in snip) or ("@click" in snip)
     if kind == "ListTable":
-        return ("empty-to" in snip) or ("empty-label" in snip)
+        return ("empty-label" in snip) and (
+            ("empty-to" in snip) or ("empty-clickable" in snip)
+        )
     return bool(re.search(r"<button|<router-link|RouterLink|@click", snip))
 
 
@@ -199,6 +202,11 @@ def selftest():
     print("selftest GuestNetwork C2 action: %s -> %s (expect True -> False)" % (b1, b2))
     tpl = tpl_of(os.path.join(ROOT, "WifiGuestAp.vue"))
     print("selftest WifiGuestAp c3:", c3(tpl), "retry idx:", tpl.find("wifi_guest_ap.retry"))
+    tpl = tpl_of(os.path.join(ROOT, "NetSettings.vue"))
+    b1 = [(k, has_action(k, sn)) for k, sn in blocks(tpl) if k == "ListTable"]
+    tpl2 = re.sub(r'\s*:?empty-label="[^"]*"', "", tpl, count=1)
+    b2 = [(k, has_action(k, sn)) for k, sn in blocks(tpl2) if k == "ListTable"]
+    print("selftest NetSettings ListTable action: %s -> %s (expect [True] -> [False])" % (b1, b2))
 
 
 if __name__ == "__main__":

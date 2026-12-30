@@ -24,4 +24,5 @@ export default {
   err_hint: "Cannot read the rule list · {err}",
   truncated:
     "Only the first {shown} of {total} in this group are listed; narrow by group or search",
+empty_apps: "Open App Management",
 };

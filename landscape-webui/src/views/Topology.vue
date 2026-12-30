@@ -545,6 +545,9 @@ function refresh_all() {
                 <div class="pg-sel__sec">{{ t("topology.sel.lldp") }}</div>
                 <div v-if="panel_peers.length === 0" class="pg-sel__empty">
                   {{ t("topology.sel.no_peer") }}
+                  <router-link class="list-act" :to="settings_href">
+                    {{ t("topology.sel.settings") }}
+                  </router-link>
                 </div>
                 <div v-else class="pg-sel__peers">
                   <button
