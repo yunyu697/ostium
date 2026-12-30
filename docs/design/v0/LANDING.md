@@ -2052,3 +2052,41 @@ N68 在 `/speedtest` 取失败现场时是人为中断的：点「开始测速�
 - 判死「把 `store(false)` 挪进 catch」：取消不是错误路径，catch 不会执行。
 - 判死「给 handler 套超时」：超时同样走"取消"，还是到不了复位那行。
 - 降级：被取消的 cURL 子进程不做 kill（`--max-time` 自终止，最长 120s），因此不引入进程管理复杂度；被断开的那一轮不往 `last_error` 写"中断"，因为任务本身跑完了、不是失败。
+## §6.59 R1：上网区四页可靠性对账（L1 存在性 + L2 正确性，`26.14.14` 机上取证）
+
+#### 口径
+
+`refocus-2026-12-27.md` §4 P1：范围 `/net-settings`、`/network/wan-quality`、`/network/wan-failover`、`/speedtest`；出口判据三条——每个可交互控件有实现链路、无实现的控件不显示、每个写动作三项回读一致（界面、接口、后端落盘，只认后端）。清单与读数全文在 `docs/design/audit-2026-12-30-r1/README.md`，这里只留判据与结论。
+
+#### L1 结论（存在性）
+
+四页共 5 个页面级一屏 + 7 个服务弹窗 + 1 张地址卡，**每个控件都有实现链路，0 个死按钮**。三条结构性事实同时记下：①鉴权只有一个入口（`/api/v1` 整段 `auth_handler`，无角色模型）；②持久化分两套（接口类进 sqlite `ostium_db.sqlite`，策略类进 `/root/.ostium/*.json`）；③WAN 服务只有一个写入口（地址卡、NAT、防火墙、IPv6 PD、健康检查、MSS、IP 配置全走 `POST/PUT /services/wan-links` → `handle_service_config`）。
+
+#### L2 结论（正确性，五项真机三项回读）
+
+| 写动作 | 界面 | 接口 | 落盘 |
+|---|---|---|---|
+| `/net-settings` 开机启用（`ens19`） | switch `true`→`false`→`true` | `enable_in_boot` 同序列 | sqlite iface 行 |
+| `/network/wan-quality` 探测间隔 30→90 | 脏行「已改动 1 项」→「配置已保存」 | `interval_secs` 90 | `wan_quality.json` 同步 |
+| `/network/wan-failover` 检测间隔 5→20 | 「策略已保存」 | `check_interval_secs` 20 | `wan_failover.json` 同步 |
+| `/speedtest` 测速参数（下载体积） | 「测速参数已保存」 | `wan_download_bytes` 20000000 | `speedtest.json` `updated_at` 进位 |
+| `/speedtest` iperf3 服务端启 / 停 | 弹窗状态行 | `server.running` + `pid 518584` | 进程 + `systemctl active`→`inactive` |
+
+五项全部一致，取证后逐项还原原值。
+
+#### 判据（本批新立，后续页面复用）
+
+1. **三项回读只认后端**：界面读数（脏行、toast、开关 `aria-checked`）、接口回读（同一 GET 的字段值）、后端落盘（文件内容与 mtime，或进程 / systemd 单元态）三条要能对上同一个值；只对上两条不算通过。
+2. **写动作用户路径优先**：能从界面发起的写必须在界面上发起（`ens19` 行用键盘 `tabindex=0` + Enter 选中，不只用鼠标），接口只作回读。
+3. **危险写降级要写理由**：管理口改归属/下线（断 SSH）、SQM 写 tc（限速自身）、服务弹窗保存（数据面重建）、故障转移开启（拨默认路由）四类不做真机，只做代码取证并在清单里标「降级」。
+
+#### 待修项（本批新出，另立批次）
+
+- `R1-F1`（P1）：`change_wifi_mode`(341–347) 与 `set_cpu_balance`(374–380) 缺 `ensure_iface_wiring_editable`，且失败不回滚仍返回 success；落点在拓扑详情（`WifiModeChange.vue:25` / `IfaceCpuSoftBalance.vue:108`），不在上网四页 —— 应用托管口可被改 wifi 模式。
+- `R1-F2`（P2）：`DELETE /interfaces/vlan/{不存在}` 返 `200` + `{"data":null}`，把「删不存在的对象」当成功。
+- `R1-F4`（记录）：开机启用切换成功无 toast，同页其它写动作都有。
+
+#### 降级与判死
+
+- 降级：VLAN 正样本拿不到 —— 220 上 `ens18`/`ens19` 都已在 WAN 区，`POST /interfaces/vlan`（`parent=ens19`）稳定返 `409 iface.vlan_parent_zone`，唯一未分配口是网桥/docker/veth，不做母口。
+- 判死「按轮数攒着编包」在本批再次确认不成立：本批零代码改动、零重新编包，仍拿到五项界面写证据——闭环靠的是改动面，不是轮数。
