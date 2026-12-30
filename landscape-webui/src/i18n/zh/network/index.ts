@@ -15,6 +15,7 @@ export default {
     reset: "重置选择",
     cancel: "取消",
     save: "保存配置",
+    saved: "CPU 平衡已保存",
   },
   iface_risk_guard: {
     title: "确认对当前连接网卡进行操作",

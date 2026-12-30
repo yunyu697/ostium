@@ -95,7 +95,6 @@ async function get_current_config() {
 async function save_config() {
   try {
     loading.value = true;
-    show_model.value = false;
 
     // 计算新的位掩码值
     const new_xps = coresToBitmask(xps_selected_cores.value);
@@ -106,6 +105,9 @@ async function save_config() {
       rps: new_rps,
     };
     await set_iface_cpu_balance(props.iface_name, new_config);
+    // 只有设备侧真写成功才关弹窗：失败时拦截器已弹一次提示，弹窗留着让用户改完重试。
+    show_model.value = false;
+    window.$message?.success(t("network.iface_cpu_balance.saved"));
   } catch (error) {
     console.error(t("interface.console_save_config_failed"), error);
   } finally {

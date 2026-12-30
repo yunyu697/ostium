@@ -94,6 +94,11 @@ export default {
   section_address: "地址",
   section_wiring: "接线",
   section_services: "服务",
+  section_cpu: "CPU 平衡",
+  cpu_balance_title: "网卡软负载（XPS / RPS）",
+  cpu_balance_hint:
+    "按 CPU 核心分配网卡收发队列；设备不支持时保存会直接报错，不会写成已设置。",
+  cpu_balance_open: "配置 CPU 平衡",
   fact_name: "名称",
   fact_type: "类型",
   fact_index: "接口索引",

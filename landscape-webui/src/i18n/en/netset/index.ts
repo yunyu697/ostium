@@ -102,6 +102,11 @@ export default {
   section_address: "Address",
   section_wiring: "Wiring",
   section_services: "Services",
+  section_cpu: "CPU balancing",
+  cpu_balance_title: "NIC soft load (XPS / RPS)",
+  cpu_balance_hint:
+    "Assign RX/TX queues to CPU cores; if the device refuses the write, saving fails instead of pretending it was applied.",
+  cpu_balance_open: "Configure CPU balancing",
   fact_name: "Name",
   fact_type: "Type",
   fact_index: "Ifindex",

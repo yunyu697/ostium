@@ -6,6 +6,7 @@ import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 import AppIcon from "@/components/icons/AppIcon.vue";
 import InterfaceServices from "@/components/topology/InterfaceServices.vue";
 import IfaceAddressCard from "@/components/iface/IfaceAddressCard.vue";
+import IfaceCpuSoftBalance from "@/components/iface/IfaceCpuSoftBalance.vue";
 import {
   add_controller,
   change_iface_boot_status,
@@ -37,6 +38,7 @@ const bootBusy = ref(false);
 const statusBusy = ref(false);
 const memberBusy = ref<string | null>(null);
 const deleting = ref(false);
+const cpu_balance_show = ref(false);
 
 const canDelete = computed(
   () =>
@@ -496,6 +498,22 @@ async function removeMember(port: NetDev) {
       {{ t("netset.wiring_standalone") }}
     </div>
 
+    <div class="form-group">{{ t("netset.section_cpu") }}</div>
+    <div class="ifc-wire">
+      <div class="ifc-wire__head">
+        <span>{{ t("netset.cpu_balance_title") }}</span>
+        <span class="ifc-wire__desc">{{ t("netset.cpu_balance_hint") }}</span>
+      </div>
+      <button
+        type="button"
+        class="list-act ifc-wire__act"
+        :disabled="readonly"
+        @click="cpu_balance_show = true"
+      >
+        {{ t("netset.cpu_balance_open") }}
+      </button>
+    </div>
+
     <div class="form-group">{{ t("netset.section_services") }}</div>
     <section class="ifsettings-services">
       <InterfaceServices
@@ -519,6 +537,11 @@ async function removeMember(port: NetDev) {
         {{ t("netset.delete") }}
       </button>
     </div>
+
+    <IfaceCpuSoftBalance
+      v-model:show="cpu_balance_show"
+      :iface_name="node.name"
+    />
   </div>
 </template>
 
@@ -582,6 +605,10 @@ async function removeMember(port: NetDev) {
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ifc-wire__act {
+  align-self: flex-start;
+  margin-top: 2px;
 }
 .ifc-ports {
   display: flex;

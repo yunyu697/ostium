@@ -15,6 +15,7 @@ export default {
     reset: "Reset Selection",
     cancel: "Cancel",
     save: "Save Configuration",
+    saved: "CPU balancing saved",
   },
   iface_risk_guard: {
     title: "Confirm action on current access interface",
