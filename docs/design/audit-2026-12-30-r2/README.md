@@ -1,0 +1,118 @@
+# R2 写入矩阵（L3 冲突 + L4 消解）：上网 + 安全
+
+> 口径来源：`docs/design/refocus-2026-12-27.md` §2.1 L3 / L4、§4 P3。范围 = 上网区（内外网设置、线路切换、DNS 与拦截、线路质量、路由与转发、IPv6、DDNS、测速）+ 安全区（防火墙、NAT 与映射、UPnP 与 DMZ、登录防护、证书、抓包）。
+> L3 判据：每个「可被写」的对象有一张写入矩阵，列出**全部写入方**，两两判互斥 / 叠加 / 覆盖。
+> L4 判据：每条冲突有唯一消解策略，且写在页面可见处；给复现步骤。
+> 源码基线：`a324aca7`（R1-F7 文档提交）。本段只做静态盘点与代码取证，不做真机写。
+> 机侧复现统一在 220 上做；220 当前不可达（`DT-2825`），凡标「待真机」的条目均在 220 恢复后补。
+
+## 0 结论摘要
+
+| # | 结论 | 证据 |
+| --- | --- | --- |
+| 1 | 上网 + 安全两区的写入口共 **214** 个（POST/PUT/DELETE，56 个 handler 文件），按对象归组后是 **22 个可写对象** | §1 表（机器枚举，正则取 `utoipa::path` 的方法 + 路径） |
+| 2 | 已确认**已消解**的冲突 1 条：静态 NAT4 表（手动 / UPnP 租约 / DMZ 三写入方）在三处统一校验里被判死 | `landscape-database/src/static_nat_mapping_v4/repository.rs:140`、`:148–172`、`:245–258` |
+| 3 | 已确认**不是冲突、只登记边界**的 2 条：`iface` 行不被 `wan_link` 写、CPU 软平衡单侧能力（R1-F3 挂账） | `landscape-database/src/wan_link/entity.rs:26`、`landscape/src/wan_service/mod.rs` |
+| 4 | 待判冲突候选 **8 条（C1–C8）**，其中 C1、C2、C5 是「同一对象两套模型」，风险最高 | §3 |
+| 5 | 本段不进产品代码；待判项按单项开 `R2-F*`，一项一批 | §4 |
+
+## 1 写入口全集（机器枚举）
+
+枚举方法（可复跑）：对 `landscape-webserver/src/**/*.rs` 全文匹配
+`utoipa::path\(\s*(get|post|put|delete|patch)\b[\s\S]{0,600}?path\s*=\s*"([^"]+)"`，
+保留非 GET 项，路径前缀按 `main.rs:248–268` 的 `nest` 拼回。
+
+| 域（前缀） | 写入口数 | 代表入口（方法 路径，handler 行） |
+| --- | --- | --- |
+| `/interfaces` | 11 | `POST /manage/{iface}`(136)、`POST /bridge`(153)、`DELETE /bridge/{name}`(169)、`POST /vlan`(187)、`DELETE /vlan/{name}`(203)、`POST /controller`(221)、`POST /zone`(242)、`POST /{iface}/status/{st}`(290)、`POST /{iface}/boot/{st}`(310)、`POST /{iface}/wifi_mode/{mode}`(330)、`POST /{iface}/cpu_balance`(366) |
+| `/services` | 9 | `PUT /wan`(57)、`DELETE /wan/{iface}`(72)、`PUT /lan`(57)、`PUT /dhcp_v4`(61)、`PUT /wifi`(59)、`PUT /lan_ipv6`(89)、`POST/PUT/DELETE /wan-links`(99/117/145) |
+| `/system`（上网相关） | 10 | `PUT /wan-failover`(1061)、`POST /wan-failover/probe`(1093)、`POST /wan-failover/failback`(1109)、`PUT /wan-quality`(937)、`POST /wan-quality/probe`(988)、`PUT /speedtest/config`(805)、`POST /speedtest/wan/run`(994)、`POST /iperf3/server/start`(854) 等 |
+| `/dns` | 16 | `POST/DELETE /service`(79/91)、`POST /service/cache/refresh`(145)、`POST /rules`(99)、`POST /rules/batch`(81)、`POST /redirects`(101)、`POST /redirects/batch`(58)、`POST /redirects/dynamic`(86)、`POST /upstreams`(72)、`POST /upstreams/batch`(57)、`POST/PUT/DELETE /provider_profiles`(47/79/98)、`POST/PUT/DELETE /ddns`(67/133/155)、`POST /ddns/{id}/sync`(98) |
+| `/system/config/edit/dns` | 2 | `POST /config/edit/dns/cache`(27)、`POST /config/edit/dns/doh`(57) |
+| `/nat` | 8 | `POST/PUT/DELETE /static_mappings/v4`(93/113/163)、`POST /static_mappings/v4/batch`(140)、`POST/PUT/DELETE /static_mappings/v6`(70/86/128) |
+| `/upnp` | 3 | `PUT /config`(91)、`DELETE /mappings/{rule_id}`(137)、`PUT /dmz`(85)、`DELETE /dmz`(133) |
+| `/firewall` | 2 | `POST /blacklists`(67)、`DELETE /blacklists/{id}`(82) |
+| `/cert` | 10 | `POST /certs`(71)、`POST /certs/{id}/issue`(146)、`/renew`(203)、`/revoke`(184)、`/cancel`(165)、`DELETE /certs/{id}`(128)、`POST /accounts`(36)、`/accounts/{id}/register`(95) 等 |
+| `/system`（安全相关） | 9 | `POST /safe-mode/start`(499)、`/apply`(554)、`/confirm`(649)、`/rollback`(692)、`POST /capture/start`(343)、`DELETE /capture/{id}`(502)、`PUT /config/management_access`(69)、`POST /auth/totp/*`(387/411/437)、`POST /fail2ban/*`(712–837) |
+| `/apps`（流量侧开关） | 4 | `POST /scopes/{id}/switch`(2707)、`/failback`(2747)、`/takeover`(2777)、`/standby`(3430)、`/reset-flapping`(2803) |
+
+> 全量行（含 `apps/*`、`docker/*`、`platform/*`、`geo/*`、`flow/*` 等非本轮范围）不入本文，见 `§1` 复跑方法。
+
+## 2 可写对象与全部写入方
+
+| 对象 | 持久化 | 写入方（全部） | 备注 |
+| --- | --- | --- | --- |
+| O1 `iface` 行（物理口 / VLAN / 桥） | sqlite `ostium_db.sqlite` `iface` 表 | 11 个 `/interfaces` 写入口；启动重放 `landscape/src/lib.rs:118`（xps_rps）；`app/iface_lifecycle.rs`（应用托管口生命周期） | 11 个入口各管**不同列**：`zone` / `enable_in_boot` / `enable_in_status` / `master_name` / `wifi_mode` / `xps_rps` |
+| O2 VLAN 子接口 | sqlite iface 行 | `POST /interfaces/vlan`、`DELETE /interfaces/vlan/{name}` | 删除走 `ip link del`，R1-F2 已加类型守卫 |
+| O3 桥 | sqlite iface 行 | `POST /interfaces/bridge`、`DELETE /interfaces/bridge/{name}`、成员 `POST /interfaces/controller` | 删桥前须先撤成员（R1 已核） |
+| O4 WAN 链路（两套模型） | sqlite `wan_link` 表 / `RouteWanServiceConfig` 配置 | `POST/PUT/DELETE /services/wan-links`、`PUT /services/wan`、`DELETE /services/wan/{iface}` | **C1** |
+| O5 LAN / DHCPv4 / WiFi / IPv6 服务 | sqlite 各服务表 | `PUT /services/{lan,dhcp_v4,wifi,lan_ipv6}` + 对应 `DELETE` | 与 O1 的 `zone` 联动：改 zone 会拆服务（`ensure_zone_change_allowed`，R1 §2.1） |
+| O6 线路切换策略 | `/root/.ostium/wan_failover.json` + `_state.json` + `_events.json` | `PUT /system/wan-failover`、`POST /failback`；**另** `apps/wiring` 的 `scopes/{id}/{switch,failback,takeover,standby,reset-flapping}` | **C2** |
+| O7 线路质量探测 | `wan_quality.json` + `wan_quality_history.json` | `PUT /system/wan-quality`、`POST /probe` | **C3**（与 O6 的探测节拍并存） |
+| O8 DNS 服务开关 | 运行时（`dns/service`） | `POST /service`、`DELETE /service`、`POST /service/cache/refresh`、`DELETE /service/cache` | 与 O9/O10 同域不同层 |
+| O9 DNS 上游 / 规则 / 重定向 / 提供商 | sqlite 各表 | `/dns/upstreams`、`/rules`、`/redirects`、`/provider_profiles` 各自 POST/PUT/DELETE + batch | 批量与单条是同一 store 的两个入口 |
+| O10 DNS 缓存 / DoH | SystemConfigEditor（init 配置） | `POST /system/config/edit/dns/cache`、`/doh` | **C5** |
+| O11 DDNS 作业 | sqlite | `/dns/ddns` POST/PUT/DELETE、`/sync`、`/cancel` | — |
+| O12 静态 NAT4 表（含 UPnP 租约与 DMZ） | sqlite `static_nat_mapping_v4` | 手动：`/nat/static_mappings/v4`（含 batch）；UPnP 租约：IGD 写入 + `DELETE /upnp/mappings/{rule_id}`；DMZ：`PUT/DELETE /upnp/dmz` | **已消解**（§0 第 2 条） |
+| O13 静态 NAT6 表 | sqlite `static_nat_mapping_v6` | `/nat/static_mappings/v6` POST/PUT/DELETE/batch | **C4** |
+| O14 UPnP 配置（开关 / 白名单） | sqlite | `PUT /upnp/config` | 与 O12 的租约面分离 |
+| O15 防火墙黑名单 | sqlite + eBPF map | `POST /firewall/blacklists`、`DELETE /blacklists/{id}` | eBPF 同步由存储变更驱动 |
+| O16 整份 init 配置（安全模式） | `/root/.ostium/revisions/*` + 基线快照 | `POST /safe-mode/{start,apply,confirm,rollback}` | **C6** |
+| O17 管理面（管理口 / 管理地址） | init 配置 + iface 行 | `PUT /system/config/management_access`；间接：`/interfaces` 改管理口 `zone`/`boot`/`status` | **C7** |
+| O18 登录防护 | sqlite / 系统服务 | `POST /auth/totp/{setup,enable,disable}`、`POST /platform/fail2ban/{install,start,stop,config,unban,...}` | **C8** |
+| O19 证书 / ACME 账户 | sqlite + 磁盘证书 | `/cert/certs/*`、`/cert/accounts/*` | — |
+| O20 抓包会话 | 磁盘 pcap + 运行进程 | `POST /system/capture/start`、`/capture/{id}/stop`、`DELETE /capture/{id}` | — |
+| O21 mDNS 反射配置 | sqlite/json | `PUT /system/mdns-reflect`、`POST /mdns-reflect/events/clear` | 设置页卡 + 拓扑入口同一 store |
+| O22 测速配置 | `speedtest.json` | `PUT /system/speedtest/config`、`/iperf3/server/{start,stop}`、`POST /wan/run` | 服务在跑改端口 → `SpeedtestConflict`（R1 §2.4 已核） |
+
+## 3 冲突判定（逐条）
+
+### 已消解
+
+**O12 静态 NAT4 表** —— 三个写入方共用一条存储链，冲突在三处统一拒：
+
+| 冲突对 | 判定 | 消解 | 证据 |
+| --- | --- | --- | --- |
+| DMZ 全端口 vs 另一条 DMZ | 互斥 | 已有 `full_port` 行时新建/启用被拒，文案给出既有规则 id | `repository.rs:140` |
+| 手动规则 vs UPnP 租约（同 `wan_port` + 同协议） | 互斥 | `validate_no_static_port_overlap` 拒，报「已被 enabled 静态映射占用」 | `repository.rs:148–172` |
+| 任意静态映射 vs NAT 动态端口段 | 互斥 | `validate_no_dynamic_port_overlap` 拒，附链路名 | `repository.rs:245–258`、`config4.rs:219` |
+| DMZ 兜底 vs 显式规则 | 叠加（设计如此） | DMZ 只兜「未被显式规则占用的端口」，界面给 `excluded_by_rules` 计数 | `upnp/dmz.rs:96–101` |
+
+**L4 缺口（登记，待核）**：三条拒绝的文案是否在页面可见处（`static_nat.port_conflict` / `config.invalid` 的 reason 是否原样显示，而不是被兜成通用「保存失败」）。→ `R2-F*` 候选。
+
+### 登记边界（不是冲突）
+
+| 项 | 证据 |
+| --- | --- |
+| `wan_link` 不写 `iface` 表：只存 `attach_iface_name`，`iface` 行仍由 11 个 `/interfaces` 入口单写 | `landscape-database/src/wan_link/entity.rs:26`、`landscape/src/wan_link_service/mod.rs:1060`（只 `upsert_preserving_chain_id` 到 wan_link store） |
+| NAT 规则上的 `wan_link_id` 与 `wan_iface_name` 是双写镜像（一对象两写法），由仓库层解析回写 | `landscape-database/src/wan_link/repository.rs:110–126` |
+
+### 待判冲突候选
+
+| 编号 | 冲突对 | 初判 | 需核实什么 | 状态 |
+| --- | --- | --- | --- | --- |
+| C1 | `WanLinkConfig`（`/services/wan-links`）vs `RouteWanServiceConfig`（`PUT /services/wan`） | 疑「覆盖」：同一物理口的 WAN 服务两套模型 | ① 两者是否落在同一 iface 服务；② 后写的一方是否静默盖掉另一方；③ 界面里 `PUT /wan` 是否仍可达（R1 记录服务弹窗走 wan-links，`WAN 路由` 行另走 `PUT /route/wan/config`） | 待核 |
+| C2 | `/system/wan-failover`（整机主备）vs `apps/wiring scopes/{id}/switch|standby|takeover`（分流域出口） | 疑「两套切换语义被当成一套」 | ① scope 的 `standby/primary` 指哪一层（默认出口 / 分流域出口）；② 两者同时启用时谁赢；③ 两个页面是否互相提示 | 待核 |
+| C3 | O6 的 `check_interval_secs` 探测 vs O7 的 `interval_secs` 探测 | 叠加（可接受），但界面须写明是两套节拍 | 两页是否各自声明「另一套也在探测同一链路」 | 待核 |
+| C4 | NAT6 表无端口重叠校验 | 疑「缺口」 | v6 映射的冲突键是什么（端口 / 前缀）；UPnP 是否会写 v6 | 待核 |
+| C5 | `/dns/upstreams` vs `/system/config/edit/dns/{cache,doh}` | 疑「两套 DNS 配置源」 | cache/DoH 走 SystemConfigEditor 改 init 配置、upstream 走 sqlite；同一份运行时 DNS 由谁组装 | 待核 |
+| C6 | 安全模式 `apply` vs 上述全部写入口 | 覆盖（设计如此） | apply 的覆盖面（整份 init 配置？含 sqlite 表？）、超时回滚是否覆盖 sqlite | 待核 |
+| C7 | 改管理口 `zone`/`boot`/`status` vs 管理面自身可达性 | 互斥（自锁） | 前端 risk guard 覆盖哪些动作（`iface_risk_guard` 是否只在部分入口挂） | 待核 |
+| C8 | TOTP 与 fail2ban 两套登录防护 | 叠加（不同层） | 是否有「只开一个」的误导性文案 | 待核 |
+
+## 4 待修项登记（初版，逐条单项开工）
+
+| 编号 | 事项 | 出处 | 状态 |
+| --- | --- | --- | --- |
+| R2-a | 写入口全集 + 22 对象清单（本文 §1/§2） | 本段 | 本轮 |
+| R2-b1 | C1 WAN 两套模型判定与消解 | §3 C1 | 待开工 |
+| R2-b2 | C2 切换两套语义判定与消解 | §3 C2 | 待开工 |
+| R2-b3 | C3–C8 逐条判定 | §3 | 待开工 |
+| R2-c | 消解策略落页面可见文案 | L4 判据 | 待开工 |
+
+## 5 复现步骤模板（220 恢复后按此执行）
+
+1. 读侧：`GET` 该对象的列表接口，记录写前快照（含 `id` / `updated_at`）。
+2. 写侧：按矩阵顺序**逐个写入方各写一次**，每次写后立刻 `GET` 回读同一对象。
+3. 判定：后写是否让先写的字段变化（覆盖）／两方字段并存（叠加）／第二次写被拒（互斥，记 `error_id`）。
+4. 证据：`[status] method path :: body` 逐行输出 + 回读 JSON 片段；真机截图只留本机，不入仓。

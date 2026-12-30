@@ -2267,3 +2267,24 @@ errText = e?.displayed ? t("common.see_notice") : (e?.message ?? String(e))
 #### 判死
 
 - 判死「内联文案继续显示后端 message」：那是英文原文，既不对齐中文界面，也把同一件事说了两遍。
+
+## 6.65 R2 起口径：冲突判据从「谁写」落到「谁让位」（2026-12-30 · R2-a）
+
+可靠性 L3 / L4 的第一段是**把写入方数清楚**，再判每条冲突怎么解。盘点落在 `docs/design/audit-2026-12-30-r2/README.md`：上网 + 安全两区 214 个写入口（机器枚举，正则取 `utoipa::path` 的方法与路径），归组 22 个可写对象。
+
+三条已定的判定口径：
+
+| 情形 | 判定 | 例子 |
+| --- | --- | --- |
+| 同一对象多写入方，但入口各写**不同列** | 不是冲突，登记边界 | `iface` 行 11 个入口各管 `zone` / `enable_in_boot` / `enable_in_status` / `master_name` / `wifi_mode` / `xps_rps`；`wan_link` 不写 `iface` 行（只存 `attach_iface_name`） |
+| 同一对象多写入方，落在**同一条存储链**上 | 冲突，必须在存储层拒 | 静态 NAT4 表（手动 / UPnP 租约 / DMZ）三处统一校验：`full_port` 唯一、端口不重叠、不落动态端口段 |
+| 同一对象有**两套模型** | 最高风险，先判再改 | `WanLinkConfig`（`/services/wan-links`）与 `RouteWanServiceConfig`（`PUT /services/wan`）；`/system/wan-failover` 与 `app-wiring scopes/{id}/switch` |
+
+#### 判据（新立）
+
+12. **冲突的消解必须写在存储层或页面可见处，二者取一**：能被后端拒的（互斥）一律在 `checked_set` 路径拒并给 `error_id`；不能拒的（叠加）必须在页面写清「谁让谁」或「还有哪一套在跑」。
+
+#### 判死
+
+- 判死「用前端灰按钮当冲突消解」：灰掉只是这一次点不到，接口与第二套模型照样能写。
+- 判死「靠文案让用户自己推」：两套切换/两套探测并存时，不写「另一套也在探测」就等于让用户以为改一处就改了全部。
