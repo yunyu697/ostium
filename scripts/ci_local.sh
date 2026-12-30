@@ -94,6 +94,10 @@ gates_for_range() {
     local range="$1" f out="" want_rust=0 want_c=0 want_fe=0 want_scripts=0 want_docs=0
     while IFS= read -r f; do
         case "${f}" in
+            # 这五个文件里有「可空语义」判据表（scripts/check_nullable_docs.py），
+            # 后端文档注释掉了必须有人发现，所以它们同时算 scripts 面的改动。
+            landscape-webserver/src/system/wan_failover.rs|landscape-webserver/src/system/wan_quality.rs|landscape-webserver/src/system/safe_mode.rs|landscape-webserver/src/system/capture.rs|landscape-common/src/dns/status.rs)
+                want_rust=1; want_scripts=1 ;;
             landscape-ebpf/src/bpf/*) [[ "${f}" == *vmlinux.h ]] && continue; want_c=1 ;;
             *.rs|Cargo.toml|Cargo.lock|rust-toolchain*) want_rust=1 ;;
             landscape-webui/*) want_fe=1 ;;
@@ -287,6 +291,9 @@ scripts_check() {
     bash scripts/check_error_toast.sh || return 1
     envelope_check
     extractor_check
+    # 可空语义：§2.1 那批字段必须带字段级文档（utoipa 会带进 OpenAPI），删一行就红。
+    python3 scripts/check_nullable_docs.py --self-test >/dev/null || return 1
+    python3 scripts/check_nullable_docs.py || return 1
     interceptor_check
 }
 

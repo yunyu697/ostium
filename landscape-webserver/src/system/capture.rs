@@ -47,6 +47,7 @@ pub struct CaptureMeta {
     pub note: String,
     pub seconds: u32,
     pub created_at: u64,
+    /// 抓包结束时间（秒）；`null` = **仍在跑**（不是「0 秒就结束」）。
     #[serde(default)]
     pub ended_at: Option<u64>,
     #[serde(default)]

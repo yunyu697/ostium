@@ -96,9 +96,14 @@ pub struct WanQualitySample {
     pub sent: u32,
     pub received: u32,
     pub loss_pct: f32,
+    /// 延迟均值（毫秒）。这一笔没测到 ICMP 回复时为 `null`，**不是 0 ms**：
+    /// 100% 丢包的那一笔只有 `loss_pct`、没有延迟。
     pub rtt_avg_ms: Option<f32>,
+    /// 延迟最小值（毫秒）；无有效回复时为 `null`，不拿 0 顶替。
     pub rtt_min_ms: Option<f32>,
+    /// 延迟最大值（毫秒）；无有效回复时为 `null`，不拿 0 顶替。
     pub rtt_max_ms: Option<f32>,
+    /// 抖动（毫秒），由相邻有效回复的差值算；有效样本不足两笔时为 `null`，不是 0 ms。
     pub jitter_ms: Option<f32>,
 }
 
@@ -109,8 +114,11 @@ pub struct WanQualityTargetView {
     pub iface: String,
     pub host: String,
     pub enabled: bool,
+    /// 该目标最近一笔样本；`null` = 这个目标**还没出过样本**（不是「样本读数都是 0」）。
     pub latest: Option<WanQualitySample>,
     pub samples: Vec<WanQualitySample>,
+    /// 最近一次探测失败的原因；`null` = 没有留下失败记录，**不等于探测成功**
+    /// （成功要看 `latest` 是否非空且 `loss_pct` 合理）。
     pub last_error: Option<String>,
 }
 
@@ -118,6 +126,7 @@ pub struct WanQualityTargetView {
 pub struct WanQualitySnapshot {
     pub enabled: bool,
     pub interval_secs: u64,
+    /// 快照最近写入时间（秒）；`null` = 到现在一次都没写过快照。
     pub updated_at: Option<u64>,
     pub targets: Vec<WanQualityTargetView>,
     /// 本机是否有可执行的 `ping`；没有时只能保存配置，探测会报错。

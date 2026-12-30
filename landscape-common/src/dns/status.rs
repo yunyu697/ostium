@@ -22,10 +22,17 @@ pub enum FlowDnsPhase {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct FlowDnsStatus {
+    /// Last TCP listener build error for this flow. `null` does **not** mean healthy:
+    /// it only means no error is currently recorded. Read `phase` together with it,
+    /// and never treat a missing error as success.
     pub tcp_error: Option<String>,
+    /// Last DoH listener build error for this flow. `null` has the same meaning as
+    /// `tcp_error`: no error recorded, not proof of health.
     pub doh_error: Option<String>,
     pub flow_id: u32,
     pub phase: FlowDnsPhase,
+    /// Last failure of any kind for this flow. `null` = nothing recorded; whether the
+    /// flow is actually serving is what `phase` says.
     #[cfg_attr(feature = "openapi", schema(required = false, nullable = true))]
     pub last_error: Option<String>,
     pub revision: u64,
@@ -56,6 +63,8 @@ pub enum DnsServicePhase {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct DnsServiceStatus {
+    /// DoH runtime config currently advertised to LAN clients. `null` = DoH is not
+    /// being advertised (an ordinary "off", not an error).
     pub advertised_doh: Option<crate::sys_config::DohRuntimeConfig>,
     pub phase: DnsServicePhase,
     pub total_flows: u32,

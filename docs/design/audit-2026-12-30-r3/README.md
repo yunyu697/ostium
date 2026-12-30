@@ -13,7 +13,8 @@
 | 3 | 已有 **4 处三态样板**可照抄（`healthy === true/false` 其余未知、`loss_pct != null`、`rtt_avg_ms === null` 单独占位、`active_sessions === null` 单独占位） | §2.4 |
 | 4 | 实违例 **4 类**（V1 / V2 / V4 / V5）。V3 在 R3-F2 复核时撤销（判重：`?? 0` 只进纵轴尺度，摘要读数本已三态）；V6 在 R3-F4 复核时判死（`rated_mbps` / `overhead` 的 `0` 是后端契约里写明的「未设置」，且 `update_wan_link` 整替，写 0 与缺字段等价） | §2.3 / §4.4 |
 | 5 | 判据侧：`LANDING.md` §6.65 判据 12 / 13 原都没有「什么情况下会错」与反例用例 → B 类缺口；同一判据在两处有等价表述（判据 13 与 `audit-2026-12-30-r2/README.md` §3.1 C7、§4.2）。**R3-F5 已补**：两处各两行 + 各一条可回放反例，R2 §4.2 改成指向；补的过程里新闸抓到 1 处真违例（PPPoE 直调 `change_zone`）已修 | §3 / §4.5 |
-| 6 | 待修项 7 条进 §4（R3-F1–F7，F4 判死、F5 已完成），按单项批推进；**另记 R3-F9**：`TODO.md` 表结构机核不可行（旧表只能核到 124/145），已由 `scripts/todo_count.py` + `docs` 门禁收口 | §4 |
+| 6 | 待修项 7 条进 §4（R3-F1–F7，F4 判死、F5 已完成、F6 已出代码并加闸），按单项批推进；**另记 R3-F9**：`TODO.md` 表结构机核不可行（旧表只能核到 124/145），已由 `scripts/todo_count.py` + `docs` 门禁收口 | §4 |
+| 7 | R3-F6 的核对口径踩了一次坑：Plan 里「`openapi.json` 中字段 `description`」不能按「顶层有没有 `description`」判——utoipa 对 `Option<组件>` 把描述写在 `oneOf[0]` 的 `$ref` 兄弟位，单值响应结构还被信封内联、根本不在 `components.schemas`。按顶层判会报 72 处「缺」，实际 28 个字段全有；真正的缺口是**描述会被删掉没人发现**，故加 `scripts/check_nullable_docs.py` 接进 `scripts` 门禁 | §4.6 |
 
 ## 1 机器枚举方法与读数
 
@@ -69,6 +70,8 @@
 | `SafeModeStatus` | `session` / `outcome`（另 `applied_revision` / `backup_revision`） | `/root/.ostium/safe-mode/` 下的会话与结果文件 | `session: None` = 没有进行中的会话 | `safe_mode.rs:52–73` |
 | `DnsStatus` | `tcp_error` / `doh_error` / `last_error` / `advertised_doh` | 运行时观测 | `None` ≠「无错误」，须与 `enabled` 一起读 | `landscape-common/src/dns/status.rs:25–30,59` |
 | `CaptureSnapshot` | `ended_at` | 抓包会话元数据 | 可空 = 仍在跑 | `capture.rs:51,76` |
+
+> 本表的「可空语义」列已写进 API 契约（R3-F6，落点与核对口径见 §4.6）：28 个可空字段在代码里都有字段级 `///`，utoipa 带进 OpenAPI，`scripts/check_nullable_docs.py` 钉住不许删。结构名与代码真身有两处不对应，以 §4.6 为准（`DnsStatus` → `FlowDnsStatus` + `DnsServiceStatus`；`CaptureSnapshot.ended_at` → `CaptureMeta.ended_at`）。
 
 ### 2.2 前端都已经把「未知」当成了什么
 
@@ -135,7 +138,7 @@
 | R3-F9 | `TODO.md` 表结构机核不可行 | 脚本计数 = 表头；列数异常行判红 | 已完成（2026-12-31）：异常不止「状态黏进上一列」——R1-F3 整行断成 3 条物理行（格内 `t` 被写成 TAB）、N42 行尾与 N37 整行并成一行、7 处格内 `|` 未转义、N39a/N39b/N55 状态前缺分隔符；合计 148 行、异常 8 行、N37 整条旧表查不到。修好后按状态词核到 148/148（旧表只到 124/145）。闸为 `scripts/todo_count.py`（列数 / 状态列词头 / 3 列表按段归属；`--self-test` 5 例回放，`--write` 出表头）+ `docs` 门禁；回放表头改 147 → 红，复原 → 绿 |
 | R3-F7 | V4 的下一层：`lib/overview.ts` 的 `sumIfaceStats` / `toIpRates` 仍逐口 `\|\| 0`（hero 合计与带宽曲线、目标排行的源） | 未读到某口的读数时，合计与曲线不再用 0 补位；缺口在曲线上画成断点而不是掉到 0 | 单独立项：要改 `TrafficSample.down/up` 类型并让 `BandwidthChart` 认空段，不与本批混做 |
 | R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 已完成（2026-12-30）：判据 12 补「第 N+1 个入口天然绕过」+ 闸 `zoneChangeSingleExit.test.ts`；判据 13 补「mask 不按前缀收敛」+ `prefix_contains` 回放（1 红 1 绿 → 复原 2 绿）；R2 §4.2 改指向。副产品：闸当场抓到 `views/NetSettings.vue` 直调 `change_zone`，已一并收敛。见 §4.5 |
-| R3-F6 | 后端字段来源标注：§2.1 八张结构的可空语义写进 OpenAPI 描述 | `openapi.json` 中上述字段 `description` 含「可空 = 什么」；`frontend-types` 重生后类型注释可见 | 无 |
+| R3-F6 | 后端字段来源标注：§2.1 八张结构的可空语义写进 OpenAPI 描述 | `openapi.json` 中上述字段 `description` 含「可空 = 什么」；`frontend-types` 重生后类型注释可见 | 已完成（2026-12-31）：28 个可空字段全部带字段级 `///`，重生的 spec 里逐个有 `description`（组件与信封内联两条路径都核过）；新增闸 `scripts/check_nullable_docs.py`（`scripts` 门禁，删一行 `///` 即红）。见 §4.6 |
 
 > 顺序建议：R3-F2 → R3-F3 → R3-F5 → R3-F6 → R3-F4（R3-F4 要先核后端字段缺省语义）。
 
@@ -220,6 +223,40 @@
   - 后绿：复原 → 2 绿。
 
 **去重**：`audit-2026-12-30-r2/README.md` §4.2 的「消解策略」段落原先与 `LANDING` 判据 13 同义重复，改成一句指向 + 只留落点；§3.1「另两个入口直接调 API」行补「均已收敛到唯一出口（R2-F2）」，并把 PPPoE 建链的「仍直调、由后端兜底」更新为「R3-F5 已收敛」。
+### 4.6 R3-F6 落点：可空语义写进 API 契约
+
+**结构名与代码真身不是一对一**（先对齐，再动手）：§2.1 的 `DnsStatus` 在代码里拆成 `FlowDnsStatus`（`tcp_error` / `doh_error` / `last_error`）与 `DnsServiceStatus`（`advertised_doh`）；`CaptureSnapshot.ended_at` 的真身在 `CaptureMeta`（`CaptureSnapshot` 只装集合）；`SafeModeStatus.session` 的可空语义落在 `SafeModeSession` 两字段上。
+
+| 件 | 落点 | 写了什么 |
+| --- | --- | --- |
+| 链路探测 | `landscape-webserver/src/system/wan_failover.rs` | `WanFailoverLinkView`：`healthy`「`null` = 尚未探测，不是不健康」、`loss_pct` / `rtt_avg_ms` / `jitter_ms`（没测到 ≠ 0）、`last_probe_ts`、`last_error`（`null` ≠ 探测成功）；`WanFailoverSnapshot`：`primary_link_id`（`null` = 没配主链路）、`active_link_id`（`null` = 没有出口在跑）、`state_since`、`last_switch_ts`、`last_switch_reason`、`active_sessions`（`null` = 读数拿不到，不等于 0） |
+| 质量采样 | `landscape-webserver/src/system/wan_quality.rs` | `WanQualitySample` 四个延迟字段「`null` = 该次没测到」；`WanQualityTargetView.latest`（`null` = 这目标还没出过样本）/`last_error`；`WanQualitySnapshot.updated_at`（`null` = 一次没写过） |
+| 安全模式 | `landscape-webserver/src/system/safe_mode.rs` | `SafeModeStatus.session`（`null` = 没有进行中的会话）/`outcome`（`null` = 从没跑过）；`SafeModeSession.applied_revision` / `backup_revision` |
+| DNS | `landscape-common/src/dns/status.rs` | `FlowDnsStatus` 三个 error 字段「`null` 只表示没记录错误，不等于健康，要连 phase 一起读」；`DnsServiceStatus.advertised_doh`（`null` = 没在广播） |
+| 抓包 | `landscape-webserver/src/system/capture.rs` | `CaptureMeta.ended_at`（`null` = 仍在跑） |
+
+**utoipa 把描述放在哪（这决定「怎么核」）**：字段文档会变成 JSON Schema 的 `description`，但位置分三种——`Option<原始类型>`（如 `Option<i64>`）→ `{"type": ["integer","null"], "description": …}` 在属性顶层；`Option<组件类型>`（如 `latest: Option<WanQualityTargetView>`）→ `{"oneOf": [{"$ref": …, "description": …}, {"type": "null"}]}`，**描述挂在 `$ref` 的兄弟位，不在属性顶层**；信封 `LandscapeApiResp<T>` 里 `data` 是内联展开的，单值响应结构（`WanFailoverSnapshot` / `WanQualitySnapshot` / `SafeModeStatus`）根本不出现在 `components.schemas`，只在各路径的 `data.properties` 里。
+
+**所以「只查顶层 `description`」的脚本必误报**——本批第一版核对脚本就报了「24 个字段 140 处、72 处缺描述」，实际上 140 处里绝大多数是 `frp` / `wireguard` / `wol` / `platform/*/releases` / `power-health` / `AlertDelivery` 的同名字段（`last_error` / `updated_at` / `latest` 全仓大量重名），属于统计口径错，不是缺口。口径改成「按结构名定位 + 接受 `oneOf[0].description` + 单值结构查信封内联处」之后，28 个字段逐个有描述。
+
+**证据（`python3` 读 `landscape-types/openapi.json`）**
+
+- `components.schemas` 内逐个有描述：`WanFailoverLinkView` 6/6、`WanQualitySample` 4/4、`WanQualityTargetView` 2/2、`SafeModeSession` 2/2、`FlowDnsStatus` 3/3、`DnsServiceStatus` 1/1、`CaptureMeta.ended_at` 1/1。
+- 信封内联处有描述：`GET /api/v1/system/wan-failover` 的 `data.active_link_id` / `active_sessions` / `state_since` 等、`GET /api/v1/system/safe-mode` 的 `data.session` / `outcome`、`GET /api/v1/system/wan-quality` 的 `data.updated_at`（原文「`null` = 到现在一次都没写过快照」）。
+- 不在 §2.1 名单、故未逐字段加：`WanQualityBucketView` / `WanQualitySegmentView` / `WanQualitySummaryView` 的 `rtt_avg_ms` ——这三个结构级文档已写「缺样本时保持 `None`，不拿 0 顶替」，语义在结构层已成立，不重复。
+
+**闸（这条才是重点：描述会被人删掉）**：`scripts/check_nullable_docs.py` 把「哪些结构的哪些字段必须有字段级 `///`」钉成一张表（10 组 / 28 字段），四条判据各写会错：
+- 结构或字段找不到 → 红（字段改名、结构删掉都算，逼人来改表，不允许静默跳过）；
+- 字段不再是 `Option<…>` → 红（判据前提变了）；
+- 字段上方没有 `///`（中间夹 `#[serde(...)]` / `#[schema(...)]` 仍算有）→ 红；
+- 只看 `Option` 字段（非可空字段不影响「`null` 怎么读」这条判据）。
+
+接进 `scripts` 门禁（`check_nullable_docs.py --self-test` + 正向），并在 `gates_for_range` 里把这五个 `.rs` 文件同时映射到 `scripts` 面——否则改后端永远不跑 `scripts` 门禁，闸等于没接。
+- 自检 5 例：正常绿、缺 `///` 红、属性夹中间仍绿、改非 `Option` 红、结构改名红。
+- 真数据回放：删掉 `WanFailoverSnapshot.active_sessions` 的文档行 → `FAIL wan_failover.rs: WanFailoverSnapshot.active_sessions 没有字段级 //////`、`FAIL|scripts|3s`；复原 → `PASS scripts 3s`。
+- 门禁读数：`--only check,fmt,frontend-types,scripts,docs` → check 34s / fmt 2s / frontend-types 36s / scripts 3s / docs 0s 全绿。
+
+**类型重生**：`cargo test -p landscape-webserver export_openapi_json -- --ignored --nocapture` + `bash gen_ts_bindings.sh --force`（orval v8.18.0）。产物 `landscape-types/openapi.json` 与 `src/api/**` 均被 gitignore，重生成后 `git status` 看不到，属正常。
 ## 5 复现模板
 
 ```powershell

@@ -133,13 +133,21 @@ pub struct WanFailoverLinkView {
     pub name: String,
     pub iface: String,
     pub role: String,
+    /// 最近一轮探测是否健康。`null` = **尚未探测过**，不是「不健康」：
+    /// 界面必须把未知与 false 分开表达，不能默认落成功色或失败色。
     pub healthy: Option<bool>,
+    /// 同一轮探测的丢包率（%）。尚未探测为 `null`，不是 0%。
     pub loss_pct: Option<f32>,
+    /// 同一轮探测的延迟均值（毫秒）。尚未探测为 `null`，不是 0 ms。
     pub rtt_avg_ms: Option<f32>,
+    /// 同一轮探测的抖动（毫秒）。尚未探测或有效样本不足两笔为 `null`。
     pub jitter_ms: Option<f32>,
     pub consecutive_failures: u32,
     pub consecutive_successes: u32,
+    /// 最近一次探测时间（秒）；`null` = 从未探测。
     pub last_probe_ts: Option<u64>,
+    /// 最近一次探测失败的原因；`null` = 这一轮没留下失败记录，**不等于探测成功**
+    /// （成功要看 `healthy`）。
     pub last_error: Option<String>,
 }
 
@@ -157,6 +165,7 @@ pub struct WanFailoverEvent {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct WanFailoverSnapshot {
     pub enabled: bool,
+    /// 配置里的主链路；`null` = 没有配置主链路（不是「主链路挂了」）。
     pub primary_link_id: Option<Uuid>,
     pub standby_link_ids: Vec<Uuid>,
     pub check_interval_secs: u64,
@@ -167,13 +176,18 @@ pub struct WanFailoverSnapshot {
     pub max_loss_pct: f32,
     pub max_rtt_ms: f32,
     pub probe_host: String,
+    /// 当前承载出口；`null` = 没有出口在跑（与「出口是主链路」不是一回事）。
     pub active_link_id: Option<Uuid>,
     pub state: WanFailoverState,
     pub state_label: String,
     pub state_reason: String,
+    /// 进入当前状态的时间（秒）；`null` = 状态还没建立过（例如刚启动、还没判过一次）。
     pub state_since: Option<u64>,
+    /// 最近一次切换的时间（秒）；`null` = 从未切换过。
     pub last_switch_ts: Option<u64>,
+    /// 最近一次切换的原因；`null` = 从未切换过（不是「切换了但没说原因」）。
     pub last_switch_reason: Option<String>,
+    /// 走当前出口的活动会话数；`null` = 读数拿不到（**不等于 0 条**）。
     pub active_sessions: Option<u32>,
     pub sticky_state: String,
     pub probe_available: bool,

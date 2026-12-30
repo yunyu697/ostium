@@ -49,7 +49,9 @@ pub struct SafeModeSession {
     pub expires_at: u64,
     pub max_expires_at: u64,
     pub heartbeat_at: u64,
+    /// 本次会话实际应用到的配置版本；`null` = 会话刚建立、还没应用。
     pub applied_revision: Option<String>,
+    /// 应用前自动备份的版本；`null` = 没有备份（即还没应用过，不是备份丢了）。
     pub backup_revision: Option<String>,
     pub baseline_sha256: String,
     pub last_error: String,
@@ -67,9 +69,12 @@ pub struct SafeModeOutcome {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct SafeModeStatus {
     pub active: bool,
+    /// 进行中的安全模式会话；`null` = **没有进行中的会话**（不是「会话已结束」：
+    /// 已结束的读法在 `outcome` 里，两者互不替代）。
     pub session: Option<SafeModeSession>,
     pub seconds_left: u64,
     pub now: u64,
+    /// 最近一次会话的结果；`null` = 从来没跑过安全模式。
     pub outcome: Option<SafeModeOutcome>,
 }
 
