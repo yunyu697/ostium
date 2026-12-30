@@ -2001,3 +2001,52 @@ N3-c 扫目录时抓到 `/apps/manage` 单次加载 6 次 400：`GET /apps/{adgu
 判死「页面自己再弹一次」与「本地 `String()` 版 `errorText`」；判据口径：同一次失败在界面上只能有一条提示，且提示必须是给人看的话。
 
 原图：`/wol` 冲突现场 2560×1440 与 1440×900 各一张（两张均只一条 toast），图随本节交付。
+
+## §6.58 N70：测速「在跑」标记改为租约复位，客户端断开不再卡 true（`26.14.14`）
+
+#### 起因（先复现，再改）
+
+N68 在 `/speedtest` 取失败现场时是人为中断的：点「开始测速」后立刻关页面，POST 被掐断，面板从此永远显示「正在测速」、5 秒轮询不停，只能 `systemctl restart ostium` 复位。`26.14.13` 上按同一动作实测（`curl --max-time 3` 起测速后断开）：
+
+| 读数时刻 | `wan_running` | `wan_history` | `last_error` |
+|---|---|---|---|
+| t+0s（断开瞬间） | `true` | 0 | 空 |
+| t+62s | **`true`** | 0 | 空 |
+
+根因在 axum 的取消语义：客户端断开时整条 handler future 被丢弃，`run_wan_speed(&config).await` 之后的 `WAN_RUNNING.store(false)` 永远执行不到。这不属于错误路径，`catch` 抓不到；也不能靠给 handler 加超时——被取消之后没有"之后"。`iperf3` 那条 handler 是同一个写法，同一个缺口。
+
+#### 改法三条
+
+1. **标记改由租约持有**。`RunLease(&'static AtomicBool)`：`acquire` 用 `compare_exchange` 抢标记，`Drop` 里复位。任何路径（正常结束、出错、panic、被取消）都必然过 `Drop`，不存在"某条路径忘了 `store(false)`"的形态。两个原子量从 `Lazy<AtomicBool>` 换成普通 `static`，才拿得到 `&'static`。
+2. **租约跟着后台任务走，而不是跟着 HTTP 请求走**。handler 只做三件事：抢租约、`tokio::spawn(run_wan_speed_task(config, lease))`、等结果。测速链（curl 下载/上传、latency）与落库（历史 `insert` + `truncate`、`last_error`）全在任务体里，`drop(lease)` 在写库之前。于是客户端断开只丢掉这次响应，**测速本身跑完并把结果写进历史**。`iperf3` 同样处理（`run_iperf3_task`）。
+3. **前端轮询加上限**。`Speedtest.vue` 的 5 秒轮询在"在跑"状态超过 10 分钟（后端最慢一轮 ≈ 下载 120s + 上传 120s + 延迟 30s）就不再打接口，读到不在跑即重置计时。这是兜底：万一将来又把标记写坏，界面不跟着无限轮询。
+
+单测 `run_lease_is_exclusive_and_self_releasing`：占着时第二次必被拒、不同标记互不阻塞、离开作用域复位后可再拿。
+
+#### 220 实测（`26.14.14`，提交 `55e06198d`）
+
+反证（修后同步骤：POST `--max-time 3` 断开客户端，每 5 秒读一次）：
+
+| 读数时刻 | `wan_running` | `wan_history` |
+|---|---|---|
+| t+05s | `true` | 0 |
+| t+10s | **`false`** | **1** |
+| t+15s…t+60s | `false` | 1 |
+
+- 判据「60 秒内落 false」达标，实测 **10 秒内**。
+- 顺带补上修前丢掉的那一格：历史里落下了那次的读数 **下行 50.5 Mbps / 上行 23.2 Mbps / 延迟 5 ms**，下载量 25,000,000 B、耗时 3.96s（修前这一格是 0 条，等于结果和状态一起丢）。
+- 互斥没被削弱：同一次运行内紧接着再发一次 POST → `409 {"error_id":"speedtest.conflict","message":"已有 WAN 测速在运行"}`；跑完 `wan_running=false`、`hist=2`。
+
+发布链：全量 17 项门禁全绿（`full=1 web=0 gates=17 sha=55e06198d`，06:11:05Z）→ Rust release 构建 16m51s（06:28:44Z `build ok`）→ 部署 06:29:20Z，**章到部署 18m15s**。二进制 `72,588,144 B` / sha256 `f4e46bd6…`（备份 `bak-deploy-55e06198d-20261230-142845`），静态 `index 9eaf0a36…`、`PRUNED 0 / PRUNE_MISSING 0`、`/api/version` = `26.14.14 / git 55e06198d / web_git 55e06198d`。
+
+#### 界面（机侧两档）
+
+同一页面在两档都读到：`正在测速` 文案 **不出现**、最近读数 `下行 50.5 Mbps / 上行 23.2 Mbps / 延迟 5 ms / 测试时刻 2026-12-30 14:30:58`、历史「显示 1 / 5」、`overflowX 0`、`pageerror` 空。
+
+原图：`/speedtest` 工作点 2560×1440 与 1440×900 各一张，图随本节交付。
+
+#### 判死与降级
+
+- 判死「把 `store(false)` 挪进 catch」：取消不是错误路径，catch 不会执行。
+- 判死「给 handler 套超时」：超时同样走"取消"，还是到不了复位那行。
+- 降级：被取消的 cURL 子进程不做 kill（`--max-time` 自终止，最长 120s），因此不引入进程管理复杂度；被断开的那一轮不往 `last_error` 写"中断"，因为任务本身跑完了、不是失败。

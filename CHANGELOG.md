@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.14.14 — 2026-12-30
+
+### 测速「在跑」标记改为租约复位：客户端断开不再卡「正在测速」（N70）
+
+- 起因：点「开始测速」后立刻关页面（POST 被客户端掐断），后端 `wan_running` 一直停在 `true`，面板此后永远显示「正在测速」、5 秒轮询不停，只能重启服务复位，内存历史里也拿不到那次结果。`26.14.13` 上实测断开后 t+62s 仍为 `true`、`wan_history` 0 条。
+- 根因：axum 在客户端断开时直接丢弃 handler future，`.await` 之后的 `WAN_RUNNING.store(false)` 永远执行不到；`iperf3` 的 handler 是同一写法、同一缺口。
+- 改法：新增 `RunLease(&'static AtomicBool)`（`compare_exchange` 抢标记、`Drop` 复位），标记不再由 handler 手工清零；租约跟着 `tokio::spawn` 的后台任务走，测速链与「历史 / `last_error`」落库都在任务体里，客户端断开只丢响应、测速继续跑完并写进历史；`iperf3` 同步改为 `run_iperf3_task`。
+- 前端：`Speedtest.vue` 轮询在「在跑」超过 10 分钟就不再打接口（后端最慢一轮约 4 分半），读到不在跑即重置计时，作为标记再被写坏时的兜底。
+- 单测：`run_lease_is_exclusive_and_self_releasing`（占着时第二次必被拒 / 不同标记互不阻塞 / 离开作用域复位后可再拿）。
+- 220 实测（提交 `55e06198d`）：同一步骤断开客户端后 `wan_running` 在 **10 秒内**落 `false` 且 `wan_history` 记下那次的 `50.5 / 23.2 Mbps / 5 ms`（25,000,000 B / 3.96s）；同一次运行内再发 POST 仍回 `409 speedtest.conflict`；`/speedtest` 两档机侧读数均无「正在测速」、历史「显示 1 / 5」、无控制台报错。
+- 发布：全量 17 项门禁全绿（`sha=55e06198d`）→ release 构建 16m51s → 部署 06:29:20Z（章到部署 18m15s）；bin `72,588,144 B` / sha256 `f4e46bd6…`，静态 `index 9eaf0a36…`、`PRUNED 0`。
+
 ## 26.14.13 — 2026-12-30
 
 ### 失败提示只说一次：十页扫全并加闸防复发（N69，仅静态页）
