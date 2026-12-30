@@ -397,7 +397,7 @@ async function submitAdd() {
       showAdd.value = false;
     } catch (e: any) {
       createError.value = t("netset.create_failed", {
-        message: e?.response?.data?.message || e?.message || "",
+        message: e?.displayed ? t("common.see_notice") : e?.message || "",
       });
     } finally {
       creating.value = false;
@@ -444,7 +444,7 @@ async function submitAdd() {
       showAdd.value = false;
     } catch (e: any) {
       createError.value = t("netset.create_failed", {
-        message: e?.response?.data?.message || e?.message || "",
+        message: e?.displayed ? t("common.see_notice") : e?.message || "",
       });
     } finally {
       creating.value = false;
@@ -483,7 +483,7 @@ async function submitAdd() {
     showAdd.value = false;
   } catch (e: any) {
     createError.value = t("netset.create_failed", {
-      message: e?.response?.data?.message || e?.message || "",
+      message: e?.displayed ? t("common.see_notice") : e?.message || "",
     });
   } finally {
     creating.value = false;
@@ -537,7 +537,7 @@ async function loadSqm() {
     if (s.pending?.seconds_left) startSqmCountdown(s.pending.seconds_left);
   } catch (e: any) {
     sqmError.value = t("netset.sqm_failed", {
-      message: e?.response?.data?.message || e?.message || "",
+      message: e?.displayed ? t("common.see_notice") : e?.message || "",
     });
   }
 }
@@ -567,7 +567,7 @@ async function submitSqm() {
     message.success(t("netset.sqm_applied_temp"));
   } catch (e: any) {
     sqmError.value = t("netset.sqm_failed", {
-      message: e?.response?.data?.message || e?.message || "",
+      message: e?.displayed ? t("common.see_notice") : e?.message || "",
     });
   } finally {
     sqmBusy.value = false;
@@ -585,7 +585,7 @@ async function confirmSqm() {
     message.success(t("netset.sqm_saved"));
   } catch (e: any) {
     sqmError.value = t("netset.sqm_failed", {
-      message: e?.response?.data?.message || e?.message || "",
+      message: e?.displayed ? t("common.see_notice") : e?.message || "",
     });
   } finally {
     sqmBusy.value = false;
@@ -601,7 +601,7 @@ async function stopSqm() {
     message.success(t("netset.sqm_disabled"));
   } catch (e: any) {
     sqmError.value = t("netset.sqm_failed", {
-      message: e?.response?.data?.message || e?.message || "",
+      message: e?.displayed ? t("common.see_notice") : e?.message || "",
     });
   } finally {
     sqmBusy.value = false;

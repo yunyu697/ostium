@@ -17,6 +17,7 @@ export default {
   retry: "重试",
   auto_refresh: "自动刷新",
   refresh_paused: "刷新失败，已暂停",
+  see_notice: "见页面顶部提示",
   private_mode: "隐私模式",
   create: "创建",
   details: "详情",

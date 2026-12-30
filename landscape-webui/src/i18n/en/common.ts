@@ -17,6 +17,7 @@ export default {
   retry: "Retry",
   auto_refresh: "Auto-refresh",
   refresh_paused: "Refresh failed · paused",
+  see_notice: "See the notice at the top",
   private_mode: "Private Mode",
   create: "Create",
   details: "Details",

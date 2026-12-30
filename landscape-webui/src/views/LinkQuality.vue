@@ -467,9 +467,9 @@ async function load() {
       try {
         history.value = await get_wan_quality_history(hit.id, WINDOW_SECS);
       } catch (err: any) {
-        historyError.value = String(
-          err?.response?.data?.message ?? err?.message ?? err,
-        );
+        historyError.value = err?.displayed
+          ? t("common.see_notice")
+          : (err?.message ?? String(err));
       }
     }
   }

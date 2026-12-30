@@ -71,7 +71,9 @@ async function load(silent = false) {
     updatedAt.value = Date.now();
     page.value = 1;
   } catch (e: any) {
-    error.value = e?.response?.data?.message ?? e?.message ?? String(e);
+    error.value = e?.displayed
+      ? t("common.see_notice")
+      : (e?.message ?? String(e));
   } finally {
     if (!silent) loading.value = false;
   }
