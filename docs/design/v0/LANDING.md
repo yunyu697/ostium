@@ -2241,3 +2241,29 @@ R1 的真机回读记下一条一致性缺口：「开机启用」切换成功�
 #### 普查出项（挂账，不在本批修）
 
 - `NetSettings.vue` 七处创建 / 保存失败的内联文案用同一写法（`:400 / :447 / :486 / :540 / :570 / :588 / :604`），内联会显示「创建失败：」空消息。拦截器已弹中文，故不阻断操作、只影响定位，登记为 `R1-F7` 挂账，等下一次动创建流时一并改。
+## 6.64 错误文案取值统一：内联只说「见顶部提示」（2026-12-30 · R1-F7）
+
+§6.63 的普查出项在本批收口，范围从 7 处扩到全仓 10 处：`NetSettings.vue` 七处（VLAN / PPPoE / 网桥创建、SQM 读取 / 应用 / 确认 / 停用）、`LinkQuality.vue` 历史拉取、`SwitchLog.vue`、`Wiring.vue`。
+
+统一写法：
+
+```ts
+errText = e?.displayed ? t("common.see_notice") : (e?.message ?? String(e))
+```
+
+| 角色 | 谁来说 |
+| --- | --- |
+| 具体原因 | 拦截器按 `error_id` 翻一次中文 toast（已经 `markDisplayed`） |
+| 内联/页内错误区 | 只写「见页面顶部提示」（新键 `common.see_notice`，zh/en 各一条，进 `common.ts`）；拦截器没接的错误才退回 `e.message` |
+
+这样同一个失败只在顶部说一次详情，内联永远不出现「创建失败：」这种空话，也不再把后端英文原文当界面文案。
+
+读数：`frontend / frontend-types / frontend-tests / scripts` 四项 PASS（18s / 30s / 7s / 3s），提交 `7c84e002`（6 文件 +18/−12）。首跑 `frontend` 因 prettier `format:check` 挂——手写替换后的换行不合格式，用 `node /home/tyler/landscape-build/landscape-webui/node_modules/prettier/bin/prettier.cjs --write` 格式化六个文件后转绿（WSL 里 `npx prettier` 不可用，见 WT-774）。**220 侧未部署、未取证**（与 §6.62、§6.63 同一阻塞）。
+
+#### 判据（新立）
+
+11. **同一失败只有一个详情出口**：详情由拦截器说，内联/页内只留「去哪看」；内联文案不许再拼一份原因，更不许拼 `e.response.data.message`。
+
+#### 判死
+
+- 判死「内联文案继续显示后端 message」：那是英文原文，既不对齐中文界面，也把同一件事说了两遍。
