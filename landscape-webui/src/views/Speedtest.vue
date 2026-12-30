@@ -497,6 +497,9 @@ async function saveWanConfig() {
           {{ t("speedtest.last_busy") }}
         </p>
         <p v-else class="spt-empty">{{ t("speedtest.last_empty") }}</p>
+        <p class="spt-hint">
+          {{ t("speedtest.autostart_hint") }}
+        </p>
         <p v-if="snapshot.server.last_error" class="spt-err">
           {{ t("speedtest.last_err", { err: snapshot.server.last_error }) }}
         </p>
@@ -619,7 +622,7 @@ async function saveWanConfig() {
       <div class="form-grid is-single">
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_down_bytes") }}</span>
-          <div class="form-ctl">
+          <div class="form-ctl is-auto">
             <NInputNumber
               v-model:value="wanForm.wan_download_bytes"
               :min="1000000"
@@ -631,7 +634,7 @@ async function saveWanConfig() {
         </div>
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_up_bytes") }}</span>
-          <div class="form-ctl">
+          <div class="form-ctl is-auto">
             <NInputNumber
               v-model:value="wanForm.wan_upload_bytes"
               :min="1000000"
@@ -643,19 +646,19 @@ async function saveWanConfig() {
         </div>
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_down_url") }}</span>
-          <div class="form-ctl">
+          <div class="form-ctl is-auto">
             <NInput v-model:value="wanForm.wan_download_url" />
           </div>
         </div>
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_up_url") }}</span>
-          <div class="form-ctl">
+          <div class="form-ctl is-auto">
             <NInput v-model:value="wanForm.wan_upload_url" />
           </div>
         </div>
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_latency_url") }}</span>
-          <div class="form-ctl">
+          <div class="form-ctl is-auto">
             <NInput v-model:value="wanForm.wan_latency_url" />
           </div>
         </div>
@@ -722,9 +725,11 @@ async function saveWanConfig() {
               :disabled="snapshot.server.running"
             />
           </div>
-          <span class="form-hint">{{ t("speedtest.autostart_hint") }}</span>
         </div>
       </div>
+      <p class="spt-hint">
+        {{ t("speedtest.autostart_hint") }}
+      </p>
       <p v-if="snapshot.server.last_error" class="spt-err">
         {{ snapshot.server.last_error }}
       </p>
