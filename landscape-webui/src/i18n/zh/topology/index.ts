@@ -1,6 +1,7 @@
 export default {
   page_lede:
     "接口、网桥与路由核心的实时链路。拓扑和下方详情都只读；接口管理统一走「内外网设置」。",
+  act_net_settings: "去内外网设置",
   stat_ifaces: "接口",
   stat_ifaces_note: "以太网 {eth} · TUN {tun}",
   stat_connected: "已连接",

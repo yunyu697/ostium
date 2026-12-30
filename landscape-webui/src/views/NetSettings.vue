@@ -662,6 +662,11 @@ onBeforeUnmount(clearSqmTimer);
         <div class="pg-lede">{{ t("netset.page_lede") }}</div>
       </div>
       <PageFresh />
+      <div class="pg-actions">
+        <n-button type="primary" size="small" @click="openAdd">
+          {{ t("netset.add_interface") }}
+        </n-button>
+      </div>
       <span class="pg-sp" />
     </div>
 
@@ -697,9 +702,6 @@ onBeforeUnmount(clearSqmTimer);
               <router-link class="list-act is-muted" to="/topology">
                 {{ t("netset.topology_link") }}
               </router-link>
-              <button class="list-act" @click="openAdd">
-                {{ t("netset.add_interface") }}
-              </button>
             </span>
           </div>
 

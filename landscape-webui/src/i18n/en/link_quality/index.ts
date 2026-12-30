@@ -16,6 +16,7 @@ export default {
   win_7d: "Last 7 days",
   win_7d_off: "Backend window is capped at 24 hours; 7 days is not available",
   export_csv: "Export CSV",
+  act_thresholds: "Tune thresholds",
   export_ok: "Exported {n} buckets from the 24-hour window",
   export_empty: "No samples in the window to export",
 

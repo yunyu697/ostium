@@ -66,6 +66,8 @@ const overviewExt = {
     "还没有系统采样。CPU 占用、内存、负载、开机时间都来自 /api/v1/system/info，这条接口没回数据时不给空环。",
   device_empty_to: "系统信息与版本",
   more_title: "继续看",
+  next_alerts: "去处理告警",
+  next_wiring: "看接线",
 };
 
 export default overviewExt;

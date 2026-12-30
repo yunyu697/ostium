@@ -2,6 +2,7 @@
 import PageFresh from "@/components/layout/PageFresh.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import LinkDiagBadge from "@/components/topology/LinkDiagBadge.vue";
 import LldpNeighborSection from "@/components/topology/LldpNeighborSection.vue";
@@ -34,6 +35,7 @@ interface TopoStat {
 }
 
 const { t, te } = useI18n();
+const router = useRouter();
 const mobile = useMobileLayout();
 const mode = ref<"graph" | "list">("graph");
 const selectedIndex = ref<number | null>(null);
@@ -354,6 +356,15 @@ function refresh_all() {
         </div>
       </div>
       <PageFresh @refresh="refresh_all" />
+      <div class="pg-actions">
+        <n-button
+          type="primary"
+          size="small"
+          @click="router.push({ name: 'routes.net-settings' })"
+        >
+          {{ t("topology.act_net_settings") }}
+        </n-button>
+      </div>
       <span class="pg-sp" />
     </div>
 

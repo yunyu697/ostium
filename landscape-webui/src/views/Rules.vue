@@ -141,6 +141,15 @@ const emptyHint = computed(() => {
         <div class="pg-lede">{{ lede }}</div>
       </div>
       <PageFresh @refresh="refresh" />
+      <div class="pg-actions">
+        <n-button
+          type="primary"
+          size="small"
+          @click="router.push({ name: 'routes.rule-chain' })"
+        >
+          {{ t("rules.act_rule_chain") }}
+        </n-button>
+      </div>
     </div>
 
     <n-card class="pg-card rules-card" size="small">

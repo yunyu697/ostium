@@ -19,6 +19,7 @@ export default {
   win_7d: "近 7 天",
   win_7d_off: "后端窗口上限 24 小时，取不到 7 天",
   export_csv: "导出 CSV",
+  act_thresholds: "调阈值",
   export_ok: "已导出 24 小时 {n} 个桶",
   export_empty: "窗口里还没有采样可导",
 

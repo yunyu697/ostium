@@ -68,6 +68,8 @@ const overviewExt = {
     "No system sample yet. CPU, memory, load and uptime all come from /api/v1/system/info; without that response this card draws no empty ring.",
   device_empty_to: "System info & version",
   more_title: "More",
+  next_alerts: "Review alerts",
+  next_wiring: "Check wiring",
 };
 
 export default overviewExt;

@@ -146,7 +146,7 @@
 
 | 编号 | 事项 | 出处 | 出口判据 | 状态 |
 | --- | --- | --- | --- | --- |
-| U1-F1 | C1 首屏主行动：5 页缺 + 1 页弱（Overview / LinkQuality / Topology / Rules / Config / NetSettings） | §2.1 | 18 页逐页：`pg-head`（概览 `.ov-bar`）内可见 `type="primary"` 恰好 1 个（互斥对算 1）；闸会红；两档截图 | 待开工 |
+| U1-F1 | C1 首屏主行动：5 页缺 + 1 页弱（Overview / LinkQuality / Topology / Rules / Config / NetSettings） | §2.1 | 18 页逐页：`pg-head`（概览 `.ov-bar`）内可见 `type="primary"` 恰好 1 个（互斥对算 1）；闸会红；两档截图 | 待验收（2026-12-31 落地，见 §6；机侧两档截图待 220） |
 | U1-F2 | C2 空态给动作：页面级 37 块里 31 块无动作（+ 概览 12 块纯文本） | §2.2 | 空态块内均有可点控件（`OverviewEmpty` 的 `to`+`label` / `ListTable` 的 `empty-to` / `n-empty` 的 `#extra`）；闸会红 | 待开工 |
 | U1-F3 | C3 异常态给下一步：LinkQuality / LinkSettings 无刷新；Overview / LinkDetail / Topology 无页级异常态；其余页重试不在报错块内 | §2.3 | 每页取数失败时同屏有可点重试；闸会红 | 待开工 |
 
@@ -183,3 +183,18 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
 - 脚本只读 `landscape-webui/src`，不改任何文件。
 - 2026-12-31 基线 `ded0e297` 实跑输出：`TOTAL page-level C2=33 action=6`；`overview: total=15 action=3`；`--selftest` 打 `Links C1: 1 -> 0`、`GuestNetwork C2 action: [('n-empty', True)] -> [('n-empty', False)]`、`WifiGuestAp c3: (True, True, True)`。
 - 脚本数不到的 4 块文案空态（无 class 记号）在 §2.2 表里人工补记，改完对应页后按表复读。
+
+## 6 U1-F1 落地（2026-12-31）
+
+| 页面 | 主行动（页头 `type="primary"`） | 去向 | 文案键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `views/Overview.vue` | 状态自适应：未确认告警 > 0 →「去处理告警」，否则「看接线」 | `routes.alerts`（`/alerts`）/ `routes.wiring`（`/wiring`） | `overview_ext.next_alerts` / `overview_ext.next_wiring` | 取既有 `alertTotals.unacked`；源码只有 1 个 primary，`nextAction` computed 决定文案与去向 |
+| `views/LinkQuality.vue` | 「调阈值」 | `routes.wan-quality`（`/network/wan-quality`） | `link_quality.act_thresholds` | 阈值与探测目标都在该页配（空态 `no_target_action` 已指向同一页） |
+| `views/Topology.vue` | 「去内外网设置」 | `routes.net-settings`（`/net-settings`） | `topology.act_net_settings` | 页面只读，主行动是唯一可写入口（与页 lede 同口径） |
+| `views/Rules.vue` | 「规则链解释」 | `routes.rule-chain`（`/flow/rule-chain`） | `rules.act_rule_chain` | 只读清单页的下一步是查「一条流量走哪条规则」 |
+| `views/NetSettings.vue` | 「新增接口」（`openAdd`） | 同页弹窗 | `netset.add_interface`（既有键） | 从段头 `list-act` 提到页头 `pg-actions`，段头保留「看拓扑」链接 |
+| `views/Config.vue` | —（判不作） | — | — | `CONTROLS.md` 规则 19：`/config` 20 张卡各自独立保存、后端 20 个独立接口，页头不做假的「保存全部」；闸表登记 `expect: 0` 并带注记 |
+
+- **常驻闸**：`landscape-webui/src/lib/ui/pagePrimaryAction.test.ts`（进 `frontend-tests`）。表驱动 18 页：取页面模板第一个 `pg-head` / `ov-bar` 块 → 去掉 `n-popover` / `n-modal` / `n-drawer` 子树 → 数 `type="primary"`，`v-if` / `v-else` 互斥对算 1；个数不等于表内 `expect`、块找不到、文件不在都红。回放（测试内 `it`）：抹掉 `Links.vue` 页头 primary 变 1 → 0；popover 内 primary 不计、互斥对算 1、并列两个 primary 计 2。
+- **复跑读数**（`python docs/design/audit-2026-12-31-u1/audit.py`）：18 页 C1 原始计数 15 页 = 1、Guard = 2（互斥对 → 算 1）、Gateway = 2（popover 内 1 个 → 算 1）、Config = 0（豁免）→ 可见 primary 全部 = 1（Config 豁免）。
+- **未补**：机侧两档截图（220 不可达，`DT-2825`）。

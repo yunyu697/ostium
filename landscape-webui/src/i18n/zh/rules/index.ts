@@ -7,6 +7,7 @@ export default {
   title_block: "阻断规则",
   lede: "来自 {kind} 的 {file} · 共 {total} 条",
   lede_none: "没有启用的代理内核 · 规则条目取不到",
+  act_rule_chain: "规则链解释",
   meta: "显示 {shown} / 本组 {total} 条 · 三类共 {all} 条",
   search: "搜索类型 / 匹配 / 去向",
   col_index: "序位",

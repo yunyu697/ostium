@@ -1,6 +1,7 @@
 export default {
   page_lede:
     "Live links between interfaces, bridges and the routing core. The topology and its detail are read-only; manage interfaces in Interfaces.",
+  act_net_settings: "Open Interfaces",
   stat_ifaces: "Interfaces",
   stat_ifaces_note: "Ethernet {eth} · TUN {tun}",
   stat_connected: "Connected",

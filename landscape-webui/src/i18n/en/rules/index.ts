@@ -7,6 +7,7 @@ export default {
   title_block: "Block rules",
   lede: "From {kind} · {file} · {total} entries",
   lede_none: "No proxy kernel enabled · rule entries unavailable",
+  act_rule_chain: "Rule chain trace",
   meta: "Showing {shown} of {total} in this group · {all} across three",
   search: "Search type / match / target",
   col_index: "#",

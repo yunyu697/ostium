@@ -2,6 +2,7 @@
 import PageFresh from "@/components/layout/PageFresh.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import type {
   IfaceRealtimeStat,
@@ -69,6 +70,7 @@ import {
 import { numOrNull, sumOrNull } from "@/lib/network/aggregate";
 
 const { t } = useI18n({ useScope: "global" });
+const router = useRouter();
 
 const info = ref<LandscapeSystemInfo>();
 const versionInfo = ref<LandscapeVersionInfo | null>(null);
@@ -94,6 +96,14 @@ const lanTraffic = ref<LanDeviceTrafficView[]>([]);
 const alerts = ref<AlertEvent[]>([]);
 const alertTotals = ref({ total: 0, unacked: 0, critical: 0 });
 const alertsDegraded = ref(false);
+
+/** 首屏唯一主行动（U1-F1）：有没确认的告警就去告警中心，否则去看接线。 */
+const nextAction = computed(() =>
+  alertTotals.value.unacked > 0
+    ? { label: t("overview_ext.next_alerts"), to: { name: "routes.alerts" } }
+    : { label: t("overview_ext.next_wiring"), to: { name: "routes.wiring" } },
+);
+
 /** 分流：代理内核自己的规则命中，按 target 归类成代理 / 直连 / 阻断。 */
 const insight = ref<AppInsight | null>(null);
 const revisions = ref<ConfigRevisionMeta[]>([]);
@@ -670,6 +680,9 @@ onBeforeUnmount(() => {
           {{ t("sysinfo.overview.open_targets") }}
         </n-button>
       </RouterLink>
+      <n-button type="primary" size="small" @click="router.push(nextAction.to)">
+        {{ nextAction.label }}
+      </n-button>
       <PageFresh />
     </div>
     <div class="ov-grid">

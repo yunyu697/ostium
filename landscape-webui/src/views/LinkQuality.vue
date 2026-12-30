@@ -512,6 +512,13 @@ onBeforeUnmount(clear_page_object);
         <n-button size="small" secondary :disabled="!chart" @click="exportCsv">
           {{ t("link_quality.export_csv") }}
         </n-button>
+        <n-button
+          type="primary"
+          size="small"
+          @click="router.push({ name: 'routes.wan-quality' })"
+        >
+          {{ t("link_quality.act_thresholds") }}
+        </n-button>
       </div>
     </div>
 
