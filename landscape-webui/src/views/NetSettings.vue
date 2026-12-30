@@ -64,6 +64,9 @@ const sqmDownload = ref<number | null>(null);
 const sqmOverhead = ref<number | null>(0);
 const sqmBusy = ref(false);
 const sqmError = ref("");
+const loadError = computed(() =>
+  store.loadState === "failed" ? t("common.load_error") : "",
+);
 const sqmCountdown = ref(0);
 let sqmTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -493,7 +496,7 @@ async function submitAdd() {
   }
 }
 async function refreshAll() {
-  await store.UPDATE_INFO();
+  await Promise.allSettled([store.UPDATE_INFO(), loadSqm()]);
 }
 
 function defaultSqmWan() {
@@ -533,6 +536,7 @@ function fillSqmForm(s: SqmStatus) {
   sqmLoaded.value = true;
 }
 async function loadSqm() {
+  sqmError.value = "";
   try {
     const s = await get_sqm();
     sqm.value = s;
@@ -648,8 +652,7 @@ watch(queryIface, (want) => {
 });
 
 onMounted(async () => {
-  await store.UPDATE_INFO();
-  await loadSqm();
+  await refreshAll();
 });
 onBeforeUnmount(clearSqmTimer);
 </script>
@@ -661,7 +664,7 @@ onBeforeUnmount(clearSqmTimer);
         <h2 class="pg-title">{{ t("routes.net-settings") }}</h2>
         <div class="pg-lede">{{ t("netset.page_lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh @refresh="refreshAll" />
       <div class="pg-actions">
         <n-button type="primary" size="small" @click="openAdd">
           {{ t("netset.add_interface") }}
@@ -669,6 +672,13 @@ onBeforeUnmount(clearSqmTimer);
       </div>
       <span class="pg-sp" />
     </div>
+
+    <n-alert v-if="loadError" type="error" class="netset-alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="refreshAll">
+        {{ t("common.retry") }}
+      </button>
+    </n-alert>
 
     <div class="netset-body">
       <div class="netset-main">
@@ -927,7 +937,12 @@ onBeforeUnmount(clearSqmTimer);
               </n-button>
             </div>
 
-            <div v-if="sqmError" class="add-err">{{ sqmError }}</div>
+            <div v-if="sqmError" class="add-err">
+              <span>{{ sqmError }}</span>
+              <button type="button" class="list-act" @click="loadSqm()">
+                {{ t("common.retry") }}
+              </button>
+            </div>
           </div>
         </div>
       </div>

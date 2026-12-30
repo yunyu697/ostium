@@ -520,7 +520,10 @@ function event_flow(event: {
     </div>
 
     <n-alert v-if="loadError" type="error" class="wf-alert">
-      {{ loadError }}
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="load()">
+        {{ t("common.retry") }}
+      </button>
     </n-alert>
     <n-alert v-if="!snapshot.probe_available" type="warning" class="wf-alert">
       {{ t("wan_failover.ping_off") }}

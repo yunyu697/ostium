@@ -45,12 +45,13 @@
 
 ### 1.3 C3 异常态给下一步
 
-- **判法**：取数失败（`loadError` / `load_error` / `requestError` / `formError` / `err_title`）在同一页有可视表达，且同页存在可点的下一步：内联重试按钮，或页头刷新（`PageFresh` / 页内刷新按钮 / 再查询）。「只有一段红字」不算。
+- **判法（U1-F3 落地口径）**：页面级取数失败（错误块条件命中 `loadError` / `load_error` / `requestError` / `historyError` / `recordsError` / `sqmError`）的提示块内，必须有可点控件（`<button>` / `<router-link>` / `<n-button>`），重试直接落在报错块里；Links / Rules 的读失败走 `ListTable` 空态，空态动作必须是 `common.retry` 并调用本页刷新。提交/动作类错误（`formError` / `createError` / `updateError` / `stepError` / `cfgError`）与逐项诊断（`item.last_error`、`historyTarget.last_error` 等）不纳入 C3 机核，它们由同屏的保存/创建/查询主控件或所在行操作承接。Gateway 的 `status.last_error` 额外补了内联重试，但不计入 C3 的 21 块。
 - **会错在哪**：
-  1. 用「页头有 `PageFresh`」就判「异常态有下一步」会放过一种情况：刷新离报错块很远（在页面顶端），用户读红字时看不到它——本批按「有刷新即算有下一步」记，但把这一点列进 §3 判据缺口；
-  2. 把「空态文案换了（`rules.err_title`）」当异常态表达——那只换了标题文案，没有动作（依赖页头刷新兜），按「有表达、下一步靠刷新」记；
-  3. `loadError` 变量在 grep 里零命中的页不等于没有异常态（`Config.vue` 用 `load_error` 下划线、`RuleChain.vue` 用 `requestError`），必须把几种命名都扫。
-- **回放反例**：`WifiGuestAp.vue:445–452` 的 `NAlert` 内联 retry 是正例（`audit.py --selftest` 打 `c3=(True, True, True)`，重试记号在模板内命中）；其余页只有文字 + 刷新，`inline` 为 False。
+  1. 用旧口径「页头有 `PageFresh`」就算下一步，会放过「刷新离报错块很远、用户读红字时看不到」的情况——U1-F3 已把 21 个取数错误块全部改为块内内联重试，Links / Rules 的空态动作也改为读失败时切 `common.retry`；
+  2. 把「空态文案换了（`rules.err_title`）」当异常态表达——那只换了标题文案，U1-F2 已在 `ListTable` 空态里补了 `retry` 动作，U1-F3 机核确认它在 `error.value` 时调用 `refresh()`；
+  3. `loadError` 变量在 grep 里零命中的页不等于没有异常态（`Config.vue` 用 `load_error` 下划线、`RuleChain.vue` 用 `requestError`、`NetSettings.vue` 用 store `loadState === "failed"` 派生的 `loadError`），必须把几种命名与 store 失败态都扫；
+  4. 只数「块内有 `@click` 属性」会误判——必须存在真实控件标签（`button` / `router-link` / `RouterLink` / `n-button`），单独一个 `@click` 监听不算下一步。
+- **回放反例**：`WifiGuestAp.vue:445–452` 的 `NAlert` 块内重试按钮是正例（`audit.py --selftest` 打 `WifiGuestAp c3: (1, 1) -> (1, 0)`，抹掉按钮即红）；`Overview.vue` 新增页级异常态同样回放 `(1, 1) -> (1, 0)`。
 
 ## 2 机器枚举与逐页读数
 
@@ -139,7 +140,7 @@
 | --- | --- | --- |
 | 1 | C1 只看「页头 primary 计数」看不见「主行动是否与当前状态相称」——比如 `Speedtest` 在 `!snapshot.supported` 时主按钮 disabled，页面看上去仍有一个主行动 | 不改判据；在 `U1-F1` 的落点表里对每个 disabled 主行动写明「不可用时的替代文案或原因」 |
 | 2 | C2 只认「块内有控件」，不认「空态文案给没给下一步」 | 本轮不扩；`U1-F2` 给空态补按钮时顺带审计 hint 文案是否与按钮一致 |
-| 3 | C3 把「页头刷新」算「下一步」，但刷新离报错块远（在页面顶端），用户读红字时看不到它 | `U1-F3` 首选把重试做进告警块（照抄 WifiGuestAp）；页头刷新保留兜底 |
+| 3 | C3 把「页头刷新」算「下一步」，但刷新离报错块远（在页面顶端），用户读红字时看不到它 | 已按 `U1-F3` 落地（见 §8）：21 个取数错误块全部内联重试，Links / Rules 读失败空态动作切 `common.retry`；页头刷新保留兜底 |
 | 4 | 三条判据的「会错」目前只有离线内存回放（`audit.py --selftest`），还没有常驻闸；产品代码改了没人拦 | 闸随 `U1-F1` 立（照 R2-c 的 `visibleCopy.test.ts` 做法：进 `frontend-tests`，表驱动，逐页断言） |
 
 ## 4 待修项登记
@@ -148,7 +149,7 @@
 | --- | --- | --- | --- | --- |
 | U1-F1 | C1 首屏主行动：5 页缺 + 1 页弱（Overview / LinkQuality / Topology / Rules / Config / NetSettings） | §2.1 | 18 页逐页：`pg-head`（概览 `.ov-bar`）内可见 `type="primary"` 恰好 1 个（互斥对算 1）；闸会红；两档截图 | 已完成（2026-12-31 落地，见 §6；机侧两档实测已补齐） |
 | U1-F2 | C2 空态给动作：页面级 37 块里 31 块无动作（+ 概览 12 块纯文本） | §2.2 | 空态块内均有可点控件（`OverviewEmpty` 的 `to`+`label` 或 `clickable`+`label` / `ListTable` 的 `empty-label` 配合 `empty-to` 或 `empty-clickable` / `n-empty` 的 `#extra`）；闸会红 | 待验收（2026-12-31 代码+闸落地，见 §7；220 未部署、未做两档目视） |
-| U1-F3 | C3 异常态给下一步：LinkQuality / LinkSettings 无刷新；Overview / LinkDetail / Topology 无页级异常态；其余页重试不在报错块内 | §2.3 | 每页取数失败时同屏有可点重试；闸会红 | 待开工 |
+| U1-F3 | C3 异常态给下一步：LinkQuality / LinkSettings 无刷新；Overview / LinkDetail / Topology 无页级异常态；其余页重试不在报错块内 | §2.3 | 每页取数失败时同屏有可点重试；闸会红 | 待验收（2026-12-31 代码+闸落地，见 §8；220 未部署、未做两档目视） |
 
 **U1-F1 的每页候选（写出来供拍板；未定标未定）**
 
@@ -183,6 +184,7 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
 - 脚本只读 `landscape-webui/src`，不改任何文件。
 - 2026-12-31 基线 `ded0e297` 实跑输出：`TOTAL page-level C2=33 action=6`；`overview: total=15 action=3`；`--selftest` 打 `Links C1: 1 -> 0`、`GuestNetwork C2 action: [('n-empty', True)] -> [('n-empty', False)]`、`WifiGuestAp c3: (True, True, True)`。
 - 2026-12-31 U1-F2 落地后实跑：`TOTAL page-level C2=36 action=36`；`overview: total=15 action=15`；`--selftest` 新增 `NetSettings ListTable action: [('ListTable', True)] -> [('ListTable', False)]`（抹掉 `empty-label` 变红）。
+- 2026-12-31 U1-F3 落地后实跑：`TOTAL page-level C2=36 action=36`、`TOTAL page-level C3=21 action=21`；`overview: total=15 action=15`；`--selftest` 为 `Links C1: 1 -> 0`、`GuestNetwork C2 action: [('n-empty', True)] -> [('n-empty', False)]`、`WifiGuestAp c3: (1, 1) -> (1, 0)`、`Overview c3: (1, 1) -> (1, 0)`、`NetSettings ListTable action: [('ListTable', True)] -> [('ListTable', False)]`（C3 改为按取数错误块计数，旧的 `inline/refresh` 三列读数归档进 §2.3 基线）。
 - 脚本数不到的 4 块文案空态（无 class 记号）在 §2.2 表里人工补记，改完对应页后按表复读；U1-F2 已给这 4 块补 `ls-empty`×2（LinkSettings）、`wf-events-empty`（WanFailover）、`gd-logs-empty`（Guard）记号，现在由脚本直接机核。
 
 ## 6 U1-F1 落地（2026-12-31）
@@ -259,3 +261,38 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
 - `python docs/design/audit-2026-12-31-u1/audit.py --selftest`：`TOTAL page-level C2=36 action=36`、`overview: total=15 action=15`；4 条回放全部命中预期（C1 1→0、GuestNetwork True→False、NetSettings ListTable True→False、WiFiC3 读数不变）。
 - 门禁：`scripts/ci_local.sh --only frontend-types` PASS（31s）；`--only frontend-tests` PASS（9s，44 文件全过）。
 - 未做：220 未部署本批改动，未做机侧两档目视；按项目口径记「待验收」，出口判据「闸会红 + 36/36 与 15/15 带动作」已满足，只缺 220 部署目视。
+
+## 8 U1-F3 落地（2026-12-31）
+
+**口径**
+- C3 判「页面取数失败」这一类异常态：错误块条件命中 `loadError` / `load_error` / `requestError` / `historyError` / `recordsError` / `sqmError`，块内必须有真实可点控件（`<button>` / `<router-link>` / `<n-button>`），点击调用本页刷新/重取函数；Links / Rules 的读失败由 `ListTable` 空态动作 `common.retry` 承接并执行 `refresh()` / `empty_action()`。
+- 不纳入 C3 机核：表单提交类错误（`formError`、`createError`、`updateError`、`stepError`、`cfgError`）与逐项诊断（`item.last_error`、`historyTarget.last_error`、`sqm.config.last_error`、`snapshot.server.last_error` 等）；这些在同屏由保存/创建/查询主控件或所在行操作承接。Gateway 的 `status.last_error` 额外补了内联重试，不计入 21 块。
+
+**逐页落点（18 页，取数错误块 21 / 带下一步 21）**
+
+| 页面 | 块数 | 错误块与重试动作 |
+| --- | --- | --- |
+| Overview | 1 | 新增 `loadError`（`get_sysinfo` 失败时置 `errorText`）+ `n-alert` 内联重试 `refresh()`；`PageFresh` 补 `@refresh="refresh"` |
+| Links | 0 | 读失败沿用 `ListTable` 空态：`linksOk=false` 时 `:empty-label` 为 `common.retry`、`:empty-clickable="!linksOk"`，`@empty-action="refresh"` |
+| LinkDetail | 1 | 新增 `loadError`（`links` rejected 时记录并置空 `link`，避免误显示「不存在」）+ 页级 `n-alert` 内联重试 `refresh()`；`v-if/v-else` 改 `loadError` / `!link && !loading` / shell 三支 |
+| LinkQuality | 3 | `loadError`（`links` 或 `quality` rejected）、`historyError`、`recordsError` 三块内均补 `<button class="list-act">` 调 `load()` |
+| LinkSettings | 1 | `loadError` 块内补重试 `load()` |
+| NetSettings | 2 | 新增 store 失败派生 `loadError`（`store.loadState === "failed"`）+ 页级告警内联重试 `refreshAll`；`refreshAll` 改为并行 `store.UPDATE_INFO()` + `loadSqm()` 并用 `allSettled`，`onMounted` 走同一入口，`loadSqm()` 开头清 `sqmError`；`sqmError` 块内补重试 `loadSqm()`；`PageFresh` 补 `@refresh="refreshAll"` |
+| WanQuality | 3 | `loadError`（`load()`）、`historyError`（`load_history()`）、`recordsError`（`load_records()`）三块内补重试按钮 |
+| WanFailover | 1 | `loadError` 块内补重试 `load()` |
+| Speedtest | 1 | `loadError` 块内补重试 `refresh()` |
+| Topology | 1 | 新增 computed `loadError`（`ifaceNodeStore.loadState === "failed"` 或 `linkDiagStore.load_state === "failed"` 或 `lldpStore.load_state === "failed"`）+ 页级告警内联重试 `refresh_all`；`onMounted` / `refresh_all` 对 `ifaceNodeStore.UPDATE_INFO()` 补 `.catch(() => {})` 防未处理 rejection |
+| RuleChain | 1 | `requestError` 块内补重试 `runTrace()`（`:disabled="loading"`） |
+| Rules | 0 | 读失败由 `ListTable` 空态动作承接：`empty_action_label` 在 `error.value` 时返回 `common.retry`，`empty_action()` 在 `error.value` 时 `void refresh()` |
+| Guard | 1 | `loadError` 块内补重试 `refresh()` |
+| Capture | 1 | `loadError` 块内补重试 `refresh()` |
+| WifiGuestAp | 1 | 已有内联重试 `load()`（样板，保持不动） |
+| GuestNetwork | 1 | `loadError` 块内补重试 `load()` |
+| Config | 1 | `load_error` 块内补重试 `reload()` |
+| Gateway | 1 | `load_error` 的空态重试按钮改走 `retryAll`（吞掉 rejection，避免未处理错误）；`status.last_error` 告警块内补重试 `retryAll`；`PageFresh` 补 `@refresh="retryAll"` |
+
+**常驻闸与验证**
+- 新增 `landscape-webui/src/lib/ui/pageErrorNextStep.test.ts`（进 `frontend-tests`）：与 `audit.py` 同判据，按 18 页表驱动取数错误块数（共 21 块）与块内真实控件标签；Links / Rules 单独断言 `ListTable` 读失败动作与 `common.retry` 分支；回放 6 例（抹 LinkQuality / Overview / Topology / NetSettings 重试按钮、抹 Links `empty-clickable`、Rules 失败态返回非重试文案）均会红。
+- `python docs/design/audit-2026-12-31-u1/audit.py --selftest`：`TOTAL page-level C2=36 action=36`、`TOTAL page-level C3=21 action=21`、`overview: total=15 action=15`；新回放全部命中（WifiGuestAp / Overview C3 `(1, 1) -> (1, 0)`）。
+- 门禁：`scripts/ci_local.sh --only frontend-types` PASS 35s；`--only frontend-tests` PASS 9s（45 文件全过）。
+- 未做：220 未部署本批改动，未做机侧两档目视；按项目口径记「待验收」，出口判据「闸会红 + C3 21/21 带内联重试」已满足，只缺 220 部署目视。

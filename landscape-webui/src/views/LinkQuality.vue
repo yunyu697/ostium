@@ -444,6 +444,11 @@ async function load() {
     );
   }
 
+  if (qR.status === "rejected") {
+    const msg = String((qR as PromiseRejectedResult).reason?.message ?? qR);
+    if (!loadError.value) loadError.value = msg;
+  }
+
   if (qR.status === "fulfilled") {
     const snap = qR.value as WanQualitySnapshot;
     intervalSecs.value = snap.interval_secs || 20;
@@ -522,7 +527,12 @@ onBeforeUnmount(clear_page_object);
       </div>
     </div>
 
-    <div v-if="loadError" class="lq-error">{{ loadError }}</div>
+    <div v-if="loadError" class="lq-error">
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="load()">
+        {{ t("common.retry") }}
+      </button>
+    </div>
 
     <div v-if="!link && !loading" class="lq-missing">
       <OverviewEmpty
@@ -606,7 +616,10 @@ onBeforeUnmount(clear_page_object);
           <span class="r">{{ t("link_quality.chart_r") }}</span>
         </div>
         <div v-if="historyError" class="lq-inline-error">
-          {{ t("link_quality.load_fail") }} · {{ historyError }}
+          <span>{{ t("link_quality.load_fail") }} · {{ historyError }}</span>
+          <button type="button" class="list-act" @click="load()">
+            {{ t("common.retry") }}
+          </button>
         </div>
         <div v-else-if="!chart" class="lq-plot-wait">
           {{ t("link_quality.loading") }}
@@ -827,7 +840,10 @@ onBeforeUnmount(clear_page_object);
           </div>
           <div class="lq-rec__head2">{{ t("link_quality.rec_src") }}</div>
           <div v-if="recordsError" class="lq-inline-error">
-            {{ recordsError }}
+            <span>{{ recordsError }}</span>
+            <button type="button" class="list-act" @click="load()">
+              {{ t("common.retry") }}
+            </button>
           </div>
           <div v-else-if="!recRows.length" class="lq-empty-plot">
             <span>{{ t("link_quality.rec_empty") }}</span>

@@ -123,7 +123,10 @@ onMounted(reload);
     </div>
 
     <n-alert v-if="load_error" type="error" style="margin-bottom: 16px">
-      {{ t("common.load_error") }}
+      <span>{{ t("common.load_error") }}</span>
+      <button type="button" class="list-act" @click="reload()">
+        {{ t("common.retry") }}
+      </button>
     </n-alert>
     <n-spin
       v-else

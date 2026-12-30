@@ -41,6 +41,7 @@ import type { StaticNatMappingV4ConfigView } from "@landscape-router/types/api/s
 import { useSysInfo } from "@/stores/systeminfo";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
 import { rateReading, rateWithUnit } from "@/lib/links/rate";
+import { errorText } from "@/lib/http/error";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -51,6 +52,7 @@ type RowState =
   "running" | "idle" | "starting" | "degraded" | "failed" | "stop" | "down";
 
 const loading = ref(true);
+const loadError = ref("");
 const link_id = computed(() => String(route.params.id ?? ""));
 
 const link = ref<{
@@ -337,6 +339,10 @@ async function refresh() {
       ]);
 
     const all = links.status === "fulfilled" ? links.value : [];
+    loadError.value =
+      links.status === "rejected"
+        ? errorText(links.reason) || t("common.load_error")
+        : "";
     const found = all.find((l) => String(l.id) === link_id.value);
     link.value = found
       ? {
@@ -469,7 +475,16 @@ onBeforeUnmount(clear_page_object);
       </div>
     </div>
 
-    <div v-if="!link && !loading" class="ld-missing">
+    <div v-if="loadError" class="ld-missing">
+      <n-alert type="error" class="ld-alert">
+        <span>{{ loadError }}</span>
+        <button type="button" class="list-act" @click="refresh()">
+          {{ t("common.retry") }}
+        </button>
+      </n-alert>
+    </div>
+
+    <div v-else-if="!link && !loading" class="ld-missing">
       <OverviewEmpty
         :title="t('link_detail.notfound_title')"
         :hint="t('link_detail.notfound_hint')"

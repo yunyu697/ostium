@@ -687,7 +687,10 @@ function signed(value: number | null): string {
     </div>
 
     <n-alert v-if="loadError" type="error" class="wq-alert">
-      {{ loadError }}
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="load()">
+        {{ t("common.retry") }}
+      </button>
     </n-alert>
     <n-alert v-if="!snapshot.probe_available" type="warning" class="wq-alert">
       {{ t("wan_quality.ping_off") }}
@@ -891,7 +894,12 @@ function signed(value: number | null): string {
           </div>
         </div>
 
-        <div v-if="historyError" class="wq-msg">{{ historyError }}</div>
+        <div v-if="historyError" class="wq-msg">
+          <span>{{ historyError }}</span>
+          <button type="button" class="list-act" @click="load_history()">
+            {{ t("common.retry") }}
+          </button>
+        </div>
         <div v-else-if="!chart" class="wq-chart__empty">
           <span class="wq-chart__empty-t">
             {{
@@ -1229,7 +1237,10 @@ function signed(value: number | null): string {
       </div>
       <div class="pg-sec__body">
         <div v-if="recordsError" class="wq-msg">
-          {{ t("wan_quality.records_error") }} · {{ recordsError }}
+          <span>{{ t("wan_quality.records_error") }} · {{ recordsError }}</span>
+          <button type="button" class="list-act" @click="load_records()">
+            {{ t("common.retry") }}
+          </button>
         </div>
         <div v-else-if="!recordRows.length" class="wq-rec-empty">
           <div class="t">

@@ -75,6 +75,10 @@ async function refresh_services() {
   }
 }
 
+function retryAll() {
+  void refreshAll().catch(() => {});
+}
+
 async function refreshAll() {
   loading.value = true;
   load_error.value = false;
@@ -266,7 +270,7 @@ watch(
         </div>
         <div class="pg-lede">{{ t("gateway.lede") }}</div>
       </div>
-      <PageFresh />
+      <PageFresh @refresh="retryAll" />
       <span class="pg-sp" />
       <div class="pg-actions">
         <n-popover
@@ -367,7 +371,10 @@ watch(
           {{ status.last_error }}
         </n-text>
         <n-text depth="3">{{ t("gateway.recovery_hint") }}</n-text>
-      </n-flex>
+        <button type="button" class="list-act" @click="retryAll">
+          {{ t("common.retry") }}
+        </button>
+</n-flex>
     </n-alert>
     <n-spin :show="loading" :description="t('common.loading')">
       <n-flex vertical :size="16">
@@ -538,7 +545,7 @@ watch(
               style="padding: 32px 0"
             >
               <template #extra>
-                <button type="button" class="list-act" @click="refreshAll">
+                <button type="button" class="list-act" @click="retryAll">
                   {{ t("common.retry") }}
                 </button>
               </template>

@@ -68,6 +68,7 @@ import {
   wiringHealthy,
 } from "@/lib/overview";
 import { numOrNull, sumOrNull } from "@/lib/network/aggregate";
+import { errorText } from "@/lib/http/error";
 
 const { t } = useI18n({ useScope: "global" });
 const router = useRouter();
@@ -83,6 +84,7 @@ const apps = ref<AppSummary[]>([]);
 const events = ref<FailoverEvent[]>([]);
 const samples = ref<TrafficSample[]>([]);
 const degraded = ref(false);
+const loadError = ref("");
 const powerHealth = ref<PowerHealthSnapshot | null>(null);
 const powerAlerts = ref(0);
 const onlineDevices = ref<number | null>(null);
@@ -470,11 +472,16 @@ const changeRows = computed<ChangeRow[]>(() =>
 );
 
 async function load_static() {
+  let infoError: unknown = null;
   try {
     info.value = await get_sysinfo();
-  } catch {
+  } catch (error) {
     /* 概览不因单卡接口失败而空白 */
+    infoError = error;
   }
+  loadError.value = infoError
+    ? errorText(infoError) || t("common.load_error")
+    : "";
   try {
     versionInfo.value = await get_version_info();
   } catch {
@@ -683,8 +690,14 @@ onBeforeUnmount(() => {
       <n-button type="primary" size="small" @click="router.push(nextAction.to)">
         {{ nextAction.label }}
       </n-button>
-      <PageFresh />
+      <PageFresh @refresh="refresh" />
     </div>
+    <n-alert v-if="loadError" type="error" :bordered="false" class="ov-alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="refresh()">
+        {{ t("common.retry") }}
+      </button>
+    </n-alert>
     <div class="ov-grid">
       <section class="ov-card ov-span-hero ov-hero">
         <div class="ov-card-h">

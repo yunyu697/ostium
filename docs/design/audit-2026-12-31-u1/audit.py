@@ -7,8 +7,9 @@ docs/design/audit-2026-12-31-u1/README.md §1 三条判据输出三列读数：
   C1  首屏主行动：页面第一个 pg-head / ov-bar 块里 type="primary" 的原始个数
   C2  空态块：块级空态块数 / 其中带可点控件（OverviewEmpty 带 to+label、n-empty
       带 #extra/@click、ListTable 带 empty-to/empty-label、块内有 button/router-link）
-  C3  异常态：模板里有无异常表达（loadError / load_error / requestError / formError /
-      err_title）、有无可点的下一步（PageFresh 或页内刷新按钮）
+  C3  异常态给下一步：页面取数错误块（loadError / load_error / requestError /
+      historyError / recordsError / sqmError）总数 / 其中块内含可点控件（button /
+      router-link）的块数
 
 用法：
   python docs/design/audit-2026-12-31-u1/audit.py            # 出读数
@@ -144,13 +145,32 @@ def has_action(kind, snip):
     return bool(re.search(r"<button|<router-link|RouterLink|@click", snip))
 
 
+ERROR_TOKENS = re.compile(
+    r"\b(?:loadError|load_error|requestError|historyError|recordsError|sqmError)\b"
+)
+
+
+def error_blocks(tpl):
+    out = []
+    for m in re.finditer(r"<([A-Za-z][\w-]*)\b", tpl):
+        tag = m.group(1)
+        e = tag_end(tpl, m.start())
+        open_tag = tpl[m.start():e]
+        cm = re.search(r'\bv-(?:if|else-if)="([^"]*)"', open_tag)
+        if not cm or not ERROR_TOKENS.search(cm.group(1)):
+            continue
+        snip = element_at(tpl, m.start(), tag)
+        out.append((tag, snip))
+    return out
+
+
+def has_retry(snip):
+    return bool(re.search(r"<button\b|<router-link\b|<RouterLink\b|<n-button\b", snip))
+
+
 def c3(tpl):
-    has_err = bool(re.search(r"loadError|load_error|requestError|formError|err_title", tpl))
-    inline_retry = bool(re.search(r"wifi_guest_ap\.retry", tpl))
-    refresh = bool(re.search(
-        r"<PageFresh|wan_quality\.refresh|wan_failover\.refresh|guest_network\.refresh"
-        r'|@click="load"|@click="load\(\)"', tpl))
-    return has_err, inline_retry, refresh
+    bs = error_blocks(tpl)
+    return len(bs), sum(1 for _t, sn in bs if has_retry(sn))
 
 
 def tpl_of(path):
@@ -165,11 +185,12 @@ def run():
         prim, hlen = c1(tpl)
         bs = blocks(tpl)
         act = sum(1 for k, sn in bs if has_action(k, sn))
-        he, _ir, rf = c3(tpl)
-        rows.append((name, prim, len(bs), act, he, rf))
+        c3_total, c3_act = c3(tpl)
+        rows.append((name, prim, len(bs), act, c3_total, c3_act))
         kinds = ",".join("%s%s" % (k.split(":")[-1], "+" if has_action(k, sn) else "") for k, sn in bs)
-        print("%-18s C1=%d  C2=%d/%d  err=%s refresh=%s  [%s]" % (name, prim, act, len(bs), he, rf, kinds))
+        print("%-18s C1=%d  C2=%d/%d  C3=%d/%d  [%s]" % (name, prim, act, len(bs), c3_act, c3_total, kinds))
     print("TOTAL page-level C2=%d action=%d" % (sum(x[2] for x in rows), sum(x[3] for x in rows)))
+    print("TOTAL page-level C3=%d action=%d" % (sum(x[4] for x in rows), sum(x[5] for x in rows)))
     return rows
 
 
@@ -201,7 +222,15 @@ def selftest():
     b2 = [(k, has_action(k, sn)) for k, sn in blocks(tpl2)]
     print("selftest GuestNetwork C2 action: %s -> %s (expect True -> False)" % (b1, b2))
     tpl = tpl_of(os.path.join(ROOT, "WifiGuestAp.vue"))
-    print("selftest WifiGuestAp c3:", c3(tpl), "retry idx:", tpl.find("wifi_guest_ap.retry"))
+    b1 = c3(tpl)
+    tpl2 = re.sub(r"<button[\s\S]*?wifi_guest_ap\.retry[\s\S]*?</button>", "", tpl)
+    b2 = c3(tpl2)
+    print("selftest WifiGuestAp c3: %s -> %s (expect (1, 1) -> (1, 0))" % (b1, b2))
+    tpl = tpl_of(os.path.join(ROOT, "Overview.vue"))
+    b1 = c3(tpl)
+    tpl2 = re.sub(r"<button[\s\S]*?common\.retry[\s\S]*?</button>", "", tpl)
+    b2 = c3(tpl2)
+    print("selftest Overview c3: %s -> %s (expect (1, 1) -> (1, 0))" % (b1, b2))
     tpl = tpl_of(os.path.join(ROOT, "NetSettings.vue"))
     b1 = [(k, has_action(k, sn)) for k, sn in blocks(tpl) if k == "ListTable"]
     tpl2 = re.sub(r'\s*:?empty-label="[^"]*"', "", tpl, count=1)

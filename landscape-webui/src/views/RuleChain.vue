@@ -472,7 +472,15 @@ onMounted(async () => {
         </div>
 
         <n-alert v-else-if="requestError" type="error" class="rc-state-alert">
-          {{ requestError }}
+          <span>{{ requestError }}</span>
+          <button
+            type="button"
+            class="list-act"
+            :disabled="loading"
+            @click="runTrace()"
+          >
+            {{ t("common.retry") }}
+          </button>
         </n-alert>
 
         <div v-else-if="!result" class="rc-state">

@@ -341,7 +341,10 @@ async function download(item: CaptureItem) {
     </div>
 
     <NAlert v-if="loadError" type="error" :bordered="false" class="cap-alert">
-      {{ loadError }}
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="refresh()">
+        {{ t("common.retry") }}
+      </button>
     </NAlert>
     <NAlert
       v-else-if="!snapshot.supported"

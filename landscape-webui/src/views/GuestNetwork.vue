@@ -286,7 +286,10 @@ function format_lease(sec: number): string {
     </div>
 
     <n-alert v-if="loadError" type="error" class="gnet-alert">
-      {{ loadError }}
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="load()">
+        {{ t("common.retry") }}
+      </button>
     </n-alert>
 
     <div class="gnet-status">

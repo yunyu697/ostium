@@ -671,7 +671,10 @@ onMounted(async () => {
     </div>
 
     <NAlert v-if="loadError" type="error" :bordered="false" class="gd-alert">
-      {{ loadError }}
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="refresh()">
+        {{ t("common.retry") }}
+      </button>
     </NAlert>
     <NAlert
       v-else-if="!snapshot.supported"

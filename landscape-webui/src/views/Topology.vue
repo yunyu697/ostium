@@ -48,6 +48,18 @@ const peerStore = useTopologyPeerStore();
 const flowRef = ref<{ fit_view: () => void } | null>(null);
 const canvasRef = ref<HTMLElement | null>(null);
 
+const loadError = computed(() => {
+  const failed =
+    ifaceNodeStore.loadState === "failed" ||
+    linkDiagStore.load_state === "failed" ||
+    lldpStore.load_state === "failed";
+  if (!failed) return "";
+  return (
+    [linkDiagStore.error, lldpStore.error].filter(Boolean).join(" · ") ||
+    t("common.load_error")
+  );
+});
+
 function fit_view() {
   flowRef.value?.fit_view();
 }
@@ -313,7 +325,7 @@ watch([devs, selectedIndex, selectedPeerId], () => schedule_fit(), {
 });
 
 onMounted(() => {
-  ifaceNodeStore.UPDATE_INFO();
+  void ifaceNodeStore.UPDATE_INFO().catch(() => {});
   linkDiagStore.START();
   lldpStore.START();
   if (canvasRef.value !== null) {
@@ -333,9 +345,9 @@ onUnmounted(() => {
 });
 
 function refresh_all() {
-  ifaceNodeStore.UPDATE_INFO();
-  linkDiagStore.UPDATE_INFO();
-  lldpStore.UPDATE_INFO();
+  void ifaceNodeStore.UPDATE_INFO().catch(() => {});
+  void linkDiagStore.UPDATE_INFO().catch(() => {});
+  void lldpStore.UPDATE_INFO().catch(() => {});
 }
 </script>
 
@@ -367,6 +379,13 @@ function refresh_all() {
       </div>
       <span class="pg-sp" />
     </div>
+
+    <n-alert v-if="loadError" type="error" class="topo-alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="refresh_all">
+        {{ t("common.retry") }}
+      </button>
+    </n-alert>
 
     <div class="pg-stats topology-stats">
       <div v-for="s in stats" :key="s.key" class="pg-stat">

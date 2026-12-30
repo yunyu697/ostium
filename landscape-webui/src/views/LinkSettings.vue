@@ -1308,7 +1308,12 @@ onBeforeUnmount(clear_page_object);
       </div>
     </n-spin>
 
-    <div v-if="loadError" class="ls-alert">{{ loadError }}</div>
+    <div v-if="loadError" class="ls-alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="list-act" @click="load()">
+        {{ t("common.retry") }}
+      </button>
+    </div>
   </div>
 </template>
 
