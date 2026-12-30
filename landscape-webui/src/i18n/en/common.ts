@@ -185,4 +185,12 @@ export default {
     rings: "Signal rings",
     wave: "Mist",
   },
+  concept_anchor: {
+    aria: "Concept anchor",
+    what: "What",
+    layer: "Layer",
+    impact: "Affects",
+    effective: "Effective now",
+    path: "Path",
+  },
 };

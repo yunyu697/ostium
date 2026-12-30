@@ -74,4 +74,15 @@ export default {
   expected_flow_default_miss:
     "当前页面是默认 Flow，但这条路径命中了其他 Flow。",
   read_only_note: "解释器只读配置与 eBPF 命中表；结论不替代实际抓包。",
+  anchor_what:
+    "按数据面顺序解释一条连接：Flow → 出口 → 防火墙 → NAT → DNS → 代理；只读配置与运行时命中表，不改规则。",
+  anchor_layer:
+    "数据面判定层：出向依次经过 Flow、出口、防火墙、NAT、DNS、代理；入向看防火墙与静态 NAT。",
+  anchor_impact:
+    "被查询的连接：命中哪条 Flow、哪个出口生效、是否被阻断或改写。",
+  anchor_effective_loading: "正在读取规则与链路…",
+  anchor_effective_unknown: "规则集尚未读到（未知）",
+  anchor_effective_idle:
+    "已加载 {flows} 条 Flow · {links} 条 WAN 链路 · 尚未运行查询",
+  anchor_effective_traced: "最近查询：{verdict} · {stages} 段",
 };

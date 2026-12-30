@@ -80,4 +80,15 @@ export default {
     "The current page is the default Flow, but this path hit another Flow.",
   read_only_note:
     "The tracer only reads configuration and eBPF hit maps; its verdict is not a packet capture.",
+  anchor_what:
+    "Explains one connection in datapath order: Flow → egress → firewall → NAT → DNS → proxy. It only reads config and runtime hit maps; it never edits rules.",
+  anchor_layer:
+    "Datapath decision layer: outbound runs Flow, egress, firewall, NAT, DNS, proxy in order; inbound checks firewall and static NAT.",
+  anchor_impact:
+    "The traced connection: which Flow matched, which egress took effect, and whether it was blocked or rewritten.",
+  anchor_effective_loading: "Loading rules and links…",
+  anchor_effective_unknown: "Rules not loaded yet (unknown)",
+  anchor_effective_idle:
+    "{flows} Flows · {links} WAN links loaded · no trace run yet",
+  anchor_effective_traced: "Last trace: {verdict} · {stages} stages",
 };

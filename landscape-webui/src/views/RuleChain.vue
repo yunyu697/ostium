@@ -35,6 +35,7 @@ import {
 import { useEnrolledDeviceStore } from "@/stores/enrolled_device";
 import { useFrontEndStore } from "@/stores/front_end_config";
 import { errorText } from "@/lib/http/error";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 
 type TagTone = "default" | "success" | "info" | "warning" | "error";
 
@@ -51,6 +52,7 @@ const formError = ref("");
 const selectedDevice = ref<string | null>(null);
 const flows = ref<ApiFlowConfig[]>([]);
 const wanLinks = ref<WanLink[]>([]);
+const context_loaded = ref(false);
 const expectedFlowId = ref<number | null>(null);
 
 const form = reactive<RuleChainForm>({
@@ -180,15 +182,21 @@ function applyRouteQuery() {
 }
 
 async function loadContext() {
-  await Promise.allSettled([
+  const results = await Promise.allSettled([
     enrolledDeviceStore.UPDATE_INFO(),
-    getFlowRules().then((data) => {
-      flows.value = data ?? [];
-    }),
-    get_all_wan_links().then((data) => {
-      wanLinks.value = data ?? [];
-    }),
+    getFlowRules(),
+    get_all_wan_links(),
   ]);
+  const flowResult = results[1];
+  const linkResult = results[2];
+  if (flowResult.status === "fulfilled") {
+    flows.value = flowResult.value ?? [];
+  }
+  if (linkResult.status === "fulfilled") {
+    wanLinks.value = linkResult.value ?? [];
+  }
+  context_loaded.value =
+    flowResult.status === "fulfilled" && linkResult.status === "fulfilled";
   selectedDevice.value =
     enrolledDeviceStore.bindings.find(
       (item) => item.mac.toLowerCase() === form.src_mac.toLowerCase(),
@@ -311,6 +319,29 @@ function stageLabel(stage: RuleTraceStageName): string {
   return t(`rule_chain.stage_${stage}`);
 }
 
+const anchor_steps = computed(() => {
+  const stages: RuleTraceStageName[] =
+    form.direction === "wan_to_lan"
+      ? ["firewall", "nat"]
+      : ["flow", "egress", "firewall", "nat", "dns", "proxy"];
+  return stages.map((stage) => ({ label: stageLabel(stage) }));
+});
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("rule_chain.anchor_effective_loading");
+  if (result.value) {
+    return t("rule_chain.anchor_effective_traced", {
+      verdict: verdictLabel(result.value.final_verdict.verdict),
+      stages: result.value.stages.length,
+    });
+  }
+  if (!context_loaded.value) return t("rule_chain.anchor_effective_unknown");
+  return t("rule_chain.anchor_effective_idle", {
+    flows: flows.value.length,
+    links: wanLinks.value.length,
+  });
+});
+
 onMounted(async () => {
   applyRouteQuery();
   await loadContext();
@@ -333,6 +364,14 @@ onMounted(async () => {
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('rule_chain.anchor_what')"
+      :layer="t('rule_chain.anchor_layer')"
+      :impact="t('rule_chain.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-card class="m3-detail-card rc-card">
       <template #header>

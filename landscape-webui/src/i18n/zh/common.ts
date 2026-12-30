@@ -183,4 +183,12 @@ export default {
     rings: "信号环",
     wave: "雾蓝",
   },
+  concept_anchor: {
+    aria: "概念锚点",
+    what: "是什么",
+    layer: "在哪一层",
+    impact: "影响谁",
+    effective: "当前生效值",
+    path: "路径",
+  },
 };
