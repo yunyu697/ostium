@@ -45,11 +45,36 @@ const WAN_CURL_TIMEOUT_SECS: u64 = 120;
 const WAN_HISTORY_LEN: usize = 5;
 
 static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
-static IPERF3_RUNNING: Lazy<AtomicBool> = Lazy::new(|| AtomicBool::new(false));
-static WAN_RUNNING: Lazy<AtomicBool> = Lazy::new(|| AtomicBool::new(false));
+// 布尔量的「在跑」标记必须能被 Drop 复位：HTTP 客户端断开时 axum 会直接取消
+// handler 的 future，写在 `.await` 之后的 `store(false)` 永远执行不到。
+static IPERF3_RUNNING: AtomicBool = AtomicBool::new(false);
+static WAN_RUNNING: AtomicBool = AtomicBool::new(false);
 static LAST_IPERF3: Lazy<RwLock<Option<Iperf3Result>>> = Lazy::new(|| RwLock::new(None));
 static WAN_HISTORY: Lazy<RwLock<Vec<WanResult>>> = Lazy::new(|| RwLock::new(Vec::new()));
 static LAST_ERROR: Lazy<RwLock<String>> = Lazy::new(|| RwLock::new(String::new()));
+
+/// 测速「在跑」标记的租约。
+///
+/// 标记由租约持有：测速任务结束、出错、panic 或被取消，租约都在 `Drop` 里把标记
+/// 复位，所以不存在「某条路径忘了 store(false)」把界面卡在「正在测速」的形态。
+/// 租约跟着**后台任务**走而不是跟着 HTTP 请求走：客户端中途断开只丢掉这次响应，
+/// 测速本身继续跑完并把结果写进历史，界面下一轮轮询就能拿到读数。
+struct RunLease(&'static AtomicBool);
+
+impl RunLease {
+    fn acquire(flag: &'static AtomicBool) -> Result<Self, ()> {
+        if flag.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+            return Err(());
+        }
+        Ok(Self(flag))
+    }
+}
+
+impl Drop for RunLease {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
@@ -916,6 +941,19 @@ pub async fn get_iperf3_logs() -> LandscapeApiResult<SpeedtestLogs> {
     LandscapeApiResp::success(SpeedtestLogs { unit: IPERF3_UNIT.to_string(), lines })
 }
 
+async fn run_iperf3_task(req: Iperf3RunRequest, lease: RunLease) -> Result<Iperf3Result, String> {
+    let result = run_iperf3_client(req).await;
+    drop(lease);
+    match &result {
+        Ok(result) => {
+            *LAST_IPERF3.write().await = Some(result.clone());
+            set_last_error("").await;
+        }
+        Err(e) => set_last_error(e.clone()).await,
+    }
+    result
+}
+
 #[utoipa::path(
     post,
     path = "/speedtest/iperf3/run",
@@ -927,22 +965,30 @@ pub async fn get_iperf3_logs() -> LandscapeApiResult<SpeedtestLogs> {
 pub async fn run_iperf3_client_handler(
     Json(req): Json<Iperf3RunRequest>,
 ) -> LandscapeApiResult<Iperf3Result> {
-    if IPERF3_RUNNING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
-        return Err(LandscapeApiError::SpeedtestConflict("已有 iperf3 测试在运行".into()));
+    let lease = RunLease::acquire(&IPERF3_RUNNING)
+        .map_err(|_| LandscapeApiError::SpeedtestConflict("已有 iperf3 测试在运行".into()))?;
+    match tokio::spawn(run_iperf3_task(req, lease)).await {
+        Ok(Ok(result)) => LandscapeApiResp::success(result),
+        Ok(Err(e)) => Err(LandscapeApiError::Speedtest(e)),
+        Err(e) => Err(LandscapeApiError::Speedtest(format!("iperf3 测试任务异常退出：{e}"))),
     }
-    let result = run_iperf3_client(req).await;
-    IPERF3_RUNNING.store(false, Ordering::SeqCst);
-    match result {
+}
+
+async fn run_wan_speed_task(config: SpeedtestConfig, lease: RunLease) -> Result<WanResult, String> {
+    let result = run_wan_speed(&config).await;
+    drop(lease);
+    match &result {
         Ok(result) => {
-            *LAST_IPERF3.write().await = Some(result.clone());
+            {
+                let mut history = WAN_HISTORY.write().await;
+                history.insert(0, result.clone());
+                history.truncate(WAN_HISTORY_LEN);
+            }
             set_last_error("").await;
-            LandscapeApiResp::success(result)
         }
-        Err(e) => {
-            set_last_error(e.clone()).await;
-            Err(LandscapeApiError::Speedtest(e))
-        }
+        Err(e) => set_last_error(e.clone()).await,
     }
+    result
 }
 
 #[utoipa::path(
@@ -953,26 +999,13 @@ pub async fn run_iperf3_client_handler(
     responses((status = 200, description = "Success", body = inline(CommonApiResp<WanResult>)))
 )]
 pub async fn run_wan_speed_handler() -> LandscapeApiResult<WanResult> {
-    if WAN_RUNNING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
-        return Err(LandscapeApiError::SpeedtestConflict("已有 WAN 测速在运行".into()));
-    }
+    let lease = RunLease::acquire(&WAN_RUNNING)
+        .map_err(|_| LandscapeApiError::SpeedtestConflict("已有 WAN 测速在运行".into()))?;
     let config = load_config();
-    let result = run_wan_speed(&config).await;
-    WAN_RUNNING.store(false, Ordering::SeqCst);
-    match result {
-        Ok(result) => {
-            {
-                let mut history = WAN_HISTORY.write().await;
-                history.insert(0, result.clone());
-                history.truncate(WAN_HISTORY_LEN);
-            }
-            set_last_error("").await;
-            LandscapeApiResp::success(result)
-        }
-        Err(e) => {
-            set_last_error(e.clone()).await;
-            Err(LandscapeApiError::Speedtest(e))
-        }
+    match tokio::spawn(run_wan_speed_task(config, lease)).await {
+        Ok(Ok(result)) => LandscapeApiResp::success(result),
+        Ok(Err(e)) => Err(LandscapeApiError::Speedtest(e)),
+        Err(e) => Err(LandscapeApiError::Speedtest(format!("WAN 测速任务异常退出：{e}"))),
     }
 }
 
@@ -1036,6 +1069,20 @@ mod tests {
         req.direction = "download".into();
         let result = extract_iperf3(&json, &req, 5201).unwrap();
         assert_eq!(result.mbps, 0.0072);
+    }
+
+    #[test]
+    fn run_lease_is_exclusive_and_self_releasing() {
+        static A: AtomicBool = AtomicBool::new(false);
+        static B: AtomicBool = AtomicBool::new(false);
+        {
+            let _held = RunLease::acquire(&A).expect("首次应当拿到");
+            assert!(RunLease::acquire(&A).is_err(), "占着的时候第二次必须被拒");
+            assert!(RunLease::acquire(&B).is_ok(), "不同标记互不阻塞");
+            assert!(A.load(Ordering::SeqCst));
+        }
+        assert!(!A.load(Ordering::SeqCst), "租约离开作用域必须把标记复位");
+        assert!(RunLease::acquire(&A).is_ok(), "复位之后应当能再拿到");
     }
 
     #[test]

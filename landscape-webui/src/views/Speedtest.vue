@@ -122,6 +122,8 @@ const wanForm = reactive({
 });
 
 let pollTimer: number | undefined;
+let busySince = 0;
+const POLL_MAX_MS = 10 * 60 * 1000;
 
 const ifaceOptions = computed(() =>
   snapshot.value.ifaces.map((item) => ({
@@ -270,9 +272,16 @@ onMounted(async () => {
   await refresh();
   pollTimer = window.setInterval(() => {
     if (document.hidden || loading.value) return;
-    if (snapshot.value.wan_running || snapshot.value.iperf3_running) {
-      void refresh(true);
+    const running = snapshot.value.wan_running || snapshot.value.iperf3_running;
+    if (!running) {
+      busySince = 0;
+      return;
     }
+    if (!busySince) busySince = Date.now();
+    // 后端最慢一轮（下载 120s + 上传 120s + 延迟 30s）也到不了 10 分钟，
+    // 超过就不再打接口：万一后端把「在跑」写坏，界面不该跟着无限轮询。
+    if (Date.now() - busySince > POLL_MAX_MS) return;
+    void refresh(true);
   }, 5000);
 });
 
