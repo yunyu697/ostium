@@ -14,6 +14,7 @@
 #
 # 用法（在 WSL 里跑）：
 #   bash scripts/release_220.sh                      # 门禁 + release 构建 + 部署
+#   bash scripts/release_220.sh --web-only           # 页面批次：前端判据集 → 前端构建 → 只换静态（复用现役二进制）
 #   bash scripts/release_220.sh --skip-ci            # 跳过门禁（会留痕，慎用）
 #   bash scripts/release_220.sh --skip-build --bin <已有二进制>   # 只部署
 #   bash scripts/release_220.sh --dry-run            # 只打印计划（透传给 deploy）
@@ -38,6 +39,7 @@ log_step() { printf '[%s] %s\n' "$(date -u +%H:%M:%SZ)" "$*" >> "${LOG}"; }
 HEAD_SHA="${LANDSCAPE_GIT_SHA:-$(git -C "${ROOT}" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)}"
 SKIP_CI=0
 SKIP_BUILD=0
+WEB_ONLY=0
 BIN=""
 WEB=""
 PASSTHRU=()
@@ -46,6 +48,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --skip-ci) SKIP_CI=1; shift ;;
         --skip-build) SKIP_BUILD=1; shift ;;
+        --web-only) WEB_ONLY=1; shift ;;
         --bin) BIN="${2:-}"; shift 2 ;;
         -h|--help) sed -n '/^#!/d; /^#/p' "$0"; exit 0 ;;
         *) PASSTHRU+=("$1"); shift ;;
@@ -105,6 +108,18 @@ check_build_disk
 if [[ "${SKIP_CI}" -eq 1 ]]; then
     echo "[1/3] 跳过门禁（--skip-ci，部署日志会记 ci=skipped）"
     sync_tree
+elif [[ "${WEB_ONLY}" -eq 1 ]]; then
+    echo "[1/3] 前端判据集门禁（--web：不含 Rust，盖 web 章）"
+    bash "${ROOT}/scripts/ci_local.sh" --web >"${GATE_LOG}" 2>&1
+    rc=$?
+    tail -3 "${GATE_LOG}"
+    [[ ${rc} -eq 0 ]] || { echo "[release] 前端门禁未通过，停止（日志 ${GATE_LOG}）" >&2; log_step "web_gate FAIL rc=${rc}"; exit 1; }
+    STAMP="${ROOT}/target/ci-local-stamp"
+    [[ "$(sed -n 's/^web=//p' "${STAMP}" 2>/dev/null)" == "1" ]] || { echo "[release] 章不是 web 章，拒绝继续" >&2; exit 1; }
+    STAMP_SHA="$(sed -n 's/^sha=//p' "${STAMP}")"
+    [[ "${STAMP_SHA}" == "${HEAD_SHA}"* ]] || { echo "[release] web 章上提交 ${STAMP_SHA:0:9} 与 HEAD ${HEAD_SHA} 不一致" >&2; log_step "web_stamp_mismatch"; exit 1; }
+    log_step "web_gate PASS sha=${STAMP_SHA:0:9} gates=$(sed -n 's/^gates=//p' "${STAMP}")"
+    sync_tree
 else
     echo "[1/3] 本地对等门禁（全量，全绿才盖章）"
     bash "${ROOT}/scripts/ci_local.sh" --strict >"${GATE_LOG}" 2>&1
@@ -120,7 +135,19 @@ else
 fi
 
 # ---------- 2/3 release 构建 ----------
-if [[ ${SKIP_BUILD} -eq 1 && -n "${BIN}" ]]; then
+if [[ ${WEB_ONLY} -eq 1 ]]; then
+    [[ -d "${TREE}" ]] || { echo "[release] 构建副本不存在：${TREE}（先跑一次 scripts/ci_local.sh）" >&2; exit 1; }
+    echo "[2/3] --web-only：只构建前端（副本内，输出 output/static），Rust 二进制不动"
+    log_step "web-only web start sha=${HEAD_SHA}"
+    ( cd "${TREE}" \
+      && export SCRIPT_DIR="${TREE}" TARGET=x86_64 TARGET_ARCH=x86_64-unknown-linux-gnu \
+         DOCKER_ARCH=amd64 BUILD_PROFILE=release LANDSCAPE_GIT_SHA="${HEAD_SHA}" \
+      && source scripts/pnpm_cmd.sh && export -f pnpm_cmd \
+      && bash scripts/build_webpage.sh ) || { echo "[release] 前端构建失败" >&2; log_step "web-only web FAIL"; exit 1; }
+    WEB="${TREE}/output/static"
+    [[ -f "${WEB}/index.html" ]] || { echo "[release] 前端产物缺失：${WEB}/index.html" >&2; log_step "web_missing"; exit 1; }
+    log_step "web-only web ok index=$(sha256sum "${WEB}/index.html" | awk '{print $1}')"
+elif [[ ${SKIP_BUILD} -eq 1 && -n "${BIN}" ]]; then
     echo "[2/3] 跳过构建，用给定二进制 ${BIN}"
 elif [[ ${SKIP_BUILD} -eq 1 ]]; then
     echo "[2/3] --skip-build 但没给 --bin，拒绝继续" >&2; exit 2
@@ -146,14 +173,24 @@ else
     log_step "build ok bin=${BIN}"
 fi
 
+if [[ "${WEB_ONLY}" -eq 0 ]]; then
 [[ -f "${BIN}" ]] || { echo "[release] 产物不存在：${BIN}" >&2; log_step "bin_missing ${BIN}"; exit 1; }
 echo "[2/3] 产物 ${BIN}"
 ls -l "${BIN}"
 sha256sum "${BIN}"
 log_step "bin $(ls -l "${BIN}" | awk '{print $5}') bytes sha=$(sha256sum "${BIN}" | awk '{print $1}')"
+fi
 
 # ---------- 3/3 部署 ----------
 echo "[3/3] 委托 scripts/deploy_220.sh（门禁章 → 上传 → 备份 → 重启 → 复核）"
+if [[ "${WEB_ONLY}" -eq 1 ]]; then
+    # 这条通道不传二进制：deploy 侧会拿现役 sha256 与上一条部署记录比对，确认复用的就是那份官方产物。
+    echo "[3/3] --web-only：只换静态，二进制按上一条部署记录的 sha 复用"
+    bash "${ROOT}/scripts/deploy_220.sh" --web-only --web "${WEB}" --git "${HEAD_SHA}" "${PASSTHRU[@]+"${PASSTHRU[@]}"}"
+    rc=$?
+    log_step "web-only deploy rc=${rc}"
+    exit ${rc}
+fi
 # --git 只在"这次真的按 HEAD 构建过"时才给：它表示"二进制必须由这个提交产出"。
 # --skip-build 用的是别人给的二进制，它的来历未必是 HEAD，显式断言会把部署直接拦停
 # （2026-12-09 实测：--skip-build 部署 e1dff48fe 的产物，显式 --git=HEAD 必然回滚）。

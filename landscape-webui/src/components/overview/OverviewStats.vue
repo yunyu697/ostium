@@ -99,6 +99,9 @@ const version = computed(
 const gitShort = computed(() =>
   props.versionInfo?.git ? props.versionInfo.git.slice(0, 9) : "",
 );
+const webGitShort = computed(() =>
+  props.versionInfo?.web_git ? props.versionInfo.web_git.slice(0, 9) : "",
+);
 const webShort = computed(() =>
   props.versionInfo?.web_index_sha256
     ? props.versionInfo.web_index_sha256.slice(0, 8)
@@ -108,6 +111,9 @@ const versionFoot = computed(() => {
   if (!gitShort.value && !webShort.value) return "--";
   return [
     gitShort.value ? `git ${gitShort.value}` : "",
+    webGitShort.value
+      ? `${t("sysinfo.overview.web_git")} ${webGitShort.value}`
+      : "",
     webShort.value
       ? `${t("sysinfo.overview.static_page")} ${webShort.value}`
       : "",

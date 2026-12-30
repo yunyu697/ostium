@@ -26,6 +26,11 @@ pub struct VersionInfo {
     version: &'static str,
     /// 编译时的 git 短 sha，构建脚本没注入就是 `unknown`
     git: &'static str,
+    /// 静态页自报的提交号（部署时写进 `<web_root>/web-git.txt`）。
+    ///
+    /// 为什么还要这一列：页面批次走 web-only 通道，二进制不重编，`git` 停在上一版，
+    /// 静态页却前进了一版。只报 `git` 会让「界面到底换了没换」说不清。
+    web_git: Option<String>,
     /// `web_root/index.html` 的 sha256；文件缺失时为 `null`
     web_index_sha256: Option<String>,
     /// 进程启动时刻（unix 秒），用来区分「刚重启」和「还在跑旧进程」
@@ -60,7 +65,38 @@ async fn get_version(State(ctx): State<Arc<VersionCtx>>) -> Json<VersionInfo> {
     Json(VersionInfo {
         version: VERSION,
         git: option_env!("LANDSCAPE_GIT_SHA").unwrap_or("unknown"),
+        web_git: web_git(&ctx.web_root.join("web-git.txt")).await,
         web_index_sha256: index_sha256(&ctx.web_root.join("index.html")).await,
         started_at: ctx.started_at,
     })
+}
+
+/// 读静态页写下的提交号；文件不存在、读不出或内容为空都按 `None` 处理（老部署没有这个文件）。
+async fn web_git(path: &Path) -> Option<String> {
+    let bytes = tokio::fs::read(path).await.ok()?;
+    parse_web_git(&bytes)
+}
+
+/// 纯解析：去掉首尾空白，空串视为没有。抽出来是为了能单测「文件在但内容为空」这条
+/// ——只按 `Option` 的 `Some("")` 处理，界面会出现一个空的前端版本号。
+fn parse_web_git(bytes: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(bytes);
+    let trimmed = text.trim();
+    if trimmed.is_empty() { None } else { Some(trimmed.to_string()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_web_git;
+
+    #[test]
+    fn web_git_reads_trimmed_value() {
+        assert_eq!(parse_web_git(b"47a3e2959\n").as_deref(), Some("47a3e2959"));
+    }
+
+    #[test]
+    fn web_git_empty_or_blank_is_none() {
+        assert_eq!(parse_web_git(b""), None);
+        assert_eq!(parse_web_git(b"   \n\t"), None);
+    }
 }

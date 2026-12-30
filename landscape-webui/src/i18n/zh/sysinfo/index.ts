@@ -58,6 +58,7 @@ export default {
     chip_metric: "metric 异常",
     service_started: "服务启动于 {time}",
     static_page: "静态页",
+    web_git: "页面",
     bandwidth: "实时带宽",
     bandwidth_note: "近 60 秒 · 1 s 采样 · 有采样的接口合计",
     source_iface:

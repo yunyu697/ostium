@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.14.13 — 2026-12-30
+
+### 发布链按改动面拆分：页面批次只换静态，不再重编整份二进制（N71）
+
+- 实测：`deploy-history.log` 前 12 条链从「门禁章时间」到「部署完成」中位 **16.7 分钟**，几乎全花在 Rust release 构建上（前端 dist 只几十秒）。只改 `.vue` 与 i18n 的批次也在付这份钱，所以按改动面切，而不是按轮数攒着编——攒着编会让前几批拿不到机侧截图，每批闭环直接断。
+- 门禁章分两类：全量章（17 项全跑，`full=1 web=0`）可部署二进制；web 章（`ci_local.sh --web`，跑 `frontend / frontend-types / frontend-tests / frame / docs-progress / scripts`，实跑 ≥4 项，`full=0 web=1`）只能换静态。全量章补写 `web=0`，两类章互相不会误认。
+- 新增 `deploy_220.sh --web-only` 与 `release_220.sh --web-only`：不传二进制、不重启，前置条件是 web 章 + 章上提交与 `--git` 一致 + 远端现役 `sha256(ostium-webserver)` 与部署记录上一条 `bin_sha256` 逐位相同；上传后写 `static/web-git.txt`、历史行记 `mode=web` / `web_git=` / `bin_bytes=reuse`，`web-only` 下不跑备份轮转与真回滚。孤儿清理豁免名单扩到 `web-git.txt`，否则它每轮都被当孤儿删掉。
+- `/api/version` 增 `web_git`（读 `<web_root>/web-git.txt`，trim、空值按无，含两个单测）：`git` 是「二进制由哪个提交构建」，`web_git` 是「静态页是哪个提交」。概览页版本脚注相应改成 `git <9> · 前端 <9> · 静态页 <8>`，`LandscapeVersionInfo` 补 `web_git`，老后端缺字段时不显示该段。
+- 新增 `scripts/test_deploy_guards.sh` 并挂进 `scripts` 门禁：桩掉 `sshpass`、在临时目录造章与部署记录，跑同一个 `deploy_220.sh`，覆盖 7 条路径（无章 / 全量章借口 web-only / web 章只跑 3 项 / 章上提交不是 HEAD / 现役 sha 与记录不同 / 记录里读不到 bin_sha256 / 两者都成立时放行）。删掉任一前置判断，对应用例立刻变红。
+- 判死「按轮数攒着编」「web-only 也写全量章」；降级：web-only 不跑 `--rollback-test`，静态回滚仍走 `static.prev`。判据进 `LANDING §6.56`。
 ## 26.14.12 — 2026-12-30
 
 ### `/speedtest` 按 T5 单功能页骨架收口，顺带把「失败弹两条、第二条是 [object Object]」修掉（N68）

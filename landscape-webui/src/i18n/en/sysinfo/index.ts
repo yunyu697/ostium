@@ -59,6 +59,7 @@ export default {
     chip_metric: "Metric issue",
     service_started: "Service started {time}",
     static_page: "Static",
+    web_git: "Page",
     bandwidth: "Live bandwidth",
     bandwidth_note: "Last 60 s · 1 s samples · all reporting interfaces",
     source_iface:

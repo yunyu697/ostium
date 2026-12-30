@@ -56,6 +56,8 @@ export interface PortCheckResp {
 export interface LandscapeVersionInfo {
   version: string;
   git: string | null;
+  /** 静态页自报的提交号（部署时写进 web-git.txt）；web-only 换版后它与 git 会不同 */
+  web_git: string | null;
   web_index_sha256: string | null;
   started_at: number;
 }

@@ -33,6 +33,13 @@ DRY_RUN=0
 CHECK_ONLY=0
 ROLLBACK_TEST=0
 PRUNE_STATIC=1
+# --web-only：只换静态页、不传二进制、不重启服务。配套条件是：
+#   ① 门禁章必须是 web 章（full=0 web=1），且章上的提交与 --git 一致；
+#   ② 远端现役二进制的 sha256 必须与 deploy-history 上一条记录逐位相同
+#      ——证明这次复用的就是上次那份官方产物，而不是"谁也不知道哪来的二进制"。
+# 之所以要第②条：页面批次不重编 Rust，若允许随便给个二进制，等于把「上机的是官方构建」
+# 这条铁律换成口头承诺。
+WEB_ONLY=0
 SELFCHECK_CLASSIFY=""
 WAIT_TRIES="${WAIT_TRIES:-12}"
 API_TRIES="${API_TRIES:-1}"  # 保留变量仅为日志兼容
@@ -48,6 +55,7 @@ while [[ $# -gt 0 ]]; do
         --password) PASS="${2:-}"; shift 2 ;;
         --git) GIT_SHA="${2:-}"; GIT_EXPLICIT=1; shift 2 ;;
         --skip-ci) SKIP_CI=1; shift ;;
+        --web-only) WEB_ONLY=1; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         --check-only) CHECK_ONLY=1; shift ;;
         --rollback-test) ROLLBACK_TEST=1; shift ;;
@@ -110,12 +118,38 @@ else
     STAMP_SHA="$(sed -n 's/^sha=//p' "${STAMP}")"
     STAMP_GATES="$(sed -n 's/^gates=//p' "${STAMP}")"
     STAMP_TIME="$(sed -n 's/^time=//p' "${STAMP}")"
+    STAMP_FULL="$(sed -n 's/^full=//p' "${STAMP}")"
+    STAMP_WEB="$(sed -n 's/^web=//p' "${STAMP}")"
     if [[ "${STAMP_RESULT}" != "pass" ]]; then
         echo "[ci] 拒绝部署：章上结果不是 pass（${STAMP_RESULT:-空}）" >&2; exit 1
     fi
+    if [[ "${WEB_ONLY}" -eq 1 ]]; then
+        # web-only 只认 web 章；拿全量章来跑 web-only 也拒绝——那枚章说的是"这份 Rust 也过了"，
+        # 而本通道压根不传二进制，掺在一起会让部署记录说谎。
+        [[ "${STAMP_WEB}" == "1" ]] || {
+            echo "[ci] 拒绝部署：--web-only 需要 web 章（full=0 web=1），章上是 full=${STAMP_FULL:-?} web=${STAMP_WEB:-?}" >&2
+            echo "     先跑 bash scripts/ci_local.sh --web" >&2
+            exit 1
+        }
+        if ! [[ "${STAMP_GATES:-}" =~ ^[0-9]+$ ]] || [[ "${STAMP_GATES}" -lt 4 ]]; then
+            echo "[ci] 拒绝部署：web 章只跑了 ${STAMP_GATES:-?} 项前端判据，少于 4 项视为空章" >&2; exit 1
+        fi
+        [[ "${STAMP_SHA}" == "${GIT_SHA}"* ]] || {
+            echo "[ci] 拒绝部署：web 章对应提交 ${STAMP_SHA:0:9}、期望 ${GIT_SHA}——静态页不是这份过闸的前端" >&2
+            echo "     先重跑 bash scripts/ci_local.sh --web，或改成正确的 --git" >&2
+            exit 1
+        }
+        echo "[ci] web 门禁章 OK：sha=${STAMP_SHA:0:9} gates=${STAMP_GATES} time=${STAMP_TIME}（不含 Rust）"
+        CI_LINE="ci=web sha=${STAMP_SHA:0:9} gates=${STAMP_GATES} time=${STAMP_TIME}"
+    else
     # 项数以 ci_local.sh 盖章时写的为准（那边加了门禁这里不用改）；这里只挡
     # 「明显少跑」的章（历史负例 gates=5）。真正「全量」判据是 ci_local 的盖章条件：
     # 有 SKIP 或未跑项它根本不写章。
+    [[ "${STAMP_WEB}" == "1" ]] && {
+        echo "[ci] 拒绝部署：章是 web 章（不含 Rust），但它不能用来部署二进制" >&2
+        echo "     这次要换二进制，请跑 bash scripts/ci_local.sh --strict 拿全量章" >&2
+        exit 1
+    }
     if ! [[ "${STAMP_GATES:-}" =~ ^[0-9]+$ ]] || [[ "${STAMP_GATES}" -lt 11 ]]; then
         echo "[ci] 拒绝部署：章上只跑了 ${STAMP_GATES:-?} 项门禁，不是全量" >&2; exit 1
     fi
@@ -134,9 +168,15 @@ else
     fi
     echo "[ci] 门禁章 OK：sha=${STAMP_SHA:0:9} gates=${STAMP_GATES} time=${STAMP_TIME}"
     CI_LINE="ci=pass sha=${STAMP_SHA:0:9} gates=${STAMP_GATES} time=${STAMP_TIME}"
+    fi
 fi
 
-[[ -n "${BIN}" || "${DRY_RUN}" -eq 1 || "${CHECK_ONLY}" -eq 1 ]] || { echo "必须给 --bin（或用 --dry-run 只看计划 / --check-only 只体检）" >&2; exit 2; }
+if [[ "${WEB_ONLY}" -eq 1 ]]; then
+    [[ -n "${WEB}" ]] || { echo "--web-only 必须给 --web（静态目录）" >&2; exit 2; }
+    BIN=""  # 本通道不传二进制，显式清空，后面所有 bin 相关分支都按空值走
+else
+    [[ -n "${BIN}" || "${DRY_RUN}" -eq 1 || "${CHECK_ONLY}" -eq 1 ]] || { echo "必须给 --bin（或用 --dry-run 只看计划 / --check-only 只体检）" >&2; exit 2; }
+fi
 if [[ -n "${BIN}" && ! -f "${BIN}" ]]; then echo "二进制不存在：${BIN}" >&2; exit 2; fi
 if [[ -n "${WEB}" && ! -d "${WEB}" ]]; then echo "前端目录不存在：${WEB}" >&2; exit 2; fi
 # 自动清理孤儿默认开，但只作用于 --web：没有前端目录就没有孤儿可删，不算错。
@@ -276,7 +316,7 @@ if [ "$MODE" = "prune" ]; then
     N=0
     while IFS= read -r f; do
         grep -qxF "$f" /tmp/refs.txt && continue
-        case "$f" in index.html|sw.js) continue;; esac
+        case "$f" in index.html|sw.js|web-git.txt) continue;; esac
         rm -f -- "$f" && echo "PRUNE $f"; N=$((N+1))
     done < <(find . -type f | sed 's|^\./||' | sort)
     echo "PRUNED $N"
@@ -292,12 +332,36 @@ if [ "$MODE" = "prune" ]; then
 fi
 find . -type f | sed 's|^\./||' | sort | while IFS= read -r f; do
     grep -qxF "$f" /tmp/refs.txt && continue
-    case "$f" in index.html|sw.js) continue;; esac
+    case "$f" in index.html|sw.js|web-git.txt) continue;; esac
     echo "ORPHAN $f"
 done
 rm -f /tmp/refs.txt
 REMOTE_CHECK
 }
+
+# web-only 的硬前提：这次复用的二进制必须与「上一条部署记录」逐位相同。
+# 校验放在上传静态之前：宁可这一步失败退出，也不要把一份来历不明的二进制当成官方产物。
+if [[ "${WEB_ONLY}" -eq 1 ]]; then
+    export SSHPASS="${PASS}"
+    LAST_REC="$(grep -F 'bin_sha256=' "${DEPLOY_LOG}" 2>/dev/null | tail -n 1)"
+    LAST_BIN_SHA="$(printf '%s' "${LAST_REC}" | sed -n 's/.*bin_sha256=\([0-9a-f]\{64\}\).*/\1/p')"
+    LIVE_SHA="$(read_remote_sha || true)"
+    [[ -n "${LAST_BIN_SHA}" ]] || {
+        echo "[web-only] 拒绝：${DEPLOY_LOG} 里读不到上一条 bin_sha256，没有可复用的官方产物" >&2
+        echo "     先走一次全量发布（bash scripts/release_220.sh），让记录里有一份可对照的二进制" >&2
+        exit 1
+    }
+    [[ -n "${LIVE_SHA}" ]] || { echo "[web-only] 拒绝：重试 6 次仍读不到远端现役二进制 sha256" >&2; exit 1; }
+    if [[ "${LIVE_SHA}" != "${LAST_BIN_SHA}" ]]; then
+        echo "[web-only] 拒绝：远端现役 sha256=${LIVE_SHA:0:16}… 与上一条部署记录 ${LAST_BIN_SHA:0:16}… 不同" >&2
+        echo "     二进制在上次之后被换过（或记录与现场不符）；这条通道只复用上次那份产物，换二进制请走全量发布" >&2
+        exit 1
+    fi
+    BIN_SHA="${LIVE_SHA}"
+    BIN_BYTES="reuse"
+    BACKUP="-"
+    echo "[web-only] 复用现役二进制 sha256=${BIN_SHA:0:16}…（与 deploy-history 上一条一致）"
+fi
 
 # 用途：部署前确认"这条 sshpass 通道现在真的能用"，避免闸门过了、传输才炸。
 if [[ "${CHECK_ONLY}" -eq 1 ]]; then
@@ -330,6 +394,15 @@ if [[ "${CHECK_ONLY}" -eq 1 ]]; then
 fi
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
+    if [[ "${WEB_ONLY}" -eq 1 ]]; then
+        echo "[plan] --web-only：只换静态，不传二进制、不重启"
+        echo "  1) ssh ${HOST}: sha256sum ${REMOTE_BIN}，与 ${DEPLOY_LOG} 上一条 bin_sha256 比对（不等即退出）"
+        echo "  2) sshpass scp -r ${WEB} → root@${HOST}:${HOME_DIR}/static"
+        echo "  3) ssh ${HOST}: 写 static/web-git.txt（内容 ${GIT_SHA}）"
+        echo "  4) 复核 /ui/index.html 的 sha 与本地一致、/api/version web_git=${GIT_SHA}、资产逐个 sha256 对齐"
+        echo "  5) 按引用闭包删孤儿（web-git.txt 豁免），写 deploy-history.log 的 mode=web 记录"
+        exit 0
+    fi
     echo "[plan] 本地二进制 ${BIN:-<无>} sha256=${BIN_SHA:-?} bytes=${BIN_BYTES}"
     echo "[plan] （dry-run，不执行以下命令）"
     [[ -n "${BIN}" ]] && echo "  1) sshpass scp ${BIN} → root@${HOST}:${REMOTE_BIN}.new"
@@ -349,6 +422,8 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
 fi
 
 export SSHPASS="${PASS}"
+VERIFY_API="bin-reused"
+if [[ "${WEB_ONLY}" -eq 0 ]]; then
 echo "[deploy] 上传二进制 ${BIN_BYTES} B → ${HOST}:${REMOTE_BIN}"
 timeout 180 sshpass -e scp ${SSH_OPTS} "${BIN}" "root@${HOST}:${REMOTE_BIN}.new" || { echo "[deploy] scp 失败" >&2; exit 1; }
 
@@ -397,8 +472,9 @@ if [[ -n "${VERSION_JSON}" ]]; then
 else
     echo "[verify] 读不到 /api/version（ssh 传输或端口未 ready），只靠 sha256 认定身份" >&2
 fi
+fi  # end of (WEB_ONLY -eq 0) 的二进制段
 
-if [[ "${ROLLBACK_TEST}" -eq 1 ]]; then
+if [[ "${ROLLBACK_TEST}" -eq 1 && "${WEB_ONLY}" -eq 0 ]]; then
     echo "[rollback-test] 部署已确认成功，改用真回滚路径把 ${BACKUP} 换回（验证 stop→cp→start 这一段）" >&2
     rollback "按 --rollback-test 主动触发"
     echo "[rollback-test] 回滚路径验证完成；现役已回到旧版，需重新执行一次部署换回新版" >&2
@@ -412,8 +488,11 @@ if [[ -n "${WEB}" ]]; then
     ( cd "${WEB}" && tar -czf "${TMP_TGZ}" . ) || exit 1
     timeout 180 sshpass -e scp ${SSH_OPTS} "${TMP_TGZ}" "root@${HOST}:/tmp/ostium-web.tgz" || exit 1
     remote "set -e; rm -rf ${HOME_DIR}/static.prev; cp -a ${HOME_DIR}/static ${HOME_DIR}/static.prev 2>/dev/null || true; \
-            rm -rf ${HOME_DIR}/static && mkdir -p ${HOME_DIR}/static && \
+        rm -rf ${HOME_DIR}/static && mkdir -p ${HOME_DIR}/static && \
             tar -xzf /tmp/ostium-web.tgz -C ${HOME_DIR}/static && rm -f /tmp/ostium-web.tgz" || exit 1
+    # 静态页自己带一份提交号：/api/version 的 git 是"二进制由哪个提交构建"，
+    # web-only 换版后二进制没变、静态变了，两个号会不一样；不写这一份，界面与取证就分不清前后端版本。
+    remote "printf '%s\n' '${GIT_SHA}' > ${HOME_DIR}/static/web-git.txt" || exit 1
     WEB_SHA="$(sha256sum "${WEB}/index.html" | cut -d' ' -f1)"
     # 旧写法是拿 /api/version 的 web_index_sha256 比对——那个字段由服务端对"当前 static/index.html"
     # 现算（version.rs:63 index_sha256(&ctx.web_root.join("index.html"))），等于拿刚写进去的文件跟自己比，
@@ -446,6 +525,20 @@ if [[ -n "${WEB}" ]]; then
         exit 1
     fi
     echo "[verify] web 资产自检通过（$(printf '%s\n' ${ASSETS} | wc -l) 个引用逐个 sha256 对齐）"
+    # 静态页自报的提交号也要被服务端读出来：否则"换了静态但界面还报旧号"没人发现。
+    # 后端未升级（没有 web_git 字段）时只比 index sha，并在日志里明说降级。
+    WEB_GIT_LIVE="$(rout "curl -sk --max-time 8 https://127.0.0.1:${API_PORT}/api/version" \
+        | sed -n 's/.*"web_git":"\([^"]*\)".*/\1/p')"
+    if [[ -n "${WEB_GIT_LIVE}" ]]; then
+        if [[ "${WEB_GIT_LIVE}" != "${GIT_SHA}"* ]]; then
+            echo "[verify] /api/version web_git=${WEB_GIT_LIVE}、期望 ${GIT_SHA}：服务端读到的静态页提交不是这份，回滚 static" >&2
+            remote "rm -rf ${HOME_DIR}/static && mv ${HOME_DIR}/static.prev ${HOME_DIR}/static" >&2
+            exit 1
+        fi
+        echo "[verify] /api/version web_git=${WEB_GIT_LIVE}（静态页提交一致）"
+    else
+        echo "[verify] /api/version 没有 web_git 字段（后端未升级），本次只比 index sha" >&2
+    fi
     if [[ "${PRUNE_STATIC}" -eq 1 ]]; then
         # 静态目录是"每次 tar 整包覆盖"，历史 bundle 会一次次堆进去（220 现已堆过 8 个无人引用的 css）。
         # 这里按同一套闭包删孤儿：只删闭包外的文件，index.html / sw.js 永不删；删后复查引用仍齐，
@@ -520,16 +613,23 @@ rm -f "${SCTMP}"
 classify_static_output "${SC_OUT}" || true
 
 mkdir -p "$(dirname "${DEPLOY_LOG}")"
-printf 'time=%s host=%s git=%s bin_bytes=%s bin_sha256=%s web_index_sha256=%s api_verify=%s static_check=%s backup=%s %s\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${HOST}" "${GIT_SHA}" "${BIN_BYTES}" "${BIN_SHA}" "${WEB_SHA}" "${VERIFY_API}" "${STATIC_CHECK}" "${BACKUP}" "${CI_LINE}" \
+# mode=bin：换过二进制（整链发布）；mode=web：只换静态、二进制按上一条记录的 sha 复用。
+# web_git 是静态页自报的提交号（`<web_root>/web-git.txt`），与 bin 的 git 分开记，
+# 这样"前端换到哪一版、后端还停在哪一版"是同一条记录里两列事实，不用猜。
+MODE="bin"; [[ "${WEB_ONLY}" -eq 1 ]] && MODE="web"
+printf 'time=%s host=%s mode=%s git=%s web_git=%s bin_bytes=%s bin_sha256=%s web_index_sha256=%s api_verify=%s static_check=%s backup=%s %s\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${HOST}" "${MODE}" "${GIT_SHA}" "${GIT_SHA}" "${BIN_BYTES}" "${BIN_SHA}" "${WEB_SHA}" "${VERIFY_API}" "${STATIC_CHECK}" "${BACKUP}" "${CI_LINE}" \
     >> "${DEPLOY_LOG}"
 
-if [[ "${VERIFY_API}" == "ok" ]]; then
+if [[ "${WEB_ONLY}" -eq 1 ]]; then
+    echo "[done] 静态换版完成：线上 /ui/index.html 与本地一致（index sha=${WEB_SHA:0:12}…），二进制未动（sha256=${BIN_SHA:0:12}…）"
+elif [[ "${VERIFY_API}" == "ok" ]]; then
     echo "[done] 部署完成：远端 sha256 一致、/api/version git=${GIT_SHA} 一致；回滚点 ${BACKUP}"
 else
     echo "[done] 部署完成（仅 sha256 核对，/api/version=${VERIFY_API}）：远端 sha256=${BIN_SHA:0:12}…；回滚点 ${BACKUP}"
 fi
-rotate_backups
+# web-only 压根没换二进制，备份轮转不需要跑（跑了也只是把同 sha 的备份数收敛到 2 份）。
+[[ "${WEB_ONLY}" -eq 0 ]] && rotate_backups
 echo "[done] 部署记录：${DEPLOY_LOG}"
 [[ "${STATIC_BAD}" -eq 0 ]] || { echo "[done] 部署本身成功，但静态页自检不过（static_check=${STATIC_CHECK}）" >&2; exit 1; }
 exit 0

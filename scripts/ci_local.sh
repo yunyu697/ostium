@@ -17,6 +17,9 @@
 #   bash scripts/ci_local.sh --range A..B    # 显式区间（pre-push 钩子用它）
 #   bash scripts/ci_local.sh --changed --plan # 只打印改动面会选哪些门禁，不执行
 #   bash scripts/ci_local.sh --strict        # 未覆盖（SKIP）或未跑（少跑）都算失败
+#   bash scripts/ci_local.sh --web           # 只改前端页面的批次：跑页面判据集并盖 web 章（full=0 web=1）
+#                                            # 默认集 = frontend,frontend-types,frontend-tests,frame,docs-progress,scripts
+#                                            # 章只对静态换版有效；二进制必须原封不动复用（部署侧校验）
 #
 # 对照 check.yml 的六个 job：
 #   rust-check            → deps / check / clippy / clippy-matrix
@@ -48,9 +51,15 @@ NOSYNC=0
 RANGE=""
 CHREF=""
 PLAN=0
+# --web：只改前端页面的批次走这一类章（full=0 web=1），部署侧只认它做「静态换版」，
+# 二进制必须原封不动复用上一份；判据是部署侧比对现役 sha256 与上一条部署记录一致。
+# 为什么要有：全量 17 项 + Rust release 构建一条链 20 分钟出头，页面批次根本没动 Rust，
+# 却每轮都重编整份二进制（实测 12 条链 章→部署 中位 16.7 分钟，全是这一步）。
+WEB_ONLY=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --only) ONLY="${2:-}"; shift 2 ;;
+        --web) WEB_ONLY=1; shift ;;
         --strict) STRICT=1; shift ;;
         --plan) PLAN=1; shift ;;
         --no-sync) NOSYNC=1; shift ;;
@@ -70,6 +79,14 @@ done
 if [[ -n "${ONLY}" && ( -n "${RANGE}" || -n "${CHREF}" ) ]]; then
     echo "不要同时给 --only 和 --changed/--range（一个是手选、一个是按改动面选）" >&2
     exit 2
+fi
+
+# --web 的默认门禁集：页面批次能影响到的全部判据。显式给了 --only 就尊重调用方（但仍不许跳过前端三件）。
+# docs-progress 也在里面：页面批次通常会顺手改 PROGRESS/CHANGELOG，渲染不同步属于同一批的错。
+if [[ "${WEB_ONLY}" -eq 1 && -z "${ONLY}" ]]; then
+    # scripts 也在里面：它几秒钟就跑完（bash -n + 契约脚本的 --self-test + 部署门禁拒绝路径），
+    # 而发布链本身就在 scripts/ 下——页面批次顺手改了 release/deploy 脚本同样要被抓。
+    ONLY="frontend,frontend-types,frontend-tests,frame,docs-progress,scripts"
 fi
 
 # 改动面 → 门禁的映射只写在这里；pre-push 钩子不再自带一份规则（两处规则会各自跑偏）。
@@ -153,6 +170,7 @@ FAILED=0
 UNCOVERED=0
 NOTRUN=""
 SUMMARY=""
+RAN=0
 
 now() { date +%s; }
 
@@ -171,6 +189,7 @@ run_gate() {
     } >> "${LOG}"
     if "$@" >> "${LOG}" 2>&1; then
         end=$(now)
+        RAN=$((RAN + 1))
         printf 'PASS  %-16s %3ss\n' "${name}" $((end - start))
         mark "$(printf 'PASS|%s|%ss' "${name}" $((end - start)))"
     else
@@ -256,6 +275,8 @@ frontend_tests() { fe_install && pnpm --filter landscape-webui run test; }
 # `${orph}`）只能靠人肉撞见。bash -n 查语法、shellcheck -S warning 查真实缺陷。
 scripts_check() {
     bash scripts/check_scripts.sh || return 1
+    # 部署门禁的拒绝路径自测：桩掉 sshpass、在临时目录造章与部署记录，证明六条拒绝真的会拦。
+    bash scripts/test_deploy_guards.sh || return 1
     envelope_check
     extractor_check
     interceptor_check
@@ -378,14 +399,34 @@ stamp_pass() {
     local dir="${ORIG_ROOT}/target"
     mkdir -p "${dir}" || return 0
     # gates 的项数以这里为准（部署侧只按下界挡「少跑的章」，不再复制一份常数）。
-    printf 'result=pass\nfull=1\nsha=%s\ngates=17\ntime=%s\n' \
+    printf 'result=pass\nfull=1\nweb=0\nsha=%s\ngates=17\ntime=%s\n' \
         "${ORIG_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${dir}/ci-local-stamp"
     echo "盖章: ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, 17 项全绿）"
+}
+
+# --web 的章：只证明「这套前端在该提交上过了页面相关判据」，不含 Rust 侧。
+# 故意写成另一种章（full=0 web=1）而不是复用全量章：部署侧据此判断
+# 「这次只换静态、二进制必须原封不动」，两类章在磁盘上不可互认。
+stamp_web() {
+    local dir="${ORIG_ROOT}/target"
+    mkdir -p "${dir}" || return 0
+    printf 'result=pass\nfull=0\nweb=1\nsha=%s\ngates=%s\ntime=%s\n' \
+        "${ORIG_SHA}" "${RAN}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${dir}/ci-local-stamp"
+    echo "盖章(web): ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, ${RAN} 项前端判据全绿，不含 Rust）"
 }
 
 if [[ "${FAILED}" -ne 0 ]]; then
     echo "结论: 有门禁失败"
     exit 1
+fi
+if [[ "${WEB_ONLY}" -eq 1 ]]; then
+    # 前端章：选中项必须全跑完（没 SKIP、没少跑），且至少 4 项——否则章等于空章。
+    if [[ "${UNCOVERED}" -ne 0 || -n "${NOTRUN}" || "${RAN}" -lt 4 ]]; then
+        echo "结论: --web：有前端判据未覆盖或未跑（SKIP:${UNCOVERED} 未跑:${NOTRUN:-无} 实跑:${RAN}），不盖章" >&2
+        exit 1
+    fi
+    stamp_web
+    exit 0
 fi
 if [[ "${STRICT}" -eq 1 && ( "${UNCOVERED}" -ne 0 || -n "${NOTRUN}" ) ]]; then
     echo "结论: --strict：有门禁未覆盖或未跑（SKIP:${UNCOVERED} 未跑:${NOTRUN:-无}）"
