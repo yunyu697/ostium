@@ -1,6 +1,6 @@
 export default {
   page_lede:
-    "The interface inventory and the only place to manage interfaces. Topology is read-only; select an interface here to edit its zone, address and services.",
+    "The interface inventory and the main place to manage interfaces. In Topology you can select an interface to edit its config or click a WAN uplink edge; full zone, address and service settings live here.",
   title: "Interfaces",
   summary:
     "{total} interfaces · {configured} configured · {unassigned} unassigned · {app} app-managed",
