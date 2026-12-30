@@ -497,9 +497,6 @@ async function saveWanConfig() {
           {{ t("speedtest.last_busy") }}
         </p>
         <p v-else class="spt-empty">{{ t("speedtest.last_empty") }}</p>
-        <p class="spt-hint">
-          {{ t("speedtest.autostart_hint") }}
-        </p>
         <p v-if="snapshot.server.last_error" class="spt-err">
           {{ t("speedtest.last_err", { err: snapshot.server.last_error }) }}
         </p>
