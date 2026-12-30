@@ -251,7 +251,7 @@
 | 文案 | `i18n/{zh,en}/interface/index.ts` 四键 | `zone_change_lockout_title` / `_body` / `_continue` / `_inline`；正文写明「改完只能到设备所在网段重连」 |
 | 类型绑定 | `landscape-types/src/api/{schemas,interfaces}` | 由 `gen_ts_bindings.sh` 就地重生成：`changeZone.confirm_lockout?`、`zoneChangePreview` 及三条信封 schema、`previewZoneChange()` |
 
-门禁读数：`--only check` PASS 93s；`--only fmt,clippy,test-webserver,scripts` 见 §4.2 尾注；`--only frontend,frontend-types,frontend-tests` PASS 19s / 36s / 8s（`GATE_EXIT=0`）。
+门禁读数：`--only check` PASS 93s；`--only fmt` PASS 5s、`clippy` PASS 94s、`test-webserver` PASS 192s、`scripts` PASS 3s；`--only frontend,frontend-types,frontend-tests` PASS 19s / 36s / 8s；`--only docs` PASS 0s（`GATE_EXIT=0`）。推送前 pre-push 复跑 check 76s / clippy 81s / fmt 2s / test-core 71s / test-apps 0s / test-webserver 190s / frontend 19s / frontend-types 41s / frontend-tests 8s，全绿（`51c49c47`）。
 
 ## 5 复现步骤模板（220 恢复后按此执行）
 
