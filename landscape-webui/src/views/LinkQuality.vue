@@ -34,6 +34,7 @@ import {
 import { list_alerts, type AlertEvent } from "@/api/systemAlerts";
 import type { WanLink } from "@/lib/wan/wan_link";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { qualityNowKind, qualityTone } from "@/lib/links/quality";
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -111,22 +112,21 @@ function num(v: number | null | undefined, digits = 1): string {
 
 /* ---------------- 顶条 ---------------- */
 
+const nowKind = computed(() => qualityNowKind(latest.value));
 const nowText = computed(() => {
-  if (!latest.value || latest.value.rtt === null)
-    return t("link_quality.now_none");
+  const s = latest.value;
+  if (nowKind.value === "none") return t("link_quality.now_none");
+  if (nowKind.value === "partial")
+    return t("link_quality.now_partial", { rtt: num(s?.rtt ?? null) });
   return t("link_quality.now_ok", {
-    rtt: num(latest.value.rtt),
-    loss: num(latest.value.loss, 1),
+    rtt: num(s?.rtt ?? null),
+    loss: num(s?.loss ?? null, 1),
   });
 });
-const nowTone = computed(() => {
-  if (!latest.value || latest.value.rtt === null) return "idle";
-  const thr = history.value?.thresholds;
-  if (!thr) return "ok";
-  if ((latest.value.loss ?? 0) >= thr.loss_pct) return "bad";
-  if ((latest.value.rtt ?? 0) >= thr.rtt_ms) return "warn";
-  return "ok";
-});
+/** 状态灯三态：缺丢包不落绿档（`lib/links/quality.ts`） */
+const nowTone = computed(() =>
+  qualityTone(latest.value, history.value?.thresholds),
+);
 
 /* ---------------- 读数砖 ---------------- */
 

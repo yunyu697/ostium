@@ -11,7 +11,7 @@
 | 1 | 上网 + 安全 18 个页面共 **175** 处兜底/占位（机器枚举），其中**伪 0 读数 74**、**伪空态 46**、缺失占位 55 | §1 表 |
 | 2 | 后端状态结构体把「未知」显式表达为 `Option`（`WanFailoverLinkView` 6 个、`WanFailoverSnapshot` 6 个、`WanQualitySample` 4 个、`SafeModeStatus` 2 个、`DnsStatus` 4 个）→ 前端必须三态，兜成 0/false 即误判 | §2.1 表 |
 | 3 | 已有 **4 处三态样板**可照抄（`healthy === true/false` 其余未知、`loss_pct != null`、`rtt_avg_ms === null` 单独占位、`active_sessions === null` 单独占位） | §2.4 |
-| 4 | 实违例 **6 类**（V1–V6），最严重一条在**写入侧**：`LinkSettings.vue:485` 把用户没填的限速写成 `0` 提交 | §2.3 |
+| 4 | 实违例 **5 类**（V1–V6，其中 V3 在 R3-F2 复核时撤销——判重了：摘要读数 `peakText` 本已三态，`?? 0` 只用在图表纵轴尺度上），最严重一条在**写入侧**：`LinkSettings.vue:485` 把用户没填的限速写成 `0` 提交 | §2.3 |
 | 5 | 判据侧：`LANDING.md` §6.65 判据 12 / 13 都没有「什么情况下会错」与反例用例 → B 类缺口；同一判据在两处有等价表述（§6.65 判据 13 与 `audit-2026-12-30-r2/README.md` §3.1 C7、§4.2），违反「同一判据只留一处定义」 | §3 |
 | 6 | 本段不进产品代码；待修项 6 条进 §4，按单项批推进 | §4 |
 
@@ -76,7 +76,7 @@
 | --- | --- | --- |
 | `mbps(rate?.down ?? 0)` | 速率没有 → 页面显示 `0.0 Mbps`，与「链路空闲」不可区分 | `views/Links.vue:184–185,221–222,255–256,284–285`；`LinkDetail.vue:381–382`；`Overview.vue:166` |
 | `(latest.value.loss ?? 0) >= thr` | 没有采样 → 判成 0% 丢包 → 落在「正常」分支 | `views/LinkQuality.vue:126–127` |
-| `summary?.rtt_max_ms ?? 0` | 没有摘要 → 显示 `0 ms` | `views/LinkQuality.vue:158–159` |
+| `summary?.rtt_max_ms ?? 0` | **撤销**：这一行只进 `yMax` 纵轴尺度，不出读数；摘要读数 `peakText` 本来就有 `rtt_max_ms === null → sum_peak_none` 分支 | `views/LinkQuality.vue:158–159`（原判记错，R3-F2 复核撤销） |
 | `Number(x) || 0` | 字段非数字 → 当 0 参与求和/排序 | `views/Overview.vue:199,237,382,424,432,583` |
 | `dkNet.status === "fulfilled" ? (dkNet.value ?? []) : []` | 取数失败与「真的空」同形 | `views/Links.vue:399` |
 | `l.rated_mbps = draft.ratedMbps ?? 0` | **写入侧**：用户没填限速 → 提交 0 | `views/LinkSettings.vue:485` |
@@ -87,7 +87,7 @@
 | --- | --- | --- | --- |
 | V1 | 速率读数 `rate?.down ?? 0`（6 文件多处，见 §2.2 首行） | 无读数与 0 速率同形，用户以为链路在跑但没流量 | 读数三态：`null` → 显式「未知」占位，且不给 0 的条形长度；`0` 才画空条 |
 | V2 | `loss ?? 0` 参与阈值判定 | 未探测被判「正常」，掩盖故障 | 阈值判定前先判 `null`，三态里「未知」不落 good/bad 任一支 |
-| V3 | `summary?.rtt_max_ms ?? 0` | 无摘要显示 0 ms，读数伪造 | 同上，`null` → 未知占位 |
+| V3 | ~~`summary?.rtt_max_ms ?? 0` 伪造 0 ms 读数~~ **撤销（R3-F2 复核判重）** | — | — |
 | V4 | `Number(x) || 0` 求和 | 字符串/缺失被当 0，汇总不可信 | 求和前过滤非有限数，缺项单列「N 项无读数」 |
 | V5 | `?? []` 抹平取数失败 | 失败显示空列表，用户以为本来就没有 | 失败与空分开：失败给错误态与重试，空给空态 |
 | V6 | 表单提交 `draft.ratedMbps ?? 0` | 未填被写成 0，后端存下一个「额定 0」的假配置 | 未填 → 不提交该字段（`undefined` 而非 `0`），或显式必填校验 |
@@ -127,7 +127,7 @@
 | ID | 内容 | 出口判据 | 依赖 |
 | --- | --- | --- | --- |
 | R3-F1 | V1 速率读数三态：链路列表 / 链路详情 / 概览三处，未知不画 0 | 三处页面在「无速率」时显式「未知」，`0` 只表示真空；纯函数单测覆盖三态 | 无（2026-12-30 已完成代码，落点见 §4.1；页面级取证待 220） |
-| R3-F2 | V2 + V3 质量判定三态：未探测不落 good/bad | `LinkQuality` 阈值判定对 `null` 走「未知」分支，单测三条 | 无 |
+| R3-F2 | V2 质量判定三态：未探测 / 缺丢包不落 good，也不冒充 0%（V3 复核后撤销） | `LinkQuality` 顶条灯对 `null` 走未知档，`ok` 只在两项都有且都低于阈值时出现；单测覆盖组合 | 无（2026-12-30 已完成代码，落点见 §4.2；页面级取证待 220） |
 | R3-F3 | V4 + V5 汇总与列表：非有限数不进求和，取数失败与空态分开 | 概览求和给出「N 项无读数」；列表失败态与空态视觉与文案不同 | 无 |
 | R3-F4 | V6 表单侧推断：未填不写 0 | `LinkSettings` 提交体不含未填字段；后端收到 `0` 与「缺字段」行为可区分 | 需后端确认字段可缺省 |
 | R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 无 |
@@ -148,6 +148,18 @@
 **兜底点读数（改前→改后，同一正则）**：`views/Links.vue` 22 → **10**、`views/LinkDetail.vue` 13 → **11**；剩下的命中都是计数累加种子（`(map.get(k) ?? 0) + 1`、`dev.online ? 1 : 0`）也不是读数，本批不动。
 **门禁读数（R3-F1）**：`--only frontend,frontend-types,frontend-tests` PASS 19s / 35s / 8s；prettier 已过（4 文件）。
 **红→绿回放**：把 `rate.ts` 的两处 `return UNKNOWN;` 换成写 0 → `vitest run src/lib/links/rate.test.ts` **5 例红**（三态 1 / 单侧未知 2 / 排序 1 / 两侧未知 1）；`cp -f` 复原 → **10 例绿**。判据由此有了可回放反例，不是「跑绿就算过」。
+
+### 4.2 R3-F2 落点表（质量判定三态）
+
+| 件 | 落点 | 说明 |
+| --- | --- | --- |
+| 判据原语 | `landscape-webui/src/lib/links/quality.ts`（新建） | `qualityTone(sample, thresholds)` 返回 `idle / ok / warn / bad`：没样本、缺 RTT、缺丢包、非有限数 → `idle`；`ok` 要求 RTT 与丢包**都在**且都低于阈值；阈值取 `>=` 算超。另给 `qualityNowKind` 选文案键 |
+| 单测 | `landscape-webui/src/lib/links/quality.test.ts`（新建，8 例） | 缺丢包不判绿（V2 正题）、缺 RTT、非有限数、好坏两向、阈值撞线、缺项组合永不为 ok、文案键选择 |
+| 页面 | `views/LinkQuality.vue` | `nowTone` 改调 `qualityTone(latest, history?.thresholds)`（原 `loss ?? 0 >= thr` 会把缺丢包判成绿档）；`nowText` 按 `qualityNowKind` 三分支，新增 `now_partial` |
+| 文案 | `i18n/{zh,en}/link_quality/index.ts` | `now_partial`：「现在 {rtt}ms · 丢包未采到」/「Now {rtt}ms · no loss sample」——不再拼出「丢包 —%」 |
+| 撤销 | `summary?.rtt_max_ms ?? 0`（原 V3） | 复核为纵轴尺度兜底、不产读数；摘要读数 `peakText` 本已三态 → 判重撤销，不动代码 |
+
+**红→绿回放（R3-F2）**：把 `quality.ts:44` 的 `loss === null → return "idle"` 改成 `return "ok"`（即退回「缺丢包当 0%」）→ `vitest run src/lib/links/quality.test.ts` **2 例红**（「缺丢包不许当 0 判成正常」「缺一项的任意组合都不会是 ok」）；`cp -f` 复原 → **8 例绿**。
 
 ## 5 复现模板
 

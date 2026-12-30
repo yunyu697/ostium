@@ -12,6 +12,7 @@ export default {
   crumb_current: "质量",
 
   now_ok: "现在 {rtt}ms · 丢包 {loss}%",
+  now_partial: "现在 {rtt}ms · 丢包未采到",
   now_none: "现在无采样",
   win_label: "窗口",
   win_24h: "24 小时",

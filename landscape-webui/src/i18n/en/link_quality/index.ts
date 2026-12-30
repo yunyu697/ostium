@@ -9,6 +9,7 @@ export default {
   crumb_current: "Quality",
 
   now_ok: "Now {rtt}ms · loss {loss}%",
+  now_partial: "Now {rtt}ms · no loss sample",
   now_none: "No sample yet",
   win_label: "Window",
   win_24h: "24 hours",
