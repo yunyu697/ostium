@@ -12,6 +12,7 @@ import {
   type CaptureSnapshot,
 } from "@/api/systemCapture";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { errorText, notifyError } from "@/lib/http/error";
 import {
   NAlert,
   NButton,
@@ -174,11 +175,6 @@ const emptyHint = computed(() =>
       : t("capture.empty_filter_hint"),
 );
 
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 function formatTime(secs: number): string {
   if (!secs) return "—";
   const date = new Date(secs * 1000);
@@ -258,7 +254,7 @@ async function start() {
     startOpen.value = false;
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     starting.value = false;
   }
@@ -271,7 +267,7 @@ async function stop(item: CaptureItem) {
     message.success(t("capture.stopped_ok"));
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busyId.value = "";
   }
@@ -284,7 +280,7 @@ async function remove(item: CaptureItem) {
     message.success(t("capture.deleted"));
     await refresh();
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busyId.value = "";
   }
@@ -301,7 +297,7 @@ async function download(item: CaptureItem) {
     a.click();
     URL.revokeObjectURL(url);
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     busyId.value = "";
   }

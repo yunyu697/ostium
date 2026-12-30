@@ -16,6 +16,7 @@ import {
   type WanResult,
 } from "@/api/systemSpeedtest";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { errorText, notifyError } from "@/lib/http/error";
 import {
   NAlert,
   NButton,
@@ -232,11 +233,6 @@ const histRows = computed<WanResult[]>(() => snapshot.value.wan_history);
 
 const busy = computed(() => wanBusy.value || snapshot.value.wan_running);
 
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 function applySnapshot(next: SpeedtestSnapshot) {
   snapshot.value = next;
   serverForm.iface = next.server.iface || next.ifaces[0]?.name || "";
@@ -322,7 +318,7 @@ async function runWan() {
     message.success(t("speedtest.wan_ok"));
   } catch (error) {
     // 30s axios 超时先到、后端还在跑时不报错刷屏：刷新一次看现场。
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     wanBusy.value = false;
     await refresh();
@@ -347,7 +343,7 @@ async function install() {
     applySnapshot(await install_iperf3());
     message.success(t("speedtest.install_ok"));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     installing.value = false;
   }
@@ -369,7 +365,7 @@ async function startServer() {
     );
     message.success(t("speedtest.server_started"));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     serverBusy.value = false;
   }
@@ -381,7 +377,7 @@ async function stopServer() {
     applySnapshot(await stop_iperf3_server());
     message.success(t("speedtest.server_stopped_ok"));
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     serverBusy.value = false;
   }
@@ -406,7 +402,7 @@ async function runClient() {
     message.success(t("speedtest.client_ok"));
     clientOpen.value = false;
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   } finally {
     clientBusy.value = false;
   }
@@ -427,7 +423,7 @@ async function saveWanConfig() {
     message.success(t("speedtest.config_saved"));
     paramsOpen.value = false;
   } catch (error) {
-    message.error(errorText(error));
+    notifyError(message, error);
   }
 }
 </script>

@@ -3,6 +3,13 @@ import router from "@/router";
 import i18n from "@/i18n";
 import { LANDSCAPE_TOKEN_KEY } from "@/lib/common";
 
+/** 在 reject 出去的后端错误体上记一笔「拦截器已弹过提示」。 */
+function markDisplayed(payload: unknown) {
+  if (typeof payload === "object" && payload !== null) {
+    (payload as { displayed?: boolean }).displayed = true;
+  }
+}
+
 function formatApiErrorTemplate(
   template: string,
   args: Record<string, unknown> | undefined,
@@ -71,6 +78,8 @@ export function applyInterceptors(instance: AxiosInstance): AxiosInstance {
           // Signed-out background polls must not stack "missing authorization" toasts on the login card.
           const sent_auth = Boolean(error.config?.headers?.Authorization);
           if (currentPath === "/login" || !sent_auth) {
+            // 标记「拦截器已弹过」，页面侧不要再弹第二条（见 src/lib/http/error.ts）。
+            markDisplayed(error.response.data);
             return Promise.reject(error.response.data);
           }
         }
@@ -98,6 +107,7 @@ export function applyInterceptors(instance: AxiosInstance): AxiosInstance {
         if (displayMsg && !error.config?.silent) {
           notifyError(displayMsg);
         }
+        markDisplayed(error.response.data);
         return Promise.reject(error.response.data);
       }
       return Promise.reject(error);
