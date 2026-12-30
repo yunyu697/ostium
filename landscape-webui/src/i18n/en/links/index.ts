@@ -28,6 +28,7 @@ export default {
     failed: "Failed",
     stop: "Stopped",
     down: "Link down",
+    unknown: "Unknown",
   },
   type: {
     pppoe: "PPPoE",
@@ -54,6 +55,9 @@ export default {
   sub_wlan: "Wi-Fi interface",
   hosts_n: "{n} devices",
   empty: {
+    failed_title: "Link list unavailable",
+    failed_hint:
+      "The list endpoint returned nothing this round: this is a read failure, not an empty list. Wait for the next refresh, or check the service state.",
     title: "No link objects",
     hint: "Neither a WAN link nor a LAN interface is registered yet; the first row appears once a link exists.",
   },

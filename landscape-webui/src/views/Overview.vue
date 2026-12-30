@@ -66,6 +66,7 @@ import {
   sumIfaceStats,
   wiringHealthy,
 } from "@/lib/overview";
+import { numOrNull, sumOrNull } from "@/lib/network/aggregate";
 
 const { t } = useI18n({ useScope: "global" });
 
@@ -190,14 +191,19 @@ const heroExit = computed(() => activeWiring.value?.iface_name || "—");
 
 // ───────────────────────────────────────────── 出口砖
 
+/**
+ * 每口的总速率（入+出）。任一侧缺读数 → 整口未知，
+ * 不把缺的那侧当 0 加出一个偏小的数（`lib/network/aggregate.ts`）。
+ */
 const ifaceBps = computed(() => {
-  const map = new Map<number, number>();
+  const map = new Map<number, number | null>();
   for (const item of ifaceStats.value) {
     const stats = item.stats;
     if (!stats) continue;
-    const total =
-      (Number(stats.ingress_bps) || 0) + (Number(stats.egress_bps) || 0);
-    map.set(Number(item.ifindex), total);
+    map.set(
+      Number(item.ifindex),
+      sumOrNull([numOrNull(stats.ingress_bps), numOrNull(stats.egress_bps)]),
+    );
   }
   return map;
 });
@@ -234,7 +240,10 @@ const clientRows = computed<ClientRow[]>(() => {
     .map((item) => {
       const stat = item.traffic_24h;
       const bytes = stat
-        ? (Number(stat.ingress_bytes) || 0) + (Number(stat.egress_bytes) || 0)
+        ? sumOrNull([
+            numOrNull(stat.ingress_bytes),
+            numOrNull(stat.egress_bytes),
+          ])
         : null;
       return {
         key: item.entry_id,
@@ -371,17 +380,32 @@ const appRunning = computed(
 
 // ───────────────────────────────────────────── 分流 / 阻断砖
 
+/**
+ * 规则命中数逐条转可空：读不到就是未知，不折成 0。
+ * 有一条读不到，分流占比与命中合计都算不出来——那就不画占比、写清原因，
+ * 不要用「已知部分」硬凑 100%（`lib/network/aggregate.ts`）。
+ */
+const ruleHits = computed(() =>
+  (insight.value?.rules ?? []).map((rule) => ({
+    target: (rule.target || "").toUpperCase(),
+    hits: numOrNull(rule.hits),
+  })),
+);
+const splitHitsUnknown = computed(() =>
+  ruleHits.value.some((rule) => rule.hits === null),
+);
+
 const splitSegs = computed<SplitSeg[]>(() => {
-  const rules = insight.value?.rules ?? [];
-  if (!insight.value?.active || !rules.length) return [];
+  if (!insight.value?.active || !ruleHits.value.length) return [];
+  if (splitHitsUnknown.value) return [];
   let proxy = 0;
   let direct = 0;
   let block = 0;
-  for (const rule of rules) {
-    const target = (rule.target || "").toUpperCase();
-    const hits = Number(rule.hits) || 0;
-    if (target === "DIRECT") direct += hits;
-    else if (target.startsWith("REJECT") || target === "BLOCK") block += hits;
+  for (const rule of ruleHits.value) {
+    const hits = rule.hits ?? 0;
+    if (rule.target === "DIRECT") direct += hits;
+    else if (rule.target.startsWith("REJECT") || rule.target === "BLOCK")
+      block += hits;
     else proxy += hits;
   }
   const total = proxy + direct + block;
@@ -416,12 +440,12 @@ const splitReason = computed(() => {
   if (!insight.value.active) {
     return insight.value.reason || t("overview_ext.split_kernel_off");
   }
+  if (splitHitsUnknown.value) return t("overview_ext.split_hits_unknown");
   return t("overview_ext.split_no_hits");
 });
 const splitHits = computed(() => {
-  const rules = insight.value?.rules ?? [];
-  if (!rules.length) return null;
-  return rules.reduce((n, rule) => n + (Number(rule.hits) || 0), 0);
+  if (!ruleHits.value.length) return null;
+  return sumOrNull(ruleHits.value.map((rule) => rule.hits));
 });
 
 // ───────────────────────────────────────────── 最近变更砖

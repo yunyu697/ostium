@@ -45,6 +45,8 @@ const overviewExt = {
   split_kernel_off:
     "代理内核未运行，读不到规则命中。启动 mihomo 后这里才有占比。",
   split_no_hits: "内核在跑，但规则命中计数为空：规则集还没重建过流量。",
+  split_hits_unknown:
+    "有规则的命中数没读到，占比算不出来。不按「已知部分」凑数，等下一轮读数。",
   split_center: "代理占比",
   split_proxy: "代理",
   split_direct: "直连",

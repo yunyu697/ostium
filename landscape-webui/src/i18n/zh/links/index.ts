@@ -28,6 +28,7 @@ export default {
     failed: "故障",
     stop: "停用",
     down: "断开",
+    unknown: "未知",
   },
   type: {
     pppoe: "PPPoE 拨号",
@@ -54,6 +55,9 @@ export default {
   sub_wlan: "无线接口",
   hosts_n: "{n} 台",
   empty: {
+    failed_title: "链路清单读不到",
+    failed_hint:
+      "列表接口这次没有返回：这是没读到，不是「没有链路」。等下一轮刷新，或先看服务状态。",
     title: "没有链路对象",
     hint: "后端还没有登记任何 WAN 链路或 LAN 接口；建一条链路后这里会出现第一行。",
   },

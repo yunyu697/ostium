@@ -43,7 +43,8 @@ import { compareRate, ratePairText, rateSortValue } from "@/lib/links/rate";
 const { t } = useI18n();
 const router = useRouter();
 
-type RowState = "running" | "idle" | "stop" | "failed" | "degraded" | "down";
+type RowState =
+  "running" | "idle" | "stop" | "failed" | "degraded" | "down" | "unknown";
 
 interface LinkRow {
   key: string;
@@ -86,6 +87,14 @@ const dropsByIface = ref<Map<string, { count: number; secs: number }>>(
   new Map(),
 );
 const hostsByIface = ref<Map<string, number>>(new Map());
+/**
+ * 四个来源各自是否读到（R3-F3 / V5）。取数失败时派生表是空的，
+ * 那份「空」不能被当成「0 次断开 / 0 台主机 / 没有链路」——三者必须分开表达。
+ */
+const linksOk = ref(true);
+const statusOk = ref(true);
+const diagOk = ref(true);
+const lanDevOk = ref(true);
 /** 帧 L342 / L356 两行是「虚拟私有」与「容器网段」对象，行源分别是 Tailscale 运行态与 Docker 网络。 */
 const tsStatus = ref<TailscaleStatus | null>(null);
 const dockerNets = ref<DockerNetworkInfo[]>([]);
@@ -124,9 +133,17 @@ function wanTypeLabel(l: {
   return t("links.type.eth");
 }
 
-/** WAN 的 state 是六态枚举（status.rs），界面只分在用的四类 */
-function wanState(s: WanLinkStatus | undefined): RowState {
-  switch (s?.state) {
+/**
+ * WAN 的 state 是六态枚举（`wan_link_state`），界面只分在用的几类。
+ * **状态源读不到、或这张表里没有这条链路 → 未知**：没读到状态不等于「空闲」，
+ * 更不能让一条真在用的链路因为状态读失败而落进「空闲」、被默认筛掉（R3-F3 / V5）。
+ */
+function wanState(
+  s: WanLinkStatus | undefined,
+  statusKnown: boolean,
+): RowState {
+  if (!statusKnown || !s) return "unknown";
+  switch (s.state) {
     case "running":
       return "running";
     case "starting":
@@ -137,8 +154,10 @@ function wanState(s: WanLinkStatus | undefined): RowState {
       return "failed";
     case "stop":
       return "stop";
-    default:
+    case "idle":
       return "idle";
+    default:
+      return "unknown";
   }
 }
 
@@ -167,12 +186,14 @@ const rows = computed<LinkRow[]>(() => {
       name: link.name,
       sub: `${link.typeShort} · ${link.attach}`,
       type: link.typeLabel,
-      state: wanState(statuses.value.get(link.id)),
+      state: wanState(statuses.value.get(link.id), statusOk.value),
       bw: rateSortValue(rate?.down),
       bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
-        : "0",
+        : diagOk.value
+          ? "0"
+          : "—",
       quality: q
         ? `${q.rtt === null ? "—" : q.rtt.toFixed(1) + "ms"} · ${
             q.loss === null ? "—" : q.loss.toFixed(1) + "%"
@@ -209,11 +230,15 @@ const rows = computed<LinkRow[]>(() => {
       bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
-        : "0",
+        : diagOk.value
+          ? "0"
+          : "—",
       quality: null,
       hosts:
         hosts === undefined
-          ? t("links.hosts_n", { n: 0 })
+          ? lanDevOk.value
+            ? t("links.hosts_n", { n: 0 })
+            : "—"
           : t("links.hosts_n", { n: hosts }),
       to: { name: "routes.lan-devices" },
     });
@@ -243,7 +268,9 @@ const rows = computed<LinkRow[]>(() => {
       bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
-        : "0",
+        : diagOk.value
+          ? "0"
+          : "—",
       // 质量探测只对 WAN 目标配：虚拟网与容器网段没有探测源，照帧第二行给「— 未探测」
       quality: null,
       hosts: t("links.hosts_n", { n: ts.online_peers }),
@@ -272,7 +299,9 @@ const rows = computed<LinkRow[]>(() => {
       bwText: ratePairText(rate?.down, rate?.up),
       drops: drop
         ? t("links.drops", { n: drop.count, d: durationText(drop.secs) })
-        : "0",
+        : diagOk.value
+          ? "0"
+          : "—",
       quality: null,
       hosts: t("links.containers_n", { n: br.count }),
       to: { name: "routes.docker" },
@@ -361,10 +390,26 @@ const stateLabel = (s: RowState) =>
     failed: t("links.state.failed"),
     stop: t("links.state.stop"),
     down: t("links.state.down"),
+    unknown: t("links.state.unknown"),
   })[s];
 
 const stateDot = (s: RowState) =>
-  s === "running" ? "ok" : s === "idle" || s === "degraded" ? "warn" : "bad";
+  s === "running"
+    ? "ok"
+    : s === "idle" || s === "degraded" || s === "unknown"
+      ? "warn"
+      : "bad";
+
+/**
+ * 主源读失败与真的没有链路，是两件事（R3-F3 / V5）：
+ * `/wan-link` 列表读不到时，空表写「取数失败」，不是「还没有链路」。
+ */
+const emptyTitle = computed(() =>
+  linksOk.value ? t("links.empty.title") : t("links.empty.failed_title"),
+);
+const emptyHint = computed(() =>
+  linksOk.value ? t("links.empty.hint") : t("links.empty.failed_hint"),
+);
 
 async function refresh() {
   loading.value = true;
@@ -385,6 +430,10 @@ async function refresh() {
     tsStatus.value =
       tsApp.status === "fulfilled" ? (tsApp.value?.tailscale ?? null) : null;
     dockerNets.value = dkNet.status === "fulfilled" ? (dkNet.value ?? []) : [];
+    linksOk.value = links.status === "fulfilled";
+    statusOk.value = st.status === "fulfilled";
+    diagOk.value = diag.status === "fulfilled";
+    lanDevOk.value = lanDev.status === "fulfilled";
 
     wanLinks.value =
       links.status === "fulfilled"
@@ -570,8 +619,8 @@ onMounted(refresh);
           :rows="shown"
           density="obj"
           :loading="loading"
-          :empty-title="t('links.empty.title')"
-          :empty-hint="t('links.empty.hint')"
+          :empty-title="emptyTitle"
+          :empty-hint="emptyHint"
           @select="onSelect"
         >
           <template #cell-obj="{ row }">

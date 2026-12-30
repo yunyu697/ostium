@@ -47,6 +47,8 @@ const overviewExt = {
     "The proxy kernel is not running, so rule hits cannot be read. Start mihomo to get a split here.",
   split_no_hits:
     "Kernel is running but rule hit counters are empty: no traffic has been matched since the rule set was applied.",
+  split_hits_unknown:
+    "Some rules did not report their hit count, so the split cannot be computed. Shown as unknown rather than renormalised over the rest.",
   split_center: "Proxied",
   split_proxy: "Proxy",
   split_direct: "Direct",

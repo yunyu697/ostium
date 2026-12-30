@@ -88,8 +88,8 @@
 | V1 | 速率读数 `rate?.down ?? 0`（6 文件多处，见 §2.2 首行） | 无读数与 0 速率同形，用户以为链路在跑但没流量 | 读数三态：`null` → 显式「未知」占位，且不给 0 的条形长度；`0` 才画空条 |
 | V2 | `loss ?? 0` 参与阈值判定 | 未探测被判「正常」，掩盖故障 | 阈值判定前先判 `null`，三态里「未知」不落 good/bad 任一支 |
 | V3 | ~~`summary?.rtt_max_ms ?? 0` 伪造 0 ms 读数~~ **撤销（R3-F2 复核判重）** | — | — |
-| V4 | `Number(x) || 0` 求和 | 字符串/缺失被当 0，汇总不可信 | 求和前过滤非有限数，缺项单列「N 项无读数」 |
-| V5 | `?? []` 抹平取数失败 | 失败显示空列表，用户以为本来就没有 | 失败与空分开：失败给错误态与重试，空给空态 |
+| V4 | `Number(x) || 0` 求和 | 字符串/缺失被当 0，汇总不可信 | **任一项未知 → 合计整体未知**（不给「已知部分」的偏小值），由 `lib/network/aggregate.ts` 一处定义 |
+| V5 | `?? []` 抹平取数失败 | 失败显示空列表，用户以为本来就没有 | 失败与空分开：失败给「读不到」文案、空给空态；派生表在源失败时给 `—` 而不是 `0` |
 | V6 | 表单提交 `draft.ratedMbps ?? 0` | 未填被写成 0，后端存下一个「额定 0」的假配置 | 未填 → 不提交该字段（`undefined` 而非 `0`），或显式必填校验 |
 
 ### 2.4 合规样板（照这四处抄）
@@ -128,8 +128,9 @@
 | --- | --- | --- | --- |
 | R3-F1 | V1 速率读数三态：链路列表 / 链路详情 / 概览三处，未知不画 0 | 三处页面在「无速率」时显式「未知」，`0` 只表示真空；纯函数单测覆盖三态 | 无（2026-12-30 已完成代码，落点见 §4.1；页面级取证待 220） |
 | R3-F2 | V2 质量判定三态：未探测 / 缺丢包不落 good，也不冒充 0%（V3 复核后撤销） | `LinkQuality` 顶条灯对 `null` 走未知档，`ok` 只在两项都有且都低于阈值时出现；单测覆盖组合 | 无（2026-12-30 已完成代码，落点见 §4.2；页面级取证待 220） |
-| R3-F3 | V4 + V5 汇总与列表：非有限数不进求和，取数失败与空态分开 | 概览求和给出「N 项无读数」；列表失败态与空态视觉与文案不同 | 无 |
+| R3-F3 | V4 + V5 汇总与列表：非有限数不进求和，取数失败与空态分开 | 概览求和「任一未知即未知」（分流占比直接置不可用并写原因）；列表失败态与空态文案不同；派生表源失败给 `—` | 无（2026-12-30 已完成代码，落点见 §4.3；页面级取证待 220） |
 | R3-F4 | V6 表单侧推断：未填不写 0 | `LinkSettings` 提交体不含未填字段；后端收到 `0` 与「缺字段」行为可区分 | 需后端确认字段可缺省 |
+| R3-F7 | V4 的下一层：`lib/overview.ts` 的 `sumIfaceStats` / `toIpRates` 仍逐口 `\|\| 0`（hero 合计与带宽曲线、目标排行的源） | 未读到某口的读数时，合计与曲线不再用 0 补位；缺口在曲线上画成断点而不是掉到 0 | 单独立项：要改 `TrafficSample.down/up` 类型并让 `BandwidthChart` 认空段，不与本批混做 |
 | R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 无 |
 | R3-F6 | 后端字段来源标注：§2.1 八张结构的可空语义写进 OpenAPI 描述 | `openapi.json` 中上述字段 `description` 含「可空 = 什么」；`frontend-types` 重生后类型注释可见 | 无 |
 
@@ -160,6 +161,22 @@
 | 撤销 | `summary?.rtt_max_ms ?? 0`（原 V3） | 复核为纵轴尺度兜底、不产读数；摘要读数 `peakText` 本已三态 → 判重撤销，不动代码 |
 
 **红→绿回放（R3-F2）**：把 `quality.ts:44` 的 `loss === null → return "idle"` 改成 `return "ok"`（即退回「缺丢包当 0%」）→ `vitest run src/lib/links/quality.test.ts` **2 例红**（「缺丢包不许当 0 判成正常」「缺一项的任意组合都不会是 ok」）；`cp -f` 复原 → **8 例绿**。
+
+### 4.3 R3-F3 落点表（汇总与列表）
+
+| 件 | 落点 | 说明 |
+| --- | --- | --- |
+| 判据原语 | `landscape-webui/src/lib/network/aggregate.ts`（新建） | `numOrNull`（字符串 / 缺失 / 空串 / `NaN` / 非有限 → 未知）、`sumOrNull`（**任一项未知 → 合计未知**）、`maxOrNull`、`countUnknown`；页面不再各自 `\|\| 0` |
+| 单测 | `landscape-webui/src/lib/network/aggregate.test.ts`（新建，7 例） | 数字串照收、空串与非有限数算未知、求和任一未知即未知、空数组无合计、`maxOrNull` 忽略缺项、`countUnknown` 只数未知 |
+| 概览 · 出口砖 | `views/Overview.vue` `ifaceBps` | 每口「入+出」改 `sumOrNull([numOrNull(ingress), numOrNull(egress)])`，任一侧缺读数该口给 `—`（原 `(Number(a) \|\| 0) + (Number(b) \|\| 0)`） |
+| 概览 · 接入砖 | `views/Overview.vue` `clientRows` | 24h 字节同样改 `sumOrNull`；未知不进 Top5 排行，也不写 0 |
+| 概览 · 分流砖 | `views/Overview.vue` `ruleHits` / `splitHitsUnknown` / `splitSegs` / `splitReason` / `splitHits` | 规则命中逐条转可空；**有一条读不到就不画占比**、卡上写「命中数没读到，不按已知部分凑数」（新增 `overview_ext.split_hits_unknown`）；命中合计 `sumOrNull` → 未知 |
+| 列表 · 主源失败 | `views/Links.vue` `linksOk` + `emptyTitle` / `emptyHint` | `/wan-link` 列表读不到时空表写「链路清单读不到」（新增 `links.empty.failed_title/hint`），与真空态分开 |
+| 列表 · 派生表 | `views/Links.vue` `diagOk` / `lanDevOk` + 四处 `drops:` 与 `hosts:` | 诊断或内网设备取数失败时「今日断开」「在线主机」给 `—`，不再给 `0` |
+| 列表 · 状态列 | `views/Links.vue` `wanState(s, statusKnown)` + `RowState` 新增 `unknown` | 状态源失败、或表里没有这条链路 → 状态「未知」（新增 `links.state.unknown`，灯走 warn 档）；原逻辑把这两种情况都写成「待机」，而默认筛选正是「在用」，读失败时整张表会被误筛成空 |
+| 撤销 | `Overview.vue:432` `at: Number(rev.created_at) \|\| 0`、`:583` `Math.max(...last_report_time \|\| 0)` | 复核为合规：前者是 `ChangeRow.at` 明写的「0 = 不知道时间」哨兵且有 `stamp(0) → —` 兜底；后者只用来选采样时间戳，全缺时退回 `Date.now()`，两者都不产读数。V4 实违例由 6 处收到 4 处 |
+
+**红→绿回放（R3-F3）**：把 `aggregate.ts` 的 `sumOrNull` 里 `任一项未知 → return null` 改成 `continue`（即退回「缺项当 0」）→ `vitest run src/lib/network/aggregate.test.ts` **1 例红**（「任一项未知，合计就未知」）；`cp -f` 复原 → **7 例绿**。
 
 ## 5 复现模板
 
