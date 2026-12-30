@@ -2127,3 +2127,45 @@ N68 在 `/speedtest` 取失败现场时是人为中断的：点「开始测速�
 
 - **界面侧提示截图未拿到**：现役 `/topology` 详情面板对 `ens18` / `br-lan` 都不渲染动作轨（`rail=0`、无 `*-action-*` 按钮，只剩「现在 / 二层 / 服务入口 / 看设置 / 查看对端」），CPU 平衡入口在该页不可达 → 没有可点按钮，也就没有可截的 toast。证据改为「后端信封 + 交付包内含中文文案（`assets/index-LGgjdICP.js` 命中「不能直接改区域或上级」）+ `check_error_toast.sh` 只弹一次闸」，入口可达性另立 `R1-F5` 挂账。
 - 判死「XPS 失败也当成功」：旧实现即此路径，本批已消除。
+
+## 6.61 CPU 平衡入口从「只在窄屏抽屉」搬到接口设置，失败保持弹窗（2026-12-30 · R1-F5）
+
+§6.60 记了「现役 `/topology` 详情面板没有动作轨、CPU 平衡不可达」。逐层查下来，原因不在只读视角，而在**这个功能只有一处挂载点**：
+
+| 事实 | 出处 |
+| --- | --- |
+| `/topology` 右侧 420 面板是页面自建的 `aside.pg-sel`（读数 / 对端 / 服务 +「看设置」「查看对端」两枚文字链），不是 `TopologyDetailPanel` | `views/Topology.vue:453` 起 |
+| `TopologyDetailPanel` 全仓只被 `TopologyDetailDrawer` 引用 | `components/topology/TopologyDetailDrawer.vue:19` |
+| 该抽屉只在 `isDrawerMode` 时渲染，判据是 `width < 960` | `NetFlow.vue:68`、`:769` |
+| `IfaceCpuSoftBalance` 全仓只在 `TopologyDetailPanel` 里挂载 | `TopologyDetailPanel.vue:1404` |
+
+所以 2560×1440（设计目标档）这条路径上，**CPU 软平衡这个功能没有任何入口**——不是「点了没反应」，是「根本没按钮」。
+
+改法：把它接到 `/net-settings` 右栏的接口设置表单里（该页已是「接口管理唯一入口」的口径，且 `readonly` 由应用托管判定直接给出）：
+
+| 落点 | 改了什么 |
+| --- | --- |
+| `IfaceSettingsForm.vue` | 接线段之后新增「CPU 平衡」段：段头 + 一句说明 + 文字链「配置 CPU 平衡」，`:disabled="readonly"`，点击开 `IfaceCpuSoftBalance` 弹窗 |
+| `IfaceCpuSoftBalance.vue` | `save_config()` 改为**先 await 后关弹窗**：成功才关并出新提示「CPU 平衡已保存」；失败保持弹窗，提示由拦截器按 `iface.apply_failed` 模板翻一次（旧写法是先关弹窗再 await，catch 只 `console.error`，等于失败无感） |
+| `i18n/{zh,en}/netset` | `section_cpu` / `cpu_balance_title` / `cpu_balance_hint` / `cpu_balance_open` |
+| `i18n/{zh,en}/network` | `iface_cpu_balance.saved` |
+| 抽屉内旧入口 | 保留（窄屏仍走那条），不删 |
+
+220 实测（`26.14.14`，web `c73a18fe3d0b…`、`web_git=71116fb13`）：
+
+| 动作 | 期望 | 实测 |
+| --- | --- | --- |
+| `/net-settings?iface=ens18` 选 `ens18` | 右栏出现「CPU 平衡」段与「配置 CPU 平衡」 | 段头 + 说明在（两档裁图），按钮在两档都可点（2560 `x=1305,y=888`、1440 `x=325,y=680`） |
+| 点「配置 CPU 平衡」 | 700 宽弹窗，6 个核心 tag | 弹窗出，TX/RX 各两枚 `CPU 0/1` + 「设置为0」 |
+| 选 TX 两个核 → 「保存配置」 | `500 iface.apply_failed` 提示一次、弹窗不关 | toast「接口 ens18 的 xps_rps 没能写入内核，改动未生效」**1 条**，`.n-modal` 仍为 1 |
+| 失败后 `GET …/ens18/cpu_balance` | `{"data":null}` | `{"data":null}`；`rx-0/rps_cpus=0` |
+
+#### 判据（新立）
+
+4. **一个功能只能有一处挂载时，先问「目标档能不能到」**：目标分辨率下 `isDrawerMode=false` 就永远到不了的入口，不算「有入口」；同一能力要落在用户说「接口管理统一在」的那一页。
+5. **表单弹窗的关闭时机挂在成功之后**：`await` 成功再 `show=false`，失败留弹窗就地重试；拦截器已弹提示，页内不再补第二条。
+
+#### 判死
+
+- 判死「拓扑页 420 面板以后再补动作轨」：该面板的定位是「读数 + 一眼跳转」，`§6.43` 定的主体是画布；把 CPU 平衡塞进画布面板等于让一个设备属性动作绕开接口设置页。入口归 `/net-settings`，拓扑页只保留「看设置」。
+- 未做：`ens18` 上 XPS 无正样本（virtio 口写即 ENOENT），所以**成功路径（关弹窗 + 已保存提示）在 220 上不可实测**，只做了代码路径与失败路径；「设备不支持时怎么呈现（TX 段置灰 / 只做 RPS）」仍是 R1-F3 的产品取舍，未在本批改。
