@@ -140,12 +140,11 @@ async function setZone(zone: IfaceZoneType) {
   try {
     await change_zone({ iface_name: props.node.name, zone });
     emit("refresh");
+    message.success(t("netset.fact_saved", { name: props.node.name }));
   } catch (e: any) {
-    message.error(
-      t("netset.fact_save_failed", {
-        message: e?.response?.data?.message || e?.message || "",
-      }),
-    );
+    // 拦截器已按 error_id 弹过中文并打了 displayed 标记，页内再弹就是说两遍
+    if (e?.displayed) return;
+    message.error(t("netset.fact_save_failed", { message: e?.message || "" }));
   } finally {
     zoneBusy.value = false;
   }
@@ -157,12 +156,10 @@ async function setBoot(value: boolean) {
   try {
     await change_iface_boot_status(props.node.name, value);
     emit("refresh");
+    message.success(t("netset.fact_saved", { name: props.node.name }));
   } catch (e: any) {
-    message.error(
-      t("netset.fact_save_failed", {
-        message: e?.response?.data?.message || e?.message || "",
-      }),
-    );
+    if (e?.displayed) return;
+    message.error(t("netset.fact_save_failed", { message: e?.message || "" }));
   } finally {
     bootBusy.value = false;
   }
@@ -174,12 +171,10 @@ async function setAdminUp(value: boolean) {
   try {
     await change_iface_status(props.node.name, value);
     emit("refresh");
+    message.success(t("netset.fact_saved", { name: props.node.name }));
   } catch (e: any) {
-    message.error(
-      t("netset.fact_save_failed", {
-        message: e?.response?.data?.message || e?.message || "",
-      }),
-    );
+    if (e?.displayed) return;
+    message.error(t("netset.fact_save_failed", { message: e?.message || "" }));
   } finally {
     statusBusy.value = false;
   }

@@ -113,6 +113,7 @@ export default {
   fact_admin_hint: "立即上下线该接口，不写入启动配置，重启后回到开机启用状态。",
   danger_hint: "删除后该接口连同它的地址、服务与持久化配置一并移除，不可恢复。",
   address_enabled_hint: "关掉后这个接口不再取地址，已配置的地址保留。",
+  fact_saved: "接口 {name} 的设置已保存",
   fact_save_failed: "保存失败：{message}",
   readonly_app_hint: "应用托管的接口只读；要改接线或端口请到「应用管理」。",
   wiring_standalone: "独立网口，没有挂在网桥上。",

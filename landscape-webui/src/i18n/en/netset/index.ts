@@ -125,6 +125,7 @@ export default {
     "Deleting removes this interface together with its addresses, services and persisted config. Irreversible.",
   address_enabled_hint:
     "When off the interface stops acquiring an address; the saved address is kept.",
+  fact_saved: "Settings for {name} saved",
   fact_save_failed: "Save failed: {message}",
   readonly_app_hint:
     "App-managed interfaces are read-only. Change wiring or ports in Apps.",
