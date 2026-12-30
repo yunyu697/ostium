@@ -1,0 +1,185 @@
+# U1 易用性「知道从哪下手」：A 每页起点盘点（18 页）
+
+> 口径来源：`TODO.md` U1 行、`docs/design/refocus-2026-12-27.md` §3.2（L58–61）与 §4 P4（L81）。
+> 范围 = 「上网 + 安全」两区 18 个页面（与 `audit-2026-12-30-r3/README.md` §1 同一批：`views/` 下 Overview、Links、LinkDetail、LinkQuality、LinkSettings、NetSettings、WanQuality、WanFailover、Speedtest、Topology、RuleChain、Rules、Guard、Capture、WifiGuestAp、GuestNetwork、Config、Gateway）。
+> 本段只做静态盘点与模板取证，**不改产品代码、不改文案**；待修项按单项开 `U1-F*`，一项一批。
+> 源码基线 `ded0e297`（R2-c）。机侧取证统一在 220 上做；220 当前不可达（`DT-2825`），凡标「待真机」的条目均在 220 恢复后补。
+> 复跑：`python docs/design/audit-2026-12-31-u1/audit.py`（加 `--selftest` 做内存回放）。
+
+## 0 结论摘要
+
+| # | 结论 | 证据 |
+| --- | --- | --- |
+| 1 | 判据拆成三条可机核的记号线：**C1 首屏唯一主行动**（`pg-head` / `.ov-bar` 里可见的 `type="primary"` 恰好 1 个）、**C2 空态给动作**（空态块内有可点控件）、**C3 异常态给下一步**（报错块内有重试，或页头有刷新） | §1 |
+| 2 | C1：18 页 **12 页达标**、**5 页首屏没有任何主行动**（Overview / LinkQuality / Topology / Rules / Config）、**1 页主行动不是主按钮**（NetSettings：「新增接口」是段头 `list-act` 文字按钮，页头只有 `PageFresh`） | §2.1 |
+| 3 | C2：页面级空态 **33 块（机核）+ 4 块（文案空态，人工核）= 37 块**，带可点动作 **6 块**（LinkDetail 2 · LinkQuality 2 · LinkSettings 1 · GuestNetwork 1）；概览 8 个组件另计 **15 块**，带动作 **3 块**（设备、最近事件、服务接线）→ 合计 **52 块 / 带动作 9 块**（17%） | §2.2 |
+| 4 | C3：**13 页**的异常态有下一步（页头刷新 / 段头刷新 / 再查询），**LinkQuality / LinkSettings 连刷新都没有**；**Overview / LinkDetail / Topology 三页没有页级异常态表达**（取数失败被吞掉或只置 `null`） | §2.3 |
+| 5 | 把重试做进告警里只有 1 处：`WifiGuestAp.vue:445` 的 `NAlert` 内联 `list-act` 按钮调 `load()`（`wifi_guest_ap.retry`）——其余页的异常态都只有文字 + 页头刷新，可照抄这一处 | §2.3 |
+| 6 | 空态「有下一步文字、没有可点动作」是普遍状态：`wan_quality.no_targets_hint`「在下方「探测配置」里加一条…」这类文案写清了怎么做，但空态块里没有按钮或链接 | §2.2 |
+| 7 | 待修 3 条进 §4（`U1-F1` 主行动 / `U1-F2` 空态动作 / `U1-F3` 异常态下一步），按单项批推进；`U1-a` 盘点本身零产品代码，闸随 `U1-F1` 立 | §4 |
+
+## 1 三条判据（判法 · 会错在哪 · 回放反例）
+
+判据原文（`refocus-2026-12-27.md:60–61`）：「每页首屏给出『当前状态 → 建议下一步 → 一步执行』；空态给动作，异常态给下一步，不给『暂无数据』了事。判据：每页首屏存在唯一主行动；不存在没有起点的页面。」
+
+「当前状态」这半句 18 页都已有载体（`pg-lede` / `pg-head__meta` / 读数条 / `lq-now` / `ls-head__mini`），本段只核后两环：**下一步有没有、一步执行在哪**。
+
+### 1.1 C1 首屏唯一主行动
+
+- **判法**：页面模板第一个内容块（统一是 `pg-head`，概览是 `.ov-bar`，`Overview.vue:659`）内，`type="primary"` 的控件恰好 1 个。三个限定由人工套用：`v-if/v-else` 互斥的一对 primary 算 1（Guard）；在 `n-popover` / `n-modal` / 抽屉里的不算首屏可见（Gateway 的设置弹层）；带 `:disabled` 初态（保存类按钮未 dirty 时）仍算「主行动在」，在读数表备注 disabled 条件。
+- **会错在哪**：
+  1. 把「主行动」等同于「primary 按钮」会漏判主行动是链接/文字按钮的页——NetSettings 的「新增接口」是段头 `list-act`（`NetSettings.vue:700`），按计数判 0，实际页面上有这颗按钮；
+  2. 同一 head 里并列两个 primary 的页会被数成 2 → 假红。本批两例（Guard 的 `v-if/v-else` 互斥对、Gateway 的 popover 内按钮）都不是真违例，靠上面的两条限定消掉；
+  3. `:disabled` 的主行动（Speedtest `!snapshot.supported`、Capture 同款）计数仍是 1 → 判「有主行动」，但受限态下实际点不动，只看计数看不见这一层。
+- **回放反例**（已实跑，`audit.py --selftest`）：把 `Links.vue:563–569` 的 `type="primary"` 抹成 `secondary`，同一份计数逻辑对该页 C1 从 1 变 0（红）；还原即回 1（绿）。
+- **裁决（本段拍板）**：**只读页也必须有一个主行动**——判据原文写的是「不存在没有起点的页面」，所以 Rules / Config / Topology / Overview / LinkQuality 五页按「缺」记，不按「不适用」记；主行动必须是页头的 `type="primary"`（或等价主按钮），段头文字按钮（NetSettings）按「弱」记入同一待修项。
+
+### 1.2 C2 空态给动作
+
+- **判法**：空态块内有可点控件（`OverviewEmpty` 的 `to`+`label`、`ListTable` 的 `empty-to`/`empty-label`、`n-empty` 的 `#extra`/`#action`、或块内 `<button>`/`<router-link>`）。**只数块级空态**（替代一整个列表 / 图表 / 面板），单元格内一行「无 24 小时数据」这类行内文案不计。
+- **会错在哪**：
+  1. 只按 `class` 含 `empty` 字面量数会漏掉 `ListTable` 的 `:empty-title` 空态（渲染在共享组件里，页面模板上看不到 `-empty` 类）——本批按「组件名 + 空态类名 + `:empty-title`」三路合并计数；
+  2. 空态块的外壳 div 与内层组件（`ld-toverflow__empty` 包 `OverviewEmpty`、`gnet-empty` 包 `n-empty`）会被数两次——外壳类名已排除在块记号之外；
+  3. 空态里「写明了怎么做」但没控件（`wan_quality.no_targets_hint`）不算 C2 达标——C2 要的是**一步执行**，不是下一步说明。
+- **回放反例**（已实跑，`audit.py --selftest`）：`GuestNetwork.vue:375–382`（`n-empty` 的 `#extra` 里有「创建」按钮）判「带动作 True」；在内存里删掉 `<template #extra>…</template>` 后判「False」（红）；还原即回 True。
+
+### 1.3 C3 异常态给下一步
+
+- **判法**：取数失败（`loadError` / `load_error` / `requestError` / `formError` / `err_title`）在同一页有可视表达，且同页存在可点的下一步：内联重试按钮，或页头刷新（`PageFresh` / 页内刷新按钮 / 再查询）。「只有一段红字」不算。
+- **会错在哪**：
+  1. 用「页头有 `PageFresh`」就判「异常态有下一步」会放过一种情况：刷新离报错块很远（在页面顶端），用户读红字时看不到它——本批按「有刷新即算有下一步」记，但把这一点列进 §3 判据缺口；
+  2. 把「空态文案换了（`rules.err_title`）」当异常态表达——那只换了标题文案，没有动作（依赖页头刷新兜），按「有表达、下一步靠刷新」记；
+  3. `loadError` 变量在 grep 里零命中的页不等于没有异常态（`Config.vue` 用 `load_error` 下划线、`RuleChain.vue` 用 `requestError`），必须把几种命名都扫。
+- **回放反例**：`WifiGuestAp.vue:445–452` 的 `NAlert` 内联 retry 是正例（`audit.py --selftest` 打 `c3=(True, True, True)`，重试记号在模板内命中）；其余页只有文字 + 刷新，`inline` 为 False。
+
+## 2 机器枚举与逐页读数
+
+枚举脚本按「模板里可机核的记号」数，不做语义判断；逐页结论由 §1 判据套读数得出。行号是**文件级**行号（`views/*.vue` / `components/overview/*.vue`）。
+
+### 2.1 C1 首屏主行动
+
+| 页面 | 页头主行动（脚本原始 primary 数） | 出处 | 判定 |
+| --- | --- | --- | --- |
+| `views/Overview.vue` | 0（`.ov-bar` 内只有「查看目标」文字链 + `PageFresh`） | `Overview.vue:659–674`（文字链 663–672、`PageFresh` 673） | **缺** |
+| `views/Links.vue` | 1「新建链路」（跳 `routes.net-settings`） | `Links.vue:563–569` | 达标 |
+| `views/LinkDetail.vue` | 1「编辑」 | `LinkDetail.vue:466–468` | 达标 |
+| `views/LinkQuality.vue` | 0（`lq-head` 内「7 天」停用按钮 +「导出 CSV」，均 secondary） | `LinkQuality.vue:492–516`（504–511、512–514） | **缺** |
+| `views/LinkSettings.vue` | 1「保存并应用」（未改前 disabled） | `LinkSettings.vue:634–643` | 达标（disabled 条件 `changeKeys.length === 0`） |
+| `views/NetSettings.vue` | 页头 0（只有 `PageFresh`）；主行动是段头 `list-act` 文字按钮「新增接口」 | `NetSettings.vue:659–666`（页头）、`:700–702`（`openAdd`） | **弱** |
+| `views/WanQuality.vue` | 1「保存」（未改前 disabled） | `WanQuality.vue:677–684` | 达标（`changed_count === 0`） |
+| `views/WanFailover.vue` | 1「保存并应用」（未改前 disabled） | `WanFailover.vue:508–517` | 达标（`changed_count === 0`） |
+| `views/Speedtest.vue` | 1「开始测速」 | `Speedtest.vue:450–458` | 达标（`!snapshot.supported` 时 disabled） |
+| `views/Topology.vue` | 0（`pg-head` 内只有 `PageFresh`） | `Topology.vue:342–356` | **缺** |
+| `views/RuleChain.vue` | 1「查询」 | `RuleChain.vue:331–333` | 达标 |
+| `views/Rules.vue` | 0（`pg-head` 内只有 `PageFresh`） | `Rules.vue:138–144` | **缺** |
+| `views/Guard.vue` | 2（`v-if/v-else` 互斥对：已装「保存」/ 未装「安装」→ 算 1） | `Guard.vue:638–647`、`:648–656` | 达标（互斥对算 1） |
+| `views/Capture.vue` | 1「开始抓包」 | `Capture.vue:315–322` | 达标（`!snapshot.supported` 时 disabled） |
+| `views/WifiGuestAp.vue` | 1「应用」（未改前 disabled） | `WifiGuestAp.vue:432–440` | 达标（`changed_count === 0`） |
+| `views/GuestNetwork.vue` | 1「创建」 | `GuestNetwork.vue:282–284` | 达标 |
+| `views/Config.vue` | 0（`pg-head` 内只有 `PageFresh`）；页内各卡各自有保存 | `Config.vue:117–123` | **缺** |
+| `views/Gateway.vue` | 2（1 个「新建」可见；另 1 个「保存并重启」在设置 `n-popover` 内默认不可见 → 算 1） | `Gateway.vue:355–357`（可见）、`:344–351`（popover 内，不算） | 达标 |
+
+**汇总**：达标 12 / 缺 5 / 弱 1 = 18。缺的 5 页里，Overview 与 Topology 是「仪表盘 / 可视化」型，LinkQuality 是「单链路质量」页（它的下一步本该是「去阈值 / 看 WAN 质量」），Rules 与 Config 是「只读清单 / 设置枢纽」型——四类都不足以让「没有起点」成立（§1.1 裁决）。NetSettings 的「弱」是形式问题（段头 `list-act` 不是主按钮，且不在页头），动作本体已有。
+
+### 2.2 C2 空态（块级）
+
+| 页面 | 空态块 | 带动作 | 明细 |
+| --- | --- | --- | --- |
+| `views/Links.vue` | 1 | 0 | `ListTable` `:empty-title` `Links.vue:622`（读失败时切 `links.empty.failed_title`，见 R3-F3），无 `empty-label`/`empty-to` |
+| `views/LinkDetail.vue` | 3 | 2 | L473 找不到 →`/links` ✔；L854 端口空 →`/firewall-nat/nat/v4` ✔；L727 健康曲线空（纯文本） |
+| `views/LinkQuality.vue` | 5 | 2 | L521 找不到 →`/links` ✔；L530 无目标 →`/network/wan-quality` ✔；L604 / L765 / L822 纯文本 |
+| `views/LinkSettings.vue` | 3 | 1 | L650 找不到 →`/links` ✔；L1165（`r2_empty`）、L1291（`r4_recent_empty`）文案空态 |
+| `views/NetSettings.vue` | 3 | 0 | L714 ListTable；L954 详情空；L1027 `add-empty` |
+| `views/WanQuality.vue` | 5 | 0 | L773、L1125 ListTable（`no_targets`，hint 写「在下方「探测配置」里加一条」但无按钮）；L892 图空；L1064 段空；L1217 记录空 |
+| `views/WanFailover.vue` | 2 | 0 | L884 `wf-empty`；L945 `events_empty` 文案空态 |
+| `views/Speedtest.vue` | 4 | 0 | L505、L508 `spt-empty`；L532 ListTable；L606 `spt-empty` |
+| `views/Topology.vue` | 1 | 0 | L535 LLDP 对端空（`topology.sel.no_peer`） |
+| `views/RuleChain.vue` | 1 | 0 | L479 `n-empty`（标题 + 说明，无 `#extra`） |
+| `views/Rules.vue` | 1 | 0 | L176 ListTable（读失败换 `rules.err_title/hint`，L123–133） |
+| `views/Guard.vue` | 3 | 0 | L731 对象空、L934 审计空（ListTable）；L1041 `gd-logs` 文案空态 |
+| `views/Capture.vue` | 1 | 0 | L358 ListTable |
+| `views/WifiGuestAp.vue` | 1 | 0 | L503 ListTable（`clients_none_title`） |
+| `views/GuestNetwork.vue` | 1 | 1 | L375 `n-empty` + `#extra` 按钮 L381（`open_wizard`）✔ ——空态带动作的正面样板 |
+| `views/Config.vue` | 0 | 0 | 无空态 |
+| `views/Gateway.vue` | 2 | 0 | L535 读失败（`common.load_error`）、L540 规则空（`gateway.rules_empty`） |
+| **页面级合计** | **37** | **6** | 机核 33 块 + 文案空态 4 块（L1165 / L1291 / L945 / L1041，人工核：块内无控件） |
+| 概览（`components/overview/*`） | 15 | 3 | 带动作 3：`DeviceVitalsCard.vue:132`→`/about`、`RecentEvents.vue:96`→`/switch-log`、`ServicesHealth.vue:162`→`/wiring`；纯文本 12：`ov-eg-empty` 7（Apps/Changes/Clients/Egress/Issues×2/Split）+ `ov-empty` 4（Services 表内 3、TopTalkers 1）+ `ov-lc-empty` 1（`BandwidthChart`）+ Issues degraded 1（`:72`，同一块的第二个分支） |
+| **全量合计** | **52** | **9** | |
+
+> 计数口径：只数块级空态；`ListTable` 的 `:empty-title` 记 1 块；同一块里的子元素（`ld-health__empty-t/-h`、`rc-empty-title/-desc`、`gnet-empty-title/-hint`）不重复记；行内单元格文案（如 `Links.vue` 的 `links.hour_empty`）不计。文案空态 4 块没有 class 记号，脚本数不到，人工补在表里。
+
+### 2.3 C3 异常态
+
+| 页面 | 异常态表达 | 下一步（可点） | 判定 |
+| --- | --- | --- | --- |
+| `views/Overview.vue` | 无页级表达（取数 `catch` 吞掉，`Overview.vue:465–531`；仅 `OverviewIssuesCard.vue:72` 一个 degraded 分支） | — | **缺表达** |
+| `views/Links.vue` | 读失败走空态标题（`links.empty.failed_title/hint`，computed 由 `linksOk` 决定） | `PageFresh` L558 | 有（经刷新） |
+| `views/LinkDetail.vue` | 无页级表达（只有 L398 `history` 失败置 `null`） | — | **缺表达** |
+| `views/LinkQuality.vue` | `lq-error` L518（纯文本） | **无**（无 `PageFresh`、无刷新） | **缺下一步** |
+| `views/LinkSettings.vue` | `ls-alert` L1302（loadError）、`ls-error` L647（formError）纯文本 | **无**（无 `PageFresh`、无刷新） | **缺下一步** |
+| `views/NetSettings.vue` | `createError` 内联文字 | `PageFresh` L664 | 有（经刷新） |
+| `views/WanQuality.vue` | `n-alert` L689–691（纯文本） | 段头刷新 L662（`wan_quality.refresh`） | 有（段头刷新） |
+| `views/WanFailover.vue` | `n-alert` L522–524 | 段头刷新 L493（`wan_failover.refresh`） | 有（段头刷新） |
+| `views/Speedtest.vue` | `NAlert` L462–464 | `PageFresh` L459 | 有 |
+| `views/Topology.vue` | **无页级表达**（读数全走 pinia store：`Topology.vue:314–316` `UPDATE_INFO` / `linkDiagStore.START` / `lldpStore.START`，本页无 catch） | — | **缺表达** |
+| `views/RuleChain.vue` | `n-alert` L474（`requestError`）+ L351（`formError`） | 页头 primary「查询」L331 即重试 | 有 |
+| `views/Rules.vue` | 读失败换空态标题文案（`rules.err_title/err_hint`，L123–133） | `PageFresh` L143 | 有（经刷新） |
+| `views/Guard.vue` | `NAlert` L661–662（loadError） | `PageFresh` L621 | 有 |
+| `views/Capture.vue` | `NAlert` L325–326（loadError） | `PageFresh` L314 | 有 |
+| `views/WifiGuestAp.vue` | `NAlert` L445–452，**内联 retry 按钮** | 内联 `load()` 重试 + `PageFresh` L415 | 有（唯一内联） |
+| `views/GuestNetwork.vue` | `n-alert` L288–290 | 页头刷新 L279 | 有 |
+| `views/Config.vue` | `n-alert` L125（只有 `common.load_error` 一句） | `PageFresh` L122 | 有（但提示只有一句通用文案） |
+| `views/Gateway.vue` | `n-alert` L360–363（`status.last_error` + `gateway.recovery_hint`） | `PageFresh` L269 | 有 |
+
+**汇总**：有下一步 13（内联重试 1 = WifiGuestAp，其余靠页头刷新 / 段头刷新 / 再查询）；缺下一步 2（LinkQuality、LinkSettings）；缺异常态表达 3（Overview、LinkDetail、Topology）；`Rules.vue` 的异常态是「空态标题换文案」而非告警块，记「有（经刷新）」并列为弱项。
+
+## 3 判据缺口
+
+| # | 缺口 | 怎么补 |
+| --- | --- | --- |
+| 1 | C1 只看「页头 primary 计数」看不见「主行动是否与当前状态相称」——比如 `Speedtest` 在 `!snapshot.supported` 时主按钮 disabled，页面看上去仍有一个主行动 | 不改判据；在 `U1-F1` 的落点表里对每个 disabled 主行动写明「不可用时的替代文案或原因」 |
+| 2 | C2 只认「块内有控件」，不认「空态文案给没给下一步」 | 本轮不扩；`U1-F2` 给空态补按钮时顺带审计 hint 文案是否与按钮一致 |
+| 3 | C3 把「页头刷新」算「下一步」，但刷新离报错块远（在页面顶端），用户读红字时看不到它 | `U1-F3` 首选把重试做进告警块（照抄 WifiGuestAp）；页头刷新保留兜底 |
+| 4 | 三条判据的「会错」目前只有离线内存回放（`audit.py --selftest`），还没有常驻闸；产品代码改了没人拦 | 闸随 `U1-F1` 立（照 R2-c 的 `visibleCopy.test.ts` 做法：进 `frontend-tests`，表驱动，逐页断言） |
+
+## 4 待修项登记
+
+| 编号 | 事项 | 出处 | 出口判据 | 状态 |
+| --- | --- | --- | --- | --- |
+| U1-F1 | C1 首屏主行动：5 页缺 + 1 页弱（Overview / LinkQuality / Topology / Rules / Config / NetSettings） | §2.1 | 18 页逐页：`pg-head`（概览 `.ov-bar`）内可见 `type="primary"` 恰好 1 个（互斥对算 1）；闸会红；两档截图 | 待开工 |
+| U1-F2 | C2 空态给动作：页面级 37 块里 31 块无动作（+ 概览 12 块纯文本） | §2.2 | 空态块内均有可点控件（`OverviewEmpty` 的 `to`+`label` / `ListTable` 的 `empty-to` / `n-empty` 的 `#extra`）；闸会红 | 待开工 |
+| U1-F3 | C3 异常态给下一步：LinkQuality / LinkSettings 无刷新；Overview / LinkDetail / Topology 无页级异常态；其余页重试不在报错块内 | §2.3 | 每页取数失败时同屏有可点重试；闸会红 | 待开工 |
+
+**U1-F1 的每页候选（写出来供拍板；未定标未定）**
+
+| 页面 | 候选主行动 | 备注 |
+| --- | --- | --- |
+| Overview | 有未确认告警 → 「查看告警」`/alerts`（路由在 `router/index.ts:281`）；无告警 → 「看接线」`/wiring` | 状态自适应，需要页面已有的 `unacked` 计数（`OverviewIssuesCard` 已传） |
+| LinkQuality | 「去链路设置」→ `routes.link-settings` 或「重新测」（本页无刷新，可一并补 `PageFresh`） | 与 `U1-F3` 的「补刷新」同处，建议同批落 |
+| Topology | 未定：候选「看接线 / 看接口」→ `/wiring` 或 `/network/net-settings`；或随 U2（可操作可视化）把节点操作提成主行动 | 未定 |
+| Rules | 「去应用设置」→ `/apps/:scope`（`router/index.ts:220` 起） | 未定 |
+| Config | 未定：候选「去备份 / 恢复」（`data` 分页的 `BackupConfigCard`）或「去系统监控」`/self-monitor/memory`（页内诊断卡已指向 `Config.vue:172–176`） | 未定 |
+| NetSettings | 把段头「新增接口」提为页头 `type="primary"`（或至少加 `type="primary"`） | 形式统一 |
+
+**U1-F2 的样板与做法**
+
+- 带动作的 9 块里，页面级 6 块可以当模板（`OverviewEmpty` 的 `to`/`label` 双传，或 `n-empty` 的 `#extra` 按钮）。
+- `ListTable` 已有 `empty-label` / `empty-to` 两个 prop，接上即可（`components/common/ListTable.vue`）；37 块里 14 块是 `ListTable` 空态。
+- 纯文本 12 块（`ov-eg-empty` / `ov-empty`）多数是「卡内无数据」而非「页面空」，建议按卡给「去某某页看」的跳转，或列为「不需要动作」（需逐个拍）。
+
+**U1-F3 的做法**
+
+- 先照抄 `WifiGuestAp.vue:445–452` 的告警内联 retry，给 11 个纯文本告警块各加一颗（`wan_quality` / `wan_failover` / `speedtest` / `guard` / `capture` / `guest_network` / `config` / `gateway` / `net_settings` / `links`（读失败态）/ `rule_chain` 已有查询按钮可不加）。
+- 再补 LinkQuality / LinkSettings 的刷新入口（或并入各自的 `U1-F1` 主行动）。
+- 最后补 Overview / LinkDetail / Topology 的页级异常态（三者当前取数失败被吞或只置 `null`）。
+
+## 5 复跑
+
+```powershell
+python docs\design\audit-2026-12-31-u1\audit.py            # 出三列读数
+python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两条判据各红一次
+```
+
+- 脚本只读 `landscape-webui/src`，不改任何文件。
+- 2026-12-31 基线 `ded0e297` 实跑输出：`TOTAL page-level C2=33 action=6`；`overview: total=15 action=3`；`--selftest` 打 `Links C1: 1 -> 0`、`GuestNetwork C2 action: [('n-empty', True)] -> [('n-empty', False)]`、`WifiGuestAp c3: (True, True, True)`。
+- 脚本数不到的 4 块文案空态（无 class 记号）在 §2.2 表里人工补记，改完对应页后按表复读。
