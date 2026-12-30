@@ -5,7 +5,7 @@ use landscape_common::service::ServiceConfigError;
 use landscape_common::service::controller::ConfigStoreController;
 use landscape_common::{
     config_service::iface::{
-        IfaceCpuSoftBalance, IfaceError, IfaceZoneType, NetworkIfaceConfig, WifiMode,
+        CreateDevType, IfaceCpuSoftBalance, IfaceError, IfaceZoneType, NetworkIfaceConfig, WifiMode,
     },
     database::store::ConfigStore,
     dev::iface::{AddController, BridgeCreate, ChangeZone, VlanCreate},
@@ -36,6 +36,35 @@ fn validate_vlan_request(
         return Err(IfaceError::NotFound { iface_name: parent.to_string() });
     }
     Ok(())
+}
+
+/// 删除入口的类型守卫：`/bridge` 只删网桥、`/vlan` 只删 VLAN 子接口。
+///
+/// 两种删除在内核侧都是「按名字删 link」，不查类型的话 `DELETE /interfaces/vlan/ens18`
+/// 会把物理口的 link 和它整条 WAN 配置一起抹掉。配置行不在时放行（内核里遗留的
+/// 无名 link 仍要能清掉），类型由配置行的 `create_dev_type` 决定。
+fn ensure_delete_kind(
+    name: String,
+    config: Option<&NetworkIfaceConfig>,
+    expected: CreateDevType,
+) -> Result<(), IfaceError> {
+    let Some(config) = config else { return Ok(()) };
+    if config.create_dev_type == expected {
+        return Ok(());
+    }
+    Err(IfaceError::DeleteKindMismatch {
+        iface_name: name,
+        expected: dev_type_label(expected).to_string(),
+        actual: dev_type_label(config.create_dev_type.clone()).to_string(),
+    })
+}
+
+fn dev_type_label(dev_type: CreateDevType) -> &'static str {
+    match dev_type {
+        CreateDevType::NoNeedToCreate => "physical interface",
+        CreateDevType::Bridge => "bridge",
+        CreateDevType::Vlan => "VLAN sub-interface",
+    }
 }
 
 /// interface manager
@@ -178,11 +207,15 @@ impl IfaceManagerService {
         }
     }
 
-    pub async fn delete_bridge(&self, name: String) -> Result<(), ServiceConfigError> {
-        if !crate::delete_bridge(name.clone()).await {
-            return Err(ServiceConfigError::InvalidConfig {
-                reason: format!("failed to delete bridge '{name}'"),
-            });
+    pub async fn delete_bridge(&self, name: String) -> Result<(), IfaceError> {
+        let config = self.get_iface_config(name.clone()).await;
+        let link_exists = get_iface_by_name(&name).await.is_some();
+        ensure_delete_kind(name.clone(), config.as_ref(), CreateDevType::Bridge)?;
+        if !link_exists && config.is_none() {
+            return Err(IfaceError::NotFound { iface_name: name });
+        }
+        if !crate::delete_bridge(name.clone()).await && link_exists {
+            return Err(IfaceError::DeleteFailed { iface_name: name });
         }
 
         // Deleting a bridge detaches its members in the kernel, so their persisted
@@ -200,17 +233,19 @@ impl IfaceManagerService {
         Ok(())
     }
 
-    pub async fn delete_vlan(&self, name: String) -> Result<(), ServiceConfigError> {
+    pub async fn delete_vlan(&self, name: String) -> Result<(), IfaceError> {
         // VLAN 子接口同样是普通 link，内核删除路径与网桥一致；区别只在
         // 持久化侧没有成员需要解绑。
         // link 可能已经不存在（父接口被移除、重启前被人工删除）；此时仍要
         // 删掉配置，否则残留的 iface 条目会让同名 VLAN 再也建不回来。
-        if crate::get_iface_by_name(&name).await.is_some()
-            && !crate::delete_bridge(name.clone()).await
-        {
-            return Err(ServiceConfigError::InvalidConfig {
-                reason: format!("failed to delete VLAN '{name}'"),
-            });
+        let config = self.get_iface_config(name.clone()).await;
+        let link_exists = get_iface_by_name(&name).await.is_some();
+        ensure_delete_kind(name.clone(), config.as_ref(), CreateDevType::Vlan)?;
+        if !link_exists && config.is_none() {
+            return Err(IfaceError::NotFound { iface_name: name });
+        }
+        if link_exists && !crate::delete_bridge(name.clone()).await {
+            return Err(IfaceError::DeleteFailed { iface_name: name });
         }
         let _ = self.delete(name).await;
         Ok(())
@@ -470,7 +505,7 @@ mod tests {
     use super::validate_vlan_request;
     use crate::config_service::iface_service::IfaceManagerService;
     use landscape_common::config_service::iface::{
-        IfaceCpuSoftBalance, IfaceError, IfaceZoneType, WifiMode,
+        CreateDevType, IfaceCpuSoftBalance, IfaceError, IfaceZoneType, NetworkIfaceConfig, WifiMode,
     };
     use landscape_common::dev::iface::ChangeZone;
     use landscape_database::provider::LandscapeDBServiceProvider;
@@ -557,5 +592,76 @@ mod tests {
             IfaceError::NotFound { iface_name } if iface_name == "eth9"
         ));
         assert!(validate_vlan_request("vlan10", "eth0", 10, false, true).is_ok());
+    }
+
+    /// R1-F2：`DELETE /vlan/{name}` 与 `/bridge/{name}` 在内核侧都是「按名字删 link」。
+    /// 不查类型的话，拿 `/vlan/ens18` 就能把物理口的 link 连同整条 WAN 配置抹掉；
+    /// 两个对象都不存在时又要老实报 404，不能把「什么都没删」包成 200。
+    #[tokio::test]
+    async fn delete_endpoints_check_kind_and_presence_instead_of_pretending() {
+        let provider = LandscapeDBServiceProvider::mem_test_db().await;
+        let svc = service(provider);
+
+        // ① 类型不符：物理口 / 网桥都不许从 `/vlan` 删，配置行必须原样留着。
+        let phy = {
+            let mut config = NetworkIfaceConfig::crate_bridge("ens18-phy".to_string(), None);
+            config.create_dev_type = CreateDevType::NoNeedToCreate;
+            config
+        };
+        svc.set_iface_config(phy.clone()).await;
+        assert!(matches!(
+            err(svc.delete_vlan(phy.name.clone()).await),
+            IfaceError::DeleteKindMismatch { iface_name, .. } if iface_name == phy.name
+        ));
+        assert!(svc.get_iface_config(phy.name.clone()).await.is_some());
+
+        let bridge = NetworkIfaceConfig::crate_bridge("br-r1f2".to_string(), None);
+        svc.set_iface_config(bridge.clone()).await;
+        assert!(matches!(
+            err(svc.delete_vlan(bridge.name.clone()).await),
+            IfaceError::DeleteKindMismatch { iface_name, .. } if iface_name == bridge.name
+        ));
+        assert!(matches!(
+            err(svc.delete_bridge(phy.name.clone()).await),
+            IfaceError::DeleteKindMismatch { iface_name, .. } if iface_name == phy.name
+        ));
+        assert!(svc.get_iface_config(bridge.name.clone()).await.is_some());
+
+        // ② 什么都没有：不是幂等成功，是 404。
+        for name in ["ghost-vlan".to_string(), "ghost-bridge".to_string()] {
+            assert!(matches!(
+                err(svc.delete_vlan(name.clone()).await),
+                IfaceError::NotFound { iface_name } if iface_name == name
+            ));
+            assert!(matches!(
+                err(svc.delete_bridge(name.clone()).await),
+                IfaceError::NotFound { iface_name } if iface_name == name
+            ));
+        }
+
+        // ③ link 已经不在、配置行还在：清理路径仍要放行（否则同名 VLAN 再也建不回来）。
+        let vlan = NetworkIfaceConfig::crate_vlan(
+            "ens18.100".to_string(),
+            "ens18".to_string(),
+            100,
+            Some(IfaceZoneType::Lan),
+        );
+        svc.set_iface_config(vlan.clone()).await;
+        assert!(svc.delete_vlan(vlan.name.clone()).await.is_ok());
+        assert!(svc.get_iface_config(vlan.name.clone()).await.is_none());
+
+        // ④ 网桥自身删得掉，成员口的 controller_name 一并清空。
+        let member = {
+            let mut config = NetworkIfaceConfig::crate_bridge("ens19-member".to_string(), None);
+            config.create_dev_type = CreateDevType::NoNeedToCreate;
+            config.controller_name = Some(bridge.name.clone());
+            config
+        };
+        svc.set_iface_config(member.clone()).await;
+        assert!(svc.delete_bridge(bridge.name.clone()).await.is_ok());
+        assert!(svc.get_iface_config(bridge.name.clone()).await.is_none());
+        let member_after = svc.get_iface_config(member.name.clone()).await.unwrap();
+        assert!(member_after.controller_name.is_none());
+        assert_eq!(member_after.create_dev_type, CreateDevType::NoNeedToCreate);
     }
 }

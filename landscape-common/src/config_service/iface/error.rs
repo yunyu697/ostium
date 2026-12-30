@@ -3,7 +3,13 @@ use landscape_macro::LdApiError;
 /// 接口域错误。
 ///
 /// 只在「命令类」接口上使用：目标是改状态、改配置，对象不存在就必须让调用方看见失败。
-/// 删除/清理类接口保持幂等 200，不要往这里塞。
+///
+/// 删除类接口的口径是「**有事可做就成功、无事可做就报错**」：
+/// - 配置行还在（即使内核 link 已消失，例如父口被移除、重启后 link 没回来）→ 清库，200；
+/// - 配置行和内核 link 都不在 → 这次删除什么都没删到（名字写错、对象已不存在），返 404，
+///   不许把「什么都没发生」包成成功；
+/// - 对象存在但**类型不对**（拿 `/bridge` 删一个物理口、拿 `/vlan` 删一个网桥）→ 409：
+///   这条以前是直接按名字删 link，会把物理口的 WAN 配置一起带走。
 #[derive(thiserror::Error, Debug, LdApiError)]
 #[api_error(crate_path = "crate")]
 pub enum IfaceError {
@@ -60,4 +66,17 @@ pub enum IfaceError {
     #[error("failed to apply {attr} on interface '{iface_name}'")]
     #[api_error(id = "iface.apply_failed", status = 500)]
     ApplyFailed { iface_name: String, attr: String },
+
+    /// 用错了删除入口：拿 `/bridge` 删一个物理口 / VLAN 子接口，或拿 `/vlan` 删别的类型。
+    ///
+    /// 两种删除在内核侧都只是「按名字删 link」，不查类型就会把无关设备连同它的
+    /// 分区、服务、静态地址配置一起删掉。
+    #[error("interface '{iface_name}' is a {actual}, cannot be deleted as a {expected}")]
+    #[api_error(id = "iface.delete_kind_mismatch", status = 409)]
+    DeleteKindMismatch { iface_name: String, expected: String, actual: String },
+
+    /// 对象确实在，但内核拒绝删除（设备正忙、权限不足……）。以前这种情况包成 200。
+    #[error("failed to delete interface '{iface_name}'")]
+    #[api_error(id = "iface.delete_failed", status = 500)]
+    DeleteFailed { iface_name: String },
 }

@@ -913,7 +913,9 @@ async function handleDeleteBridge() {
     await refreshGraph();
     message.info(t("topology.node.delete_success"));
     closePanel();
-  } catch (_error) {
+  } catch (error: any) {
+    // 拦截器已按 error_id 弹过并标记 displayed，这里不再补第二条。
+    if (error?.displayed) return;
     message.error(t("topology.node.delete_failed"));
   } finally {
     delete_loading.value = false;

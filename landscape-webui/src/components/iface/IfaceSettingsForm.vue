@@ -208,9 +208,12 @@ async function deleteIface() {
     emit("refresh");
     message.success(t("netset.delete_iface_done", { name: props.node.name }));
   } catch (e: any) {
+    // 拦截器已经弹过并标记 displayed：页面再弹就是把同一件事说两遍，
+    // 而且这里只能拿到后端的英文原文。只处理「拦截器没弹」的兜底。
+    if (e?.displayed) return;
     message.error(
       t("netset.delete_iface_failed", {
-        message: e?.response?.data?.message || e?.message || "",
+        message: e?.message || "",
       }),
     );
   } finally {
