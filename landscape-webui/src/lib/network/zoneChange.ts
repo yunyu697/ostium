@@ -80,6 +80,13 @@ export function useZoneChange() {
               { style: "color: var(--ostium-text-secondary)" },
               lockoutSummary(impact),
             ),
+            h(
+              "p",
+              { style: "color: var(--ostium-text-secondary); font-size: 12px" },
+              t("interface.zone_change_lockout_basis", {
+                source: impact.source,
+              }),
+            ),
           ]),
         positiveText: t("interface.zone_change_lockout_continue"),
         negativeText: t("common.cancel"),

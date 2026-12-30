@@ -33,6 +33,8 @@ export default {
     "This interface carries your current panel session",
   zone_change_lockout_body:
     "{iface} holds {addresses}, which covers your current source {source}. Switching it to {zone} tears its L3 addresses down immediately, this page disconnects, and you can only reconnect from that interface subnet.",
+  zone_change_lockout_basis:
+    "How this is judged: your current browser's source address {source} is compared against the interface's kernel address prefixes. The product has no 'management port' concept, so the check does not key on one - opening the panel from another subnet or another NIC gives no warning here, yet the change still cuts you off; SSH and other sessions are not part of the check and drop along with it.",
   zone_change_lockout_continue: "I understand, change zone",
   zone_change_lockout_inline:
     "This interface holds {addresses}, covering your current source {source}; confirming will disconnect this page right away.",
