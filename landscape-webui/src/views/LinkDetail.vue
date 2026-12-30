@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 /**
  * `/links/:id` — 链路 · 单条链路家页（T3 对象家页，帧 `docs/design/v0/screens.html` f-t3 L493–L742）。
  *
@@ -137,6 +138,26 @@ const state = computed<RowState>(() => {
   }
 });
 const stateLabel = computed(() => t(`link_detail.state.${state.value}`));
+const anchor_effective = computed(() => {
+  if (loading.value && !link.value)
+    return t("link_detail.anchor_effective_loading");
+  if (loadError.value) return t("link_detail.anchor_effective_unknown");
+  if (!link.value) return t("link_detail.anchor_effective_missing");
+  const conn = connParts.value
+    ? `${connParts.value.v}${connParts.value.unit}`
+    : "—";
+  return t("link_detail.anchor_effective", {
+    state: stateLabel.value,
+    conn,
+    down: rateWithUnit(rate.value.down),
+    up: rateWithUnit(rate.value.up),
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("link_detail.anchor_step_iface") },
+  { label: t("link_detail.anchor_step_link"), active: true },
+  { label: t("link_detail.anchor_step_egress") },
+]);
 const stateDot = computed(() =>
   state.value === "running"
     ? "ok"
@@ -474,6 +495,15 @@ onBeforeUnmount(clear_page_object);
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      v-if="link"
+      :what="t('link_detail.anchor_what')"
+      :layer="t('link_detail.anchor_layer')"
+      :impact="t('link_detail.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <div v-if="loadError" class="ld-missing">
       <n-alert type="error" class="ld-alert">

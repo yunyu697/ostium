@@ -180,4 +180,18 @@ export default {
   r4_foot: "危险动作一屏只出现一次红，且只在上下文/危险区底部，不在顶条。",
   r2_empty_action: "去配置中心",
   r4_recent_action: "查看配置快照",
+  anchor_what:
+    "单条链路的 WAN 设置：集中修改运营商 / 额定带宽、拨号方式与健康检查，保存后只作用于这条链路。",
+  anchor_layer:
+    "WAN 链路配置层：改写该链路的拨号、健康检查与关联策略，向上供默认出口和故障转移使用。",
+  anchor_impact:
+    "走这条链路的所有流量与依赖它的故障转移策略；改拨号或健康检查可能触发重拨、短时断链或切换判定变化。",
+  anchor_step_link: "WAN 链路",
+  anchor_step_cfg: "拨号 / 健康检查",
+  anchor_step_egress: "默认出口 / 故障转移",
+  anchor_effective_loading: "正在读取链路设置…",
+  anchor_effective_unknown: "链路设置未读到（未知）",
+  anchor_effective_missing: "链路不存在",
+  anchor_effective_unset: "未填",
+  anchor_effective: "{state} · 运营商 {isp} · 额定 {mbps}",
 };

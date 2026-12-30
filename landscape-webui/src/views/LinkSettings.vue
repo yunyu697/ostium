@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 /**
  * `/links/:id/settings` — 链路 · 链路 WAN 设置（T4 设置页，帧 `docs/design/v0/screens.html` f-t4 L745–L955）。
  *
@@ -249,6 +250,26 @@ const isPrimary = computed(
   () =>
     !!fo.value && !!link.value && fo.value.primary_link_id === link.value.id,
 );
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("link_settings.anchor_effective_loading");
+  if (loadError.value) return t("link_settings.anchor_effective_unknown");
+  if (!link.value || !origin.value)
+    return t("link_settings.anchor_effective_missing");
+  const o = origin.value;
+  return t("link_settings.anchor_effective", {
+    state: stateText.value,
+    isp: o.isp.trim() || t("link_settings.anchor_effective_unset"),
+    mbps: o.ratedMbps
+      ? `${o.ratedMbps} Mbps`
+      : t("link_settings.anchor_effective_unset"),
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("link_settings.anchor_step_link") },
+  { label: t("link_settings.anchor_step_cfg"), active: true },
+  { label: t("link_settings.anchor_step_egress") },
+]);
 
 const linksOwned = ref<WanLink[]>([]);
 const standbyOptions = computed(() => {
@@ -643,6 +664,15 @@ onBeforeUnmount(clear_page_object);
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      v-if="link"
+      :what="t('link_settings.anchor_what')"
+      :layer="t('link_settings.anchor_layer')"
+      :impact="t('link_settings.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <div v-if="formError" class="ls-error">{{ formError }}</div>
 

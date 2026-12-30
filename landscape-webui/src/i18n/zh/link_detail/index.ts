@@ -123,4 +123,17 @@ export default {
   notfound_hint: "可能已被删掉或改过名字。",
   notfound_action: "回全部链路",
   health_empty_action: "看链路质量",
+  anchor_what:
+    "单条 WAN 链路：把一条出网线路的接口、拨号与状态聚成一个对象页，查看它现在是否在用、速率与影响范围。",
+  anchor_layer:
+    "WAN 出口对象层：位于物理口之上、默认出口或策略出口之下；本页只读，配置改写落在设置页。",
+  anchor_impact:
+    "绑定或使用这条链路的流量、静态映射与路由；链路断开时走它的连接会失败或切到其他出口。",
+  anchor_step_iface: "物理口 / 拨号",
+  anchor_step_link: "WAN 链路",
+  anchor_step_egress: "默认出口 / 策略出口",
+  anchor_effective_loading: "正在读取链路状态…",
+  anchor_effective_unknown: "链路状态未读到（未知）",
+  anchor_effective_missing: "链路不存在",
+  anchor_effective: "{state} · 连接 {conn} · 下行 {down} / 上行 {up}",
 };

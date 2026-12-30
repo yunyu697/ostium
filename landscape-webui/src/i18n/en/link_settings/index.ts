@@ -183,4 +183,18 @@ export default {
     "A danger action shows red once per screen, at the bottom of the context/danger zone — never in the top bar.",
   r2_empty_action: "Open Config",
   r4_recent_action: "View config snapshots",
+  anchor_what:
+    "WAN settings for one link: edit its ISP / rated bandwidth, dialing method, and health check in one place; saving affects only this link.",
+  anchor_layer:
+    "WAN link configuration layer: rewrites this link's dialing, health checks, and related policy, feeding the default egress and failover above.",
+  anchor_impact:
+    "All traffic using this link and the failover policy that depends on it; changing dialing or health checks can trigger redial, a brief disconnect, or different switch decisions.",
+  anchor_step_link: "WAN link",
+  anchor_step_cfg: "Dialing / health check",
+  anchor_step_egress: "Default egress / failover",
+  anchor_effective_loading: "Reading link settings…",
+  anchor_effective_unknown: "Link settings unavailable (unknown)",
+  anchor_effective_missing: "Link does not exist",
+  anchor_effective_unset: "Not set",
+  anchor_effective: "{state} · ISP {isp} · rated {mbps}",
 };

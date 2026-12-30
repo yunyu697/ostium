@@ -93,4 +93,18 @@ export default {
   rec_time: "{at}",
   rec_count: "×{n}",
   rec_empty_action: "Open Alerts",
+  anchor_what:
+    "Single-link quality: shows 24-hour latency, loss, and jitter curves for one WAN link along with the current live sample.",
+  anchor_layer:
+    "Observability layer: data comes from samples collected on an interval by the WAN quality probe target; it is read-only and neither changes link configuration nor triggers failover.",
+  anchor_impact:
+    "This link's probe target and 24-hour quality curve; use it to decide whether thresholds or line configuration need adjustment.",
+  anchor_step_link: "WAN link",
+  anchor_step_target: "Quality probe target",
+  anchor_step_read: "24-hour chart / alerts",
+  anchor_effective_loading: "Reading link quality…",
+  anchor_effective_unknown: "Link quality unavailable (unknown)",
+  anchor_effective_missing: "Link does not exist",
+  anchor_effective_no_target: "No quality probe target · not collecting",
+  anchor_effective: "Target {target} · {now}",
 };

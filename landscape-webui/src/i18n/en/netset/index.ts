@@ -219,4 +219,17 @@ export default {
   sqm_unsupported: "SQM is only available on a Linux host",
   sqm_last_error: "Last restore failed: {message}",
   no_member_action: "Back to interface list",
+  anchor_what:
+    "Network & interface settings assign physical ports, VLANs, bridges, and PPPoE dialers to WAN / LAN or app use, deciding which network each port belongs to.",
+  anchor_layer:
+    "Interface and zoning layer: above physical ports and below links and services; it only manages port ownership and creation.",
+  anchor_impact:
+    "All traffic entering or leaving these ports and the services that depend on them. Changing a zone triggers a disconnect confirmation and can briefly interrupt active connections.",
+  anchor_step_edge: "Physical port / VLAN / bridge",
+  anchor_step_zone: "Zone (WAN / LAN / app)",
+  anchor_step_service: "Links and services",
+  anchor_effective_loading: "Reading interfaces and zones…",
+  anchor_effective_unknown: "Interfaces and zones unavailable (unknown)",
+  anchor_effective:
+    "Interfaces {total} · zoned {configured} · unassigned {unassigned} · app-attached {app}",
 };

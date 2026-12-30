@@ -203,4 +203,17 @@ export default {
   sqm_unsupported: "当前系统不支持 SQM（仅 Linux 主机可用）",
   sqm_last_error: "上次恢复失败：{message}",
   no_member_action: "返回接口列表",
+  anchor_what:
+    "内外网设置把物理网口、VLAN、桥接和 PPPoE 拨号分区到 WAN / LAN 或应用占用，决定每个口归哪张网。",
+  anchor_layer:
+    "接口与分区层：位于物理口之上、链路与服务之下，只维护接口归属与建口配置。",
+  anchor_impact:
+    "所有从这个口进出的流量及依赖它的服务；改区域会触发断线确认，可能短时中断在用连接。",
+  anchor_step_edge: "物理口 / VLAN / 桥接",
+  anchor_step_zone: "分区（WAN / LAN / 应用）",
+  anchor_step_service: "链路与服务",
+  anchor_effective_loading: "正在读取接口与分区…",
+  anchor_effective_unknown: "接口与分区未读到（未知）",
+  anchor_effective:
+    "接口 {total} 个 · 已分区 {configured} · 未分配 {unassigned} · 应用接线 {app}",
 };

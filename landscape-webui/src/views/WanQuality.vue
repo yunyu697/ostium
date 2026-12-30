@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -56,6 +57,7 @@ const draft = reactive<{
   targets: [],
 });
 const loading = ref(false);
+const loaded = ref(false);
 const probing = ref(false);
 const saving = ref(false);
 const loadError = ref("");
@@ -90,6 +92,22 @@ const recordRows = computed(() =>
 const canProbe = computed(
   () => snapshot.value.probe_available && enabledTargets.value.length > 0,
 );
+
+const anchor_effective = computed(() => {
+  if (!loaded.value) return t("wan_quality.anchor_effective_loading");
+  if (loadError.value) return t("wan_quality.anchor_effective_unknown");
+  return t("wan_quality.anchor_effective", {
+    state: snapshot.value.enabled ? t("wan_quality.on") : t("wan_quality.off"),
+    interval: snapshot.value.interval_secs,
+    n: enabledTargets.value.length,
+    total: targets.value.length,
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("wan_quality.anchor_step_target") },
+  { label: t("wan_quality.anchor_step_probe"), active: true },
+  { label: t("wan_quality.anchor_step_read") },
+]);
 /* 动作区要写明代价：一轮 ICMP 对每个启用目标发一包，按目标数估个上界。 */
 const probe_secs = computed(() => Math.max(2, enabledTargets.value.length * 2));
 
@@ -222,6 +240,7 @@ async function load(silent = false) {
       loadError.value = error_text(err) || t("wan_quality.load_failed");
   } finally {
     if (!silent) loading.value = false;
+    loaded.value = true;
   }
 }
 
@@ -685,6 +704,14 @@ function signed(value: number | null): string {
         </div>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('wan_quality.anchor_what')"
+      :layer="t('wan_quality.anchor_layer')"
+      :impact="t('wan_quality.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="loadError" type="error" class="wq-alert">
       <span>{{ loadError }}</span>

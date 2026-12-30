@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import {
   computed,
   nextTick,
@@ -100,6 +101,7 @@ const draft = reactive<Draft>({
 });
 const link_options = ref<LinkOption[]>([]);
 const loading = ref(false);
+const loaded = ref(false);
 const probing = ref(false);
 const saving = ref(false);
 const forcing = ref(false);
@@ -205,6 +207,21 @@ const current_export = computed(() => {
   );
 });
 
+const anchor_effective = computed(() => {
+  if (!loaded.value) return t("wan_failover.anchor_effective_loading");
+  if (loadError.value) return t("wan_failover.anchor_effective_unknown");
+  return t("wan_failover.anchor_effective", {
+    state: state_text.value,
+    export: current_export.value,
+    n: active_count.value,
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("wan_failover.anchor_step_probe") },
+  { label: t("wan_failover.anchor_step_judge"), active: true },
+  { label: t("wan_failover.anchor_step_egress") },
+]);
+
 watch(
   draft,
   () => {
@@ -249,6 +266,7 @@ async function load(silent = false) {
       loadError.value = error_text(err) || t("wan_failover.load_failed");
   } finally {
     if (!silent) loading.value = false;
+    loaded.value = true;
   }
 }
 
@@ -518,6 +536,14 @@ function event_flow(event: {
         </div>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('wan_failover.anchor_what')"
+      :layer="t('wan_failover.anchor_layer')"
+      :impact="t('wan_failover.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="loadError" type="error" class="wf-alert">
       <span>{{ loadError }}</span>

@@ -64,4 +64,16 @@ export default {
   invalid_lease: "租期必须大于 0",
   seconds: "秒",
   hours: "小时",
+  anchor_what:
+    "访客网络：给访客和 IoT 设备单独划 VLAN 与 DHCP 网段，默认阻断它和 LAN 之间的转发。",
+  anchor_layer:
+    "内网隔离层：位于主桥 LAN 之外的独立 VLAN / 网段，创建时同步写入 nft 隔离规则。",
+  anchor_impact:
+    "访客与 IoT 设备同主网之间的互访；nft 不可用时新建会被拒绝，已有网络继续按现状运行。",
+  anchor_step_lan: "主网 / 物理口",
+  anchor_step_vlan: "独立 VLAN + DHCP",
+  anchor_step_nft: "nft 隔离",
+  anchor_effective_loading: "正在读取访客网络…",
+  anchor_effective_unknown: "访客网络未读到（未知）",
+  anchor_effective: "{n} 个隔离网络 · 主桥 {bridge} · {firewall}",
 };

@@ -112,4 +112,17 @@ export default {
   invalid_pool: "pool bound is not a valid IPv4 address",
   pool_reversed: "pool start is greater than pool end",
   invalid_lease: "lease must be greater than 0",
+  anchor_what:
+    "Wi-Fi guest AP: runs a separate guest SSID on a wireless interface with its own subnet and DHCP, isolated from the main network.",
+  anchor_layer:
+    "Wireless access and isolation layer: hostapd carries the guest SSID, with the address pool and nft isolation on a dedicated subnet.",
+  anchor_impact:
+    "Wireless clients connected to the guest SSID and their access to the main network; changing the SSID or isolation reloads hostapd and reconnects clients.",
+  anchor_step_radio: "Wireless interface",
+  anchor_step_ap: "Guest SSID (hostapd)",
+  anchor_step_lan: "Dedicated subnet / nft isolation",
+  anchor_effective_loading: "Reading guest AP state…",
+  anchor_effective_unknown: "Guest AP state unavailable (unknown)",
+  anchor_effective_none: "Not configured · not active",
+  anchor_effective: "{state} · SSID {ssid} · {n} online",
 };

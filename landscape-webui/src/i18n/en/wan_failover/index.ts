@@ -106,4 +106,16 @@ export default {
   ms: "ms",
   no_links_action: "Open Network & Interface Settings",
   events_empty_action: "Open switch log",
+  anchor_what:
+    "WAN failover: switches the system-wide default egress from the primary link to a standby link based on probe thresholds, waiting for hysteresis and idle connections before failing back.",
+  anchor_layer:
+    "Default route / egress selection layer: it only changes the system-wide default egress, leaves per-scope egress alone, and never rewrites existing connections.",
+  anchor_impact:
+    "All LAN devices and new connections using the default egress; existing connections may stay on the old link during a switch, and failback waits for active connections to go idle.",
+  anchor_step_probe: "Periodic probes",
+  anchor_step_judge: "Threshold decision / switch",
+  anchor_step_egress: "Primary / standby default egress",
+  anchor_effective_loading: "Reading failover policy…",
+  anchor_effective_unknown: "Failover policy unavailable (unknown)",
+  anchor_effective: "{state} · current egress {export} · {n} links",
 };

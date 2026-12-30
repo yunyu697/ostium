@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -196,6 +197,30 @@ const lldp_at = computed(() =>
     ? ""
     : new Date(lldpStore.snapshot.collected_at * 1000).toLocaleTimeString(),
 );
+
+const anchor_effective = computed(() => {
+  const pending =
+    ifaceNodeStore.loadState === "pending" ||
+    linkDiagStore.load_state === "idle" ||
+    linkDiagStore.load_state === "loading" ||
+    lldpStore.load_state === "idle" ||
+    lldpStore.load_state === "loading";
+  if (pending) return t("topology.anchor_effective_loading");
+  if (loadError.value) return t("topology.anchor_effective_unknown");
+  const s = stats.value;
+  return t("topology.anchor_effective", {
+    nodes: s[0]?.value ?? 0,
+    up: s[1]?.value ?? 0,
+    total: s[0]?.value ?? 0,
+    services: s[2]?.value ?? 0,
+    peers: lldp_peers.value,
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("topology.anchor_step_edge") },
+  { label: t("topology.anchor_step_link"), active: true },
+  { label: t("topology.anchor_step_service") },
+]);
 
 function close_panel() {
   selectedIndex.value = null;
@@ -399,6 +424,14 @@ function refresh_all() {
       </div>
       <span class="pg-sp" />
     </div>
+
+    <ConceptAnchor
+      :what="t('topology.anchor_what')"
+      :layer="t('topology.anchor_layer')"
+      :impact="t('topology.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="loadError" type="error" class="topo-alert">
       <span>{{ loadError }}</span>

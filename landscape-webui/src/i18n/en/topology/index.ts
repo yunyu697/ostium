@@ -516,4 +516,17 @@ export default {
     link_up: "up",
     link_down: "down",
   },
+  anchor_what:
+    "Topology draws interfaces, bridges / VLANs, service markers, and LLDP peers as a relationship map so you can see who connects to whom and which link is abnormal.",
+  anchor_layer:
+    "Global relationship view: read-only summary of interfaces, link diagnostics, and LLDP neighbors; it neither changes configuration nor forwards traffic.",
+  anchor_impact:
+    "Operators troubleshooting and inspecting: used to locate broken links, unzoned interfaces, and service placement; all changes still happen on the corresponding pages.",
+  anchor_step_edge: "Interfaces / physical ports",
+  anchor_step_link: "Bridges / VLANs / links",
+  anchor_step_service: "Services and apps",
+  anchor_effective_loading: "Reading topology and link state…",
+  anchor_effective_unknown: "Topology data unavailable (unknown)",
+  anchor_effective:
+    "Nodes {nodes} · up {up}/{total} · service markers {services} · LLDP peers {peers}",
 };

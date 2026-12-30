@@ -120,4 +120,16 @@ export default {
   legend_loss: "Loss",
   now: "Now",
   records_empty_action: "Open Alerts",
+  anchor_what:
+    "WAN quality: actively probes selected WANs or target addresses over ICMP and records latency, loss, and jitter; it is for quality records only and does not drive failover decisions.",
+  anchor_layer:
+    "Link observability layer: sends probe packets from this host on an interval, collecting samples outside the forwarding path without changing routes or connections.",
+  anchor_impact:
+    "The probed WANs or target addresses and their 24-hour quality charts and alerts; it tells you whether a link is healthy but never switches egress automatically.",
+  anchor_step_target: "Probe targets",
+  anchor_step_probe: "Periodic ICMP probes",
+  anchor_step_read: "Quality readings / alerts",
+  anchor_effective_loading: "Reading WAN quality configuration…",
+  anchor_effective_unknown: "WAN quality configuration unavailable (unknown)",
+  anchor_effective: "{state} · every {interval}s · {n}/{total} targets enabled",
 };

@@ -100,4 +100,16 @@ export default {
   ms: "ms",
   no_links_action: "去内外网设置",
   events_empty_action: "打开切换记录",
+  anchor_what:
+    "WAN 故障转移：按探测阈值把整机默认出口从主链路切到备用链路，回切要等迟滞与活动连接空闲。",
+  anchor_layer:
+    "默认路由 / 出口选择层：只改整机默认出口，不改各作用域自己的出口，也不重写已有连接。",
+  anchor_impact:
+    "所有走默认出口的内网设备与新建连接；切换期间已有连接可能留在旧链路，回切会被活动连接拖住。",
+  anchor_step_probe: "周期探测",
+  anchor_step_judge: "阈值判定 / 切换",
+  anchor_step_egress: "主 / 备默认出口",
+  anchor_effective_loading: "正在读取故障转移策略…",
+  anchor_effective_unknown: "故障转移策略未读到（未知）",
+  anchor_effective: "{state} · 当前出口 {export} · 链路 {n} 条",
 };

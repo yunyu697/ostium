@@ -67,4 +67,16 @@ export default {
   invalid_lease: "Lease must be greater than 0",
   seconds: "s",
   hours: "h",
+  anchor_what:
+    "Guest networks: give guests and IoT devices their own VLAN and DHCP subnet, blocking forwarding between it and the LAN by default.",
+  anchor_layer:
+    "Internal isolation layer: an independent VLAN / subnet outside the LAN bridge; the nft isolation rule is written when a network is created.",
+  anchor_impact:
+    "Traffic between guest / IoT devices and the main network; creating a network is rejected when nft is unavailable, while existing networks keep running as-is.",
+  anchor_step_lan: "Main network / physical port",
+  anchor_step_vlan: "Dedicated VLAN + DHCP",
+  anchor_step_nft: "nft isolation",
+  anchor_effective_loading: "Reading guest networks…",
+  anchor_effective_unknown: "Guest networks unavailable (unknown)",
+  anchor_effective: "{n} isolated networks · LAN bridge {bridge} · {firewall}",
 };

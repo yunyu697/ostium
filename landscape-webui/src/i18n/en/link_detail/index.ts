@@ -119,4 +119,17 @@ export default {
   notfound_hint: "It may have been deleted or renamed.",
   notfound_action: "Back to all links",
   health_empty_action: "Open link quality",
+  anchor_what:
+    "Single WAN link: groups one egress line's interfaces, dialing, and state into an object page so you can see whether it is active, its rate, and what it affects.",
+  anchor_layer:
+    "WAN egress object layer: above physical ports and below the default or policy egress; this page is read-only and configuration edits live on the settings page.",
+  anchor_impact:
+    "Traffic, static mappings, and routes using this link; when the link drops, connections through it fail or move to another egress.",
+  anchor_step_iface: "Physical port / dialer",
+  anchor_step_link: "WAN link",
+  anchor_step_egress: "Default / policy egress",
+  anchor_effective_loading: "Reading link state…",
+  anchor_effective_unknown: "Link state unavailable (unknown)",
+  anchor_effective_missing: "Link does not exist",
+  anchor_effective: "{state} · connected {conn} · down {down} / up {up}",
 };

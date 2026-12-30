@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -57,6 +58,23 @@ const form = reactive({
 });
 
 const networks = computed(() => snapshot.value.networks);
+const loaded = ref(false);
+const anchor_effective = computed(() => {
+  if (!loaded.value) return t("guest_network.anchor_effective_loading");
+  if (loadError.value) return t("guest_network.anchor_effective_unknown");
+  return t("guest_network.anchor_effective", {
+    n: networks.value.length,
+    bridge: snapshot.value.lan_bridge,
+    firewall: snapshot.value.firewall_available
+      ? t("guest_network.firewall_on")
+      : t("guest_network.firewall_off"),
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("guest_network.anchor_step_lan") },
+  { label: t("guest_network.anchor_step_vlan"), active: true },
+  { label: t("guest_network.anchor_step_nft") },
+]);
 const ifacePreview = computed(() => `guest${form.vlan_id || 0}`);
 const gatewayPreview = computed(() =>
   form.server_ip ? `${form.server_ip}/${form.prefix_len}` : "",
@@ -104,6 +122,7 @@ async function load() {
     loadError.value = error_text(err) || t("guest_network.load_failed");
   } finally {
     loading.value = false;
+    loaded.value = true;
   }
 }
 
@@ -284,6 +303,14 @@ function format_lease(sec: number): string {
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('guest_network.anchor_what')"
+      :layer="t('guest_network.anchor_layer')"
+      :impact="t('guest_network.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="loadError" type="error" class="gnet-alert">
       <span>{{ loadError }}</span>

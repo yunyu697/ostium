@@ -488,4 +488,17 @@ export default {
     link_up: "up",
     link_down: "down",
   },
+  anchor_what:
+    "拓扑把接口、桥接 / VLAN、服务标记和 LLDP 对端画成关系图，用来查看谁连着谁、哪条链路异常。",
+  anchor_layer:
+    "全局关系视图层：只读汇总接口、链路诊断与 LLDP 邻居，不改配置也不转发流量。",
+  anchor_impact:
+    "排查与巡检的人：用来定位断链、未分区接口和服务落点；所有改动仍回对应页面执行。",
+  anchor_step_edge: "接口 / 物理口",
+  anchor_step_link: "桥接 / VLAN / 链路",
+  anchor_step_service: "服务与应用",
+  anchor_effective_loading: "正在读取拓扑与链路状态…",
+  anchor_effective_unknown: "拓扑数据未读到（未知）",
+  anchor_effective:
+    "节点 {nodes} 个 · 在线 {up}/{total} · 服务标记 {services} · LLDP 对端 {peers}",
 };

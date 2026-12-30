@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import {
   NAlert,
   NButton,
@@ -38,6 +39,7 @@ const snapshot = ref<WifiGuestApSnapshot>({
   lan_bridge: "br-lan",
 });
 const loading = ref(false);
+const loaded = ref(false);
 const loadError = ref("");
 const cfgError = ref("");
 const busy = ref<"apply" | "delete" | "preview" | null>(null);
@@ -126,6 +128,23 @@ const lede_text = computed(() => {
     n: snapshot.value.status?.stations ?? 0,
   });
 });
+
+const anchor_effective = computed(() => {
+  if (!loaded.value) return t("wifi_guest_ap.anchor_effective_loading");
+  if (loadError.value) return t("wifi_guest_ap.anchor_effective_unknown");
+  if (!configured.value) return t("wifi_guest_ap.anchor_effective_none");
+  const stations = snapshot.value.status?.stations;
+  return t("wifi_guest_ap.anchor_effective", {
+    state: stateText.value,
+    ssid: liveSsid.value,
+    n: stations === null || stations === undefined ? "—" : String(stations),
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("wifi_guest_ap.anchor_step_radio") },
+  { label: t("wifi_guest_ap.anchor_step_ap"), active: true },
+  { label: t("wifi_guest_ap.anchor_step_lan") },
+]);
 
 const now_items = computed(() => [
   { k: t("wifi_guest_ap.stat_service"), v: stateText.value },
@@ -261,6 +280,7 @@ async function load(keepForm = false) {
     loadError.value = error_text(err) || t("wifi_guest_ap.load_failed");
   } finally {
     loading.value = false;
+    loaded.value = true;
   }
 }
 
@@ -441,6 +461,14 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('wifi_guest_ap.anchor_what')"
+      :layer="t('wifi_guest_ap.anchor_layer')"
+      :impact="t('wifi_guest_ap.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <NAlert v-if="loadError" type="error" :bordered="false" class="wgap-alert">
       <div class="wgap-alert__row">

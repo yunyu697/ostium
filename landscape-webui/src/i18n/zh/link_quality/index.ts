@@ -94,4 +94,18 @@ export default {
   rec_time: "{at}",
   rec_count: "×{n}",
   rec_empty_action: "去告警中心",
+  anchor_what:
+    "单链路质量：看某条 WAN 链路在最近 24 小时内的延迟、丢包与抖动曲线，以及当前实时采样。",
+  anchor_layer:
+    "可观测层：数据来自 WAN 质量探测目标按间隔采集的样本，只读，不改链路配置也不触发故障转移。",
+  anchor_impact:
+    "这条链路的探测目标与 24 小时质量曲线；用于判断是否需要调阈值或改写线路配置。",
+  anchor_step_link: "WAN 链路",
+  anchor_step_target: "质量探测目标",
+  anchor_step_read: "24 小时曲线 / 告警",
+  anchor_effective_loading: "正在读取链路质量…",
+  anchor_effective_unknown: "链路质量未读到（未知）",
+  anchor_effective_missing: "链路不存在",
+  anchor_effective_no_target: "没有质量探测目标 · 当前未采集",
+  anchor_effective: "目标 {target} · {now}",
 };

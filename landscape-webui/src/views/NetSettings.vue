@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import {
   computed,
   nextTick,
@@ -234,6 +235,24 @@ const summary = computed(() => ({
   unassigned: groups.value.find((g) => g.key === "free")?.rows.length ?? 0,
   app: groups.value.find((g) => g.key === "app")?.rows.length ?? 0,
 }));
+
+const anchor_effective = computed(() => {
+  if (store.loadState === "pending")
+    return t("netset.anchor_effective_loading");
+  if (store.loadState === "failed") return t("netset.anchor_effective_unknown");
+  const s = summary.value;
+  return t("netset.anchor_effective", {
+    total: s.total,
+    configured: s.configured,
+    unassigned: s.unassigned,
+    app: s.app,
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("netset.anchor_step_edge") },
+  { label: t("netset.anchor_step_zone"), active: true },
+  { label: t("netset.anchor_step_service") },
+]);
 
 /* ---------------- 清单（T2 行表） ----------------
  * 四组（WAN / LAN / 未分配 / 应用占用）合成一张表，组落「区域」列并保留分组计数 chip。
@@ -672,6 +691,14 @@ onBeforeUnmount(clearSqmTimer);
       </div>
       <span class="pg-sp" />
     </div>
+
+    <ConceptAnchor
+      :what="t('netset.anchor_what')"
+      :layer="t('netset.anchor_layer')"
+      :impact="t('netset.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="loadError" type="error" class="netset-alert">
       <span>{{ loadError }}</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 /**
  * `/links/:id/quality` — 链路 · 单链路质量（T5 单功能页，帧 `docs/design/v0/screens.html` f-t5 L957–L1132）。
  *
@@ -123,6 +124,23 @@ const nowText = computed(() => {
     loss: num(s?.loss ?? null, 1),
   });
 });
+
+const anchor_effective = computed(() => {
+  if (loading.value && !link.value)
+    return t("link_quality.anchor_effective_loading");
+  if (loadError.value) return t("link_quality.anchor_effective_unknown");
+  if (!link.value) return t("link_quality.anchor_effective_missing");
+  if (!target.value) return t("link_quality.anchor_effective_no_target");
+  return t("link_quality.anchor_effective", {
+    target: target.value.label || target.value.host || "—",
+    now: nowText.value,
+  });
+});
+const anchor_steps = computed(() => [
+  { label: t("link_quality.anchor_step_link") },
+  { label: t("link_quality.anchor_step_target"), active: true },
+  { label: t("link_quality.anchor_step_read") },
+]);
 /** 状态灯三态：缺丢包不落绿档（`lib/links/quality.ts`） */
 const nowTone = computed(() =>
   qualityTone(latest.value, history.value?.thresholds),
@@ -526,6 +544,15 @@ onBeforeUnmount(clear_page_object);
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      v-if="link"
+      :what="t('link_quality.anchor_what')"
+      :layer="t('link_quality.anchor_layer')"
+      :impact="t('link_quality.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <div v-if="loadError" class="lq-error">
       <span>{{ loadError }}</span>

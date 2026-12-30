@@ -108,4 +108,17 @@ export default {
   invalid_pool: "地址池不是合法 IPv4",
   pool_reversed: "地址池起点大于终点",
   invalid_lease: "租期要大于 0",
+  anchor_what:
+    "Wi-Fi 访客 AP：在无线网卡上另起一个访客 SSID，配独立网段与 DHCP，并与主网隔离。",
+  anchor_layer:
+    "无线接入与隔离层：hostapd 承载访客 SSID，地址池与 nft 隔离接在独立网段上。",
+  anchor_impact:
+    "连接访客 SSID 的无线客户端与主网之间的互访；改 SSID 或隔离会重载 hostapd 并使客户端重连。",
+  anchor_step_radio: "无线网卡",
+  anchor_step_ap: "访客 SSID（hostapd）",
+  anchor_step_lan: "独立网段 / nft 隔离",
+  anchor_effective_loading: "正在读取访客 AP 状态…",
+  anchor_effective_unknown: "访客 AP 状态未读到（未知）",
+  anchor_effective_none: "未配置 · 当前未生效",
+  anchor_effective: "{state} · SSID {ssid} · 在线 {n} 台",
 };

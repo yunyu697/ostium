@@ -116,4 +116,16 @@ export default {
   legend_loss: "丢包",
   now: "现在",
   records_empty_action: "去告警中心",
+  anchor_what:
+    "WAN 质量：对指定 WAN 或目标地址做主动 ICMP 探测，记录延迟、丢包与抖动，只用于质量记录，不参与故障转移判定。",
+  anchor_layer:
+    "链路可观测层：按间隔从本机发出探测包，在数据面转发之外采集样本，不修改路由或连接。",
+  anchor_impact:
+    "被探测的 WAN 或目标地址及其 24 小时质量曲线与告警记录；只告诉你线路好不好，不会自动切出口。",
+  anchor_step_target: "探测目标",
+  anchor_step_probe: "ICMP 周期探测",
+  anchor_step_read: "质量读数 / 告警",
+  anchor_effective_loading: "正在读取 WAN 质量配置…",
+  anchor_effective_unknown: "WAN 质量配置未读到（未知）",
+  anchor_effective: "{state} · 间隔 {interval}s · 目标 {n}/{total} 启用",
 };
