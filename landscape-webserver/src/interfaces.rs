@@ -48,6 +48,27 @@ async fn iface_carries_source(iface_name: &str, source: IpAddr) -> bool {
         .any(|info| prefix_contains(info.address, info.prefix_len, source))
 }
 
+/// 任何会让当前管理口断线的接口写操作都在服务端拒绝。
+/// 前端的输入确认只是提示，不能替代后端闸：直接调 API 也必须挡住。
+fn lockout_error(iface_name: &str, source: IpAddr) -> LandscapeApiError {
+    LandscapeApiError::IfaceChangeWouldLockout {
+        iface_name: iface_name.to_string(),
+        peer: source.to_string(),
+    }
+}
+
+async fn ensure_session_kept(iface_name: &str, source: IpAddr) -> Result<(), LandscapeApiError> {
+    if iface_carries_source(iface_name, source).await {
+        return Err(lockout_error(iface_name, source));
+    }
+    Ok(())
+}
+
+/// 只有「停用」才可能断线；启用永不放行闸。
+fn status_change_would_lockout(enable: bool, carries_source: bool) -> bool {
+    !enable && carries_source
+}
+
 pub fn get_iface_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_ifaces_old))
@@ -192,9 +213,11 @@ async fn create_bridge(
 )]
 async fn delete_bridge(
     State(state): State<LandscapeApp>,
+    connect_info: ConnectInfo<SocketAddr>,
     Path(bridge_name): Path<String>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&bridge_name).await?;
+    ensure_session_kept(&bridge_name, connect_info.0.ip()).await?;
     state.remove_iface_services(&bridge_name).await;
     state.managed.iface_config_service.delete_bridge(bridge_name).await?;
     LandscapeApiResp::success(())
@@ -226,9 +249,11 @@ async fn create_vlan(
 )]
 async fn delete_vlan(
     State(state): State<LandscapeApp>,
+    connect_info: ConnectInfo<SocketAddr>,
     Path(vlan_name): Path<String>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&vlan_name).await?;
+    ensure_session_kept(&vlan_name, connect_info.0.ip()).await?;
     state.remove_iface_services(&vlan_name).await;
     state.managed.iface_config_service.delete_vlan(vlan_name).await?;
     LandscapeApiResp::success(())
@@ -244,11 +269,24 @@ async fn delete_vlan(
 )]
 async fn set_controller(
     State(state): State<LandscapeApp>,
+    connect_info: ConnectInfo<SocketAddr>,
     JsonBody(controller): JsonBody<AddController>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&controller.link_name).await?;
     if let Some(master_name) = controller.master_name.as_deref() {
         ensure_iface_wiring_editable(master_name).await?;
+        ensure_session_kept(&controller.link_name, connect_info.0.ip()).await?;
+    } else {
+        // 解绑时当前会话若在该网桥上，摘成员同样可能把管理面带走。
+        if let Some(previous_master) = state
+            .managed
+            .iface_config_service
+            .get_iface_config(controller.link_name.clone())
+            .await
+            .and_then(|config| config.controller_name)
+        {
+            ensure_session_kept(&previous_master, connect_info.0.ip()).await?;
+        }
     }
     state.managed.iface_config_service.set_controller(controller).await?;
     LandscapeApiResp::success(())
@@ -379,9 +417,16 @@ async fn change_zone(
 )]
 async fn change_dev_status(
     State(state): State<LandscapeApp>,
+    connect_info: ConnectInfo<SocketAddr>,
     ApiPath((iface_name, enable_in_boot)): ApiPath<(String, bool)>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&iface_name).await?;
+    let source = connect_info.0.ip();
+    let carries_source =
+        if !enable_in_boot { iface_carries_source(&iface_name, source).await } else { false };
+    if status_change_would_lockout(enable_in_boot, carries_source) {
+        return Err(lockout_error(&iface_name, source));
+    }
     state.managed.iface_config_service.change_dev_status(iface_name, enable_in_boot).await?;
     LandscapeApiResp::success(())
 }
@@ -419,9 +464,11 @@ async fn change_dev_boot_status(
 )]
 async fn change_wifi_mode(
     State(state): State<LandscapeApp>,
+    connect_info: ConnectInfo<SocketAddr>,
     ApiPath((iface_name, mode)): ApiPath<(String, WifiMode)>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&iface_name).await?;
+    ensure_session_kept(&iface_name, connect_info.0.ip()).await?;
     state.managed.iface_config_service.change_wifi_mode(iface_name, mode).await?;
     LandscapeApiResp::success(())
 }
@@ -459,4 +506,38 @@ async fn set_cpu_balance(
     ensure_iface_wiring_editable(&iface_name).await?;
     state.managed.iface_config_service.change_cpu_balance(iface_name, balance).await?;
     LandscapeApiResp::success(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_change_guard_only_blocks_disabling_a_carrier() {
+        assert!(status_change_would_lockout(false, true));
+        assert!(!status_change_would_lockout(false, false));
+        assert!(!status_change_would_lockout(true, true));
+        assert!(!status_change_would_lockout(true, false));
+    }
+
+    #[test]
+    fn lockout_error_is_conflict_with_source() {
+        let source: IpAddr = "10.0.0.23".parse().unwrap();
+        let error = lockout_error("ens18", source);
+        assert_eq!(error.error_id(), "iface.change_would_lockout");
+        assert_eq!(error.http_status(), axum::http::StatusCode::CONFLICT);
+    }
+
+    #[tokio::test]
+    async fn loopback_source_is_refused_on_loopback_iface() {
+        let source: IpAddr = "127.0.0.1".parse().unwrap();
+        let error = ensure_session_kept("lo", source).await.unwrap_err();
+        assert_eq!(error.error_id(), "iface.change_would_lockout");
+    }
+
+    #[tokio::test]
+    async fn missing_iface_does_not_match_source() {
+        let source: IpAddr = "127.0.0.1".parse().unwrap();
+        ensure_session_kept("ostium-no-such-iface", source).await.unwrap();
+    }
 }

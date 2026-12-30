@@ -8,4 +8,6 @@ export default {
     "Interface {iface_name} is not the kind this delete endpoint handles: physical ports, bridges and VLAN sub-interfaces each have their own delete path",
   "iface.delete_failed":
     "Failed to delete interface {iface_name}; the device may be in use",
+  "iface.change_would_lockout":
+    "Interface {iface_name} is carrying this panel session ({source}); this change would disconnect it and was rejected",
 };
