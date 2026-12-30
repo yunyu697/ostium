@@ -142,6 +142,8 @@ export default {
     "这个网口当前承载 WAN / LAN 链路。创建 PPPoE 会重建拨号，当前网络连接会中断，管理页面可能暂时打不开。",
   pppoe_ack: "我确认会中断当前网络，继续创建",
   pppoe_ack_required: "请先确认会中断当前网络",
+  pppoe_zone_skipped:
+    "PPPoE 链路已创建，但这个网口还没划到 WAN（改区域的断线确认被取消）。链路会处于「已建但未接入」状态，可在链路详情里再改区域。",
   vlan_no_free_parent:
     "当前没有未分配的物理网口。若要先腾出父口，请把成员网口从网桥里移出；也可以直接选已承载 WAN / LAN 的网口，但子接口会与现有链路并存。",
   vlan_parent_occupied:

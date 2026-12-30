@@ -2283,8 +2283,12 @@ errText = e?.displayed ? t("common.see_notice") : (e?.message ?? String(e))
 #### 判据（新立）
 
 12. **冲突的消解必须写在存储层或页面可见处，二者取一**：能被后端拒的（互斥）一律在 `checked_set` 路径拒并给 `error_id`；不能拒的（叠加）必须在页面写清「谁让谁」或「还有哪一套在跑」。
+   - 会错：消解逻辑写进页面时，**第 N+1 个入口天然绕过它**——页面自己拼的校验只覆盖它自己那条路，新增入口、脚本、直接在页面里调写接口都不经过。实测一例（R3-F5，2026-12-30）：`views/NetSettings.vue` 新建 PPPoE 后自己 `change_zone` 把口划到 WAN，跳过预演与断线确认；后端 409 时链路已经建好、口没划过去，页面只弹通用「创建失败」，用户看到的是半成品。
+   - 反例：`landscape-webui/src/lib/network/zoneChangeSingleExit.test.ts`（先红：`NetSettings.vue` 的 import 段里有 `change_zone` → 1 红 2 绿；后绿：改走 `useZoneChange().submitZoneChange` → 3 绿）。**判据本身也要防误判**：这条闸第一版按「文件里出现 `change_zone(`」判，把 `lib/network/wiring.ts` 注释里提到的 `change_zone(Wan)` 当成调用而误报——口径因此改成「只认 import 段，注释里提及不算」。
 
 13. **「会不会把自己锁在外面」只能由后端从内核事实推，前端只负责把结论摆出来**：判据取该口的内核地址前缀套请求源地址（`prefix_contains`），不取配置库字段、不取前端自报，跨族不命中；写入口在拆任何服务**之前**算这条，命中且操作员未确认即拒并给 `error_id`；前端唯一出口先调只读预演端点，再据结论决定要不要确认，`confirm_lockout` 只由预演结论产生。
+   - 会错：前缀匹配若退化成「地址全等」（`mask` 不按 `prefix_len` 收敛），`/24` 网段里的请求源就不算「承载当前会话」，判定变「不会断线」，操作员一点保存就失去面板访问；反过来若前缀比实际宽（拿配置库里的旧前缀算），会把无关地址判成承载，白白拦掉正常操作。取配置库字段而不是内核地址，就同时踩这两头。
+   - 反例：`landscape/src/netlink/address.rs` 的 `prefix_contains`（先红：把 v4 的 `u32::MAX << (32 - len)` 改成 `u32::MAX` → `prefix_contains_matches_ipv4_inside_and_outside` 红，`assertion failed: prefix_contains(iface, 24, "10.0.0.77")`，1 红 1 绿；后绿：复原 → 2 绿，`cargo test -p landscape --lib prefix_contains`）。
 
 14. **读数与判定三态：拿不到读数不等于 0，缺判定依据不等于通过，取数失败不等于空与待机**（R3-F1 立，R3-F2 扩至判定侧，R3-F3 扩至汇总与失败态）。三态 = 未知 / 0 / 有值：`null`、`undefined`、`NaN`、负数一律未知，四舍五入后为 0 才算 0；未知写 `—`（与同行既有的未知写法一致，不新造符号），未知不许参与阈值判定、不许按 0 参与求和、排序时永远沉到末尾；同一读数只由 `lib/links/rate.ts` 一处定义，页面不许各自 `?? 0`。
    - 会错：后端 `ingress_bps` 为 `null`（这一口不在 `iface_stats` 里）而前端写 `?? 0` → 页面显示 `0.0 Mbps`，与「链路空闲」不可区分，用户以为在跑但没流量。

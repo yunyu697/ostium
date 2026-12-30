@@ -17,12 +17,8 @@ import AppIcon from "@/components/icons/AppIcon.vue";
 import ListTable from "@/components/common/ListTable.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import IfaceSettingsForm from "@/components/iface/IfaceSettingsForm.vue";
-import {
-  add_controller,
-  change_zone,
-  create_bridge,
-  create_vlan,
-} from "@/api/network";
+import { useZoneChange } from "@/lib/network/zoneChange";
+import { add_controller, create_bridge, create_vlan } from "@/api/network";
 import {
   apply_sqm,
   confirm_sqm,
@@ -38,6 +34,9 @@ import { useIfaceNodeStore } from "@/stores/iface_node";
 const { t } = useI18n();
 const message = useMessage();
 const store = useIfaceNodeStore();
+// 改区域只经唯一写出口（判据 12/13）：这里新建 PPPoE 后把口划到 WAN，
+// 也必须走预演 + 断线确认，不许直接调 change_zone。
+const { submitZoneChange } = useZoneChange();
 
 const selectedName = ref<string | null>(null);
 const showAdd = ref(false);
@@ -435,13 +434,17 @@ async function submitAdd() {
         model: { t: "ipcp", default_router: pppoeDefaultRoute.value },
       };
       await create_wan_link(link);
-      await change_zone({
-        iface_name: pppoeAttach.value,
+      const zoned = await submitZoneChange({
+        ifaceName: pppoeAttach.value,
         zone: IfaceZoneType.wan,
       });
       await store.UPDATE_INFO();
       selectedName.value = pppoeAttach.value;
       showAdd.value = false;
+      if (!zoned) {
+        // 链路已建、口没划到 WAN：不能静默（判据 12 页面可见处写清谁让谁）。
+        message.warning(t("netset.pppoe_zone_skipped"));
+      }
     } catch (e: any) {
       createError.value = t("netset.create_failed", {
         message: e?.displayed ? t("common.see_notice") : e?.message || "",

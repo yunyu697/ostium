@@ -156,6 +156,8 @@ export default {
     "This port currently carries a WAN / LAN link. Creating PPPoE rebuilds the dial link and interrupts the current network; the console may briefly become unreachable.",
   pppoe_ack: "I understand the current network will be interrupted",
   pppoe_ack_required: "Confirm the network interruption first",
+  pppoe_zone_skipped:
+    "The PPPoE link was created, but this port was not moved to WAN because the zone-change disconnect confirmation was cancelled. The link stays created but unattached — change its zone again from the link detail page.",
   vlan_no_free_parent:
     "No unassigned physical port is available. Remove a member port from its bridge to free one, or select a port already carrying WAN / LAN — the sub-interface will coexist with the existing link.",
   vlan_parent_occupied:

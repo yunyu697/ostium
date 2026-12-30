@@ -190,10 +190,10 @@
 | 11 个 `/interfaces` 写入口里 9 个挂了守卫；`create_bridge`(:165)、`create_vlan`(:199) 不挂（新建对象不碰已接线接口，合理） | 逐入口读数 | 同上 `:148、181、215、233、254、305、325、345、380` |
 | 三目录 grep **零命中** `management_iface` / `is_management`：后端没有「哪条口在承载管理面」的概念 | 0 结果 | `landscape-webserver/src`、`landscape/src`、`landscape-common/src` |
 | 「改区域」确认弹窗只被一个入口使用 | `IfaceChangeZone.vue`（`change_zone_warning_1/2`） | `landscape-webui/src/components/iface/IfaceChangeZone.vue:62–70` |
-| 另两个入口直接调 API，无确认 | `setZone()` 直接 `change_zone` | `components/iface/IfaceSettingsForm.vue:136–148`；`components/topology/TopologyDetailPanel.vue:584` |
+| 另两个入口直接调 API，无确认 | `setZone()` 直接 `change_zone` | `components/iface/IfaceSettingsForm.vue:136–148`；`components/topology/TopologyDetailPanel.vue:584`（**均已收敛到唯一出口**：`R2-F2`） |
 
 **结论**：把管理面所在口改成 WAN、关掉运行时、或挂到别的桥上，面板会立即不可达；后端没有判据可拦，前端三个入口只有一个给提示。这是本批唯一「互斥必须拦」的真项。
-**消解策略（2026-12-30 已落地，`R2-F2`）**：判据只能在后端（前端自报不可信），但不需要新造「管理口」这个对象 —— 它可以从内核地址推：拿 `addresses_by_iface_name(iface)` 的每条前缀去套请求源地址（`prefix_contains` 纯函数，v4/v6 各判、跨族一律不命中）。`change_zone` 在拆 DHCP/清服务**之前**算这条判据，命中且 `confirm_lockout=false` 即 `409 iface.zone_change_would_lockout`。前端收敛成唯一写出口 `useZoneChange().submitZoneChange()`：先问只读的 `POST /interfaces/zone/preview`（返回 `carries_current_session` / `source` / `addresses` / `current_zone`），命中时把「改完当场断线」摆到操作员眼前，看过才写 `confirm_lockout=true`。三个手动入口（区域弹窗、接口设置表单、拓扑连线草稿）全部走它；PPPoE 建链仍直调，由后端兜底 —— 建链落到管理面那个口时同样 409。
+**消解策略**：判据定义在 `docs/design/v0/LANDING.md` §6.65 **判据 13**，本文只记落点、不重复定义。落地（`R2-F2`，2026-12-30）：后端 `prefix_contains` 纯函数 + `change_zone` 在拆 DHCP/清服务**之前**算，命中且 `confirm_lockout=false` → `409 iface.zone_change_would_lockout`；前端唯一写出口 `useZoneChange().submitZoneChange()`，先问只读 `POST /interfaces/zone/preview`，命中才把断线说明摆出来、看过才写 `confirm_lockout=true`。入口覆盖面：区域弹窗、接口设置表单、拓扑连线草稿三个手动入口（`R2-F2`），加上 PPPoE 建链（`R3-F5` 收敛，原先直调由后端兜底，现在也走唯一出口并带「口没划过去」的可见提示）。
 
 
 **C8 TOTP 与 fail2ban —— 叠加、文案干净；但两步验证的错码也计入封禁**

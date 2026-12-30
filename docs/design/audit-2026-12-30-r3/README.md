@@ -12,8 +12,8 @@
 | 2 | 后端状态结构体把「未知」显式表达为 `Option`（`WanFailoverLinkView` 6 个、`WanFailoverSnapshot` 6 个、`WanQualitySample` 4 个、`SafeModeStatus` 2 个、`DnsStatus` 4 个）→ 前端必须三态，兜成 0/false 即误判 | §2.1 表 |
 | 3 | 已有 **4 处三态样板**可照抄（`healthy === true/false` 其余未知、`loss_pct != null`、`rtt_avg_ms === null` 单独占位、`active_sessions === null` 单独占位） | §2.4 |
 | 4 | 实违例 **4 类**（V1 / V2 / V4 / V5）。V3 在 R3-F2 复核时撤销（判重：`?? 0` 只进纵轴尺度，摘要读数本已三态）；V6 在 R3-F4 复核时判死（`rated_mbps` / `overhead` 的 `0` 是后端契约里写明的「未设置」，且 `update_wan_link` 整替，写 0 与缺字段等价） | §2.3 / §4.4 |
-| 5 | 判据侧：`LANDING.md` §6.65 判据 12 / 13 都没有「什么情况下会错」与反例用例 → B 类缺口；同一判据在两处有等价表述（§6.65 判据 13 与 `audit-2026-12-30-r2/README.md` §3.1 C7、§4.2），违反「同一判据只留一处定义」 | §3 |
-| 6 | 本段不进产品代码；待修项 6 条进 §4，按单项批推进 | §4 |
+| 5 | 判据侧：`LANDING.md` §6.65 判据 12 / 13 原都没有「什么情况下会错」与反例用例 → B 类缺口；同一判据在两处有等价表述（判据 13 与 `audit-2026-12-30-r2/README.md` §3.1 C7、§4.2）。**R3-F5 已补**：两处各两行 + 各一条可回放反例，R2 §4.2 改成指向；补的过程里新闸抓到 1 处真违例（PPPoE 直调 `change_zone`）已修 | §3 / §4.5 |
+| 6 | 待修项 7 条进 §4（R3-F1–F7，F4 判死、F5 已完成），按单项批推进；**另记 R3-F9**：`TODO.md` 145 数据行里 21 行状态列缺分隔符、机核只能核到 124 行，表头计数一直是手记 | §4 |
 
 ## 1 机器枚举方法与读数
 
@@ -107,11 +107,11 @@
 
 | 判据 | 定义处 | 有「什么情况下会错」 | 有会红反例 | 缺口 |
 | --- | --- | --- | --- | --- |
-| §6.65 判据 12（冲突消解写在存储层或页面） | `docs/design/v0/LANDING.md:2285` | 无 | 无脚本化反例 | 缺两条 |
-| §6.65 判据 13（会不会锁在外面由后端从内核事实推） | `LANDING.md:2287` | 无 | 有单测（`prefix_contains_*`、`zone_change_lockout_is_409_and_carries_source`），但只在 `check` 里跑，不是「先跑红再转绿」的可回放反例 | 缺会错条件 |
+| §6.65 判据 12（冲突消解写在存储层或页面） | `docs/design/v0/LANDING.md:2285` | **已补**（R3-F5）：页面自拼校验只覆盖自己那条路，第 N+1 个入口天然绕过 | **已补**：`lib/network/zoneChangeSingleExit.test.ts`（先红 1 红 2 绿 → 后绿 3 绿） | 无 |
+| §6.65 判据 13（会不会锁在外面由后端从内核事实推） | `LANDING.md:2289` | **已补**（R3-F5）：mask 不按 `prefix_len` 收敛 → `/24` 内的源被判「不会断线」 | **已补**：`prefix_contains` 改坏 `u32::MAX << (32-len)` → 1 红 1 绿 → 复原 2 绿 | 无 |
 | UFA 静态契约（P0/P1/P2） | `ui-feature-audit` lint + 提交钩子 | 无（判据只写「不许」，不写「什么时候会漏」） | 无 | 缺两条 |
 | §6.65 判据 14（读数三态：拿不到读数不等于 0） | `LANDING.md:2289` | 有（「会错」写的是 `ingress_bps: null` + `?? 0`） | 有（`rate.test.ts`：改坏 → 5 例红，复原 → 10 例绿） | 无——判据 12/13 的补齐样板 |
-| 同一判据多处定义 | 判据 13 在 `LANDING.md:2287` 与 `audit-2026-12-30-r2/README.md` §3.1 C7 / §4.2 各写一遍 | — | — | 违反「只留一处定义」：正文只留 `LANDING`，其余改成指向 |
+| 同一判据多处定义 | 判据 13 曾在 `LANDING.md` 与 `audit-2026-12-30-r2/README.md` §3.1 C7 / §4.2 各写一遍 | — | — | **已修**（R3-F5）：R2 §4.2 改成指向 `LANDING` 判据 13，只留落点；C7 行补「均已收敛」 |
 
 ### 3.2 反例用例的格式（本段立）
 
@@ -132,8 +132,9 @@
 | R3-F2 | V2 质量判定三态：未探测 / 缺丢包不落 good，也不冒充 0%（V3 复核后撤销） | `LinkQuality` 顶条灯对 `null` 走未知档，`ok` 只在两项都有且都低于阈值时出现；单测覆盖组合 | 无（2026-12-30 已完成代码，落点见 §4.2；页面级取证待 220） |
 | R3-F3 | V4 + V5 汇总与列表：非有限数不进求和，取数失败与空态分开 | 概览求和「任一未知即未知」（分流占比直接置不可用并写原因）；列表失败态与空态文案不同；派生表源失败给 `—` | 无（2026-12-30 已完成代码，落点见 §4.3；页面级取证待 220） |
 | R3-F4 | V6 表单侧推断：未填不写 0 | 先核后端契约：契约把 0 定义成「未设置」则写 0 合规；有真实含义或拿 0 顶替「没读到」才算违例 | 已完成（2026-12-30 **判死为不成立，不改代码**：`rated_mbps: u32` 上限校验原文「must be 0 (unset) or at most 100000」、默认值单测 `isp_and_rated_mbps_default_to_unset`、`update_wan_link` 走整替 → 写 0 与缺字段等价；同族 SQM `overhead` 的 `if overhead > 0` 与 `upload/download_kbps` 的 `<= 0 守卫`、Guard 的区间校验均合规。取证表见 §4.4） |
+| R3-F9 | `TODO.md` 表结构机核不可行 | 脚本计数 = 表头；列数异常行判红 | 待开工：145 数据行里 21 行把状态文字拼进上一列（R1-F2 / R1-F4 / R1-F7 / R3-F3 等），另有未转义 `|` 撑破单元格；按状态词只核到 124 行 |
 | R3-F7 | V4 的下一层：`lib/overview.ts` 的 `sumIfaceStats` / `toIpRates` 仍逐口 `\|\| 0`（hero 合计与带宽曲线、目标排行的源） | 未读到某口的读数时，合计与曲线不再用 0 补位；缺口在曲线上画成断点而不是掉到 0 | 单独立项：要改 `TrafficSample.down/up` 类型并让 `BandwidthChart` 认空段，不与本批混做 |
-| R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 无 |
+| R3-F5 | 判据 12 / 13 补「会错 + 反例」，并去掉重复定义 | `LANDING` 两处各有两行；`audit-2026-12-30-r2` §3.1/§4.2 改为指向；`lint_docs.py` 通过 | 已完成（2026-12-30）：判据 12 补「第 N+1 个入口天然绕过」+ 闸 `zoneChangeSingleExit.test.ts`；判据 13 补「mask 不按前缀收敛」+ `prefix_contains` 回放（1 红 1 绿 → 复原 2 绿）；R2 §4.2 改指向。副产品：闸当场抓到 `views/NetSettings.vue` 直调 `change_zone`，已一并收敛。见 §4.5 |
 | R3-F6 | 后端字段来源标注：§2.1 八张结构的可空语义写进 OpenAPI 描述 | `openapi.json` 中上述字段 `description` 含「可空 = 什么」；`frontend-types` 重生后类型注释可见 | 无 |
 
 > 顺序建议：R3-F2 → R3-F3 → R3-F5 → R3-F6 → R3-F4（R3-F4 要先核后端字段缺省语义）。
@@ -197,6 +198,28 @@
 
 **留下的真缺口**：`set_iface_config` 的 8 处 `store.upsert(...).await.unwrap()`（release `panic=abort` 下 DB 失败整进程退出）仍是未修项，不在本批范围。
 
+### 4.5 R3-F5 落点：判据 12 / 13 的会错与反例
+
+**判据 12（消解写在存储层或页面可见处）**
+
+- 会错写的：页面自拼校验只覆盖自己那条路，新增入口/脚本/页面里直调写接口都不经过它。
+- 实测违例（本批当场抓到，已修）：`views/NetSettings.vue` 建 PPPoE 后 `await change_zone({iface_name: pppoeAttach, zone: wan})` —— 跳过预演与断线确认；后端 409 时链路已建、口没划过去，页面只弹通用「创建失败」。
+- 修法：`const { submitZoneChange } = useZoneChange();` → `const zoned = await submitZoneChange({ ifaceName, zone })`；`zoned === false`（操作员取消断线确认）时不静默，`message.warning(t("netset.pppoe_zone_skipped"))` 明说「链路已建、口没划到 WAN，可在链路详情里再改区域」。i18n 新增 `netset.pppoe_zone_skipped`（zh/en）。
+- 反例闸：`landscape-webui/src/lib/network/zoneChangeSingleExit.test.ts` 三条——只 `lib/network/zoneChange.ts` 引用 `change_zone`、只它引用 `preview_zone_change`、三个入口都经 `useZoneChange().submitZoneChange`。
+  - 先红（修前）：1 红 2 绿，红在第一条，`Received ["lib/network/wiring.ts", "lib/network/zoneChange.ts"]`。
+  - 后绿（修后）：3 绿；连带 `zoneChange.test.ts` 5 绿，共 8 绿。
+
+**判据本身也要防误判（本批第二次踩到）**：闸第一版按「文件里出现 `change_zone(`」判，`lib/network/wiring.ts` 注释里的 `change_zone(Wan)` 被当成调用 → 误报；另外 `api/network.ts` 自身的 `changeZone as change_zone` 也被算成引用。口径改成：只认 `import {…} from "@/api/network"` 里的名字，且排除转出口本体 `api/network.ts`。改后 `wiring.ts` 不再报。
+
+**判据 13（锁在外面由后端从内核事实推）**
+
+- 会错写的：`prefix_contains` 退化成地址全等（`mask` 不按 `prefix_len` 收敛）→ `/24` 内请求源不算承载 → 判定「不会断线」→ 操作员一点保存就失去面板访问；反之拿配置库旧前缀算会误拦正常操作。
+- 反例回放（`cargo test -p landscape --lib prefix_contains`，在 `/home/tyler/landscape-build`）：
+  - 基线：2 绿（`prefix_contains_matches_ipv4_inside_and_outside`、`..._ipv6_and_rejects_cross_family`）。
+  - 先红：把 v4 的 `let mask = if len == 0 { 0 } else { u32::MAX << (32 - len) };` 换成 `let mask = u32::MAX;` → `assertion failed: prefix_contains(iface, 24, "10.0.0.77")`，1 红 1 绿。
+  - 后绿：复原 → 2 绿。
+
+**去重**：`audit-2026-12-30-r2/README.md` §4.2 的「消解策略」段落原先与 `LANDING` 判据 13 同义重复，改成一句指向 + 只留落点；§3.1「另两个入口直接调 API」行补「均已收敛到唯一出口（R2-F2）」，并把 PPPoE 建链的「仍直调、由后端兜底」更新为「R3-F5 已收敛」。
 ## 5 复现模板
 
 ```powershell
