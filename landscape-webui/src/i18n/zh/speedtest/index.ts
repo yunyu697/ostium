@@ -14,6 +14,7 @@ export default {
   kv_at: "测试时刻",
   kv_mbps: "吞吐",
   last_empty: "还没有测过。点页头「开始测速」跑一次，结果会留在下面的历史里。",
+  last_busy: "正在测速，跑完在这里显示这一次的读数。",
   last_err: "最近一次失败：{err}",
 
   sec_hist: "历史",

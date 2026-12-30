@@ -16,6 +16,7 @@ export default {
   kv_mbps: "Throughput",
   last_empty:
     "Nothing measured yet. Use “Start test” in the page header; the result stays in the history below.",
+  last_busy: "Testing now — the readings show up here once it finishes.",
   last_err: "Last failure: {err}",
 
   sec_hist: "History",

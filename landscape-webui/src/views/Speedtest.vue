@@ -497,6 +497,9 @@ async function saveWanConfig() {
             }}</span>
           </div>
         </div>
+        <p v-else-if="wanBusy" class="spt-empty">
+          {{ t("speedtest.last_busy") }}
+        </p>
         <p v-else class="spt-empty">{{ t("speedtest.last_empty") }}</p>
         <p v-if="snapshot.server.last_error" class="spt-err">
           {{ t("speedtest.last_err", { err: snapshot.server.last_error }) }}
@@ -644,19 +647,19 @@ async function saveWanConfig() {
         </div>
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_down_url") }}</span>
-          <div class="form-ctl is-auto">
+          <div class="form-ctl">
             <NInput v-model:value="wanForm.wan_download_url" />
           </div>
         </div>
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_up_url") }}</span>
-          <div class="form-ctl is-auto">
+          <div class="form-ctl">
             <NInput v-model:value="wanForm.wan_upload_url" />
           </div>
         </div>
         <div class="form-row">
           <span class="form-label">{{ t("speedtest.p_latency_url") }}</span>
-          <div class="form-ctl is-auto">
+          <div class="form-ctl">
             <NInput v-model:value="wanForm.wan_latency_url" />
           </div>
         </div>
