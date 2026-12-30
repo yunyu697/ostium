@@ -1,7 +1,7 @@
 export default {
   title: "出口与双活",
   subtitle:
-    "mihomo 与 sing-box 的接线、主备出口和切换记录。成员按客户端源地址归属到各自作用域。",
+    "mihomo 与 sing-box 的接线、主备出口和切换记录。成员按客户端源地址归属到各自作用域。这里切换的是各作用域自己的出口；整机默认出口由「WAN 故障转移」页决定，两者互不改写。",
   lede_live:
     "当前出口 {active} · 备用 {standby} · 1 小时切换 {n} 次 · 上次 {at}",
   nav_aria: "分区导航",
@@ -11,6 +11,8 @@ export default {
   nav_latency: "延迟",
   nav_events: "接管记录",
   scope_counts: "{s} 个作用域 · {w} 条接线",
+  scope_split_note:
+    "这里只切各作用域自己的出口；整机默认出口在「WAN 故障转移」页，两边互不改写。",
   loading: "读取接线状态",
   empty: "还没有应用接线或出口作用域。",
   error: "读取双活状态失败",

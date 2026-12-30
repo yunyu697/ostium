@@ -93,7 +93,7 @@ export default {
     save_custom_port: "Save with this port",
     domain: "Domain",
     domain_placeholder: "Do not include https:// or trailing /dns-query",
-    url: "URL",
+    url: "Upstream DoH path",
     url_placeholder: "e.g. /dns-query",
     server_ips: "DNS Server IPs",
     enter_ip: "Enter IP",

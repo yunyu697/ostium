@@ -97,7 +97,7 @@ export default {
     "Pin an external port to an internal device, optionally bounded to one WAN link and a source network.",
   nat_v6_page_title: "NAT & Mapping",
   nat_v6_page_lede:
-    "Pin an external port to an internal IPv6 device where no NAT is involved.",
+    "Pin an external port to an internal IPv6 device where no NAT is involved. Matching uses only the last 64 bits of the target address: one rule per composed last-64-bits + port + protocol; the first 64 bits only decide the source address after forwarding.",
   nat_section: "Mappings",
   nat_count_note: "{n} total",
   nat_stat_total: "Mapping rules",

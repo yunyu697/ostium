@@ -1,7 +1,7 @@
 export default {
   totp_title: "Two-factor authentication",
   totp_desc:
-    "When enabled, signing in also requires the 6-digit code from your authenticator app. The secret is stored only on this device and never leaves it.",
+    "When enabled, signing in also requires the 6-digit code from your authenticator app. The secret is stored only on this device and never leaves it. A wrong code counts as a failed sign-in as well, so repeated failures get the IP temporarily banned by fail2ban; once banned, it can only be released over SSH on this device.",
   totp_badge_on: "Enabled",
   totp_badge_off: "Disabled",
   totp_enable: "Enable two-factor",

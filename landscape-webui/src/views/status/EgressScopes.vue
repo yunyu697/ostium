@@ -686,6 +686,7 @@ const ledeText = computed(() => {
                 })
               }}
             </span>
+            <span class="pg-note">· {{ t("wiring.scope_split_note") }}</span>
           </div>
           <div class="pg-sec__body eg-cols">
             <div class="eg-col">

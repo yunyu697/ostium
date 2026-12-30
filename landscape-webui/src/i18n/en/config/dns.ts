@@ -21,7 +21,7 @@ export default {
   doh_listen_port: "DoH Listen Port",
   doh_port_reserved: "Port 53 is reserved for DNS and cannot be used for DoH",
   doh_port_desc: "Leave empty for port 6053. Port 53 is reserved.",
-  doh_http_endpoint: "DoH Request Path",
+  doh_http_endpoint: "This device's DoH path (panel listener)",
   doh_dhcp_renewal:
     "After an endpoint change, existing DHCPv4 clients may use the previous endpoint until they renew their lease.",
 };

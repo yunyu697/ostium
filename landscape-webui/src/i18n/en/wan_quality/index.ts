@@ -8,7 +8,7 @@ export default {
   saving: "Saving",
   enabled: "Auto probe",
   enabled_hint:
-    "Probes enabled targets in the background at the configured interval. When off, no new samples are recorded.",
+    "Probes enabled targets in the background at the configured interval. When off, no new samples are recorded. These probes only feed the quality records and never drive failover; their readings are not interchangeable with the probes on the WAN failover page.",
   interval: "Interval (seconds)",
   interval_hint: "5–300 seconds, 30 by default.",
   targets: "Targets",

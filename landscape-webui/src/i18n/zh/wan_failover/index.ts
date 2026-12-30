@@ -24,7 +24,8 @@ export default {
   probe_ok: "已按当前策略检测一轮",
   ping_off: "主机没有可用的 ping，探测不可用；策略不会伪造健康状态。",
   enabled: "自动切换",
-  enabled_hint: "关闭时保留现有默认路由行为，不切换出口。",
+  enabled_hint:
+    "关闭时保留现有默认路由行为，不切换出口。这里只管整机默认出口；各作用域自己的出口在「出口与双活」页，不随这里变化。",
   on: "已启用",
   off: "已停用",
   current_export: "当前出口",
@@ -55,7 +56,8 @@ export default {
   max_rtt: "最大延迟",
   max_rtt_hint: "0 表示不按延迟判失败。",
   probe_host: "探测地址",
-  probe_host_hint: "所有链路共用同一探测目标，按各自网卡发出。",
+  probe_host_hint:
+    "所有链路共用同一探测目标，按各自网卡发出。与「WAN 质量」页的探测是两套：目标、间隔、阈值与读数都不通用。",
   no_links: "还没有可用的 WAN 链路",
   no_links_hint: "先创建并启用 WAN 链路，再配置故障转移。",
   invalid_primary: "必须选择主链路",

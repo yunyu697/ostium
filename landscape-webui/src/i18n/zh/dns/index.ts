@@ -90,7 +90,7 @@ export default {
     save_custom_port: "使用此端口保存",
     domain: "域名",
     domain_placeholder: "无需包含 https 以及尾部 /dns-query",
-    url: "URL",
+    url: "上游 DoH 路径",
     url_placeholder: "例如: /dns-query",
     server_ips: "DNS 服务器 IP",
     enter_ip: "请输入 IP",

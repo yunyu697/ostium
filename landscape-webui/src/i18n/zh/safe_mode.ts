@@ -11,7 +11,7 @@ export default {
     "确认后停止倒计时并保留当前配置。若新配置导致面板不可访问，将无法再点这个按钮。",
   safe_mode_rollback_title: "立即回滚",
   safe_mode_rollback_body:
-    "将写回应用前的配置并重启面板服务，期间连接会短暂中断。",
+    "将写回应用前的配置并重启面板服务，期间连接会短暂中断。回滚重建的是基线里的 25 类配置对象（网卡、WAN 链路、分流规则、DNS、防火墙、静态映射、证书、DDNS 等）；作用域切换状态、UPnP 租约与系统设置（故障转移、质量探测、管理访问、封禁策略）不在回滚范围内，也不会被清空。",
   safe_mode_confirmed: "已保留当前配置",
   safe_mode_rolled_back: "已回滚到应用前配置",
   safe_mode_cancelled: "已取消安全模式",

@@ -1,7 +1,7 @@
 export default {
   totp_title: "两步验证",
   totp_desc:
-    "开启后，用密码登录还需要输入验证器 App 里的 6 位动态码。密钥只保存在本机，不经过任何第三方。",
+    "开启后，用密码登录还需要输入验证器 App 里的 6 位动态码。密钥只保存在本机，不经过任何第三方。动态码输错同样记作一次登录失败，连续失败会被 fail2ban 临时封 IP；被封后只能在本机用 SSH 解封。",
   totp_badge_on: "已开启",
   totp_badge_off: "未开启",
   totp_enable: "开启两步验证",

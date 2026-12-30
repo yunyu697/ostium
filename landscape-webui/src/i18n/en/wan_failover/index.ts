@@ -26,7 +26,7 @@ export default {
     "No usable ping on this host; probing is unavailable and health is never faked.",
   enabled: "Automatic failover",
   enabled_hint:
-    "When off, the existing default-route behaviour is kept and no egress is switched.",
+    "When off, the existing default-route behaviour is kept and no egress is switched. This page only controls the device-wide default egress; per-scope egress lives on the Egress & dual-active page and is unaffected here.",
   on: "Enabled",
   off: "Disabled",
   current_export: "Active egress",
@@ -61,7 +61,7 @@ export default {
   max_rtt_hint: "0 means latency is not used as a failure condition.",
   probe_host: "Probe host",
   probe_host_hint:
-    "All links share one probe target and send it out through their own interface.",
+    "All links share one probe target and send it out through their own interface. This is separate from the probing on the WAN quality page: targets, intervals, thresholds and readings are not interchangeable.",
   no_links: "No usable WAN link",
   no_links_hint: "Create and enable a WAN link before configuring failover.",
   invalid_primary: "A primary link is required",

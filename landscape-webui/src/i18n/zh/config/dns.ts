@@ -20,7 +20,7 @@ export default {
   doh_listen_port: "DoH 监听端口",
   doh_port_reserved: "端口 53 已保留给 DNS，不能用于 DoH",
   doh_port_desc: "留空使用默认端口 6053；不能使用端口 53。",
-  doh_http_endpoint: "DoH 请求路径",
+  doh_http_endpoint: "本机 DoH 请求路径（面板监听）",
   doh_dhcp_renewal:
     "端点切换后，已有 DHCPv4 客户端可能会继续使用旧端点，直到下次续租。",
 };

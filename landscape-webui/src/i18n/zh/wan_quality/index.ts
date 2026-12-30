@@ -7,7 +7,8 @@ export default {
   save: "保存配置",
   saving: "正在保存",
   enabled: "自动探测",
-  enabled_hint: "按间隔在后台探测启用目标；关闭后不再产生新样本。",
+  enabled_hint:
+    "按间隔在后台探测启用目标；关闭后不再产生新样本。本页探测只用于质量记录，不参与故障转移判定，读数不能与「WAN 故障转移」页的探测互换。",
   interval: "探测间隔（秒）",
   interval_hint: "5–300 秒，默认 30 秒。",
   targets: "探测目标",
