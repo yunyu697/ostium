@@ -101,6 +101,30 @@ check_build_disk() {
         exit 3
     fi
     log_step "disk_preflight ok avail_gb=${avail_gb}"
+    check_host_disk
+}
+
+# 宿主侧体积守卫：guest 的 df 看的是虚盘容量（1007 GB），宿主 E: 被写满它照样报 786 GB 可用。
+# 判据与 Windows 侧 scripts/wsl_disk_guard.ps1 同源：vhdx ≤ 65 GB、vhdx 所在卷剩余 ≥ 20 GB。
+# 2026-12-31 的教训：这条限制原先只是「收尾要跑 guard」的口头约定，没接进发布链，
+# 结果 vhdx 一路长到 174 GB、E: 只剩 5.9 MB，发布链在 cargo build 阶段直接失败、WSL 起不来。
+check_host_disk() {
+    local vhd=/mnt/e/WSL/ostium-build/ext4.vhdx
+    if [[ ! -f "${vhd}" ]]; then
+        echo "[release] 找不到 vhdx：${vhd}，宿主侧体积判据跳过" >&2
+        return 0
+    fi
+    local vhd_gb host_free_gb
+    vhd_gb="$(stat -c %s "${vhd}" | awk '{print int($1/1024/1024/1024)}')"
+    host_free_gb="$(df -Pk /mnt/e | awk 'NR==2 {print int($4/1024/1024)}')"
+    echo "[release] 宿主盘：vhdx=${vhd_gb} GB（上限 65），/mnt/e 剩余=${host_free_gb} GB（下限 20）"
+    if [[ "${vhd_gb}" -gt 65 || "${host_free_gb}" -lt 20 ]]; then
+        echo "[release] 宿主侧体积超限：vhdx 超过 65 GB 或 E: 剩余不足 20 GB，构建会中途写满宿主盘。" >&2
+        echo "[release] 先在 Windows 侧跑：pwsh -File scripts\\wsl_disk_guard.ps1 -Maintain" >&2
+        log_step "host_disk_preflight_fail vhd_gb=${vhd_gb} host_free_gb=${host_free_gb}"
+        exit 3
+    fi
+    log_step "host_disk_preflight ok vhd_gb=${vhd_gb} host_free_gb=${host_free_gb}"
 }
 
 # ---------- 1/3 门禁章 ----------
