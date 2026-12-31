@@ -2,9 +2,9 @@
 R-05d8223a	人工		每轮开工读本文件、收尾逐条勾选属流程
 R-bc77dc08	人工		文档优先级判定，需人读上下文
 R-22008beb	人工		浅/深主题与各皮肤视觉验收
-R-50b96605	无闸待补		静｜ui_token_audit.mjs / frame-metrics 查硬编码字号圆角（核实是否已接进 frame 门禁）
+R-50b96605	有闸	script:scripts/check_ui_rules.py	check_ui_rules：字号只许登记档位，禁半像素 9.5/10.5/11.5/12.5/13.5 与 9/14/18/19/21/22/25/27/32（存量 313）
 R-e2f23c25	人工		品牌图形是否官方重绘需视觉评审
-R-937f462e	无闸待补		静｜icons 目录每个 svg 旁注来源注释扫描
+R-937f462e	有闸	script:scripts/check_ui_rules.py	check_ui_rules：图标登记表字段齐 + lucide.gen.ts 与登记表语义一致（硬红）；24 网格图标位手写 <path d=> 记账（存量 32）
 R-2c3ea795	人工		新增应用取官方 SVG 属评审流程
 R-68af02c9	无闸待补		测｜更新面板组件测：无更新时手动点也渲染面板
 R-5798c6b8	无闸待补		测｜更新面板含当前版本/最新/源/版本选择器/提醒开关五字段
@@ -12,22 +12,22 @@ R-866891ff	无闸待补		测｜检查期间按钮 loading 且禁用重复点击
 R-469a12d1	人工		页头按钮与图标按钮同高同圆角属视觉一致性
 R-c8c38162	无闸待补		测｜缺失主值渲染为 — 不渲染 0/空
 R-33fa675a	人工		页面只有一套页签属页面结构评审
-R-2183bc79	无闸待补		静｜页签选中态样式类统一（primary-container/primary）
-R-b751b965	无闸待补		静｜页签同高同圆角同内距同字重
+R-2183bc79	无闸待补		测｜页签选中态底色/文字跨页一致：需对渲染后的 tab 取 computed background/color 跨页比对（playwright），静态只能读类名猜
+R-b751b965	无闸待补		测｜页签同高同圆角同内距同字重：取 computed height/border-radius/padding/font-weight 跨页比对，选中前后各取一次防尺寸跳动
 R-0c047405	人工		页签与内容区左边缘对齐属视觉
-R-1b04da42	无闸待补		静｜按钮轮廓统一（区域内有/无轮廓不得混排）
-R-0b6f2d53	无闸待补		静｜按钮尺寸不写死第二套，取同一组件
+R-1b04da42	无闸待补		测｜同区域按钮有/无轮廓不得混排：需按 .pg-head/.pg-sec__head/.btn-group 分组取 computed border，静态判不了区域归属
+R-0b6f2d53	无闸待补		测｜按钮尺寸取同一组件：取 computed height/font-size/padding，与 ui-control-baseline 档位比对；页面 :deep(.n-button) 覆写合法与否只能看渲染值
 R-5218bd71	人工		设置项分隔线与垂直间距属视觉
 R-5808ec2e	人工		开工前读 baseline 属流程
-R-28cb16e9	无闸待补		静｜间距 token 审计：margin/padding 不得写死 px
+R-28cb16e9	有闸	script:scripts/check_ui_rules.py	check_ui_rules：页面层 margin/padding/gap 只许 4 网格 0/4/8/12/16/20/24/32（存量 1077）
 R-7fbaf27c	人工		同层级左边缘共线属视觉
-R-74d0b1c2	无闸待补		静｜圆角档位一致（ui_token_audit）
+R-74d0b1c2	有闸	script:scripts/check_ui_rules.py	check_ui_rules：圆角只许 4/8/10/14/999 与 50%（存量 104）
 R-c4ae0bd7	人工		12 栏跨栏选择属布局评审
 R-70ce744c	人工		同行卡片顶对齐不拉等高属视觉
 R-2fa5a2e2	人工		窄窗口六项验收
-R-ee98c0ed	无闸待补		静｜表格行高只允许 40/36/56 与单元格内距 12
-R-1eff5fb4	无闸待补		静｜.pg-page 直接子项 flex: 0 0 auto，禁 overflow:hidden 裁卡片
-R-f9091e00	无闸待补		静｜页头/状态卡动作按钮 32 高点击区
+R-ee98c0ed	有闸	script:scripts/check_ui_rules.py	check_ui_rules：表格行/表头高度只许 36/40/56 或令牌，单元格内距只许 12（存量 8）
+R-1eff5fb4	有闸	script:scripts/check_ui_rules.py	check_ui_rules：hig.css 必须有 .pg-page>*{flex:0 0 auto}；卡片选择器禁 overflow:hidden（存量 5）
+R-f9091e00	无闸待补		测｜页头/状态卡动作按钮 32 高点击区：需实际命中区（元素 rect 而非声明值），另查 text 型危险按钮不出现在页头/状态卡
 R-94a25d35	人工		分组缩进与边框一致性属视觉
 R-d2ff5bd9	无闸待补		测｜侧栏当前项高亮持续且可点
 R-42ced2d9	无闸待补		测｜e2e：窄窗口无横向滚动、按钮不裁切
@@ -111,7 +111,7 @@ R-d3e8b5b8	无闸待补		测｜未覆盖项写 unknown_reasons
 R-fb7020eb	无闸待补		测｜阶段命中带 rule_name
 R-35248a7f	无闸待补		测｜redirect 时 egress 写目标
 R-650c3234	无闸待补		测｜查询校验与六种状态原样展示
-R-7588bf10	无闸待补		静｜.rc-card height:auto 覆盖全局 100% 规则
+R-7588bf10	有闸	script:scripts/check_ui_rules.py	check_ui_rules：RuleChain.vue 的 .rc-card 必须 height:auto（当前 0 违规）
 R-777a2500	无闸待补		测｜非 physical 接口不展示链路状态
 R-4df1ff6f	无闸待补		测｜错误计数只累计四项
 R-1508eed5	无闸待补		测｜无 ethtool 明写不可读

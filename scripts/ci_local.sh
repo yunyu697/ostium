@@ -315,6 +315,10 @@ scripts_check() {
     # 硬句「静」类静态闸：hooksPath、测试门禁矩阵覆盖每个含测试的包、发布链接线、旧克隆 target。
     python3 scripts/check_rule_static.py --self-test >/dev/null || return 1
     python3 scripts/check_rule_static.py || return 1
+    # 前端硬句闸：间距 4 网格、圆角五档、字号档位、卡片不被裁、.pg-page 不被压、
+    # 表格行高、图标唯一来源。存量债走 docs/design/ui-rules-baseline.tsv 棘轮。
+    python3 scripts/check_ui_rules.py --self-test >/dev/null || return 1
+    python3 scripts/check_ui_rules.py || return 1
 }
 
 # ---------- frontend api interceptors ----------

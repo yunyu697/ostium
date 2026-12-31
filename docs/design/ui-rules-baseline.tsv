@@ -1,0 +1,1540 @@
+# rule	file	selector	prop	value	（存量债棘轮；只许减不许增）
+R-1eff5fb4	components/common/ResponsiveDataTable.vue	.rt-card	overflow:hidden
+R-1eff5fb4	styles/hig.css	html[data-skin="hig"] .ov-card-h .n	overflow:hidden
+R-1eff5fb4	styles/hig.css	html[data-skin="hig"] .pg-card	overflow:hidden
+R-1eff5fb4	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-card	overflow:hidden
+R-1eff5fb4	views/Links.vue	.links-card	overflow:hidden
+R-28cb16e9	components/GlobalTerminal.vue	.dock-header, :deep(.terminal-header)	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.app-inline.app-only-settings .pane	padding:22px
+R-28cb16e9	components/apps/AppDrawer.vue	.app-label	margin-bottom:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.app-row	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.block-head	margin-top:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.block-line	margin-top:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.cfg-actions :deep(.n-button)	padding:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.cfg-add	margin-top:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.cfg-badge	padding:1px
+R-28cb16e9	components/apps/AppDrawer.vue	.cfg-card	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.cfg-card	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.cfg-main	gap:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.cmd-row	gap:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.cmd-row	padding:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.import-chip	padding:14px
+R-28cb16e9	components/apps/AppDrawer.vue	.log-box	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.pack-card	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.pane-block	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.pane-block	padding:14px
+R-28cb16e9	components/apps/AppDrawer.vue	.pane-block--config .block-line	row-gap:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.pane-desc	margin:-4px
+R-28cb16e9	components/apps/AppDrawer.vue	.result-block	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-item	column-gap:14px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-item	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-item	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-item	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-item	padding:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-item	padding:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-list	margin:-4px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-main	column-gap:14px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-main	gap:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-off	padding:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-off	padding:9px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-row	gap:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.rule-side	gap:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.runtime-meta	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.runtime-state	gap:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.scene-card	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.scene-card	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.scene-card	padding:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.scene-copy	gap:3px
+R-28cb16e9	components/apps/AppDrawer.vue	.scene-radio	margin-top:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.section-body	gap:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.seg	gap:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.seg	padding:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.stack	gap:18px
+R-28cb16e9	components/apps/AppDrawer.vue	.status-item	gap:2px
+R-28cb16e9	components/apps/AppDrawer.vue	.unknown-row	padding:10px
+R-28cb16e9	components/apps/AppDrawer.vue	.unknown-text	gap:6px
+R-28cb16e9	components/apps/AppDrawer.vue	.unknown-text code	padding:1px
+R-28cb16e9	components/cert/order/CertInfoModal.vue	.info-grid	gap:10px
+R-28cb16e9	components/common/ConceptAnchor.vue	.concept-anchor__node	padding:10px
+R-28cb16e9	components/common/ResponsiveDataTable.vue	.rt-card-fields	padding:10px
+R-28cb16e9	components/common/ResponsiveDataTable.vue	.rt-card-head	padding:10px
+R-28cb16e9	components/config/AppearanceConfigCard.vue	.ap-hint	margin:9px
+R-28cb16e9	components/config/AppearanceConfigCard.vue	.ap-seg	gap:2px
+R-28cb16e9	components/config/AppearanceConfigCard.vue	.ap-seg	padding:3px
+R-28cb16e9	components/config/AppearanceConfigCard.vue	.ap-swatch	padding:10px
+R-28cb16e9	components/config/BondingConfigCard.vue	.bond-feedback	margin-top:2px
+R-28cb16e9	components/config/BondingConfigCard.vue	.bond-member-row	row-gap:2px
+R-28cb16e9	components/config/BondingConfigCard.vue	.bond-preview	gap:2px
+R-28cb16e9	components/config/ConfigHistoryCard.vue	.cfh-actions	gap:10px
+R-28cb16e9	components/config/ConfigHistoryCard.vue	.cfh-diff-head	margin-bottom:10px
+R-28cb16e9	components/config/ConfigHistoryCard.vue	.cfh-diff-line	padding:10px
+R-28cb16e9	components/config/ConfigHistoryCard.vue	.cfh-diff-line	padding:1px
+R-28cb16e9	components/config/ConfigHistoryCard.vue	.cfh-meta	margin-bottom:10px
+R-28cb16e9	components/config/ConfigHistoryCard.vue	.cfh-note	margin:10px
+R-28cb16e9	components/config/ConfigHistoryCard.vue	.cfh-time	margin-right:6px
+R-28cb16e9	components/config/HaConfigCard.vue	.ha-feedback	margin-top:6px
+R-28cb16e9	components/config/HaConfigCard.vue	.ha-health-fields	gap:10px
+R-28cb16e9	components/config/HaConfigCard.vue	.ha-preview	gap:2px
+R-28cb16e9	components/config/HaConfigCard.vue	.ha-preview-val .ha-feedback	margin-top:2px
+R-28cb16e9	components/config/LoginBackdropCard.vue	.bd-chips button	padding:10px
+R-28cb16e9	components/config/LoginBackdropCard.vue	.bd-modes	gap:2px
+R-28cb16e9	components/config/LoginBackdropCard.vue	.bd-modes	padding:3px
+R-28cb16e9	components/config/LoginBackdropCard.vue	.bd-tile__name	padding:2px
+R-28cb16e9	components/config/MdnsReflectConfigCard.vue	.mdns-feedback	margin-top:2px
+R-28cb16e9	components/config/MdnsReflectConfigCard.vue	.mdns-log-row	row-gap:2px
+R-28cb16e9	components/config/MdnsReflectConfigCard.vue	.mdns-switch-hint	margin-top:2px
+R-28cb16e9	components/config/MdnsReflectConfigCard.vue	.mdns-wl-tags	gap:6px
+R-28cb16e9	components/config/ObservabilityConfigCard.vue	.obs-runtime	padding-top:10px
+R-28cb16e9	components/config/TwoFactorConfigCard.vue	.totp-recovery-grid	gap:6px
+R-28cb16e9	components/config/TwoFactorConfigCard.vue	.totp-row	gap:10px
+R-28cb16e9	components/config/TwoFactorConfigCard.vue	.totp-setup, .totp-recovery, .totp-disable	gap:10px
+R-28cb16e9	components/config/TwoFactorConfigCard.vue	.totp-setup, .totp-recovery, .totp-disable	padding:14px
+R-28cb16e9	components/config/WebAccessConfigCard.vue	.web-access-desc	margin-bottom:14px
+R-28cb16e9	components/config/WebAccessConfigCard.vue	.web-access-urls	padding:10px
+R-28cb16e9	components/config/WebAccessConfigCard.vue	.web-access-urls > div	gap:10px
+R-28cb16e9	components/device/EnrolledDeviceCard.vue	code	padding:2px
+R-28cb16e9	components/dhcp_v4/DHCPv4ServiceEditModal.vue	.custom-options-scroll	padding-right:6px
+R-28cb16e9	components/dns/CheckDomainDrawer.vue	.diagnostic-hint	margin-top:10px
+R-28cb16e9	components/dns/CheckDomainDrawer.vue	.result-heading	margin:6px
+R-28cb16e9	components/dns/CheckDomainDrawer.vue	h3	margin:6px
+R-28cb16e9	components/dns/DnsQueryRecords.vue	.record	gap:3px
+R-28cb16e9	components/dns/DnsQueryRecords.vue	.record	gap:6px
+R-28cb16e9	components/dns/DnsQueryRecords.vue	.record	padding:5px
+R-28cb16e9	components/dns/DnsQueryRecords.vue	.record-type	padding:1px
+R-28cb16e9	components/dns/DnsRecordList.vue	.record-meta	gap:10px
+R-28cb16e9	components/dns/DnsRecordList.vue	.records li	gap:6px
+R-28cb16e9	components/dns/DnsRecordList.vue	.records li	padding:14px
+R-28cb16e9	components/dns/RuleSourceExhibit.vue	.rule-source	gap:2px
+R-28cb16e9	components/dns/RuleSourceExhibit.vue	.rule-source	gap:6px
+R-28cb16e9	components/dns/redirect/DnsRedirectCard.vue	.dsr-card	gap:10px
+R-28cb16e9	components/dns/redirect/DnsRedirectCard.vue	.dsr-card	padding:14px
+R-28cb16e9	components/dns/redirect/DnsRedirectCard.vue	.dsr-tag	padding:1px
+R-28cb16e9	components/dns/upstream/DnsUpstreamCard.vue	.ip-list	gap:14px
+R-28cb16e9	components/dns/upstream/DnsUpstreamCard.vue	.upstream-card :deep(.n-card-content)	gap:14px
+R-28cb16e9	components/dns/upstream/DnsUpstreamCard.vue	.upstream-remark	padding-top:2px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-act	gap:10px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-act	margin-top:18px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-card	padding:30px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-foot	margin-top:18px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-foot	padding-top:14px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-page	padding:40px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-recent	margin-top:18px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-recent	padding-top:14px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-recent-row	margin:-6px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-recent-row	padding:6px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-search-empty	padding:10px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-search-row	gap:10px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-t	margin:6px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-trace	gap:10px
+R-28cb16e9	components/feedback/StatusPage.vue	.sp-trace	margin-top:18px
+R-28cb16e9	components/flow/RouteTraceDrawer.vue	.trace-grid	gap:10px
+R-28cb16e9	components/flow/RoutingRuleCard.vue	.priority	padding:1px
+R-28cb16e9	components/flow/RoutingRuleCard.vue	.priority	padding:6px
+R-28cb16e9	components/flow/RoutingRuleCard.vue	.rule-heading + .matches	padding-top:10px
+R-28cb16e9	components/flow/RoutingRuleCard.vue	.rule-sources > li	padding:2px
+R-28cb16e9	components/flow/wan/WanRuleCard.vue	.egress	gap:6px
+R-28cb16e9	components/flow/wan/WanRuleCard.vue	.empty-match	gap:6px
+R-28cb16e9	components/flow/wan/WanRuleCard.vue	.source-kind	gap:3px
+R-28cb16e9	components/gateway/GatewayRuleCard.vue	.match-container	gap:6px
+R-28cb16e9	components/gateway/GatewayRuleCard.vue	.stat-label	margin-bottom:2px
+R-28cb16e9	components/gateway/GatewayRuleCard.vue	.stat-value-row	gap:6px
+R-28cb16e9	components/gateway/GatewayRuleEditModal.vue	.editor-content	padding-right:6px
+R-28cb16e9	components/geo/GeoCacheEntry.vue	.geo-entry	gap:10px
+R-28cb16e9	components/geo/GeoCacheEntry.vue	.source	padding:1px
+R-28cb16e9	components/geo/GeoCacheEntry.vue	.source	padding:6px
+R-28cb16e9	components/iface/IfaceAddressCard.vue	.addr-foot	gap:10px
+R-28cb16e9	components/iface/IfaceAddressCard.vue	.addr-foot	margin-top:10px
+R-28cb16e9	components/iface/IfaceCpuSoftBalance.vue	:deep(.n-tag)	margin:2px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifc-wire__act	margin-top:2px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifsettings :deep(.form-row:has(.form-hint) .form-hint)	margin-left:131px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifsettings :deep(.form-row:has(.form-hint) .form-hint)	margin-top:2px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifsettings-banner	padding:10px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifsettings-banner	padding:14px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifsettings-services :deep(.service-row)	gap:6px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifsettings-services :deep(.service-row)	padding:10px
+R-28cb16e9	components/iface/IfaceSettingsForm.vue	.ifsettings-services :deep(.service-row)	padding:9px
+R-28cb16e9	components/lan_device/PresenceDots.vue	.dots	gap:2px
+R-28cb16e9	components/lan_device/PresenceDots.vue	.dots	gap:3px
+R-28cb16e9	components/lan_ipv6/PdPrefixPlanner.vue	.planner-legend-item	gap:6px
+R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-detail	margin-top:2px
+R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-parent	padding:10px
+R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-parent-hint	margin-top:6px
+R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-row	padding:10px
+R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-state	padding:1px
+R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-text	margin-top:2px
+R-28cb16e9	components/lan_ipv6/PrefixGroupEditorModal.vue	.kind-switch-extra	margin-top:10px
+R-28cb16e9	components/layout/PageFresh.vue	.pg-fresh	gap:10px
+R-28cb16e9	components/layout/PageSubnav.vue	.pg-subnav	gap:2px
+R-28cb16e9	components/layout/PageSubnav.vue	.pg-subnav	margin-bottom:14px
+R-28cb16e9	components/layout/PageSubnav.vue	.pg-subnav	padding:3px
+R-28cb16e9	components/layout/PageSubnav.vue	.pg-subnav a	padding:10px
+R-28cb16e9	components/layout/PageTabs.vue	.pg-tabs	gap:2px
+R-28cb16e9	components/layout/PageTabs.vue	.pg-tabs	padding:3px
+R-28cb16e9	components/layout/PageTabs.vue	.pg-tabs__item	padding:10px
+R-28cb16e9	components/layout/SafeModeBanner.vue	.safe-banner__text	gap:10px
+R-28cb16e9	components/layout/SafeModeBanner.vue	.safe-banner__text	gap:2px
+R-28cb16e9	components/layout/header/ThemeMenu.vue	.bg-modes	gap:6px
+R-28cb16e9	components/layout/header/ThemeMenu.vue	.hig-theme-panel .label	margin:14px
+R-28cb16e9	components/layout/header/ThemeMenu.vue	.hig-theme-panel .label	margin:6px
+R-28cb16e9	components/layout/header/ThemeMenu.vue	.mode-seg	gap:2px
+R-28cb16e9	components/layout/header/ThemeMenu.vue	.mode-seg	padding:2px
+R-28cb16e9	components/layout/header/ThemeMenu.vue	.preview	margin:6px
+R-28cb16e9	components/layout/header/UpdateBadge.vue	.update-label	margin-left:2px
+R-28cb16e9	components/layout/header/UpdatePanel.vue	.up-job	padding:14px
+R-28cb16e9	components/layout/header/UpdatePanel.vue	.up-job-line	gap:10px
+R-28cb16e9	components/layout/header/UpdatePanel.vue	.up-log	margin:10px
+R-28cb16e9	components/layout/header/UpdatePanel.vue	.up-log	padding:10px
+R-28cb16e9	components/metric/connect/ConnectList.vue	.connection-table :deep(.connection-line)	gap:10px
+R-28cb16e9	components/metric/connect/ConnectList.vue	.sort-controls select	padding:5px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.address-pair	gap:9px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.connection-card .actions	padding-top:7px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.connection-card .actions :is(a, button)	gap:3px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.connection-card .row-fields	gap:10px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.connection-card .row-fields	padding:14px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.connection-card .row-fields > div:not(.actions)	gap:2px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.protocol	gap:5px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.source	gap:6px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.summary	gap:9px
+R-28cb16e9	components/metric/connect/ConnectListRow.vue	.summary	padding:14px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.analytics-grid h3	margin-bottom:14px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.details	gap:14px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.details	gap:3px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.distribution-row	gap:10px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.latency-stats	gap:5px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.latency-stats	margin-top:6px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.ranking-note	padding:2px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.ranking-panel :deep(.n-empty)	padding:28px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.ranking-panel header	padding-bottom:10px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.ranking-panel li	gap:3px
+R-28cb16e9	components/metric/dns/DNSDashboard.vue	.stat-label	gap:6px
+R-28cb16e9	components/metric/dns/DnsAnswerDrawer.vue	.query-meta	gap:10px
+R-28cb16e9	components/metric/dns/DnsAnswerDrawer.vue	h3	margin:6px
+R-28cb16e9	components/overview/ScopeTopology.vue	.ov-mflow	margin-left:22px
+R-28cb16e9	components/overview/ScopeTopology.vue	.ov-mnode	gap:3px
+R-28cb16e9	components/overview/ScopeTopology.vue	.ov-mnode	padding:10px
+R-28cb16e9	components/overview/ServicesHealth.vue	.ov-svc-card	gap:6px
+R-28cb16e9	components/overview/ServicesHealth.vue	.ov-svc-card	padding:10px
+R-28cb16e9	components/overview/ServicesHealth.vue	.ov-svc-card__meta	gap:2px
+R-28cb16e9	components/platform/ComposeWorkloadsCard.vue	.compose-count	margin-top:2px
+R-28cb16e9	components/platform/ComposeWorkloadsCard.vue	.compose-hint	margin-left:6px
+R-28cb16e9	components/platform/ServiceAppsCard.vue	.svc-act	gap:10px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node :deep(.service-pill)	padding:3px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node :deep(.service-pill)	padding:5px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node :deep(.service-pills)	gap:3px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__card	padding:11px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__card	padding:9px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__header-actions	gap:2px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__header-actions	padding:1px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__header-actions	padding:3px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__lock	margin-left:1px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__r1	gap:6px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__rate	margin-top:7px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__st	padding:3px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__st	padding:6px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__tags	margin-top:7px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__tg	padding:3px
+R-28cb16e9	components/topology/FlowNode.vue	.topology-node__tg	padding:6px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-ab	padding:3px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-ab	padding:5px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-label	gap:7px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-list h4	padding:10px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-list h4	padding:5px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-pill	padding:3px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-pill	padding:7px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-pills	gap:6px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-row	padding:6px
+R-28cb16e9	components/topology/InterfaceServices.vue	.service-state	gap:6px
+R-28cb16e9	components/topology/LinkDiagBadge.vue	.link-diag-badge	gap:5px
+R-28cb16e9	components/topology/LinkDiagBadge.vue	.link-diag-badge	padding:3px
+R-28cb16e9	components/topology/LinkDiagBadge.vue	.link-diag-badge	padding:6px
+R-28cb16e9	components/topology/LinkDiagBadge.vue	.link-diag-badge.is-md	gap:6px
+R-28cb16e9	components/topology/LldpNeighborSection.vue	.lldp__head	gap:10px
+R-28cb16e9	components/topology/LldpNeighborSection.vue	.lldp__head	padding:10px
+R-28cb16e9	components/topology/LldpNeighborSection.vue	.lldp__tbl td	padding:6px
+R-28cb16e9	components/topology/LldpNeighborSection.vue	.lldp__tbl td[data-label]::before	margin-bottom:2px
+R-28cb16e9	components/topology/LldpNeighborSection.vue	.lldp__tbl tr	padding:10px
+R-28cb16e9	components/topology/MobileInterfaceList.vue	.identity	gap:2px
+R-28cb16e9	components/topology/MobileInterfaceList.vue	.interface-row	padding:13px
+R-28cb16e9	components/topology/MobileInterfaceList.vue	.interface-row	padding:14px
+R-28cb16e9	components/topology/MobileInterfaceList.vue	.link-state	gap:6px
+R-28cb16e9	components/topology/MobileInterfaceList.vue	.list-notice	padding:14px
+R-28cb16e9	components/topology/MobileTopology.vue	.mobile-topo	padding:14px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-card	margin-bottom:10px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-card	padding:14px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-dot	margin-top:22px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-meta	gap:6px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-peer	gap:6px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-peer	padding:10px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-peer__mark	padding:6px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-peer__meta	gap:10px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-peers	margin-top:18px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-peers__badge	padding:6px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-peers__head	margin:2px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-zone	padding:1px
+R-28cb16e9	components/topology/MobileTopology.vue	.mt-zone	padding:7px
+R-28cb16e9	components/topology/NetFlow.vue	.topology-legend	gap:5px
+R-28cb16e9	components/topology/NetFlow.vue	.topology-legend	padding:11px
+R-28cb16e9	components/topology/NetFlow.vue	.topology-legend	padding:9px
+R-28cb16e9	components/topology/NetFlow.vue	.topology-legend__item	gap:6px
+R-28cb16e9	components/topology/NetFlow.vue	.topology-readonly	padding:10px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail	padding:14px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__badge	padding:6px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__conf	gap:6px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__facts	gap:28px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__facts div	gap:6px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__state	margin-left:6px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__tag	margin-right:6px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__tag	padding:6px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__tbl td	padding:2px
+R-28cb16e9	components/topology/PeerDetailCard.vue	.peer-detail__tbl tr	padding:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff	margin-top:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff	padding-top:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__act	padding:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__badge	padding:5px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__bar	gap:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__bar	gap:6px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__body	padding:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__foot	margin:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__ghead	padding-bottom:6px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__line	gap:6px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__line	gap:6px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__list li	gap:10px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__toggle	gap:6px
+R-28cb16e9	components/topology/PeerDiffPanel.vue	.pdiff__toggle	padding:10px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__card	padding:11px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__card	padding:9px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__foot	margin-top:6px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__link	margin-top:6px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__more	margin-top:2px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__r1	gap:6px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__src	padding:5px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__tags	margin-top:5px
+R-28cb16e9	components/topology/PeerNode.vue	.peer-node__tg	padding:5px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-alert	margin:10px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-alert	padding:10px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-alert	padding:9px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-alert__dot	margin-top:5px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-alert__note	margin-top:2px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-grid	gap:6px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-head	margin:10px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-history__row	padding:5px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-item	padding-bottom:6px
+R-28cb16e9	components/topology/PhysicalLinkSection.vue	.ld-virtual	padding:10px
+R-28cb16e9	components/topology/RouterCoreNode.vue	.router-core__meta	margin-top:2px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.app-managed-banner	gap:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.app-managed-banner	padding:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.app-managed-banner	padding:11px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.app-managed-banner__facts	gap:14px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.app-managed-banner__head	gap:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifchk	gap:5px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifchk	margin-top:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifchk	padding-top:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifchk .r	gap:7px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifmbr	gap:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifmbr	margin-top:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifmbr .r	padding:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifmbr .r .chip	padding:2px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifmbr .r .chip	padding:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifown	gap:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ifsec-t	margin:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.in-drawer .topology-detail__header-main	gap:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.node-peer	padding:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.node-peers	gap:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.oseg	padding:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.own	padding:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.own .t	gap:7px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ownbody	padding:14px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ownbody .row	gap:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ownseg	gap:2px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.ownseg	padding:2px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.peerlink	padding:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.readonly-banner	margin:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.readonly-banner	margin:2px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.readonly-banner	padding:9px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__carrier-dot	margin-right:5px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__controller-box	gap:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__header	padding:14px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__header	padding:18px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__header	padding:18px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__header-main	gap:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__kv	gap:14px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__kv	gap:14px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__rail	gap:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__rail-caption	padding:2px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__rail-shell	padding:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__relationship	gap:14px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.topology-detail__title-suffix	margin-left:6px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.warnbar	margin-top:10px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.warnbar	padding:11px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.warnbar	padding:9px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.warnbar button	padding:9px
+R-28cb16e9	components/topology/TopologyDetailPanel.vue	.wbtn	padding:14px
+R-28cb16e9	components/topology/TopologyLinkOps.vue	.linkops	gap:10px
+R-28cb16e9	components/topology/TopologyLinkOps.vue	.linkops	padding-top:14px
+R-28cb16e9	components/topology/TopologyLinkOps.vue	.linkops__input	padding:10px
+R-28cb16e9	components/topology/TopologyLinkOps.vue	.linkops__rated	gap:6px
+R-28cb16e9	layouts/MainLayout.vue	.header-sep	margin:2px
+R-28cb16e9	layouts/MainLayout.vue	.skip-link	padding:10px
+R-28cb16e9	styles/base.css	.m3-detail-cell	padding:10px
+R-28cb16e9	styles/base.css	.m3-detail-chip	padding:10px
+R-28cb16e9	styles/base.css	.m3-detail-chips	gap:6px
+R-28cb16e9	styles/base.css	.m3-detail-row	gap:2px
+R-28cb16e9	styles/base.css	.m3-rail .rail-brand	gap:2px
+R-28cb16e9	styles/base.css	.m3-rail .rail-child	gap:10px
+R-28cb16e9	styles/base.css	.m3-rail .rail-child	padding:10px
+R-28cb16e9	styles/base.css	.m3-rail .rail-children	gap:1px
+R-28cb16e9	styles/base.css	.m3-rail .rail-children	padding:2px
+R-28cb16e9	styles/base.css	.m3-rail .rail-group	gap:2px
+R-28cb16e9	styles/base.css	.m3-rail .rail-head	gap:10px
+R-28cb16e9	styles/base.css	.m3-rail .rail-head	padding:2px
+R-28cb16e9	styles/base.css	.m3-rail .rail-scroll	padding:2px
+R-28cb16e9	styles/base.css	.m3-tabs .m3-tab	gap:6px
+R-28cb16e9	styles/base.css	.m3-tabs .page-location	gap:7px
+R-28cb16e9	styles/base.css	.m3-tabs .tabstrip	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-child	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-children	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-group	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-group	margin-bottom:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-group.rail-section:first-child	margin-top:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-head	gap:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-head	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-head	padding:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-head-btn	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-head-btn	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-head-btn	padding:5px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-item	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-rule	margin:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-rail .rail-scroll	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-tabs .m3-tab	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-tabs .tabstrip	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .m3-tabs .tabstrip	padding:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .n-dialog .n-dialog__action	gap:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .n-dialog .n-dialog__action	padding-top:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .n-tag	padding:9px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-cap	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-cap	margin-top:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-cap	padding-top:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-card-h	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-edge-legend	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-empty	padding:22px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-hhead	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-hlg	gap:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-hlg span	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-hrow	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-hrows	gap:13px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-kv	gap:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-kv .v	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-axis	padding-right:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-head	gap:18px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-meta	gap:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-meta	gap:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-tip	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-tip	padding:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-x	margin-left:50px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-x	margin-left:56px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc-x	margin-top:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc.is-compact .ov-lc-head	gap:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc.is-compact .ov-lc-meta	gap:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-lc.is-compact .ov-lc-plate	margin-top:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-legend	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-legend-row	margin-top:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-metrics.is-compact	gap:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-metrics.is-compact	margin-top:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-pc	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-pool	gap:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-pool	margin-top:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-pool	padding-top:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tl-meta	margin-top:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tl-row	gap:14px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tl-row	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tnode	padding:11px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tnode	padding:13px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tnode .k	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tnode .s	margin-top:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .ov-tnode .v	margin-top:5px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-head .pg-lede	margin-top:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-head > :first-child	padding-right:44px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-nav	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-nav__item	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-stat	padding:18px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-stat .f	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-stat .tp	gap:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-stat .v	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-stat .v	margin-top:11px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-switch	gap:2px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-switch	padding:3px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-switch > a	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-switch > a	padding:10px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-switch label	gap:6px
+R-28cb16e9	styles/hig.css	html[data-skin="hig"] .pg-switch label	padding:10px
+R-28cb16e9	styles/v0-form.css	html[data-skin="hig"] .form-row	gap:11px
+R-28cb16e9	styles/v0-list.css	.list-chip	gap:6px
+R-28cb16e9	styles/v0-list.css	.list-chip	padding:10px
+R-28cb16e9	styles/v0-list.css	.list-chips	gap:6px
+R-28cb16e9	styles/v0-list.css	.list-drawer__body	padding:2px
+R-28cb16e9	styles/v0-list.css	.list-drawer__row	padding:9px
+R-28cb16e9	styles/v0-list.css	.list-drawer__sec	gap:2px
+R-28cb16e9	styles/v0-list.css	.list-drawer__sec	padding:10px
+R-28cb16e9	styles/v0-list.css	.list-drawer__sec	padding:2px
+R-28cb16e9	styles/v0-list.css	.list-drawer__sec + .list-drawer__sec	margin-top:6px
+R-28cb16e9	styles/v0-list.css	.list-drawer__sec:first-child	padding-top:2px
+R-28cb16e9	styles/v0-list.css	.list-empty	padding:56px
+R-28cb16e9	styles/v0-list.css	.list-empty .ov-empty-block	gap:7px
+R-28cb16e9	styles/v0-list.css	.list-loading	padding:40px
+R-28cb16e9	styles/v0-list.css	.list-st	gap:6px
+R-28cb16e9	styles/v0-rail.css	.rt-allbtn	margin-top:6px
+R-28cb16e9	styles/v0-rail.css	.rt-brand	gap:10px
+R-28cb16e9	styles/v0-rail.css	.rt-err	margin-left:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .tp	gap:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.dm-page .dm-drawer__head	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.dm-page .dm-flow-lines	gap:2px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.dm-page .dm-kv	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.dm-page .dm-kv	padding:11px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.flow-page .fl-flow	gap:5px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.flow-page .fl-flow__title	gap:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.flow-page .fl-ops	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell	gap:9px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell	padding:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ap-grid	gap:7px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-card-h	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ch-row	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-cl-foot	gap:14px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv	gap:9px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv	padding-top:9px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv .u	margin-left:1px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-rings	gap:18px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-device .ov-card-b	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-eg-list, html[data-skin="hig"] .pg-page.pg-overview .ov-cl-list	gap:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .nm, html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .nm	gap:1px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row, html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-empty-block	gap:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-empty-block	padding:18px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-empty-dot	margin-bottom:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-foot	margin-top:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-foot	padding-top:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-peak-tag	padding:1px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-peak-tag	padding:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv	gap:36px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv	padding:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv	padding:2px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv	gap:3px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v em	margin-left:5px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-foot	gap:14px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-row	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .dt	margin-top:5px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .tx	gap:2px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-more	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-sp-foot	padding-top:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-sp-row	gap:10px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-strip	gap:14px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-strip .hint	gap:6px
+R-28cb16e9	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-strip .v .u	margin-left:3px
+R-28cb16e9	styles/v0-tools.css	html[data-skin="hig"] .pg-chip	padding:11px
+R-28cb16e9	styles/v0-tools.css	html[data-skin="hig"] .pg-tools	gap:6px
+R-28cb16e9	styles/v0-tools.css	html[data-skin="hig"] .pg-tools__clear	padding:2px
+R-28cb16e9	styles/v0-tools.css	html[data-skin="hig"] .pg-tools__div	margin:6px
+R-28cb16e9	views/About.vue	.ab-foot	padding:30px
+R-28cb16e9	views/About.vue	.ab-head	padding:26px
+R-28cb16e9	views/About.vue	.ab-head	padding:30px
+R-28cb16e9	views/About.vue	.ab-hrow	gap:7px
+R-28cb16e9	views/About.vue	.ab-kv	gap:3px
+R-28cb16e9	views/About.vue	.ab-note	margin:5px
+R-28cb16e9	views/About.vue	.ab-notes-body	padding:14px
+R-28cb16e9	views/About.vue	.ab-notes-head	padding:10px
+R-28cb16e9	views/About.vue	.ab-page	padding:40px
+R-28cb16e9	views/About.vue	.ab-read	gap:18px
+R-28cb16e9	views/About.vue	.ab-read	padding:22px
+R-28cb16e9	views/About.vue	.ab-read	padding:30px
+R-28cb16e9	views/About.vue	.ab-sec	padding:22px
+R-28cb16e9	views/About.vue	.ab-sec	padding:30px
+R-28cb16e9	views/Adguard.vue	.ad-danger	padding-top:10px
+R-28cb16e9	views/Adguard.vue	.ad-log :deep(.list-empty)	padding:28px
+R-28cb16e9	views/Adguard.vue	.ad-modal-foot	margin-top:14px
+R-28cb16e9	views/Adguard.vue	.ad-msg	padding:10px
+R-28cb16e9	views/Adguard.vue	.ad-panel	gap:10px
+R-28cb16e9	views/Adguard.vue	.ad-panel-stack	gap:6px
+R-28cb16e9	views/Alerts.vue	.al-actions	gap:6px
+R-28cb16e9	views/Alerts.vue	.al-alert	padding:10px
+R-28cb16e9	views/Alerts.vue	.al-alert	padding:14px
+R-28cb16e9	views/Alerts.vue	.al-count-cell::before	padding-right:2px
+R-28cb16e9	views/Alerts.vue	.al-empty	padding:28px
+R-28cb16e9	views/Alerts.vue	.al-events, .al-settings	padding:14px
+R-28cb16e9	views/Alerts.vue	.al-field	gap:6px
+R-28cb16e9	views/Alerts.vue	.al-filters	gap:10px
+R-28cb16e9	views/Alerts.vue	.al-form	gap:14px
+R-28cb16e9	views/Alerts.vue	.al-form	padding:14px
+R-28cb16e9	views/Alerts.vue	.al-hint	padding-top:10px
+R-28cb16e9	views/Alerts.vue	.al-maint-banner	gap:2px
+R-28cb16e9	views/Alerts.vue	.al-maint-banner	padding:10px
+R-28cb16e9	views/Alerts.vue	.al-maint-banner	padding:14px
+R-28cb16e9	views/Alerts.vue	.al-row	padding:10px
+R-28cb16e9	views/Alerts.vue	.al-row	row-gap:6px
+R-28cb16e9	views/Alerts.vue	.al-segments	gap:6px
+R-28cb16e9	views/Alerts.vue	.al-sev	padding:6px
+R-28cb16e9	views/Alerts.vue	.al-status	padding-top:2px
+R-28cb16e9	views/Alerts.vue	.al-sum-card	padding:10px
+R-28cb16e9	views/Alerts.vue	.al-table	gap:10px
+R-28cb16e9	views/Alerts.vue	.al-table	padding-top:10px
+R-28cb16e9	views/Alerts.vue	.al-time	gap:2px
+R-28cb16e9	views/Apps.vue	.app-card	padding:18px
+R-28cb16e9	views/Apps.vue	.app-facts	gap:6px
+R-28cb16e9	views/Apps.vue	.app-foot	margin-top:2px
+R-28cb16e9	views/Apps.vue	.app-head	gap:10px
+R-28cb16e9	views/Apps.vue	.app-meta	gap:6px
+R-28cb16e9	views/Apps.vue	.app-state-chip	gap:5px
+R-28cb16e9	views/Apps.vue	.app-state-chip	padding:9px
+R-28cb16e9	views/Apps.vue	.app-tags	gap:6px
+R-28cb16e9	views/Apps.vue	.app-title	gap:2px
+R-28cb16e9	views/Apps.vue	.impact-body	gap:10px
+R-28cb16e9	views/Apps.vue	.impact-list	gap:6px
+R-28cb16e9	views/Apps.vue	.impact-list	padding:10px
+R-28cb16e9	views/Apps.vue	.uninstall-body	gap:10px
+R-28cb16e9	views/Capture.vue	.cap-filter	gap:2px
+R-28cb16e9	views/Capture.vue	.cap-note	gap:2px
+R-28cb16e9	views/Capture.vue	.cap-st	gap:6px
+R-28cb16e9	views/Config.vue	.cfg-page :deep(.n-form-item)	padding:18px
+R-28cb16e9	views/Config.vue	.cfg-page :deep(.n-form-item-feedback)	padding-top:2px
+R-28cb16e9	views/Config.vue	.cfg-tabs	gap:14px
+R-28cb16e9	views/DeviceManagement.vue	.dm-addr	gap:6px
+R-28cb16e9	views/DeviceManagement.vue	.dm-audit-head	padding-bottom:10px
+R-28cb16e9	views/DeviceManagement.vue	.dm-audit-head	padding-top:10px
+R-28cb16e9	views/DeviceManagement.vue	.dm-audit-row	padding:10px
+R-28cb16e9	views/DeviceManagement.vue	.dm-audit-row	padding:2px
+R-28cb16e9	views/DeviceManagement.vue	.dm-device-sub	margin-top:3px
+R-28cb16e9	views/DeviceManagement.vue	.dm-empty	padding:48px
+R-28cb16e9	views/DeviceManagement.vue	.dm-empty-hint	margin-top:6px
+R-28cb16e9	views/DeviceManagement.vue	.dm-head	padding:9px
+R-28cb16e9	views/DeviceManagement.vue	.dm-ops	padding-top:2px
+R-28cb16e9	views/DeviceManagement.vue	.dm-row	padding:14px
+R-28cb16e9	views/DeviceManagement.vue	.dm-row	padding:2px
+R-28cb16e9	views/DeviceManagement.vue	.dm-scope-chip	padding:2px
+R-28cb16e9	views/DeviceManagement.vue	.dm-traffic-line	gap:6px
+R-28cb16e9	views/DeviceManagement.vue	.dm-traffic-lines	gap:2px
+R-28cb16e9	views/Docker.vue	.dk-head	padding:9px
+R-28cb16e9	views/Docker.vue	.dk-ops	padding-top:2px
+R-28cb16e9	views/Docker.vue	.dk-row	padding:10px
+R-28cb16e9	views/Docker.vue	.dk-row	padding:14px
+R-28cb16e9	views/Docker.vue	.dk-row	padding:2px
+R-28cb16e9	views/Docker.vue	.dk-status	gap:6px
+R-28cb16e9	views/Docker.vue	.docker-empty	padding:6px
+R-28cb16e9	views/Docker.vue	.docker-service	gap:6px
+R-28cb16e9	views/Docker.vue	.host-actions	margin-top:14px
+R-28cb16e9	views/Docker.vue	.host-actions	padding-top:14px
+R-28cb16e9	views/Docker.vue	.host-fact	padding:14px
+R-28cb16e9	views/Docker.vue	.host-op	gap:10px
+R-28cb16e9	views/Docker.vue	.host-op	margin-top:14px
+R-28cb16e9	views/Docker.vue	.host-op	padding:10px
+R-28cb16e9	views/Docker.vue	.host-op-main	gap:3px
+R-28cb16e9	views/EventLog.vue	.ev-bh	gap:10px
+R-28cb16e9	views/EventLog.vue	.ev-brick	padding:14px
+R-28cb16e9	views/EventLog.vue	.ev-chip	padding:11px
+R-28cb16e9	views/EventLog.vue	.ev-detail	gap:10px
+R-28cb16e9	views/EventLog.vue	.ev-detail-actions	padding-top:6px
+R-28cb16e9	views/EventLog.vue	.ev-dot-legend	margin-right:6px
+R-28cb16e9	views/EventLog.vue	.ev-empty	padding:18px
+R-28cb16e9	views/EventLog.vue	.ev-legend	gap:26px
+R-28cb16e9	views/EventLog.vue	.ev-legend	padding-top:6px
+R-28cb16e9	views/EventLog.vue	.ev-plot-row	gap:14px
+R-28cb16e9	views/EventLog.vue	.ev-row	gap:14px
+R-28cb16e9	views/EventLog.vue	.ev-rows	padding-right:6px
+R-28cb16e9	views/EventLog.vue	.ev-spin	padding:40px
+R-28cb16e9	views/EventLog.vue	.ev-xaxis	padding-top:5px
+R-28cb16e9	views/Flow.vue	.flow-audit	padding:10px
+R-28cb16e9	views/Flow.vue	.flow-empty	padding:48px
+R-28cb16e9	views/FlowDetail.vue	.flow-detail .pg-title	gap:10px
+R-28cb16e9	views/FlowDetail.vue	.flow-titlebar	gap:10px
+R-28cb16e9	views/FlowDetail.vue	.hit-bar__head	margin-bottom:5px
+R-28cb16e9	views/FlowDetail.vue	.hit-map__empty	padding:18px
+R-28cb16e9	views/FlowDetail.vue	.hit-map__empty-desc	margin-top:6px
+R-28cb16e9	views/FlowDetail.vue	.rule-kind	padding:2px
+R-28cb16e9	views/FlowDetail.vue	.rule-table td::before	margin-bottom:3px
+R-28cb16e9	views/Frp.vue	.frp-alert	padding:10px
+R-28cb16e9	views/Frp.vue	.frp-alert	padding:14px
+R-28cb16e9	views/Frp.vue	.frp-empty	padding:18px
+R-28cb16e9	views/Frp.vue	.frp-logs	padding:14px
+R-28cb16e9	views/Frp.vue	.frp-status	padding:18px
+R-28cb16e9	views/Frp.vue	.frp-status-main	gap:10px
+R-28cb16e9	views/Frp.vue	.frp-version-chips	padding-left:172px
+R-28cb16e9	views/Gateway.vue	.gw-chip	gap:6px
+R-28cb16e9	views/Gateway.vue	.gw-chip	padding:9px
+R-28cb16e9	views/Gateway.vue	.gw-sec-head	gap:10px
+R-28cb16e9	views/Gateway.vue	.gw-service	padding:10px
+R-28cb16e9	views/Gateway.vue	.gw-svc-main	gap:10px
+R-28cb16e9	views/Gateway.vue	.gw-svc-text	gap:3px
+R-28cb16e9	views/Gateway.vue	.gw-title-row	gap:10px
+R-28cb16e9	views/Guard.vue	.gd-act	padding-bottom:10px
+R-28cb16e9	views/Guard.vue	.gd-act__none	margin:10px
+R-28cb16e9	views/Guard.vue	.gd-audit .list-empty	padding:28px
+R-28cb16e9	views/Guard.vue	.gd-chip	padding:10px
+R-28cb16e9	views/Guard.vue	.gd-chips	padding-top:10px
+R-28cb16e9	views/Guard.vue	.gd-danger	padding-top:10px
+R-28cb16e9	views/Guard.vue	.gd-logs	padding:10px
+R-28cb16e9	views/Guard.vue	.gd-logs-block	gap:6px
+R-28cb16e9	views/Guard.vue	.gd-modal-foot	margin-top:14px
+R-28cb16e9	views/Guard.vue	.gd-msg	margin-top:10px
+R-28cb16e9	views/Guard.vue	.gd-msg	padding:10px
+R-28cb16e9	views/Guard.vue	.gd-panel	gap:10px
+R-28cb16e9	views/Guard.vue	.gd-panel-stack	gap:6px
+R-28cb16e9	views/Guard.vue	.gd-version-chips	gap:6px
+R-28cb16e9	views/GuestNetwork.vue	.gnet-empty	padding:40px
+R-28cb16e9	views/GuestNetwork.vue	.gnet-meta > div, .gnet-summary > div	gap:3px
+R-28cb16e9	views/LinkDetail.vue	.ld-band__row	gap:44px
+R-28cb16e9	views/LinkDetail.vue	.ld-bh	gap:9px
+R-28cb16e9	views/LinkDetail.vue	.ld-brick	padding:14px
+R-28cb16e9	views/LinkDetail.vue	.ld-card	padding:14px
+R-28cb16e9	views/LinkDetail.vue	.ld-card__chips	gap:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-card__chips i	padding:3px
+R-28cb16e9	views/LinkDetail.vue	.ld-card__chips i	padding:7px
+R-28cb16e9	views/LinkDetail.vue	.ld-card__v	margin-top:5px
+R-28cb16e9	views/LinkDetail.vue	.ld-edge	gap:5px
+R-28cb16e9	views/LinkDetail.vue	.ld-head__mini	margin-top:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-health__body	gap:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-health__empty	gap:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-health__foot	margin-top:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-health__foot	padding-top:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-health__y	padding-bottom:18px
+R-28cb16e9	views/LinkDetail.vue	.ld-kv	gap:3px
+R-28cb16e9	views/LinkDetail.vue	.ld-missing	margin:40px
+R-28cb16e9	views/LinkDetail.vue	.ld-note	padding:11px
+R-28cb16e9	views/LinkDetail.vue	.ld-panel__b	padding:14px
+R-28cb16e9	views/LinkDetail.vue	.ld-panel__f	gap:10px
+R-28cb16e9	views/LinkDetail.vue	.ld-panel__h	gap:9px
+R-28cb16e9	views/LinkDetail.vue	.ld-pgrid	gap:9px
+R-28cb16e9	views/LinkDetail.vue	.ld-ports__bar	gap:10px
+R-28cb16e9	views/LinkDetail.vue	.ld-psec	margin-bottom:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-state	gap:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-topo__foot	gap:26px
+R-28cb16e9	views/LinkDetail.vue	.ld-topo__foot	padding-top:7px
+R-28cb16e9	views/LinkDetail.vue	.ld-tstate	gap:6px
+R-28cb16e9	views/LinkDetail.vue	.ld-unit	margin-left:5px
+R-28cb16e9	views/LinkQuality.vue	.lq-bh	gap:10px
+R-28cb16e9	views/LinkQuality.vue	.lq-big .u, .lq-mid .u	margin-left:2px
+R-28cb16e9	views/LinkQuality.vue	.lq-brick	padding:14px
+R-28cb16e9	views/LinkQuality.vue	.lq-cover	margin-top:2px
+R-28cb16e9	views/LinkQuality.vue	.lq-delta	gap:2px
+R-28cb16e9	views/LinkQuality.vue	.lq-issue	gap:10px
+R-28cb16e9	views/LinkQuality.vue	.lq-issue	padding:6px
+R-28cb16e9	views/LinkQuality.vue	.lq-issue .tx .sub	margin-top:2px
+R-28cb16e9	views/LinkQuality.vue	.lq-kvs	gap:40px
+R-28cb16e9	views/LinkQuality.vue	.lq-missing	padding:40px
+R-28cb16e9	views/LinkQuality.vue	.lq-now	gap:6px
+R-28cb16e9	views/LinkQuality.vue	.lq-rec__head	gap:10px
+R-28cb16e9	views/LinkQuality.vue	.lq-rec__head2	padding:6px
+R-28cb16e9	views/LinkQuality.vue	.lq-seg__head	gap:10px
+R-28cb16e9	views/LinkQuality.vue	.lq-spin	padding:40px
+R-28cb16e9	views/LinkQuality.vue	.lq-tip	padding:5px
+R-28cb16e9	views/LinkQuality.vue	.lq-xaxis	margin-left:48px
+R-28cb16e9	views/LinkQuality.vue	.lq-xaxis	padding-top:6px
+R-28cb16e9	views/LinkSettings.vue	.ls-bh	gap:9px
+R-28cb16e9	views/LinkSettings.vue	.ls-brick	padding:14px
+R-28cb16e9	views/LinkSettings.vue	.ls-btn	padding:14px
+R-28cb16e9	views/LinkSettings.vue	.ls-cell	gap:9px
+R-28cb16e9	views/LinkSettings.vue	.ls-cell	padding:10px
+R-28cb16e9	views/LinkSettings.vue	.ls-danger	gap:9px
+R-28cb16e9	views/LinkSettings.vue	.ls-danger__foot	margin-top:9px
+R-28cb16e9	views/LinkSettings.vue	.ls-danger__foot	padding-top:9px
+R-28cb16e9	views/LinkSettings.vue	.ls-danger__row	gap:10px
+R-28cb16e9	views/LinkSettings.vue	.ls-error	padding:9px
+R-28cb16e9	views/LinkSettings.vue	.ls-foot-note	padding-top:9px
+R-28cb16e9	views/LinkSettings.vue	.ls-missing	margin:40px
+R-28cb16e9	views/LinkSettings.vue	.ls-note	padding:11px
+R-28cb16e9	views/LinkSettings.vue	.ls-psec	margin-top:10px
+R-28cb16e9	views/LinkSettings.vue	.ls-s5-act	gap:10px
+R-28cb16e9	views/LinkSettings.vue	.ls-s5-act	margin-top:10px
+R-28cb16e9	views/LinkSettings.vue	.ls-state	gap:6px
+R-28cb16e9	views/LinkSettings.vue	.ls-tblh--r8	margin-top:10px
+R-28cb16e9	views/Links.vue	.lk-state	gap:6px
+R-28cb16e9	views/Login.vue	.ax-accountline	margin-top:10px
+R-28cb16e9	views/Login.vue	.ax-brand	gap:10px
+R-28cb16e9	views/Login.vue	.ax-brandtext	gap:2px
+R-28cb16e9	views/Login.vue	.ax-card	padding:22px
+R-28cb16e9	views/Login.vue	.ax-card	padding:30px
+R-28cb16e9	views/Login.vue	.ax-eye	padding:2px
+R-28cb16e9	views/Login.vue	.ax-foot	margin-top:18px
+R-28cb16e9	views/Login.vue	.ax-form	gap:18px
+R-28cb16e9	views/Login.vue	.ax-form	margin-top:28px
+R-28cb16e9	views/Login.vue	.ax-head .ax-step-hint	margin:6px
+R-28cb16e9	views/Login.vue	.ax-input	padding:14px
+R-28cb16e9	views/Login.vue	.ax-input.has-action	padding-right:64px
+R-28cb16e9	views/Login.vue	.ax-lost	margin-top:2px
+R-28cb16e9	views/Login.vue	.ax-lost	padding:13px
+R-28cb16e9	views/Login.vue	.ax-lost code	margin:7px
+R-28cb16e9	views/Login.vue	.ax-lost code	padding:9px
+R-28cb16e9	views/Login.vue	.ax-lost p + p	margin-top:6px
+R-28cb16e9	views/Login.vue	.ax-note	gap:7px
+R-28cb16e9	views/Login.vue	.ax-note	margin-top:14px
+R-28cb16e9	views/Login.vue	.ax-step-hint	margin:6px
+R-28cb16e9	views/Login.vue	.ax-text	padding:2px
+R-28cb16e9	views/Login.vue	.ax-text	padding:6px
+R-28cb16e9	views/Login.vue	.ax-title-sr	margin:-1px
+R-28cb16e9	views/Login.vue	.ax-totp	padding:18px
+R-28cb16e9	views/Login.vue	.ax-totp	padding:18px
+R-28cb16e9	views/Login.vue	.login-shell	gap:14px
+R-28cb16e9	views/Login.vue	.login-shell	gap:18px
+R-28cb16e9	views/Login.vue	.login-shell	padding:120px
+R-28cb16e9	views/Login.vue	.login-shell	padding:40px
+R-28cb16e9	views/Mosquitto.vue	.mq-addfield	gap:6px
+R-28cb16e9	views/Mosquitto.vue	.mq-danger	padding-top:10px
+R-28cb16e9	views/Mosquitto.vue	.mq-modal-foot	margin-top:14px
+R-28cb16e9	views/Mosquitto.vue	.mq-msg	padding:10px
+R-28cb16e9	views/Mosquitto.vue	.mq-panel	gap:10px
+R-28cb16e9	views/Mosquitto.vue	.mq-panel-stack	gap:6px
+R-28cb16e9	views/Mosquitto.vue	.mq-users :deep(.list-empty), .mq-log :deep(.list-empty)	padding:28px
+R-28cb16e9	views/NetSettings.vue	.add-chip	gap:6px
+R-28cb16e9	views/NetSettings.vue	.add-chip	padding:9px
+R-28cb16e9	views/NetSettings.vue	.add-chips	gap:6px
+R-28cb16e9	views/NetSettings.vue	.add-form	margin-top:14px
+R-28cb16e9	views/NetSettings.vue	.add-row	gap:14px
+R-28cb16e9	views/NetSettings.vue	.add-row	gap:6px
+R-28cb16e9	views/NetSettings.vue	.add-row	padding:10px
+R-28cb16e9	views/NetSettings.vue	.add-type	gap:6px
+R-28cb16e9	views/NetSettings.vue	.add-type__t	gap:6px
+R-28cb16e9	views/NetSettings.vue	.add-type__t em	padding:1px
+R-28cb16e9	views/NetSettings.vue	.add-type__t em	padding:6px
+R-28cb16e9	views/NetSettings.vue	.add-types	gap:10px
+R-28cb16e9	views/NetSettings.vue	.add-types	margin-top:14px
+R-28cb16e9	views/NetSettings.vue	.add-warn	padding:10px
+R-28cb16e9	views/NetSettings.vue	.netset-cgroup-head	padding:2px
+R-28cb16e9	views/NetSettings.vue	.ns-name	gap:2px
+R-28cb16e9	views/NetSettings.vue	.sqm-pending	padding:14px
+R-28cb16e9	views/NetSettings.vue	.sqm-pending p	margin:2px
+R-28cb16e9	views/NetSettings.vue	.sqm-warn	padding:10px
+R-28cb16e9	views/Portal.vue	.portal-alert	padding:14px
+R-28cb16e9	views/Portal.vue	.portal-name	gap:2px
+R-28cb16e9	views/Portal.vue	.portal-sub	margin-top:2px
+R-28cb16e9	views/RuleChain.vue	.rc-fact	gap:2px
+R-28cb16e9	views/RuleChain.vue	.rc-list	padding-left:18px
+R-28cb16e9	views/RuleChain.vue	.rc-stage	padding:14px
+R-28cb16e9	views/Speedtest.vue	.spt-err	margin:10px
+R-28cb16e9	views/Speedtest.vue	.spt-foot	margin:10px
+R-28cb16e9	views/Speedtest.vue	.spt-kv	gap:40px
+R-28cb16e9	views/Speedtest.vue	.spt-kv .kv	gap:3px
+R-28cb16e9	views/Speedtest.vue	.spt-kv .unit	margin-left:5px
+R-28cb16e9	views/SwitchLog.vue	.sl-card-title	gap:10px
+R-28cb16e9	views/SwitchLog.vue	.sl-cell	gap:10px
+R-28cb16e9	views/SwitchLog.vue	.sl-detail-note	margin:10px
+R-28cb16e9	views/SwitchLog.vue	.sl-filters	gap:14px
+R-28cb16e9	views/SwitchLog.vue	.sl-head	padding:10px
+R-28cb16e9	views/SwitchLog.vue	.sl-head, .sl-row	gap:10px
+R-28cb16e9	views/SwitchLog.vue	.sl-pager	gap:10px
+R-28cb16e9	views/SwitchLog.vue	.sl-row	gap:6px
+R-28cb16e9	views/SwitchLog.vue	.sl-row	padding:10px
+R-28cb16e9	views/SwitchLog.vue	.sl-row	padding:11px
+R-28cb16e9	views/SwitchLog.vue	.sl-sub-line	margin-top:2px
+R-28cb16e9	views/Topology.vue	.pg-board__head	gap:10px
+R-28cb16e9	views/Topology.vue	.pg-graph	margin-top:6px
+R-28cb16e9	views/Topology.vue	.pg-iftbl	margin-top:10px
+R-28cb16e9	views/Topology.vue	.pg-iftbl .chip	gap:5px
+R-28cb16e9	views/Topology.vue	.pg-iftbl .chip	padding:7px
+R-28cb16e9	views/Topology.vue	.pg-legend-band	gap:10px
+R-28cb16e9	views/Topology.vue	.pg-legend-band	padding:14px
+R-28cb16e9	views/Topology.vue	.pg-legend-band__item	margin-bottom:6px
+R-28cb16e9	views/Topology.vue	.pg-seg	gap:2px
+R-28cb16e9	views/Topology.vue	.pg-seg	padding:2px
+R-28cb16e9	views/Topology.vue	.pg-sel__body	padding:14px
+R-28cb16e9	views/Topology.vue	.pg-sel__body	padding:14px
+R-28cb16e9	views/Topology.vue	.pg-sel__cell	gap:2px
+R-28cb16e9	views/Topology.vue	.pg-sel__cell	padding:10px
+R-28cb16e9	views/Topology.vue	.pg-sel__err	margin-top:10px
+R-28cb16e9	views/Topology.vue	.pg-sel__err	padding:10px
+R-28cb16e9	views/Topology.vue	.pg-sel__foot	gap:14px
+R-28cb16e9	views/Topology.vue	.pg-sel__foot	padding:10px
+R-28cb16e9	views/Topology.vue	.pg-sel__foot	padding:14px
+R-28cb16e9	views/Topology.vue	.pg-sel__head	padding:14px
+R-28cb16e9	views/Topology.vue	.pg-sel__head	padding:14px
+R-28cb16e9	views/Topology.vue	.pg-sel__kv	margin-bottom:14px
+R-28cb16e9	views/Topology.vue	.pg-sel__peer	padding:10px
+R-28cb16e9	views/Topology.vue	.pg-sel__peer	padding:6px
+R-28cb16e9	views/Topology.vue	.pg-sel__peerrow	gap:6px
+R-28cb16e9	views/Topology.vue	.pg-sel__peers	gap:6px
+R-28cb16e9	views/Topology.vue	.pg-sel__row	gap:10px
+R-28cb16e9	views/Topology.vue	.pg-sel__rows	gap:6px
+R-28cb16e9	views/Topology.vue	.pg-tools	gap:2px
+R-28cb16e9	views/Topology.vue	.pg-tools	padding:2px
+R-28cb16e9	views/Topology.vue	.pg-tools button	padding:10px
+R-28cb16e9	views/WakeOnLan.vue	.wol-alert	padding:10px
+R-28cb16e9	views/WakeOnLan.vue	.wol-empty	padding:22px
+R-28cb16e9	views/WakeOnLan.vue	.wol-form-hint	margin:-2px
+R-28cb16e9	views/WakeOnLan.vue	.wol-sub	margin-top:2px
+R-28cb16e9	views/WanFailover.vue	.wf-event-item	padding:10px
+R-28cb16e9	views/WanFailover.vue	.wf-kpi	gap:2px
+R-28cb16e9	views/WanFailover.vue	.wf-link-card	padding:14px
+R-28cb16e9	views/WanFailover.vue	.wf-link-error	margin:10px
+R-28cb16e9	views/WanFailover.vue	.wf-link-title	gap:2px
+R-28cb16e9	views/WanFailover.vue	.wf-meta	margin-top:10px
+R-28cb16e9	views/WanFailover.vue	.wf-tags	gap:6px
+R-28cb16e9	views/WanQuality.vue	.wq-chart	padding:44px
+R-28cb16e9	views/WanQuality.vue	.wq-chart	padding:6px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__empty	gap:6px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__empty	padding:22px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__empty	padding:26px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__empty	padding:44px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__note	gap:14px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__note	padding:44px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__note	padding:6px
+R-28cb16e9	views/WanQuality.vue	.wq-chart__x	margin:44px
+R-28cb16e9	views/WanQuality.vue	.wq-cov	gap:10px
+R-28cb16e9	views/WanQuality.vue	.wq-cov	padding:10px
+R-28cb16e9	views/WanQuality.vue	.wq-kv	padding:14px
+R-28cb16e9	views/WanQuality.vue	.wq-kv	padding:6px
+R-28cb16e9	views/WanQuality.vue	.wq-kv__i	gap:3px
+R-28cb16e9	views/WanQuality.vue	.wq-kv__u	margin-left:3px
+R-28cb16e9	views/WanQuality.vue	.wq-legend	gap:14px
+R-28cb16e9	views/WanQuality.vue	.wq-legend__i	gap:5px
+R-28cb16e9	views/WanQuality.vue	.wq-rec-dot	margin-top:6px
+R-28cb16e9	views/WanQuality.vue	.wq-rec-empty	gap:6px
+R-28cb16e9	views/WanQuality.vue	.wq-rec-empty	padding:18px
+R-28cb16e9	views/WanQuality.vue	.wq-rec-r	padding-top:2px
+R-28cb16e9	views/WanQuality.vue	.wq-rec-row	column-gap:10px
+R-28cb16e9	views/WanQuality.vue	.wq-rec-row	padding:9px
+R-28cb16e9	views/WanQuality.vue	.wq-rec-tx	gap:3px
+R-28cb16e9	views/WanQuality.vue	.wq-seg	margin-top:14px
+R-28cb16e9	views/WanQuality.vue	.wq-seg__badge	margin-left:6px
+R-28cb16e9	views/WanQuality.vue	.wq-seg__c.is-delta	gap:2px
+R-28cb16e9	views/WanQuality.vue	.wq-seg__h	gap:10px
+R-28cb16e9	views/WanQuality.vue	.wq-spark	gap:2px
+R-28cb16e9	views/WifiGuestAp.vue	.wgap-code	padding:14px
+R-28cb16e9	views/WireGuard.vue	.wg-alert	padding:10px
+R-28cb16e9	views/WireGuard.vue	.wg-alert	padding:14px
+R-28cb16e9	views/WireGuard.vue	.wg-client-pre	padding:14px
+R-28cb16e9	views/WireGuard.vue	.wg-empty	padding:18px
+R-28cb16e9	views/WireGuard.vue	.wg-peer-cell	gap:10px
+R-28cb16e9	views/WireGuard.vue	.wg-status	padding:18px
+R-28cb16e9	views/WireGuard.vue	.wg-status-main	gap:10px
+R-28cb16e9	views/Wiring.vue	.aw-detail	gap:10px
+R-28cb16e9	views/Wiring.vue	.aw-empty	padding:48px
+R-28cb16e9	views/Wiring.vue	.aw-empty-hint	margin-top:6px
+R-28cb16e9	views/Wiring.vue	.aw-facts	margin-top:5px
+R-28cb16e9	views/Wiring.vue	.aw-head	padding:9px
+R-28cb16e9	views/Wiring.vue	.aw-ops	padding-top:2px
+R-28cb16e9	views/Wiring.vue	.aw-row	padding:11px
+R-28cb16e9	views/Wiring.vue	.aw-row	padding:14px
+R-28cb16e9	views/Wiring.vue	.aw-row	padding:2px
+R-28cb16e9	views/Wiring.vue	.aw-sub, .aw-sub-line	margin-top:3px
+R-28cb16e9	views/apps/AppDetail.vue	.app-head__chip	padding:9px
+R-28cb16e9	views/apps/AppDetail.vue	.app-head__main	padding-right:116px
+R-28cb16e9	views/apps/AppDetail.vue	.app-head__main	padding-right:44px
+R-28cb16e9	views/apps/AppDetail.vue	.app-head__tools	gap:10px
+R-28cb16e9	views/apps/AppDetail.vue	.app-pane	padding:22px
+R-28cb16e9	views/apps/AppDetail.vue	.app-title-row	gap:10px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-badge	padding:1px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-bk li	gap:10px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-checking	gap:6px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-checking	margin:-4px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-checking	margin:10px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-err	padding:10px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-pick	gap:14px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-pick	padding:10px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-rows	margin-bottom:14px
+R-28cb16e9	views/apps/AppDetail.vue	.kh-sec	gap:6px
+R-28cb16e9	views/apps/AppDetail.vue	.log-box	padding:14px
+R-28cb16e9	views/apps/AppDetail.vue	.log-tools	margin-bottom:10px
+R-28cb16e9	views/apps/AppDetail.vue	.panel-empty	padding:40px
+R-28cb16e9	views/apps/MihomoInsight.vue	.bar	gap:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.bar	padding:2px
+R-28cb16e9	views/apps/MihomoInsight.vue	.bar__state	gap:6px
+R-28cb16e9	views/apps/MihomoInsight.vue	.card__head	gap:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.cell-host	gap:1px
+R-28cb16e9	views/apps/MihomoInsight.vue	.cell-main	gap:6px
+R-28cb16e9	views/apps/MihomoInsight.vue	.chip	padding:6px
+R-28cb16e9	views/apps/MihomoInsight.vue	.conns .tr:not(.th)	padding:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.conns .tr:not(.th)	row-gap:2px
+R-28cb16e9	views/apps/MihomoInsight.vue	.dns__icon	margin-top:1px
+R-28cb16e9	views/apps/MihomoInsight.vue	.dns__note	margin:2px
+R-28cb16e9	views/apps/MihomoInsight.vue	.dns__state	gap:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.egress	padding:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.egress__tag	padding:1px
+R-28cb16e9	views/apps/MihomoInsight.vue	.egress__tag	padding:7px
+R-28cb16e9	views/apps/MihomoInsight.vue	.empty-line	padding:2px
+R-28cb16e9	views/apps/MihomoInsight.vue	.empty-line	padding:6px
+R-28cb16e9	views/apps/MihomoInsight.vue	.nodes .cell-main	gap:2px
+R-28cb16e9	views/apps/MihomoInsight.vue	.probe-out	gap:6px
+R-28cb16e9	views/apps/MihomoInsight.vue	.probe-out	padding:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.probe-out__block	gap:2px
+R-28cb16e9	views/apps/MihomoInsight.vue	.probe-out__row	gap:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.tag	padding:1px
+R-28cb16e9	views/apps/MihomoInsight.vue	.tag	padding:6px
+R-28cb16e9	views/apps/MihomoInsight.vue	.th	padding:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.tr	gap:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.tr	padding:10px
+R-28cb16e9	views/apps/MihomoInsight.vue	.tr	padding:9px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-auth	padding:14px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-caps	gap:10px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-empty	padding:48px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-meta	gap:10px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-meta	margin:14px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-name	gap:2px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-routes	gap:6px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-routes	margin-top:14px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-routes	padding-top:14px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-state	padding-bottom:14px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-state-text	gap:3px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-tailnet	margin-top:14px
+R-28cb16e9	views/apps/TailscalePanel.vue	.ts-tailnet	padding-top:14px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-auth	gap:6px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-auth	margin-top:14px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-auth	padding-top:14px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-empty	padding:48px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-meta	gap:10px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-meta	margin:14px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-name	gap:2px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-state	padding-bottom:14px
+R-28cb16e9	views/apps/ZeroTierPanel.vue	.zt-state-text	gap:3px
+R-28cb16e9	views/cert/CertAccounts.vue	.account-cell	gap:3px
+R-28cb16e9	views/cert/CertAccounts.vue	.account-dir	margin-right:6px
+R-28cb16e9	views/cert/CertAccounts.vue	:deep(.account-directory)	gap:6px
+R-28cb16e9	views/cert/CertOrders.vue	.cert-domain	gap:3px
+R-28cb16e9	views/cert/CertOrders.vue	.cert-dw-life	margin:10px
+R-28cb16e9	views/cert/CertOrders.vue	:deep(.cert-domain)	gap:3px
+R-28cb16e9	views/cert/CertOrders.vue	:deep(.cert-status)	gap:2px
+R-28cb16e9	views/dns/DnsRedirect.vue	.dsr-empty	gap:6px
+R-28cb16e9	views/dns/DnsRedirect.vue	.dsr-empty	padding:28px
+R-28cb16e9	views/dns/DnsUpstream.vue	.dns-upstream-page :deep(.upstream-card .n-card-content)	gap:14px
+R-28cb16e9	views/dns/DnsUpstream.vue	.up-ip	padding:2px
+R-28cb16e9	views/dns/DnsUpstream.vue	.up-ip	padding:7px
+R-28cb16e9	views/dns/DnsUpstream.vue	.up-ips	gap:6px
+R-28cb16e9	views/dns/DnsUpstream.vue	.up-name	gap:2px
+R-28cb16e9	views/domain/DdnsJobs.vue	.ddns-detail-table th, .ddns-detail-table td	padding:10px
+R-28cb16e9	views/domain/DnsProviderProfiles.vue	.prov-name	gap:3px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-caption	padding-top:10px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-count	padding:6px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-empty	padding:6px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-head	padding:9px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-ops, .fw-rule-ops	padding-top:2px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-row	padding:10px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-row, .fw-rules-row	padding:14px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-row, .fw-rules-row	padding:2px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-rule-sources	gap:2px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-rules-head	padding:9px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-rules-row	padding:10px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-status	gap:6px
+R-28cb16e9	views/firewall/Firewall.vue	.fw-sub	margin-top:3px
+R-28cb16e9	views/firewall/StaticNatMappingV4.vue	.table-empty	padding:40px
+R-28cb16e9	views/firewall/StaticNatMappingV6.vue	.table-empty	padding:40px
+R-28cb16e9	views/geo/GeoDatabase.vue	.filters	gap:10px
+R-28cb16e9	views/metric/DNSMetric.vue	.dns-f--dur	gap:6px
+R-28cb16e9	views/metric/DNSMetric.vue	.dns-filters	gap:10px
+R-28cb16e9	views/metric/DNSMetric.vue	.dns-history-table :deep(.answer-preview)	gap:6px
+R-28cb16e9	views/metric/DNSMetric.vue	.dns-history-table :deep(.answer-preview)	padding:2px
+R-28cb16e9	views/metric/DNSMetric.vue	.dns-history-table :deep(.n-data-table__pagination)	padding:10px
+R-28cb16e9	views/metric/DNSMetric.vue	.dns-history-table :deep(.n-pagination)	row-gap:6px
+R-28cb16e9	views/metric/DNSMetricPage.vue	.dns-metric-page > :deep(.n-empty)	padding:36px
+R-28cb16e9	views/metric/conn/IfaceMetric.vue	.if-id	gap:10px
+R-28cb16e9	views/metric/conn/IfaceMetric.vue	.if-row	padding:14px
+R-28cb16e9	views/metric/conn/IfaceMetric.vue	.if-row	padding:18px
+R-28cb16e9	views/status/EgressScopes.vue	.detail-facts	margin-top:10px
+R-28cb16e9	views/status/EgressScopes.vue	.detail-health	margin-top:10px
+R-28cb16e9	views/status/EgressScopes.vue	.detail-ids	gap:10px
+R-28cb16e9	views/status/EgressScopes.vue	.detail-ids	margin-top:14px
+R-28cb16e9	views/status/EgressScopes.vue	.detail-v	margin-top:2px
+R-28cb16e9	views/status/EgressScopes.vue	.eg-chip	margin-left:10px
+R-28cb16e9	views/status/EgressScopes.vue	.eg-chip	padding:10px
+R-28cb16e9	views/status/EgressScopes.vue	.eg-col	gap:10px
+R-28cb16e9	views/status/EgressScopes.vue	.egress-empty	padding:56px
+R-28cb16e9	views/status/EgressScopes.vue	.event-modal-count	margin-top:6px
+R-28cb16e9	views/status/EgressScopes.vue	.event-path	margin-top:5px
+R-28cb16e9	views/status/EgressScopes.vue	.event-row	gap:14px
+R-28cb16e9	views/status/EgressScopes.vue	.event-row	padding:10px
+R-28cb16e9	views/status/EgressScopes.vue	.event-sep	margin:7px
+R-28cb16e9	views/status/EgressScopes.vue	.flow-error	margin-top:10px
+R-28cb16e9	views/status/EgressScopes.vue	.health-facts	gap:6px
+R-28cb16e9	views/status/EgressScopes.vue	.lat-cap	margin-top:2px
+R-28cb16e9	views/status/EgressScopes.vue	.lat-cap	padding-top:10px
+R-28cb16e9	views/status/EgressScopes.vue	.lat-legend span	gap:6px
+R-28cb16e9	views/status/EgressScopes.vue	.lat-row	gap:7px
+R-28cb16e9	views/status/EgressScopes.vue	.member-row	gap:6px
+R-28cb16e9	views/status/EgressScopes.vue	.mono	margin-top:2px
+R-28cb16e9	views/status/EgressScopes.vue	.path-cell	padding:10px
+R-28cb16e9	views/status/EgressScopes.vue	.path-v	margin-top:3px
+R-28cb16e9	views/status/EgressScopes.vue	.scope-facts	gap:18px
+R-28cb16e9	views/status/EgressScopes.vue	.scope-facts	margin:14px
+R-28cb16e9	views/status/EgressScopes.vue	.scope-facts > div	padding:6px
+R-28cb16e9	views/status/EgressScopes.vue	.scope-gap	margin-top:14px
+R-28cb16e9	views/status/EgressScopes.vue	.scope-path	gap:10px
+R-28cb16e9	views/status/EgressScopes.vue	.scope-path	margin-top:14px
+R-28cb16e9	views/status/EgressScopes.vue	.section-empty	padding:28px
+R-28cb16e9	views/status/EgressScopes.vue	.wiring-facts	gap:14px
+R-28cb16e9	views/status/EgressScopes.vue	.wiring-facts	margin-top:10px
+R-28cb16e9	views/status/EgressScopes.vue	.wiring-head-right	gap:6px
+R-28cb16e9	views/status/EgressScopes.vue	.wiring-idle-note	margin-top:6px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-address	gap:6px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-caption	padding-top:10px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-empty	padding:36px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-head	padding:9px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-name	gap:3px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-name	gap:3px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-ops	padding-top:2px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-row	padding:14px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-row	padding:2px
+R-28cb16e9	views/status/IpAllocation.vue	.ip-status	gap:6px
+R-28cb16e9	views/status/Ipv6Status.vue	.v6-addr	gap:2px
+R-28cb16e9	views/status/Ipv6Status.vue	.v6-iface	gap:3px
+R-28cb16e9	views/status/Ipv6Status.vue	.v6-len	gap:3px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-caption	padding-top:10px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-default-lines	gap:2px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-empty	padding:36px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-head	padding:9px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-name	gap:3px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-name	gap:3px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-ops	padding-top:2px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-row	padding:14px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-row	padding:2px
+R-28cb16e9	views/status/RoutingForward.vue	.rf-status	gap:6px
+R-50b96605	components/apps/AppDrawer.vue	.block-title	font-size:13.5px
+R-50b96605	components/apps/AppDrawer.vue	.cfg-badge	font-size:11.5px
+R-50b96605	components/apps/AppDrawer.vue	.cfg-head strong	font-size:13.5px
+R-50b96605	components/apps/AppDrawer.vue	.cfg-subhead	font-size:12.5px
+R-50b96605	components/apps/AppDrawer.vue	.import-chip strong	font-size:13.5px
+R-50b96605	components/apps/AppDrawer.vue	.log-box	font-size:11.5px
+R-50b96605	components/apps/AppDrawer.vue	.pane-desc	font-size:12.5px
+R-50b96605	components/apps/AppDrawer.vue	.rule-mark	font-size:10.5px
+R-50b96605	components/apps/AppDrawer.vue	.rule-name	font-size:13.5px
+R-50b96605	components/apps/AppDrawer.vue	.runtime-state strong	font-size:19px
+R-50b96605	components/apps/AppDrawer.vue	.scene-card strong	font-size:13.5px
+R-50b96605	components/apps/AppDrawer.vue	.seg--sub .seg__item	font-size:12.5px
+R-50b96605	components/apps/AppDrawer.vue	.seg__item	font-size:13.5px
+R-50b96605	components/common/ResponsiveDataTable.vue	.rt-card-head	font-size:14px
+R-50b96605	components/config/HaConfigCard.vue	.ha-preview-key	font-size:14px
+R-50b96605	components/config/TwoFactorConfigCard.vue	.totp-recovery-title	font-size:14px
+R-50b96605	components/config/TwoFactorConfigCard.vue	.totp-setup-title	font-size:14px
+R-50b96605	components/dns/CheckDomainDrawer.vue	h3	font-size:14px
+R-50b96605	components/dns/redirect/DnsRedirectCard.vue	.dsr-chip	font-size:11.5px
+R-50b96605	components/dns/redirect/DnsRedirectCard.vue	.dsr-fact dd	font-size:12.5px
+R-50b96605	components/dns/redirect/DnsRedirectCard.vue	.dsr-fact dt	font-size:11.5px
+R-50b96605	components/dns/redirect/DnsRedirectCard.vue	.dsr-label	font-size:11.5px
+R-50b96605	components/dns/redirect/DnsRedirectCard.vue	.dsr-name	font-size:14.5px
+R-50b96605	components/dns/redirect/DnsRedirectCard.vue	.dsr-tag	font-size:11.5px
+R-50b96605	components/dns/upstream/DnsUpstreamCard.vue	.cell-value	font-size:18px
+R-50b96605	components/dns/upstream/DnsUpstreamCard.vue	.field-value	font-size:14px
+R-50b96605	components/feedback/StatusPage.vue	.sp-cell b	font-size:12.5px
+R-50b96605	components/feedback/StatusPage.vue	.sp-code	font-size:44px
+R-50b96605	components/feedback/StatusPage.vue	.sp-d	font-size:12.5px
+R-50b96605	components/feedback/StatusPage.vue	.sp-recent-empty	font-size:11.5px
+R-50b96605	components/feedback/StatusPage.vue	.sp-search-empty	font-size:11.5px
+R-50b96605	components/feedback/StatusPage.vue	.sp-search-row .pa	font-size:10.5px
+R-50b96605	components/gateway/GatewayRuleCard.vue	.stat-value	font-size:14px
+R-50b96605	components/gateway/GatewayRuleEditModal.vue	.section-title	font-size:14px
+R-50b96605	components/iface/IfaceCpuSoftBalance.vue	.core-selection-section h4	font-size:14px
+R-50b96605	components/iface/IfaceSettingsForm.vue	.ifc-port__n	font-size:12.5px
+R-50b96605	components/iface/IfaceSettingsForm.vue	.ifc-wire__empty	font-size:11.5px
+R-50b96605	components/iface/IfaceSettingsForm.vue	.ifsettings-banner	font-size:11.5px
+R-50b96605	components/metric/connect/ConnectListRow.vue	.chevron	font-size:18px
+R-50b96605	components/metric/dns/DnsAnswerDrawer.vue	h2	font-size:19px
+R-50b96605	components/topology/FlowNode.vue	.topology-node__nm	font-size:13.5px
+R-50b96605	components/topology/FlowNode.vue	.topology-node__rate	font-size:10.5px
+R-50b96605	components/topology/InterfaceServices.vue	.service-label	font-size:12.5px
+R-50b96605	components/topology/InterfaceServices.vue	.service-state	font-size:11.5px
+R-50b96605	components/topology/MobileTopology.vue	.mt-peer__mark	font-size:10.5px
+R-50b96605	components/topology/MobileTopology.vue	.mt-peer__meta	font-size:11.5px
+R-50b96605	components/topology/MobileTopology.vue	.mt-peer__name	font-size:14px
+R-50b96605	components/topology/NetFlow.vue	.topology-readonly	font-size:10.5px
+R-50b96605	components/topology/PeerDetailCard.vue	.peer-detail__note	font-size:11.5px
+R-50b96605	components/topology/PeerDetailCard.vue	.peer-detail__tag	font-size:10.5px
+R-50b96605	components/topology/PeerDetailCard.vue	.peer-detail__tbl	font-size:12.5px
+R-50b96605	components/topology/PeerDetailCard.vue	.peer-detail__tbl td[data-label]::before	font-size:11.5px
+R-50b96605	components/topology/PeerDetailCard.vue	.peer-detail__tbl th	font-size:11.5px
+R-50b96605	components/topology/PeerNode.vue	.peer-node__foot	font-size:9.5px
+R-50b96605	components/topology/PeerNode.vue	.peer-node__link	font-size:10.5px
+R-50b96605	components/topology/PeerNode.vue	.peer-node__src	font-size:9.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.app-wiring-locked .appname	font-size:12.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.ifchk .r	font-size:11.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.ifmbr .r	font-size:11.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.ifmbr .r .chip	font-size:10.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.in-drawer .topology-detail__title	font-size:18px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.oseg	font-size:11.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.own .t	font-size:12.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.ownbody .lb	font-size:11.5px
+R-50b96605	components/topology/TopologyDetailPanel.vue	.warnbar	font-size:11.5px
+R-50b96605	components/topology/TopologyLinkOps.vue	.ifsec-n	font-size:11.5px
+R-50b96605	components/topology/TopologyLinkOps.vue	.linkops__label	font-size:11.5px
+R-50b96605	components/topology/TopologyLinkOps.vue	.linkops__state	font-size:11.5px
+R-50b96605	components/topology/TopologyLinkOps.vue	.linkops__unit	font-size:11.5px
+R-50b96605	styles/base.css	.m3-tabs .tab-add	font-size:18px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-hhead i	font-size:10.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-hsub	font-size:10.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-kv .v .mono	font-size:12.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-lc-axis	font-size:10.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-lc-meta	font-size:11.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-lc-tip	font-size:10.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-lc-x	font-size:10.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-legend	font-size:11.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-metrics.is-compact .ov-metric .v	font-size:22px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-tl-dur	font-size:10.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-tnode .v	font-size:14px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .ov-unit	font-size:10.5px
+R-50b96605	styles/hig.css	html[data-skin="hig"] .pg-head .pg-lede	font-size:14px
+R-50b96605	styles/v0-form.css	html[data-skin="hig"] .form-hint	font-size:11.5px
+R-50b96605	styles/v0-form.css	html[data-skin="hig"] .form-label	font-size:12.5px
+R-50b96605	styles/v0-form.css	html[data-skin="hig"] .form-val	font-size:12.5px
+R-50b96605	styles/v0-list.css	.list-act	font-size:12.5px
+R-50b96605	styles/v0-list.css	.list-drawer__title	font-size:14px
+R-50b96605	styles/v0-list.css	.list-drawer__v	font-size:12.5px
+R-50b96605	styles/v0-list.css	.list-st	font-size:12.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-bar-lede	font-size:12.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-bar-t	font-size:19px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-card-h .n	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ch-list	font-size:12.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-cl-foot	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv .kv	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-kv .u	font-size:10.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-dev-note	font-size:10.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row .nm i, html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row .nm i	font-size:10.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-eg-row, html[data-skin="hig"] .pg-page.pg-overview .ov-cl-row	font-size:12.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-empty-a	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-empty-h	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-foot	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-lc-meta	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-legend .ov-unit	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero .ov-lc-head .ov-legend b	font-size:26px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v	font-size:26px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v.big	font-size:40px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-foot	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-row	font-size:12.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .at	font-size:10.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-is-row .tx i	font-size:10.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ring-sub	font-size:10.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ring-v	font-size:25px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-strip .foot	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-strip .hint	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-strip .k	font-size:11.5px
+R-50b96605	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-strip .v .u	font-size:11.5px
+R-50b96605	styles/v0-tools.css	html[data-skin="hig"] .pg-chip	font-size:11.5px
+R-50b96605	styles/v0-tools.css	html[data-skin="hig"] .pg-tools__meta	font-size:11.5px
+R-50b96605	views/About.vue	.ab-diag-text	font-size:11.5px
+R-50b96605	views/About.vue	.ab-hrow	font-size:11.5px
+R-50b96605	views/About.vue	.ab-kv .k	font-size:11.5px
+R-50b96605	views/About.vue	.ab-note	font-size:11.5px
+R-50b96605	views/About.vue	.ab-title	font-size:19px
+R-50b96605	views/Adguard.vue	.ad-danger__t	font-size:12.5px
+R-50b96605	views/Adguard.vue	.ad-dim	font-size:12.5px
+R-50b96605	views/Adguard.vue	.ad-mono	font-size:12.5px
+R-50b96605	views/Adguard.vue	.ad-msg	font-size:12.5px
+R-50b96605	views/Alerts.vue	.al-card-head strong	font-size:14px
+R-50b96605	views/Alerts.vue	.al-main strong	font-size:14px
+R-50b96605	views/Alerts.vue	.al-sum-card strong	font-size:22px
+R-50b96605	views/Apps.vue	.app-avatar	font-size:14px
+R-50b96605	views/Apps.vue	.app-chip	font-size:10.5px
+R-50b96605	views/Apps.vue	.app-description	font-size:12.5px
+R-50b96605	views/Apps.vue	.app-title span	font-size:11.5px
+R-50b96605	views/Config.vue	.cfg-page :deep(.n-form-item-label)	font-size:12.5px
+R-50b96605	views/DeviceManagement.vue	.dm-isolate-confirm	font-size:14px
+R-50b96605	views/DeviceManagement.vue	.dm-mgmt-title	font-size:14px
+R-50b96605	views/DeviceManagement.vue	.dm-name-text	font-size:14px
+R-50b96605	views/Docker.vue	.dk-port	font-size:11.5px
+R-50b96605	views/Docker.vue	.host-actions-hint	font-size:11.5px
+R-50b96605	views/Docker.vue	.host-note	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-bh .r	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-bh .s	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-desc	font-size:12.5px
+R-50b96605	views/EventLog.vue	.ev-detail-body	font-size:12.5px
+R-50b96605	views/EventLog.vue	.ev-detail-row	font-size:12.5px
+R-50b96605	views/EventLog.vue	.ev-error	font-size:12.5px
+R-50b96605	views/EventLog.vue	.ev-foot	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-legend	font-size:10.5px
+R-50b96605	views/EventLog.vue	.ev-list-head .s	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-mark	font-size:10.5px
+R-50b96605	views/EventLog.vue	.ev-mini	font-size:12.5px
+R-50b96605	views/EventLog.vue	.ev-note	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-obj	font-size:12.5px
+R-50b96605	views/EventLog.vue	.ev-out-none	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-rest-head .s	font-size:11.5px
+R-50b96605	views/EventLog.vue	.ev-rows	font-size:10.5px
+R-50b96605	views/FlowDetail.vue	.flow-detail .pg-title	font-size:22px
+R-50b96605	views/Frp.vue	.frp-mono	font-size:12.5px
+R-50b96605	views/Guard.vue	.gd-act__none	font-size:12.5px
+R-50b96605	views/Guard.vue	.gd-act__t	font-size:12.5px
+R-50b96605	views/Guard.vue	.gd-danger__t	font-size:12.5px
+R-50b96605	views/Guard.vue	.gd-dim	font-size:12.5px
+R-50b96605	views/Guard.vue	.gd-mono	font-size:12.5px
+R-50b96605	views/Guard.vue	.gd-panel-row	font-size:12.5px
+R-50b96605	views/LinkDetail.vue	.ld-bh__r	font-size:11.5px
+R-50b96605	views/LinkDetail.vue	.ld-bh__s	font-size:11.5px
+R-50b96605	views/LinkDetail.vue	.ld-big	font-size:40px
+R-50b96605	views/LinkDetail.vue	.ld-card__chips i	font-size:10.5px
+R-50b96605	views/LinkDetail.vue	.ld-card__v	font-size:19px
+R-50b96605	views/LinkDetail.vue	.ld-edge__v	font-size:10.5px
+R-50b96605	views/LinkDetail.vue	.ld-head__mini	font-size:12.5px
+R-50b96605	views/LinkDetail.vue	.ld-health__empty-h	font-size:11.5px
+R-50b96605	views/LinkDetail.vue	.ld-health__foot	font-size:10.5px
+R-50b96605	views/LinkDetail.vue	.ld-mid	font-size:26px
+R-50b96605	views/LinkDetail.vue	.ld-note	font-size:11.5px
+R-50b96605	views/LinkDetail.vue	.ld-panel__h b	font-size:14px
+R-50b96605	views/LinkDetail.vue	.ld-ports__note	font-size:11.5px
+R-50b96605	views/LinkDetail.vue	.ld-psec	font-size:10.5px
+R-50b96605	views/LinkDetail.vue	.ld-trow	font-size:12.5px
+R-50b96605	views/LinkQuality.vue	.lq-bh .r	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-bh .s	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-big	font-size:40px
+R-50b96605	views/LinkQuality.vue	.lq-big .u, .lq-mid .u	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-cover	font-size:10.5px
+R-50b96605	views/LinkQuality.vue	.lq-delta	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-issue .go	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-issue .tx .sub	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-kv .k	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-mid	font-size:26px
+R-50b96605	views/LinkQuality.vue	.lq-mini	font-size:12.5px
+R-50b96605	views/LinkQuality.vue	.lq-rec__head2	font-size:10.5px
+R-50b96605	views/LinkQuality.vue	.lq-seg__foot	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-seg__head .s	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-tblh	font-size:11.5px
+R-50b96605	views/LinkQuality.vue	.lq-xaxis	font-size:10.5px
+R-50b96605	views/LinkSettings.vue	.ls-11	font-size:11.5px
+R-50b96605	views/LinkSettings.vue	.ls-bh__r	font-size:11.5px
+R-50b96605	views/LinkSettings.vue	.ls-bh__s	font-size:11.5px
+R-50b96605	views/LinkSettings.vue	.ls-btn	font-size:12.5px
+R-50b96605	views/LinkSettings.vue	.ls-head__mini	font-size:12.5px
+R-50b96605	views/LinkSettings.vue	.ls-impacts	font-size:11.5px
+R-50b96605	views/LinkSettings.vue	.ls-lines	font-size:12.5px
+R-50b96605	views/LinkSettings.vue	.ls-link	font-size:11.5px
+R-50b96605	views/LinkSettings.vue	.ls-note	font-size:11.5px
+R-50b96605	views/LinkSettings.vue	.ls-probe-x	font-size:11.5px
+R-50b96605	views/LinkSettings.vue	.ls-psec	font-size:10.5px
+R-50b96605	views/LinkSettings.vue	.ls-trow	font-size:12.5px
+R-50b96605	views/Links.vue	.lk-go	font-size:12.5px
+R-50b96605	views/Links.vue	.lk-obj__sub	font-size:11.5px
+R-50b96605	views/Links.vue	.lk-type	font-size:12.5px
+R-50b96605	views/Login.vue	.ax-eye	font-size:11.5px
+R-50b96605	views/Login.vue	.ax-field label	font-size:14px
+R-50b96605	views/Login.vue	.ax-head p	font-size:14px
+R-50b96605	views/Login.vue	.ax-sub	font-size:11.5px
+R-50b96605	views/Login.vue	.ax-totp	font-size:22px
+R-50b96605	views/Mosquitto.vue	.mq-danger__t	font-size:12.5px
+R-50b96605	views/Mosquitto.vue	.mq-dim	font-size:12.5px
+R-50b96605	views/Mosquitto.vue	.mq-mono	font-size:12.5px
+R-50b96605	views/Mosquitto.vue	.mq-msg	font-size:12.5px
+R-50b96605	views/Mosquitto.vue	.mq-source	font-size:12.5px
+R-50b96605	views/NetSettings.vue	.add-chip	font-size:11.5px
+R-50b96605	views/NetSettings.vue	.add-chip em	font-size:9.5px
+R-50b96605	views/NetSettings.vue	.add-desc	font-size:11.5px
+R-50b96605	views/NetSettings.vue	.add-empty	font-size:11.5px
+R-50b96605	views/NetSettings.vue	.add-err	font-size:11.5px
+R-50b96605	views/NetSettings.vue	.add-type__t em	font-size:9.5px
+R-50b96605	views/NetSettings.vue	.add-warn	font-size:11.5px
+R-50b96605	views/NetSettings.vue	.ns-sub	font-size:11.5px
+R-50b96605	views/Portal.vue	.portal-mode	font-size:11.5px
+R-50b96605	views/PowerHealth.vue	.ph-act__t	font-size:12.5px
+R-50b96605	views/PowerHealth.vue	.ph-dim	font-size:12.5px
+R-50b96605	views/PowerHealth.vue	.ph-mono	font-size:12.5px
+R-50b96605	views/PowerHealth.vue	.ph-name	font-size:12.5px
+R-50b96605	views/Speedtest.vue	.spt-empty	font-size:12.5px
+R-50b96605	views/Speedtest.vue	.spt-foot	font-size:11.5px
+R-50b96605	views/Speedtest.vue	.spt-hint	font-size:11.5px
+R-50b96605	views/Speedtest.vue	.spt-kv .v	font-size:19px
+R-50b96605	views/Speedtest.vue	.spt-kv .v.is-big	font-size:40px
+R-50b96605	views/Speedtest.vue	.spt-kv .v.is-mid	font-size:26px
+R-50b96605	views/Speedtest.vue	.spt-kv .v.is-text	font-size:19px
+R-50b96605	views/Speedtest.vue	.spt-meta	font-size:11.5px
+R-50b96605	views/Speedtest.vue	.spt-state	font-size:12.5px
+R-50b96605	views/Topology.vue	.pg-head__meta	font-size:11.5px
+R-50b96605	views/Topology.vue	.pg-legend-band__item	font-size:11.5px
+R-50b96605	views/Topology.vue	.pg-legend-band__text	font-size:11.5px
+R-50b96605	views/Topology.vue	.pg-sel__hint	font-size:11.5px
+R-50b96605	views/Topology.vue	.pg-sel__meta	font-size:11.5px
+R-50b96605	views/Topology.vue	.pg-toolbar__hint	font-size:11.5px
+R-50b96605	views/Topology.vue	.pg-tools button	font-size:11.5px
+R-50b96605	views/WanFailover.vue	.pg-head .pg-actions .n-button	font-size:13.5px
+R-50b96605	views/WanFailover.vue	.wf-iface	font-size:11.5px
+R-50b96605	views/WanFailover.vue	.wf-kpi strong	font-size:18px
+R-50b96605	views/WanFailover.vue	.wf-link-error	font-size:11.5px
+R-50b96605	views/WanFailover.vue	.wf-link-title strong	font-size:14px
+R-50b96605	views/WanFailover.vue	.wf-meta	font-size:11.5px
+R-50b96605	views/WanQuality.vue	.wq-act__t	font-size:12.5px
+R-50b96605	views/WanQuality.vue	.wq-chart__worst	font-size:11.5px
+R-50b96605	views/WanQuality.vue	.wq-chart__x span	font-size:10.5px
+R-50b96605	views/WanQuality.vue	.wq-dim	font-size:12.5px
+R-50b96605	views/WanQuality.vue	.wq-legend__i	font-size:11.5px
+R-50b96605	views/WanQuality.vue	.wq-mono	font-size:12.5px
+R-50b96605	views/WanQuality.vue	.wq-name	font-size:12.5px
+R-50b96605	views/WanQuality.vue	.wq-rec-empty .h	font-size:11.5px
+R-50b96605	views/WanQuality.vue	.wq-rec-r	font-size:11.5px
+R-50b96605	views/WanQuality.vue	.wq-rec-s	font-size:11.5px
+R-50b96605	views/WanQuality.vue	.wq-seg__d2	font-size:11.5px
+R-50b96605	views/WanQuality.vue	.wq-seg__empty	font-size:12.5px
+R-50b96605	views/WanQuality.vue	.wq-seg__row	font-size:12.5px
+R-50b96605	views/WanQuality.vue	.wq-seg__t	font-size:13.5px
+R-50b96605	views/WanQuality.vue	.wq-tgt :deep(.n-input .n-input__input-el)	font-size:12.5px
+R-50b96605	views/WifiGuestAp.vue	.wgap-err	font-size:12.5px
+R-50b96605	views/WireGuard.vue	.wg-mono	font-size:12.5px
+R-50b96605	views/Wiring.vue	.aw-name-text	font-size:14px
+R-50b96605	views/apps/MihomoInsight.vue	.card__sub	font-size:12.5px
+R-50b96605	views/apps/MihomoInsight.vue	.cell-host__dest	font-size:11.5px
+R-50b96605	views/apps/MihomoInsight.vue	.conns .tr:not(.th) > :nth-child(2)	font-size:11.5px
+R-50b96605	views/apps/MihomoInsight.vue	.conns .tr:not(.th) > :nth-child(3)	font-size:11.5px
+R-50b96605	views/apps/MihomoInsight.vue	.conns .tr:not(.th) > :nth-child(5)	font-size:11.5px
+R-50b96605	views/apps/MihomoInsight.vue	.dns__head	font-size:13.5px
+R-50b96605	views/apps/MihomoInsight.vue	.dns__note	font-size:12.5px
+R-50b96605	views/apps/MihomoInsight.vue	.egress__label	font-size:12.5px
+R-50b96605	views/apps/MihomoInsight.vue	.egress__name	font-size:13.5px
+R-50b96605	views/apps/MihomoInsight.vue	.egress__tag	font-size:11.5px
+R-50b96605	views/apps/MihomoInsight.vue	.tag	font-size:10.5px
+R-50b96605	views/apps/MihomoInsight.vue	.warn-line	font-size:12.5px
+R-50b96605	views/apps/TailscalePanel.vue	.ts-name .sub	font-size:11.5px
+R-50b96605	views/apps/TailscalePanel.vue	.ts-name strong	font-size:13.5px
+R-50b96605	views/apps/TailscalePanel.vue	.ts-state-text strong	font-size:14px
+R-50b96605	views/apps/ZeroTierPanel.vue	.zt-name .sub	font-size:11.5px
+R-50b96605	views/apps/ZeroTierPanel.vue	.zt-name strong	font-size:13.5px
+R-50b96605	views/apps/ZeroTierPanel.vue	.zt-state-text strong	font-size:14px
+R-50b96605	views/cert/CertOrders.vue	.cert-domain-sub	font-size:11.5px
+R-50b96605	views/dns/DnsRedirect.vue	.dsr-empty__h	font-size:12.5px
+R-50b96605	views/dns/DnsRedirect.vue	.dsr-empty__t	font-size:14.5px
+R-50b96605	views/dns/DnsUpstream.vue	.up-ip	font-size:11.5px
+R-50b96605	views/dns/DnsUpstream.vue	.up-more	font-size:11.5px
+R-50b96605	views/dns/DnsUpstream.vue	.up-name .sub	font-size:11.5px
+R-50b96605	views/domain/DnsProviderProfiles.vue	.prov-name__sub	font-size:11.5px
+R-50b96605	views/metric/conn/IfaceMetric.vue	.if-num .v	font-size:14px
+R-50b96605	views/status/EgressScopes.vue	.eg-col__t	font-size:12.5px
+R-50b96605	views/status/EgressScopes.vue	.eg-nav__item	font-size:12.5px
+R-50b96605	views/status/EgressScopes.vue	.lat-head b	font-size:12.5px
+R-50b96605	views/status/EgressScopes.vue	.scope-name, .wiring-name	font-size:14px
+R-50b96605	views/status/IpAllocation.vue	.ip-iface	font-size:14px
+R-50b96605	views/status/Ipv6Status.vue	.v6-dim	font-size:12.5px
+R-50b96605	views/status/Ipv6Status.vue	.v6-iface__name	font-size:13.5px
+R-50b96605	views/status/Ipv6Status.vue	.v6-muted	font-size:12.5px
+R-50b96605	views/status/Ipv6Status.vue	.v6-note	font-size:12.5px
+R-50b96605	views/status/Ipv6Status.vue	.v6-sub	font-size:11.5px
+R-50b96605	views/status/RoutingForward.vue	.rf-iface	font-size:14px
+R-74d0b1c2	components/GlobalTerminal.vue	.resize-handle::after	border-radius:2px
+R-74d0b1c2	components/GlobalTerminal.vue	.terminal-container	border-radius:12px
+R-74d0b1c2	components/GlobalTerminal.vue	.terminal-dock.at-bottom	border-radius:16px
+R-74d0b1c2	components/GlobalTerminal.vue	.terminal-dock.at-bottom	border-radius:16px
+R-74d0b1c2	components/GlobalTerminal.vue	.terminal-dock.at-right	border-radius:16px
+R-74d0b1c2	components/GlobalTerminal.vue	.terminal-dock.at-right	border-radius:16px
+R-74d0b1c2	components/apps/AppDrawer.vue	.cfg-card	border-radius:12px
+R-74d0b1c2	components/apps/AppDrawer.vue	.drop-zone	border-radius:12px
+R-74d0b1c2	components/apps/AppDrawer.vue	.import-chip	border-radius:12px
+R-74d0b1c2	components/apps/AppDrawer.vue	.log-box	border-radius:12px
+R-74d0b1c2	components/apps/AppDrawer.vue	.pack-card	border-radius:12px
+R-74d0b1c2	components/apps/AppDrawer.vue	.result-alert	border-radius:12px
+R-74d0b1c2	components/apps/AppDrawer.vue	.result-block	border-radius:16px
+R-74d0b1c2	components/apps/AppDrawer.vue	.runtime-card	border-radius:16px
+R-74d0b1c2	components/apps/AppDrawer.vue	.status-item	border-radius:12px
+R-74d0b1c2	components/config/LoginBackdropCard.vue	.bd-tile__name	border-radius:6px
+R-74d0b1c2	components/config/TwoFactorConfigCard.vue	.totp-recovery-item	border-radius:6px
+R-74d0b1c2	components/config/TwoFactorConfigCard.vue	.totp-setup, .totp-recovery, .totp-disable	border-radius:12px
+R-74d0b1c2	components/dns/DnsQueryRecords.vue	.record-type	border-radius:3px
+R-74d0b1c2	components/dns/redirect/DnsRedirectCard.vue	.dsr-card	border-radius:16px
+R-74d0b1c2	components/feedback/StatusPage.vue	.sp-card	border-radius:18px
+R-74d0b1c2	components/flow/RoutingRuleCard.vue	.rule-sources > li	border-radius:6px
+R-74d0b1c2	components/lan_ipv6/PdPrefixPlanner.vue	.planner-canvas-wrap	border-radius:12px
+R-74d0b1c2	components/lan_ipv6/PdPrefixPlanner.vue	.swatch	border-radius:3px
+R-74d0b1c2	components/layout/header/ThemeMenu.vue	.bg-modes button	border-radius:6px
+R-74d0b1c2	components/layout/header/ThemeMenu.vue	.mode-seg	border-radius:6px
+R-74d0b1c2	components/layout/header/ThemeMenu.vue	.mode-seg button	border-radius:5px
+R-74d0b1c2	components/layout/header/ThemeMenu.vue	.preview	border-radius:7px
+R-74d0b1c2	components/metric/connect/ConnectList.vue	.conn-thumb	border-radius:2px
+R-74d0b1c2	components/metric/connect/ConnectList.vue	.sort-controls select	border-radius:5px
+R-74d0b1c2	components/metric/connect/ConnectListRow.vue	.connection-card .row-fields	border-radius:9px
+R-74d0b1c2	components/metric/connect/ConnectListRow.vue	.connection-card .row-fields	border-radius:9px
+R-74d0b1c2	components/metric/connect/ConnectListRow.vue	.expanded .summary	border-radius:9px
+R-74d0b1c2	components/metric/connect/ConnectListRow.vue	.expanded .summary	border-radius:9px
+R-74d0b1c2	components/metric/connect/ConnectListRow.vue	.summary	border-radius:9px
+R-74d0b1c2	components/topology/MobileInterfaceList.vue	.device-icon	border-radius:9px
+R-74d0b1c2	components/topology/MobileInterfaceList.vue	.interface-list	border-radius:12px
+R-74d0b1c2	components/topology/NetFlow.vue	.topology-flow :deep(.topology-minimap)	border-radius:16px
+R-74d0b1c2	components/topology/PeerDiffPanel.vue	.pdiff__act	border-radius:6px
+R-74d0b1c2	components/topology/PeerDiffPanel.vue	.pdiff__badge	border-radius:9px
+R-74d0b1c2	components/topology/PeerDiffPanel.vue	.pdiff__toggle	border-radius:6px
+R-74d0b1c2	components/topology/TopologyDetailPanel.vue	.ownseg	border-radius:3px
+R-74d0b1c2	components/topology/TopologyDetailPanel.vue	.topology-detail	border-radius:22px
+R-74d0b1c2	components/topology/TopologyDetailPanel.vue	.topology-detail	border-radius:22px
+R-74d0b1c2	components/topology/TopologyDetailPanel.vue	.topology-detail-shell	border-radius:22px
+R-74d0b1c2	components/topology/TopologyDetailPanel.vue	.topology-detail__rail-button	border-radius:12px
+R-74d0b1c2	style.css	.n-scrollbar-rail--horizontal[data-ls-thumb]	border-radius:2px
+R-74d0b1c2	styles/base.css	.m3-detail-cell	border-radius:12px
+R-74d0b1c2	styles/base.css	.m3-rail .rail-item	border-radius:12px
+R-74d0b1c2	styles/base.css	.m3-rail .rail-toggle	border-radius:16px
+R-74d0b1c2	styles/base.css	.m3-tabs .m3-tab.on::after	border-radius:3px
+R-74d0b1c2	styles/base.css	.m3-tabs .m3-tab.on::after	border-radius:3px
+R-74d0b1c2	styles/hig.css	html[data-skin="hig"] .m3-rail.is-compact .rail-item	border-radius:12px
+R-74d0b1c2	styles/hig.css	html[data-skin="hig"] .m3-tabs .m3-tab	border-radius:3px
+R-74d0b1c2	styles/hig.css	html[data-skin="hig"] .n-tabs .n-tabs-tab, html[data-skin="hig"] .n-tabs .n-tabs-tab.n-tabs-tab--active, html[data-skin="hig"] .n-tabs .n-tabs-tab--active::before	border-radius:3px
+R-74d0b1c2	styles/hig.css	html[data-skin="hig"] .ov-hlg .sw	border-radius:2px
+R-74d0b1c2	styles/hig.css	html[data-skin="hig"] .ov-legend i	border-radius:2px
+R-74d0b1c2	styles/hig.css	html[data-skin="hig"] .ov-tnode	border-radius:12px
+R-74d0b1c2	styles/v0-list.css	.list-act:focus-visible	border-radius:3px
+R-74d0b1c2	styles/v0-list.css	.list-drawer	border-radius:16px
+R-74d0b1c2	styles/v0-list.css	.list-drawer__close	border-radius:6px
+R-74d0b1c2	styles/v0-list.css	.list-table	border-radius:16px
+R-74d0b1c2	styles/v0-list.css	html[data-skin="hig"] .pg-page .pg-sec--panel > .pg-sec__body	border-radius:16px
+R-74d0b1c2	styles/v0-shell.css	html[data-skin="hig"] .pg-page.dm-page .dm-row::before	border-radius:2px
+R-74d0b1c2	styles/v0-shell.css	html[data-skin="hig"] .pg-page.pg-overview .ov-ap-cell .ic	border-radius:5px
+R-74d0b1c2	views/About.vue	.ab-card	border-radius:18px
+R-74d0b1c2	views/Apps.vue	.app-chip	border-radius:6px
+R-74d0b1c2	views/Apps.vue	.app-state-chip	border-radius:6px
+R-74d0b1c2	views/Apps.vue	.impact-list	border-radius:12px
+R-74d0b1c2	views/Config.vue	.cfg-page :deep(.n-card-content)	border-radius:16px
+R-74d0b1c2	views/EventLog.vue	.ev-brick	border-radius:16px
+R-74d0b1c2	views/FlowDetail.vue	.hit-map__empty	border-radius:12px
+R-74d0b1c2	views/FlowDetail.vue	.rule-kind	border-radius:6px
+R-74d0b1c2	views/LinkDetail.vue	.ld-brick	border-radius:16px
+R-74d0b1c2	views/LinkDetail.vue	.ld-card	border-radius:12px
+R-74d0b1c2	views/LinkDetail.vue	.ld-card__chips i	border-radius:6px
+R-74d0b1c2	views/LinkDetail.vue	.ld-panel	border-radius:16px
+R-74d0b1c2	views/LinkQuality.vue	.lq-brick	border-radius:16px
+R-74d0b1c2	views/LinkQuality.vue	.lq-tip	border-radius:6px
+R-74d0b1c2	views/LinkSettings.vue	.ls-brick	border-radius:16px
+R-74d0b1c2	views/LinkSettings.vue	.ls-cell__ic	border-radius:5px
+R-74d0b1c2	views/Links.vue	.links-card	border-radius:16px
+R-74d0b1c2	views/Login.vue	.ax-card	border-radius:18px
+R-74d0b1c2	views/Login.vue	.ax-eye	border-radius:6px
+R-74d0b1c2	views/Login.vue	.ax-lost code	border-radius:7px
+R-74d0b1c2	views/Login.vue	.ax-mark	border-radius:6px
+R-74d0b1c2	views/Login.vue	.ax-text	border-radius:6px
+R-74d0b1c2	views/NetSettings.vue	.add-type	border-radius:11px
+R-74d0b1c2	views/Topology.vue	.pg-canvas	border-radius:12px
+R-74d0b1c2	views/Topology.vue	.pg-canvas__note	border-radius:6px
+R-74d0b1c2	views/Topology.vue	.pg-legend-band	border-radius:12px
+R-74d0b1c2	views/Topology.vue	.pg-sel	border-radius:12px
+R-74d0b1c2	views/Topology.vue	.pg-sel--ops	border-radius:12px
+R-74d0b1c2	views/Topology.vue	.pg-sel--ops :deep(.topology-detail-shell)	border-radius:12px
+R-74d0b1c2	views/Topology.vue	.pg-sel__x	border-radius:6px
+R-74d0b1c2	views/WanFailover.vue	.pg-head .pg-actions .n-button	border-radius:9px
+R-74d0b1c2	views/WanFailover.vue	.wf-link-card	border-radius:12px
+R-74d0b1c2	views/WanQuality.vue	.wq-legend__i::before	border-radius:1px
+R-74d0b1c2	views/WanQuality.vue	.wq-seg__badge	border-radius:6px
+R-74d0b1c2	views/WanQuality.vue	.wq-spark__b	border-radius:1px
+R-74d0b1c2	views/apps/AppDetail.vue	.log-box	border-radius:12px
+R-74d0b1c2	views/apps/MihomoInsight.vue	.card	border-radius:16px
+R-74d0b1c2	views/apps/MihomoInsight.vue	.probe-out	border-radius:12px
+R-74d0b1c2	views/status/EgressScopes.vue	.lat-legend i	border-radius:2px
+R-937f462e	components/apps/AppMark.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	components/overview/ScopeTopology.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/DeviceManagement.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/Docker.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/Gateway.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/Login.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/PowerHealth.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/SwitchLog.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/WanFailover.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/WanQuality.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/Wiring.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/apps/AppDetail.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/cert/CertAccounts.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/cert/CertOrders.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/dns/DnsRedirect.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/dns/DnsUpstream.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/domain/DdnsJobs.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/domain/DnsProviderProfiles.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/firewall/Firewall.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/firewall/StaticNatMappingV4.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/firewall/StaticNatMappingV6.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/geo/GeoDatabase.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/metric/DNSMetric.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/metric/conn/HistoryIpMetric.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/metric/conn/HistoryMetric.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/metric/conn/IfaceMetric.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/metric/conn/LiveIpMetric.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/metric/conn/LiveMetric.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/self_monitor/MemSelfMonitor.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/status/EgressScopes.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/status/IpAllocation.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-937f462e	views/status/RoutingForward.vue	svg[viewBox=0 0 24 24]	<path d=>手写
+R-ee98c0ed	views/FlowDetail.vue	.rule-table td	padding:16px
+R-ee98c0ed	views/FlowDetail.vue	.rule-table th	padding:16px
+R-ee98c0ed	views/LinkSettings.vue	.ls-trow--42	height:42px
+R-ee98c0ed	views/LinkSettings.vue	.ls-trow--72	height:72px
+R-ee98c0ed	views/WakeOnLan.vue	.wol-table th:first-child, .wol-table td:first-child	padding-left:20px
+R-ee98c0ed	views/WakeOnLan.vue	.wol-table th:last-child, .wol-table td:last-child	padding-right:20px
+R-ee98c0ed	views/domain/DdnsJobs.vue	.ddns-detail-table th, .ddns-detail-table td	padding:10px
+R-ee98c0ed	views/domain/DdnsJobs.vue	.ddns-detail-table th, .ddns-detail-table td	padding:8px
