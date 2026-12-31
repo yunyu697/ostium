@@ -148,15 +148,15 @@
 | 368 | R-f1b6e247 | 无闸待补 | — | - 数值一律 `Option`，缺就是 `null`，前端统一显示 `—`，不用 0 顶位。`smartctl` 报 `smart_support.available=false` 时，`temperature.curr… |
 | 371 | R-952dec7c | 无闸待补 | — | - 零参 `upsc` 会报 `invalid UPS definition`：`ups_name` 留空一律按 NUT 默认段 `ups` 去查，并把实际查的段名回写 `name`，界面上看到的名字必须是真的那个。 |
 | 374 | R-bf500b06 | 人工 | — | - 220 无 UPS、`sda` 是 QEMU 虚拟盘（`smart_support.available=false`），正样本（`on_battery`/`low_battery`、真实温度与坏道）在本机阻塞，只能验… |
-| 378 | R-a845c1ef | 无闸待补 | — | - 一台机器只允许一个聚合口：已存在聚合口时再建一律 `409 bonding.conflict`，换成员或换模式必须先拆再建，不做「就地改成员」。聚合口名 1–15 位 `[A-Za-z0-9_-]`，禁止 `br-l… |
-| 379 | R-c32cc8b7 | 无闸待补 | — | - 只提供两种模式：`802.3ad`（LACP，需要交换机侧 trunk/聚合组）与 `active-backup`（主备）。其余模式不提供，理由写在专题文档里（`balance-rr` 会造成报文乱序、`broadc… |
-| 380 | R-6038e830 | 无闸待补 | — | - 只动「空」的口：成员必须无 IP 地址、无上层（不是桥/VLAN/别的聚合口成员）、且是以太网口（`type==1`，ARPHRD_ETHER）。管理口有地址，天然进不了候选，所以界面不需要写「小心断网」的劝告文案。 |
+| 378 | R-a845c1ef | 部分 | test:landscape-webserver:names_must_be_iface_safe test:landscape-webserver:bond_cannot_be_its_own_slave | - 一台机器只允许一个聚合口：已存在聚合口时再建一律 `409 bonding.conflict`，换成员或换模式必须先拆再建，不做「就地改成员」。聚合口名 1–15 位 `[A-Za-z0-9_-]`，禁止 `br-l… |
+| 379 | R-c32cc8b7 | 有闸 | test:landscape-webserver:only_lacp_and_active_backup_among_all_kernel_modes test:landscape-webserver:only_two_modes_are_accepted | - 只提供两种模式：`802.3ad`（LACP，需要交换机侧 trunk/聚合组）与 `active-backup`（主备）。其余模式不提供，理由写在专题文档里（`balance-rr` 会造成报文乱序、`broadc… |
+| 380 | R-6038e830 | 部分 | test:landscape-webserver:slave_eligibility_requires_empty_ethernet_port | - 只动「空」的口：成员必须无 IP 地址、无上层（不是桥/VLAN/别的聚合口成员）、且是以太网口（`type==1`，ARPHRD_ETHER）。管理口有地址，天然进不了候选，所以界面不需要写「小心断网」的劝告文案。 |
 | 383 | R-83a5cbda | 无闸待补 | — | - 拆分必须幂等：当前没有聚合口时 `DELETE` 直接回 200 与空列表，不返回 `400 bonding.invalid`；顺手清 `bonding_masters` 里的残留聚合口。 |
 | 385 | R-ee2dd8d9 | 无闸待补 | — | - 读数只走 sysfs（`/sys/class/net/<bond>/bonding/*`、成员 `operstate`/`carrier`/`speed`/`duplex`），不依赖 `ethtool`；缺值一律 `… |
-| 393 | R-fb7efe1c | 无闸待补 | — | - 单实例：一个 `vrid`（1–255）、一个 `priority`（1–254）、一个漂移接口、一个 IPv4 VIP（`a.b.c.d/len`，前缀 8–30）。VIP 须与接口同网段、不得等于接口现有地址、不… |
-| 397 | R-3db45907 | 无闸待补 | — | - 读数只认真实来源：`systemctl is-active ostium-keepalived` 给服务态；`ip -j addr show <iface>` 判是否持有 VIP；本机 unit 的 journal … |
-| 398 | R-fc45e52a | 无闸待补 | — | - 对端只报观测：同一窗口内**先**出现 `Entering MASTER STATE`、**之后**又出现 `Entering BACKUP STATE` 才算 `peer=observed`（只有收到更高优先级通告… |
-| 399 | R-12f46e2b | 无闸待补 | — | - 健康检查（`26.14.3` 起）：`vrrp_script` 只判 `systemctl is-active --quiet ostium.service` 一条，脚本落 `/etc/keepalived/osti… |
-| 400 | R-2aa88072 | 无闸待补 | — | - 健康态只认 journal 里最后一条 `VRRP_Script(ostium_health)` 的 succeeded/failed，读不到给 `unknown`；不得用「unit active」推断脚本结论。`s… |
-| 401 | R-265041c1 | 无闸待补 | — | - 单播对端（`26.14.3` 起）：0–3 个 IPv4，非空时写 `unicast_peer`（应对交换机不放行 VRRP 组播 `224.0.0.18` 的双主风险），为空即组播；对端不得等于本机接口地址或 VI… |
+| 393 | R-fb7efe1c | 部分 | test:landscape-webserver:vip_must_be_ipv4_cidr test:landscape-webserver:vip_must_not_be_network_or_broadcast_address test:landscape-webserver:vrid_priority_and_advert_have_bounds test:landscape-webserver:auth_pass_is_eight_alnum_and_not_truncated test:landscape-webserver:fragment_declares_backup_state_and_single_vip | - 单实例：一个 `vrid`（1–255）、一个 `priority`（1–254）、一个漂移接口、一个 IPv4 VIP（`a.b.c.d/len`，前缀 8–30）。VIP 须与接口同网段、不得等于接口现有地址、不… |
+| 397 | R-3db45907 | 部分 | test:landscape-webserver:unit_state_words_are_mapped test:landscape-webserver:role_follows_last_transition_in_journal test:landscape-webserver:journal_window_starts_at_this_runs_boot | - 读数只认真实来源：`systemctl is-active ostium-keepalived` 给服务态；`ip -j addr show <iface>` 判是否持有 VIP；本机 unit 的 journal … |
+| 398 | R-fc45e52a | 部分 | test:landscape-webserver:peer_is_observed_only_after_a_real_takeover | - 对端只报观测：同一窗口内**先**出现 `Entering MASTER STATE`、**之后**又出现 `Entering BACKUP STATE` 才算 `peer=observed`（只有收到更高优先级通告… |
+| 399 | R-12f46e2b | 部分 | test:landscape-webserver:health_check_defaults_on_and_bounds_are_enforced test:landscape-webserver:health_timeout_stays_below_interval test:landscape-webserver:fragment_declares_health_script_before_instance_without_weight test:landscape-webserver:fragment_writes_unicast_peers_and_can_skip_health test:landscape-webserver:health_script_judges_only_ostium_service | - 健康检查（`26.14.3` 起）：`vrrp_script` 只判 `systemctl is-active --quiet ostium.service` 一条，脚本落 `/etc/keepalived/osti… |
+| 400 | R-2aa88072 | 部分 | test:landscape-webserver:script_state_comes_from_script_lines_only | - 健康态只认 journal 里最后一条 `VRRP_Script(ostium_health)` 的 succeeded/failed，读不到给 `unknown`；不得用「unit active」推断脚本结论。`s… |
+| 401 | R-265041c1 | 部分 | test:landscape-webserver:unicast_peers_are_validated test:landscape-webserver:fragment_writes_unicast_peers_and_can_skip_health | - 单播对端（`26.14.3` 起）：0–3 个 IPv4，非空时写 `unicast_peer`（应对交换机不放行 VRRP 组播 `224.0.0.18` 的双主风险），为空即组播；对端不得等于本机接口地址或 VI… |
 | 403 | R-3447fc47 | 人工 | — | - 边界：**现场不具备双机条件**（只有 220 一台，没有第二台 Ostium 主机）——「双机真机互备」不作出口判据、不写进验收记录与 CHANGELOG，也不得表述为「双机已验证」；接管演示用 veth + ne… |

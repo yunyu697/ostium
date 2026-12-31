@@ -275,24 +275,21 @@ fn addr_counts_as_in_use(family: &str, local: &str) -> bool {
     }
 }
 
-/// 一个口为什么不能当成员；能当成员时返回 None。
-fn block_reason(name: &str, in_use_addresses: bool) -> Option<&'static str> {
-    let dir = sysfs(name);
-    // 只让以太网口做成员：`type` 读出来是 ARPHRD_ETHER(1) 才算。这一条同时把
-    // 回环（772）、tun / tailscale / zerotier（点对点）挡在外面；veth 与 dummy
-    // 是以太网口，物理上能进 bond，容器与虚拟化场景要用，所以不再按「有没有
-    // `device` 目录」来判断——那是按「是不是物理网卡」来的，会把 veth 一并误挡。
-    if read_i64(&dir.join("type")) != Some(1) {
+/// 成员口能否进聚合口的判据：只看事实，不读系统（AGENTS §11 硬句 R-6038e830）。
+/// 以太网口（ARPHRD_ETHER=1）→ 不在桥/聚合口里（`master`/`bonding`/`bridge` 任一存在）
+/// → 没有上层（`upper_*`，VLAN 等）→ 没有在用地址。
+fn block_reason_from(
+    type_id: Option<i64>,
+    attached: bool,
+    has_upper: bool,
+    in_use_addresses: bool,
+) -> Option<&'static str> {
+    if type_id != Some(1) {
         return Some("not_ethernet");
     }
-    if dir.join("master").exists() || dir.join("bonding").exists() || dir.join("bridge").exists() {
+    if attached {
         return Some("in_bridge");
     }
-    let has_upper = fs::read_dir(&dir)
-        .map(|entries| {
-            entries.flatten().any(|entry| entry.file_name().to_string_lossy().starts_with("upper_"))
-        })
-        .unwrap_or(false);
     if has_upper {
         return Some("has_upper");
     }
@@ -300,6 +297,24 @@ fn block_reason(name: &str, in_use_addresses: bool) -> Option<&'static str> {
         return Some("has_address");
     }
     None
+}
+
+/// 一个口为什么不能当成员；能当成员时返回 None。
+fn block_reason(name: &str, in_use_addresses: bool) -> Option<&'static str> {
+    let dir = sysfs(name);
+    // 只让以太网口做成员：`type` 读出来是 ARPHRD_ETHER(1) 才算。这一条同时把
+    // 回环（772）、tun / tailscale / zerotier（点对点）挡在外面；veth 与 dummy
+    // 是以太网口，物理上能进 bond，容器与虚拟化场景要用，所以不再按「有没有
+    // `device` 目录」来判断——那是按「是不是物理网卡」来的，会把 veth 一并误挡。
+    let type_id = read_i64(&dir.join("type"));
+    let attached =
+        dir.join("master").exists() || dir.join("bonding").exists() || dir.join("bridge").exists();
+    let has_upper = fs::read_dir(&dir)
+        .map(|entries| {
+            entries.flatten().any(|entry| entry.file_name().to_string_lossy().starts_with("upper_"))
+        })
+        .unwrap_or(false);
+    block_reason_from(type_id, attached, has_upper, in_use_addresses)
 }
 
 fn slave_view(name: &str) -> BondSlaveView {
@@ -752,5 +767,48 @@ mod tests {
             vec!["ens19".to_string(), "veth0".to_string()]
         );
         assert!(slaves_from_line("  \n").is_empty());
+    }
+
+    /// AGENTS §11 硬句 R-c32cc8b7：只提供 802.3ad 与 active-backup，其余内核模式一律不开放，
+    /// 且每种被拒模式理由写在专题文档里。
+    #[test]
+    fn only_lacp_and_active_backup_among_all_kernel_modes() {
+        for mode in ["balance-rr", "broadcast", "balance-xor", "balance-tlb", "balance-alb"] {
+            assert!(!supported_mode(mode), "{mode} 不得开放");
+            assert!(normalize_mode(mode).unwrap_err().contains("不支持的模式"), "{mode}");
+        }
+        for mode in [MODE_LACP, MODE_ACTIVE_BACKUP] {
+            assert!(supported_mode(mode));
+            assert_eq!(normalize_mode(mode).unwrap(), mode);
+        }
+        // 理由写在专题文档里；文档挪走或删掉理由，这里编译/断言就红。
+        let doc = include_str!("../../../docs/design/bonding-2026-12-26.md");
+        for mode in ["balance-rr", "broadcast", "balance-xor", "balance-tlb", "balance-alb"] {
+            assert!(doc.contains(mode), "专题文档缺 {mode} 的理由");
+        }
+        assert!(doc.contains("乱序"), "缺 balance-rr 乱序理由");
+        assert!(doc.contains("风暴"), "缺 broadcast 风暴理由");
+        assert!(doc.contains("静态聚合"), "缺 balance-xor/tlb/alb 依赖交换机静态聚合的理由");
+    }
+
+    /// AGENTS §11 硬句 R-6038e830：成员必须无 IP、无上层（不是桥/VLAN/别的聚合口成员）、
+    /// 且是以太网口（type==1）。
+    #[test]
+    fn slave_eligibility_requires_empty_ethernet_port() {
+        // 空口（以太网、不在任何桥/聚合口、无 upper、无地址）才合格。
+        assert_eq!(block_reason_from(Some(1), false, false, false), None);
+        // 非以太网：回环 772、点对点 tun 65534、读不到 type。
+        assert_eq!(block_reason_from(Some(772), false, false, false), Some("not_ethernet"));
+        assert_eq!(block_reason_from(Some(65534), false, false, false), Some("not_ethernet"));
+        assert_eq!(block_reason_from(None, false, false, false), Some("not_ethernet"));
+        // 已是别的口成员/桥成员。
+        assert_eq!(block_reason_from(Some(1), true, false, false), Some("in_bridge"));
+        // 上面挂了 VLAN 等上层。
+        assert_eq!(block_reason_from(Some(1), false, true, false), Some("has_upper"));
+        // 有地址在用（管理口一定走这条）。
+        assert_eq!(block_reason_from(Some(1), false, false, true), Some("has_address"));
+        // 多重不合规时按固定顺序报第一个原因。
+        assert_eq!(block_reason_from(Some(772), true, true, true), Some("not_ethernet"));
+        assert_eq!(block_reason_from(Some(1), true, true, true), Some("in_bridge"));
     }
 }

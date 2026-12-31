@@ -142,15 +142,15 @@ R-e93ba132	无闸待补		测｜tool_present 即时探测同步
 R-f1b6e247	无闸待补		测｜数值 Option/null，前端显示 —
 R-952dec7c	无闸待补		测｜upsc 留空按默认段 ups 查询
 R-bf500b06	人工		220 无 UPS/SMART 正样本属现场
-R-a845c1ef	无闸待补		测｜单聚合口 409 与命名规则
-R-c32cc8b7	无闸待补		测｜只提供 802.3ad 与 active-backup
-R-6038e830	无闸待补		测｜成员须无 IP/无上层/以太网口
+R-a845c1ef	部分	test:landscape-webserver:names_must_be_iface_safe test:landscape-webserver:bond_cannot_be_its_own_slave	名字 1-15 位 [A-Za-z0-9_-]/禁 br-lan/禁自己列成员 已锁；409 bonding.conflict 与先拆再建在 async create_bonding 未覆盖
+R-c32cc8b7	有闸	test:landscape-webserver:only_lacp_and_active_backup_among_all_kernel_modes test:landscape-webserver:only_two_modes_are_accepted	只开放 802.3ad/active-backup、其余五种模式拒、专题文档写明理由（include_str! 锁进编译）
+R-6038e830	部分	test:landscape-webserver:slave_eligibility_requires_empty_ethernet_port	type==1/不在桥或聚合口/无 upper(VLAN)/无在用地址 已锁（判据提纯为 block_reason_from）；界面不写劝告文案未覆盖
 R-83a5cbda	无闸待补		测｜拆分幂等返回 200
 R-ee2dd8d9	无闸待补		测｜读数只走 sysfs，缺值 —
-R-fb7efe1c	无闸待补		测｜单实例 vrid/priority/VIP 校验
-R-3db45907	无闸待补		测｜读数取自 systemctl/ip -j/journal
-R-fc45e52a	无闸待补		测｜peer=observed 判定顺序
-R-12f46e2b	无闸待补		测｜vrrp_script 判据脚本内容
-R-2aa88072	无闸待补		测｜健康态只认 journal 最后一条
-R-265041c1	无闸待补		测｜unicast_peer 0–3 个校验
+R-fb7efe1c	部分	test:landscape-webserver:vip_must_be_ipv4_cidr test:landscape-webserver:vip_must_not_be_network_or_broadcast_address test:landscape-webserver:vrid_priority_and_advert_have_bounds test:landscape-webserver:auth_pass_is_eight_alnum_and_not_truncated test:landscape-webserver:fragment_declares_backup_state_and_single_vip	vrid/priority/VIP 格式与保留段/auth 1-8 位不截断/单实例 已锁；VIP 与接口同网段、≠接口现有地址、400 ha.invalid 未覆盖
+R-3db45907	部分	test:landscape-webserver:unit_state_words_are_mapped test:landscape-webserver:role_follows_last_transition_in_journal test:landscape-webserver:journal_window_starts_at_this_runs_boot	systemctl 状态词映射/journal 最后状态/启动窗口 已锁；ip -j 判 VIP 持有与 持有=master/在跑未持有=backup 兜底在 async view_of 未覆盖
+R-fc45e52a	部分	test:landscape-webserver:peer_is_observed_only_after_a_real_takeover	MASTER→BACKUP 才算 observed、单机 BACKUP→MASTER 不算 已锁；界面禁写对端离线/已高可用 未覆盖
+R-12f46e2b	部分	test:landscape-webserver:health_check_defaults_on_and_bounds_are_enforced test:landscape-webserver:health_timeout_stays_below_interval test:landscape-webserver:fragment_declares_health_script_before_instance_without_weight test:landscape-webserver:fragment_writes_unicast_peers_and_can_skip_health test:landscape-webserver:health_script_judges_only_ostium_service	脚本内容/shebang/不带 weight/script_user root+enable_script_security/默认开/interval 2-30 fall 2-10 rise 1-10/timeout=min(3,interval-1)/关掉不写 global_defs 已锁；文件 0700 与写入、界面写明缺口 未覆盖
+R-2aa88072	部分	test:landscape-webserver:script_state_comes_from_script_lines_only	最后一条 VRRP_Script(ostium_health) 才作数/别的脚本不算/读不到 unknown/不拿 MASTER 或 unit active 推 已锁；界面分开展示未覆盖
+R-265041c1	部分	test:landscape-webserver:unicast_peers_are_validated test:landscape-webserver:fragment_writes_unicast_peers_and_can_skip_health	0-3 个 IPv4/保留与组播段拒/≠VIP/去重/空即组播/写 unicast_peer 已锁；≠本机接口地址、界面写明两端同一份列表 未覆盖
 R-3447fc47	人工		现场无双机，边界声明属记录口径
