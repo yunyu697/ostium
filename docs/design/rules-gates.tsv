@@ -53,13 +53,13 @@ R-05fae775	无闸待补		测｜netdata 固定 Compose 外链与默认镜像源
 R-beec9203	无闸待补		测｜compose 启停/删除命令与二次确认文案
 R-8fa1c832	无闸待补		测｜快照只读导出，baseline 不重复创建
 R-67cbaf06	无闸待补		测｜恢复顺序：校验→pre-restore 快照→写文件→清锁
-R-d7fcd55c	无闸待补		测｜坏快照/路径穿越在写文件前拒绝
+R-d7fcd55c	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜路径穿越 id 已拒；坏快照/缺失快照在写文件前拒绝与恢复失败无半写入未覆盖
 R-751bedca	无闸待补		测｜设置页入口顺序与恢复二次确认
-R-85bd004c	无闸待补		测｜会话/基线文件 0700/0600 与 60 秒时限
-R-44635a03	无闸待补		测｜看门狗走独立 transient unit
+R-85bd004c	部分	test:landscape-webserver:session_roundtrip_uses_private_files test:landscape-webserver:heartbeat_extension_is_capped	测｜目录 0700 与 session.json 0600、续期 60 秒与 30 分钟封顶、到点即过期已锁；基线 <id>.toml 落盘位置与超时后接口拒绝确认未覆盖
+R-44635a03	部分	test:landscape-webserver:watchdog_timeout_restores_baseline_without_ostium_process test:landscape-webserver:watchdog_script_contains_rollback_contract	测｜超时回滚写回基线、删会话、outcome.json 与 systemctl restart、脚本内 LOCKDIR 已锁；apply 时独立 transient unit 拉起与重复启动因锁目录退出的实测未覆盖
 R-f2e0fe71	无闸待补		测｜看门狗锁目录互斥
 R-7db38f7a	无闸待补		测｜armed 取消不重启；applied 先写回基线
-R-851cb3e2	无闸待补		测｜损坏会话/缺快照写前拒绝、无半写入
+R-851cb3e2	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜非法 id 已拒；会话文件损坏/快照缺失写前拒绝与基线写入失败不留半写入未覆盖
 R-65d0ec8a	无闸待补		测｜更新源与 Ed25519 清单校验
 R-816294bc	无闸待补		测｜检查更新无更新也打开面板
 R-b898c269	无闸待补		测｜两槽位原子替换顺序
@@ -112,7 +112,7 @@ R-fb7020eb	无闸待补		测｜阶段命中带 rule_name
 R-35248a7f	无闸待补		测｜redirect 时 egress 写目标
 R-650c3234	无闸待补		测｜查询校验与六种状态原样展示
 R-7588bf10	有闸	script:scripts/check_ui_rules.py	check_ui_rules：RuleChain.vue 的 .rc-card 必须 height:auto（当前 0 违规）
-R-777a2500	无闸待补		测｜非 physical 接口不展示链路状态
+R-777a2500	部分	test:landscape-webserver:virtual_interfaces_are_not_marked_physical	测｜后端 physical/kind 判定（device 存在才物理、无 device 归 virtual、type 772 归 loopback）已锁；前端仅对 physical 展示链路与「虚拟接口」文案未覆盖
 R-4df1ff6f	无闸待补		测｜错误计数只累计四项
 R-1508eed5	无闸待补		测｜无 ethtool 明写不可读
 R-da59ad7a	人工		220 Virtio 网卡读数属现场事实
@@ -121,7 +121,7 @@ R-899dc4a8	人工		三态×三档视觉验收
 R-df024875	无闸待补		测｜建 VLAN 事务顺序（含拉起接口）
 R-ded0fb28	无闸待补		测｜删 VLAN 顺序与空清单删 nft
 R-20014f18	人工		只覆盖 IPv4 单桥的边界声明
-R-218cafac	无闸待补		测｜访客网路由挂载与向导三步
+R-218cafac	部分	test:landscape-webserver:default_range_skips_gateway_and_broadcast test:landscape-webserver:default_range_starts_after_gateway	测｜地址池留空按网关后一地址到广播前一地址已锁；路由挂载、向导三步、删除二次确认与前端预览实际池未覆盖
 R-1aace541	人工		220 无无线网卡，hwsim 验收
 R-5dd9c6da	无闸待补		测｜结构化字段与 preview 不落盘
 R-767e8d8e	无闸待补		测｜ZoneChecker 分区校验
@@ -139,7 +139,7 @@ R-695f09db	无闸待补		测｜探测复用 ping_host 并绑链路
 R-6dbd2ebe	无闸待补		测｜waiting_idle 不 reset；强制回切二次确认
 R-7e024789	无闸待补		测｜UPS/SMART 三种失败给真实原因
 R-e93ba132	无闸待补		测｜tool_present 即时探测同步
-R-f1b6e247	无闸待补		测｜数值 Option/null，前端显示 —
+R-f1b6e247	部分	test:landscape-webserver:unsupported_disk_drops_placeholder_numbers test:landscape-webserver:supported_disk_keeps_numbers test:landscape-webserver:ups_view_keeps_missing_values_as_none test:landscape-webserver:smart_json_without_ata_keeps_counts_none	测｜后端数值 Option/null 与 SMART 不支持时清温度/通电/重映射占位数字已锁；前端统一显示 — 未覆盖
 R-952dec7c	无闸待补		测｜upsc 留空按默认段 ups 查询
 R-bf500b06	人工		220 无 UPS/SMART 正样本属现场
 R-a845c1ef	部分	test:landscape-webserver:names_must_be_iface_safe test:landscape-webserver:bond_cannot_be_its_own_slave	名字 1-15 位 [A-Za-z0-9_-]/禁 br-lan/禁自己列成员 已锁；409 bonding.conflict 与先拆再建在 async create_bonding 未覆盖

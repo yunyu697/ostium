@@ -59,13 +59,13 @@
 | 173 | R-beec9203 | 无闸待补 | — | - Compose 启停只做 `up -d --remove-orphans` / `down` / `restart`；删除项目必须停容器并不可逆移除目录，界面二次确认写明“不进回收站”。 |
 | 180 | R-8fa1c832 | 无闸待补 | — | - 快照创建是只读导出，不得改运行中的 DB / 运行态；首次列表可自动留一份 `baseline`，不得每次刷新重复创建。 |
 | 181 | R-67cbaf06 | 无闸待补 | — | - 恢复必须先校验快照可导入，再自动创建 `pre-restore <id>` 当前配置快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；接口返回 `restart_required=true`，由… |
-| 182 | R-d7fcd55c | 无闸待补 | — | - 坏快照、缺失快照、路径穿越 id 必须在写任何文件前拒绝；恢复失败不得留下半写入的初始化文件。 |
+| 182 | R-d7fcd55c | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 坏快照、缺失快照、路径穿越 id 必须在写任何文件前拒绝；恢复失败不得留下半写入的初始化文件。 |
 | 184 | R-751bedca | 无闸待补 | — | - 设置页入口固定在「数据」组，卡内动作顺序为查看 → 与当前对比 → 下载 → 恢复；恢复必须二次确认并说明“重启后生效”。 |
-| 189 | R-85bd004c | 无闸待补 | — | - 会话落 `LAND_HOME_PATH/safe-mode/session.json`，基线落同目录 `<id>.toml`，目录 `0700`、文件 `0600`；确认时限 60 秒，心跳每次续到“现在 + 60 … |
-| 190 | R-44635a03 | 无闸待补 | — | - 超时回滚不能依赖 Ostium 进程：应用前必须先用独立 systemd transient unit 起看门狗脚本，脚本自己 `mkdir` 锁保证同一会话只有一个；到达 `expires_at` 仍未确认时写回基… |
+| 189 | R-85bd004c | 部分 | test:landscape-webserver:session_roundtrip_uses_private_files test:landscape-webserver:heartbeat_extension_is_capped | - 会话落 `LAND_HOME_PATH/safe-mode/session.json`，基线落同目录 `<id>.toml`，目录 `0700`、文件 `0600`；确认时限 60 秒，心跳每次续到“现在 + 60 … |
+| 190 | R-44635a03 | 部分 | test:landscape-webserver:watchdog_timeout_restores_baseline_without_ostium_process test:landscape-webserver:watchdog_script_contains_rollback_contract | - 超时回滚不能依赖 Ostium 进程：应用前必须先用独立 systemd transient unit 起看门狗脚本，脚本自己 `mkdir` 锁保证同一会话只有一个；到达 `expires_at` 仍未确认时写回基… |
 | 191 | R-f2e0fe71 | 无闸待补 | — | - 看门狗在服务启动后由 `resume_on_start` 重新拉起；重复启动的那个因锁目录已存在直接退出，不得出现两个看门狗同时回滚。 |
 | 193 | R-7db38f7a | 无闸待补 | — | - `armed` 状态取消只清会话、不重启；`applied` 状态回滚必须先写回基线再请求重启。非 Linux 环境不提供自动重启，接口直接拒绝，不得假装成功。 |
-| 194 | R-851cb3e2 | 无闸待补 | — | - 会话文件损坏、id 不合法、快照缺失都必须在写任何初始化文件前拒绝；基线写入失败时不得留下半写入的 `ostium_init.toml`。 |
+| 194 | R-851cb3e2 | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 会话文件损坏、id 不合法、快照缺失都必须在写任何初始化文件前拒绝；基线写入失败时不得留下半写入的 `ostium_init.toml`。 |
 | 198 | R-65d0ec8a | 无闸待补 | — | - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed255… |
 | 199 | R-816294bc | 无闸待补 | — | - 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。 |
 | 201 | R-b898c269 | 无闸待补 | — | - 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/… |
@@ -118,7 +118,7 @@
 | 296 | R-35248a7f | 无闸待补 | — | - DNS `mark=redirect` 改变实际出口：`summary` 与 `final_verdict.egress` 必须优先写 redirect 目标（例如 `mihomo-tun`），不能继续写原 Flow… |
 | 298 | R-650c3234 | 无闸待补 | — | - 查询至少一个来源与一个目的，空查询不得猜默认路径；MAC、IPv4、IPv6、端口 0–65535 在前端校验，入向多一个 WAN link。结果区把后端六种状态原样展示，`unknown_reasons` 与只读说… |
 | 300 | R-7588bf10 | 有闸 | script:scripts/check_ui_rules.py | - 多卡页面必须覆盖全局 `.m3-detail-card { height: 100% }`；规则链页在 `.rc-card` 上改回 `height: auto`，否则查询卡与结果卡会各自撑成一屏，1440 空态也出… |
-| 304 | R-777a2500 | 无闸待补 | — | - 链路状态只对 `physical=true` 的接口展示；桥接、TUN、veth、loopback 只能显示“虚拟接口，无物理载波”，不得给它们挂“链路断开”红标。 |
+| 304 | R-777a2500 | 部分 | test:landscape-webserver:virtual_interfaces_are_not_marked_physical | - 链路状态只对 `physical=true` 的接口展示；桥接、TUN、veth、loopback 只能显示“虚拟接口，无物理载波”，不得给它们挂“链路断开”红标。 |
 | 306 | R-4df1ff6f | 无闸待补 | — | - 错误计数只累计 `rx_errors`、`tx_errors`、`collisions`、`crc_errors`；`rx_dropped`/`tx_dropped` 只展示，不参与红标，否则桥接接口会因正常丢包被误… |
 | 307 | R-1508eed5 | 无闸待补 | — | - 无 `ethtool` 时详情必须明写“速率、双工与 CRC 不可读”，不能只留空表；后端 `notes` 里的英文开发信息不进 UI。 |
 | 308 | R-da59ad7a | 人工 | — | - 220 的 `ens18`/`ens19` 是 Red Hat Virtio 网卡；装了 `ethtool` 也只报 `Speed: Unknown!`、`Duplex: Unknown! (255)`，`-S` 没… |
@@ -127,7 +127,7 @@
 | 317 | R-df024875 | 无闸待补 | — | - 创建是事务：建 VLAN → 拉起接口 → 建 DHCP → 写清单 → 应用 nft。`create_vlan` 只建 link 不拉起，必须显式 `change_dev_status(iface, true)`，… |
 | 318 | R-ded0fb28 | 无闸待补 | — | - 删除顺序：停并删 DHCP → 删 VLAN → 移除清单 → 重算 nft；清单为空时 `apply_nft` 必须删掉 `guest_networks.nft`，不能留旧规则。 |
 | 320 | R-20014f18 | 人工 | — | - 当前只覆盖 IPv4 与单一 `br-lan`；IPv6、多 LAN 桥、LAN 侧主动进入访客网的例外策略未实现，验收不得声称已覆盖。 |
-| 321 | R-218cafac | 无闸待补 | — | - 页面挂在「网络」组 `routes.guest-networks`，向导三步：命名与 VLAN → 地址与租期 → 确认；删除要二次确认并写明不可恢复。地址池留空时由后端从网关后一地址算到广播前一地址；前端确认页按同… |
+| 321 | R-218cafac | 部分 | test:landscape-webserver:default_range_skips_gateway_and_broadcast test:landscape-webserver:default_range_starts_after_gateway | - 页面挂在「网络」组 `routes.guest-networks`，向导三步：命名与 VLAN → 地址与租期 → 确认；删除要二次确认并写明不可恢复。地址池留空时由后端从网关后一地址算到广播前一地址；前端确认页按同… |
 | 322 | R-1aace541 | 人工 | — | - 220 无物理无线网卡（`lspci` 无 wireless），F2 验收用 `mac80211_hwsim`（`radios=3`）+ `hostapd v2.10` 走真实 mac80211/hostapd 路径… |
 | 326 | R-5dd9c6da | 无闸待补 | — | - 入口是结构化字段（SSID / 口令 / 频段 / 信道 / 隔离 / 地址池 / 租期），`hostapd.conf` 由服务端生成；`POST …/preview` 只回文本与 warnings、不落盘。裸 ho… |
 | 328 | R-767e8d8e | 无闸待补 | — | - 写 DHCP 之前必须过分区校验：`ZoneChecker` 只认接口配置库，内核里新出现的无线网卡要先 `change_zone(Lan)` 登记（`set_iface_config` 是 crate 私有）。已在… |
@@ -145,7 +145,7 @@
 | 357 | R-6dbd2ebe | 无闸待补 | — | - 自动回切等待期间状态是 `waiting_idle`，不 reset 任何连接；手动「强制回切」必须二次确认并明示会重置备线活动连接。 |
 | 366 | R-7e024789 | 无闸待补 | — | - 未安装工具、工具装了但连不上 NUT、盘不支持 SMART，三种情况都必须给出**真实原因**（`upsc`/`smartctl` 的 stderr 首行、或 `smartctl.messages[].string`… |
 | 367 | R-e93ba132 | 无闸待补 | — | - 工具存在性要即时探测，视图缓存不能与它打架：`upsc`/`smartctl` 不在时，`tool_present` 必须同步为 `false` 且原因改写成「未安装 NUT 客户端（upsc）…」「未安装 smar… |
-| 368 | R-f1b6e247 | 无闸待补 | — | - 数值一律 `Option`，缺就是 `null`，前端统一显示 `—`，不用 0 顶位。`smartctl` 报 `smart_support.available=false` 时，`temperature.curr… |
+| 368 | R-f1b6e247 | 部分 | test:landscape-webserver:unsupported_disk_drops_placeholder_numbers test:landscape-webserver:supported_disk_keeps_numbers test:landscape-webserver:ups_view_keeps_missing_values_as_none test:landscape-webserver:smart_json_without_ata_keeps_counts_none | - 数值一律 `Option`，缺就是 `null`，前端统一显示 `—`，不用 0 顶位。`smartctl` 报 `smart_support.available=false` 时，`temperature.curr… |
 | 371 | R-952dec7c | 无闸待补 | — | - 零参 `upsc` 会报 `invalid UPS definition`：`ups_name` 留空一律按 NUT 默认段 `ups` 去查，并把实际查的段名回写 `name`，界面上看到的名字必须是真的那个。 |
 | 374 | R-bf500b06 | 人工 | — | - 220 无 UPS、`sda` 是 QEMU 虚拟盘（`smart_support.available=false`），正样本（`on_battery`/`low_battery`、真实温度与坏道）在本机阻塞，只能验… |
 | 378 | R-a845c1ef | 部分 | test:landscape-webserver:names_must_be_iface_safe test:landscape-webserver:bond_cannot_be_its_own_slave | - 一台机器只允许一个聚合口：已存在聚合口时再建一律 `409 bonding.conflict`，换成员或换模式必须先拆再建，不做「就地改成员」。聚合口名 1–15 位 `[A-Za-z0-9_-]`，禁止 `br-l… |

@@ -827,6 +827,32 @@ mod tests {
         assert!(iface.notes.iter().any(|n| n.contains("未调用 ethtool")));
     }
 
+    /// AGENTS §11 硬句 R-777a2500：带 `device` 的才是物理口；桥、veth、TUN 这类无 `device`
+    /// 归 `virtual`，type 772 的 loopback 单独归 `loopback`——两者 `physical=false`，
+    /// 前端据此不展示链路状态、不挂「链路断开」红标。
+    #[test]
+    fn virtual_interfaces_are_not_marked_physical() {
+        let temp = tempfile::tempdir().unwrap();
+        fixture_iface(temp.path(), "ens18");
+        fs::create_dir_all(temp.path().join("net/ens18/device")).unwrap();
+        fixture_iface(temp.path(), "br-lan");
+        fixture_iface(temp.path(), "veth0");
+        let lo = temp.path().join("net/lo");
+        write(&lo.join("type"), "772\n");
+        write(&lo.join("operstate"), "unknown\n");
+
+        let (_, interfaces, _) = sample_root(&temp.path().join("net"), false);
+        let grab = |name: &str| interfaces.iter().find(|i| i.name == name).unwrap();
+        assert!(grab("ens18").physical);
+        assert_eq!(grab("ens18").kind, "physical");
+        for name in ["br-lan", "veth0"] {
+            assert!(!grab(name).physical, "{name} 不得判成物理口");
+            assert_eq!(grab(name).kind, "virtual");
+        }
+        assert!(!grab("lo").physical);
+        assert_eq!(grab("lo").kind, "loopback");
+    }
+
     #[test]
     fn parses_ethtool_settings() {
         let text = "Settings for ens18:\n\

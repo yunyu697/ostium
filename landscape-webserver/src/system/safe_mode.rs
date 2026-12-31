@@ -205,8 +205,19 @@ fn clear_session(home: &FsPath) {
     let _ = fs::remove_file(session_path(home));
 }
 
+fn is_expired_at(session: &SafeModeSession, now: u64) -> bool {
+    session.expires_at <= now
+}
+
 fn is_expired(session: &SafeModeSession) -> bool {
-    session.expires_at <= now_secs()
+    is_expired_at(session, now_secs())
+}
+
+/// 心跳把确认时限续到「现在 + 60 秒」，但不得超过开启后的 30 分钟上限
+/// （AGENTS §11 硬句 R-85bd004c）。
+fn extend_heartbeat(session: &mut SafeModeSession, now: u64) {
+    session.heartbeat_at = now;
+    session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
 }
 
 fn status_snapshot(home: &FsPath) -> SafeModeStatus {
@@ -285,8 +296,7 @@ fn mark_network_applied(
     let now = now_secs();
     session.state = "applied".into();
     session.applied_revision = Some(label.to_string());
-    session.heartbeat_at = now;
-    session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+    extend_heartbeat(session, now);
     if let Err(error) = save_session(home, session) {
         let _ = rollback_to_baseline(home, session, "state write failed");
         return Err(error);
@@ -739,8 +749,7 @@ async fn heartbeat_safe_mode(
         return Err(LandscapeApiError::SafeModeConflict("安全模式已超时，正在回滚".into()));
     }
     let now = now_secs();
-    session.heartbeat_at = now;
-    session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+    extend_heartbeat(&mut session, now);
     save_session(home, &session)?;
     LandscapeApiResp::success(status_snapshot(home))
 }
@@ -785,8 +794,7 @@ async fn apply_safe_mode(
             && !is_expired(&session)
         {
             let now = now_secs();
-            session.heartbeat_at = now;
-            session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+            extend_heartbeat(&mut session, now);
             save_session(home, &session)?;
             return LandscapeApiResp::success(SafeModeApplyResult {
                 session_id: session.id,
@@ -808,8 +816,7 @@ async fn apply_safe_mode(
     session.state = "applied".into();
     session.applied_revision = Some(meta.id.clone());
     session.backup_revision = Some(backup.id.clone());
-    session.heartbeat_at = now;
-    session.expires_at = (now + CONFIRM_SECONDS).min(session.max_expires_at);
+    extend_heartbeat(&mut session, now);
     if let Err(error) = save_session(home, &session) {
         // 配置已经写上去了，状态写不下就立刻回滚，别留一个没人管的变更。
         let _ = rollback_to_baseline(home, &session, "state write failed");
@@ -974,13 +981,21 @@ mod tests {
         }
     }
 
+    /// AGENTS §11 硬句 R-85bd004c：心跳续到「现在 + 60 秒」，封顶 30 分钟；到点即过期。
     #[test]
     fn heartbeat_extension_is_capped() {
-        let now = now_secs();
+        let now = 1_000_000;
         let mut session = session_for_test();
-        session.max_expires_at = now + 30;
+        session.max_expires_at = now + MAX_SECONDS;
         session.expires_at = now + 10;
-        session.expires_at = (now + 60).min(session.max_expires_at);
+        extend_heartbeat(&mut session, now);
+        assert_eq!(session.heartbeat_at, now);
+        assert_eq!(session.expires_at, now + CONFIRM_SECONDS);
+        assert!(!is_expired_at(&session, now + CONFIRM_SECONDS - 1));
+        assert!(is_expired_at(&session, now + CONFIRM_SECONDS));
+
+        session.max_expires_at = now + 30;
+        extend_heartbeat(&mut session, now);
         assert_eq!(session.expires_at, now + 30);
     }
 
