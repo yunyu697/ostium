@@ -16,6 +16,7 @@
   - `POST /interfaces/zone`（同区、未确认）→ `409 iface.zone_change_would_lockout`，同样不掉线；
   - `DELETE /interfaces/vlan/nosuchvlan` → `404 iface.not_found`，不掉线；
   - 安全模式 `session=null`（本次没有挂起事务），说明拒绝发生在任何副作用之前；`outcome` 里那条 `rolled_back / heartbeat timeout / network:change_iface_status` 是 09:43 那次历史回滚，未被覆盖。
+- 发版：tag `v26.15.1`（`a5478e40`）→ `Build and Release` 十 job 全绿，Release 22 个资产（`ostium-webserver-x86_64` 63,299,664 B、`static.zip` 2,934,528 B、`ostium-update.json` 1,453 B、`openapi.json` 1,251,606 B、`SHASUM256sum.txt` 1,979 B 等）。`26.15.0` 未单独打 tag，一并并在本版产物里。
 
 ## 26.15.0 — 2026-12-31
 
