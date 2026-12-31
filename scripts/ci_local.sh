@@ -298,6 +298,8 @@ scripts_check() {
     python3 scripts/check_nullable_docs.py --self-test >/dev/null || return 1
     python3 scripts/check_nullable_docs.py || return 1
     interceptor_check
+    # 规则→闸对照表：AGENTS.md 每条硬句都要入表，标了「有闸」的闸必须真实存在且被接上。
+    python3 scripts/rule_gates.py || return 1
 }
 
 # ---------- frontend api interceptors ----------
