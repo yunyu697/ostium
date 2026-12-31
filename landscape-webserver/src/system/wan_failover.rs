@@ -28,7 +28,7 @@ use uuid::Uuid;
 use crate::LandscapeApp;
 use crate::api::LandscapeApiResp;
 use crate::error::{LandscapeApiError, LandscapeApiResult};
-use crate::system::wan_quality::ping_host;
+use crate::system::wan_quality::{PingStats, ping_host};
 
 const CONFIG_FILE: &str = "wan_failover.json";
 const STATE_FILE: &str = "wan_failover_state.json";
@@ -485,6 +485,20 @@ async fn probe_link(link: &ResolvedLink, config: &WanFailoverConfig) -> LinkRunt
         // host 路由只服务于本轮探测；失败也尝试清掉，避免残留影响主机路由。
         let _ = set_probe_host_route(link, host, false).await;
     }
+    probe_runtime_from(result, config, ts)
+}
+
+/// 把一轮 `ping_host` 结果翻译成链路运行态。
+///
+/// 判据只有一句：失败必须带得走的原因。成功样本要给出丢包/延迟读数，
+/// 100% 丢包样本要判不健康并把「丢包多少、阈值多少」写进 `last_error`，
+/// `ping_host` 返回的 Err（接口不存在、目标不可达）原样透出，不许换成
+/// 一句「探测失败」把原因吞掉。抽成纯函数就是为了这条能被单测直接喂样本。
+fn probe_runtime_from(
+    result: Result<Option<PingStats>, String>,
+    config: &WanFailoverConfig,
+    ts: u64,
+) -> LinkRuntime {
     match result {
         Ok(Some(stats)) => {
             let loss_bad = stats.loss_pct > config.max_loss_pct;
@@ -1370,6 +1384,180 @@ mod tests {
                 "手动回切，已重置备线活动连接",
             ],
         );
+    }
+
+    /// AGENTS §11 硬句 R-2728de9d：失败必须能看见原因，验收至少覆盖一次真实成功样本
+    /// 与一次真实 100% 丢包 / 错误样本。
+    #[test]
+    fn probe_reports_visible_reasons_for_success_and_full_loss_samples() {
+        let cfg = config();
+
+        // 真实成功样本：0% 丢包 + 12.5 ms，判健康且不编造错误。
+        let ok = probe_runtime_from(
+            Ok(Some(PingStats {
+                sent: 3,
+                received: 3,
+                loss_pct: 0.0,
+                rtt_avg_ms: Some(12.5),
+                rtt_min_ms: Some(11.0),
+                rtt_max_ms: Some(14.0),
+                jitter_ms: Some(1.5),
+            })),
+            &cfg,
+            100,
+        );
+        assert_eq!(ok.healthy, Some(true));
+        assert_eq!(ok.loss_pct, Some(0.0));
+        assert_eq!(ok.rtt_avg_ms, Some(12.5));
+        assert_eq!(ok.last_error, None, "成功样本不许带错误文案");
+        assert_eq!(ok.last_probe_ts, Some(100));
+
+        // 真实 100% 丢包样本：判不健康，且原因里写清丢包读数与阈值。
+        let dead = probe_runtime_from(
+            Ok(Some(PingStats {
+                sent: 3,
+                received: 0,
+                loss_pct: 100.0,
+                rtt_avg_ms: None,
+                rtt_min_ms: None,
+                rtt_max_ms: None,
+                jitter_ms: None,
+            })),
+            &cfg,
+            101,
+        );
+        assert_eq!(dead.healthy, Some(false));
+        assert_eq!(dead.loss_pct, Some(100.0));
+        let reason = dead.last_error.expect("100% 丢包必须给原因");
+        assert!(reason.contains("丢包 100.0%"), "{reason}");
+        assert!(reason.contains("阈值 20.0%"), "{reason}");
+
+        // 「接口不存在」「目标不可达」这类 Err 必须原样透出，不许换成一句「探测失败」。
+        for raw in ["接口 `eth9` 不存在", "ping: connect: Network is unreachable"] {
+            let failed = probe_runtime_from(Err(raw.to_string()), &cfg, 102);
+            assert_eq!(failed.healthy, Some(false));
+            assert_eq!(failed.last_error.as_deref(), Some(raw));
+        }
+
+        // 没有统计输出不能当 0 ms 成功样本。
+        let empty = probe_runtime_from(Ok(None), &cfg, 103);
+        assert_eq!(empty.healthy, Some(false));
+        assert_eq!(empty.loss_pct, Some(100.0));
+        assert_eq!(empty.last_error.as_deref(), Some("ping 无统计输出"));
+    }
+
+    /// AGENTS §11 硬句 R-695f09db：探测复用 G1 的 `ping_host`，按各 WAN link 的
+    /// `section_iface_name()` 绑定；默认出口只有一个，非当前链路靠临时 `probe_host`
+    /// host 路由独立探测。
+    #[test]
+    fn probe_reuses_shared_ping_host_bound_to_each_link_iface() {
+        let src = include_str!("wan_failover.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+
+        // 复用 G1 的实现，不另起一套 ping。
+        assert!(
+            production.contains("use crate::system::wan_quality::{PingStats, ping_host};"),
+            "探测必须复用 wan_quality::ping_host"
+        );
+        assert!(
+            !production.contains("Command::new(\"ping\")"),
+            "不许自己再起 ping 进程：复用后重放/超时口径才一致"
+        );
+
+        // 绑定用 section_iface_name（eth0 / ppp0 这类真正下发到内核的名字），不用配置名。
+        let resolve = between(
+            production,
+            "async fn resolve_link",
+            "/// 给 `probe_host` 加/删一条仅走本链路的 host 路由",
+        );
+        assert!(resolve.contains("iface: link.section_iface_name().to_string()"));
+        assert!(!resolve.contains("iface: link.attach_iface_name"));
+
+        // 每条链路先装 /32 host 路由再探测，探完无论成败都拆掉。
+        let probe = between(production, "async fn probe_link", "fn probe_runtime_from");
+        assert_order(
+            probe,
+            &[
+                "set_probe_host_route(link, host, true).await",
+                "ping_host(&link.iface, &config.probe_host, 3).await",
+                "set_probe_host_route(link, host, false).await",
+            ],
+        );
+
+        // host 路由是 /32，走本链路网关与本链路 dev，不是改全局默认路由。
+        let route = between(production, "async fn set_probe_host_route", "async fn probe_link");
+        assert!(route.contains("format!(\"{host}/32\")"));
+        assert!(route.contains("command.arg(\"via\").arg(gateway.to_string())"));
+        assert!(route.contains("command.arg(\"dev\").arg(&link.iface)"));
+        assert!(!route.contains("\"default\""), "探测路由不许动全局默认路由");
+    }
+
+    /// AGENTS §11 硬句 R-ee621ed1：故障转移只切 `Flow 0` 的默认出口——内核 IPv4 默认
+    /// 路由与 eBPF 默认槽共用同一选择器，显式 Flow 的出口不受影响。
+    #[test]
+    fn failover_selection_moves_only_the_flow_zero_default_egress() {
+        let src = include_str!("wan_failover.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+
+        // 唯一出口写入点：单个 RouteOwner::Link 交给选择器（多元素 = 会变成多默认出口）。
+        let apply = between(production, "let should_apply_selection =", "let store = STORE.lock()");
+        assert_order(
+            apply,
+            &[
+                "if should_apply_selection",
+                "set_wan_default_selection(Some(vec![RouteOwner::Link(applied.expect(\"active\"))]))",
+                "check_egress_route(app, applied, now).await",
+            ],
+        );
+
+        // 故障转移自身不下发数据面：默认槽、显式 Flow 表、内核默认路由都不直接写。
+        for forbidden in [
+            "replace_wan_slots_v4",
+            "replace_lan_default_slots_v4",
+            "sync_kernel_default_ipv4",
+            "flow_match_map",
+            "flow4_ip_map",
+        ] {
+            assert!(
+                !production.contains(forbidden),
+                "故障转移不许直接写 {forbidden}：出口只经 set_wan_default_selection 收敛"
+            );
+        }
+
+        // 选择器是唯一写者，且它只写 Flow 0 槽。
+        let core_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../landscape-core/src/route/wan.rs");
+        let core = std::fs::read_to_string(&core_path)
+            .unwrap_or_else(|e| panic!("读不到 {}：{e}", core_path.display()));
+        let setter = between(
+            &core,
+            "pub async fn set_wan_default_selection",
+            "pub async fn get_wan_default_selection",
+        );
+        assert!(setter.contains("wan_default_selection.write()"));
+        assert!(setter.contains("self.refresh_default_router().await"));
+        assert!(!setter.contains("_slots_v4"), "选择器本身不直接写槽，写槽只在 refresh 里");
+
+        let ipv4 =
+            between(&core, "fn sync_default_ipv4_wan_route", "fn sync_default_ipv6_wan_route");
+        assert!(ipv4.contains("replace_wan_slots_v4(0,"), "IPv4 默认槽必须是 Flow 0");
+        assert!(ipv4.contains("del_wan_slots_v4(0)"));
+        assert!(!ipv4.contains("replace_wan_slots_v4(1"), "不许写非 0 槽：那是显式 Flow 的出口");
+
+        let ipv6 = between(
+            &core,
+            "fn sync_default_ipv6_wan_route",
+            "/// Pick the LAN-only default target",
+        );
+        assert!(ipv6.contains("replace_wan_slots_v6(0,"));
+        assert!(ipv6.contains("del_wan_slots_v6(0)"));
+        assert!(!ipv6.contains("replace_wan_slots_v6(1"));
+
+        let refresh =
+            between(&core, "pub async fn refresh_default_router", "/// Keep the return half");
+        for forbidden in ["flow_match_map", "flow4_ip_map", "flow4_dns_map", "flow_config"] {
+            assert!(!refresh.contains(forbidden), "刷新默认出口不许碰显式 Flow 的 {forbidden}");
+        }
     }
 
     fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {

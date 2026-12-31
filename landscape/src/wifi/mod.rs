@@ -135,10 +135,7 @@ pub async fn create_wifi_service(
                 }
             }
         }
-        // kill 之后必须 wait 回收：否则 hostapd 变成 <defunct> 僵尸挂在服务进程下，
-        // 每轮「重新配置 / 拆除」都会留下一条，长跑会堆满进程表。
-        let _ = child.kill();
-        let _ = child.wait();
+        kill_and_reap(&mut child);
         tracing::info!("Sent worker thread exit signal");
         let _ = other_tx.send(());
         delete_config(&iface_name);
@@ -149,6 +146,16 @@ pub async fn create_wifi_service(
     tracing::info!("Worker thread exited");
 
     service_status.just_change_status(ServiceStatus::Stop);
+}
+
+/// hostapd 子进程收尾：`kill()` 之后必须 `wait()` 回收。
+///
+/// 只 kill 不 wait 时子进程会以 `<defunct>` 挂在服务进程下，每轮「重配 / 拆除」
+/// 都留一条，长跑会把进程表堆满。单独拎成函数是为了单测能直接喂一个真子进程，
+/// 而不是靠读源码断言「看起来写了 wait」。
+fn kill_and_reap(child: &mut std::process::Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 fn write_config(iface_name: &str, config: &str) -> Result<String, ()> {
@@ -245,5 +252,61 @@ impl WifiServiceManagerService {
 
         let store = store_service.wifi_service_store();
         Ok(Self { service, store })
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::kill_and_reap;
+    use std::{process::Child, time::Duration};
+
+    fn spawn_sleeper() -> Child {
+        std::process::Command::new("sleep").arg("60").spawn().expect("spawn sleep 60")
+    }
+
+    fn proc_exists(pid: u32) -> bool {
+        std::path::Path::new(&format!("/proc/{pid}")).exists()
+    }
+
+    /// `/proc/<pid>/stat` = `pid (comm) state ...`；`comm` 里没有 `)`，取 `)` 之后第一个字段。
+    fn proc_state(pid: u32) -> String {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        stat.split(')')
+            .nth(1)
+            .and_then(|rest| rest.split_whitespace().next())
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    /// R-2478dc96 正面：真子进程走 `kill_and_reap`，`/proc/<pid>` 必须消失。
+    #[test]
+    fn killed_child_is_reaped_so_no_defunct_is_left() {
+        let mut child = spawn_sleeper();
+        let pid = child.id();
+        assert!(proc_exists(pid), "/proc/{pid} 应先真实存在，否则这条测试本身没测到东西");
+        kill_and_reap(&mut child);
+        assert!(
+            !proc_exists(pid),
+            "kill 之后没有回收：/proc/{pid} 还在，说明子进程以 <defunct> 挂着"
+        );
+    }
+
+    /// R-2478dc96 反面：只 `kill()` 不 `wait()` 必须留下僵尸条目——证明上面那条闸会红。
+    #[test]
+    fn kill_without_wait_leaves_a_defunct_entry() {
+        let mut child = spawn_sleeper();
+        let pid = child.id();
+        let _ = child.kill();
+        let mut state = String::new();
+        for _ in 0..50 {
+            state = proc_state(pid);
+            if state == "Z" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(proc_exists(pid), "只 kill 不 wait：/proc/{pid} 应仍在（僵尸形态）");
+        assert_eq!(state, "Z", "只 kill 不 wait 时进程状态应为僵尸 Z");
+        let _ = child.wait(); // 收尾回收，别把僵尸留给测试进程
     }
 }

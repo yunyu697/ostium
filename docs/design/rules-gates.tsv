@@ -101,7 +101,7 @@ R-09562323	部分	test:landscape-webserver:quota_rejects_zero_limit	测｜用量
 R-4adf2a62	有闸	test:landscape-webserver:state_key_prefers_mac_and_falls_back_to_entry_uuid test:landscape-webserver:legacy_state_without_blocked_schedule_quota_fields_still_loads test:landscape-webserver:persist_writes_state_atomically_with_private_permissions	测｜状态键 MAC 优先退化 entry:<uuid>，旧状态默认值兼容，state.json 0700/0600 原子替换
 R-5597a80e	部分	test:landscape-webserver:blocked_selection_drops_resumed_expired_and_open_controls test:landscape-webserver:next_transition_is_the_nearest_boundary test:landscape-webserver:audit_ring_keeps_only_latest_entries	测｜下发只取阻断控制与最近翻转点已锁；30 秒 tick 收敛与 schedule_blocked/open 审计写入在 async 未覆盖
 R-df03920f	无闸待补		测｜阻断权威点在 TC ingress
-R-e53d9bd3	无闸待补		测｜map 显式 pin
+R-e53d9bd3	有闸	script:scripts/check_rule_static.py	check_rule_static 静态判：device_guard_blocked_mac 无 LIBBPF_PIN_BY_NAME、skel 绑定写死 false、由 pin_and_reuse_map 复用已有 pin（ebpf 需 CAP_BPF，运行态不在门禁矩阵，静态判 + 注入自测）
 R-67b04d8d	有闸	script:scripts/check_rule_static.py	静｜check_rule_static 检查 trace_rule_chain 与 load_snapshot 块内无写调用，自测含注入红样例
 R-c5591eeb	有闸	test:landscape-webserver:stage_order_and_direction_skip_semantics test:landscape-webserver:inbound_nat_hits_and_resolves_device_target	测｜出向六段顺序与入向 Flow/Egress/DNS/Proxy 显式 skipped 已锁
 R-e4be36cc	有闸	test:landscape-webserver:same_prefix_prefers_lower_flow_id_and_default_flow_uses_scope_targets test:landscape-webserver:default_flow_without_scope_egress_is_unknown_not_allow test:landscape-webserver:ip_prefix_beats_mac_and_honours_longest_prefix test:landscape-webserver:mac_flow_beats_default_and_reports_wan_egress	测｜IP 优先于 MAC、最长前缀、同前缀取小 flow_id、Flow 0 取 default_lan scope 目标且无目标不判放行已锁
@@ -129,13 +129,13 @@ R-6b72d2c2	有闸	test:landscape-webserver:wifi_ap_apply_inherits_stored_update_
 R-bd92b7bc	部分	test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:nft_rules_block_both_directions_and_respect_isolation	测｜ap_isolate=1/0 与 nft 双向 drop/无 drop 已锁；isolation=false 删表动作在 async 未覆盖
 R-218c2c15	有闸	script:scripts/check_api_interceptors.py	§11 接口层拦截器接线
 R-b238ebb6	有闸	test:landscape-webserver:empty_passphrase_inherits_saved_one test:landscape-webserver:preview_masks_inherited_passphrase test:landscape-webserver:rejects_short_passphrase	测｜空口令沿用旧配置与预演打码已锁；前端放行空口令联动未覆盖
-R-2478dc96	无闸待补		测｜子进程 kill 后 wait 回收
+R-2478dc96	有闸	test:landscape:killed_child_is_reaped_so_no_defunct_is_left	hostapd 子进程 kill() 之后 wait() 回收：抽出 kill_and_reap 后喂真子进程，正面断言 /proc/<pid> 消失、反面断言只 kill 留僵尸 Z（landscape 由 test-daemon 跑）
 R-b61b885e	有闸	test:landscape-webserver:default_route_uses_lowest_metric_gateway test:landscape-webserver:default_targets_follow_detected_route test:landscape-webserver:config_bounds_targets_ids_hosts_and_iface test:landscape-webserver:rejects_interval_out_of_range test:landscape-webserver:rejects_shell_chars_in_host test:landscape-webserver:rejects_duplicate_ids	测｜默认路由解析与两默认目标、8 个上限/间隔 5–300、id 与 host 字符集、接口存在性校验均已锁
 R-636555d1	有闸	test:landscape-webserver:persist_json_writes_private_dir_and_atomic_file test:landscape-webserver:history_caps_at_max_and_view_returns_last_120 test:landscape-webserver:changed_target_ids_reset_only_when_host_or_iface_changes	测｜落盘目录 0700/文件 0600 与临时文件改名替换、720 样本上限与 120 视图、同 id 换 host/iface 清旧样本均已锁
 R-f2e9237b	有闸	vitest:src/lib/wan/quality_status.test.ts:maps+clean+and+partial+loss+samples+to+healthy+and+degraded vitest:src/lib/wan/quality_status.test.ts:maps+full+loss+to+unreachable vitest:src/lib/wan/quality_status.test.ts:maps+error-only+rounds+to+unreachable+and+empty+rounds+to+wait_probe vitest:src/lib/wan/quality_status.test.ts:never+turns+a+missing+or+non-finite+loss+into+healthy vitest:src/lib/wan/quality_status.test.ts:lets+master+or+target+disabled+win+over+any+sample	测｜四态+待探测提成纯函数并单测；Vue 只按 STATUS_CLASS/STATUS_KEY 查表
-R-2728de9d	无闸待补		测｜失败原因可见（成功+100% 丢包样本）
-R-ee621ed1	无闸待补		测｜故障转移只切 Flow 0
-R-695f09db	无闸待补		测｜探测复用 ping_host 并绑链路
+R-2728de9d	有闸	test:landscape-webserver:probe_reports_visible_reasons_for_success_and_full_loss_samples	探测结果翻译抽成纯函数：成功样本 0%/12.5ms 判健康无错误文案、100% 丢包判不健康且原因带读数与阈值、Err（接口不存在/不可达）原样透出、无统计输出不算 0ms 成功
+R-ee621ed1	有闸	test:landscape-webserver:failover_selection_moves_only_the_flow_zero_default_egress	锁「故障转移只经 set_wan_default_selection 单个 RouteOwner::Link」「自身不下发数据面」，并回读 landscape-core：选择器只写 Flow 0 槽（replace_wan_slots_v4(0)/v6(0)）、refresh 不碰显式 Flow 表
+R-695f09db	有闸	test:landscape-webserver:probe_reuses_shared_ping_host_bound_to_each_link_iface	锁「复用 wan_quality::ping_host、不许自起 ping 进程」「iface 取 section_iface_name」「先装 /32 host 路由→探测→拆掉」与「via 网关 + dev 本链路、不动全局默认路由」
 R-6dbd2ebe	有闸	test:landscape-webserver:waiting_idle_holds_connections_and_force_failback_is_manual_only vitest:src/lib/rules_batch18.test.ts:wan+failover+waiting+idle+holds+sessions+and+manual+force+failback+asks+confirmation	锁粘性等待只置 waiting_idle，不切默认出口也不清连接；强制回切只在手动按钮点击后经二次确认调用，中英文案明示重置备线活动连接
 R-7e024789	有闸	test:landscape-webserver:ups_and_smart_failures_keep_real_reason_and_never_look_healthy	锁 UPS/SMART 失败原因取 stderr 首行或 smartctl.messages 首条，不支持 SMART/无输出均 available=false、state=unavailable，不显示在线正常
 R-e93ba132	有闸	test:landscape-webserver:snapshot_rewrites_missing_tools_and_keeps_disk_sys_fields	锁 snapshot_from 每次即时 which_tool(upsc/smartctl) 并交 snapshot_with_tools；缺工具同步改 tool_present=false、不可用原因，保留磁盘型号与容量

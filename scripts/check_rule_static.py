@@ -15,6 +15,9 @@ id 与它在 AGENTS.md 的行号。为什么要它：这几条硬句此前只写
   R-6bb89386  release_220.sh 必须构建并上传前端（build_webpage.sh + deploy --web）
   R-354eaaf9  宿主不得存在第二份构建副本缓存（~/ostium/target）
   R-67b04d8d  规则链解释接口只读：trace_rule_chain / load_snapshot 不得含写配置或下发调用
+  R-e53d9bd3  设备阻断 map `device_guard_blocked_mac` 不靠 `LIBBPF_PIN_BY_NAME` 自动 pin，
+              绑定写死 false 并显式 `pin_and_reuse_map` 复用已有 pin（要真跑得 CAP_BPF，
+              这条只能静态判，但判的是「重建会不会换掉正在生效的阻断」这个真实失效面）
 
 用法：
   python3 scripts/check_rule_static.py            # 体检（红 = exit 1）
@@ -37,6 +40,9 @@ CARGO = ROOT / "Cargo.toml"
 HOOKS_INSTALLER = ROOT / "scripts/install_hooks.sh"
 HOOK_NAMES = ("pre-commit", "pre-push")
 RULE_TRACE = ROOT / "landscape-webserver/src/services/rule_trace.rs"
+DEVICE_GUARD_HEADER = ROOT / "landscape-ebpf/src/bpf/route/device_guard.h"
+DEVICE_GUARD_SKEL = ROOT / "landscape-ebpf/src/bpf_rs/tc_lan_ingress_route.skel.rs"
+DEVICE_GUARD_CHAIN = ROOT / "landscape-ebpf/src/chain/xdp_lan_route.rs"
 RULE_TRACE_WRITE = re.compile(
     r"\.(?:create|update|delete|insert|upsert|save|apply|publish|reload|restart"
     r"|set_[a-z_]+|add_[a-z_]+|remove_[a-z_]+)\s*\(")
@@ -205,6 +211,40 @@ def check_rule_trace_readonly(text: str) -> list[str]:
     return errs
 
 
+DEVICE_GUARD_PIN = re.compile(
+    r"pin_and_reuse_map\(\s*&mut\s+[\w.]*\.maps\.device_guard_blocked_mac\s*,"
+    r"\s*&paths\.device_guard_blocked_mac\s*,?\s*\)")
+
+
+def check_device_guard_pin(header: str, skel: str, chain: str) -> list[str]:
+    """R-e53d9bd3：`device_guard_blocked_mac` 不靠 `LIBBPF_PIN_BY_NAME` 自动 pin。
+
+    阻断权威点是 LAN ingress TC 上这张 map，用户态按 MAC 往里写。自动 pin 会在
+    「重建 skel」时换掉已有 map（旧 pin 被覆盖、新对象从空 map 起步），正在被阻断
+    的设备就静默解封了。所以绑定必须显式 `false`，由 Rust 侧 `pin_and_reuse_map`
+    复用已有 pin。
+    """
+    errs: list[str] = []
+    m = re.search(r"\}?\s*device_guard_blocked_mac\s+SEC\(\"\.maps\"\);", header)
+    if not m:
+        errs.append("device_guard.h 里找不到 device_guard_blocked_mac SEC(\".maps\") 定义")
+    else:
+        start = header.rfind("struct {", 0, m.start())
+        mdecl = header[start if start >= 0 else 0 : m.end()]
+        if "LIBBPF_PIN_BY_NAME" in mdecl:
+            errs.append("device_guard_blocked_mac 带 LIBBPF_PIN_BY_NAME：重建时会换掉已有 pin map")
+    if re.search(r'map\(\s*"device_guard_blocked_mac"\s*,\s*true\s*\)', skel):
+        errs.append("skel 绑定把 device_guard_blocked_mac 的 pin_by_name 打开成了 true")
+    if not re.search(r'map\(\s*"device_guard_blocked_mac"\s*,\s*false\s*\)', skel):
+        errs.append('skel 绑定缺显式 map("device_guard_blocked_mac", false)')
+    if not DEVICE_GUARD_PIN.search(chain):
+        errs.append("xdp_lan_route.rs 没有 pin_and_reuse_map(&mut ...maps.device_guard_blocked_mac, "
+                    "&paths.device_guard_blocked_mac)：不是显式复用 pin")
+    if re.search(r"pin_or_reuse_map\([\s\S]{0,200}device_guard_blocked_mac", chain):
+        errs.append("device_guard_blocked_mac 用了 pin_or_reuse_map：必须是 pin_and_reuse_map")
+    return errs
+
+
 def scan_members() -> dict[str, bool]:
     out: dict[str, bool] = {}
     for m in _members(CARGO.read_text(encoding="utf-8")):
@@ -296,6 +336,49 @@ def self_test() -> int:
         expect("rule_trace_readonly", check_rule_trace_readonly(rt_bad), True)
         expect("rule_trace_readonly", check_rule_trace_readonly("async fn trace_rule_chain() {}\n"), True)
 
+        dg_header = (
+            "struct {\n"
+            "    __uint(type, BPF_MAP_TYPE_HASH);\n"
+            "    __uint(max_entries, 1024);\n"
+            "} device_guard_blocked_mac SEC(\".maps\");\n"
+        )
+        dg_skel = '            .map("device_guard_blocked_mac", false)\n'
+        dg_chain = (
+            "    crate::bpf_ctx!(\n"
+            "        pin_and_reuse_map(\n"
+            "            &mut intro_open_skel.maps.device_guard_blocked_mac,\n"
+            "            &paths.device_guard_blocked_mac\n"
+            "        ),\n"
+            '        "tc_lan_ingress_route pin device_guard_blocked_mac"\n'
+            "    )?;\n"
+        )
+        expect("device_guard_pin", check_device_guard_pin(dg_header, dg_skel, dg_chain), False)
+        expect(
+            "device_guard_pin",
+            check_device_guard_pin(
+                dg_header.replace(
+                    "__uint(max_entries, 1024);",
+                    "__uint(max_entries, 1024);\n    __uint(map_flags, 1 | LIBBPF_PIN_BY_NAME);",
+                ),
+                dg_skel,
+                dg_chain,
+            ),
+            True,
+        )
+        expect(
+            "device_guard_pin",
+            check_device_guard_pin(dg_header, dg_skel.replace("false", "true"), dg_chain),
+            True,
+        )
+        expect("device_guard_pin", check_device_guard_pin(dg_header, dg_skel, ""), True)
+        expect(
+            "device_guard_pin",
+            check_device_guard_pin(
+                dg_header, dg_skel, dg_chain.replace("pin_and_reuse_map", "pin_or_reuse_map")
+            ),
+            True,
+        )
+
         (Path(td2.name) / "ostium" / "target").mkdir(parents=True)
         expect("build_copy", check_build_copy(Path(td2.name)), True)
         (Path(td2.name) / "ostium" / "target").rmdir()
@@ -345,6 +428,18 @@ def main() -> int:
     report("R-6bb89386", check_release_web(RELEASE.read_text(encoding="utf-8")))
     report("R-354eaaf9", check_build_copy(Path.home()))
     report("R-67b04d8d", check_rule_trace_readonly(RULE_TRACE.read_text(encoding="utf-8")))
+    for f in (DEVICE_GUARD_HEADER, DEVICE_GUARD_SKEL, DEVICE_GUARD_CHAIN):
+        if not f.is_file():
+            fails.append(f"R-e53d9bd3 缺文件：{f.relative_to(ROOT)}")
+    if all(f.is_file() for f in (DEVICE_GUARD_HEADER, DEVICE_GUARD_SKEL, DEVICE_GUARD_CHAIN)):
+        report(
+            "R-e53d9bd3",
+            check_device_guard_pin(
+                DEVICE_GUARD_HEADER.read_text(encoding="utf-8"),
+                DEVICE_GUARD_SKEL.read_text(encoding="utf-8"),
+                DEVICE_GUARD_CHAIN.read_text(encoding="utf-8"),
+            ),
+        )
     if in_ci():
         print("  ⏭ R-354eaaf9 只查宿主 home 下的旧克隆：CI runner 上恒为空，这条在 CI 是空跑（不作为覆盖凭据）")
 
