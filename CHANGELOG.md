@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.15.1 — 2026-12-31
+
+### 修 R2-F3 守卫在真机上恒不命中的根因：连接信息给的是 IPv4-mapped IPv6（R2-F6）
+
+- 起因：26.15.0 部署到 220 后，对管理口 `ens18` 的「停用」「改区（同区）」写操作连续三次被放行，每次真把管理面切断，靠 R2-F4 看门狗回滚救回。代码逐行看都对，真机行为却相反——不能停在「看起来对」。
+- 取证：用只读的 `POST /interfaces/zone/preview`（本来就回显判定依据）拿到现场：`source` 回显为 `::ffff:10.0.0.50`，`addresses` 为 `["10.0.0.220/24","fe80::be24:11ff:fe8d:5b0f/64"]`，`carries_current_session=false`。面板双栈监听（`[::]:8443`），`ConnectInfo` 给出的是 IPv4-mapped IPv6；网口地址是纯 IPv4，`prefix_contains` 的 `(V6, V4)` 分支按设计返回 `false`。于是判据恒为假，守卫对任何口都不命中，改区预演也永远告诉界面「不会断线」。
+- 改法：`landscape/src/netlink/address.rs` 新增 `canonical_ip()`（IPv4-mapped IPv6 → IPv4，纯 IPv6 原样保留），`prefix_contains` 两侧入口先归一化再比前缀；`lib.rs` 导出。`interfaces.rs` 的 `preview_zone_change` / `change_zone` / `change_dev_status` 取源地址后一律过 `canonical_ip`，`409 iface.change_would_lockout` 里显示的 `source` 也是归一化后的（不再给操作员看 `::ffff:…`）。同一类归一化此前只在 `management_access` 的 `effective_source` 里做过，没有沉到公共判据上，这次沉下去了。
+- 单测：`prefix_contains_accepts_ipv4_mapped_peer`（mapped 源命中 / 同映射不同网不命中 / 网口一侧 mapped / 纯 IPv6 不被吞成 IPv4）。
+- 补盘点盲区：`scripts/check_network_write_guard.py` 的扫描范围此前不含 `interfaces.rs`——整个接口域 12 个写入口从未进过盘点和闸，所以 26.15.0 的「全绿」对这块是假的。现在扫 `/interfaces`，并新增第三种登记口径 `handler`（handler 内逐操作判定后接入 commit-confirm，区别于中间件整段接入）；盘点表 69 → 81 行 = `guard 50` + `handler 6` + `exempt 25`，新增 6 条 `handler`（删桥、删 VLAN、改上级、改区、启停、Wi-Fi 模式）与 6 条带理由的 `exempt`（新桥 / 新 VLAN / 首次纳管 / 只读预演 / 开机标记 / 队列权重）。
+- 门禁读数：`scripts` 盘点闸 `guard=50 handler=6 exempt=25 合计=81`，`--self-test` PASS（含 handler 口径被认作已接入、非法 mode 仍红两条反证）。
+- 220 真机验收（`26.15.1 / git 87ac8f384`，全量 17 项门禁绿、release 构建 19m06s、部署 rc=0、bin `72,713,744 B` `sha256=513ba434…`）：
+  - `POST /interfaces/zone/preview` → `carries_current_session=true`、`source=10.0.0.50`（修复前同一请求为 `::ffff:10.0.0.50` / `false`）；
+  - `POST /interfaces/ens18/status/false` → `409 iface.change_would_lockout`（带 `iface_name` / `source`），紧跟一次 `/api/version` 仍 `200`，**220 没掉线**；
+  - `POST /interfaces/zone`（同区、未确认）→ `409 iface.zone_change_would_lockout`，同样不掉线；
+  - `DELETE /interfaces/vlan/nosuchvlan` → `404 iface.not_found`，不掉线；
+  - 安全模式 `session=null`（本次没有挂起事务），说明拒绝发生在任何副作用之前；`outcome` 里那条 `rolled_back / heartbeat timeout / network:change_iface_status` 是 09:43 那次历史回滚，未被覆盖。
+
 ## 26.15.0 — 2026-12-31
 
 ### 网络写操作全部走「留基线 → 挂看门狗 → 60 秒未确认自动回滚」（R2-F3 / R2-F4 / R2-F5）

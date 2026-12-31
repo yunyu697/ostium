@@ -4,7 +4,8 @@
 判据：
 - 扫描本文件 SCOPED 列出的域路由源码，枚举全部非 GET 的 `#[utoipa::path]` handler；
 - 每个入口必须在 `docs/design/audit-2026-12-30-r2/network-write-guard.tsv`
-  中登记一行：`guard`（中间件接入 commit-confirm）或 `exempt`（写明不接入理由）；
+  中登记一行，三选一：`guard`（整段路由由中间件接入 commit-confirm）、
+  `handler`（handler 内逐操作判定并接入 commit-confirm）、`exempt`（写明不接入理由）；
 - 未登记的写入口 = 红（新增写入口不得静默绕过防护）；
 - 盘点表里多出的行 = 红（表过期，删除或改正）。
 
@@ -36,9 +37,13 @@ SCOPED = [
     ("landscape-webserver/src/system", "management_access.rs", "/system"),
     ("landscape-webserver/src/system", "wan_failover.rs", "/system"),
     ("landscape-webserver/src/system", "wan_quality.rs", "/system"),
+    ("landscape-webserver/src", "interfaces.rs", "/interfaces"),
 ]
 
 HTTP_METHODS = {"get", "post", "put", "delete", "patch"}
+
+# guard=中间件接入；handler=handler 内逐操作判定接入；exempt=不接入（须写理由）
+MODES = ("guard", "handler", "exempt")
 
 
 def parse_routes(text: str) -> list[tuple[str, str, str]]:
@@ -119,8 +124,8 @@ def parse_manifest(text: str, source: str = "盘点表") -> list[tuple[str, str,
                 f"{source}第 {lineno} 行应为 4 列（mode/method/path/note），实际 {len(cols)} 列"
             )
         mode, method, route, note = (c.strip() for c in cols)
-        if mode not in ("guard", "exempt"):
-            raise ValueError(f"{source}第 {lineno} 行 mode 只能是 guard / exempt，实际 {mode!r}")
+        if mode not in MODES:
+            raise ValueError(f"{source}第 {lineno} 行 mode 只能是 {" / ".join(MODES)}，实际 {mode!r}")
         if not method or not route:
             raise ValueError(f"{source}第 {lineno} 行 method/path 不能为空")
         if not note:
@@ -139,7 +144,7 @@ def load_manifest(path: Path) -> list[tuple[str, str, str, str]]:
     return parse_manifest(path.read_text(encoding="utf-8"), source="")
 
 
-def compare(discovered, manifest) -> tuple[int, int, list[str]]:
+def compare(discovered, manifest) -> tuple[dict[str, int], list[str]]:
     manifest_by_key = {(m, p): (mode, note) for mode, m, p, note in manifest}
     errors: list[str] = []
 
@@ -155,12 +160,11 @@ def compare(discovered, manifest) -> tuple[int, int, list[str]]:
         if (method, route) not in discovered_keys:
             errors.append(f"盘点表过期 {method} {route} — 源码里已无该写入口")
 
-    guards = sum(1 for mode, _, _, _ in manifest if mode == "guard")
-    exempts = sum(1 for mode, _, _, _ in manifest if mode == "exempt")
-    return guards, exempts, errors
+    counts = {mode: sum(1 for m, _, _, _ in manifest if m == mode) for mode in MODES}
+    return counts, errors
 
 
-def check(manifest_path: Path = MANIFEST) -> tuple[int, int, list[str]]:
+def check(manifest_path: Path = MANIFEST) -> tuple[dict[str, int], list[str]]:
     return compare(discovered_endpoints(), load_manifest(manifest_path))
 
 
@@ -218,21 +222,28 @@ pub async fn delete_rule() {}
 
     # compare 判据：源码新增入口未登记必红；盘点表多出/过期必红。
     discovered = [("POST", "/dns/rules", "add_dns_rules", "dns/rules.rs")]
-    _, _, missing = compare(discovered, [])
+    _, missing = compare(discovered, [])
     if not any("未登记写入口" in e for e in missing):
         failures.append(f"未登记的写入口未报红：{missing}")
-    _, _, stale = compare(
+    _, stale = compare(
         [],
         [("guard", "POST", "/dns/rules", "init-baseline-dns-rules")],
     )
     if not any("盘点表过期" in e for e in stale):
         failures.append(f"过期盘点行未报红：{stale}")
-    guards, exempts, clean = compare(
+    counts, clean = compare(
         discovered,
         [("guard", "POST", "/dns/rules", "init-baseline-dns-rules")],
     )
-    if clean or guards != 1 or exempts != 0:
-        failures.append(f"一致的盘点结果被误判：{(guards, exempts, clean)}")
+    if clean or counts != {"guard": 1, "handler": 0, "exempt": 0}:
+        failures.append(f"一致的盘点结果被误判：{(counts, clean)}")
+    # handler 口径必须被认作「已接入」，否则接口域的逐操作守卫会被当成漏登记
+    counts, clean = compare(
+        discovered,
+        [("handler", "POST", "/dns/rules", "handler-level ensure_session_kept")],
+    )
+    if clean or counts["handler"] != 1:
+        failures.append(f"handler 登记未被接受：{(counts, clean)}")
 
     if failures:
         for item in failures:
@@ -253,7 +264,7 @@ def main() -> int:
             print(f"{method}\t{route}\t{handler}\t{file_rel}")
         return 0
     try:
-        guards, exempts, errors = check()
+        counts, errors = check()
     except ValueError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
@@ -261,10 +272,9 @@ def main() -> int:
         for error in errors:
             print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    print(
-        f"network-write-guard 盘点表一致：guard={guards} exempt={exempts} "
-        f"合计={guards + exempts}"
-    )
+    total = sum(counts.values())
+    detail = " ".join(f"{mode}={counts[mode]}" for mode in MODES)
+    print(f"network-write-guard 盘点表一致：{detail} 合计={total}")
     return 0
 
 

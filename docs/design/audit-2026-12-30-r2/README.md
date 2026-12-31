@@ -288,6 +288,30 @@
 
 **边界（显式登记，不静默）**：`InitConfig` 不含的系统 JSON（wan_failover / wan_quality / management_access / upnp config）与运行时动作（缓存、探测、服务启停、设备隔离）不接自动回滚；其中 `management_access` 仍走自身源地址锁线 409。要覆盖这些 JSON，需要把安全模式基线从单一 init TOML 扩成「init TOML + JSON 状态快照」，另开批次处理。
 
+### 4.5 R2-F6 落点（守卫恒不命中的根因：IPv4-mapped IPv6 源地址）
+
+**现象**：26.15.0 在 220 上，`POST /interfaces/ens18/status/false` 与 `POST /interfaces/zone`（同区）都被放行并真的切断管理面，三次；R2-F4 看门狗三次把 220 救回（`outcome.rolled_back` / `reason=heartbeat timeout`）。
+
+**根因（真机取证，非推断）**：面板 `8443` 是双栈监听，`ConnectInfo<SocketAddr>` 的 peer 是 `::ffff:10.0.0.50`（IPv4-mapped IPv6）；网口内核地址是 `10.0.0.220/24`（纯 IPv4）。`prefix_contains` 对 `(V6, V4)` 明确返回 `false`，于是 `iface_carries_source` 对任何源地址都判「不承载会话」，守卫与改区预演同时失效。取证走只读端点 `POST /interfaces/zone/preview`：
+
+| 字段 | 现场读数 | 含义 |
+| --- | --- | --- |
+| `source` | `::ffff:10.0.0.50` | 连接信息是 mapped IPv6，不是 `10.0.0.50` |
+| `addresses` | `["10.0.0.220/24","fe80::be24:11ff:fe8d:5b0f/64"]` | 管理口地址族为纯 IPv4（另有 link-local v6） |
+| `carries_current_session` | `false` | 判据恒假 → 守卫放行、界面永远提示「不会断线」 |
+
+**修法**：`landscape/src/netlink/address.rs` 新增 `canonical_ip(IpAddr)`（`to_ipv4_mapped()` 有值则转 IPv4，纯 IPv6 原样），`prefix_contains` 先对两侧归一化再比前缀；`landscape/src/lib.rs` 导出。`interfaces.rs` 三处取源地址（`preview_zone_change`、`change_zone`、`change_dev_status`）一律过 `canonical_ip`，`IfaceChangeWouldLockout` 的 `source` 字段也归一化，操作员看到的是 `10.0.0.50` 而不是 `::ffff:10.0.0.50`。`management_access` 早前用私有 `effective_source` 修过同类问题，这次把归一化沉到公共判据，避免第四个调用点再踩。
+
+**盘点盲区补齐**：`interfaces.rs` 从未进入 `check_network_write_guard.py` 的 `SCOPED`，接口域 12 个写入口既不在盘点表里、也不会被闸拦红——这正是 26.15.0「全绿」却漏掉整个接口域的原因。现在：
+
+- `SCOPED` 增加 `("landscape-webserver/src", "interfaces.rs", "/interfaces")`；
+- 新增登记口径 `handler`（handler 内逐操作判定并接入 commit-confirm，区别于中间件整段接入；此前只有 `guard` / `exempt`，接口域只能用 `handler` 才说得清）；
+- 盘点表 81 行 = `guard 50` + `handler 6` + `exempt 25`，接口域 12 条：`handler 6` = 删桥、删 VLAN、改上级、改区、启停、Wi-Fi 模式；`exempt 6` = 新桥、新 VLAN、首次纳管（`manage_dev` 只在配置库缺项时写入当前状态，不拆地址不动链路）、只读预演 `zone/preview`、开机启用标记、XPS/RPS 队列权重。
+
+**闸与自测**：`--self-test` 增加「handler 登记必须被认作已接入」与「非法 mode 仍红」两条；`python3 scripts/check_network_write_guard.py` 输出 `guard=50 handler=6 exempt=25 合计=81`。
+
+**边界**：`canonical_ip` 只归一并存形态（`::ffff:a.b.c.d`），不改跨族语义——纯 IPv6 源地址与 IPv4 网口依旧不互相命中，宁可漏判不误判（写操作另有看门狗兜底，误判会直接拦掉正常操作）。
+
 ## 5 复现步骤模板（220 恢复后按此执行）
 
 1. 读侧：`GET` 该对象的列表接口，记录写前快照（含 `id` / `updated_at`）。

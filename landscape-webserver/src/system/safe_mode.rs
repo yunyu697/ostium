@@ -321,14 +321,19 @@ pub fn cancel_network_change(home: &FsPath, session: &SafeModeSession) {
     }
 }
 
-/// 网络平面写入口盘点表：`guard` 走本文件同一套 commit-confirm，
+/// 网络平面写入口盘点表：`guard` 由中间件统一接入本文件的 commit-confirm；
+/// `handler` 由 handler 自己逐操作判定后接入（中间件不再重复包一层）；
 /// `exempt` 必须写明不接入理由（由 `scripts/check_network_write_guard.py` 机核）。
 pub const NETWORK_WRITE_GUARD_MANIFEST: &str =
     include_str!("../../../docs/design/audit-2026-12-30-r2/network-write-guard.tsv");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum NetworkWriteDisposition {
+    /// 中间件整段接入 commit-confirm
     Guard,
+    /// handler 内部逐操作判定后接入，中间件放行（如 `/interfaces` 域）
+    Handler,
+    /// 不接入，note 写明理由
     Exempt,
 }
 
@@ -354,6 +359,7 @@ fn network_write_rules() -> &'static [NetworkWriteRule] {
                 );
                 let disposition = match cols[0] {
                     "guard" => NetworkWriteDisposition::Guard,
+                    "handler" => NetworkWriteDisposition::Handler,
                     "exempt" => NetworkWriteDisposition::Exempt,
                     other => panic!("network-write-guard.tsv mode 非法：{other}"),
                 };
@@ -420,7 +426,11 @@ pub async fn network_write_guard(
     let Some(rule) = lookup_network_write_rule(&method, &full_path) else {
         return next.run(request).await;
     };
-    if rule.disposition == NetworkWriteDisposition::Exempt {
+    // handler 口径由 handler 自己判定并接入，中间件不重复包一层（同一请求会挂两份事务）。
+    if matches!(
+        rule.disposition,
+        NetworkWriteDisposition::Exempt | NetworkWriteDisposition::Handler
+    ) {
         return next.run(request).await;
     }
 
@@ -1132,6 +1142,42 @@ mod tests {
             ("PUT", "/system/wan-failover"),
             ("PUT", "/system/config/management_access"),
             ("PUT", "/upnp/config"),
+        ] {
+            let rule = lookup_network_write_rule(method, path)
+                .unwrap_or_else(|| panic!("缺少盘点行：{method} {path}"));
+            assert_eq!(
+                rule.disposition,
+                NetworkWriteDisposition::Exempt,
+                "{method} {path} 应显式登记为 exempt"
+            );
+        }
+
+        // 接口域：handler 自己判定并接入 commit-confirm，中间件放行
+        for (method, path) in [
+            ("DELETE", "/interfaces/bridge/br-lan"),
+            ("DELETE", "/interfaces/vlan/vlan10"),
+            ("POST", "/interfaces/controller"),
+            ("POST", "/interfaces/zone"),
+            ("POST", "/interfaces/ens18/status/false"),
+            ("POST", "/interfaces/ens18/wifi_mode/ap"),
+        ] {
+            let rule = lookup_network_write_rule(method, path)
+                .unwrap_or_else(|| panic!("缺少盘点行：{method} {path}"));
+            assert_eq!(
+                rule.disposition,
+                NetworkWriteDisposition::Handler,
+                "{method} {path} 应由 handler 判定接入"
+            );
+        }
+
+        // 接口域里不接入的六条：只读预演、开机标记、队列权重、新增桥/VLAN、首次纳管
+        for (method, path) in [
+            ("POST", "/interfaces/zone/preview"),
+            ("POST", "/interfaces/ens18/boot/true"),
+            ("POST", "/interfaces/ens18/cpu_balance"),
+            ("POST", "/interfaces/bridge"),
+            ("POST", "/interfaces/vlan"),
+            ("POST", "/interfaces/manage/ens19"),
         ] {
             let rule = lookup_network_write_rule(method, path)
                 .unwrap_or_else(|| panic!("缺少盘点行：{method} {path}"));

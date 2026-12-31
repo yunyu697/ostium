@@ -291,8 +291,21 @@ pub async fn add_address_with_handle(
 ///
 /// 这是「该口是否承载当前面板会话」的唯一判据：面板监听地址是内核地址，
 /// 不是配置库里的字段，所以只能拿 `addresses_by_iface_name` 的前缀去套源地址。
+/// 双栈监听下连接信息给的是 IPv4-mapped IPv6（`::ffff:10.0.0.50`），
+/// 而网口地址是纯 IPv4。不归一化就会把「同网」判成跨族，
+/// 判据恒为假——守卫会静默放行，把管理面切断。
+pub fn canonical_ip(addr: IpAddr) -> IpAddr {
+    match addr {
+        IpAddr::V6(ip) => match ip.to_ipv4_mapped() {
+            Some(v4) => IpAddr::V4(v4),
+            None => addr,
+        },
+        IpAddr::V4(_) => addr,
+    }
+}
+
 pub fn prefix_contains(iface_addr: IpAddr, prefix_len: u8, peer: IpAddr) -> bool {
-    match (iface_addr, peer) {
+    match (canonical_ip(iface_addr), canonical_ip(peer)) {
         (IpAddr::V4(iface), IpAddr::V4(peer)) => {
             let len = prefix_len.min(32);
             let mask = if len == 0 { 0 } else { u32::MAX << (32 - len) };
@@ -392,6 +405,20 @@ mod tests {
         assert!(!prefix_contains(iface, 32, "10.0.0.3".parse().unwrap()));
         // /0 覆盖全部，不能因为「前缀为 0」就永远不命中
         assert!(prefix_contains(iface, 0, "203.0.113.9".parse().unwrap()));
+    }
+
+    #[test]
+    fn prefix_contains_accepts_ipv4_mapped_peer() {
+        // 真机取证：双栈监听的 ConnectInfo 给出 ::ffff:10.0.0.50，
+        // 曾因此让管理口守卫连续三次放行并把 220 切断。
+        let iface: IpAddr = "10.0.0.220".parse().unwrap();
+        let mapped: IpAddr = "::ffff:10.0.0.50".parse().unwrap();
+        assert!(prefix_contains(iface, 24, mapped));
+        assert!(!prefix_contains(iface, 24, "::ffff:10.0.1.50".parse().unwrap()));
+        // 网口一侧也可能是 mapped（双栈网口），两边都要归一
+        assert!(prefix_contains(mapped, 24, "10.0.0.221".parse().unwrap()));
+        // 归一化只针对 IPv4-mapped，纯 IPv6 不能因此变成 IPv4
+        assert!(!prefix_contains(iface, 0, "fd00::1".parse().unwrap()));
     }
 
     #[test]

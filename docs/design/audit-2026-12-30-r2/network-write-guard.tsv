@@ -1,6 +1,7 @@
 # 网络平面写入口 → 安全模式 commit-confirm 盘点表（R2-F5）
-# mode: guard = 经 system::safe_mode::network_write_guard 接入 60s 自动回滚事务；
-#       exempt = 不接入，note 必须写明理由（未接入项不得静默）。
+# mode: guard  = 整段路由经 system::safe_mode::network_write_guard 中间件接入 60s 自动回滚事务；
+#       handler = handler 内逐操作判定（ensure_session_kept / status_change_would_lockout）后接入；
+#       exempt  = 不接入，note 必须写明理由（未接入项不得静默）。
 # 列顺序：mode	method	path	note；由 scripts/check_network_write_guard.py 对照源码强制校验。
 guard	POST	/dns/ddns	init-baseline-dns-upstreams
 guard	PUT	/dns/ddns/{id}	init-baseline-dns-upstreams
@@ -71,3 +72,15 @@ exempt	PUT	/upnp/config	json-baseline-excluded-upnp-config
 guard	PUT	/upnp/dmz	init-baseline-static-nat-v4
 guard	DELETE	/upnp/dmz	init-baseline-static-nat-v4
 guard	DELETE	/upnp/mappings/{rule_id}	init-baseline-static-nat-v4
+exempt	POST	/interfaces/bridge	新增桥写配置库，不拆现有地址、不动管理口链路
+handler	DELETE	/interfaces/bridge/{bridge_name}	handler-delete-bridge：wiring 守卫 + ensure_session_kept + arm 回滚
+exempt	POST	/interfaces/manage/{iface_name}	config-only：manage_dev 仅在配置库缺项时写入该口当前状态，不拆地址、不动链路
+handler	POST	/interfaces/controller	handler-set-controller：wiring 守卫 + 成员/原桥上 ensure_session_kept + arm 回滚
+exempt	POST	/interfaces/vlan	新增 VLAN 写配置库，不拆现有地址、不动管理口链路
+handler	DELETE	/interfaces/vlan/{vlan_name}	handler-delete-vlan：wiring 守卫 + ensure_session_kept + arm 回滚
+handler	POST	/interfaces/zone	handler-change-zone：confirm_lockout 之外由 iface_carries_source 逐个口判定 + arm 回滚
+exempt	POST	/interfaces/zone/preview	只读预演：POST 仅因携带 ChangeZone 请求体，无副作用（守卫以此回显判定依据）
+exempt	POST	/interfaces/{iface_name}/boot/{status}	boot-flag-only：只改开机启用标记，不即时拆地址、不动链路
+exempt	POST	/interfaces/{iface_name}/cpu_balance	queue-weights-only：只改 XPS/RPS 队列权重，不动地址与链路
+handler	POST	/interfaces/{iface_name}/status/{status}	handler-status：停用承载当前会话的口即拒（status_change_would_lockout）+ arm 回滚
+handler	POST	/interfaces/{iface_name}/wifi_mode/{mode}	handler-wifi-mode：wiring 守卫 + ensure_session_kept + arm 回滚

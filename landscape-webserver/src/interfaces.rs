@@ -1,7 +1,7 @@
 use axum::extract::{ConnectInfo, Path, State};
 use landscape::{
-    addresses_by_iface_name, get_existing_linklocal, get_iface_by_name, prefix_contains,
-    set_iface_ip_no_limit,
+    addresses_by_iface_name, canonical_ip, get_existing_linklocal, get_iface_by_name,
+    prefix_contains, set_iface_ip_no_limit,
 };
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::dev::iface::{IfaceTopology, IfacesInfo};
@@ -362,7 +362,7 @@ async fn preview_zone_change(
     connect_info: ConnectInfo<SocketAddr>,
     JsonBody(change): JsonBody<ChangeZone>,
 ) -> LandscapeApiResult<ZoneChangePreview> {
-    let source = connect_info.0.ip();
+    let source = canonical_ip(connect_info.0.ip());
     let addrs = addresses_by_iface_name(change.iface_name.clone()).await;
     let carries_current_session =
         addrs.iter().any(|info| prefix_contains(info.address, info.prefix_len, source));
@@ -404,7 +404,7 @@ async fn change_zone(
     // 改区会把该口的 L3 地址拆掉：若这个口正承载当前面板会话，操作员没看过说明就不许改。
     // 判据在拆服务之前算，避免「先拆后拒」停在半拆状态。
     if !change_zone.confirm_lockout {
-        let source = connect_info.0.ip();
+        let source = canonical_ip(connect_info.0.ip());
         if iface_carries_source(&change_zone.iface_name, source).await {
             return Err(LandscapeApiError::IfaceZoneChangeWouldLockout {
                 iface_name: change_zone.iface_name.clone(),
@@ -483,7 +483,7 @@ async fn change_dev_status(
     ApiPath((iface_name, enable_in_boot)): ApiPath<(String, bool)>,
 ) -> LandscapeApiResult<()> {
     ensure_iface_wiring_editable(&iface_name).await?;
-    let source = connect_info.0.ip();
+    let source = canonical_ip(connect_info.0.ip());
     let carries_source =
         if !enable_in_boot { iface_carries_source(&iface_name, source).await } else { false };
     if status_change_would_lockout(enable_in_boot, carries_source) {
