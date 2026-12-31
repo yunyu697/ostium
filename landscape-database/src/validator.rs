@@ -132,6 +132,22 @@ mod tests {
         }
     }
 
+    fn lan_iface(name: &str) -> NetworkIfaceConfig {
+        NetworkIfaceConfig { zone_type: IfaceZoneType::Lan, ..wan_iface(name) }
+    }
+
+    fn dhcp_v4_for(
+        iface_name: &str,
+    ) -> landscape_common::lan_service::lan_dhcpv4::config::DHCPv4ServiceConfig {
+        use landscape_common::lan_service::lan_dhcpv4::config::DHCPv4ServerConfig;
+        landscape_common::lan_service::lan_dhcpv4::config::DHCPv4ServiceConfig {
+            iface_name: iface_name.to_string(),
+            enable: true,
+            config: DHCPv4ServerConfig::default(),
+            update_at: 0.0,
+        }
+    }
+
     fn pppd_link(attach: &str, ppp: &str) -> WanLinkConfig {
         WanLinkConfig {
             id: Uuid::new_v4(),
@@ -177,5 +193,53 @@ mod tests {
             checker.check(&probe).await,
             Err(ServiceConfigError::IfaceNotFound { .. })
         ));
+    }
+
+    /// AGENTS §11 R-767e8d8e：DHCPv4 写入必须过 ZoneChecker；未登记接口报 iface_not_found，
+    /// WAN 分区报 zone_mismatch，先用 change_zone 登记为 LAN 后才允许落库。
+    #[tokio::test]
+    async fn dhcp_v4_write_requires_iface_registered_in_lan_zone() {
+        use landscape_common::config_service::iface::ServiceKind;
+        use landscape_common::database::error::DbError;
+
+        let provider = LandscapeDBServiceProvider::mem_test_db().await;
+        let store = provider.dhcp_v4_server_store();
+
+        let err = store.checked_upsert(dhcp_v4_for("wlan0")).await.unwrap_err();
+        assert!(
+            matches!(
+                err,
+                DbError::Validation(ServiceConfigError::IfaceNotFound { ref iface_name })
+                    if iface_name == "wlan0"
+            ),
+            "unregistered wlan0 must be rejected by ZoneChecker, got {err:?}"
+        );
+
+        provider.iface_store().upsert(wan_iface("wlan0")).await.unwrap();
+        let err = store.checked_upsert(dhcp_v4_for("wlan0")).await.unwrap_err();
+        assert!(
+            matches!(
+                err,
+                DbError::Validation(ServiceConfigError::ZoneMismatch {
+                    service_name: ServiceKind::DhcpV4,
+                    ref iface_name,
+                }) if iface_name == "wlan0"
+            ),
+            "WAN iface must be rejected for DHCPv4, got {err:?}"
+        );
+
+        // 模拟 ensure_iface_zone 的 change_zone(Lan) 登记后重试。
+        let mut registered = wan_iface("wlan0");
+        registered.zone_type = IfaceZoneType::Lan;
+        registered.update_at = 1.0;
+        provider.iface_store().upsert(registered).await.unwrap();
+        store.checked_upsert(dhcp_v4_for("wlan0")).await.unwrap();
+
+        // 对照：LAN 接口从初始状态就允许写入（换一个网段，避开跨接口地址池重叠校验）。
+        provider.iface_store().upsert(lan_iface("wlan1")).await.unwrap();
+        let mut lan_dhcp = dhcp_v4_for("wlan1");
+        lan_dhcp.config.server_ip_addr = "192.168.99.1".parse().unwrap();
+        lan_dhcp.config.ip_range_start = "192.168.99.2".parse().unwrap();
+        store.checked_upsert(lan_dhcp).await.unwrap();
     }
 }

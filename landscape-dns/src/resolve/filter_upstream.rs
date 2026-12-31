@@ -123,6 +123,7 @@ mod tests {
         let domain = ParsedDomain::new("www.example.com.").unwrap();
         let started = std::time::Instant::now();
         assert!(query(port, &domain, RecordType::A).await.is_err());
-        assert!(started.elapsed() < FILTER_TIMEOUT * 3);
+        assert_eq!(FILTER_TIMEOUT, Duration::from_millis(300));
+        assert!(started.elapsed() < Duration::from_millis(900));
     }
 }

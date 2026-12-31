@@ -273,6 +273,8 @@ test_rest() {
         -p landscape-gateway -p landscape-metric -p landscape-macro -p migration \
         -p landscape-protobuf
 }
+# DNS 过滤跳回退单测：只跑 resolve::filter_upstream，不触碰需要 CAP_NET_ADMIN 的 SO_MARK 用例。
+test_dns_filter() { cargo test --locked -p landscape-dns --lib resolve::filter_upstream; }
 e2e() {
     cargo build --locked -p landscape-webserver && \
     bash scripts/config_cli_test.sh target/debug/landscape-webserver
@@ -386,9 +388,10 @@ if command -v cargo >/dev/null 2>&1; then
     run_gate test-apps   test_apps
     run_gate test-webserver test_webserver
     run_gate test-rest   test_rest
+    run_gate test-dns-filter test_dns_filter
     run_gate e2e         e2e
 else
-    for name in deps check clippy clippy-matrix fmt test-core test-core-engine test-daemon test-apps test-webserver test-rest e2e; do
+    for name in deps check clippy clippy-matrix fmt test-core test-core-engine test-daemon test-apps test-webserver test-rest test-dns-filter e2e; do
         skip_gate "${name}" "没有 cargo（.cargo/env 未加载）"
     done
 fi

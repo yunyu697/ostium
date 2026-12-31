@@ -292,6 +292,10 @@ fn nft_tool() -> &'static str {
     "nft"
 }
 
+fn clear_nft_file(path: &std::path::Path) {
+    let _ = fs::remove_file(path);
+}
+
 async fn apply_nft(config: &GuestNetworkConfig) -> Result<(), String> {
     if !cfg!(target_os = "linux") {
         return Err("访客隔离只在 Linux 主机上可用".into());
@@ -301,7 +305,7 @@ async fn apply_nft(config: &GuestNetworkConfig) -> Result<(), String> {
     let path = nft_path();
     if config.networks.is_empty() {
         // 没有访客网络时不留下旧规则文件，验收口径是「规则与地址池一起清干净」。
-        let _ = fs::remove_file(&path);
+        clear_nft_file(&path);
         return Ok(());
     }
     let body = nft_rules(config);
@@ -419,8 +423,12 @@ pub async fn create_guest_network(
     };
     app.managed.iface_config_service.create_vlan(vlan).await?;
     // VLAN 刚创建时内核默认是 DOWN；DHCP 会绑定地址但不负责把接口拉起来，
-    // 不拉起会出现「socket 已监听、ARP 全失败」的假运行态。
-    let _ = landscape::change_dev_status(&network.iface_name, true).await;
+    // 不拉起会出现「socket 已监听、ARP 全失败」的假运行态。拉起失败必须回滚 VLAN，
+    // 不能吞掉返回值继续建 DHCP。
+    if landscape::change_dev_status(&network.iface_name, true).await.is_none() {
+        let _ = app.managed.iface_config_service.delete_vlan(network.iface_name.clone()).await;
+        return Err(LandscapeApiError::Guest(format!("拉起 {} 失败", network.iface_name)));
+    }
 
     // 2) 再建 DHCP；失败则删掉刚建的 VLAN。
     if let Err(error) = app.managed.dhcp_v4_server_service.handle_service_config(dhcp).await {
@@ -551,5 +559,65 @@ mod tests {
         let rules = nft_rules(&config);
         assert!(rules.contains("iifname \"guest100\" oifname \"br-lan\" drop"));
         assert!(rules.contains("iifname \"br-lan\" oifname \"guest100\" drop"));
+    }
+
+    fn between<'a>(src: &'a str, start: &str, end: &str) -> &'a str {
+        let from = src.find(start).expect("start marker");
+        let rest = &src[from..];
+        let to = rest.find(end).expect("end marker");
+        &rest[..to]
+    }
+
+    fn assert_before(body: &str, first: &str, second: &str) {
+        let a = body.find(first).unwrap_or_else(|| panic!("missing: {first}"));
+        let b = body.find(second).unwrap_or_else(|| panic!("missing: {second}"));
+        assert!(a < b, "{first} must appear before {second}");
+    }
+
+    /// AGENTS §11 R-df024875：创建 VLAN 事务顺序，拉起接口失败必须回滚 VLAN 并返回错误。
+    #[test]
+    fn create_vlan_transaction_orders_steps_and_propagates_link_up_failure() {
+        let src = include_str!("guest_network.rs");
+        let body = between(
+            src,
+            "pub async fn create_guest_network(",
+            "pub async fn delete_guest_network(",
+        );
+        assert!(!body.contains("let _ = landscape::change_dev_status"));
+        let link_up =
+            "if landscape::change_dev_status(&network.iface_name, true).await.is_none() {";
+        assert_before(body, "create_vlan(vlan)", link_up);
+        assert_before(body, link_up, "handle_service_config(dhcp)");
+        assert_before(body, "handle_service_config(dhcp)", "config.networks.push(network.clone())");
+        assert_before(body, "config.networks.push(network.clone())", "write_config(&config)");
+        assert_before(body, "write_config(&config)", "apply_nft(&config)");
+        let link_err = between(body, link_up, "// 2) 再建 DHCP");
+        assert!(
+            link_err.contains("delete_vlan(network.iface_name.clone())")
+                && link_err.contains("return Err("),
+            "拉起失败分支必须先删 VLAN 再返回错误"
+        );
+    }
+
+    /// AGENTS §11 R-ded0fb28：删除顺序固定，清单为空时必须删除旧 nft 规则文件。
+    #[test]
+    fn delete_vlan_transaction_orders_steps_and_clears_empty_nft_file() {
+        let src = include_str!("guest_network.rs");
+        let body =
+            between(src, "pub async fn delete_guest_network(", "pub fn get_guest_networks_paths(");
+        assert_before(body, "delete_and_stop_service", "delete_vlan");
+        assert_before(body, "delete_vlan", "config.networks.retain");
+        assert_before(body, "config.networks.retain", "write_config(&config)");
+        assert_before(body, "write_config(&config)", "apply_nft(&config)");
+
+        let apply_body =
+            between(src, "async fn apply_nft(", "pub async fn apply_persisted_isolation");
+        let empty_branch = between(apply_body, "if config.networks.is_empty()", "return Ok(())");
+        assert!(empty_branch.contains("clear_nft_file(&path)"));
+
+        let path = std::env::temp_dir().join(format!("ostium-guest-nft-{}.nft", now_secs()));
+        fs::write(&path, "table inet ostium_guest {}\n").unwrap();
+        clear_nft_file(&path);
+        assert!(!path.exists(), "空清单必须删掉旧规则文件");
     }
 }

@@ -151,4 +151,54 @@ mod tests {
         assert!(time.sync_now().is_err());
         time.stop().await;
     }
+
+    /// AGENTS §11 R-db7c80c5：过滤开关默认关闭；开启前探测目标端口，无可解析应答时拒绝保存。
+    #[tokio::test]
+    async fn enabling_filter_probes_port_and_refuses_save_when_unreachable() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(landscape_common::LAND_CONFIG), "").unwrap();
+        let runtime = RuntimeConfig::new(WebCommArgs {
+            config_dir: Some(dir.path().into()),
+            ..Default::default()
+        });
+        let time = SyncTimeService::start(runtime.time.clone());
+        let config =
+            LandscapeConfigService::new(runtime, LandscapeDBServiceProvider::mem_test_db().await)
+                .await;
+        let editor = SystemConfigEditor::new(config.clone(), time.clone());
+        let (cache, hash) = config.get_dns_cache_from_file().unwrap();
+        assert_eq!(cache.adguard_filter, None, "过滤开关默认不写入开启");
+
+        // 占住一个本机 UDP 端口但不回包：探测必然超时失败。
+        let silent = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port = silent.local_addr().unwrap().port();
+        let mut enable = cache.clone();
+        enable.adguard_filter = Some(true);
+        enable.adguard_port = Some(port);
+        let error = editor
+            .apply(SystemConfigChange::DnsCache(UpdateDnsCacheConfigRequest {
+                new_cache: enable,
+                expected_hash: hash.clone(),
+            }))
+            .await
+            .expect_err("探测不到的过滤端口不能保存开启");
+        assert!(matches!(error, ConfigUpdateError::Dns(_)), "got {error:?}");
+        let (saved, saved_hash) = config.get_dns_cache_from_file().unwrap();
+        assert_eq!(saved.adguard_filter, None);
+        assert_eq!(saved_hash, hash);
+
+        // 关闭方向不需要探测：同一端口仍然沉默，也能正常保存。
+        let mut disable = cache;
+        disable.adguard_filter = Some(false);
+        editor
+            .apply(SystemConfigChange::DnsCache(UpdateDnsCacheConfigRequest {
+                new_cache: disable,
+                expected_hash: hash,
+            }))
+            .await
+            .unwrap();
+        assert_eq!(config.get_dns_cache_from_file().unwrap().0.adguard_filter, Some(false));
+        drop(silent);
+        time.stop().await;
+    }
 }

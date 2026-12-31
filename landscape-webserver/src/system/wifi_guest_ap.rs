@@ -707,6 +707,20 @@ fn ip_addr_argv(ap: &WifiGuestAp) -> String {
     format!("{}/{}", ap.server_ip, ap.prefix_len)
 }
 
+/// 控制器按 `update_at` 做乐观锁；已有行必须原样带回库里的版本号，
+/// 用 `0.0` 写会被 `409 config.conflict` 拒绝。
+fn inherit_wifi_update_at(target: &mut WifiServiceConfig, old: Option<&WifiServiceConfig>) {
+    if let Some(old) = old {
+        target.update_at = old.update_at;
+    }
+}
+
+fn inherit_dhcp_update_at(target: &mut DHCPv4ServiceConfig, old: Option<&DHCPv4ServiceConfig>) {
+    if let Some(old) = old {
+        target.update_at = old.update_at;
+    }
+}
+
 async fn ensure_address(ap: &WifiGuestAp) -> Result<(), String> {
     let argv = ip_addr_argv(ap);
     let (code, _out, err) =
@@ -930,12 +944,11 @@ pub async fn apply_wifi_guest_ap(
         config: hostapd_config(&ap),
         update_at: 0.0,
     };
-    if let Ok(Some(old)) = app.managed.wifi_service.find_by_id(ap.iface.clone()).await {
-        wifi_config.update_at = old.update_at;
-    }
-    if let Ok(Some(old)) = app.managed.dhcp_v4_server_service.find_by_id(ap.iface.clone()).await {
-        dhcp.update_at = old.update_at;
-    }
+    let old_wifi = app.managed.wifi_service.find_by_id(ap.iface.clone()).await.ok().flatten();
+    inherit_wifi_update_at(&mut wifi_config, old_wifi.as_ref());
+    let old_dhcp =
+        app.managed.dhcp_v4_server_service.find_by_id(ap.iface.clone()).await.ok().flatten();
+    inherit_dhcp_update_at(&mut dhcp, old_dhcp.as_ref());
     if let Err(error) = app.managed.wifi_service.handle_service_config(wifi_config).await {
         if previous_iface.is_some() && previous_iface.as_deref() != Some(ap.iface.as_str()) {
             // 旧 AP 已经拆掉，新配置又失败，尽力把旧配置写回去，避免「两边都没有」。
@@ -1203,5 +1216,76 @@ Interface wlan0
         assert_eq!(ssid.as_deref(), Some("ostium-guest"));
         assert_eq!(channel, Some(6));
         assert_eq!(kind.as_deref(), Some("AP"));
+    }
+
+    fn between<'a>(src: &'a str, start: &str, end: &str) -> &'a str {
+        let from = src.find(start).expect("start marker");
+        let rest = &src[from..];
+        let to = rest.find(end).expect("end marker");
+        &rest[..to]
+    }
+
+    fn assert_before(body: &str, first: &str, second: &str) {
+        let a = body.find(first).unwrap_or_else(|| panic!("missing: {first}"));
+        let b = body.find(second).unwrap_or_else(|| panic!("missing: {second}"));
+        assert!(a < b, "{first} must appear before {second}");
+    }
+
+    /// AGENTS §11 R-767e8d8e：写 DHCP 前先把无线网卡登记进 LAN 分区；WAN 分区直接拒绝。
+    #[test]
+    fn wifi_guest_ap_registers_zone_before_writing_dhcp() {
+        let src = include_str!("wifi_guest_ap.rs");
+        let apply =
+            between(src, "pub async fn apply_wifi_guest_ap(", "pub async fn delete_wifi_guest_ap(");
+        assert_before(apply, "ensure_iface_zone(&app, &mut ap)", "handle_service_config(dhcp)");
+        let zone = between(src, "async fn ensure_iface_zone(", "async fn release_iface_zone(");
+        assert!(zone.contains("IfaceZoneType::Wan => {"));
+        assert!(zone.contains("在 WAN 分区"));
+        assert!(zone.contains("return Err(format!("));
+        assert!(zone.contains("change_zone(ChangeZone"));
+        assert!(zone.contains("zone: IfaceZoneType::Lan"));
+        assert!(zone.contains("confirm_lockout: false"));
+    }
+
+    /// AGENTS §11 R-6b72d2c2：apply 是 upsert，必须继承库里 Wi-Fi / DHCP 的 update_at。
+    #[test]
+    fn wifi_ap_apply_inherits_stored_update_at_for_wifi_and_dhcp() {
+        let mut wifi = WifiServiceConfig {
+            iface_name: "wlan0".into(),
+            enable: true,
+            config: String::new(),
+            update_at: 0.0,
+        };
+        let old_wifi = WifiServiceConfig { update_at: 42.5, ..wifi.clone() };
+        inherit_wifi_update_at(&mut wifi, Some(&old_wifi));
+        assert_eq!(wifi.update_at, 42.5);
+        let mut wifi_new = WifiServiceConfig { update_at: 0.0, ..wifi.clone() };
+        inherit_wifi_update_at(&mut wifi_new, None);
+        assert_eq!(wifi_new.update_at, 0.0);
+
+        let ap = validate_input(&input(), None).unwrap();
+        let mut dhcp = dhcp_config(&ap).unwrap();
+        let old_dhcp = DHCPv4ServiceConfig { update_at: 17.25, ..dhcp.clone() };
+        inherit_dhcp_update_at(&mut dhcp, Some(&old_dhcp));
+        assert_eq!(dhcp.update_at, 17.25);
+        dhcp.update_at = 0.0;
+        inherit_dhcp_update_at(&mut dhcp, None);
+        assert_eq!(dhcp.update_at, 0.0);
+
+        let src = include_str!("wifi_guest_ap.rs");
+        let apply =
+            between(src, "pub async fn apply_wifi_guest_ap(", "pub async fn delete_wifi_guest_ap(");
+        assert_before(
+            apply,
+            "app.managed.wifi_service.find_by_id(ap.iface.clone())",
+            "handle_service_config(wifi_config)",
+        );
+        assert_before(
+            apply,
+            "app.managed.dhcp_v4_server_service.find_by_id(ap.iface.clone())",
+            "handle_service_config(dhcp)",
+        );
+        assert!(apply.contains("inherit_wifi_update_at(&mut wifi_config, old_wifi.as_ref())"));
+        assert!(apply.contains("inherit_dhcp_update_at(&mut dhcp, old_dhcp.as_ref())"));
     }
 }

@@ -102,3 +102,26 @@ impl RuntimeConfigSource for LandscapeDohConfig {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// AGENTS §11 R-db7c80c5：过滤开关默认关闭，未显式开启时运行时也不会走过滤跳。
+    #[test]
+    fn filter_defaults_off_and_runtime_port_is_5353() {
+        let section = LandscapeDnsCacheConfig::default();
+        assert_eq!(section.adguard_filter, None);
+        let runtime = section.build_runtime();
+        assert!(!runtime.adguard_filter);
+        assert_eq!(runtime.adguard_port, DEFAULT_ADGUARD_FILTER_PORT);
+        assert_eq!(DEFAULT_ADGUARD_FILTER_PORT, 5353);
+
+        let conflict = LandscapeDnsCacheConfig {
+            adguard_filter: Some(true),
+            adguard_port: Some(crate::DNS_LISTEN_PORT),
+            ..Default::default()
+        };
+        assert!(conflict.validate().is_err());
+    }
+}

@@ -144,6 +144,9 @@ jobs:
       - name: Run landscape-database unit tests
         run: cargo test --locked -p landscape-database --lib
 
+      - name: Run DNS filter fallback unit tests
+        run: cargo test --locked -p landscape-dns --lib resolve::filter_upstream
+
       - name: Build landscape-webserver
         run: cargo build --locked -p landscape-webserver
 

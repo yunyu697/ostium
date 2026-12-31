@@ -77,7 +77,7 @@ R-89b6b42b	部分	test:landscape-webserver:enforces_cidr_prefix_port_range_and_u
 R-80c3d93b	有闸	test:landscape-webserver:peer_add_requires_saved_endpoint_and_config_is_single_export vitest:src/lib/rules_batch18.test.ts:wireguard+peer+creation+immediately+exports+client+config+once+and+allows+copying+it	锁新增对端先校验已保存连接地址、分配下一个 IP 并生成密钥；首次导出即清空持久化私钥，前端新增后自动弹一次 .conf 并本地置 exportable=false，支持复制
 R-bcf53d81	部分	test:landscape-webserver:initial_config_pins_loopback_5353_and_3000	5353/3000、只听回环、不占 53/80/443 已锁；「53 归 Ostium、不替代内置 DNS」未覆盖
 R-3f1a70f0	部分	test:landscape-webserver:rejects_upstream_pointing_at_builtin_dns	上游禁指 127.0.0.1:53/LAN:53 已锁；内置 DNS scope 出口与 mark 未覆盖
-R-db7c80c5	无闸待补		测｜开过滤前探测 5353，失败拒存；300ms 回退
+R-db7c80c5	有闸	test:landscape-common:filter_defaults_off_and_runtime_port_is_5353 test:landscape-common:probe_accepts_an_answering_hop_and_rejects_a_dead_port test:landscape-webserver:enabling_filter_probes_port_and_refuses_save_when_unreachable test:landscape-dns:filter_answer_is_used_when_the_hop_responds test:landscape-dns:servfail_falls_back test:landscape-dns:stopped_hop_times_out_quickly	默认关闭/保存前探测 5353/300ms 与 SERVFAIL 回退单测（新增 test-dns-filter 门禁）
 R-98432ae6	无闸待补		测｜scope 切换调 POST /control/cache/clear
 R-6ae6919a	有闸	test:landscape-webserver:targeted_version_update_verifies_running_version_and_reports_real_rollback vitest:src/lib/rules_batch18.test.ts:adguard+update+panel+keeps+explicit+target+version+while+offering+latest	锁指定版本按 下载→官方sha256与二进制版本校验→备份→原子替换→重启→--version 对目标复验，失败回滚校验旧服务并如实报回滚失败；更新面板保留指定版本与最新版入口
 R-4b0349ea	有闸	test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison	锁 Mosquitto 版本列表只从 apt-cache madison 解析并取候选，无 GitHub 版本源
@@ -118,14 +118,14 @@ R-1508eed5	有闸	vitest:src/lib/network/link_diag.test.ts:shows+the+no-ethtool+
 R-da59ad7a	人工		220 Virtio 网卡读数属现场事实
 R-2d04028a	人工		载波历史语义与清理属现场说明
 R-899dc4a8	人工		三态×三档视觉验收
-R-df024875	无闸待补		测｜建 VLAN 事务顺序（含拉起接口）
-R-ded0fb28	无闸待补		测｜删 VLAN 顺序与空清单删 nft
+R-df024875	有闸	test:landscape-webserver:create_vlan_transaction_orders_steps_and_propagates_link_up_failure	建 VLAN→拉起失败回滚→DHCP→写清单→nft 顺序单测
+R-ded0fb28	有闸	test:landscape-webserver:delete_vlan_transaction_orders_steps_and_clears_empty_nft_file	删 VLAN 顺序与空清单删 nft 文件单测
 R-20014f18	人工		只覆盖 IPv4 单桥的边界声明
 R-218cafac	部分	test:landscape-webserver:default_range_skips_gateway_and_broadcast test:landscape-webserver:default_range_starts_after_gateway	测｜地址池留空按网关后一地址到广播前一地址已锁；路由挂载、向导三步、删除二次确认与前端预览实际池未覆盖
 R-1aace541	人工		220 无无线网卡，hwsim 验收
 R-5dd9c6da	部分	test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:rejects_ssid_with_newline test:landscape-webserver:rejects_channel_outside_band	测｜结构化输入校验与服务端生成 hostapd.conf 已锁；preview 不落盘与前端入口未覆盖
-R-767e8d8e	无闸待补		测｜ZoneChecker 分区校验
-R-6b72d2c2	无闸待补		测｜apply 带 update_at 防 409
+R-767e8d8e	有闸	test:landscape-database:dhcp_v4_write_requires_iface_registered_in_lan_zone test:landscape-webserver:wifi_guest_ap_registers_zone_before_writing_dhcp	ZoneChecker 拒未登记/WAN；Wi-Fi AP 先登记 LAN 再写 DHCP 单测
+R-6b72d2c2	有闸	test:landscape-webserver:wifi_ap_apply_inherits_stored_update_at_for_wifi_and_dhcp	Wi-Fi/DHCP upsert 继承库内 update_at 单测
 R-bd92b7bc	部分	test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:nft_rules_block_both_directions_and_respect_isolation	测｜ap_isolate=1/0 与 nft 双向 drop/无 drop 已锁；isolation=false 删表动作在 async 未覆盖
 R-218c2c15	有闸	script:scripts/check_api_interceptors.py	§11 接口层拦截器接线
 R-b238ebb6	有闸	test:landscape-webserver:empty_passphrase_inherits_saved_one test:landscape-webserver:preview_masks_inherited_passphrase test:landscape-webserver:rejects_short_passphrase	测｜空口令沿用旧配置与预演打码已锁；前端放行空口令联动未覆盖
