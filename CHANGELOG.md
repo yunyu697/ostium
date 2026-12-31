@@ -1,5 +1,27 @@
 # Changelog
 
+## 26.15.4 — 2026-12-31
+
+### 隧道与协议 4 页给概念锚点，U3 的 27 页至此全部有锚点（U3-F5）
+
+- 起因：隧道 / 协议四页（WireGuard / Frp / RoutingForward / Ipv6Status）此前只有表单与读数。这四页的概念最容易被误读——WireGuard 到底是「服务端」还是「出向隧道」、frp 与 Flow 谁管谁、路由表与策略各管哪一半、IPv6 的 PD 与 RA 谁发地址，都得用户在界面上自己拼。
+- 落地：四页统一接 `ConceptAnchor`（沿用 U3-F1 组件，四段 + 四节点路径条），锚点插在页头之后、告警条之前：
+  - `WireGuard.vue`：生效值按 `unsupported → loading&&!installed → loadError&&!installed → not_installed → running / stopped` 五态分支，运行态报 `{peers, port}`；路径条为「隧道接口 → 对端 → 允许访问 LAN → 出口 / 策略」。
+  - `Frp.vue`：同一五态分支，运行态报 `{proxies, server, port}`；路径条为「内网服务 → frpc 客户端 → frps 服务端 → 公网入口」。
+  - `status/RoutingForward.vue`：`error&&total===0` 落未知、`loading&&total===0` 落加载、`total===0` 落空表，其余报 `{v4, v6, defaults}`；路径条为「目的地址 → 路由表 → 出接口 → 默认路由 / 下一跳」。
+  - `status/Ipv6Status.vue`：加载与读不到两态都要求 `pdCount` 与 `globalIfaces` 同时为空才落，避免把「还没读到」说成「没有」；正常态报 `{pd, ifaces, total, lan}`，LAN 开关翻成「已启用 / 未启用」；路径条为「上游 PD 前缀 → 前缀委派 → 接口全局地址 → LAN RA 下发」。
+- i18n：`wireguard`（13 键）、`frp`（13 键）、`routing_forward`（11 键）、`ipv6_status`（12 键）各一套 `anchor_*`，zh / en 键位一致，四文件均在末尾 `};` 前补、保持 LF。
+- 常驻闸：`src/lib/ui/conceptAnchorTunnel.test.ts` 表驱动四页三例——① 模板接入 + 四段绑定 + `:effective` / `:steps`；② `anchor_effective` 走 `.value` 且含未知词、`anchor_steps` 节点数 ≥ 4 且含 `active: true`；③ zh / en 键位一致 + 三处文案键存在，`minKeys` 按页给（13 / 13 / 11 / 12）。
+- 门禁：`frontend` / `frontend-types` / `frontend-tests` / `docs` / `frame` 全绿（20s / 31–43s / 9s / 0–1s / 0s）。会红回放三次：① 首跑就是真红——`Frp.vue` 漏了 `ConceptAnchor` 导入（模板已接线、导入没落），闸按「接入」一条判红（1 红 432 绿），补导入后转绿；② 把 `zh/wireguard` 的 `anchor_effective_unknown` 改名 → 键位一致性红（1 红 432 绿），复原即绿；③ 把 `RoutingForward` 路径条 `active: true` 改 `false` → 节点活性红（1 红 432 绿），复原即绿。
+- 盘点：`python3 docs/design/audit-2026-12-31-u3/audit.py` 复跑 `TOTAL pages=27 anchor=27 lede=24`——U3 的 27 个专业概念页至此全部有锚点（U3-a 起点是 0）。
+- 220 真机（`26.15.4 / git b00490963 / web_git b00490963 / web index ee93c9acc3d842d4a84ff803ab3e21526ffd56d910cbf0bc567722c96fc5cd5f`、`started_at=1798708904`），四页逐页读到锚点与真实生效值：
+  - `/wireguard`：`未安装：还没有隧道接口`，对照 `GET /api/v1/system/wireguard` 的 `installed=false`；
+  - `/frp`：`未安装：还没有 frpc 客户端`，对照 `GET /api/v1/system/frp` 的 `installed=false`；
+  - `/network/routes`：`IPv4 4 条 · IPv6 0 条 · 默认出口 1 个`，对照 `GET /api/v1/services/routing/status` 的 `ipv4_wan 2 + ipv4_lan 2 = 4`、`ipv6_wan/lan 均 0`、`default_route` 命中只有 `ens18` 一条；
+  - `/network/ipv6-pd`：`上游 PD 0 条 · 0/4 个接口有全局地址 · LAN 未启用`，对照 `GET /api/v1/services/ipv6pd/prefix-status` 回 `{}`、`GET /api/v1/services/lan_ipv6/status` 回 `{}`（没有 br-lan 配置），页面接口表另列 4 个接口、全部只有 `fe80::` 链路本地。
+- 发版：代码 `b0049096`（16 文件 +445/−15，含新增闸文件），版本 26.15.4（`Cargo.toml` workspace / `landscape-webui/package.json` / `Cargo.lock` 13 处），发布链 `release_220.sh --skip-ci` 08:31:25Z 起跑、08:36:17Z 前端就绪（同一个 `index ee93c9ac…`，前端产物按源码可复现）、09:21:39Z 构建完成、09:21:57Z 部署 rc=0，机上二进制 72,712,976 B `sha256=7f5b0c24b5261d38cc20083088b0a882f30b1b75e4f3cb4cb84bc674c7cdde94`。
+- 边界：四页的三档截图本轮未拍，机侧证据是锚点原文 + 接口回读 + `/api/version`；`/network/routes` 的页面表格是对象行渲染、`tbody tr` 计数为 0，读数以接口回读为准；WireGuard 与 frp 在 220 上是未安装态，「运行中 / 已安装未运行」两分支本轮只有代码与 i18n 覆盖，不作已验。
+
 ## 26.15.3 — 2026-12-31
 
 ### 策略区 6 页给概念锚点：是什么 / 在哪一层 / 影响谁 / 当前生效值（U3-F4）

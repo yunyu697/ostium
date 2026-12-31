@@ -96,5 +96,6 @@
 | U3-F2 | 安全区 8 页 + `conceptAnchorSecurity.test.ts` | `TOTAL pages=27 anchor=9` | 220 未部署，未目视 |
 | U3-F3 | 上网区 9 页 + `conceptAnchorInternet.test.ts` | `TOTAL pages=27 anchor=18` | 220 未部署，未目视 |
 | U3-F4 | `dad8a3a1` / `26.15.3`：策略区 6 页 + `conceptAnchorStrategy.test.ts` | `TOTAL pages=27 anchor=23 lede=24` | 26.15.3 上机后六页逐页读到锚点：`/flow` 启用 0 / 共 0 条 Flow · 1 条 WAN 出口；`/flow/0` 规则 1 条 · 命中区间 0 个；`/flow/rule-chain` 已加载 0 条 Flow · 1 条 WAN 链路 · 尚未运行查询；`/egress` 作用域 1 个 · 健康 0 个 · 接线 2 条；`/wiring` 接线 2 条 · 参与分流 0 条 · 代理就绪 0 条；`/rules/proxy` 代理组 16 条 · 三类共 93 条 · 来源 mihomo |
+| U3-F5 | `b0049096` / `26.15.4`：隧道/协议 4 页 + `conceptAnchorTunnel.test.ts` | `TOTAL pages=27 anchor=27 lede=24`（27 页全部有锚点，U3 主线收口） | 26.15.4 上机后四页逐页读到锚点与真实生效值：`/wireguard` 未安装：还没有隧道接口（`/api/v1/system/wireguard installed=false`）；`/frp` 未安装：还没有 frpc 客户端（`/api/v1/system/frp installed=false`）；`/network/routes` IPv4 4 条 · IPv6 0 条 · 默认出口 1 个（`routing/status`：`ipv4_wan 2 + ipv4_lan 2`、v6 全 0、`default_route` 仅 `ens18` 一条）；`/network/ipv6-pd` 上游 PD 0 条 · 0/4 个接口有全局地址 · LAN 未启用（`ipv6pd/prefix-status` 与 `lan_ipv6/status` 均回 `{}`，接口表 4 个口全为 `fe80::`）。三档截图未拍；WireGuard / frp 在 220 上是未安装态，「已安装未运行 / 运行中」两分支只有代码与 i18n 覆盖 |
 
 口径补记：`EgressScopes.vue` 的页面路由是 `/egress`（不是 `/egress-scopes`，后者是 404）；FlowDetail 现场只有默认 Flow 0，非默认 Flow 的详情页无样本；三档截图未拍，本批只做页面原文取证。
