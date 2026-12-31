@@ -679,6 +679,7 @@ onMounted(async () => {
           v-if="snapshot.installed"
           size="small"
           :loading="updateBusy"
+          :disabled="updateBusy"
           @click="openUpdatePanel(false)"
         >
           {{ checkUpdateText }}

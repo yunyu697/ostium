@@ -6,11 +6,11 @@ R-50b96605	有闸	script:scripts/check_ui_rules.py	check_ui_rules：字号只许
 R-e2f23c25	人工		品牌图形是否官方重绘需视觉评审
 R-937f462e	有闸	script:scripts/check_ui_rules.py	check_ui_rules：图标登记表字段齐 + lucide.gen.ts 与登记表语义一致（硬红）；24 网格图标位手写 <path d=> 记账（存量 32）
 R-2c3ea795	人工		新增应用取官方 SVG 属评审流程
-R-68af02c9	无闸待补		测｜更新面板组件测：无更新时手动点也渲染面板
-R-5798c6b8	无闸待补		测｜更新面板含当前版本/最新/源/版本选择器/提醒开关五字段
-R-866891ff	无闸待补		测｜检查期间按钮 loading 且禁用重复点击
+R-68af02c9	有闸	vitest:src/lib/apps/update_panels.test.ts:manual+check+always+opens+update+panel	锁 UpdateBadge、About、AppDetail 及四应用页手动检查入口：先开面板再发起检查，覆盖不支持/无更新/接口失败
+R-5798c6b8	有闸	vitest:src/lib/apps/update_panels.test.ts:every+update+panel+shows+the+five+fields test:landscape-webserver:adguard_releases_expose_github_source test:landscape-webserver:frp_releases_expose_github_source	锁 7 份更新面板（自更新、两内核/网格、AdGuard、Guard、Mosquitto、frp）当前/最新/更新源/指定版本/提醒五字段；AdGuard 与 frp 后端发布接口补 GitHub 更新源
+R-866891ff	有闸	vitest:src/lib/apps/update_panels.test.ts:checking+locks+button+and+blocks+duplicate+clicks	锁 systemUpdate.check 与 AppDetail/四应用页检查函数忙态早退，按钮 loading+disabled；UpdatePanel 与 About 检查按钮同步锁定
 R-469a12d1	人工		页头按钮与图标按钮同高同圆角属视觉一致性
-R-c8c38162	无闸待补		测｜缺失主值渲染为 — 不渲染 0/空
+R-c8c38162	部分	vitest:src/lib/apps/status.test.ts:missing+status+reads+render+dash+not+zero vitest:src/lib/apps/status.test.ts:status+cards+show+dash+for+missing+main+values	已锁 AppDetail 四张状态卡主值（dash_missing/ratio_text：缺失显示 —，不把 null 写成 0）；其余页面状态卡主值未逐页入闸
 R-33fa675a	人工		页面只有一套页签属页面结构评审
 R-2183bc79	无闸待补		测｜页签选中态底色/文字跨页一致：需对渲染后的 tab 取 computed background/color 跨页比对（playwright），静态只能读类名猜
 R-b751b965	无闸待补		测｜页签同高同圆角同内距同字重：取 computed height/border-radius/padding/font-weight 跨页比对，选中前后各取一次防尺寸跳动
@@ -33,7 +33,7 @@ R-d2ff5bd9	无闸待补		测｜侧栏当前项高亮持续且可点
 R-42ced2d9	无闸待补		测｜e2e：窄窗口无横向滚动、按钮不裁切
 R-9f737b2c	无闸待补		测｜e2e：选中态刷新后按路由/参数恢复
 R-09b98c04	无闸待补		测｜e2e：点击后高亮保持
-R-c750c147	无闸待补		测｜加载态有文案与骨架/spinner
+R-c750c147	部分	vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton	已锁 UpdatePanel 加载态（spinner+文案，zh/en）与应用详情两更新面板（骨架+检查中文案）；其余页面首屏加载态未逐页入闸
 R-6ccd5f0f	无闸待补		测｜后端状态前端可见（状态契约测）
 R-d6fb2a73	人工		未获指令不改交互属流程
 R-ab2924dc	人工		逐条对照勾选属流程

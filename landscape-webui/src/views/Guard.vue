@@ -758,13 +758,14 @@ onMounted(async () => {
           version_note || t("guard.objects_note")
         }}</span>
         <div v-if="snapshot.installed" class="pg-sec__act">
-          <button
-            class="list-act"
+          <NButton
+            size="small"
+            :loading="updateBusy"
             :disabled="updateBusy"
             @click="openUpdatePanel(true)"
           >
             {{ checkUpdateText }}
-          </button>
+          </NButton>
         </div>
       </div>
       <div class="pg-sec__body is-flush">

@@ -61,6 +61,7 @@ export default {
   update_title: "frpc version and updates",
   panel_current: "Current version",
   panel_latest: "Latest version",
+  panel_source: "Update source",
   panel_target: "Install a specific version",
   panel_notify: "Update reminder",
   panel_note:

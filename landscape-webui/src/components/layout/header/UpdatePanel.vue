@@ -92,6 +92,7 @@ onMounted(() => {
   >
     <div v-if="store.loading && !store.status" class="up-empty">
       <n-spin size="small" />
+      <span>{{ t("about.update.loading") }}</span>
     </div>
 
     <template v-else>
@@ -222,7 +223,7 @@ onMounted(() => {
           size="small"
           quaternary
           :loading="store.checking"
-          :disabled="store.busy"
+          :disabled="store.busy || store.checking"
           @click="store.check(true)"
         >
           {{

@@ -276,6 +276,7 @@ const update_line = computed(() => {
 });
 
 async function check_now() {
+  update.openPanel(false);
   await update.check(true);
 }
 
@@ -382,6 +383,7 @@ onMounted(() => {
               size="small"
               type="primary"
               :loading="update.checking"
+              :disabled="update.checking"
               @click="check_now"
             >
               {{ t("about.up_check") }}

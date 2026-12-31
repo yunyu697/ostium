@@ -56,6 +56,7 @@ export interface FrpReleaseInfo {
   current: string;
   latest: string;
   versions: string[];
+  source: string;
 }
 
 export interface FrpLogs {

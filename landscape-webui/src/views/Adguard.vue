@@ -479,6 +479,7 @@ onMounted(async () => {
           v-if="snapshot.installed"
           size="small"
           :loading="updateBusy"
+          :disabled="updateBusy"
           @click="openUpdatePanel"
         >
           {{ checkUpdateText }}
@@ -666,6 +667,10 @@ onMounted(async () => {
           <strong>{{
             releaseInfo?.latest ? `v${releaseInfo.latest}` : "—"
           }}</strong>
+        </div>
+        <div class="ad-panel-row">
+          <span>{{ t("adguard.panel_source") }}</span>
+          <strong>{{ releaseInfo?.source || "—" }}</strong>
         </div>
         <div class="ad-panel-row ad-panel-stack">
           <span>{{ t("adguard.panel_target") }}</span>

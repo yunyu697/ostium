@@ -77,6 +77,7 @@ export default {
   update_title: "AdGuard Home update",
   panel_current: "Current version",
   panel_latest: "Latest version",
+  panel_source: "Update source",
   panel_target: "Target version",
   panel_target_ph: "e.g. 0.107.71",
   panel_notify: "Update reminder",

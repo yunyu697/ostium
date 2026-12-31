@@ -88,6 +88,7 @@ pub struct AdguardReleases {
     pub current: String,
     pub latest: String,
     pub versions: Vec<String>,
+    pub source: String,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -591,6 +592,19 @@ pub async fn get_adguard() -> LandscapeApiResult<AdguardStatus> {
     LandscapeApiResp::success(status_snapshot().await)
 }
 
+fn release_source() -> String {
+    format!("GitHub Release（{REPO}）")
+}
+
+fn releases_payload(current: String, latest: String, versions: Vec<String>) -> AdguardReleases {
+    AdguardReleases {
+        current,
+        latest,
+        versions,
+        source: release_source(),
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/adguard/releases",
@@ -602,11 +616,7 @@ pub async fn adguard_releases() -> LandscapeApiResult<AdguardReleases> {
     let versions = github_releases().await.map_err(LandscapeApiError::Adguard)?;
     let latest =
         versions.iter().find(|v| !v.contains('-')).cloned().unwrap_or_else(|| versions[0].clone());
-    LandscapeApiResp::success(AdguardReleases {
-        current: current_version().await,
-        latest,
-        versions,
-    })
+    LandscapeApiResp::success(releases_payload(current_version().await, latest, versions))
 }
 
 #[utoipa::path(
@@ -884,5 +894,14 @@ mod tests {
         }
         assert!(valid_upstream("223.5.5.5"));
         assert!(valid_upstream("https://dns.example/dns-query"));
+    }
+
+    #[test]
+    fn adguard_releases_expose_github_source() {
+        let r = releases_payload("0.107.0".into(), "0.108.0".into(), vec!["0.108.0".into()]);
+        assert_eq!(r.current, "0.107.0");
+        assert_eq!(r.latest, "0.108.0");
+        assert!(r.source.contains("AdguardTeam/AdGuardHome"));
+        assert!(r.source.contains("GitHub Release"));
     }
 }

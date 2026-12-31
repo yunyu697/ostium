@@ -67,6 +67,7 @@ export default {
   foot_repo: "Repo yunyu697/ostium",
   update: {
     title: "Ostium update",
+    loading: "Loading update status",
     current: "Current version",
     latest: "Latest release",
     newer: "Update available",

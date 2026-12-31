@@ -162,6 +162,7 @@ pub struct FrpReleaseInfo {
     pub current: String,
     pub latest: String,
     pub versions: Vec<String>,
+    pub source: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -656,6 +657,19 @@ pub async fn get_frp() -> LandscapeApiResult<FrpStatus> {
     LandscapeApiResp::success(status_snapshot().await)
 }
 
+fn release_source() -> String {
+    format!("GitHub Release（{FRP_REPO}）")
+}
+
+fn releases_payload(current: String, latest: String, versions: Vec<String>) -> FrpReleaseInfo {
+    FrpReleaseInfo {
+        current,
+        latest,
+        versions,
+        source: release_source(),
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/frp/releases",
@@ -667,7 +681,7 @@ pub async fn frp_releases() -> LandscapeApiResult<FrpReleaseInfo> {
     let versions = github_releases().await.map_err(LandscapeApiError::Frp)?;
     let latest = versions.first().cloned().unwrap_or_default();
     let current = current_version().await;
-    LandscapeApiResp::success(FrpReleaseInfo { current, latest, versions })
+    LandscapeApiResp::success(releases_payload(current, latest, versions))
 }
 
 #[utoipa::path(
@@ -956,5 +970,14 @@ mod tests {
         assert_eq!(normalize_version("v0.72.1").unwrap(), "0.72.1");
         assert!(normalize_version("0.72").is_err());
         assert!(version_key("0.72.1") > version_key("0.61.0"));
+    }
+
+    #[test]
+    fn frp_releases_expose_github_source() {
+        let r = releases_payload("0.61.0".into(), "0.72.1".into(), vec!["0.72.1".into()]);
+        assert_eq!(r.current, "0.61.0");
+        assert_eq!(r.latest, "0.72.1");
+        assert!(r.source.contains("fatedier/frp"));
+        assert!(r.source.contains("GitHub Release"));
     }
 }

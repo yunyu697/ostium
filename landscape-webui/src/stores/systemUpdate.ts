@@ -51,6 +51,7 @@ export const useSystemUpdateStore = defineStore("systemUpdate", () => {
   }
 
   async function check(refresh = false) {
+    if (checking.value) return;
     checking.value = true;
     error.value = "";
     try {
@@ -161,11 +162,11 @@ export const useSystemUpdateStore = defineStore("systemUpdate", () => {
     }
   }
 
-  function openPanel() {
+  function openPanel(checkNow = true) {
     panelOpen.value = true;
     if (!status.value) void load();
     void loadVersions();
-    if (notify.value) void check(false);
+    if (checkNow && notify.value) void check(false);
   }
 
   function closePanel() {

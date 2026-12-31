@@ -12,11 +12,11 @@
 | 22 | R-e2f23c25 | 人工 | — | 1. 每个应用必须使用**官方品牌图形**重绘，不得自创几何符号、不得拿首字母代替。 |
 | 26 | R-937f462e | 有闸 | script:scripts/check_ui_rules.py | 5. 官方图形来源必须可追溯，写进组件注释或本文件： |
 | 31 | R-2c3ea795 | 人工 | — | 6. 新增应用先取官方 SVG，再重绘；找不到官方图形时先说明，不得用近似图形冒充。 |
-| 40 | R-68af02c9 | 无闸待补 | — | - 有更新：提示“发现新版本 x（当前 y）”；无论是否支持、是否有更新，**手动点都必须打开更新面板**，不能只弹一句提示。 |
-| 43 | R-5798c6b8 | 无闸待补 | — | 4. 更新面板以 mihomo 内核面板为模板，按应用实际能力增减项目。所有面板必须包含：**当前版本、官方最新版本、更新源、指定版本选择器、更新提醒开关**。 |
-| 51 | R-866891ff | 无闸待补 | — | 7. 检查期间按钮进入 loading，禁止重复点击；超时或失败给出可读错误。 |
+| 40 | R-68af02c9 | 有闸 | vitest:src/lib/apps/update_panels.test.ts:manual+check+always+opens+update+panel | - 有更新：提示“发现新版本 x（当前 y）”；无论是否支持、是否有更新，**手动点都必须打开更新面板**，不能只弹一句提示。 |
+| 43 | R-5798c6b8 | 有闸 | vitest:src/lib/apps/update_panels.test.ts:every+update+panel+shows+the+five+fields test:landscape-webserver:adguard_releases_expose_github_source test:landscape-webserver:frp_releases_expose_github_source | 4. 更新面板以 mihomo 内核面板为模板，按应用实际能力增减项目。所有面板必须包含：**当前版本、官方最新版本、更新源、指定版本选择器、更新提醒开关**。 |
+| 51 | R-866891ff | 有闸 | vitest:src/lib/apps/update_panels.test.ts:checking+locks+button+and+blocks+duplicate+clicks | 7. 检查期间按钮进入 loading，禁止重复点击；超时或失败给出可读错误。 |
 | 52 | R-469a12d1 | 人工 | — | 8. 页头按钮与图标按钮必须同高、同圆角、同内边距；不允许“有的有轮廓、有的没轮廓”。 |
-| 58 | R-c8c38162 | 无闸待补 | — | 3. 主值缺失显示 `—`，不得把缺失值伪装成 `0` 或空字符串。 |
+| 58 | R-c8c38162 | 部分 | vitest:src/lib/apps/status.test.ts:missing+status+reads+render+dash+not+zero vitest:src/lib/apps/status.test.ts:status+cards+show+dash+for+missing+main+values | 3. 主值缺失显示 `—`，不得把缺失值伪装成 `0` 或空字符串。 |
 | 64 | R-33fa675a | 人工 | — | 1. 同一页面只允许一套页签，禁止顶部一套、正文再一套。 |
 | 65 | R-2183bc79 | 无闸待补 | — | 2. 选中态只有一种方案：**选中 = primary-container 底 + primary 文字；未选中 = 透明底 + 中性文字**。禁止有的页签“白底浅蓝字”、有的“浅蓝底白字”混用。 |
 | 66 | R-b751b965 | 无闸待补 | — | 3. 所有页签同高、同圆角、同左右内边距、同字重；选中态不得改变尺寸造成跳动。 |
@@ -39,7 +39,7 @@
 | 105 | R-42ced2d9 | 无闸待补 | — | 5. 窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位。 |
 | 109 | R-9f737b2c | 无闸待补 | — | 1. 页签、筛选、开关等选中态必须在点击后保持，刷新页面后按路由/参数恢复。 |
 | 110 | R-09b98c04 | 无闸待补 | — | 2. 任何“点击后高亮消失”都视为缺陷，不允许用“点击即跳转”解释。 |
-| 111 | R-c750c147 | 无闸待补 | — | 3. 加载态必须有明确文案与骨架/ spinner，不允许长时间白屏或永久“正在读取…”。 |
+| 111 | R-c750c147 | 部分 | vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton | 3. 加载态必须有明确文案与骨架/ spinner，不允许长时间白屏或永久“正在读取…”。 |
 | 112 | R-6ccd5f0f | 无闸待补 | — | 4. 后端已返回的状态必须在前端可见；前后端状态不一致时以修复前端请求/时序为先，不得只改文案。 |
 | 113 | R-d6fb2a73 | 人工 | — | 5. 未获明确指令，不得改既定交互、动效、信息层级。 |
 | 127 | R-ab2924dc | 人工 | — | 3. 逐条对照本文件勾选，未做到的不允许说“已统一”。 |

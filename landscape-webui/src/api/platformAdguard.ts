@@ -23,6 +23,7 @@ export interface AdguardReleases {
   current: string;
   latest: string;
   versions: string[];
+  source: string;
 }
 
 export interface AdguardInstallResult extends AdguardStatus {

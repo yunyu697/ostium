@@ -65,6 +65,7 @@ export default {
   foot_repo: "仓库 yunyu697/ostium",
   update: {
     title: "Ostium 更新",
+    loading: "正在读取更新状态",
     current: "当前版本",
     latest: "官方最新",
     newer: "可更新",

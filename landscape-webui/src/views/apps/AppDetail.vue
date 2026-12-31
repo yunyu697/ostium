@@ -39,6 +39,7 @@ import MihomoInsight from "@/views/apps/MihomoInsight.vue";
 import TailscalePanel from "@/views/apps/TailscalePanel.vue";
 import ZeroTierPanel from "@/views/apps/ZeroTierPanel.vue";
 import { capabilitiesOf } from "@/apps/capabilities";
+import { dash_missing, ratio_text } from "@/lib/apps/status";
 
 const props = defineProps<{ kind: AppKind }>();
 /** 页签与观测是否有内容，由能力表决定，不在模板里散落 kind 判断。 */
@@ -216,9 +217,9 @@ const tsStateLabel = computed(() => {
       return ts.value?.backend_state || "—";
   }
 });
-const tsDeviceIp = computed(() => ts.value?.device.ips?.[0] || "—");
-const tsPeerRatio = computed(
-  () => `${ts.value?.online_peers ?? 0} / ${ts.value?.peer_count ?? 0}`,
+const tsDeviceIp = computed(() => dash_missing(ts.value?.device.ips?.[0]));
+const tsPeerRatio = computed(() =>
+  ratio_text(ts.value?.online_peers, ts.value?.peer_count),
 );
 const tsExitText = computed(() =>
   ts.value?.exit_node
@@ -245,12 +246,15 @@ const ztStateLabel = computed(() => {
       return zt.value?.backend_state || "—";
   }
 });
-const ztNodeId = computed(() => zt.value?.node_id || "—");
+const ztNodeId = computed(() => dash_missing(zt.value?.node_id));
 const ztPort = computed(() =>
   zt.value?.primary_port == null ? "—" : String(zt.value.primary_port),
 );
-const ztNetRatio = computed(
-  () => `${zt.value?.authorized_count ?? 0} / ${zt.value?.network_count ?? 0}`,
+const ztListen = computed(() =>
+  zt.value?.primary_port == null ? "—" : `127.0.0.1:${zt.value.primary_port}`,
+);
+const ztNetRatio = computed(() =>
+  ratio_text(zt.value?.authorized_count, zt.value?.network_count),
 );
 const ztPeerSummary = computed(() =>
   t("apps.zt.peer_count", {
@@ -428,23 +432,30 @@ const updateButtonText = computed(() =>
     ? t("apps.update_btn_new", { v: updateInfo.value?.latest || "—" })
     : t("apps.check_update"),
 );
+/** 内核更新源：只取官方 GitHub Release，不把镜像地址写成更新源。 */
+const kernelSource = computed(() =>
+  props.kind === "sing-box"
+    ? "GitHub Release (SagerNet/sing-box)"
+    : "GitHub Release (MetaCubeX/mihomo)",
+);
 
 async function checkUpdate(refresh = true, silent = false) {
+  if (updateBusy.value) return;
+  // 手动点按钮：先打开面板再查，不管是否支持、有没有新版、甚至接口失败都要看到面板。
+  if (!silent) {
+    targetVersion.value = null;
+    if (caps.value.mesh) {
+      meshResult.value = null;
+      meshError.value = "";
+      meshUpdateOpen.value = true;
+    } else {
+      openKernel();
+    }
+  }
   updateBusy.value = true;
   try {
     const info = await check_app_update(props.kind, refresh);
     updateInfo.value = info;
-    // 手动点按钮：不管有没有新版本都打开面板；自动检查只更新页头提醒。
-    if (!silent) {
-      targetVersion.value = null;
-      if (caps.value.mesh) {
-        meshResult.value = null;
-        meshError.value = "";
-        meshUpdateOpen.value = true;
-      } else {
-        openKernel();
-      }
-    }
     if (!info.supported) {
       if (!silent) message.warning(info.reason || t("apps.update_unsupported"));
       return;
@@ -903,6 +914,7 @@ statusTimer = setInterval(pollStatus, 5000);
                 : undefined
             "
             :loading="updateBusy"
+            :disabled="updateBusy"
             @click="checkUpdate()"
           >
             {{ updateButtonText }}
@@ -998,7 +1010,7 @@ statusTimer = setInterval(pollStatus, 5000);
             kind === "tailscale"
               ? tsDeviceIp
               : kind === "zerotier"
-                ? `127.0.0.1:${ztPort}`
+                ? ztListen
                 : listenAddr
           }}
         </div>
@@ -1249,6 +1261,10 @@ statusTimer = setInterval(pollStatus, 5000);
               />
               <span class="kh-dim">{{ t("apps.update.notify_hint") }}</span>
             </span>
+          </div>
+          <div class="kh-row">
+            <span class="kh-k">{{ t("apps.update.source") }}</span>
+            <span class="kh-v kh-dim">{{ kernelSource }}</span>
           </div>
         </div>
 

@@ -58,6 +58,7 @@ export default {
   update_title: "frpc 版本与更新",
   panel_current: "当前版本",
   panel_latest: "最新版本",
+  panel_source: "更新源",
   panel_target: "安装指定版本",
   panel_notify: "更新提醒",
   panel_note:
