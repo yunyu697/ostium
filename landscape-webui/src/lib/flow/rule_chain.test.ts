@@ -5,6 +5,8 @@ import {
   type RuleChainForm,
 } from "@/lib/flow/rule_chain";
 import type { RuleTraceStageResult } from "@/api/route/rule_trace";
+import zhRuleChain from "@/i18n/zh/rule_chain";
+import ruleChainSource from "@/views/RuleChain.vue?raw";
 
 function form(overrides: Partial<RuleChainForm> = {}): RuleChainForm {
   return {
@@ -98,6 +100,108 @@ describe("build_rule_trace_request", () => {
         "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
       );
     }
+  });
+
+  it("空白来源目的按空处理", () => {
+    expect(
+      build_rule_trace_request(form({ src_mac: "  ", dst_ipv4: "1.1.1.1" })),
+    ).toEqual({ ok: false, error: "src_required" });
+    expect(
+      build_rule_trace_request(
+        form({ src_ipv4: "192.168.5.35", dst_domain: "   " }),
+      ),
+    ).toEqual({ ok: false, error: "dst_required" });
+  });
+
+  it("拒绝非法目的IPv4与IPv6", () => {
+    expect(
+      build_rule_trace_request(
+        form({ src_ipv4: "192.168.5.35", dst_ipv4: "1.1.1.999" }),
+      ),
+    ).toEqual({ ok: false, error: "bad_dst_ipv4" });
+    expect(
+      build_rule_trace_request(
+        form({ src_ipv4: "192.168.5.35", dst_ipv6: "2001:db8::zz" }),
+      ),
+    ).toEqual({ ok: false, error: "bad_dst_ipv6" });
+  });
+
+  it("端口边界保留越界与非十进制拒绝", () => {
+    for (const port of ["0", "1", "65535"]) {
+      const out = build_rule_trace_request(
+        form({ src_ipv4: "192.168.5.35", dst_ipv4: "1.1.1.1", dst_port: port }),
+      );
+      expect(out).toEqual({
+        ok: true,
+        request: {
+          direction: "lan_to_wan",
+          src_ipv4: "192.168.5.35",
+          dst_ipv4: "1.1.1.1",
+          dst_port: Number(port),
+        },
+      });
+    }
+    for (const port of ["65536", "-1", "+80", "0x50", "655350", "8 0"]) {
+      expect(
+        build_rule_trace_request(
+          form({
+            src_ipv4: "192.168.5.35",
+            dst_ipv4: "1.1.1.1",
+            dst_port: port,
+          }),
+        ),
+      ).toEqual({ ok: false, error: "bad_port" });
+    }
+  });
+
+  it("出向不带入向WAN链路", () => {
+    const out = build_rule_trace_request(
+      form({
+        direction: "lan_to_wan",
+        src_ipv4: "192.168.5.35",
+        dst_ipv4: "1.1.1.1",
+        wan_link_id: "26f5f2f0-5347-45fd-a8c2-13fbe05b660a",
+      }),
+    );
+    expect(out.ok).toBe(true);
+    if (out.ok) {
+      expect(out.request).not.toHaveProperty("wan_link_id");
+    }
+  });
+});
+
+describe("规则链结果六态展示", () => {
+  const statuses = [
+    "matched",
+    "passed",
+    "skipped",
+    "blocked",
+    "missing",
+    "unknown",
+  ] as const;
+
+  it("六种状态原样映射且不出现通过", () => {
+    const labels = statuses.map((status) => zhRuleChain[`status_${status}`]);
+    expect(labels).toEqual(["命中", "放行", "跳过", "阻断", "无规则", "未知"]);
+    expect(labels).not.toContain("通过");
+    expect(new Set(labels).size).toBe(6);
+  });
+
+  it("未证明项与只读说明直接呈现不折叠", () => {
+    expect(ruleChainSource).toContain("t(`rule_chain.status_${status}`)");
+    expect(ruleChainSource).toContain(':data-status="stage.status"');
+    expect(ruleChainSource).toContain(
+      'v-if="result.final_verdict.unknown_reasons.length"',
+    );
+    expect(ruleChainSource).toContain(
+      'v-for="item in result.final_verdict.unknown_reasons"',
+    );
+    expect(ruleChainSource).toContain('t("rule_chain.read_only_note")');
+    expect(ruleChainSource).not.toContain("n-collapse");
+    expect(ruleChainSource).toContain(
+      "v-if=\"form.direction === 'wan_to_lan'\"",
+    );
+    expect(ruleChainSource).toContain("t('rule_chain.wan_link')");
   });
 });
 
