@@ -167,32 +167,36 @@ def self_test() -> int:
         elif name not in proven:
             proven.append(name)
 
-    with tempfile.TemporaryDirectory() as td:
-        subprocess.run(["git", "init", "-q", td], check=True)
-        expect("hooksPath", check_hooks_path(Path(td)), True)
-        subprocess.run(["git", "-C", td, "config", "core.hooksPath", ".githooks"], check=True)
-        expect("hooksPath", check_hooks_path(Path(td)), False)
+    td1 = tempfile.TemporaryDirectory()
+    td2 = tempfile.TemporaryDirectory()
+    try:
+        subprocess.run(["git", "init", "-q", td1.name], check=True)
+        expect("hooksPath", check_hooks_path(Path(td1.name)), True)
+        subprocess.run(["git", "-C", td1.name, "config", "core.hooksPath", ".githooks"], check=True)
+        expect("hooksPath", check_hooks_path(Path(td1.name)), False)
 
-    toml = 'members = [\n "crate-a",\n "crate-b",\n]\n'
-    ci = 'run_gate test-a test_a\n\ntest_a() {\n    cargo test --locked -p crate-a --lib\n}\n'
-    expect("test_matrix", check_test_matrix(toml, ci, {"crate-a": True, "crate-b": True}), True)
-    expect("test_matrix", check_test_matrix(toml, ci, {"crate-a": True, "crate-b": False}), False)
+        toml = 'members = [\n "crate-a",\n "crate-b",\n]\n'
+        ci = 'run_gate test-a test_a\n\ntest_a() {\n    cargo test --locked -p crate-a --lib\n}\n'
+        expect("test_matrix", check_test_matrix(toml, ci, {"crate-a": True, "crate-b": True}), True)
+        expect("test_matrix", check_test_matrix(toml, ci, {"crate-a": True, "crate-b": False}), False)
 
-    good = 'wsl_sync_tree a b\ncargo build --profile release\n~/landscape-build\n'
-    rev = 'cargo build --profile release\nwsl_sync_tree a b\n~/landscape-build\n'
-    nosync = 'cargo build --profile release\n~/landscape-build\n'
-    expect("release_sync", check_release_sync(good), False)
-    expect("release_sync", check_release_sync(rev), True)
-    expect("release_sync", check_release_sync(nosync), True)
+        good = 'wsl_sync_tree a b\ncargo build --profile release\n~/landscape-build\n'
+        rev = 'cargo build --profile release\nwsl_sync_tree a b\n~/landscape-build\n'
+        nosync = 'cargo build --profile release\n~/landscape-build\n'
+        expect("release_sync", check_release_sync(good), False)
+        expect("release_sync", check_release_sync(rev), True)
+        expect("release_sync", check_release_sync(nosync), True)
 
-    expect("release_web", check_release_web('bash scripts/build_webpage.sh\nbash scripts/deploy_220.sh --web\n'), False)
-    expect("release_web", check_release_web('bash scripts/deploy_220.sh --host x\n'), True)
+        expect("release_web", check_release_web('bash scripts/build_webpage.sh\nbash scripts/deploy_220.sh --web\n'), False)
+        expect("release_web", check_release_web('bash scripts/deploy_220.sh --host x\n'), True)
 
-    with tempfile.TemporaryDirectory() as td:
-        (Path(td) / "ostium" / "target").mkdir(parents=True)
-        expect("build_copy", check_build_copy(Path(td)), True)
-        (Path(td) / "ostium" / "target").rmdir()
-        expect("build_copy", check_build_copy(Path(td)), False)
+        (Path(td2.name) / "ostium" / "target").mkdir(parents=True)
+        expect("build_copy", check_build_copy(Path(td2.name)), True)
+        (Path(td2.name) / "ostium" / "target").rmdir()
+        expect("build_copy", check_build_copy(Path(td2.name)), False)
+    finally:
+        td1.cleanup()
+        td2.cleanup()
 
     if bad:
         print(f"[rule-static] self-test 红：{bad} 项")
