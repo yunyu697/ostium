@@ -100,12 +100,12 @@
 | 268 | R-785e2518 | 无闸待补 | — | - 鉴权固定两段：一次性票据 60 秒 → 303 换 8 小时 HttpOnly Cookie `ostium_portal_<id>`（`Path=/portal/<id>/`、`Secure`、`SameSite=… |
 | 269 | R-f639e13f | 无闸待补 | — | - 上游 3xx 必须原样返回：反代客户端 `redirect` 策略固定 `none`，只改写 `Location` 与 `Set-Cookie` 的 Path；禁止服务端替浏览器跟跳。请求体上限 32 MiB、上游超… |
 | 270 | R-dbdae0cc | 无闸待补 | — | - 直连模式只登记入口、不接管登录；上游只监听 `127.0.0.1` 的应用必须用代理模式。健康只看端口可连，不得把 TCP 通当成应用可用。 |
-| 275 | R-f6c30543 | 无闸待补 | — | - 管控只阻断 `forward`，不改 `input`：被暂停、隔离或时间表窗口外的设备仍必须能打开 Ostium 管理页；不得用全局断网或改管理端口实现。 |
-| 276 | R-67b083bd | 无闸待补 | — | - 四种模式固定为 `pause` / `isolate` / `schedule` / `quota`，同一设备只能有一条控制，模式之间互斥。暂停必须带时长（30 分钟、1 小时、到明天本地零点），隔离无到期需手动恢复… |
-| 277 | R-33667fc2 | 无闸待补 | — | - 时间表语义是“允许上网窗口”，不是“暂停窗口”：只有落在 `days`（0=周一…6=周日）与 `[start_minute, end_minute)` 内才放行；`start > end` 表示跨午夜（如 20:0… |
-| 278 | R-09562323 | 无闸待补 | — | - 配额语义是“本地自然日字节上限”：`quota.limit_bytes` 必须大于 0；用量按设备当前 IPv4 与全部 IPv6 汇总当日连接历史的上下行字节（`ingress + egress`），`used >… |
+| 275 | R-f6c30543 | 部分 | test:landscape-webserver:nft_script_blocks_mac_and_addresses_but_not_management test:landscape-webserver:empty_controls_still_rebuild_empty_table | - 管控只阻断 `forward`，不改 `input`：被暂停、隔离或时间表窗口外的设备仍必须能打开 Ostium 管理页；不得用全局断网或改管理端口实现。 |
+| 276 | R-67b083bd | 部分 | test:landscape-webserver:fixed_pause_deadlines_are_exact test:landscape-webserver:tomorrow_deadline_lands_on_next_local_midnight | - 四种模式固定为 `pause` / `isolate` / `schedule` / `quota`，同一设备只能有一条控制，模式之间互斥。暂停必须带时长（30 分钟、1 小时、到明天本地零点），隔离无到期需手动恢复… |
+| 277 | R-33667fc2 | 有闸 | test:landscape-webserver:schedule_window_is_half_open_and_rejects_out_of_range_minutes test:landscape-webserver:schedule_window_handles_same_day_and_cross_midnight test:landscape-webserver:schedule_rejects_empty_or_equal_windows | - 时间表语义是“允许上网窗口”，不是“暂停窗口”：只有落在 `days`（0=周一…6=周日）与 `[start_minute, end_minute)` 内才放行；`start > end` 表示跨午夜（如 20:0… |
+| 278 | R-09562323 | 部分 | test:landscape-webserver:quota_rejects_zero_limit | - 配额语义是“本地自然日字节上限”：`quota.limit_bytes` 必须大于 0；用量按设备当前 IPv4 与全部 IPv6 汇总当日连接历史的上下行字节（`ingress + egress`），`used >… |
 | 279 | R-4adf2a62 | 无闸待补 | — | - 状态键优先 MAC，缺失才退化为 `entry:<uuid>`；`device_guard/state.json` 必须 `0700`/`0600` 原子替换，`blocked`/`schedule` 带默认值以兼容… |
-| 280 | R-5597a80e | 无闸待补 | — | - 时间表由 30 秒 tick 收敛，窗口边界最多延迟 30 秒；每次翻转写 `schedule_blocked` / `schedule_open`，保存与恢复写 `schedule` / `resume`。下发只取… |
+| 280 | R-5597a80e | 部分 | test:landscape-webserver:blocked_selection_drops_resumed_expired_and_open_controls test:landscape-webserver:next_transition_is_the_nearest_boundary test:landscape-webserver:audit_ring_keeps_only_latest_entries | - 时间表由 30 秒 tick 收敛，窗口边界最多延迟 30 秒；每次翻转写 `schedule_blocked` / `schedule_open`，保存与恢复写 `schedule` / `resume`。下发只取… |
 | 282 | R-df03920f | 无闸待补 | — | - 设备阻断的权威点在 LAN ingress TC，不在 nft：`br-lan` 的 `tc_lan_ingress_route` 会在路由前把包分流/重定向，因此包不会进入 netfilter 的 `forward… |
 | 284 | R-e53d9bd3 | 无闸待补 | — | - `device_guard_blocked_mac` 不再依赖 `LIBBPF_PIN_BY_NAME` 自动 pin，由 Rust 侧 `pin_and_reuse_map` 显式绑定 `landscape/def… |
 | 288 | R-67b04d8d | 无闸待补 | — | - 规则链解释只读：接口只能读配置与 eBPF pinned map，不得为了解释而改 Flow、防火墙、NAT、DNS 配置或下发数据面规则；任何“修复建议”只写进返回文案，不自动执行。 |
@@ -132,9 +132,9 @@
 | 326 | R-5dd9c6da | 无闸待补 | — | - 入口是结构化字段（SSID / 口令 / 频段 / 信道 / 隔离 / 地址池 / 租期），`hostapd.conf` 由服务端生成；`POST …/preview` 只回文本与 warnings、不落盘。裸 ho… |
 | 328 | R-767e8d8e | 无闸待补 | — | - 写 DHCP 之前必须过分区校验：`ZoneChecker` 只认接口配置库，内核里新出现的无线网卡要先 `change_zone(Lan)` 登记（`set_iface_config` 是 crate 私有）。已在… |
 | 329 | R-6b72d2c2 | 无闸待补 | — | - `apply` 是 upsert，必须带上库里同接口 Wi-Fi / DHCP 两条配置的 `update_at`；控制器的乐观锁按它判「别人改过」，用 `0.0` 写会 `409 config.conflict`，… |
-| 330 | R-bd92b7bc | 无闸待补 | — | - `isolation=true` 同时落 `ap_isolate=1`（客户端间）与 nft 双向 `iifname <ap> oifname br-lan` / 反向 `counter drop`；`iifname… |
+| 330 | R-bd92b7bc | 部分 | test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:nft_rules_block_both_directions_and_respect_isolation | - `isolation=true` 同时落 `ap_isolate=1`（客户端间）与 nft 双向 `iifname <ap> oifname br-lan` / 反向 `counter drop`；`iifname… |
 | 334 | R-218c2c15 | 有闸 | script:scripts/check_api_interceptors.py | - 前端接口文件必须 `applyInterceptors(axios.create({...}))`，不能裸 `axios.create`：裸实例不带 `Authorization`（整页 401），也不接 401 跳… |
-| 336 | R-b238ebb6 | 无闸待补 | — | - 编辑态口令留空表示「沿用已保存口令」：后端 `validate_input(input, existing)` 必须在空口令时用旧配置兜底（没有旧配置才按 8–63 位拒绝），`preview` 的 `wpa_pas… |
+| 336 | R-b238ebb6 | 有闸 | test:landscape-webserver:empty_passphrase_inherits_saved_one test:landscape-webserver:preview_masks_inherited_passphrase test:landscape-webserver:rejects_short_passphrase | - 编辑态口令留空表示「沿用已保存口令」：后端 `validate_input(input, existing)` 必须在空口令时用旧配置兜底（没有旧配置才按 8–63 位拒绝），`preview` 的 `wpa_pas… |
 | 337 | R-2478dc96 | 无闸待补 | — | - 起停 hostapd 的子进程 `kill()` 之后必须 `wait()` 回收，否则每轮重配/拆除都会留一条 `<defunct>`。 |
 | 343 | R-b61b885e | 无闸待补 | — | - 默认目标由 `/proc/net/route` 中 metric 最小的 IPv4 默认路由生成：「默认网关」+「公网 1.1.1.1」，同绑该 WAN 接口；没有默认路由时不造目标。目标上限 8 个，间隔 5–30… |
 | 344 | R-636555d1 | 无闸待补 | — | - 配置落 `LAND_HOME_PATH/wan_quality.json`，历史落 `wan_quality_history.json`，目录 `0700`、文件 `0600`、原子替换；每个目标最多 720 样本，… |

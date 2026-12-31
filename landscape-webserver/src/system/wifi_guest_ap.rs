@@ -394,6 +394,19 @@ fn dhcp_config(ap: &WifiGuestAp) -> Result<DHCPv4ServiceConfig, String> {
     })
 }
 
+/// 预演用的 hostapd 配置文本：沿用旧口令时把 `wpa_passphrase` 行打码成 `********` 并注明沿用，
+/// 真实口令不出服务端（AGENTS §11 硬句 R-b238ebb6）。
+fn masked_preview_config(ap: &WifiGuestAp, inherited: bool) -> String {
+    let text = hostapd_config(ap);
+    if !inherited {
+        return text;
+    }
+    text.replace(
+        &format!("wpa_passphrase={}\n", ap.passphrase),
+        "wpa_passphrase=********\n# 口令沿用已保存的值\n",
+    )
+}
+
 fn nft_rules(ap: &WifiGuestAp) -> String {
     let mut body = String::from(
         "table inet ostium_wifi_guest {\n  chain forward {\n    type filter hook forward priority -10; policy accept;\n",
@@ -841,13 +854,7 @@ pub async fn preview_wifi_guest_ap(
         warnings.push("主机没有 nft，开启隔离后应用会被拒绝".into());
     }
     // 预演只给人看，真实口令不出服务端：沿用旧口令时把这一行打码。
-    let mut config_text = hostapd_config(&ap);
-    if inherited {
-        config_text = config_text.replace(
-            &format!("wpa_passphrase={}\n", ap.passphrase),
-            "wpa_passphrase=********\n# 口令沿用已保存的值\n",
-        );
-    }
+    let config_text = masked_preview_config(&ap, inherited);
     LandscapeApiResp::success(WifiGuestApPreview {
         hostapd_config: config_text,
         channel: ap.channel,
@@ -1080,6 +1087,21 @@ mod tests {
         let mut fresh = input();
         fresh.passphrase = "".into();
         assert!(validate_input(&fresh, None).is_err());
+    }
+
+    /// AGENTS §11 硬句 R-b238ebb6：预演沿用旧口令时打码成 `********` 并注明沿用，
+    /// 真实口令不出服务端；不沿用时原样输出。
+    #[test]
+    fn preview_masks_inherited_passphrase() {
+        let saved = validate_input(&input(), None).unwrap();
+        let mut edit = input();
+        edit.passphrase = "".into();
+        let ap = validate_input(&edit, Some(&saved)).unwrap();
+        let masked = masked_preview_config(&ap, true);
+        assert!(masked.contains("wpa_passphrase=********\n# 口令沿用已保存的值\n"));
+        assert!(!masked.contains("guestpass1"));
+        let plain = masked_preview_config(&ap, false);
+        assert!(plain.contains("wpa_passphrase=guestpass1\n"));
     }
 
     #[test]

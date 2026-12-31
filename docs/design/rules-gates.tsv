@@ -94,12 +94,12 @@ R-3a7ae94f	无闸待补		测｜portal.json id 规则与端口冲突
 R-785e2518	无闸待补		测｜票据 60 秒与 Cookie 属性
 R-f639e13f	无闸待补		测｜3xx 原样返回与 Location/Cookie 改写
 R-dbdae0cc	无闸待补		测｜直连只登记入口；127.0.0.1 上游走代理模式
-R-f6c30543	无闸待补		测｜管控只阻断 forward，管理页始终可达
-R-67b083bd	无闸待补		测｜四模式互斥与暂停时长
-R-33667fc2	无闸待补		测｜时间表窗口语义与跨午夜
-R-09562323	无闸待补		测｜配额语义：自然日字节上限与统计口径
+R-f6c30543	部分	test:landscape-webserver:nft_script_blocks_mac_and_addresses_but_not_management test:landscape-webserver:empty_controls_still_rebuild_empty_table	测｜脚本只建 forward 链且不含 input/管理面规则已锁；真机管理页仍可达与不改管理端口未覆盖
+R-67b083bd	部分	test:landscape-webserver:fixed_pause_deadlines_are_exact test:landscape-webserver:tomorrow_deadline_lands_on_next_local_midnight	测｜四模式互斥、隔离无到期、恢复删控制清 nft 在 async apply_action 未覆盖
+R-33667fc2	有闸	test:landscape-webserver:schedule_window_is_half_open_and_rejects_out_of_range_minutes test:landscape-webserver:schedule_window_handles_same_day_and_cross_midnight test:landscape-webserver:schedule_rejects_empty_or_equal_windows	测｜时间表窗口语义与跨午夜
+R-09562323	部分	test:landscape-webserver:quota_rejects_zero_limit	测｜用量汇总、used>=limit 立即阻断、跨日放行、查询失败保留上次状态在 async 未覆盖
 R-4adf2a62	无闸待补		测｜状态键 MAC 优先与 state.json 权限
-R-5597a80e	无闸待补		测｜30 秒 tick 收敛与事件写入
+R-5597a80e	部分	test:landscape-webserver:blocked_selection_drops_resumed_expired_and_open_controls test:landscape-webserver:next_transition_is_the_nearest_boundary test:landscape-webserver:audit_ring_keeps_only_latest_entries	测｜下发只取阻断控制与最近翻转点已锁；30 秒 tick 收敛与 schedule_blocked/open 审计写入在 async 未覆盖
 R-df03920f	无闸待补		测｜阻断权威点在 TC ingress
 R-e53d9bd3	无闸待补		测｜map 显式 pin
 R-67b04d8d	无闸待补		测｜规则链解释只读，不改配置
@@ -126,9 +126,9 @@ R-1aace541	人工		220 无无线网卡，hwsim 验收
 R-5dd9c6da	无闸待补		测｜结构化字段与 preview 不落盘
 R-767e8d8e	无闸待补		测｜ZoneChecker 分区校验
 R-6b72d2c2	无闸待补		测｜apply 带 update_at 防 409
-R-bd92b7bc	无闸待补		测｜isolation 落 ap_isolate 与 nft 双向 drop
+R-bd92b7bc	部分	test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:nft_rules_block_both_directions_and_respect_isolation	测｜ap_isolate=1/0 与 nft 双向 drop/无 drop 已锁；isolation=false 删表动作在 async 未覆盖
 R-218c2c15	有闸	script:scripts/check_api_interceptors.py	§11 接口层拦截器接线
-R-b238ebb6	无闸待补		测｜空口令沿用旧配置
+R-b238ebb6	有闸	test:landscape-webserver:empty_passphrase_inherits_saved_one test:landscape-webserver:preview_masks_inherited_passphrase test:landscape-webserver:rejects_short_passphrase	测｜空口令沿用旧配置与预演打码已锁；前端放行空口令联动未覆盖
 R-2478dc96	无闸待补		测｜子进程 kill 后 wait 回收
 R-b61b885e	无闸待补		测｜默认目标由 /proc/net/route 生成
 R-636555d1	无闸待补		测｜wan_quality 文件权限与样本上限

@@ -765,20 +765,7 @@ impl DeviceGuardService {
             inner
                 .controls
                 .iter()
-                .filter(|control| match control.mode {
-                    DeviceGuardMode::Pause => {
-                        !control.until.is_some_and(|deadline| deadline <= now)
-                    }
-                    DeviceGuardMode::Isolate => true,
-                    DeviceGuardMode::Schedule => control.blocked.unwrap_or_else(|| {
-                        control
-                            .schedule
-                            .as_ref()
-                            .map(|schedule| !schedule_inside(schedule, now))
-                            .unwrap_or(false)
-                    }),
-                    DeviceGuardMode::Quota => control.blocked.unwrap_or(false),
-                })
+                .filter(|control| control_is_blocked(control, now))
                 .cloned()
                 .collect::<Vec<_>>()
         };
@@ -991,6 +978,23 @@ fn schedule_next_transition(schedule: &DeviceGuardSchedule, now_ms: f64) -> f64 
         }
     }
     best.unwrap_or(now_ms + 7.0 * 86_400_000.0)
+}
+
+/// 一条控制此刻是否处于阻断态（AGENTS §11 硬句 R-5597a80e：下发只取阻断的控制，
+/// 放行的设备不得留在 nft/eBPF 集合里）。
+fn control_is_blocked(control: &DeviceGuardControl, now: f64) -> bool {
+    match control.mode {
+        DeviceGuardMode::Pause => !control.until.is_some_and(|deadline| deadline <= now),
+        DeviceGuardMode::Isolate => true,
+        DeviceGuardMode::Schedule => control.blocked.unwrap_or_else(|| {
+            control
+                .schedule
+                .as_ref()
+                .map(|schedule| !schedule_inside(schedule, now))
+                .unwrap_or(false)
+        }),
+        DeviceGuardMode::Quota => control.blocked.unwrap_or(false),
+    }
 }
 
 fn push_audit(inner: &mut GuardFile, mut entry: DeviceGuardAuditEntry) {
@@ -1270,5 +1274,132 @@ mod tests {
         }
         assert_eq!(file.audit.len(), AUDIT_LIMIT);
         assert_eq!(file.audit.first().unwrap().id, 6);
+    }
+
+    /// AGENTS §11 硬句 R-33667fc2：时间表是「允许窗口」，`[start, end)` 半开；`start > end` 跨午夜；
+    /// 空星期、星期越界、分钟越界、start == end 一律 Conflict（→ 409）。
+    #[test]
+    fn schedule_window_is_half_open_and_rejects_out_of_range_minutes() {
+        let day_window = DeviceGuardSchedule {
+            days: vec![5],
+            start_minute: 8 * 60,
+            end_minute: 22 * 60,
+        };
+        let at = |y, m, d, h, min| {
+            Local.with_ymd_and_hms(y, m, d, h, min, 0).single().unwrap().timestamp_millis() as f64
+        };
+        // 2026-12-19 是周六（days 里 5 就是它）。
+        assert!(!schedule_inside(&day_window, at(2026, 12, 19, 7, 59)));
+        assert!(schedule_inside(&day_window, at(2026, 12, 19, 8, 0)));
+        assert!(schedule_inside(&day_window, at(2026, 12, 19, 21, 59)));
+        assert!(!schedule_inside(&day_window, at(2026, 12, 19, 22, 0)));
+
+        // 跨午夜：周六 20:00–06:00，窗口尾巴落在周日清晨；周五不在 days 里。
+        let night_window = DeviceGuardSchedule {
+            days: vec![5],
+            start_minute: 20 * 60,
+            end_minute: 6 * 60,
+        };
+        assert!(!schedule_inside(&night_window, at(2026, 12, 18, 3, 0)));
+        assert!(!schedule_inside(&night_window, at(2026, 12, 18, 21, 0)));
+        assert!(schedule_inside(&night_window, at(2026, 12, 19, 20, 0)));
+        assert!(schedule_inside(&night_window, at(2026, 12, 20, 5, 59)));
+        assert!(!schedule_inside(&night_window, at(2026, 12, 20, 6, 0)));
+        assert!(!schedule_inside(&night_window, at(2026, 12, 20, 12, 0)));
+
+        let conflict = |s: &DeviceGuardSchedule| {
+            matches!(validate_schedule(s), Err(DeviceGuardError::Conflict(_)))
+        };
+        assert!(conflict(&DeviceGuardSchedule { days: vec![1], start_minute: 60, end_minute: 60 }));
+        assert!(conflict(&DeviceGuardSchedule { days: vec![], start_minute: 60, end_minute: 120 }));
+        assert!(conflict(&DeviceGuardSchedule {
+            days: vec![7],
+            start_minute: 60,
+            end_minute: 120
+        }));
+        assert!(conflict(&DeviceGuardSchedule {
+            days: vec![1],
+            start_minute: 1440,
+            end_minute: 120
+        }));
+        assert!(conflict(&DeviceGuardSchedule {
+            days: vec![1],
+            start_minute: 60,
+            end_minute: 1440
+        }));
+        assert!(validate_schedule(&day_window).is_ok());
+        assert!(validate_schedule(&night_window).is_ok());
+    }
+
+    /// AGENTS §11 硬句 R-5597a80e（下发只取阻断的控制）：暂停过期/未到期、隔离恒阻断、
+    /// 时间表看 blocked 或窗口计算、配额未标 blocked 不放行。
+    #[test]
+    fn blocked_selection_drops_resumed_expired_and_open_controls() {
+        let now =
+            Local.with_ymd_and_hms(2026, 12, 19, 10, 0, 0).single().unwrap().timestamp_millis()
+                as f64;
+        let later = now + 60_000.0;
+        let night = DeviceGuardSchedule {
+            days: vec![5],
+            start_minute: 20 * 60,
+            end_minute: 6 * 60,
+        };
+        let day = DeviceGuardSchedule {
+            days: vec![5],
+            start_minute: 8 * 60,
+            end_minute: 22 * 60,
+        };
+        let control = |mode: DeviceGuardMode| DeviceGuardControl {
+            key: "aa:bb:cc:dd:ee:ff".into(),
+            entry_id: Uuid::nil(),
+            mac: None,
+            ipv4: None,
+            ipv6: vec![],
+            mode,
+            until: None,
+            blocked: None,
+            schedule: None,
+            quota: None,
+            used_bytes: None,
+            note: None,
+            created_at: 0.0,
+            updated_at: 0.0,
+        };
+
+        // 暂停：到期前阻断，到期后放行（不得留在集合里），无到期时间按阻断算。
+        let mut pause = control(DeviceGuardMode::Pause);
+        pause.until = Some(later);
+        assert!(control_is_blocked(&pause, now));
+        pause.until = Some(now - 1.0);
+        assert!(!control_is_blocked(&pause, now));
+        pause.until = Some(now);
+        assert!(!control_is_blocked(&pause, now));
+        pause.until = None;
+        assert!(control_is_blocked(&pause, now));
+
+        // 隔离：恒阻断。
+        assert!(control_is_blocked(&control(DeviceGuardMode::Isolate), now));
+
+        // 时间表：有 blocked 标记以标记为准；没有标记时按窗口算（窗口内放行，窗口外阻断）。
+        let mut schedule = control(DeviceGuardMode::Schedule);
+        schedule.blocked = Some(true);
+        assert!(control_is_blocked(&schedule, now));
+        schedule.blocked = Some(false);
+        assert!(!control_is_blocked(&schedule, now));
+        schedule.blocked = None;
+        schedule.schedule = Some(day.clone());
+        assert!(!control_is_blocked(&schedule, now));
+        schedule.schedule = Some(night.clone());
+        assert!(control_is_blocked(&schedule, now));
+        schedule.schedule = None;
+        assert!(!control_is_blocked(&schedule, now));
+
+        // 配额：只有 blocked=true 才下发；未标记或已放行都不进集合。
+        let mut quota = control(DeviceGuardMode::Quota);
+        assert!(!control_is_blocked(&quota, now));
+        quota.blocked = Some(true);
+        assert!(control_is_blocked(&quota, now));
+        quota.blocked = Some(false);
+        assert!(!control_is_blocked(&quota, now));
     }
 }
