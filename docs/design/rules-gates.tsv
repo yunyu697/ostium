@@ -74,12 +74,12 @@ R-5a141dfb	有闸	test:landscape-apps:invalid_network_is_dropped_with_warning te
 R-3fc0ad4f	有闸	test:landscape-webserver:zerotier_network_row_uses_port_device_name_and_never_hardcodes_zt0	测｜网络行输出 nwid/name/status/assigned/mac/device/mtu/dhcp，device 取 portDeviceName，缺失为空且不写死 zt0
 R-165eadda	人工		Media Kit 图标属视觉评审
 R-89b6b42b	部分	test:landscape-webserver:enforces_cidr_prefix_port_range_and_unique_peer_ip	CIDR 8-30/端口 1024-65535/对端地址网段内不重复已锁；与现有网卡重叠未覆盖
-R-80c3d93b	无闸待补		测｜新增对端前先存连接地址并生成密钥
+R-80c3d93b	有闸	test:landscape-webserver:peer_add_requires_saved_endpoint_and_config_is_single_export vitest:src/lib/rules_batch18.test.ts:wireguard+peer+creation+immediately+exports+client+config+once+and+allows+copying+it	锁新增对端先校验已保存连接地址、分配下一个 IP 并生成密钥；首次导出即清空持久化私钥，前端新增后自动弹一次 .conf 并本地置 exportable=false，支持复制
 R-bcf53d81	部分	test:landscape-webserver:initial_config_pins_loopback_5353_and_3000	5353/3000、只听回环、不占 53/80/443 已锁；「53 归 Ostium、不替代内置 DNS」未覆盖
 R-3f1a70f0	部分	test:landscape-webserver:rejects_upstream_pointing_at_builtin_dns	上游禁指 127.0.0.1:53/LAN:53 已锁；内置 DNS scope 出口与 mark 未覆盖
 R-db7c80c5	无闸待补		测｜开过滤前探测 5353，失败拒存；300ms 回退
 R-98432ae6	无闸待补		测｜scope 切换调 POST /control/cache/clear
-R-6ae6919a	无闸待补		测｜指定版本更新/降级与失败回滚
+R-6ae6919a	有闸	test:landscape-webserver:targeted_version_update_verifies_running_version_and_reports_real_rollback vitest:src/lib/rules_batch18.test.ts:adguard+update+panel+keeps+explicit+target+version+while+offering+latest	锁指定版本按 下载→官方sha256与二进制版本校验→备份→原子替换→重启→--version 对目标复验，失败回滚校验旧服务并如实报回滚失败；更新面板保留指定版本与最新版入口
 R-4b0349ea	有闸	test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison	锁 Mosquitto 版本列表只从 apt-cache madison 解析并取候选，无 GitHub 版本源
 R-23ddcd20	有闸	test:landscape-webserver:managed_config_and_password_file_contract	锁托管片段 /etc/mosquitto/conf.d/ostium.conf 不写 persistence_location；密码库固定 /etc/mosquitto/passwd，首用户 -c -b、chmod 640 + chown root:mosquitto 失败返错，状态不回显密码哈希
 R-61446d12	有闸	test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards	端口范围/保留端/绑定白名单/关匿名须有用户/删最后用户须拒 均已锁
@@ -136,9 +136,9 @@ R-f2e9237b	有闸	vitest:src/lib/wan/quality_status.test.ts:maps+clean+and+parti
 R-2728de9d	无闸待补		测｜失败原因可见（成功+100% 丢包样本）
 R-ee621ed1	无闸待补		测｜故障转移只切 Flow 0
 R-695f09db	无闸待补		测｜探测复用 ping_host 并绑链路
-R-6dbd2ebe	无闸待补		测｜waiting_idle 不 reset；强制回切二次确认
-R-7e024789	无闸待补		测｜UPS/SMART 三种失败给真实原因
-R-e93ba132	无闸待补		测｜tool_present 即时探测同步
+R-6dbd2ebe	有闸	test:landscape-webserver:waiting_idle_holds_connections_and_force_failback_is_manual_only vitest:src/lib/rules_batch18.test.ts:wan+failover+waiting+idle+holds+sessions+and+manual+force+failback+asks+confirmation	锁粘性等待只置 waiting_idle，不切默认出口也不清连接；强制回切只在手动按钮点击后经二次确认调用，中英文案明示重置备线活动连接
+R-7e024789	有闸	test:landscape-webserver:ups_and_smart_failures_keep_real_reason_and_never_look_healthy	锁 UPS/SMART 失败原因取 stderr 首行或 smartctl.messages 首条，不支持 SMART/无输出均 available=false、state=unavailable，不显示在线正常
+R-e93ba132	有闸	test:landscape-webserver:snapshot_rewrites_missing_tools_and_keeps_disk_sys_fields	锁 snapshot_from 每次即时 which_tool(upsc/smartctl) 并交 snapshot_with_tools；缺工具同步改 tool_present=false、不可用原因，保留磁盘型号与容量
 R-f1b6e247	部分	test:landscape-webserver:unsupported_disk_drops_placeholder_numbers test:landscape-webserver:supported_disk_keeps_numbers test:landscape-webserver:ups_view_keeps_missing_values_as_none test:landscape-webserver:smart_json_without_ata_keeps_counts_none	测｜后端数值 Option/null 与 SMART 不支持时清温度/通电/重映射占位数字已锁；前端统一显示 — 未覆盖
 R-952dec7c	有闸	test:landscape-webserver:upsc_blank_name_resolves_to_default_ups_and_writes_back	锁 upsc_name 留空或全空白解析为 NUT 默认段 ups，probe_ups 用解析段名查询并把实际段名回写视图 name
 R-bf500b06	人工		220 无 UPS/SMART 正样本属现场

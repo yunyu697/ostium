@@ -156,6 +156,26 @@ async fn current_version() -> String {
     extract_version(&out).unwrap_or_default()
 }
 
+fn verify_version_label(expected: &str, actual: &str) -> Result<(), String> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(format!("期望 {expected}，实际 {}", if actual.is_empty() { "未知" } else { actual }))
+    }
+}
+
+fn ensure_installed_version(expected: &str, actual: &str) -> Result<(), String> {
+    verify_version_label(expected, actual)
+        .map_err(|detail| format!("AdGuard Home 重启后 --version 校验失败：{detail}"))
+}
+
+fn format_install_failure(error: &str, rollback: Result<(), String>) -> String {
+    match rollback {
+        Ok(()) => format!("{error}（已回滚）"),
+        Err(detail) => format!("{error}（回滚失败：{detail}）"),
+    }
+}
+
 fn extract_version(text: &str) -> Option<String> {
     text.split_whitespace()
         .map(|t| t.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-'))
@@ -395,6 +415,9 @@ async fn download_release(version: &str) -> Result<(String, String), String> {
         let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
         return Err(format!("新二进制无法运行：{detail}"));
     }
+    let downloaded_version = extract_version(&out).unwrap_or_default();
+    verify_version_label(version, &downloaded_version)
+        .map_err(|detail| format!("新二进制版本不符：{detail}"))?;
     let _ = fs::remove_dir_all(&dir);
     Ok((actual, format!("github/{asset}")))
 }
@@ -444,21 +467,56 @@ async fn logs_tail(lines: &str) -> String {
         .unwrap_or_default()
 }
 
-async fn verify_running() -> Result<(), String> {
+async fn verify_service_running() -> Result<(), String> {
     tokio::time::sleep(std::time::Duration::from_millis(800)).await;
     if !unit_state().await.0 {
         return Err(format!("{UNIT_NAME} 未进入 active。最近日志：{}", logs_tail("20").await));
     }
+    let mut ready = false;
     for _ in 0..20 {
         if port_open(WEB_PORT).await && port_open(DNS_PORT).await {
-            return Ok(());
+            ready = true;
+            break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
     }
-    Err(format!(
-        "AdGuard Home 没有同时监听 {WEB_PORT}/{DNS_PORT}。最近日志：{}",
-        logs_tail("20").await
-    ))
+    if !ready {
+        return Err(format!(
+            "AdGuard Home 没有同时监听 {WEB_PORT}/{DNS_PORT}。最近日志：{}",
+            logs_tail("20").await
+        ));
+    }
+    Ok(())
+}
+
+async fn verify_running(expected_version: &str) -> Result<(), String> {
+    verify_service_running().await?;
+    let actual = current_version().await;
+    ensure_installed_version(expected_version, &actual)
+}
+
+async fn rollback_failed_install(had_old: bool) -> Result<(), String> {
+    let (code, out, err) = run_timeout("systemctl", &["stop", UNIT_NAME], 30)
+        .await
+        .map_err(|e| format!("回滚时停止 {UNIT_NAME} 失败：{e}"))?;
+    if code != 0 {
+        let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+        return Err(format!("回滚时停止 {UNIT_NAME} 失败：{detail}"));
+    }
+    if had_old {
+        fs::copy(backup_bin(), bin_path()).map_err(|e| format!("恢复旧二进制失败：{e}"))?;
+        let (code, out, err) = run_timeout("systemctl", &["start", UNIT_NAME], 60)
+            .await
+            .map_err(|e| format!("回滚后启动 {UNIT_NAME} 失败：{e}"))?;
+        if code != 0 {
+            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+            return Err(format!("回滚后启动 {UNIT_NAME} 失败：{detail}"));
+        }
+        verify_service_running().await.map_err(|e| format!("回滚后探活失败：{e}"))?;
+    } else {
+        fs::remove_file(bin_path()).map_err(|e| format!("删除新安装二进制失败：{e}"))?;
+    }
+    Ok(())
 }
 
 fn random_password() -> String {
@@ -523,19 +581,13 @@ async fn apply_version(version: &str, upstream: &str) -> Result<AdguardInstallRe
             let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
             return Err(format!("启动 {UNIT_NAME} 失败：{detail}"));
         }
-        verify_running().await
+        verify_running(version).await
     }
     .await;
 
     if let Err(error) = start_result {
-        let _ = run_timeout("systemctl", &["stop", UNIT_NAME], 30).await;
-        if had_old {
-            let _ = fs::copy(backup_bin(), bin_path());
-            let _ = run_timeout("systemctl", &["start", UNIT_NAME], 60).await;
-        } else {
-            let _ = fs::remove_file(bin_path());
-        }
-        return Err(format!("{error}（已回滚）"));
+        let rollback = rollback_failed_install(had_old).await;
+        return Err(format_install_failure(&error, rollback));
     }
     let _ = fs::remove_file(backup_bin());
     // 升级 / 降级不重新生成密码，但清单里那一份必须留着：统计接口的 Basic Auth
@@ -672,7 +724,7 @@ pub async fn start_adguard() -> LandscapeApiResult<AdguardStatus> {
         let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
         return Err(LandscapeApiError::Adguard(format!("启动 {UNIT_NAME} 失败：{detail}")));
     }
-    verify_running().await.map_err(LandscapeApiError::Adguard)?;
+    verify_service_running().await.map_err(LandscapeApiError::Adguard)?;
     LandscapeApiResp::success(status_snapshot().await)
 }
 
@@ -903,5 +955,95 @@ mod tests {
         assert_eq!(r.latest, "0.108.0");
         assert!(r.source.contains("AdguardTeam/AdGuardHome"));
         assert!(r.source.contains("GitHub Release"));
+    }
+    /// AGENTS §11 硬句 R-6ae6919a：指定版本更新/降级按 下载→官方 sha256/二进制版本校验→备份→
+    /// 原子替换→重启→--version 对目标版本复验 执行，失败走真实回滚并如实报告结果。
+    #[test]
+    fn targeted_version_update_verifies_running_version_and_reports_real_rollback() {
+        assert!(verify_version_label("0.107.71", "0.107.71").is_ok());
+        assert!(verify_version_label("0.107.71", "0.107.70").unwrap_err().contains("0.107.70"));
+        assert!(verify_version_label("0.107.71", "").unwrap_err().contains("未知"));
+        assert!(
+            ensure_installed_version("0.107.71", "0.107.70")
+                .unwrap_err()
+                .contains("重启后 --version 校验失败")
+        );
+
+        let failed = format_install_failure("启动失败", Err("恢复旧二进制失败：denied".into()));
+        assert!(failed.contains("启动失败"));
+        assert!(failed.contains("回滚失败：恢复旧二进制失败：denied"));
+        assert!(!failed.contains("已回滚"));
+        assert_eq!(format_install_failure("启动失败", Ok(())), "启动失败（已回滚）");
+
+        let src = include_str!("adguard.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let download = between(production, "async fn download_release", "fn write_secret");
+        assert_order(
+            download,
+            &[
+                "download_to(&url, &tar_path)",
+                "fetch_text(&checksum_url",
+                "run_timeout(\"sha256sum\"",
+                "actual != expected",
+                "\"tar\"",
+                "fs::copy(&extracted, next_bin())",
+                "run_timeout(&verify, &[\"--version\"]",
+                "verify_version_label(version, &downloaded_version)",
+            ],
+        );
+        let verify =
+            between(production, "async fn verify_running", "async fn rollback_failed_install");
+        assert_order(
+            verify,
+            &[
+                "verify_service_running().await?",
+                "current_version().await",
+                "ensure_installed_version(expected_version, &actual)",
+            ],
+        );
+        let rollback =
+            between(production, "async fn rollback_failed_install", "fn random_password");
+        assert!(rollback.contains("fs::copy(backup_bin(), bin_path())"));
+        assert!(rollback.contains("run_timeout(\"systemctl\", &[\"start\", UNIT_NAME], 60)"));
+        assert!(rollback.contains("verify_service_running().await"));
+        assert!(!rollback.contains("let _ ="));
+
+        let apply = between(production, "async fn apply_version", "pub(crate) async fn apps_entry");
+        assert_order(
+            apply,
+            &[
+                "download_release(version)",
+                "fs::copy(bin_path(), backup_bin())",
+                "fs::rename(next_bin(), bin_path())",
+                "run_timeout(\"systemctl\", &args, 60)",
+                "verify_running(version).await",
+                "if let Err(error) = start_result",
+                "rollback_failed_install(had_old).await",
+                "format_install_failure(&error, rollback)",
+                "fs::remove_file(backup_bin())",
+                "write_manifest",
+            ],
+        );
+        assert!(!apply.contains("let _ = fs::copy(backup_bin()"));
+        assert!(!apply.contains("let _ = run_timeout(\"systemctl\", &[\"start\""));
+    }
+
+    fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+        let from = source.find(start).unwrap_or_else(|| panic!("missing start: {start}"));
+        let to = source[from + start.len()..]
+            .find(end)
+            .map(|i| from + start.len() + i)
+            .unwrap_or_else(|| panic!("missing end: {end}"));
+        &source[from..to]
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
     }
 }

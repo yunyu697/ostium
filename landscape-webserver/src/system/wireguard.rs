@@ -2,8 +2,8 @@
 //!
 //! 只做服务端：配置 `Address` 是路由器隧道地址，`ListenPort` 是 UDP 监听端口；
 //! 每个对端拿 `/32` 隧道地址，服务端配置里只写对方的 `PublicKey` 与 `AllowedIPs`。
-//! 客户端 `.conf` 在新增对端时生成，私钥只保存在本机 `wireguard.json`（0600），
-//! 面板不把服务端私钥或对端私钥直接放在列表响应里。
+//! 客户端 `.conf` 在新增对端时生成并只导出一次：私钥先保存在本机 `wireguard.json`（0600），
+//! 首次导出后立即清空并写回；面板不把服务端私钥或对端私钥直接放在列表响应里。
 //!
 //! 安全边界：
 //! - 接口地址不允许与现有网卡网段重叠；
@@ -832,6 +832,28 @@ pub async fn down_wireguard() -> LandscapeApiResult<WireGuardStatus> {
     LandscapeApiResp::success(status_snapshot().await)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PeerExportError {
+    NotFound,
+    NoPrivateKey,
+}
+
+/// 首次导出前取出对端，并立即清空配置里的私钥；后续调用不再给第二份 `.conf`。
+fn take_peer_for_export(
+    config: &mut WireGuardConfig,
+    id: &str,
+) -> Result<WireGuardPeer, PeerExportError> {
+    let Some(peer) = config.peers.iter_mut().find(|p| p.id == id) else {
+        return Err(PeerExportError::NotFound);
+    };
+    if peer.private_key.is_empty() {
+        return Err(PeerExportError::NoPrivateKey);
+    }
+    let snapshot = peer.clone();
+    peer.private_key.clear();
+    Ok(snapshot)
+}
+
 #[utoipa::path(
     post,
     path = "/wireguard/peers",
@@ -915,18 +937,17 @@ pub async fn get_wireguard_peer_config(
     Path(id): Path<String>,
 ) -> LandscapeApiResult<WireGuardClientConfig> {
     let _guard = LOCK.lock().await;
-    let config = load_config();
-    let Some(peer) = config.peers.iter().find(|p| p.id == id) else {
-        return Err(LandscapeApiError::WireGuardNotFound("对端不存在".into()));
-    };
-    if peer.private_key.is_empty() {
-        return Err(LandscapeApiError::WireGuardConflict(
-            "该对端来自系统已有配置，没有本机保存的客户端私钥，无法导出".into(),
-        ));
-    }
+    let mut config = load_config();
+    let peer = take_peer_for_export(&mut config, &id).map_err(|error| match error {
+        PeerExportError::NotFound => LandscapeApiError::WireGuardNotFound("对端不存在".into()),
+        PeerExportError::NoPrivateKey => LandscapeApiError::WireGuardConflict(
+            "该对端的客户端配置已导出过或来自系统已有配置，无法再次导出".into(),
+        ),
+    })?;
     let server_public =
         wg_public_key(&config.private_key).await.map_err(LandscapeApiError::WireGuard)?;
-    let content = client_config(&config, peer, &server_public).await;
+    let content = client_config(&config, &peer, &server_public).await;
+    write_json(&config).map_err(LandscapeApiError::WireGuard)?;
     LandscapeApiResp::success(WireGuardClientConfig {
         filename: format!("{}-{}.conf", IFACE_NAME, peer.name),
         content,
@@ -1069,5 +1090,93 @@ mod tests {
         assert_eq!(network_of(peer_ip, prefix), network_of("10.66.0.1".parse().unwrap(), 24));
         assert!(config.peers.iter().all(|p| p.tunnel_ip != next));
         assert_ne!(next, config.address.split('/').next().unwrap());
+    }
+    /// AGENTS §11 硬句 R-80c3d93b：新增前必须有已保存的客户端连接地址；新增时生成密钥对、
+    /// 分配下一个可用地址；客户端 .conf 首次导出即消费私钥，后续不可再次导出。
+    #[test]
+    fn peer_add_requires_saved_endpoint_and_config_is_single_export() {
+        let mut config = WireGuardConfig {
+            address: "10.66.0.1/24".into(),
+            endpoint: "vpn.example.com".into(),
+            private_key: "server-private".into(),
+            peers: vec![WireGuardPeer {
+                id: "a".into(),
+                name: "phone".into(),
+                public_key: "pub".into(),
+                private_key: "peer-private".into(),
+                tunnel_ip: "10.66.0.2".into(),
+                created_at: 1,
+            }],
+            ..Default::default()
+        };
+        let exported = take_peer_for_export(&mut config, "a").expect("first export");
+        assert_eq!(exported.private_key, "peer-private");
+        assert_eq!(exported.name, "phone");
+        assert!(config.peers[0].private_key.is_empty());
+        assert_eq!(
+            take_peer_for_export(&mut config, "a").unwrap_err(),
+            PeerExportError::NoPrivateKey
+        );
+        assert_eq!(
+            take_peer_for_export(&mut config, "missing").unwrap_err(),
+            PeerExportError::NotFound
+        );
+        assert_eq!(next_peer_ip(&config).unwrap(), "10.66.0.3");
+
+        let src = include_str!("wireguard.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let add = between(
+            production,
+            "pub async fn add_wireguard_peer",
+            "pub async fn delete_wireguard_peer",
+        );
+        assert_order(
+            add,
+            &[
+                "if normalize_endpoint(&previous.endpoint).is_empty()",
+                "请先在服务端配置里填写客户端连接地址",
+                "let tunnel_ip = next_peer_ip(&previous)",
+                "generate_keypair().await",
+                "next.peers.push(WireGuardPeer",
+                "private_key,",
+                "write_and_restart(&previous, &next, was_up)",
+                "write_json(&next)",
+            ],
+        );
+        let get = between(
+            production,
+            "pub async fn get_wireguard_peer_config",
+            "pub fn get_wireguard_paths",
+        );
+        assert_order(
+            get,
+            &[
+                "let mut config = load_config();",
+                "take_peer_for_export(&mut config, &id)",
+                "wg_public_key(&config.private_key)",
+                "client_config(&config, &peer, &server_public)",
+                "write_json(&config)",
+                "LandscapeApiResp::success",
+            ],
+        );
+    }
+
+    fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+        let from = source.find(start).unwrap_or_else(|| panic!("missing start: {start}"));
+        let to = source[from + start.len()..]
+            .find(end)
+            .map(|i| from + start.len() + i)
+            .unwrap_or_else(|| panic!("missing end: {end}"));
+        &source[from..to]
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
     }
 }

@@ -570,6 +570,16 @@ fn next_healthy_standby(store: &Store, active: Uuid) -> Option<Uuid> {
     store.config.standby_link_ids.iter().copied().find(|id| *id != active && is_healthy(store, *id))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FailbackGate {
+    WaitIdle,
+    Switch,
+}
+
+fn failback_gate(idle_held: bool, sticky_idle_secs: u64) -> FailbackGate {
+    if sticky_idle_secs == 0 || idle_held { FailbackGate::Switch } else { FailbackGate::WaitIdle }
+}
+
 fn switch_active(store: &mut Store, to: Uuid, reason: &str, event_type: &str, now: u64) {
     let from = store.state.active_link_id;
     if from == Some(to) {
@@ -895,25 +905,34 @@ async fn run_cycle(app: &LandscapeApp) -> Result<(), String> {
                     .sticky_idle_since
                     .map(|since| now.saturating_sub(since) >= config.sticky_idle_secs)
                     .unwrap_or(false);
-                let sticky_ok = config.sticky_idle_secs == 0 || idle_held;
-                if sticky_ok {
-                    switch_active(&mut store, primary, "failback_hysteresis_met", "failback", now);
-                    set_state(
-                        &mut store,
-                        WanFailoverState::Normal,
-                        "主链路恢复且满足回切条件".into(),
-                    );
-                } else {
-                    let sessions_text =
-                        sessions.map(|count| count.to_string()).unwrap_or_else(|| "未知".into());
-                    set_state(
-                        &mut store,
-                        WanFailoverState::WaitingIdle,
-                        format!(
-                            "主链路已恢复，但 WAN 活动连接 {sessions_text} 条、空闲未满 {} 秒；等待清零或手动回切",
-                            config.sticky_idle_secs
-                        ),
-                    );
+                match failback_gate(idle_held, config.sticky_idle_secs) {
+                    FailbackGate::WaitIdle => {
+                        let sessions_text = sessions
+                            .map(|count| count.to_string())
+                            .unwrap_or_else(|| "未知".into());
+                        set_state(
+                            &mut store,
+                            WanFailoverState::WaitingIdle,
+                            format!(
+                                "主链路已恢复，但 WAN 活动连接 {sessions_text} 条、空闲未满 {} 秒；等待清零或手动回切",
+                                config.sticky_idle_secs
+                            ),
+                        );
+                    }
+                    FailbackGate::Switch => {
+                        switch_active(
+                            &mut store,
+                            primary,
+                            "failback_hysteresis_met",
+                            "failback",
+                            now,
+                        );
+                        set_state(
+                            &mut store,
+                            WanFailoverState::Normal,
+                            "主链路恢复且满足回切条件".into(),
+                        );
+                    }
                 }
             }
         } else if primary_healthy {
@@ -1308,5 +1327,67 @@ mod tests {
     fn state_labels_are_honest() {
         assert_eq!(WanFailoverState::WaitingIdle.label(), "主链路已恢复，等待活动连接结束");
         assert_eq!(WanFailoverState::Degraded.label(), "主链路异常，无可用备线");
+    }
+    /// AGENTS §11 硬句 R-6dbd2ebe：粘性等待期间只置 waiting_idle，不切默认出口、
+    /// 不动任何已建连接；只有手动强制回切才切换，并在状态原因与前端二次确认里明示重置备线连接。
+    #[test]
+    fn waiting_idle_holds_connections_and_force_failback_is_manual_only() {
+        assert_eq!(failback_gate(false, 60), FailbackGate::WaitIdle);
+        assert_eq!(failback_gate(true, 60), FailbackGate::Switch);
+        assert_eq!(failback_gate(false, 0), FailbackGate::Switch);
+
+        let src = include_str!("wan_failover.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let cycle = between(production, "async fn run_cycle", "async fn check_egress_route");
+        let wait_start = cycle.find("FailbackGate::WaitIdle =>").expect("wait idle arm");
+        let switch_start = cycle.find("FailbackGate::Switch =>").expect("switch arm");
+        assert!(wait_start < switch_start, "WaitIdle 分支必须在 Switch 之前");
+        let wait_arm = &cycle[wait_start..switch_start];
+        assert!(wait_arm.contains("WanFailoverState::WaitingIdle"));
+        assert!(!wait_arm.contains("switch_active"));
+        assert!(!wait_arm.contains("set_wan_default_selection"));
+        assert!(!wait_arm.contains("conntrack"));
+        let switch_arm = &cycle[switch_start..];
+        assert!(switch_arm.contains("switch_active("));
+        assert!(switch_arm.contains("WanFailoverState::Normal"));
+        assert!(!production.contains("conntrack -F"));
+        let apply =
+            between(production, "let should_apply_selection =", "if should_apply_selection");
+        assert!(apply.contains("selection_changed || !store.selection_applied"));
+
+        let force = between(
+            production,
+            "pub async fn force_failback_wan_failover",
+            "pub fn get_wan_failover_paths",
+        );
+        assert_order(
+            force,
+            &[
+                "if !is_healthy(&store, primary)",
+                "set_wan_default_selection(Some(vec![RouteOwner::Link(primary)]))",
+                "switch_active(&mut store, primary, \"manual_failback\", \"manual_switch\"",
+                "WanFailoverState::Normal",
+                "手动回切，已重置备线活动连接",
+            ],
+        );
+    }
+
+    fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+        let from = source.find(start).unwrap_or_else(|| panic!("missing start: {start}"));
+        let to = source[from + start.len()..]
+            .find(end)
+            .map(|i| from + start.len() + i)
+            .unwrap_or_else(|| panic!("missing end: {end}"));
+        &source[from..to]
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
     }
 }

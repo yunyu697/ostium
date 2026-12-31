@@ -80,12 +80,12 @@
 | 215 | R-3fc0ad4f | 有闸 | test:landscape-webserver:zerotier_network_row_uses_port_device_name_and_never_hardcodes_zt0 | - 网络列表显示：名称、网络 ID、状态、分配地址、网卡、MTU、DHCP；网卡取 `portDeviceName`，不得写死 `zt0`。 |
 | 217 | R-165eadda | 人工 | — | - 应用图标必须是官方 Media Kit 图形重绘，不得使用六边形+Z。 |
 | 223 | R-89b6b42b | 部分 | test:landscape-webserver:enforces_cidr_prefix_port_range_and_unique_peer_ip | - 接口地址必须为 IPv4 CIDR（前缀 8–30），不得与现有网卡网段重叠；监听端口 1024–65535；新对端隧道地址必须在接口网段内且不重复。 |
-| 224 | R-80c3d93b | 无闸待补 | — | - 新增对端前必须先保存客户端连接地址；新增时生成密钥对并分配下一个可用地址，客户端 `.conf` 只展示一次，可复制带走。 |
+| 224 | R-80c3d93b | 有闸 | test:landscape-webserver:peer_add_requires_saved_endpoint_and_config_is_single_export vitest:src/lib/rules_batch18.test.ts:wireguard+peer+creation+immediately+exports+client+config+once+and+allows+copying+it | - 新增对端前必须先保存客户端连接地址；新增时生成密钥对并分配下一个可用地址，客户端 `.conf` 只展示一次，可复制带走。 |
 | 231 | R-bcf53d81 | 部分 | test:landscape-webserver:initial_config_pins_loopback_5353_and_3000 | - 不替代内置 DNS。53 永远归 Ostium；AdGuard 固定 `127.0.0.1:5353`（DNS）与 `127.0.0.1:3000`（Web），不得监听 `0.0.0.0`，不得占用 53/80/44… |
 | 232 | R-3f1a70f0 | 部分 | test:landscape-webserver:rejects_upstream_pointing_at_builtin_dns | - 只做可选「过滤上游」：内置 DNS 按 scope 决定出口与 mark，查询再送 5353；AdGuard 上游必须是 Ostium 的外部上游，禁止指向 `127.0.0.1:53` 或 `<LAN IP>:53… |
 | 233 | R-db7c80c5 | 无闸待补 | — | - 过滤开关默认关闭；开启前必须探测 5353 可解析，失败不允许保存。单次查询超过 300 ms 或 SERVFAIL 必须立即回退直连上游。 |
 | 234 | R-98432ae6 | 无闸待补 | — | - AdGuard 缓存默认关闭；若开启，scope 切换与失效切换时必须调用 `POST /control/cache/clear`，失败只记日志、不阻断切换。 |
-| 236 | R-6ae6919a | 无闸待补 | — | - 更新/降级走指定版本：下载 → 校验 → 备份 → 原子替换 → 重启 → `--version` 校验，失败回滚；不得在页面上只留「升级到最新」。 |
+| 236 | R-6ae6919a | 有闸 | test:landscape-webserver:targeted_version_update_verifies_running_version_and_reports_real_rollback vitest:src/lib/rules_batch18.test.ts:adguard+update+panel+keeps+explicit+target+version+while+offering+latest | - 更新/降级走指定版本：下载 → 校验 → 备份 → 原子替换 → 重启 → `--version` 校验，失败回滚；不得在页面上只留「升级到最新」。 |
 | 242 | R-4b0349ea | 有闸 | test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison | - 安装与版本只认 Debian apt：安装包 `mosquitto`、unit `mosquitto.service`；版本源展示 apt 源地址，指定版本必须是 `apt-cache madison` 真实存在的版… |
 | 243 | R-23ddcd20 | 有闸 | test:landscape-webserver:managed_config_and_password_file_contract | - 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；`persistence_location` 由 Debian 主配置提供，托管片段不得重复写。密码库固定 `… |
 | 244 | R-61446d12 | 有闸 | test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards | - 监听端口只允许 1024–65535，并避开面板、DNS 与 AdGuard 端口；绑定只允许 `0.0.0.0` 或 `127.0.0.1`。关闭匿名访问前必须至少有一个密码用户；删除最后一个用户时若匿名已关闭必须… |
@@ -142,9 +142,9 @@
 | 348 | R-2728de9d | 无闸待补 | — | - 无外网、目标不可达或接口不存在时必须能看见失败原因；验收至少覆盖一次真实成功样本与一次真实 100% 丢包/错误样本。 |
 | 352 | R-ee621ed1 | 无闸待补 | — | - 故障转移只切 `Flow 0` 的默认出口：内核 IPv4 默认路由与 eBPF 默认槽共用同一选择器；显式 Flow 指定的出口不受影响。IPv6 默认出口本轮不纳入，验收不得声称已覆盖 v6。 |
 | 354 | R-695f09db | 无闸待补 | — | - 探测复用 G1 的 `ping_host`，按各 WAN link 的 `section_iface_name()` 绑定；默认出口只指向当前链路，探测非当前链路前必须按该链路的默认网关临时加 `probe_host… |
-| 357 | R-6dbd2ebe | 无闸待补 | — | - 自动回切等待期间状态是 `waiting_idle`，不 reset 任何连接；手动「强制回切」必须二次确认并明示会重置备线活动连接。 |
-| 366 | R-7e024789 | 无闸待补 | — | - 未安装工具、工具装了但连不上 NUT、盘不支持 SMART，三种情况都必须给出**真实原因**（`upsc`/`smartctl` 的 stderr 首行、或 `smartctl.messages[].string`… |
-| 367 | R-e93ba132 | 无闸待补 | — | - 工具存在性要即时探测，视图缓存不能与它打架：`upsc`/`smartctl` 不在时，`tool_present` 必须同步为 `false` 且原因改写成「未安装 NUT 客户端（upsc）…」「未安装 smar… |
+| 357 | R-6dbd2ebe | 有闸 | test:landscape-webserver:waiting_idle_holds_connections_and_force_failback_is_manual_only vitest:src/lib/rules_batch18.test.ts:wan+failover+waiting+idle+holds+sessions+and+manual+force+failback+asks+confirmation | - 自动回切等待期间状态是 `waiting_idle`，不 reset 任何连接；手动「强制回切」必须二次确认并明示会重置备线活动连接。 |
+| 366 | R-7e024789 | 有闸 | test:landscape-webserver:ups_and_smart_failures_keep_real_reason_and_never_look_healthy | - 未安装工具、工具装了但连不上 NUT、盘不支持 SMART，三种情况都必须给出**真实原因**（`upsc`/`smartctl` 的 stderr 首行、或 `smartctl.messages[].string`… |
+| 367 | R-e93ba132 | 有闸 | test:landscape-webserver:snapshot_rewrites_missing_tools_and_keeps_disk_sys_fields | - 工具存在性要即时探测，视图缓存不能与它打架：`upsc`/`smartctl` 不在时，`tool_present` 必须同步为 `false` 且原因改写成「未安装 NUT 客户端（upsc）…」「未安装 smar… |
 | 368 | R-f1b6e247 | 部分 | test:landscape-webserver:unsupported_disk_drops_placeholder_numbers test:landscape-webserver:supported_disk_keeps_numbers test:landscape-webserver:ups_view_keeps_missing_values_as_none test:landscape-webserver:smart_json_without_ata_keeps_counts_none | - 数值一律 `Option`，缺就是 `null`，前端统一显示 `—`，不用 0 顶位。`smartctl` 报 `smart_support.available=false` 时，`temperature.curr… |
 | 371 | R-952dec7c | 有闸 | test:landscape-webserver:upsc_blank_name_resolves_to_default_ups_and_writes_back | - 零参 `upsc` 会报 `invalid UPS definition`：`ups_name` 留空一律按 NUT 默认段 `ups` 去查，并把实际查的段名回写 `name`，界面上看到的名字必须是真的那个。 |
 | 374 | R-bf500b06 | 人工 | — | - 220 无 UPS、`sda` 是 QEMU 虚拟盘（`smart_support.available=false`），正样本（`on_battery`/`low_battery`、真实温度与坏道）在本机阻塞，只能验… |

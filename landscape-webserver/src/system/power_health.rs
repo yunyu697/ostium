@@ -640,12 +640,7 @@ async fn probe_ups_named(config: &PowerHealthConfig, resolved: &str) -> UpsView 
         Err(error) => return UpsView::unavailable(Some(true), &error),
     };
     if out.trim().is_empty() {
-        let reason = if err.trim().is_empty() {
-            format!("upsc 退出码 {code}，没有输出")
-        } else {
-            format!("upsc 失败：{}", first_line(&err))
-        };
-        return UpsView::unavailable(Some(true), &reason);
+        return UpsView::unavailable(Some(true), &ups_failure_reason(code, &err));
     }
     let map = parse_upsc(&out);
     ups_view_from_map(&map, resolved)
@@ -653,6 +648,36 @@ async fn probe_ups_named(config: &PowerHealthConfig, resolved: &str) -> UpsView 
 
 fn first_line(raw: &str) -> String {
     raw.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("").to_string()
+}
+
+fn ups_failure_reason(code: i32, err: &str) -> String {
+    if err.trim().is_empty() {
+        format!("upsc 退出码 {code}，没有输出")
+    } else {
+        format!("upsc 失败：{}", first_line(err))
+    }
+}
+
+/// 退回 SMART 判定：只认真实原因，不具备能力或没有结论时一律不可用。
+fn assess_disk(parsed: &SmartRaw, code: i32, out: &str, err: &str) -> (bool, Option<String>) {
+    let supported = parsed.smart_supported;
+    let available = supported != Some(false) && parsed.health_passed.is_some();
+    let reason = if available {
+        None
+    } else if supported == Some(false) {
+        Some(
+            parsed
+                .messages
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "smartctl 报告该设备不支持 SMART".to_string()),
+        )
+    } else if out.trim().is_empty() {
+        Some(format!("smartctl 退出码 {code}，没有输出：{}", first_line(err)))
+    } else {
+        Some(format!("smartctl 退出码 {code}：{}", first_line(err)))
+    };
+    (available, reason)
 }
 
 async fn probe_disk(config: &PowerHealthConfig) -> (DiskView, Vec<DiskSummary>) {
@@ -703,23 +728,7 @@ async fn probe_disk(config: &PowerHealthConfig) -> (DiskView, Vec<DiskSummary>) 
     };
     let supported = parsed.smart_supported;
     let warnings = smart_warn_reasons(&parsed, config);
-    let available = supported != Some(false) && parsed.health_passed.is_some();
-    let reason = if available {
-        None
-    } else if let Some(support) = supported
-        && !support
-    {
-        let detail = parsed
-            .messages
-            .first()
-            .cloned()
-            .unwrap_or_else(|| "smartctl 报告该设备不支持 SMART".to_string());
-        Some(detail)
-    } else if out.trim().is_empty() {
-        Some(format!("smartctl 退出码 {code}，没有输出：{}", first_line(&err)))
-    } else {
-        Some(format!("smartctl 退出码 {code}：{}", first_line(&err)))
-    };
+    let (available, reason) = assess_disk(&parsed, code, &out, &err);
     let state = disk_state(available, &warnings);
     (
         DiskView {
@@ -831,10 +840,18 @@ async fn probe_once(config: &PowerHealthConfig) -> (UpsView, DiskView, Vec<DiskS
 }
 
 fn snapshot_from(store: &Store) -> PowerHealthSnapshot {
-    let events: Vec<PowerHealthEvent> =
-        store.events.iter().rev().take(EVENT_VIEW).cloned().collect();
     let upsc_present = which_tool("upsc");
     let smartctl_present = which_tool("smartctl");
+    snapshot_with_tools(store, upsc_present, smartctl_present)
+}
+
+fn snapshot_with_tools(
+    store: &Store,
+    upsc_present: bool,
+    smartctl_present: bool,
+) -> PowerHealthSnapshot {
+    let events: Vec<PowerHealthEvent> =
+        store.events.iter().rev().take(EVENT_VIEW).cloned().collect();
     // 工具可能在两次采集之间被卸掉。此时 store 里存的是上一次探测结论（例如「Connection
     // refused」），直接回出去会和同一份 payload 里的 tool_present 自相矛盾；工具不在就按
     // 「未安装」重写，让界面立刻给出真实原因，而不是等下一轮采集。
@@ -970,6 +987,25 @@ pub async fn run_power_health_loop() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+        let from = source.find(start).unwrap_or_else(|| panic!("missing start: {start}"));
+        let to = source[from + start.len()..]
+            .find(end)
+            .map(|i| from + start.len() + i)
+            .unwrap_or_else(|| panic!("missing end: {end}"));
+        &source[from..to]
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
+    }
 
     fn ups_map(raw: &str) -> std::collections::BTreeMap<String, String> {
         parse_upsc(raw)
@@ -1192,5 +1228,121 @@ mod tests {
         assert!(probe.contains("let resolved = resolve_ups_name(&config.ups_name);"));
         assert!(probe.contains("probe_ups_named(config, &resolved).await"));
         assert!(probe.contains("view.name = resolved;"));
+    }
+    /// AGENTS §11 硬句 R-e93ba132：工具存在性即时探测，缺 upsc/smartctl 时同步把
+    /// tool_present 置 false、原因改写为未安装，并保留 /sys 已读到的设备型号与容量。
+    #[test]
+    fn snapshot_rewrites_missing_tools_and_keeps_disk_sys_fields() {
+        let mut ups = UpsView::unavailable(Some(true), "旧原因");
+        ups.available = true;
+        ups.tool_present = true;
+        ups.name = "ups".into();
+        ups.state = UPS_STATE_ONLINE.into();
+        let mut disk = DiskView::unavailable(Some(true), "旧原因");
+        disk.available = true;
+        disk.tool_present = true;
+        disk.state = "healthy".into();
+        disk.device = "sda".into();
+        disk.model = Some("WDC WD40EFRX".into());
+        disk.size_bytes = Some(4_000_787_150_336);
+        let store = Store {
+            config: PowerHealthConfig::default(),
+            events: Vec::new(),
+            ups,
+            disk,
+            disks: Vec::new(),
+            updated_at: Some(1),
+            last_ups_state: Some(UPS_STATE_ONLINE.into()),
+            last_disk_state: Some("healthy".into()),
+        };
+
+        let missing = snapshot_with_tools(&store, false, false);
+        assert!(!missing.upsc_present);
+        assert!(!missing.smartctl_present);
+        assert!(!missing.ups.available);
+        assert!(!missing.ups.tool_present);
+        assert_eq!(missing.ups.state, UPS_STATE_UNAVAILABLE);
+        assert_eq!(missing.ups.name, "ups");
+        assert!(missing.ups.reason.as_deref().unwrap().contains("未安装 NUT 客户端（upsc）"));
+        assert!(!missing.disk.available);
+        assert!(!missing.disk.tool_present);
+        assert_eq!(missing.disk.state, "unavailable");
+        assert_eq!(missing.disk.device, "sda");
+        assert_eq!(missing.disk.model.as_deref(), Some("WDC WD40EFRX"));
+        assert_eq!(missing.disk.size_bytes, Some(4_000_787_150_336));
+        assert!(
+            missing.disk.reason.as_deref().unwrap().contains("未安装 smartmontools（smartctl）")
+        );
+
+        let present = snapshot_with_tools(&store, true, true);
+        assert!(present.upsc_present && present.smartctl_present);
+        assert!(present.ups.available);
+        assert!(present.ups.tool_present);
+        assert_eq!(present.ups.state, UPS_STATE_ONLINE);
+        assert!(present.disk.available);
+        assert!(present.disk.tool_present);
+        assert_eq!(present.disk.state, "healthy");
+
+        let src = include_str!("power_health.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let snapshot_from = between(production, "fn snapshot_from", "fn snapshot_with_tools");
+        assert_order(
+            snapshot_from,
+            &["which_tool(\"upsc\")", "which_tool(\"smartctl\")", "snapshot_with_tools"],
+        );
+        assert!(!snapshot_from.contains("store.ups.tool_present"));
+    }
+
+    /// AGENTS §11 硬句 R-7e024789：未装工具、连不上 NUT、盘不支持 SMART 都要给真实原因并置
+    /// available=false；失败原因取 stderr 首行或 smartctl.messages[].string 首条，不显示在线/正常。
+    #[test]
+    fn ups_and_smart_failures_keep_real_reason_and_never_look_healthy() {
+        assert_eq!(
+            ups_failure_reason(1, "Error: Connection failure: Connection refused\nsecond line"),
+            "upsc 失败：Error: Connection failure: Connection refused"
+        );
+        assert_eq!(ups_failure_reason(1, "  \n"), "upsc 退出码 1，没有输出");
+        let failed_ups = UpsView::unavailable(Some(true), "upsc 失败：Connection refused");
+        assert!(!failed_ups.available);
+        assert_eq!(failed_ups.state, UPS_STATE_UNAVAILABLE);
+
+        let unsupported = SmartRaw {
+            smart_supported: Some(false),
+            messages: vec![
+                "SMART support is: Unavailable - device lacks SMART capability.".into(),
+                "second message".into(),
+            ],
+            ..SmartRaw::default()
+        };
+        let (available, reason) = assess_disk(&unsupported, 2, "{}", "ignored stderr");
+        assert!(!available);
+        assert_eq!(
+            reason.as_deref(),
+            Some("SMART support is: Unavailable - device lacks SMART capability.")
+        );
+        assert_eq!(disk_state(available, &[]), "unavailable");
+
+        let (available, reason) =
+            assess_disk(&SmartRaw::default(), 4, "", "smartctl: command failed\nsecond");
+        assert!(!available);
+        assert!(reason.unwrap().contains("smartctl: command failed"));
+
+        let healthy = SmartRaw {
+            smart_supported: Some(true),
+            health_passed: Some(true),
+            ..SmartRaw::default()
+        };
+        let (available, reason) = assess_disk(&healthy, 0, "{}", "");
+        assert!(available);
+        assert!(reason.is_none());
+
+        let src = include_str!("power_health.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let probe_ups = between(production, "async fn probe_ups_named", "fn first_line");
+        assert!(probe_ups.contains("未安装 NUT 客户端（upsc），无法读取 UPS 状态"));
+        assert!(probe_ups.contains("Some(false)"));
+        let probe_disk = between(production, "async fn probe_disk", "fn push_event");
+        assert!(probe_disk.contains("未安装 smartmontools（smartctl），无法读取 SMART 属性"));
+        assert!(probe_disk.contains("Some(false)"));
     }
 }

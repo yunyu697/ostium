@@ -209,9 +209,28 @@ async function createPeer() {
     message.warning(t("wireguard.peer_incomplete"));
     return;
   }
+  if (busy.value) return;
   addOpen.value = false;
-  await run("peer", () => add_wireguard_peer(peerForm.name.trim()));
-  message.success(t("wireguard.peer_added"));
+  busy.value = "peer";
+  try {
+    const beforeIds = new Set(snapshot.value.peers.map((peer) => peer.id));
+    const next = await add_wireguard_peer(peerForm.name.trim());
+    applySnapshot(next);
+    message.success(t("wireguard.peer_added"));
+    const created = next.peers.find((peer) => !beforeIds.has(peer.id));
+    if (created) {
+      clientConfig.value = await get_wireguard_peer_config(created.id);
+      const inView = snapshot.value.peers.find(
+        (peer) => peer.id === created.id,
+      );
+      if (inView) inView.exportable = false;
+      clientOpen.value = true;
+    }
+  } catch (error) {
+    notifyError(message, error);
+  } finally {
+    busy.value = "";
+  }
 }
 
 async function removePeer(peer: WireGuardPeerView) {
@@ -506,8 +525,8 @@ onMounted(refresh);
           <template #cell-ops="{ row }">
             <div class="wg-row-acts">
               <button
+                v-if="row.exportable"
                 class="list-act"
-                :disabled="!row.exportable"
                 @click.stop="showPeerConfig(row)"
               >
                 {{ t("wireguard.config") }}
