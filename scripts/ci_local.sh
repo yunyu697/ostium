@@ -312,11 +312,13 @@ scripts_check() {
     interceptor_check
     # 规则→闸对照表：AGENTS.md 每条硬句都要入表，标了「有闸」的闸必须真实存在且被接上。
     python3 scripts/rule_gates.py || return 1
-    # 硬句「静」类静态闸：hooksPath、测试门禁矩阵覆盖每个含测试的包、发布链接线、旧克隆 target。
+    # 硬句「静」类静态闸：钩子安装入口与 hooksPath、测试门禁矩阵覆盖每个含测试的包、
+    # 发布链接线、旧克隆 target。同一批闸在 .github/workflows/check.yml 的 rule-gates job
+    # 里也跑（本机 pre-push 跑不到别人 PR，只有 CI 才算唯一入口）。
     python3 scripts/check_rule_static.py --self-test >/dev/null || return 1
     python3 scripts/check_rule_static.py || return 1
     # 前端硬句闸：间距 4 网格、圆角五档、字号档位、卡片不被裁、.pg-page 不被压、
-    # 表格行高、图标唯一来源。存量债走 docs/design/ui-rules-baseline.tsv 棘轮。
+    # 表格行高、图标唯一来源。存量债走 scripts/ui-rules-baseline.tsv 棘轮。
     python3 scripts/check_ui_rules.py --self-test >/dev/null || return 1
     python3 scripts/check_ui_rules.py || return 1
 }

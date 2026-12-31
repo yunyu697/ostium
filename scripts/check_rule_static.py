@@ -7,6 +7,9 @@ id 与它在 AGENTS.md 的行号。为什么要它：这几条硬句此前只写
 
 覆盖：
   R-d9761c97  git config core.hooksPath 必须为 .githooks（否则 pre-commit 不跑）
+              两腿：① 永远查「仓库里有可用的安装入口」——scripts/install_hooks.sh 存在、
+              即写 core.hooksPath .githooks、两个钩子在 git 索引里是 100755；② 在本机
+              （非 CI）再查真实配置。CI 上查不到第②腿，脚本会打印 ⏭ 而不是当绿。
   R-47cf9817  每个含测试的 workspace 包都必须在 ci_local.sh 有 test-* 门禁
   R-1b5c184b  release_220.sh 必须先 wsl_sync_tree 同步构建副本，再 cargo build
   R-6bb89386  release_220.sh 必须构建并上传前端（build_webpage.sh + deploy --web）
@@ -19,6 +22,7 @@ id 与它在 AGENTS.md 的行号。为什么要它：这几条硬句此前只写
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -29,6 +33,8 @@ CI_LOCAL = ROOT / "scripts/ci_local.sh"
 RELEASE = ROOT / "scripts/release_220.sh"
 AGENTS = ROOT / "AGENTS.md"
 CARGO = ROOT / "Cargo.toml"
+HOOKS_INSTALLER = ROOT / "scripts/install_hooks.sh"
+HOOK_NAMES = ("pre-commit", "pre-push")
 
 TEST_MARK = re.compile(r"#\[(?:tokio::)?test\]|#\[cfg\(test\)\]")
 
@@ -42,8 +48,13 @@ def agents_line(rid: str) -> int:
     return 0
 
 
+def in_ci() -> bool:
+    """在 GitHub Actions / 其他 CI 里：宿主本地状态（钩子配置、本机缓存目录）判不了。"""
+    return bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+
+
 def check_hooks_path(repo: Path, expected: str = ".githooks") -> list[str]:
-    """R-d9761c97：钩子只在本机生效，core.hooksPath 不是 .githooks 就等于没有 pre-commit。"""
+    """R-d9761c97 第②腿：钩子只在本机生效，core.hooksPath 不是 .githooks 等于没有 pre-commit。"""
     if not (repo / ".git").exists():
         return []  # 构建副本 / 源码包没有 .git，不适用
     r = subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"],
@@ -52,6 +63,39 @@ def check_hooks_path(repo: Path, expected: str = ".githooks") -> list[str]:
     if r.returncode != 0 or val != expected:
         return [f"core.hooksPath={val or '(未设置)'}，应为 {expected}：git config core.hooksPath {expected}"]
     return []
+
+
+def check_hooks_installer(repo: Path) -> list[str]:
+    """R-d9761c97 第①腿：仓库必须自带「一条命令配好钩子」的入口，且钩子本身可执行。
+
+    第②腿（本机真配了没有）在 CI 上无从判定，但「入口在不在、写得对不对」两处都能判。
+    没有入口时这条硬句就只能靠人记得手敲，正是 2026-12-31 查出的失效形态。
+    """
+    errs: list[str] = []
+    if not HOOKS_INSTALLER.is_file():
+        errs.append(f"缺 {HOOKS_INSTALLER.relative_to(repo)}：配钩子没有可执行入口，只能靠人记得手敲")
+    else:
+        text = HOOKS_INSTALLER.read_text(encoding="utf-8", errors="ignore")
+        if "core.hooksPath .githooks" not in text:
+            errs.append("scripts/install_hooks.sh 没有写 core.hooksPath .githooks（配了也不算开启钩子）")
+
+    for h in HOOK_NAMES:
+        p = repo / ".githooks" / h
+        if not p.is_file():
+            errs.append(f"缺钩子 .githooks/{h}")
+            continue
+        # git 索引模式才是权威：靠 fs 的 x 位在 /mnt/c 这类挂载上不可信。
+        mode = ""
+        if (repo / ".git").exists():
+            r = subprocess.run(["git", "-C", str(repo), "ls-files", "-s", f".githooks/{h}"],
+                               capture_output=True, text=True)
+            mode = r.stdout.split()[0] if r.stdout.strip() else ""
+        if mode and mode != "100755":
+            errs.append(f".githooks/{h} 索引模式 {mode}≠100755：git 会静默跳过它"
+                        f"（chmod +x .githooks/{h} && git add --chmod=+x .githooks/{h}）")
+        elif not mode and not os.access(p, os.X_OK):
+            errs.append(f".githooks/{h} 不可执行：git 会静默跳过它（chmod +x .githooks/{h}）")
+    return errs
 
 
 def _members(toml_text: str) -> list[str]:
@@ -175,6 +219,22 @@ def self_test() -> int:
         subprocess.run(["git", "-C", td1.name, "config", "core.hooksPath", ".githooks"], check=True)
         expect("hooksPath", check_hooks_path(Path(td1.name)), False)
 
+        # 安装入口 + 钩子可执行：先全缺（应红），再补齐（应绿），最后摘掉 x 位（应红）。
+        tdr = Path(td1.name)
+        expect("hooks_installer", check_hooks_installer(tdr), True)
+        (tdr / "scripts").mkdir()
+        (tdr / "scripts/install_hooks.sh").write_text(
+            "git config core.hooksPath .githooks\n", encoding="utf-8")
+        (tdr / ".githooks").mkdir()
+        for h in ("pre-commit", "pre-push"):
+            (tdr / ".githooks" / h).write_text("#!/usr/bin/env sh\n", encoding="utf-8")
+        subprocess.run(["git", "-C", td1.name, "add", "--chmod=+x",
+                        ".githooks/pre-commit", ".githooks/pre-push"], check=True)
+        expect("hooks_installer", check_hooks_installer(tdr), False)
+        subprocess.run(["git", "-C", td1.name, "add", "--chmod=-x", ".githooks/pre-push"], check=True)
+        expect("hooks_installer", check_hooks_installer(tdr), True)
+        subprocess.run(["git", "-C", td1.name, "add", "--chmod=+x", ".githooks/pre-push"], check=True)
+
         toml = 'members = [\n "crate-a",\n "crate-b",\n]\n'
         ci = 'run_gate test-a test_a\n\ntest_a() {\n    cargo test --locked -p crate-a --lib\n}\n'
         expect("test_matrix", check_test_matrix(toml, ci, {"crate-a": True, "crate-b": True}), True)
@@ -222,7 +282,10 @@ def main() -> int:
             passed += 1
             print(f"  ✓ {rid} AGENTS.md:{ln}")
 
-    report("R-d9761c97", check_hooks_path(ROOT))
+    report("R-d9761c97", check_hooks_installer(ROOT) + ([] if in_ci() else check_hooks_path(ROOT)))
+    if in_ci():
+        print("  ⏭ R-d9761c97 第②腿（本机 core.hooksPath 实际取值）不适用：CI runner 不是开发机，"
+              "本机配置只能在本机判；CI 查的是安装入口与钩子模式位")
     names = {}
     for m in _members(CARGO.read_text(encoding="utf-8")):
         ct = ROOT / m / "Cargo.toml"
@@ -235,6 +298,8 @@ def main() -> int:
     report("R-1b5c184b", check_release_sync(RELEASE.read_text(encoding="utf-8")))
     report("R-6bb89386", check_release_web(RELEASE.read_text(encoding="utf-8")))
     report("R-354eaaf9", check_build_copy(Path.home()))
+    if in_ci():
+        print("  ⏭ R-354eaaf9 只查宿主 home 下的旧克隆：CI runner 上恒为空，这条在 CI 是空跑（不作为覆盖凭据）")
 
     # 需要特权的包算缺口，不算通过：每次跑都打印，不让它静默。
     for pkg, why in PRIVILEGED.items():

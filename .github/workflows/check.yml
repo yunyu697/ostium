@@ -283,6 +283,30 @@ jobs:
       - name: bash -n + shellcheck
         run: bash scripts/check_scripts.sh
 
+  # AGENTS.md 的硬句闸在 2026-12-31 之前只接在 ci_local.sh（本机与 pre-push）：
+  # 换台机器、别人提 PR、fork 走 CI 时这些闸一次都没跑过，规则等于只对作者本人有效。
+  # 这里单独起一个 job（只要 python3，不装 rust 工具链，几十秒），把唯一入口放到 CI 上。
+  # 注意 paths-ignore 忽略 docs/** 与 *.md：闸的数值来源必须放在非 docs 路径下，
+  # 否则「只改基线」这一步本身不会触发 CI（ui-rules-baseline.tsv 因此放在 scripts/）。
+  rule-gates:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # 先跑 --self-test：闸自己没有会红的证据，就没资格判别人的代码。
+      - name: Rule gates self-test
+        run: |
+          python3 scripts/check_rule_static.py --self-test
+          python3 scripts/check_ui_rules.py --self-test
+
+      - name: Backend & release-chain rules
+        run: python3 scripts/check_rule_static.py
+
+      - name: UI rules (baseline ratchet)
+        run: python3 scripts/check_ui_rules.py
+
   # 应用层与接线层的单测此前只在本地跑，CI 绿并不代表它们没退化：
   # `proxy_ready` 假阳性（DT-530）与能力清单撞车（DT-531）都是这类单测能拦住、
   # clippy 拦不住的问题，所以单独加一个 job，把 159 条断言纳入门禁。

@@ -18,7 +18,9 @@
   R-ee98c0ed  表体/表头行高只许 36/40/56（或令牌）；单元格内距 12
   R-937f462e  图标唯一来源可追溯：登记表齐、生成物与登记表一致、页面不手写 path
 
-存量债走**棘轮**：已知违规记在 docs/design/ui-rules-baseline.tsv。
+存量债走**棘轮**：已知违规记在 scripts/ui-rules-baseline.tsv（放 scripts/ 而非 docs/，
+因为 check.yml 的 paths-ignore 忽略 docs/** 与 *.md：基线放在 docs 里，单独改基线这一步
+根本不会触发 CI，闸的输入就跑出了闸的视野）。
   python3 scripts/check_ui_rules.py                  # 门禁：新增即红，修掉未收基线也红
   python3 scripts/check_ui_rules.py --update-baseline # 只许在真修完之后收基线
   python3 scripts/check_ui_rules.py --self-test      # 每条检查喂已知违规，必须红
@@ -34,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEBUI = ROOT / "landscape-webui"
 SRC = WEBUI / "src"
-BASELINE = ROOT / "docs/design/ui-rules-baseline.tsv"
+BASELINE = ROOT / "scripts/ui-rules-baseline.tsv"
 BASELINE_HEAD = "# rule\tfile\tselector\tprop\tvalue\t（存量债棘轮；只许减不许增）"
 
 # ── 基线文档里的档位（改这里之前先改文档） ──────────────────────────────
