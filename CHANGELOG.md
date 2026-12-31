@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.15.2 — 2026-12-31
+
+### CPU 软平衡按半边降级：写不进的一侧单独跳过并说明（R1-F3）
+
+- 起因：virtio 网口（220 管理口 `ens18`）的 `tx-0/xps_cpus` 文件在、写不进，内核返 ENOENT；旧实现一遇失败就整体报错并把已经写成功的 `rps_cpus` 回滚掉，界面上 TX / RX 两段都还在、保存永远失败，用户既改不动也看不出哪一半能写。
+- 后端：`wan_service::setting_iface_balance` 改返 `BalanceApplyFailure{sides, detail}`——按队列目录判出是哪一侧（`xps` / `rps`）写不进；`attr_label()` 单侧失败报那一侧、两侧都失败才报 `xps_rps`；位图空串（`""`）表示「这一侧不动」，只写另一半因此成为可能；`iface_service::change_cpu_balance` 的 `IfaceError::ApplyFailed.attr` 改用 `err.attr_label()`，日志也不再 `{:?}` 打整棵错误。
+- 前端：`IfaceCpuSoftBalance.vue` 按 `iface.apply_failed.args.attr` 判出哪一侧写不进，按网口记进 `localStorage`（`landscape.cpu_balance.unavailable_sides`），重开弹窗不再重撞；`save_config` 改成两段提交——先按已知能力提一次，内核仍拒写就记下并就地只提还能写的那一半，**用户点一次就落库**；两段都用 `silent` 请求，提示只出一条（失败补 `errorText`，成功用 `saved_partial` 说清跳过了哪一侧）。两侧都写不进时按钮禁用并说明原因，不发「什么都不改」的空请求冒充成功。
+- i18n：`network.iface_cpu_balance` 增 `saved_partial` / `both_unsupported`（zh / en），沿用 `tx_unsupported` / `rx_unsupported` 两张说明。
+- 单测：`test_failure_attr_label`（单 `xps` / 单 `rps` / 双侧 → `xps_rps`）。
+- 门禁与部署：官方链全量 17 项绿（`sha=d7dab77b5 gates=17`；clippy-matrix 165s、test-webserver 210s、e2e 134s、frontend 20s / types 46s / tests 9s、scripts 4s、docs 与 frame 0s），release 构建 04:35:15Z → 04:51:38Z，产物 `72,713,456 B` / `sha256=62a13a196ea5e273f0e5ff37657fa80f7d86ccb0cff4d02e639f07b2c64be563`，部署 rc=0。
+- 220 真机（`/api/version = 26.15.2 / git d7dab77b5 / web_git d7dab77b5`、web index `f7844089…`、`started_at=1798692703`）：
+  - 两侧都写 `{"xps":"2","rps":"2"}` → **500 `iface.apply_failed`，`args.attr=xps`**（修复前是 `xps_rps`、整条失败）；
+  - 回放前端第二段提交 `{"xps":"","rps":"2"}` → **200**；
+  - 回读 `GET /api/v1/interfaces/ens18/cpu_balance` → `{"xps":"","rps":"2"}`，只写成了 RPS，与界面口径一致；
+  - 恢复 `{"xps":"","rps":"0"}` → 200；全过程 `/api/version` 仍 200，管理面没断；
+  - 交付包文案命中：`static/assets/index-QaCxZTQQ.js` 含「内核写不进」「两侧队列核心绑定都写不进」。
+- 边界：**「两侧都写不进」没有真机样本**——220 只有 virtio 管理口，XPS 不可写、RPS 可写，`both_unsupported` 只由代码路径与 i18n 覆盖，不冒充已验；界面点击路径未做机侧点击取证，用与前端 `save_config` 完全相同的两次请求回放替代。
+
 ## 26.15.1 — 2026-12-31
 
 ### 修 R2-F3 守卫在真机上恒不命中的根因：连接信息给的是 IPv4-mapped IPv6（R2-F6）
