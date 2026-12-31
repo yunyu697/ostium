@@ -1,5 +1,31 @@
 # Changelog
 
+## 26.15.3 — 2026-12-31
+
+### 策略区 6 页给概念锚点：是什么 / 在哪一层 / 影响谁 / 当前生效值（U3-F4）
+
+- 起因：U3 的口径是「专业概念页不靠换词解释，靠一块锚点把概念钉在页面上」。前两批已把安全区 8 页、上网区 9 页接上，策略区六页（Flow / FlowDetail / RuleChain / EgressScopes / Wiring / Rules）仍是只有标题与读数、没有解释层的页面——用户看不出「Flow」与「出口」谁管谁、也看不出当前生效值是真读的还是占位。
+- 落地：六页统一接 `ConceptAnchor`（四段 + 路径条，与 U3-F1 同组件），锚点插在页头之后、页面主体之前，不占读数卡的位置：
+  - `Flow.vue`：生效值取 `flows` / `wanLinks` / `dangling` / 已启用条数；为此补 `loaded` ref（`refresh()` 成功后置 true），首屏区分「正在读取」与「读到 0 条」，不足 1 条 WAN 出口时额外交代出口方向断在哪。
+  - `FlowDetail.vue`：生效值取本条 Flow 的 `ruleTotal`、命中区间 `hitByIndex.size`、`hitsAvailable`；命中表读不到时落「尚未运行查询」，不写 0 个。
+  - `RuleChain.vue`（U3-F1 样板页）：沿用 7 键口径，路径条按本次查询走到的段动态生成，不写死 active。
+  - `status/EgressScopes.vue`：作用域条数、`state === 'ok'` 计数、接线条数；健康 0 个时同句交代。
+  - `Wiring.vue`：`stats.total` / `active` / `ready` + `updatedAt` 判就绪；`error` 且 0 条落未知态，加载中 0 条落加载态。
+  - `Rules.vue`：`page.counts[scope]` / `page.total` / `page.kind`，未知态三分支（加载 / 读不到 / 本类目 0 条）。
+- i18n：`flow`（`page` 段 12 键 + `detail` 段 11 键）、`wiring`、`app_wiring`、`rules` 各一套 `anchor_*`，zh / en 键位一致；`zh/flow` 与 `en/flow` 是 CRLF，按原 EOL 插入，其余四文件在末尾 `};` 前补。
+- 常驻闸：`src/lib/ui/conceptAnchorStrategy.test.ts` 表驱动六页，三条用例——① 模板接入 + 四段绑定 + `:effective` / `:steps`；② `anchor_effective` 走 `.value` 且含未知词、`anchor_steps` 节点数达下限且除 RuleChain 外含 `active: true`；③ zh / en 键位一致 + 三处文案键存在。`minKeys` 按页给（RuleChain 7，其余 10），`minSteps` 按页给（Flow 4 / FlowDetail 3 / EgressScopes·Wiring·Rules 4 / RuleChain 1 + `dynamicSteps` 要求 `.map(`）。
+- 门禁：`frontend` / `frontend-types` / `frontend-tests` / `docs` / `frame` 全绿，全量 17 项盖章 `sha=dad8a3a13321a0fe3c85ba8f00437120ef421218 gates=17 time=2026-12-31T06:17:13Z`（frontend 19s、types 30–36s、tests 9s、docs 0–1s）。会红回放两次：断开 Wiring 的 `:effective` → 1 红 429 绿；抹掉 Rules 的 `anchor_effective_unknown` 分支 → 1 红 429 绿，复原回绿。
+- 盘点：`python3 docs/design/audit-2026-12-31-u3/audit.py` 复跑 `TOTAL pages=27 anchor=23 lede=24`（原 18）。
+- 220 真机（`26.15.3 / git dad8a3a13 / web_git dad8a3a13 / web index d19a37a123ce5344e343eb82bcde366849beaff5971e4a7005fabd1685c2f1c3`）：六页逐页读到锚点，生效值为真实读数——
+  - `/flow`：`启用 0 / 共 0 条 Flow · 1 条 WAN 出口`；
+  - `/flow/0`：`规则 1 条 · 命中区间 0 个`；
+  - `/flow/rule-chain`：`已加载 0 条 Flow · 1 条 WAN 链路 · 尚未运行查询`；
+  - `/egress`：`作用域 1 个 · 健康 0 个 · 接线 2 条`；
+  - `/wiring`：`接线 2 条 · 参与分流 0 条 · 代理就绪 0 条`；
+  - `/rules/proxy`：`代理 组 16 条 · 三类共 93 条 · 来源 mihomo`。
+- 发版：`dad8a3a1`（17 文件 +525/−15），版本 26.15.3（`Cargo.toml` workspace / `landscape-webui/package.json` / `Cargo.lock` 13 处），发布链 `release_220.sh --skip-ci` 07:06:31Z 起跑、07:24:45Z 构建完成、07:25:03Z 部署 rc=0，机上二进制 72,715,280 B `sha256=42b0dd8896a456a50c3e8da87c256f5bce81cf4a9a340a641c095eecdf19aa49`。
+- 边界：`/egress-scopes` 不是本页路由（真实路由是 `/egress`），按 `/egress` 取证；FlowDetail 现场只有默认 Flow 0，非默认 Flow 详情未取样本；三档截图本轮未拍，机侧证据是页面锚点原文 + `/api/version` 读数。
+
 ## 26.15.2 — 2026-12-31
 
 ### CPU 软平衡按半边降级：写不进的一侧单独跳过并说明（R1-F3）

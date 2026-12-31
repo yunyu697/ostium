@@ -85,3 +85,16 @@
 | U3-F5 | 隧道/协议 4 页：WireGuard / Frp / RoutingForward / Ipv6Status | 4 页均有锚点 |
 
 验收统一加一条：1440 / 760 / 390 三档页面无横向溢出；当前 220 不可达时按项目口径标「待验收（220 未部署未目视）」，不伪称已验收。
+
+## 5 落地与机侧读数（逐批追加）
+
+读数一律来自 `audit.py` 复跑与 220 真机页面原文，不写推断值。
+
+| 批次 | 提交 / 版本 | `audit.py` 读数 | 机侧证据 |
+| --- | --- | --- | --- |
+| U3-F1 | `RuleChain` 样板 + `ConceptAnchor.vue` + `conceptAnchor.test.ts` | 本批未单列读数（下一批 F2 复跑为 `anchor=9`） | 220 未部署，未目视 |
+| U3-F2 | 安全区 8 页 + `conceptAnchorSecurity.test.ts` | `TOTAL pages=27 anchor=9` | 220 未部署，未目视 |
+| U3-F3 | 上网区 9 页 + `conceptAnchorInternet.test.ts` | `TOTAL pages=27 anchor=18` | 220 未部署，未目视 |
+| U3-F4 | `dad8a3a1` / `26.15.3`：策略区 6 页 + `conceptAnchorStrategy.test.ts` | `TOTAL pages=27 anchor=23 lede=24` | 26.15.3 上机后六页逐页读到锚点：`/flow` 启用 0 / 共 0 条 Flow · 1 条 WAN 出口；`/flow/0` 规则 1 条 · 命中区间 0 个；`/flow/rule-chain` 已加载 0 条 Flow · 1 条 WAN 链路 · 尚未运行查询；`/egress` 作用域 1 个 · 健康 0 个 · 接线 2 条；`/wiring` 接线 2 条 · 参与分流 0 条 · 代理就绪 0 条；`/rules/proxy` 代理组 16 条 · 三类共 93 条 · 来源 mihomo |
+
+口径补记：`EgressScopes.vue` 的页面路由是 `/egress`（不是 `/egress-scopes`，后者是 404）；FlowDetail 现场只有默认 Flow 0，非默认 Flow 的详情页无样本；三档截图未拍，本批只做页面原文取证。
