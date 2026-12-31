@@ -890,6 +890,16 @@ async fn confirm_safe_mode(
     LandscapeApiResp::success(status_snapshot(home))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RollbackAction {
+    RestoreBaseline,
+    CancelArmed,
+}
+
+fn rollback_action(state: &str) -> RollbackAction {
+    if state == "applied" { RollbackAction::RestoreBaseline } else { RollbackAction::CancelArmed }
+}
+
 #[utoipa::path(
     post,
     path = "/safe-mode/rollback",
@@ -916,19 +926,24 @@ async fn rollback_safe_mode(
         return Err(LandscapeApiError::SafeModeConflict("安全模式会话号不匹配".into()));
     }
 
-    if session.state == "applied" {
-        rollback_to_baseline(home, &session, "user rolled back")?;
-        if let Err(error) = spawn_restart(home, &session.id, 2) {
-            return Err(LandscapeApiError::SafeMode(format!("回滚已写入，但重启失败：{error}")));
+    match rollback_action(&session.state) {
+        RollbackAction::RestoreBaseline => {
+            rollback_to_baseline(home, &session, "user rolled back")?;
+            if let Err(error) = spawn_restart(home, &session.id, 2) {
+                return Err(LandscapeApiError::SafeMode(format!(
+                    "回滚已写入，但重启失败：{error}"
+                )));
+            }
         }
-    } else {
-        save_outcome(
-            home,
-            "cancelled",
-            "user cancelled before applying",
-            session.applied_revision.as_deref(),
-        )?;
-        clear_session(home);
+        RollbackAction::CancelArmed => {
+            save_outcome(
+                home,
+                "cancelled",
+                "user cancelled before applying",
+                session.applied_revision.as_deref(),
+            )?;
+            clear_session(home);
+        }
     }
     LandscapeApiResp::success(status_snapshot(home))
 }
@@ -945,6 +960,39 @@ pub fn get_safe_mode_paths() -> OpenApiRouter<LandscapeApp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SOURCE: &str = include_str!("safe_mode.rs");
+
+    fn function_body(name: &str) -> &'static str {
+        let marker = format!("fn {name}(");
+        let start = SOURCE.find(&marker).expect("function must exist");
+        let rest = &SOURCE[start..];
+        let open = rest.find('{').expect("function body must open");
+        let mut depth = 0usize;
+        for (offset, ch) in rest[open..].char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return &rest[..open + offset + 1];
+                    }
+                }
+                _ => {}
+            }
+        }
+        panic!("function body must close");
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
+    }
 
     fn session_for_test() -> SafeModeSession {
         let now = now_secs();
@@ -1012,6 +1060,123 @@ mod tests {
         assert!(body.contains("systemctl restart"));
         assert!(body.contains("LOCKDIR"));
         assert!(body.contains("ostium_init.toml"));
+    }
+
+    /// AGENTS §11 硬句 R-f2e0fe71：看门狗锁目录互斥，同一会话第二个实例直接退出。
+    #[cfg(unix)]
+    #[test]
+    fn watchdog_lock_dir_is_exclusive() {
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut session = session_for_test();
+        session.state = "applied".into();
+        session.expires_at = now_secs() + 3600;
+        session.max_expires_at = session.expires_at;
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        fs::write(baseline_path(dir.path(), &session.id).unwrap(), "baseline\n").unwrap();
+        save_session(dir.path(), &session).unwrap();
+        let script = write_watchdog_script(dir.path(), &session).unwrap();
+        let lockdir = safe_dir(dir.path()).join(format!("watchdog-{}.lock", session.id));
+        let log = safe_dir(dir.path()).join(format!("watchdog-{}.log", session.id));
+
+        let mut first = Command::new("/bin/sh")
+            .arg(&script)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if log.is_file()
+                && fs::read_to_string(&log).unwrap_or_default().contains("watchdog start")
+                && lockdir.is_dir()
+            {
+                break;
+            }
+            if first.try_wait().unwrap().is_some() {
+                panic!("first watchdog exited before holding the lock");
+            }
+            if Instant::now() >= deadline {
+                let _ = first.kill();
+                let _ = first.wait();
+                panic!("first watchdog did not acquire the lock in time");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+
+        let mut second = Command::new("/bin/sh")
+            .arg(&script)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let second_deadline = Instant::now() + Duration::from_secs(2);
+        let status = loop {
+            if let Some(status) = second.try_wait().unwrap() {
+                break status;
+            }
+            if Instant::now() >= second_deadline {
+                let _ = second.kill();
+                let _ = second.wait();
+                let _ = first.kill();
+                let _ = first.wait();
+                panic!("second watchdog did not exit; lock directory is not exclusive");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(status.success(), "second watchdog should exit 0 without touching state");
+        let log_text = fs::read_to_string(&log).unwrap();
+        assert_eq!(log_text.matches("watchdog start").count(), 1);
+        assert!(!dir.path().join(landscape_common::INIT_FILE_NAME).exists());
+        assert!(load_session(dir.path()).is_some());
+        let _ = first.kill();
+        let _ = first.wait();
+    }
+
+    /// AGENTS §11 硬句 R-7db38f7a：armed 取消只记 cancelled 不重启；applied 先写回基线再重启。
+    #[test]
+    fn rollback_action_cancels_armed_without_restart_and_restores_applied() {
+        assert_eq!(rollback_action("armed"), RollbackAction::CancelArmed);
+        assert_eq!(rollback_action("applied"), RollbackAction::RestoreBaseline);
+        let body = function_body("rollback_safe_mode");
+        let restore =
+            body.find("RollbackAction::RestoreBaseline => {").expect("restore arm must exist");
+        let cancel = body.find("RollbackAction::CancelArmed => {").expect("cancel arm must exist");
+        assert!(restore < cancel);
+        let restore_arm = &body[restore..cancel];
+        assert_order(restore_arm, &["rollback_to_baseline", "spawn_restart"]);
+        let success = body.find("LandscapeApiResp::success").expect("handler must return status");
+        let cancel_arm = &body[cancel..success];
+        assert!(cancel_arm.contains("save_outcome"));
+        assert!(cancel_arm.contains("\"cancelled\""));
+        assert!(cancel_arm.contains("clear_session"));
+        assert!(!cancel_arm.contains("spawn_restart"));
+        assert!(!cancel_arm.contains("rollback_to_baseline"));
+    }
+
+    #[test]
+    fn rollback_to_baseline_restores_baseline_and_clears_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut session = session_for_test();
+        session.state = "applied".into();
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        let baseline = baseline_path(dir.path(), &session.id).unwrap();
+        let content = format!("version = \"{}\"\n", landscape_common::VERSION);
+        fs::write(&baseline, &content).unwrap();
+        fs::write(dir.path().join(landscape_common::INIT_FILE_NAME), "original").unwrap();
+        save_session(dir.path(), &session).unwrap();
+
+        rollback_to_baseline(dir.path(), &session, "user rolled back").unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.path().join(landscape_common::INIT_FILE_NAME)).unwrap(),
+            content
+        );
+        assert!(load_session(dir.path()).is_none());
+        let outcome = load_outcome(dir.path()).unwrap();
+        assert_eq!(outcome.state, "rolled_back");
+        assert_eq!(outcome.reason, "user rolled back");
     }
 
     #[test]

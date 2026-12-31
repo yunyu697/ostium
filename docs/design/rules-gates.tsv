@@ -51,18 +51,18 @@ R-1f4c5eb5	有闸	test:landscape-webserver:project_names_are_strict test:landsca
 R-75be5cf0	人工		模板不替用户编配置属产品口径
 R-05fae775	有闸	vitest:src/lib/composeTemplates.test.ts:netdata+uses+fixed+external+link+and+default+mirror+image	锁 netdata 模板固定 19999 外链、描述外链口径、默认镜像源 docker.m.daocloud.io/netdata/netdata:stable，卡片按 open_port 拼外链并新窗口打开
 R-beec9203	有闸	test:landscape-webserver:workload_action_maps_up_down_restart_commands vitest:src/lib/platform/compose_rules.test.ts:actions+and+delete+confirmation+copy	锁 up/down/restart 映射命令、删除先 down 再删目录；卡片动作绑定与删除二次确认中英文案
-R-8fa1c832	无闸待补		测｜快照只读导出，baseline 不重复创建
-R-67cbaf06	无闸待补		测｜恢复顺序：校验→pre-restore 快照→写文件→清锁
+R-8fa1c832	有闸	test:landscape-webserver:config_revision_baseline_is_created_only_when_list_is_empty test:landscape-webserver:config_revision_download_is_read_only_attachment	测｜快照只读导出，baseline 不重复创建
+R-67cbaf06	有闸	test:landscape-webserver:config_revision_restore_orders_validate_backup_write test:landscape-webserver:restore_snapshot_is_staged_and_leaves_backup	测｜恢复顺序：校验→pre-restore 快照→写文件→清锁
 R-d7fcd55c	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜路径穿越 id 已拒；坏快照/缺失快照在写文件前拒绝与恢复失败无半写入未覆盖
 R-751bedca	无闸待补		测｜设置页入口顺序与恢复二次确认
 R-85bd004c	部分	test:landscape-webserver:session_roundtrip_uses_private_files test:landscape-webserver:heartbeat_extension_is_capped	测｜目录 0700 与 session.json 0600、续期 60 秒与 30 分钟封顶、到点即过期已锁；基线 <id>.toml 落盘位置与超时后接口拒绝确认未覆盖
 R-44635a03	部分	test:landscape-webserver:watchdog_timeout_restores_baseline_without_ostium_process test:landscape-webserver:watchdog_script_contains_rollback_contract	测｜超时回滚写回基线、删会话、outcome.json 与 systemctl restart、脚本内 LOCKDIR 已锁；apply 时独立 transient unit 拉起与重复启动因锁目录退出的实测未覆盖
-R-f2e0fe71	无闸待补		测｜看门狗锁目录互斥
-R-7db38f7a	无闸待补		测｜armed 取消不重启；applied 先写回基线
+R-f2e0fe71	有闸	test:landscape-webserver:watchdog_lock_dir_is_exclusive test:landscape-webserver:watchdog_script_contains_rollback_contract	测｜看门狗锁目录互斥
+R-7db38f7a	有闸	test:landscape-webserver:rollback_action_cancels_armed_without_restart_and_restores_applied test:landscape-webserver:rollback_to_baseline_restores_baseline_and_clears_session	测｜armed 取消不重启；applied 先写回基线
 R-851cb3e2	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜非法 id 已拒；会话文件损坏/快照缺失写前拒绝与基线写入失败不留半写入未覆盖
 R-65d0ec8a	部分	test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload	测｜清单 sha/架构校验与 Ed25519 验签已锁；固定 GitHub 源与 stable/beta 发布列表过滤在 async fetch 未覆盖
 R-816294bc	有闸	vitest:src/lib/apps/update_panels.test.ts:update+check+reads+server+cache+and+panel+opens+without+update	锁 store.openPanel 默认 check(false) 读缓存、systemUpdate API 默认 refresh=false，UpdatePanel 含当前/最新/通道/源/版本/提醒/任务进度且按 panelOpen 打开
-R-b898c269	无闸待补		测｜两槽位原子替换顺序
+R-b898c269	有闸	test:landscape-webserver:update_script_replaces_two_slots_atomically_in_order	测｜两槽位原子替换顺序
 R-971197c9	无闸待补		测｜更新脚本跑独立 transient unit
 R-1b5c184b	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 先 wsl_sync_tree 再 cargo build
 R-6bb89386	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 调 build_webpage.sh 且 deploy 带 --web

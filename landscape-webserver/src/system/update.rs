@@ -1224,6 +1224,39 @@ pub fn get_update_paths() -> OpenApiRouter<LandscapeApp> {
 mod tests {
     use super::*;
 
+    const SOURCE: &str = include_str!("update.rs");
+
+    fn function_body(name: &str) -> &'static str {
+        let marker = format!("fn {name}(");
+        let start = SOURCE.find(&marker).expect("function must exist");
+        let rest = &SOURCE[start..];
+        let open = rest.find('{').expect("function body must open");
+        let mut depth = 0usize;
+        for (offset, ch) in rest[open..].char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return &rest[..open + offset + 1];
+                    }
+                }
+                _ => {}
+            }
+        }
+        panic!("function body must close");
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
+    }
+
     fn sample() -> UpdateManifest {
         UpdateManifest {
             schema: 1,
@@ -1299,5 +1332,66 @@ mod tests {
         assert!(verify_manifest(&m).is_ok());
         m.targets[0].binary.sha256 = "c".repeat(64);
         assert!(verify_manifest(&m).is_err());
+    }
+
+    /// AGENTS §11 硬句 R-b898c269：更新/回滚脚本按「写 .next → 校验/赋权 → 原子 mv 到位 → 旧槽位换出」顺序替换。
+    #[test]
+    fn update_script_replaces_two_slots_atomically_in_order() {
+        let body = function_body("write_update_script");
+        let manual_start =
+            body.find("if [ \"$ACTION\" = \"rollback\" ]; then").expect("manual rollback branch");
+        let apply_start =
+            body.find("phase applying \"正在替换二进制与前端\"").expect("apply branch");
+        let restart_start =
+            body.find("phase restarting \"正在重启并检查新版本\"").expect("restart phase");
+        let rollback_start =
+            body.find("phase rollback \"新版本探活失败，自动回滚\"").expect("auto rollback branch");
+
+        let manual = &body[manual_start..apply_start];
+        assert_order(
+            manual,
+            &[
+                "cp -a \"$BACKUP/ostium-webserver\" \"$BIN.next\" || fail \"写入回滚二进制失败\"",
+                "chmod 755 \"$BIN.next\"",
+                "mv -f \"$BIN.next\" \"$BIN\"",
+                "rm -rf \"$WEB.next\"",
+                "cp -a \"$BACKUP/static\" \"$WEB.next\" || fail \"写入回滚前端失败\"",
+                "rm -rf \"$WEB.previous\"",
+                "mv \"$WEB\" \"$WEB.previous\"",
+                "mv \"$WEB.next\" \"$WEB\"",
+            ],
+        );
+
+        let apply = &body[apply_start..restart_start];
+        assert_order(
+            apply,
+            &[
+                "cp -a \"$BIN\" \"$BACKUP/ostium-webserver\" || fail \"备份当前二进制失败\"",
+                "cp -a \"$WEB\" \"$BACKUP/static\" || fail \"备份当前前端失败\"",
+                "cp \"$NEW_BIN\" \"$BIN.next\" || fail \"写入新二进制失败\"",
+                "chmod 755 \"$BIN.next\"",
+                "mv -f \"$BIN.next\" \"$BIN\"",
+                "rm -rf \"$WEB.next\"",
+                "cp -a \"$NEW_STATIC\" \"$WEB.next\" || fail \"写入新前端失败\"",
+                "rm -rf \"$WEB.previous\"",
+                "mv \"$WEB\" \"$WEB.previous\"",
+                "mv \"$WEB.next\" \"$WEB\"",
+            ],
+        );
+
+        let auto_rollback = &body[rollback_start..];
+        assert_order(
+            auto_rollback,
+            &[
+                "cp -a \"$BACKUP/ostium-webserver\" \"$BIN.next\" || fail \"回滚二进制失败\"",
+                "chmod 755 \"$BIN.next\"",
+                "mv -f \"$BIN.next\" \"$BIN\"",
+                "rm -rf \"$WEB.next\"",
+                "cp -a \"$BACKUP/static\" \"$WEB.next\" || fail \"回滚前端失败\"",
+                "rm -rf \"$WEB.previous\"",
+                "mv \"$WEB\" \"$WEB.previous\"",
+                "mv \"$WEB.next\" \"$WEB\"",
+            ],
+        );
     }
 }

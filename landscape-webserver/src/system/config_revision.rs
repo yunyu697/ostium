@@ -90,6 +90,14 @@ pub struct RestoreConfigRevisionResponse {
     pub version: String,
 }
 
+fn needs_baseline(revisions: &[ConfigRevisionMeta]) -> bool {
+    revisions.is_empty()
+}
+
+fn revision_download_filename(meta: &ConfigRevisionMeta) -> String {
+    format!("ostium_init_v{}_{}.toml", meta.version, meta.id)
+}
+
 #[utoipa::path(
     get,
     path = "/config/revisions",
@@ -104,7 +112,7 @@ async fn list_config_revisions(
     let revisions = list_revisions(&state.home_path)?;
     let current = current_revision_hash(&config).await?;
 
-    if revisions.is_empty() {
+    if needs_baseline(&revisions) {
         // First visit: keep a baseline so users always have a restore point.
         let baseline = create_snapshot(&config, &state.home_path, "baseline").await?;
         let mut revisions = list_revisions(&state.home_path)?;
@@ -190,7 +198,7 @@ async fn download_config_revision(
     Path(id): Path<String>,
 ) -> Result<Response, LandscapeApiError> {
     let (meta, content) = read_revision(&state.home_path, &id)?;
-    let filename = format!("ostium_init_v{}_{}.toml", meta.version, meta.id);
+    let filename = revision_download_filename(&meta);
     let mut resp = Response::new(Body::from(content));
     *resp.status_mut() = StatusCode::OK;
     resp.headers_mut()
@@ -550,8 +558,59 @@ fn diff_lines(left: &str, right: &str) -> (Vec<ConfigRevisionDiffLine>, usize, u
 #[cfg(test)]
 mod tests {
     use super::super::config::import_init_config_content;
-    use super::{diff_lines, list_revisions, read_revision, safe_revision_id, write_revision};
-    use landscape_common::{INIT_FILE_NAME, INIT_LOCK_FILE_NAME, VERSION};
+    use super::{
+        ConfigRevisionMeta, diff_lines, list_revisions, needs_baseline, read_revision,
+        revision_download_filename, safe_revision_id, write_revision,
+    };
+    use landscape_common::{
+        INIT_FILE_NAME, INIT_LOCK_FILE_NAME, LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME, VERSION,
+    };
+
+    const SOURCE: &str = include_str!("config_revision.rs");
+
+    fn function_body(name: &str) -> &'static str {
+        let marker = format!("async fn {name}(");
+        let start = SOURCE.find(&marker).expect("handler must exist");
+        let rest = &SOURCE[start..];
+        let open = rest.find('{').expect("handler body must open");
+        let mut depth = 0usize;
+        for (offset, ch) in rest[open..].char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return &rest[..open + offset + 1];
+                    }
+                }
+                _ => {}
+            }
+        }
+        panic!("handler body must close");
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
+    }
+
+    fn sample_meta() -> ConfigRevisionMeta {
+        ConfigRevisionMeta {
+            id: "rev-1".into(),
+            created_at: 0,
+            reason: "manual".into(),
+            version: "26.12.0".into(),
+            bytes: 0,
+            sha256: "a".repeat(64),
+            lines: 1,
+            current: false,
+        }
+    }
 
     #[test]
     fn revision_ids_reject_path_traversal() {
@@ -559,6 +618,65 @@ mod tests {
         assert!(safe_revision_id("rev/123").is_err());
         assert!(safe_revision_id("").is_err());
         assert!(safe_revision_id("20261218-001").is_ok());
+    }
+
+    /// AGENTS §11 硬句 R-8fa1c832：首访空列表才建 baseline，已有修订不重复创建。
+    #[test]
+    fn config_revision_baseline_is_created_only_when_list_is_empty() {
+        assert!(needs_baseline(&[]));
+        assert!(!needs_baseline(&[sample_meta()]));
+        let body = function_body("list_config_revisions");
+        let guard = body.find("if needs_baseline(&revisions) {").expect("baseline guard");
+        let snapshot = body.find("create_snapshot").expect("baseline snapshot");
+        assert!(snapshot > guard);
+        assert_eq!(body.matches("create_snapshot").count(), 1);
+    }
+
+    /// AGENTS §11 硬句 R-8fa1c832：下载只读已有修订，不创建或改写任何文件。
+    #[test]
+    fn config_revision_download_is_read_only_attachment() {
+        assert_eq!(revision_download_filename(&sample_meta()), "ostium_init_v26.12.0_rev-1.toml");
+        let body = function_body("download_config_revision");
+        assert!(body.contains("read_revision(&state.home_path, &id)?"));
+        assert!(body.contains("revision_download_filename(&meta)"));
+        assert!(body.contains("header::CONTENT_DISPOSITION"));
+        assert!(body.contains("attachment; filename"));
+        for forbidden in [
+            "create_snapshot",
+            "write_revision",
+            "fs::",
+            "remove_file",
+            "import_init_config_content",
+            "write_private",
+        ] {
+            assert!(!body.contains(forbidden), "download must stay read-only: {forbidden}");
+        }
+
+        let home = tempfile::tempdir().unwrap();
+        let meta = write_revision(home.path(), "version = \"x\"\n", "x", "manual").unwrap();
+        let before = list_revisions(home.path()).unwrap();
+        let (_, content) = read_revision(home.path(), &meta.id).unwrap();
+        assert_eq!(content, "version = \"x\"\n");
+        let after = list_revisions(home.path()).unwrap();
+        assert_eq!(before.len(), 1);
+        assert_eq!(after.len(), before.len());
+        assert_eq!(after[0].id, before[0].id);
+        assert_eq!(after[0].sha256, before[0].sha256);
+    }
+
+    /// AGENTS §11 硬句 R-67cbaf06：恢复必须先校验，再拍 pre-restore 快照，最后写文件并清锁。
+    #[test]
+    fn config_revision_restore_orders_validate_backup_write() {
+        let body = function_body("restore_config_revision");
+        assert_order(
+            body,
+            &[
+                "read_revision(&state.home_path, &id)?",
+                "parse_and_validate_init_config(&content)?",
+                "create_snapshot(&config, &state.home_path, &format!(\"pre-restore {id}\"))",
+                "import_init_config_content(&state.home_path, &content, false).await?",
+            ],
+        );
     }
 
     #[test]
@@ -605,6 +723,8 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         std::fs::write(home.path().join(INIT_FILE_NAME), "original").unwrap();
         std::fs::write(home.path().join(INIT_LOCK_FILE_NAME), "lock").unwrap();
+        std::fs::write(home.path().join(LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME), "legacy lock")
+            .unwrap();
         let source =
             write_revision(home.path(), &format!("version = \"{VERSION}\"\n"), VERSION, "source")
                 .unwrap();
@@ -613,6 +733,7 @@ mod tests {
         assert_eq!(meta.id, source.id);
         import_init_config_content(home.path(), &content, false).await.unwrap();
         assert!(!home.path().join(INIT_LOCK_FILE_NAME).exists());
+        assert!(!home.path().join(LEGACY_LANDSCAPE_INIT_LOCK_FILE_NAME).exists());
         let persisted = std::fs::read_to_string(home.path().join(INIT_FILE_NAME)).unwrap();
         assert!(persisted.contains(&format!("version = \"{VERSION}\"")));
     }

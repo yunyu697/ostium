@@ -57,18 +57,18 @@
 | 170 | R-75be5cf0 | 人工 | — | - Compose 模板（netdata / Home Assistant / Zigbee2MQTT / ESPHome）只是新建时的 YAML 起点，不替用户编配置；模板可写 `open_port` 到项目旁 `os… |
 | 171 | R-05fae775 | 有闸 | vitest:src/lib/composeTemplates.test.ts:netdata+uses+fixed+external+link+and+default+mirror+image | - netdata 不走 Debian apt 预设（trixie 无包），固定用 Compose 外链；默认镜像走 `docker.m.daocloud.io/netdata/netdata:stable`（上游 `n… |
 | 173 | R-beec9203 | 有闸 | test:landscape-webserver:workload_action_maps_up_down_restart_commands vitest:src/lib/platform/compose_rules.test.ts:actions+and+delete+confirmation+copy | - Compose 启停只做 `up -d --remove-orphans` / `down` / `restart`；删除项目必须停容器并不可逆移除目录，界面二次确认写明“不进回收站”。 |
-| 180 | R-8fa1c832 | 无闸待补 | — | - 快照创建是只读导出，不得改运行中的 DB / 运行态；首次列表可自动留一份 `baseline`，不得每次刷新重复创建。 |
-| 181 | R-67cbaf06 | 无闸待补 | — | - 恢复必须先校验快照可导入，再自动创建 `pre-restore <id>` 当前配置快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；接口返回 `restart_required=true`，由… |
+| 180 | R-8fa1c832 | 有闸 | test:landscape-webserver:config_revision_baseline_is_created_only_when_list_is_empty test:landscape-webserver:config_revision_download_is_read_only_attachment | - 快照创建是只读导出，不得改运行中的 DB / 运行态；首次列表可自动留一份 `baseline`，不得每次刷新重复创建。 |
+| 181 | R-67cbaf06 | 有闸 | test:landscape-webserver:config_revision_restore_orders_validate_backup_write test:landscape-webserver:restore_snapshot_is_staged_and_leaves_backup | - 恢复必须先校验快照可导入，再自动创建 `pre-restore <id>` 当前配置快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；接口返回 `restart_required=true`，由… |
 | 182 | R-d7fcd55c | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 坏快照、缺失快照、路径穿越 id 必须在写任何文件前拒绝；恢复失败不得留下半写入的初始化文件。 |
 | 184 | R-751bedca | 无闸待补 | — | - 设置页入口固定在「数据」组，卡内动作顺序为查看 → 与当前对比 → 下载 → 恢复；恢复必须二次确认并说明“重启后生效”。 |
 | 189 | R-85bd004c | 部分 | test:landscape-webserver:session_roundtrip_uses_private_files test:landscape-webserver:heartbeat_extension_is_capped | - 会话落 `LAND_HOME_PATH/safe-mode/session.json`，基线落同目录 `<id>.toml`，目录 `0700`、文件 `0600`；确认时限 60 秒，心跳每次续到“现在 + 60 … |
 | 190 | R-44635a03 | 部分 | test:landscape-webserver:watchdog_timeout_restores_baseline_without_ostium_process test:landscape-webserver:watchdog_script_contains_rollback_contract | - 超时回滚不能依赖 Ostium 进程：应用前必须先用独立 systemd transient unit 起看门狗脚本，脚本自己 `mkdir` 锁保证同一会话只有一个；到达 `expires_at` 仍未确认时写回基… |
-| 191 | R-f2e0fe71 | 无闸待补 | — | - 看门狗在服务启动后由 `resume_on_start` 重新拉起；重复启动的那个因锁目录已存在直接退出，不得出现两个看门狗同时回滚。 |
-| 193 | R-7db38f7a | 无闸待补 | — | - `armed` 状态取消只清会话、不重启；`applied` 状态回滚必须先写回基线再请求重启。非 Linux 环境不提供自动重启，接口直接拒绝，不得假装成功。 |
+| 191 | R-f2e0fe71 | 有闸 | test:landscape-webserver:watchdog_lock_dir_is_exclusive test:landscape-webserver:watchdog_script_contains_rollback_contract | - 看门狗在服务启动后由 `resume_on_start` 重新拉起；重复启动的那个因锁目录已存在直接退出，不得出现两个看门狗同时回滚。 |
+| 193 | R-7db38f7a | 有闸 | test:landscape-webserver:rollback_action_cancels_armed_without_restart_and_restores_applied test:landscape-webserver:rollback_to_baseline_restores_baseline_and_clears_session | - `armed` 状态取消只清会话、不重启；`applied` 状态回滚必须先写回基线再请求重启。非 Linux 环境不提供自动重启，接口直接拒绝，不得假装成功。 |
 | 194 | R-851cb3e2 | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 会话文件损坏、id 不合法、快照缺失都必须在写任何初始化文件前拒绝；基线写入失败时不得留下半写入的 `ostium_init.toml`。 |
 | 198 | R-65d0ec8a | 部分 | test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload | - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed255… |
 | 199 | R-816294bc | 有闸 | vitest:src/lib/apps/update_panels.test.ts:update+check+reads+server+cache+and+panel+opens+without+update | - 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。 |
-| 201 | R-b898c269 | 无闸待补 | — | - 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/… |
+| 201 | R-b898c269 | 有闸 | test:landscape-webserver:update_script_replaces_two_slots_atomically_in_order | - 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/… |
 | 202 | R-971197c9 | 无闸待补 | — | - 更新脚本必须跑在独立 systemd transient unit 中，不能留在 `ostium.service` 的 cgroup，否则 restart 会把脚本自身杀掉；失败路径必须清 `install.lock… |
 | 204 | R-1b5c184b | 有闸 | script:scripts/check_rule_static.py | - 手工 220 发布只走 `scripts/release_220.sh`；门禁通过后也必须把源码重新同步到构建副本 `~/landscape-build` 再编译，不能只依赖门禁脚本，因为门禁在仓库内跑，不会同步副本… |
 | 205 | R-6bb89386 | 有闸 | script:scripts/check_rule_static.py | - 发布脚本必须同时构建并上传前端：先 `build_webpage.sh` 生成 `output/static`，`deploy_220.sh` 必须带 `--web`。只换二进制会让 `web_index_sha25… |
