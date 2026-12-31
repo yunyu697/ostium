@@ -270,6 +270,24 @@
 
 门禁读数：`--only check` PASS 93s；`--only fmt` PASS 5s、`clippy` PASS 94s、`test-webserver` PASS 192s、`scripts` PASS 3s；`--only frontend,frontend-types,frontend-tests` PASS 19s / 36s / 8s；`--only docs` PASS 0s（`GATE_EXIT=0`）。推送前 pre-push 复跑 check 76s / clippy 81s / fmt 2s / test-core 71s / test-apps 0s / test-webserver 190s / frontend 19s / frontend-types 41s / frontend-tests 8s，全绿（`51c49c47`）。
 
+### 4.4 R2-F5 落点（其余网络平面写入 → 同一 commit-confirm 事务）
+
+**接入方式**：`landscape-webserver/src/system/safe_mode.rs` 新增 `NetworkWriteGuard` / `network_write_guard` 中间件，复用 R2-F4 同一组 `begin_network_change` / `arm_network_rollback` / `cancel_network_change`：骨架在写入前留 `InitConfig` 基线并占住会话，handler 2xx 后转 `applied` 并启动独立 systemd 看门狗（60s 未确认写回基线并重启 Ostium），非 2xx 撤会话不重启。`main.rs` 在 `/system`、`/services`、`/dns`、`/firewall`、`/flow`、`/nat`、`/upnp` 域路由上挂中间件，由域前缀拼出完整 API 路径后在盘点表里查 `guard` / `exempt`。
+
+**盘点表（机核，未接入项不得静默）**：`docs/design/audit-2026-12-30-r2/network-write-guard.tsv` 共 69 行 = `guard 50` + `exempt 19`，来源为机器枚举 `scripts/check_network_write_guard.py --list` 扫出的 69 个非 GET 写入口：
+
+| 类别 | 接入 guard | 显式 exempt（理由） |
+| --- | --- | --- |
+| WAN 链路 / 路由服务 | `/services/wan-links` POST/PUT/DELETE、`/services/wan` PUT/DELETE、`/services/lan` PUT/DELETE、`/services/dhcp_v4` PUT/DELETE、`/services/wifi` PUT/DELETE、`/services/lan_ipv6` PUT/DELETE（13） | `/services/routing/trace/*`、`/services/routing/reset_cache`（只读诊断或运行时缓存）、`/services/lan_devices/{id}/guard`（运行时设备隔离） |
+| DNS | `/dns/rules`×3、`/dns/redirects`×4、`/dns/upstreams`×3、`/dns/provider_profiles`×3、`/dns/ddns`×3、`/system/config/edit/dns/{cache,doh}`（16+2） | `/dns/service` 启停与缓存刷新/删除（运行时）、`/dns/provider_profiles/validate`（只读校验）、`/dns/ddns/{id}/{sync,cancel}`（运行时动作） |
+| 防火墙 / NAT / UPnP | `/firewall/blacklists`×2、`/nat/static_mappings/v4`×4、`/nat/static_mappings/v6`×4、`/upnp/dmz`×2、`/upnp/mappings/{rule_id}`（13） | `/upnp/config`（`upnp/config.json` 不在 `InitConfig` 基线内） |
+| 分流 / 路由规则 | `/flow/rules`×2、`/flow/dst_ip_rules`×4（6） | — |
+| 系统 JSON / 管理面 | —（这些写入口不在 `InitConfig` 基线内，接 commit-confirm 也回滚不了，故不假接） | `/system/wan-failover` PUT、`/system/wan-failover/failback`、`/system/wan-quality` PUT、`/system/config/management_access` PUT（`json-baseline-excluded`；management_access 另有源地址锁线守卫）；`/system/wan-failover/probe`、`/system/wan-quality/probe` 只读探测 |
+
+**闸**：`scripts/check_network_write_guard.py`（进 `scripts` 门禁）解析 scoped 源码的全部 `#[utoipa::path]` 非 GET handler，逐条比对 TSV：源码新增未登记写入口 → 红（含 handler 与文件）；TSV 多出或过期行 → 红；TSV 缺 note / mode 非法 / 重复行 → 红。自测含 `compare` 缺登记与过期两条反证。Rust 侧 `system::safe_mode::tests` 新增 3 条：盘点表格式与唯一性、核心写入口 guard / exempt 归类、路径参数按段匹配。
+
+**边界（显式登记，不静默）**：`InitConfig` 不含的系统 JSON（wan_failover / wan_quality / management_access / upnp config）与运行时动作（缓存、探测、服务启停、设备隔离）不接自动回滚；其中 `management_access` 仍走自身源地址锁线 409。要覆盖这些 JSON，需要把安全模式基线从单一 init TOML 扩成「init TOML + JSON 状态快照」，另开批次处理。
+
 ## 5 复现步骤模板（220 恢复后按此执行）
 
 1. 读侧：`GET` 该对象的列表接口，记录写前快照（含 `id` / `updated_at`）。

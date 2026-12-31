@@ -13,7 +13,9 @@ use std::path::{Path as FsPath, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use axum::extract::State;
+use axum::extract::{FromRef, Request, State};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
 use landscape::sys_service::config_service::LandscapeConfigService;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::config::InitConfigError;
@@ -317,6 +319,128 @@ pub fn cancel_network_change(home: &FsPath, session: &SafeModeSession) {
     if let Ok(baseline) = baseline_path(home, &session.id) {
         let _ = fs::remove_file(baseline);
     }
+}
+
+/// 网络平面写入口盘点表：`guard` 走本文件同一套 commit-confirm，
+/// `exempt` 必须写明不接入理由（由 `scripts/check_network_write_guard.py` 机核）。
+pub const NETWORK_WRITE_GUARD_MANIFEST: &str =
+    include_str!("../../../docs/design/audit-2026-12-30-r2/network-write-guard.tsv");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NetworkWriteDisposition {
+    Guard,
+    Exempt,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct NetworkWriteRule {
+    disposition: NetworkWriteDisposition,
+    method: &'static str,
+    path: &'static str,
+}
+
+fn network_write_rules() -> &'static [NetworkWriteRule] {
+    static RULES: Lazy<Vec<NetworkWriteRule>> = Lazy::new(|| {
+        NETWORK_WRITE_GUARD_MANIFEST
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(|line| {
+                let cols: Vec<&'static str> = line.split('\t').collect();
+                assert_eq!(
+                    cols.len(),
+                    4,
+                    "network-write-guard.tsv 每行必须是 mode/method/path/note 四列：{line}"
+                );
+                let disposition = match cols[0] {
+                    "guard" => NetworkWriteDisposition::Guard,
+                    "exempt" => NetworkWriteDisposition::Exempt,
+                    other => panic!("network-write-guard.tsv mode 非法：{other}"),
+                };
+                assert!(!cols[1].is_empty(), "network-write-guard.tsv method 为空：{line}");
+                assert!(!cols[2].is_empty(), "network-write-guard.tsv path 为空：{line}");
+                assert!(!cols[3].is_empty(), "network-write-guard.tsv note 为空：{line}");
+                NetworkWriteRule { disposition, method: cols[1], path: cols[2] }
+            })
+            .collect()
+    });
+    &RULES
+}
+
+fn manifest_path_matches(pattern: &str, actual: &str) -> bool {
+    let pattern_segs: Vec<&str> = pattern.trim_matches('/').split('/').collect();
+    let actual_segs: Vec<&str> = actual.trim_matches('/').split('/').collect();
+    if pattern_segs.len() != actual_segs.len() {
+        return false;
+    }
+    pattern_segs.iter().zip(actual_segs.iter()).all(|(pattern, actual)| {
+        if pattern.starts_with('{') && pattern.ends_with('}') {
+            !actual.is_empty()
+        } else {
+            pattern == actual
+        }
+    })
+}
+
+fn lookup_network_write_rule(method: &str, path: &str) -> Option<NetworkWriteRule> {
+    network_write_rules()
+        .iter()
+        .find(|rule| {
+            rule.method.eq_ignore_ascii_case(method) && manifest_path_matches(rule.path, path)
+        })
+        .copied()
+}
+
+/// 挂在网络平面域路由上的写入口守卫；每个域用自己的前缀拼出完整 API 路径，
+/// 再去盘点表里查是 guard 还是 exempt。未登记的路径按原样放行（盘点表闸会红）。
+#[derive(Clone)]
+pub struct NetworkWriteGuard {
+    app: LandscapeApp,
+    prefix: &'static str,
+}
+
+impl NetworkWriteGuard {
+    pub fn new(app: LandscapeApp, prefix: &'static str) -> Self {
+        Self { app, prefix }
+    }
+}
+
+pub async fn network_write_guard(
+    State(guard): State<NetworkWriteGuard>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let method = request.method().as_str().to_ascii_uppercase();
+    let relative = request.uri().path();
+    let full_path = if relative == "/" {
+        guard.prefix.to_string()
+    } else {
+        format!("{}{}", guard.prefix, relative)
+    };
+    let Some(rule) = lookup_network_write_rule(&method, &full_path) else {
+        return next.run(request).await;
+    };
+    if rule.disposition == NetworkWriteDisposition::Exempt {
+        return next.run(request).await;
+    }
+
+    let config: LandscapeConfigService = FromRef::from_ref(&guard.app);
+    let home = &guard.app.home_path;
+    let mut session = match begin_network_change(&config, home).await {
+        Ok(session) => session,
+        Err(error) => return error.into_response(),
+    };
+
+    let response = next.run(request).await;
+    if response.status().is_success() {
+        let label = format!("network:{method} {full_path}");
+        if let Err(error) = arm_network_rollback(home, &mut session, &label) {
+            return error.into_response();
+        }
+    } else {
+        cancel_network_change(home, &session);
+    }
+    response
 }
 
 fn write_init(home: &FsPath, content: &str) -> Result<(), LandscapeApiError> {
@@ -942,5 +1066,103 @@ mod tests {
         assert_eq!(outcome.state, "rolled_back");
         assert_eq!(outcome.reason, "heartbeat timeout");
         assert!(fs::read_to_string(&called).unwrap().contains("restart ostium.service"));
+    }
+
+    #[test]
+    fn network_write_manifest_is_well_formed() {
+        let rules = network_write_rules();
+        assert!(!rules.is_empty(), "network-write-guard.tsv 不能为空");
+        let mut seen = std::collections::BTreeSet::new();
+        for rule in rules {
+            assert!(
+                seen.insert((rule.method, rule.path)),
+                "盘点表重复登记：{} {}",
+                rule.method,
+                rule.path
+            );
+        }
+    }
+
+    #[test]
+    fn network_write_manifest_guards_core_network_writes() {
+        for (method, path) in [
+            ("PUT", "/services/wan-links/00000000-0000-0000-0000-000000000000"),
+            ("POST", "/services/wan-links"),
+            ("DELETE", "/services/wan-links/abc"),
+            ("PUT", "/services/wan"),
+            ("DELETE", "/services/wan/{iface_name}"),
+            ("PUT", "/services/lan"),
+            ("DELETE", "/services/lan/{iface_name}"),
+            ("PUT", "/services/dhcp_v4"),
+            ("PUT", "/services/wifi"),
+            ("PUT", "/services/lan_ipv6"),
+            ("POST", "/dns/rules"),
+            ("POST", "/dns/rules/batch"),
+            ("DELETE", "/dns/rules/abc"),
+            ("POST", "/dns/redirects/dynamic"),
+            ("POST", "/dns/upstreams"),
+            ("POST", "/dns/provider_profiles"),
+            ("POST", "/dns/ddns"),
+            ("POST", "/firewall/blacklists"),
+            ("DELETE", "/firewall/blacklists/abc"),
+            ("POST", "/flow/rules"),
+            ("POST", "/flow/dst_ip_rules/abc"),
+            ("POST", "/nat/static_mappings/v4"),
+            ("PUT", "/nat/static_mappings/v4/abc"),
+            ("DELETE", "/nat/static_mappings/v6/abc"),
+            ("PUT", "/upnp/dmz"),
+            ("DELETE", "/upnp/mappings/abc"),
+            ("POST", "/system/config/edit/dns/cache"),
+            ("POST", "/system/config/edit/dns/doh"),
+        ] {
+            let rule = lookup_network_write_rule(method, path)
+                .unwrap_or_else(|| panic!("缺少盘点行：{method} {path}"));
+            assert_eq!(
+                rule.disposition,
+                NetworkWriteDisposition::Guard,
+                "{method} {path} 应接入 commit-confirm"
+            );
+        }
+
+        for (method, path) in [
+            ("POST", "/services/routing/trace/verdict"),
+            ("POST", "/services/routing/reset_cache"),
+            ("POST", "/dns/service/cache/refresh"),
+            ("POST", "/dns/provider_profiles/validate"),
+            ("PUT", "/system/wan-failover"),
+            ("PUT", "/system/config/management_access"),
+            ("PUT", "/upnp/config"),
+        ] {
+            let rule = lookup_network_write_rule(method, path)
+                .unwrap_or_else(|| panic!("缺少盘点行：{method} {path}"));
+            assert_eq!(
+                rule.disposition,
+                NetworkWriteDisposition::Exempt,
+                "{method} {path} 应显式登记为 exempt"
+            );
+        }
+
+        assert!(lookup_network_write_rule("POST", "/system/safe-mode/start").is_none());
+    }
+
+    #[test]
+    fn network_write_path_param_matching_is_segment_aware() {
+        assert!(manifest_path_matches(
+            "/nat/static_mappings/v4/{id}",
+            "/nat/static_mappings/v4/5813184e"
+        ));
+        assert!(manifest_path_matches(
+            "/system/config/edit/dns/cache",
+            "/system/config/edit/dns/cache"
+        ));
+        assert!(!manifest_path_matches("/nat/static_mappings/v4/{id}", "/nat/static_mappings/v4"));
+        assert!(!manifest_path_matches(
+            "/nat/static_mappings/v4/{id}",
+            "/nat/static_mappings/v4/abc/extra"
+        ));
+        assert!(!manifest_path_matches(
+            "/services/wan-links/{id}",
+            "/services/wan-links/{{id}}/extra"
+        ));
     }
 }

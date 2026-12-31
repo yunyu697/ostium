@@ -101,7 +101,7 @@ gates_for_range() {
             landscape-ebpf/src/bpf/*) [[ "${f}" == *vmlinux.h ]] && continue; want_c=1 ;;
             *.rs|Cargo.toml|Cargo.lock|rust-toolchain*) want_rust=1 ;;
             landscape-webui/*) want_fe=1 ;;
-            scripts/*.sh) want_scripts=1 ;;
+            scripts/*.sh|scripts/*.py) want_scripts=1 ;;
             TODO.md|docs/design/PROGRESS.md|docs/design/PROGRESS.html) want_docs=1 ;;
         esac
     done < <(git diff --name-only "${range}" 2>/dev/null)
@@ -291,6 +291,9 @@ scripts_check() {
     bash scripts/check_error_toast.sh || return 1
     envelope_check
     extractor_check
+    # 网络平面写入口 → 安全模式 commit-confirm 盘点表（R2-F5）：新增写入口不得静默。
+    python3 scripts/check_network_write_guard.py --self-test || return 1
+    python3 scripts/check_network_write_guard.py || return 1
     # 可空语义：§2.1 那批字段必须带字段级文档（utoipa 会带进 OpenAPI），删一行就红。
     python3 scripts/check_nullable_docs.py --self-test >/dev/null || return 1
     python3 scripts/check_nullable_docs.py || return 1

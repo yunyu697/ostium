@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use axum::{Router, routing::get};
+use axum::{Router, middleware, routing::get};
 
 use axum_server::tls_rustls::RustlsConfig;
 use colored::Colorize;
@@ -65,6 +65,7 @@ mod upnp;
 mod websocket;
 
 pub use app::LandscapeApp;
+use system::safe_mode::{NetworkWriteGuard, network_write_guard};
 
 use tracing::info;
 
@@ -217,6 +218,10 @@ async fn run_system(
 
     auth::output_sys_token(&config.auth).await;
     // Build OpenApiRouter for each domain, then split into plain Router + discard local spec
+    let guard_router = |router: Router<LandscapeApp>, prefix: &'static str| {
+        let guard = NetworkWriteGuard::new(landscape_app_status.clone(), prefix);
+        router.layer(middleware::from_fn_with_state(guard, network_write_guard))
+    };
     let (interfaces_router, _) = openapi::build_interfaces_openapi_router().split_for_parts();
     let (system_router, _) = openapi::build_system_openapi_router().split_for_parts();
     let (services_router, _) = openapi::build_services_openapi_router().split_for_parts();
@@ -236,6 +241,16 @@ async fn run_system(
     let (self_monitor_router, _) = openapi::build_self_monitor_openapi_router().split_for_parts();
     let (gateway_router, _) = openapi::build_gateway_openapi_router().split_for_parts();
     let openapi = openapi::build_full_openapi_spec();
+
+    // 网络平面写入口（R2-F5）：按域挂 commit-confirm 守卫，清单见
+    // docs/design/audit-2026-12-30-r2/network-write-guard.tsv。
+    let system_router = guard_router(system_router, "/system");
+    let services_router = guard_router(services_router, "/services");
+    let dns_router = guard_router(dns_router, "/dns");
+    let firewall_router = guard_router(firewall_router, "/firewall");
+    let flow_router = guard_router(flow_router, "/flow");
+    let nat_router = guard_router(nat_router, "/nat");
+    let upnp_router = guard_router(upnp_router, "/upnp");
 
     // /system combines two routers with different state types:
     // - system_router (LandscapeApp state): /config/...
