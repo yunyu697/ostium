@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import PageFresh from "@/components/layout/PageFresh.vue";
 import ListTable from "@/components/common/ListTable.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import {
   get_apps_rules,
@@ -74,6 +75,28 @@ function goScope(next: AppRuleScope) {
 }
 
 const counts = computed(() => page.value?.counts ?? null);
+
+// U3-F4 概念锚点：生效值取本组条数、三类总数与规则来源；读不到就给未知态。
+const anchor_effective = computed(() => {
+  if (!page.value) {
+    return loading.value
+      ? t("rules.anchor_effective_loading")
+      : t("rules.anchor_effective_unknown");
+  }
+  return t("rules.anchor_effective_loaded", {
+    group: t(`rules.scope_${scope.value}`),
+    n: counts.value ? counts.value[scope.value] : 0,
+    all: page.value.total,
+    kind: page.value.kind,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("rules.anchor_step_egress") },
+  { label: t("rules.anchor_step_kernel") },
+  { label: t("rules.anchor_step_rule"), active: true },
+  { label: t("rules.anchor_step_verdict") },
+]);
 
 const chips = computed(() =>
   SCOPE_KEYS.map((key) => ({
@@ -169,6 +192,14 @@ function empty_action() {
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('rules.anchor_what')"
+      :layer="t('rules.anchor_layer')"
+      :impact="t('rules.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-card class="pg-card rules-card" size="small">
       <div class="pg-tools pg-tools--bar">

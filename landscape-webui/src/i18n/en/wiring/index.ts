@@ -193,4 +193,17 @@ export default {
   latency_legend_p50: "Solid = p50",
   latency_legend_band: "Fill = p50–p95",
   latency_legend_tail: "Stripes = p95–max tail",
+  anchor_what:
+    "A scope is a group of egresses: one active egress plus standby egresses, switching in order when the active one fails; both the switch events and latency live on this page.",
+  anchor_layer:
+    "Between the policy layer and the egress: a Flow points at a scope, and the scope decides which egress link is actually used.",
+  anchor_impact:
+    "Traffic and app wiring assigned to that scope: it follows the active egress and the switch is recorded here.",
+  anchor_effective_loading: "Loading scopes and egresses…",
+  anchor_effective_unknown: "Scopes not loaded yet (unknown)",
+  anchor_effective_loaded: "{total} scopes · {ok} healthy · {wirings} wirings",
+  anchor_step_flow: "Flow",
+  anchor_step_scope: "Scope",
+  anchor_step_egress: "Active egress",
+  anchor_step_link: "WAN link",
 };

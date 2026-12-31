@@ -189,4 +189,18 @@ export default {
   latency_legend_p50: "实心 = p50",
   latency_legend_band: "淡填 = p50–p95",
   latency_legend_tail: "斜纹 = p95–max 长尾",
+  anchor_what:
+    "作用域是出口的分组：一个作用域有在役出口与备用出口，出口失效时按顺序切换，切换事件与延迟都记在本页。",
+  anchor_layer:
+    "策略层与出口之间：Flow 指向作用域，作用域决定具体走哪条出口链路。",
+  anchor_impact:
+    "归到该作用域的流量与应用接线：在役出口抖动时跟着切，过程记在本页。",
+  anchor_effective_loading: "正在读取作用域与出口…",
+  anchor_effective_unknown: "作用域尚未读到（未知）",
+  anchor_effective_loaded:
+    "作用域 {total} 个 · 健康 {ok} 个 · 接线 {wirings} 条",
+  anchor_step_flow: "Flow",
+  anchor_step_scope: "作用域",
+  anchor_step_egress: "在役出口",
+  anchor_step_link: "WAN 链路",
 };

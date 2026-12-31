@@ -24,4 +24,18 @@ export default {
   listen_sub: "控制 {controller} · DNS {dns}",
   not_in_service: "未参与分流",
   never: "未检查",
+  anchor_what:
+    "面板给应用接线：为 mihomo / sing-box 等应用托管 TUN 接口、代理端口与 DNS，让它们的流量按作用域归属。",
+  anchor_layer:
+    "策略层与应用之间：应用自己不知道出口，接线告诉面板这条应用的流量算哪个作用域。",
+  anchor_impact:
+    "被托管的应用流量：走哪个 TUN、哪个代理端口，以及在役 / 备用状态。",
+  anchor_effective_loading: "正在读取接线与作用域…",
+  anchor_effective_unknown: "接线清单尚未读到（未知）",
+  anchor_effective_loaded:
+    "接线 {total} 条 · 参与分流 {active} 条 · 代理就绪 {ready} 条",
+  anchor_step_app: "应用",
+  anchor_step_wiring: "接线",
+  anchor_step_scope: "作用域",
+  anchor_step_egress: "出口",
 };

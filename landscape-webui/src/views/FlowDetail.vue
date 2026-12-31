@@ -10,6 +10,7 @@ import type { WanIpRuleConfig } from "@landscape-router/types/api/schemas";
 
 import AppIcon from "@/components/icons/AppIcon.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import FlowEditModal from "@/components/flow/FlowEditModal.vue";
 import DnsRuleDrawer from "@/components/dns/DnsRuleDrawer.vue";
 import WanIpRuleDrawer from "@/components/flow/wan/WanIpRuleDrawer.vue";
@@ -287,6 +288,31 @@ const hitsEmptyTitle = computed(() =>
     : t("flow.detail.hits_unavailable_title"),
 );
 
+// U3-F4 概念锚点：生效值取本 Flow 的规则条数与命中区间数，命中表读不到就明说，
+// 不把「命中 0」当成零流量。
+const anchor_effective = computed(() => {
+  if (!flow.value) {
+    return loading.value
+      ? t("flow.detail.anchor_effective_loading")
+      : t("flow.detail.anchor_effective_unknown");
+  }
+  if (!hitsAvailable.value) {
+    return t("flow.detail.anchor_effective_no_hits", {
+      rules: ruleTotal.value,
+    });
+  }
+  return t("flow.detail.anchor_effective_loaded", {
+    rules: ruleTotal.value,
+    hits: hitByIndex.value.size,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("flow.detail.anchor_step_list") },
+  { label: t("flow.detail.anchor_step_rules"), active: true },
+  { label: t("flow.detail.anchor_step_egress") },
+]);
+
 async function refresh() {
   loading.value = true;
   try {
@@ -386,6 +412,14 @@ function openEdit() {
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('flow.detail.anchor_what')"
+      :layer="t('flow.detail.anchor_layer')"
+      :impact="t('flow.detail.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <div class="pg-stats">
       <div class="pg-stat">

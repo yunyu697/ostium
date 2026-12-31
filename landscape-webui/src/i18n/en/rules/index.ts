@@ -25,4 +25,18 @@ export default {
   truncated:
     "Only the first {shown} of {total} in this group are listed; narrow by group or search",
   empty_apps: "Open App Management",
+  anchor_what:
+    "The rule entries inside the proxy kernel, grouped as direct / proxy / block; the entries come from the kernel config and this page is read-only.",
+  anchor_layer:
+    "The innermost step: a Flow picks the egress, and only after traffic lands on the proxy do these entries get matched one by one.",
+  anchor_impact:
+    "Traffic that entered the proxy: whichever rule matches decides direct, proxy or block.",
+  anchor_effective_loading: "Loading kernel rules…",
+  anchor_effective_unknown: "Rule list not loaded yet (unknown)",
+  anchor_effective_loaded:
+    "{group} group {n} entries · {all} across three groups · source {kind}",
+  anchor_step_egress: "Egress",
+  anchor_step_kernel: "Proxy kernel",
+  anchor_step_rule: "Rule entry",
+  anchor_step_verdict: "Verdict",
 };

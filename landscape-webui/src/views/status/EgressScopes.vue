@@ -16,6 +16,7 @@ import {
 } from "@/api/wiring";
 import ScopeTopology from "@/components/overview/ScopeTopology.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 
 type TagType = "default" | "success" | "warning" | "error" | "info";
 type HealthState = "ok" | "partial" | "down" | "unknown";
@@ -523,6 +524,26 @@ const ledeText = computed(() => {
     at: formatTime(scope.last_switch_at),
   });
 });
+const anchor_effective = computed(() => {
+  if (scopes.value.length === 0) {
+    return loading.value
+      ? t("wiring.anchor_effective_loading")
+      : t("wiring.anchor_effective_unknown");
+  }
+  const ok = scopes.value.filter((s) => s.state === "ok").length;
+  return t("wiring.anchor_effective_loaded", {
+    total: scopes.value.length,
+    ok,
+    wirings: wirings.value.length,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("wiring.anchor_step_flow") },
+  { label: t("wiring.anchor_step_scope"), active: true },
+  { label: t("wiring.anchor_step_egress") },
+  { label: t("wiring.anchor_step_link") },
+]);
 </script>
 
 <template>
@@ -552,6 +573,13 @@ const ledeText = computed(() => {
       <PageFresh @refresh="load" />
     </div>
 
+    <ConceptAnchor
+      :what="t('wiring.anchor_what')"
+      :layer="t('wiring.anchor_layer')"
+      :impact="t('wiring.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
     <n-alert v-if="error" type="error" :title="t('wiring.error')">
       <n-flex align="center" justify="space-between" :size="12">
         <span class="egress-error-text">{{ error }}</span>

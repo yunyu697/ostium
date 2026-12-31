@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { list_apps, type AppSummary } from "@/api/apps";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import {
   get_app_wirings,
   get_scope_snapshot,
@@ -168,6 +169,29 @@ const stats = computed(() => {
 const updatedText = computed(() =>
   updatedAt.value ? new Date(updatedAt.value).toLocaleTimeString() : "",
 );
+
+// U3-F4 概念锚点：生效值取接线三读数；首屏未读到就明说未知，不给出 0 条。
+const anchor_effective = computed(() => {
+  if (error.value && stats.value.total === 0) {
+    return t("app_wiring.anchor_effective_unknown");
+  }
+  if (loading.value && stats.value.total === 0) {
+    return t("app_wiring.anchor_effective_loading");
+  }
+  if (!updatedAt.value) return t("app_wiring.anchor_effective_unknown");
+  return t("app_wiring.anchor_effective_loaded", {
+    total: stats.value.total,
+    active: stats.value.active,
+    ready: stats.value.ready,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("app_wiring.anchor_step_app") },
+  { label: t("app_wiring.anchor_step_wiring"), active: true },
+  { label: t("app_wiring.anchor_step_scope") },
+  { label: t("app_wiring.anchor_step_egress") },
+]);
 </script>
 
 <template>
@@ -179,6 +203,14 @@ const updatedText = computed(() =>
       </div>
       <PageFresh @refresh="load" />
     </div>
+
+    <ConceptAnchor
+      :what="t('app_wiring.anchor_what')"
+      :layer="t('app_wiring.anchor_layer')"
+      :impact="t('app_wiring.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="error" type="error" :bordered="false">
       {{ error }}

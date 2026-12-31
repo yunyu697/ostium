@@ -15,6 +15,7 @@ import RouteTraceDrawer from "@/components/flow/RouteTraceDrawer.vue";
 import DnsRuleDrawer from "@/components/dns/DnsRuleDrawer.vue";
 import WanIpRuleDrawer from "@/components/flow/wan/WanIpRuleDrawer.vue";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import { get_all_wan_links } from "@/api/services/wan_link";
 import { link_label } from "@/lib/wan/wan_link";
 import type { WanLink } from "@/lib/wan/wan_link";
@@ -37,6 +38,8 @@ const wanLinks = ref<WanLink[]>([]);
 const appWirings = ref<AppWiring[]>([]);
 const appNames = ref<Record<string, string>>({});
 const loading = ref(false);
+/** 首屏是否读到过清单：未读到就是未知，不能拿「0 条」冒充读数。 */
+const loaded = ref(false);
 /** 出口审计：只读，读不到就当没有结论，不渲染黄条。 */
 const audit = ref<FlowAudit | null>(null);
 const dangling = computed(() => audit.value?.dangling ?? []);
@@ -61,6 +64,36 @@ const q = ref("");
 const stateFilter = ref<"all" | "on" | "off">("all");
 const ownerFilter = ref<"all" | "owned" | "free">("all");
 const onCount = computed(() => flows.value.filter((f) => f.enable).length);
+
+// U3-F4 概念锚点：生效值是三条真实读数（启用条数 / 总条数 / 出口数），
+// 读到之前一律给未知态，不拿 0 冒充。
+const anchor_effective = computed(() => {
+  if (!loaded.value) {
+    return loading.value
+      ? t("flow.page.anchor_effective_loading")
+      : t("flow.page.anchor_effective_unknown");
+  }
+  if (dangling.value.length) {
+    return t("flow.page.anchor_effective_dangling", {
+      on: onCount.value,
+      total: flows.value.length,
+      links: wanLinks.value.length,
+      dangling: dangling.value.length,
+    });
+  }
+  return t("flow.page.anchor_effective_loaded", {
+    on: onCount.value,
+    total: flows.value.length,
+    links: wanLinks.value.length,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("flow.page.anchor_step_conn") },
+  { label: t("flow.page.anchor_step_flow"), active: true },
+  { label: t("flow.page.anchor_step_egress") },
+  { label: t("flow.page.anchor_step_nat") },
+]);
 const filteredFlows = computed(() => {
   const kw = q.value.trim().toLowerCase();
   return flows.value.filter((flow) => {
@@ -210,6 +243,7 @@ async function refresh() {
     appNames.value = Object.fromEntries(
       (apps ?? []).map((app) => [app.kind, app.name]),
     );
+    loaded.value = true;
   } catch {
     message.error(t("flow.select.get_list_failed"));
   } finally {
@@ -283,6 +317,14 @@ async function removeFlow(flow: FlowConfig) {
         </n-button>
       </div>
     </div>
+
+    <ConceptAnchor
+      :what="t('flow.page.anchor_what')"
+      :layer="t('flow.page.anchor_layer')"
+      :impact="t('flow.page.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <div v-if="dangling.length" class="flow-audit" role="status">
       <span class="flow-audit__tag">{{ t("flow.page.audit_tag") }}</span>

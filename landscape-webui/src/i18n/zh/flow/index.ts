@@ -50,6 +50,22 @@ export default {
     audit_item: "#{flow} {name} · {label} · {reason}",
     audit_unchecked: "另有 {count} 个 Netns 出口暂无法核对",
     audit_tip: "只提示，不改配置",
+    anchor_what:
+      "一条「谁走哪个出口」的分流规则：按入口条件匹配流量，命中后交给指定出口（WAN 链路、网卡或 Netns），没命中的落到默认 Flow 0。",
+    anchor_layer:
+      "策略层最上面一格：先于防火墙、NAT、DNS 决定这条流量从哪个口出去。",
+    anchor_impact:
+      "被匹配的连接：命中哪条 Flow、走哪个出口，出口失效时是否切到备用。",
+    anchor_effective_loading: "正在读取 Flow 与出口…",
+    anchor_effective_unknown: "Flow 清单尚未读到（未知）",
+    anchor_effective_loaded:
+      "启用 {on} / 共 {total} 条 Flow · {links} 条 WAN 出口",
+    anchor_effective_dangling:
+      "启用 {on} / 共 {total} 条 · {links} 条 WAN 出口 · 出口审计 {dangling} 处指不到地方",
+    anchor_step_conn: "连接",
+    anchor_step_flow: "Flow 匹配",
+    anchor_step_egress: "出口选择",
+    anchor_step_nat: "防火墙 / NAT",
   },
   detail: {
     back: "返回 Flow 列表",
@@ -102,6 +118,19 @@ export default {
       "规则列表聚合本 Flow 的入口规则、DNS 重定向、目标 IP 与兜底规则；应用托管的 Flow 只读，修改请回应用管理。",
     coverage_note_default:
       "默认 Flow 只汇总 DNS 重定向与目标 IP 规则，兜底动作固定为「其余流量 → 默认作用域出口」；本页不提供编辑入口。",
+    anchor_what:
+      "当前这条 Flow 的全量规则：入口匹配、DNS 重定向、目标 IP 与兜底动作汇总在一起。",
+    anchor_layer:
+      "策略层的单个对象页：只管这一条 Flow，其他 Flow 的规则不在这页。",
+    anchor_impact:
+      "命中这条 Flow 的连接：按哪条入口规则进来、DNS 解析或目标 IP 被改成什么、最后落到哪个出口。",
+    anchor_effective_loading: "正在读取本 Flow 的规则与命中…",
+    anchor_effective_unknown: "本 Flow 读不到（未知）",
+    anchor_effective_loaded: "规则 {rules} 条 · 命中区间 {hits} 个",
+    anchor_effective_no_hits: "规则 {rules} 条 · 命中表暂不可用",
+    anchor_step_list: "Flow 列表",
+    anchor_step_rules: "本 Flow 规则",
+    anchor_step_egress: "出口 / 兜底",
   },
   default_card: {
     title: "默认 Flow",

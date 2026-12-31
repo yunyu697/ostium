@@ -24,4 +24,18 @@ export default {
   listen_sub: "Control {controller} · DNS {dns}",
   not_in_service: "Not in service",
   never: "Not checked",
+  anchor_what:
+    "The panel wires apps in: it hosts the TUN interface, proxy ports and DNS for mihomo / sing-box so their traffic belongs to a scope.",
+  anchor_layer:
+    "Between the policy layer and the apps: an app does not know its egress, the wiring tells the panel which scope its traffic counts as.",
+  anchor_impact:
+    "The hosted app traffic: which TUN, which proxy port, and whether the wiring is in service or standby.",
+  anchor_effective_loading: "Loading wirings and scopes…",
+  anchor_effective_unknown: "Wiring list not loaded yet (unknown)",
+  anchor_effective_loaded:
+    "{total} wirings · {active} in service · {ready} proxy-ready",
+  anchor_step_app: "App",
+  anchor_step_wiring: "Wiring",
+  anchor_step_scope: "Scope",
+  anchor_step_egress: "Egress",
 };

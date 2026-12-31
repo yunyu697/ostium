@@ -23,4 +23,16 @@ export default {
   err_hint: "取不到规则清单 · {err}",
   truncated: "只列出前 {shown} 条（本组共 {total} 条），其余请按归类或搜索收窄",
   empty_apps: "去应用管理",
+  anchor_what:
+    "代理内核里的规则条目清单：按直连 / 代理 / 阻断三类归属，条目取自内核配置文件，本页只读。",
+  anchor_layer:
+    "最内层一格：Flow 决定出口，出口落到代理之后才轮到这里按条目逐条匹配。",
+  anchor_impact: "进入代理的流量：命中哪条规则就直连、走代理还是阻断。",
+  anchor_effective_loading: "正在读取内核规则…",
+  anchor_effective_unknown: "规则清单尚未读到（未知）",
+  anchor_effective_loaded: "{group} 组 {n} 条 · 三类共 {all} 条 · 来源 {kind}",
+  anchor_step_egress: "出口",
+  anchor_step_kernel: "代理内核",
+  anchor_step_rule: "规则条目",
+  anchor_step_verdict: "去向",
 };

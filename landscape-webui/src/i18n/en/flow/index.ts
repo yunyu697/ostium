@@ -51,6 +51,22 @@ export default {
     audit_item: "#{flow} {name} · {label} · {reason}",
     audit_unchecked: "{count} Netns target(s) cannot be checked yet",
     audit_tip: "Report only, nothing changed",
+    anchor_what:
+      "A routing rule that decides who leaves via which egress: traffic matching the entry conditions is handed to the chosen egress (WAN link, interface or netns); everything else falls back to default Flow 0.",
+    anchor_layer:
+      "Top of the policy layer: it decides the egress before firewall, NAT and DNS see the connection.",
+    anchor_impact:
+      "The matched connections: which Flow they hit, which egress they take, and whether a dead egress fails over.",
+    anchor_effective_loading: "Loading flows and egresses…",
+    anchor_effective_unknown: "Flow list not loaded yet (unknown)",
+    anchor_effective_loaded:
+      "{on} of {total} flows enabled · {links} WAN egresses",
+    anchor_effective_dangling:
+      "{on} of {total} enabled · {links} WAN egresses · egress audit found {dangling} dead targets",
+    anchor_step_conn: "Connection",
+    anchor_step_flow: "Flow match",
+    anchor_step_egress: "Egress",
+    anchor_step_nat: "Firewall / NAT",
   },
   detail: {
     back: "Back to Flow list",
@@ -105,6 +121,19 @@ export default {
       "The list combines this Flow's entry rules, DNS redirects, destination-IP rules and fallback. App-managed flows are read-only here; edit them in app management.",
     coverage_note_default:
       'The default Flow only aggregates DNS redirects and destination-IP rules; its fallback is fixed to "everything else → default scope egress". This page has no edit entry points.',
+    anchor_what:
+      "Every rule of this one Flow in one place: entry matching, DNS redirects, destination-IP rules and the fallback action.",
+    anchor_layer:
+      "A single object page inside the policy layer: only this Flow, never the rules of another one.",
+    anchor_impact:
+      "Connections that hit this Flow: which entry rule admitted them, what DNS answer or destination IP got rewritten, and which egress they end up on.",
+    anchor_effective_loading: "Loading this Flow's rules and hits…",
+    anchor_effective_unknown: "This Flow could not be loaded (unknown)",
+    anchor_effective_loaded: "{rules} rules · {hits} hit buckets",
+    anchor_effective_no_hits: "{rules} rules · hit table unavailable",
+    anchor_step_list: "Flow list",
+    anchor_step_rules: "This Flow's rules",
+    anchor_step_egress: "Egress / fallback",
   },
   default_card: {
     title: "Default Flow",
