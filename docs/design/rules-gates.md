@@ -47,8 +47,8 @@
 | 129 | R-12165094 | 有闸 | gate:docs | 5. 收尾更新进度文档与踩坑台账，记录时间、任务、条目号；改了 `docs/design/PROGRESS.md` 必须同轮跑 `python3 scripts/render_progress.py` 并把 `PROGR… |
 | 130 | R-a2460268 | 人工 | — | 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验… |
 | 132 | R-fd5a7dcc | 无闸待补 | — | 8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端… |
-| 133 | R-d9761c97 | 无闸待补 | — | 9. 提交前钩子只在本机生效：新克隆或新机器必须先 `git config core.hooksPath .githooks`，否则 `tools/audit.py` 根本不会跑。钩子探测解释器按 `python3 → … |
-| 134 | R-47cf9817 | 无闸待补 | — | 10. 门禁矩阵必须覆盖到**每个会跑测试的包**：`test-core-engine`=`cargo test --locked -p landscape-core`、`test-daemon`=`cargo test… |
+| 133 | R-d9761c97 | 有闸 | script:scripts/check_rule_static.py | 9. 提交前钩子只在本机生效：新克隆或新机器必须先 `git config core.hooksPath .githooks`，否则 `tools/audit.py` 根本不会跑。钩子探测解释器按 `python3 → … |
+| 134 | R-47cf9817 | 有闸 | script:scripts/check_rule_static.py | 10. 门禁矩阵必须覆盖到**每个会跑测试的包**：`test-core-engine`=`cargo test --locked -p landscape-core`、`test-daemon`=`cargo test… |
 | 160 | R-7aeadcbf | 无闸待补 | — | - 设置中必须有“通过 Tailscale 访问 Ostium”，默认勾选；关闭时撤销对应管理面放行。 |
 | 161 | R-50af201c | 无闸待补 | — | - 运行态、节点身份、网络与对端信息必须来自真实 CLI/API，不伪造在线状态。 |
 | 162 | R-64e4aceb | 无闸待补 | — | - 必须支持多个已登录 tailnet：账号列表来自 `tailscale switch --list --json`，不得在 profile 里复制多份 auth key；切换走 `tailscale switch <… |
@@ -70,11 +70,11 @@
 | 199 | R-816294bc | 无闸待补 | — | - 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。 |
 | 201 | R-b898c269 | 无闸待补 | — | - 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/… |
 | 202 | R-971197c9 | 无闸待补 | — | - 更新脚本必须跑在独立 systemd transient unit 中，不能留在 `ostium.service` 的 cgroup，否则 restart 会把脚本自身杀掉；失败路径必须清 `install.lock… |
-| 204 | R-1b5c184b | 无闸待补 | — | - 手工 220 发布只走 `scripts/release_220.sh`；门禁通过后也必须把源码重新同步到构建副本 `~/landscape-build` 再编译，不能只依赖门禁脚本，因为门禁在仓库内跑，不会同步副本… |
-| 205 | R-6bb89386 | 无闸待补 | — | - 发布脚本必须同时构建并上传前端：先 `build_webpage.sh` 生成 `output/static`，`deploy_220.sh` 必须带 `--web`。只换二进制会让 `web_index_sha25… |
+| 204 | R-1b5c184b | 有闸 | script:scripts/check_rule_static.py | - 手工 220 发布只走 `scripts/release_220.sh`；门禁通过后也必须把源码重新同步到构建副本 `~/landscape-build` 再编译，不能只依赖门禁脚本，因为门禁在仓库内跑，不会同步副本… |
+| 205 | R-6bb89386 | 有闸 | script:scripts/check_rule_static.py | - 发布脚本必须同时构建并上传前端：先 `build_webpage.sh` 生成 `output/static`，`deploy_220.sh` 必须带 `--web`。只换二进制会让 `web_index_sha25… |
 | 206 | R-c59dad9b | 有闸 | fn:check_host_disk | - 构建盘必须自限体积：`ostium-build` 的 `ext4.vhdx` 只能是**动态盘**，不允许固定大小（固定盘按虚拟容量满额占用宿主机，2026-12-20 曾以 251 GB 写爆 E 盘，并让 `--… |
 | 207 | R-a39a388c | 人工 | — | - vhdx 默认只长不缩，但**可在线回收**：`scripts/wsl_disk_guard.ps1 -Maintain` 走「`diskpart` → `attach vdisk readonly` → `comp… |
-| 208 | R-354eaaf9 | 无闸待补 | — | - 构建副本只留一份：`~/landscape-build` 是发布构建树，`~/ostium` 不得再做第二份 `target`（历史上两份 target 合计 240 GB）。需要试验就先 `rm -rf` 旧 ta… |
+| 208 | R-354eaaf9 | 有闸 | script:scripts/check_rule_static.py | - 构建副本只留一份：`~/landscape-build` 是发布构建树，`~/ostium` 不得再做第二份 `target`（历史上两份 target 合计 240 GB）。需要试验就先 `rm -rf` 旧 ta… |
 | 212 | R-1eda8ca5 | 无闸待补 | — | - 默认控制端口 9994，避开系统包 9993；端口变更与启用时必须做冲突校验。- 设置包含：网络 ID 列表、控制端口、使用公网地址、接管默认路由、允许下发 DNS、通过 ZeroTier 访问 Ostium。 |
 | 213 | R-5a141dfb | 无闸待补 | — | - 必须支持同时加入多个网络：网络 ID 一行一个，保存后按列表 leave 清单外、join 清单内，并为每个网络写四项权限开关；非法或重复 ID 不入库。 |
 | 215 | R-3fc0ad4f | 无闸待补 | — | - 网络列表显示：名称、网络 ID、状态、分配地址、网卡、MTU、DHCP；网卡取 `portDeviceName`，不得写死 `zt0`。 |

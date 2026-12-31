@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""rules-gates.tsv「静」类硬句的静态闸（第一批 5 条）。
+
+每条检查对应 AGENTS.md 一条硬句（规则 id 即 rules-gates.tsv 的 id），失败时打印规则
+id 与它在 AGENTS.md 的行号。为什么要它：这几条硬句此前只写在文档里，没有任何脚本读它们，
+2026-12-31 的 WSL 体积守卫就是这么失效的（规则在、闸没有/闸没接线）。
+
+覆盖：
+  R-d9761c97  git config core.hooksPath 必须为 .githooks（否则 pre-commit 不跑）
+  R-47cf9817  每个含测试的 workspace 包都必须在 ci_local.sh 有 test-* 门禁
+  R-1b5c184b  release_220.sh 必须先 wsl_sync_tree 同步构建副本，再 cargo build
+  R-6bb89386  release_220.sh 必须构建并上传前端（build_webpage.sh + deploy --web）
+  R-354eaaf9  宿主不得存在第二份构建副本缓存（~/ostium/target）
+
+用法：
+  python3 scripts/check_rule_static.py            # 体检（红 = exit 1）
+  python3 scripts/check_rule_static.py --self-test  # 注入已知违规，必须逐条判红
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CI_LOCAL = ROOT / "scripts/ci_local.sh"
+RELEASE = ROOT / "scripts/release_220.sh"
+AGENTS = ROOT / "AGENTS.md"
+CARGO = ROOT / "Cargo.toml"
+
+TEST_MARK = re.compile(r"#\[(?:tokio::)?test\]|#\[cfg\(test\)\]")
+
+
+def agents_line(rid: str) -> int:
+    for i, l in enumerate(AGENTS.read_text(encoding="utf-8").splitlines(), 1):
+        if l.startswith("## 12."):
+            break
+        if "R-" + hashlib.sha1(l.strip().encode()).hexdigest()[:8] == rid:
+            return i
+    return 0
+
+
+def check_hooks_path(repo: Path, expected: str = ".githooks") -> list[str]:
+    """R-d9761c97：钩子只在本机生效，core.hooksPath 不是 .githooks 就等于没有 pre-commit。"""
+    if not (repo / ".git").exists():
+        return []  # 构建副本 / 源码包没有 .git，不适用
+    r = subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"],
+                       capture_output=True, text=True)
+    val = r.stdout.strip()
+    if r.returncode != 0 or val != expected:
+        return [f"core.hooksPath={val or '(未设置)'}，应为 {expected}：git config core.hooksPath {expected}"]
+    return []
+
+
+def _members(toml_text: str) -> list[str]:
+    m = re.search(r"members\s*=\s*\[(.*?)\]", toml_text, re.S)
+    if not m:
+        return []
+    return re.findall(r'"([^"]+)"', m.group(1))
+
+
+def _test_gated_members(ci_text: str) -> set[str]:
+    """ci_local.sh 里所有 run_gate test-* 的函数体跑了 cargo test -p <包> 的包名集合。"""
+    covered: set[str] = set()
+    for m in re.finditer(r"^\s*run_gate\s+(test-\S+)\s+(\w+)", ci_text, re.M):
+        fn = m.group(2)
+        body = re.search(r"^%s\(\)\s*\{(.*?)^\}" % re.escape(fn), ci_text, re.M | re.S)
+        if not body:
+            continue
+        text = body.group(1)
+        if "cargo test" not in text:
+            continue
+        for pkg in re.findall(r"-p\s+([A-Za-z0-9_/-]+)", text):
+            covered.add(pkg)
+    return covered
+
+
+def check_test_matrix(toml_text: str, ci_text: str, has_tests: dict[str, bool],
+                      pkg_names: dict[str, str] | None = None) -> list[str]:
+    """R-47cf9817：含测试的包没进 test-* 门禁 = 门禁黑洞（测试只在本地跑过）。
+
+    pkg_names 是「成员目录 → 包名」映射（-p 用的是包名，不是目录名）。
+    例外只认 PRIVILEGED 里写明的需要内核特权的包——它们仍算缺口，由缺口行打印。
+    """
+    covered = _test_gated_members(ci_text)
+    errs = []
+    for m in _members(toml_text):
+        pkg = (pkg_names or {}).get(m, m)
+        if has_tests.get(m) and pkg not in covered and pkg not in PRIVILEGED:
+            errs.append(f"包 {pkg}（{m}）含测试但 ci_local.sh 没有跑它的 test-* 门禁（cargo test -p {pkg}）")
+    return errs
+
+
+# 需要内核特权、在非 root 门禁里跑不起来的包（2026-12-31 实测）。
+# 不是豁免：根因未修完前它们算缺口，主流程会逐条打印出来。
+PRIVILEGED = {
+    "landscape-dns": "需 CAP_NET_ADMIN 设 SO_MARK（root 下 428 项全绿；非 root 全挂 EPERM）",
+    "landscape-ebpf": "需 CAP_BPF 建 map（root 下 102 过 2 挂；非 root 27 项 EPERM）",
+}
+
+
+def check_release_sync(text: str) -> list[str]:
+    """R-1b5c184b：先同步构建副本再编译；反过来等于编译旧源码。"""
+    errs = []
+    if "wsl_sync_tree" not in text:
+        errs.append("release_220.sh 没有调用 wsl_sync_tree 同步构建副本")
+    if "landscape-build" not in text:
+        errs.append("release_220.sh 未使用 ~/landscape-build 构建副本")
+    lines = text.splitlines()
+    sync_at = [i for i, l in enumerate(lines) if "wsl_sync_tree" in l]
+    build_at = [i for i, l in enumerate(lines) if "cargo build" in l]
+    if sync_at and build_at and not any(s < b for s in sync_at for b in build_at):
+        errs.append("release_220.sh 的 wsl_sync_tree 都在 cargo build 之后，先编译了旧源码")
+    return errs
+
+
+def check_release_web(text: str) -> list[str]:
+    """R-6bb89386：发布必须构建并上传前端，只换二进制会让 web_index_sha256 对不上。"""
+    errs = []
+    if "build_webpage.sh" not in text:
+        errs.append("release_220.sh 没有调用 build_webpage.sh")
+    if "--web" not in text:
+        errs.append("release_220.sh 的 deploy_220.sh 没有带 --web")
+    return errs
+
+
+def check_build_copy(home: Path) -> list[str]:
+    """R-354eaaf9：~/ostium 不得再有 target（两份构建缓存曾合计 240 GB）。"""
+    if (home / "ostium" / "target").exists():
+        return [f"{home / 'ostium' / 'target'} 存在：旧克隆的构建缓存，rm -rf 它"]
+    return []
+
+
+def scan_members() -> dict[str, bool]:
+    out: dict[str, bool] = {}
+    for m in _members(CARGO.read_text(encoding="utf-8")):
+        d = ROOT / m
+        has = (d / "tests").is_dir()
+        if not has:
+            for p in d.rglob("*.rs"):
+                if "target" in p.parts:
+                    continue
+                try:
+                    if TEST_MARK.search(p.read_text(encoding="utf-8", errors="ignore")):
+                        has = True
+                        break
+                except OSError:
+                    pass
+        out[m] = has
+    return out
+
+
+def self_test() -> int:
+    """每条检查喂一个已知违规必须报红、喂合规输入必须为空。"""
+    import tempfile
+
+    bad = 0
+    proven: list[str] = []
+
+    def expect(name: str, errs: list[str], want_red: bool) -> None:
+        nonlocal bad
+        if bool(errs) != want_red:
+            print(f"  ✗ self-test {name}：{'应红却绿' if want_red else '应绿却红'} {errs}")
+            bad += 1
+        elif name not in proven:
+            proven.append(name)
+
+    with tempfile.TemporaryDirectory() as td:
+        subprocess.run(["git", "init", "-q", td], check=True)
+        expect("hooksPath", check_hooks_path(Path(td)), True)
+        subprocess.run(["git", "-C", td, "config", "core.hooksPath", ".githooks"], check=True)
+        expect("hooksPath", check_hooks_path(Path(td)), False)
+
+    toml = 'members = [\n "crate-a",\n "crate-b",\n]\n'
+    ci = 'run_gate test-a test_a\n\ntest_a() {\n    cargo test --locked -p crate-a --lib\n}\n'
+    expect("test_matrix", check_test_matrix(toml, ci, {"crate-a": True, "crate-b": True}), True)
+    expect("test_matrix", check_test_matrix(toml, ci, {"crate-a": True, "crate-b": False}), False)
+
+    good = 'wsl_sync_tree a b\ncargo build --profile release\n~/landscape-build\n'
+    rev = 'cargo build --profile release\nwsl_sync_tree a b\n~/landscape-build\n'
+    nosync = 'cargo build --profile release\n~/landscape-build\n'
+    expect("release_sync", check_release_sync(good), False)
+    expect("release_sync", check_release_sync(rev), True)
+    expect("release_sync", check_release_sync(nosync), True)
+
+    expect("release_web", check_release_web('bash scripts/build_webpage.sh\nbash scripts/deploy_220.sh --web\n'), False)
+    expect("release_web", check_release_web('bash scripts/deploy_220.sh --host x\n'), True)
+
+    with tempfile.TemporaryDirectory() as td:
+        (Path(td) / "ostium" / "target").mkdir(parents=True)
+        expect("build_copy", check_build_copy(Path(td)), True)
+        (Path(td) / "ostium" / "target").rmdir()
+        expect("build_copy", check_build_copy(Path(td)), False)
+
+    if bad:
+        print(f"[rule-static] self-test 红：{bad} 项")
+        return 1
+    print(f"[rule-static] self-test 通过：{len(proven)} 条检查红绿都验过")
+    return 0
+
+
+def main() -> int:
+    if "--self-test" in sys.argv:
+        return self_test()
+
+    fails: list[str] = []
+    passed = 0
+
+    def report(rid: str, errs: list[str]) -> None:
+        nonlocal passed
+        ln = agents_line(rid)
+        if errs:
+            for e in errs:
+                fails.append(f"{rid} (AGENTS.md:{ln}) {e}")
+        else:
+            passed += 1
+            print(f"  ✓ {rid} AGENTS.md:{ln}")
+
+    report("R-d9761c97", check_hooks_path(ROOT))
+    names = {}
+    for m in _members(CARGO.read_text(encoding="utf-8")):
+        ct = ROOT / m / "Cargo.toml"
+        if ct.exists():
+            mm = re.search(r'^\s*name\s*=\s*"([^"]+)"', ct.read_text(encoding="utf-8"), re.M)
+            if mm:
+                names[m] = mm.group(1)
+    report("R-47cf9817", check_test_matrix(
+        CARGO.read_text(encoding="utf-8"), CI_LOCAL.read_text(encoding="utf-8"), scan_members(), names))
+    report("R-1b5c184b", check_release_sync(RELEASE.read_text(encoding="utf-8")))
+    report("R-6bb89386", check_release_web(RELEASE.read_text(encoding="utf-8")))
+    report("R-354eaaf9", check_build_copy(Path.home()))
+
+    # 需要特权的包算缺口，不算通过：每次跑都打印，不让它静默。
+    for pkg, why in PRIVILEGED.items():
+        print(f"  ⏳ R-47cf9817 缺口：{pkg} 无门禁（{why}）")
+
+    for f in fails:
+        print("  ✗ " + f)
+    print(f"[rule-static] 通过 {passed} 条，红 {len(fails)} 项")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

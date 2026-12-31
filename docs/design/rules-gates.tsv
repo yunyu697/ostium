@@ -41,8 +41,8 @@ R-b011e01f	人工		验收须真实运行页截图属流程
 R-12165094	有闸	gate:docs	§10.5 改 PROGRESS.md 同轮重渲染
 R-a2460268	人工		改 §1.2 状态与 wave-N tag 时机属流程
 R-fd5a7dcc	无闸待补		测｜平台层只走 /api/v1/platform/* 且状态来自 systemctl/compose/sha256
-R-d9761c97	无闸待补		静｜git config core.hooksPath 必须为 .githooks
-R-47cf9817	无闸待补		静｜每个会跑测试的包在 ci_local 都有对应 test-* 门禁
+R-d9761c97	有闸	script:scripts/check_rule_static.py	check_rule_static：core.hooksPath 必须 .githooks
+R-47cf9817	有闸	script:scripts/check_rule_static.py	check_rule_static：新增 test-rest 覆盖 gateway/metric/macro/migration/protobuf 5 包；dns/ebpf 需特权，仍为缺口（每次跑打印 ⏳）
 R-7aeadcbf	无闸待补		测｜Tailscale 设置项默认勾选，关闭撤销放行
 R-50af201c	无闸待补		测｜运行态来自真实 CLI/API
 R-64e4aceb	无闸待补		测｜多 tailnet 列表来自 tailscale switch --list --json
@@ -64,11 +64,11 @@ R-65d0ec8a	无闸待补		测｜更新源与 Ed25519 清单校验
 R-816294bc	无闸待补		测｜检查更新无更新也打开面板
 R-b898c269	无闸待补		测｜两槽位原子替换顺序
 R-971197c9	无闸待补		测｜更新脚本跑独立 transient unit
-R-1b5c184b	无闸待补		静｜release_220.sh 先同步 ~/landscape-build 再编译
-R-6bb89386	无闸待补		静｜release_220.sh 调 build_webpage.sh 且 deploy_220.sh 带 --web
+R-1b5c184b	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 先 wsl_sync_tree 再 cargo build
+R-6bb89386	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 调 build_webpage.sh 且 deploy 带 --web
 R-c59dad9b	有闸	fn:check_host_disk	§11 构建盘宿主侧体积判据
 R-a39a388c	人工		运维按需执行 -Maintain 在线回收
-R-354eaaf9	无闸待补		静｜宿主侧 ~/ostium/target 不得存在第二份构建缓存
+R-354eaaf9	有闸	script:scripts/check_rule_static.py	check_rule_static：~/ostium/target 不得存在
 R-1eda8ca5	无闸待补		测｜ZeroTier 默认端口 9994 与冲突校验
 R-5a141dfb	无闸待补		测｜多网络 join/leave 与非法/重复 ID 拒绝
 R-3fc0ad4f	无闸待补		测｜网卡取 portDeviceName 不写死 zt0

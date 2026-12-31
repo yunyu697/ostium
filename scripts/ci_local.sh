@@ -261,6 +261,18 @@ test_core_engine() { cargo test --locked -p landscape-core --lib; }
 # 却一直没有任何门禁跑它——产品改名 landscape→ostium 时证书兜底单测的域名手抄件
 # 没跟着改，红到今天没人知道。NEEDS_NIC 类测试统一 `#[ignore]`，不靠环境碰运气。
 test_daemon() { cargo test --locked -p landscape --lib; }
+# ---------- 剩余包的 lib 测试 ----------
+# 门禁矩阵此前只跑 apps / webserver / common / database / core / daemon 六个包，
+# workspace 里还有 7 个含测试的包一支门禁都没跑——单测写得再多也只是本地跑过。
+# 本门禁覆盖其中 5 个非特权可跑的：gateway、metric、macro、migration、protobuf。
+# 另两个要特权的包（landscape-dns 需 CAP_NET_ADMIN 设 SO_MARK、landscape-ebpf 需
+# CAP_BPF 建 map）暂不在门禁矩阵内，缺口由 scripts/check_rule_static.py 打印出来，
+# 见 rules-gates.tsv 的 R-47cf9817。
+test_rest() {
+    cargo test --locked \
+        -p landscape-gateway -p landscape-metric -p landscape-macro -p migration \
+        -p landscape-protobuf
+}
 e2e() {
     cargo build --locked -p landscape-webserver && \
     bash scripts/config_cli_test.sh target/debug/landscape-webserver
@@ -300,6 +312,9 @@ scripts_check() {
     interceptor_check
     # 规则→闸对照表：AGENTS.md 每条硬句都要入表，标了「有闸」的闸必须真实存在且被接上。
     python3 scripts/rule_gates.py || return 1
+    # 硬句「静」类静态闸：hooksPath、测试门禁矩阵覆盖每个含测试的包、发布链接线、旧克隆 target。
+    python3 scripts/check_rule_static.py --self-test >/dev/null || return 1
+    python3 scripts/check_rule_static.py || return 1
 }
 
 # ---------- frontend api interceptors ----------
@@ -362,9 +377,10 @@ if command -v cargo >/dev/null 2>&1; then
     run_gate test-daemon test_daemon
     run_gate test-apps   test_apps
     run_gate test-webserver test_webserver
+    run_gate test-rest   test_rest
     run_gate e2e         e2e
 else
-    for name in deps check clippy clippy-matrix fmt test-core test-core-engine test-daemon test-apps test-webserver e2e; do
+    for name in deps check clippy clippy-matrix fmt test-core test-core-engine test-daemon test-apps test-webserver test-rest e2e; do
         skip_gate "${name}" "没有 cargo（.cargo/env 未加载）"
     done
 fi
