@@ -291,19 +291,19 @@ defineExpose({ refresh });
                   </button>
                   <button
                     type="button"
-                    class="list-act is-warn"
-                    :disabled="safe_busy === meta.id"
-                    @click="confirm_safe_apply(meta)"
-                  >
-                    {{ t("config.history_action_safe_apply") }}
-                  </button>
-                  <button
-                    type="button"
                     class="list-act is-danger"
                     :disabled="restore_busy === meta.id"
                     @click="confirm_restore(meta)"
                   >
                     {{ t("config.history_action_restore") }}
+                  </button>
+                  <button
+                    type="button"
+                    class="list-act is-warn"
+                    :disabled="safe_busy === meta.id"
+                    @click="confirm_safe_apply(meta)"
+                  >
+                    {{ t("config.history_action_safe_apply") }}
                   </button>
                 </div>
               </td>

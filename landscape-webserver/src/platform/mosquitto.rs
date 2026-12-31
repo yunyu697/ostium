@@ -420,6 +420,32 @@ pub(crate) fn ensure_default_config() -> Result<(), String> {
     write_config(&config, &users)
 }
 
+fn rollback_target<'a>(old_version: Option<&'a str>, target: &str) -> Option<&'a str> {
+    old_version.filter(|old| !old.is_empty() && *old != target)
+}
+
+async fn rollback_package(old_version: Option<&str>, target: &str, port: u16) {
+    let Some(old) = rollback_target(old_version, target) else {
+        return;
+    };
+    let old_spec = format!("{PACKAGE}={old}");
+    let _ = run_timeout(
+        "env",
+        &[
+            "DEBIAN_FRONTEND=noninteractive",
+            "apt-get",
+            "install",
+            "-y",
+            "--allow-downgrades",
+            &old_spec,
+        ],
+        300,
+    )
+    .await;
+    let _ = run_timeout("systemctl", &["enable", "--now", UNIT], 60).await;
+    let _ = wait_health(port).await;
+}
+
 async fn apply_version(version: &str) -> Result<MosquittoStatus, String> {
     if !cfg!(target_os = "linux") {
         return Err("Mosquitto 只在 Linux 上安装".into());
@@ -439,7 +465,7 @@ async fn apply_version(version: &str) -> Result<MosquittoStatus, String> {
     ensure_default_config()?;
 
     let spec = format!("{PACKAGE}={target}");
-    let (code, out, stderr) = run_timeout(
+    let installed = run_timeout(
         "env",
         &[
             "DEBIAN_FRONTEND=noninteractive",
@@ -453,43 +479,37 @@ async fn apply_version(version: &str) -> Result<MosquittoStatus, String> {
         ],
         300,
     )
-    .await
-    .map_err(|e| format!("安装 Mosquitto 失败：{e}"))?;
-    if code != 0 {
-        let detail = if stderr.trim().is_empty() { out.trim() } else { stderr.trim() };
-        return Err(format!("安装 Mosquitto {target} 失败：{detail}"));
+    .await;
+    match installed {
+        Ok((0, _, _)) => {}
+        Ok((_, out, stderr)) => {
+            let detail = if stderr.trim().is_empty() { out.trim() } else { stderr.trim() };
+            rollback_package(old_version.as_deref(), &target, config.port).await;
+            return Err(format!("安装 Mosquitto {target} 失败：{detail}"));
+        }
+        Err(error) => {
+            rollback_package(old_version.as_deref(), &target, config.port).await;
+            return Err(format!("安装 Mosquitto 失败：{error}"));
+        }
     }
 
-    let (code, out, stderr) = run_timeout("systemctl", &["enable", "--now", UNIT], 60)
-        .await
-        .map_err(|e| format!("启用 {UNIT} 失败：{e}"))?;
-    if code != 0 {
-        let detail = if stderr.trim().is_empty() { out.trim() } else { stderr.trim() };
-        return Err(format!("启用 {UNIT} 失败：{detail}"));
+    let enabled = run_timeout("systemctl", &["enable", "--now", UNIT], 60).await;
+    match enabled {
+        Ok((0, _, _)) => {}
+        Ok((_, out, stderr)) => {
+            let detail = if stderr.trim().is_empty() { out.trim() } else { stderr.trim() };
+            rollback_package(old_version.as_deref(), &target, config.port).await;
+            return Err(format!("启用 {UNIT} 失败：{detail}"));
+        }
+        Err(error) => {
+            rollback_package(old_version.as_deref(), &target, config.port).await;
+            return Err(format!("启用 {UNIT} 失败：{error}"));
+        }
     }
 
     if !wait_health(config.port).await {
         let tail = journal_tail(30).await;
-        if let Some(old) = old_version.as_deref()
-            && old != target
-        {
-            let old_spec = format!("{PACKAGE}={old}");
-            let _ = run_timeout(
-                "env",
-                &[
-                    "DEBIAN_FRONTEND=noninteractive",
-                    "apt-get",
-                    "install",
-                    "-y",
-                    "--allow-downgrades",
-                    &old_spec,
-                ],
-                300,
-            )
-            .await;
-            let _ = run_timeout("systemctl", &["enable", "--now", UNIT], 60).await;
-            let _ = wait_health(config.port).await;
-        }
+        rollback_package(old_version.as_deref(), &target, config.port).await;
         return Err(format!(
             "Mosquitto {target} 启动后未在端口 {} 就绪：{}",
             config.port,
@@ -499,6 +519,7 @@ async fn apply_version(version: &str) -> Result<MosquittoStatus, String> {
 
     let actual = installed_version().await;
     if !actual.is_empty() && actual != target {
+        rollback_package(old_version.as_deref(), &target, config.port).await;
         return Err(format!("安装完成但版本为 {actual}，与目标 {target} 不一致"));
     }
     Ok(status_snapshot().await)
@@ -580,8 +601,20 @@ async fn add_user(username: &str, password: &str) -> Result<MosquittoStatus, Str
         let detail = if stderr.trim().is_empty() { out.trim() } else { stderr.trim() };
         return Err(format!("写入 Mosquitto 用户失败：{detail}"));
     }
-    let _ = run_timeout("chmod", &["640", PASSWD_PATH], 10).await;
-    let _ = run_timeout("chown", &["root:mosquitto", PASSWD_PATH], 10).await;
+    let (code, out, stderr) = run_timeout("chmod", &["640", PASSWD_PATH], 10)
+        .await
+        .map_err(|e| format!("设置 Mosquitto 密码库权限失败：{e}"))?;
+    if code != 0 {
+        let detail = if stderr.trim().is_empty() { out.trim() } else { stderr.trim() };
+        return Err(format!("设置 Mosquitto 密码库权限失败：{detail}"));
+    }
+    let (code, out, stderr) = run_timeout("chown", &["root:mosquitto", PASSWD_PATH], 10)
+        .await
+        .map_err(|e| format!("设置 Mosquitto 密码库属主失败：{e}"))?;
+    if code != 0 {
+        let detail = if stderr.trim().is_empty() { out.trim() } else { stderr.trim() };
+        return Err(format!("设置 Mosquitto 密码库属主失败：{detail}"));
+    }
     apply_user_change().await
 }
 
@@ -1000,5 +1033,160 @@ mod tests {
         assert!(body.contains("run_timeout(\"apt-cache\", &[\"madison\", PACKAGE], 30)"));
         assert!(body.contains("let versions = parse_madison(&madison);"));
         assert!(!body.contains("github.com"));
+    }
+    fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+        let from = source.find(start).unwrap_or_else(|| panic!("missing start: {start}"));
+        let to = source[from + start.len()..]
+            .find(end)
+            .map(|i| from + start.len() + i)
+            .unwrap_or_else(|| panic!("missing end: {end}"));
+        &source[from..to]
+    }
+
+    fn assert_order(haystack: &str, needles: &[&str]) {
+        let mut cursor = 0usize;
+        for needle in needles {
+            let found = haystack[cursor..]
+                .find(needle)
+                .unwrap_or_else(|| panic!("missing ordered step: {needle}"));
+            cursor += found + needle.len();
+        }
+    }
+
+    /// AGENTS §11 硬句 R-23ddcd20：托管片段固定落 /etc/mosquitto/conf.d/ostium.conf，
+    /// 不覆盖发行版主配置且不重复写 persistence_location；密码库固定 /etc/mosquitto/passwd，
+    /// 首用户 -c -b 建文件、随后 640 + root:mosquitto，只经 mosquitto_passwd 存哈希，不回显明文。
+    #[test]
+    fn managed_config_and_password_file_contract() {
+        assert_eq!(config_path(), PathBuf::from("/etc/mosquitto/conf.d/ostium.conf"));
+        assert_eq!(passwd_path(), PathBuf::from("/etc/mosquitto/passwd"));
+        let text = render_config(&MosquittoConfig::default(), true);
+        assert!(text.contains("password_file /etc/mosquitto/passwd"));
+        assert!(!text.contains("persistence_location"));
+
+        let src = include_str!("mosquitto.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let add_user = between(production, "async fn add_user", "async fn remove_user");
+        assert!(add_user.contains("if passwd_path().is_file()"));
+        assert!(add_user.contains("vec![\"-c\", \"-b\", PASSWD_PATH, username.trim(), password]"));
+        assert!(add_user.contains("vec![\"-b\", PASSWD_PATH, username.trim(), password]"));
+        assert!(!add_user.contains("fs::write"));
+        assert!(!add_user.contains("OpenOptions"));
+        assert_order(
+            add_user,
+            &[
+                "run_timeout(\"mosquitto_passwd\", &args, 30)",
+                "run_timeout(\"chmod\", &[\"640\", PASSWD_PATH], 10)",
+                "run_timeout(\"chown\", &[\"root:mosquitto\", PASSWD_PATH], 10)",
+                "apply_user_change().await",
+            ],
+        );
+        let status_struct =
+            between(production, "pub struct MosquittoStatus", "pub struct MosquittoReleases");
+        assert!(!status_struct.contains("password"));
+        assert!(!status_struct.contains("hash"));
+        let status = MosquittoStatus {
+            supported: true,
+            installed: true,
+            running: true,
+            enabled: true,
+            health: true,
+            current_version: "2.0.21-1".into(),
+            config_path: CONFIG_PATH.into(),
+            passwd_path: PASSWD_PATH.into(),
+            unit: UNIT.into(),
+            config: MosquittoConfig::default(),
+            users: vec!["alice".into()],
+        };
+        let json = serde_json::to_string(&status).unwrap();
+        assert!(!json.contains("password"));
+        assert!(!json.contains("hash"));
+        assert_eq!(json.matches("alice").count(), 1);
+    }
+
+    /// AGENTS §11 硬句 R-7eb68781：配置写入走同目录临时文件 + rename 原子替换；
+    /// 运行中重启失败恢复旧配置（或删除新建片段）并重启旧端口；安装/版本切换失败都尝试回滚原版本。
+    #[test]
+    fn config_write_is_atomic_and_failures_roll_back() {
+        let stamp =
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("ostium-mosq-{}-{stamp}", std::process::id()));
+        let path = dir.join("ostium.conf");
+        write_atomic(&path, "first\n").expect("first write");
+        write_atomic(&path, "second\n").expect("replace write");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "second\n");
+        assert!(!path.with_extension("ostium-tmp").exists());
+        let _ = fs::remove_dir_all(&dir);
+
+        assert_eq!(rollback_target(Some("2.0.18-1"), "2.0.21-1"), Some("2.0.18-1"));
+        assert_eq!(rollback_target(Some("2.0.21-1"), "2.0.21-1"), None);
+        assert_eq!(rollback_target(Some(""), "2.0.21-1"), None);
+        assert_eq!(rollback_target(None, "2.0.21-1"), None);
+
+        let src = include_str!("mosquitto.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let atomic = between(production, "fn write_atomic", "fn write_config");
+        assert_order(
+            atomic,
+            &[
+                "let tmp = path.with_extension(\"ostium-tmp\");",
+                "fs::write(&tmp, content)",
+                "fs::rename(&tmp, path)",
+            ],
+        );
+
+        let apply_config =
+            between(production, "async fn apply_config", "async fn apply_user_change");
+        assert_order(
+            apply_config,
+            &[
+                "let old = read_config();",
+                "let old_raw = fs::read_to_string(config_path()).ok();",
+                "write_config(&input, &users)?;",
+                "if let Err(error) = restart(input.port).await {",
+                "if let Some(raw) = old_raw {",
+                "let _ = write_atomic(&config_path(), &raw);",
+                "let _ = fs::remove_file(config_path());",
+                "let _ = restart(old.port).await;",
+                "return Err(format!(\"{error}；已恢复旧配置\"));",
+            ],
+        );
+
+        let apply_version = between(production, "async fn apply_version", "async fn apply_config");
+        let rollback = "rollback_package(old_version.as_deref(), &target, config.port).await;";
+        let after_install = &apply_version[apply_version.find("let spec = format!").unwrap()..];
+        assert_eq!(after_install.matches(rollback).count(), 6);
+        assert_order(
+            after_install,
+            &[
+                rollback,
+                "return Err(format!(\"安装 Mosquitto {target} 失败：{detail}\"));",
+                rollback,
+                "return Err(format!(\"安装 Mosquitto 失败：{error}\"));",
+                rollback,
+                "return Err(format!(\"启用 {UNIT} 失败：{detail}\"));",
+                rollback,
+                "return Err(format!(\"启用 {UNIT} 失败：{error}\"));",
+                rollback,
+                "return Err(format!(",
+                rollback,
+                "return Err(format!(\"安装完成但版本为 {actual}，与目标 {target} 不一致\"));",
+            ],
+        );
+        let rollback_body =
+            between(production, "async fn rollback_package", "async fn apply_version");
+        assert_order(
+            rollback_body,
+            &[
+                "let Some(old) = rollback_target(old_version, target) else {",
+                "let old_spec = format!(\"{PACKAGE}={old}\");",
+                "\"apt-get\"",
+                "\"install\"",
+                "\"--allow-downgrades\"",
+                "&old_spec",
+                "run_timeout(\"systemctl\", &[\"enable\", \"--now\", UNIT], 60)",
+                "wait_health(port)",
+            ],
+        );
     }
 }

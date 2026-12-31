@@ -29,7 +29,7 @@ export default {
   history_diff_empty: "Identical to the running configuration.",
   history_restore_title: "Restore config version",
   history_restore_confirm:
-    "This writes the snapshot to ostium_init.toml and removes the init lock. The service will initialize from it after restart. The running configuration is snapshotted first.",
+    "This writes the snapshot to ostium_init.toml and removes the init lock. It takes effect after restart, when the service will initialize from it. The running configuration is snapshotted first.",
   history_restore_confirm_btn: "Prepare restore",
   history_restore_staged:
     "Restore prepared. It takes effect after the panel service restarts; the running configuration was backed up as {backup}.",

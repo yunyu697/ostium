@@ -28,7 +28,7 @@ export default {
   history_diff_empty: "与当前配置完全一致。",
   history_restore_title: "恢复配置版本",
   history_restore_confirm:
-    "将把该快照写入 ostium_init.toml 并移除初始化锁，服务重启后按该版本初始化。恢复前会自动创建当前配置的快照。",
+    "将把该快照写入 ostium_init.toml 并移除初始化锁，服务重启后生效并按该版本初始化。恢复前会自动创建当前配置的快照。",
   history_restore_confirm_btn: "准备恢复",
   history_restore_staged:
     "已准备恢复，重启面板服务后生效；当前配置已备份为 {backup}。",

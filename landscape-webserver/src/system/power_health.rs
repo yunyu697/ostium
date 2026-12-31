@@ -609,11 +609,15 @@ pub(crate) fn list_disks() -> Vec<DiskSummary> {
     disks
 }
 
-async fn probe_ups(config: &PowerHealthConfig) -> UpsView {
-    let name = config.ups_name.trim().to_string();
+fn resolve_ups_name(raw: &str) -> String {
+    let name = raw.trim();
     // 空串按 NUT 默认的 ups 段名处理：`upsc` 不接受零参数，传空参只会得到
     // “invalid UPS definition”，那种报错对用户毫无信息量。
-    let resolved = if name.is_empty() { "ups".to_string() } else { name };
+    if name.is_empty() { "ups".to_string() } else { name.to_string() }
+}
+
+async fn probe_ups(config: &PowerHealthConfig) -> UpsView {
+    let resolved = resolve_ups_name(&config.ups_name);
     let mut view = probe_ups_named(config, &resolved).await;
     // 视图里的 name 必须是真正查的那个段名，不能把「留空」原样回给界面。
     view.name = resolved;
@@ -1164,5 +1168,29 @@ mod tests {
         };
         let saved = validate_config(with_prefix).expect("允许带 /dev/ 前缀");
         assert_eq!(saved.disk_device, "sda");
+    }
+    /// AGENTS §11 硬句 R-952dec7c：upsc 留空按 NUT 默认段 `ups` 查询，且视图 name 回写实际段名。
+    #[test]
+    fn upsc_blank_name_resolves_to_default_ups_and_writes_back() {
+        assert_eq!(resolve_ups_name(""), "ups");
+        assert_eq!(resolve_ups_name("   "), "ups");
+        assert_eq!(resolve_ups_name("  myups  "), "myups");
+        let map = ups_map("ups.status: OL\nbattery.charge: 80\n");
+        let resolved = resolve_ups_name("");
+        let view = ups_view_from_map(&map, &resolved);
+        assert_eq!(view.name, "ups");
+        assert_eq!(view.state, UPS_STATE_ONLINE);
+
+        let src = include_str!("power_health.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let start = production.find("async fn probe_ups(").expect("probe_ups");
+        let end = production[start + 10..]
+            .find("\nasync fn ")
+            .map(|i| start + 10 + i)
+            .unwrap_or(production.len());
+        let probe = &production[start..end];
+        assert!(probe.contains("let resolved = resolve_ups_name(&config.ups_name);"));
+        assert!(probe.contains("probe_ups_named(config, &resolved).await"));
+        assert!(probe.contains("view.name = resolved;"));
     }
 }

@@ -7,7 +7,6 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Stdio,
     sync::OnceLock,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -766,10 +765,7 @@ if [ "$ACTION" = "rollback" ]; then
   mv "$WEB" "$WEB.previous"
   mv "$WEB.next" "$WEB"
   phase restarting "正在重启并检查旧版本" ""
-  restart_and_wait "$VERSION" || {{
-    phase failed "回滚后探活失败，需人工检查" 0
-    exit 1
-  }}
+  restart_and_wait "$VERSION" || fail "回滚后探活失败，需人工检查"
   rm -rf "$WEB.previous"
   phase success "已回滚到 $VERSION" 1
   rm -f "$JOB_DIR/../install.lock"
@@ -859,14 +855,12 @@ fn spawn_script(script: &Path) -> Result<(), String> {
         if out.status.success() {
             return Ok(());
         }
-        let mut cmd = std::process::Command::new("setsid");
-        cmd.arg("/bin/sh")
-            .arg(script)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        cmd.spawn().map_err(|e| format!("启动更新脚本失败：{e}"))?;
-        Ok(())
+        let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        if detail.is_empty() {
+            Err(format!("启动更新单元失败：systemd-run 退出码 {}", out.status))
+        } else {
+            Err(format!("启动更新单元失败：{detail}"))
+        }
     }
     #[cfg(not(unix))]
     {
@@ -1393,5 +1387,43 @@ mod tests {
                 "mv \"$WEB.next\" \"$WEB\"",
             ],
         );
+    }
+    /// AGENTS §11 硬句 R-971197c9：更新脚本必须由独立 systemd transient unit 承载，
+    /// 失败回退不能落回 setsid（仍留在 ostium.service cgroup），且所有失败出口都要清 install.lock。
+    #[test]
+    fn update_script_uses_transient_unit_and_clears_lock_on_failure() {
+        let spawn = function_body("spawn_script");
+        for needle in [
+            "Command::new(\"systemd-run\")",
+            "\"--unit\"",
+            "\"--collect\"",
+            "\"--property=Type=oneshot\"",
+            "\"--property=StandardOutput=null\"",
+            "\"--property=StandardError=null\"",
+            "\"/bin/sh\"",
+        ] {
+            assert!(spawn.contains(needle), "spawn_script missing {needle}");
+        }
+        assert!(!spawn.contains("Command::new(\"setsid\")"), "不得回退 setsid 留在原 cgroup");
+        assert!(!spawn.contains("cmd.spawn()"));
+        assert!(!spawn.contains("Stdio::null()"));
+
+        let body = function_body("write_update_script");
+        assert!(body.contains(
+            "fail() {{\n  phase failed \"$1\" 0\n  rm -f \"$JOB_DIR/../install.lock\"\n  exit 1\n}}"
+        ));
+        assert!(
+            body.contains("restart_and_wait \"$VERSION\" || fail \"回滚后探活失败，需人工检查\"")
+        );
+        assert!(!body.contains("phase failed \"回滚后探活失败，需人工检查\" 0"));
+        let fail_start = body
+            .find("phase failed \"更新失败，已回退旧版本\" 0")
+            .expect("auto rollback failed phase");
+        let fail_tail = &body[fail_start..];
+        let lock_at = fail_tail
+            .find("rm -f \"$JOB_DIR/../install.lock\"")
+            .expect("auto rollback failure must clear install.lock");
+        let exit_at = fail_tail.find("exit 1").expect("auto rollback failure exit");
+        assert!(lock_at < exit_at, "auto rollback failure must clear lock before exit");
     }
 }

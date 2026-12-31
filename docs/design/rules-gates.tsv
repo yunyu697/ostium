@@ -54,7 +54,7 @@ R-beec9203	有闸	test:landscape-webserver:workload_action_maps_up_down_restart_
 R-8fa1c832	有闸	test:landscape-webserver:config_revision_baseline_is_created_only_when_list_is_empty test:landscape-webserver:config_revision_download_is_read_only_attachment	测｜快照只读导出，baseline 不重复创建
 R-67cbaf06	有闸	test:landscape-webserver:config_revision_restore_orders_validate_backup_write test:landscape-webserver:restore_snapshot_is_staged_and_leaves_backup	测｜恢复顺序：校验→pre-restore 快照→写文件→清锁
 R-d7fcd55c	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜路径穿越 id 已拒；坏快照/缺失快照在写文件前拒绝与恢复失败无半写入未覆盖
-R-751bedca	无闸待补		测｜设置页入口顺序与恢复二次确认
+R-751bedca	有闸	vitest:src/lib/config_history_rules.test.ts:entry+stays+in+the+data+group+and+actions+follow+view+>+diff+>+download+>+restore vitest:src/lib/config_history_rules.test.ts:restore+requires+a+second+confirmation+that+says+it+takes+effect+after+restart	锁配置历史卡固定在设置页数据组，动作查看→对比→下载→恢复（安全应用置尾）；恢复弹二次确认且中英说明重启后生效
 R-85bd004c	部分	test:landscape-webserver:session_roundtrip_uses_private_files test:landscape-webserver:heartbeat_extension_is_capped	测｜目录 0700 与 session.json 0600、续期 60 秒与 30 分钟封顶、到点即过期已锁；基线 <id>.toml 落盘位置与超时后接口拒绝确认未覆盖
 R-44635a03	部分	test:landscape-webserver:watchdog_timeout_restores_baseline_without_ostium_process test:landscape-webserver:watchdog_script_contains_rollback_contract	测｜超时回滚写回基线、删会话、outcome.json 与 systemctl restart、脚本内 LOCKDIR 已锁；apply 时独立 transient unit 拉起与重复启动因锁目录退出的实测未覆盖
 R-f2e0fe71	有闸	test:landscape-webserver:watchdog_lock_dir_is_exclusive test:landscape-webserver:watchdog_script_contains_rollback_contract	测｜看门狗锁目录互斥
@@ -63,7 +63,7 @@ R-851cb3e2	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜
 R-65d0ec8a	部分	test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload	测｜清单 sha/架构校验与 Ed25519 验签已锁；固定 GitHub 源与 stable/beta 发布列表过滤在 async fetch 未覆盖
 R-816294bc	有闸	vitest:src/lib/apps/update_panels.test.ts:update+check+reads+server+cache+and+panel+opens+without+update	锁 store.openPanel 默认 check(false) 读缓存、systemUpdate API 默认 refresh=false，UpdatePanel 含当前/最新/通道/源/版本/提醒/任务进度且按 panelOpen 打开
 R-b898c269	有闸	test:landscape-webserver:update_script_replaces_two_slots_atomically_in_order	测｜两槽位原子替换顺序
-R-971197c9	无闸待补		测｜更新脚本跑独立 transient unit
+R-971197c9	有闸	test:landscape-webserver:update_script_uses_transient_unit_and_clears_lock_on_failure	锁 spawn_script 只走 systemd-run transient unit 禁 setsid 回退；手动回滚探活失败改走 fail()，失败出口先清 install.lock
 R-1b5c184b	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 先 wsl_sync_tree 再 cargo build
 R-6bb89386	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 调 build_webpage.sh 且 deploy 带 --web
 R-c59dad9b	有闸	fn:check_host_disk	§11 构建盘宿主侧体积判据
@@ -81,9 +81,9 @@ R-db7c80c5	无闸待补		测｜开过滤前探测 5353，失败拒存；300ms �
 R-98432ae6	无闸待补		测｜scope 切换调 POST /control/cache/clear
 R-6ae6919a	无闸待补		测｜指定版本更新/降级与失败回滚
 R-4b0349ea	有闸	test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison	锁 Mosquitto 版本列表只从 apt-cache madison 解析并取候选，无 GitHub 版本源
-R-23ddcd20	无闸待补		测｜托管配置落 /etc/mosquitto/conf.d/ostium.conf
+R-23ddcd20	有闸	test:landscape-webserver:managed_config_and_password_file_contract	锁托管片段 /etc/mosquitto/conf.d/ostium.conf 不写 persistence_location；密码库固定 /etc/mosquitto/passwd，首用户 -c -b、chmod 640 + chown root:mosquitto 失败返错，状态不回显密码哈希
 R-61446d12	有闸	test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards	端口范围/保留端/绑定白名单/关匿名须有用户/删最后用户须拒 均已锁
-R-7eb68781	无闸待补		测｜配置原子替换与重启失败回滚
+R-7eb68781	有闸	test:landscape-webserver:config_write_is_atomic_and_failures_roll_back	锁同目录临时文件 + rename 原子替换；运行中重启失败恢复旧配置/删新片段并重启旧端口；安装、启用、探活与版本不符失败均尝试回滚原版本
 R-59723706	有闸	vitest:src/lib/apps/mosquitto_rules.test.ts:header+order+and+update+panel+fields	锁 Mosquitto 页头刷新→检查更新→启停顺序，日志卸载不入页头；更新面板五字段；清空选择器回退最新版
 R-6b13604d	有闸	test:landscape-webserver:parses_apt_madison_versions test:landscape-webserver:fail2ban_versions_only_come_from_apt_cache_madison	锁 fail2ban 版本列表只从 apt-cache madison 解析并取候选，无 GitHub 版本源
 R-cb81df26	部分	test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches	三 jail 名/端口/默认开启/独立启停已锁；单条配置错不拖垮整服务未覆盖
@@ -140,7 +140,7 @@ R-6dbd2ebe	无闸待补		测｜waiting_idle 不 reset；强制回切二次确认
 R-7e024789	无闸待补		测｜UPS/SMART 三种失败给真实原因
 R-e93ba132	无闸待补		测｜tool_present 即时探测同步
 R-f1b6e247	部分	test:landscape-webserver:unsupported_disk_drops_placeholder_numbers test:landscape-webserver:supported_disk_keeps_numbers test:landscape-webserver:ups_view_keeps_missing_values_as_none test:landscape-webserver:smart_json_without_ata_keeps_counts_none	测｜后端数值 Option/null 与 SMART 不支持时清温度/通电/重映射占位数字已锁；前端统一显示 — 未覆盖
-R-952dec7c	无闸待补		测｜upsc 留空按默认段 ups 查询
+R-952dec7c	有闸	test:landscape-webserver:upsc_blank_name_resolves_to_default_ups_and_writes_back	锁 upsc_name 留空或全空白解析为 NUT 默认段 ups，probe_ups 用解析段名查询并把实际段名回写视图 name
 R-bf500b06	人工		220 无 UPS/SMART 正样本属现场
 R-a845c1ef	部分	test:landscape-webserver:names_must_be_iface_safe test:landscape-webserver:bond_cannot_be_its_own_slave	名字 1-15 位 [A-Za-z0-9_-]/禁 br-lan/禁自己列成员 已锁；409 bonding.conflict 与先拆再建在 async create_bonding 未覆盖
 R-c32cc8b7	有闸	test:landscape-webserver:only_lacp_and_active_backup_among_all_kernel_modes test:landscape-webserver:only_two_modes_are_accepted	只开放 802.3ad/active-backup、其余五种模式拒、专题文档写明理由（include_str! 锁进编译）

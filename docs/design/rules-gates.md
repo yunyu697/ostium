@@ -60,7 +60,7 @@
 | 180 | R-8fa1c832 | 有闸 | test:landscape-webserver:config_revision_baseline_is_created_only_when_list_is_empty test:landscape-webserver:config_revision_download_is_read_only_attachment | - 快照创建是只读导出，不得改运行中的 DB / 运行态；首次列表可自动留一份 `baseline`，不得每次刷新重复创建。 |
 | 181 | R-67cbaf06 | 有闸 | test:landscape-webserver:config_revision_restore_orders_validate_backup_write test:landscape-webserver:restore_snapshot_is_staged_and_leaves_backup | - 恢复必须先校验快照可导入，再自动创建 `pre-restore <id>` 当前配置快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；接口返回 `restart_required=true`，由… |
 | 182 | R-d7fcd55c | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 坏快照、缺失快照、路径穿越 id 必须在写任何文件前拒绝；恢复失败不得留下半写入的初始化文件。 |
-| 184 | R-751bedca | 无闸待补 | — | - 设置页入口固定在「数据」组，卡内动作顺序为查看 → 与当前对比 → 下载 → 恢复；恢复必须二次确认并说明“重启后生效”。 |
+| 184 | R-751bedca | 有闸 | vitest:src/lib/config_history_rules.test.ts:entry+stays+in+the+data+group+and+actions+follow+view+>+diff+>+download+>+restore vitest:src/lib/config_history_rules.test.ts:restore+requires+a+second+confirmation+that+says+it+takes+effect+after+restart | - 设置页入口固定在「数据」组，卡内动作顺序为查看 → 与当前对比 → 下载 → 恢复；恢复必须二次确认并说明“重启后生效”。 |
 | 189 | R-85bd004c | 部分 | test:landscape-webserver:session_roundtrip_uses_private_files test:landscape-webserver:heartbeat_extension_is_capped | - 会话落 `LAND_HOME_PATH/safe-mode/session.json`，基线落同目录 `<id>.toml`，目录 `0700`、文件 `0600`；确认时限 60 秒，心跳每次续到“现在 + 60 … |
 | 190 | R-44635a03 | 部分 | test:landscape-webserver:watchdog_timeout_restores_baseline_without_ostium_process test:landscape-webserver:watchdog_script_contains_rollback_contract | - 超时回滚不能依赖 Ostium 进程：应用前必须先用独立 systemd transient unit 起看门狗脚本，脚本自己 `mkdir` 锁保证同一会话只有一个；到达 `expires_at` 仍未确认时写回基… |
 | 191 | R-f2e0fe71 | 有闸 | test:landscape-webserver:watchdog_lock_dir_is_exclusive test:landscape-webserver:watchdog_script_contains_rollback_contract | - 看门狗在服务启动后由 `resume_on_start` 重新拉起；重复启动的那个因锁目录已存在直接退出，不得出现两个看门狗同时回滚。 |
@@ -69,7 +69,7 @@
 | 198 | R-65d0ec8a | 部分 | test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload | - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed255… |
 | 199 | R-816294bc | 有闸 | vitest:src/lib/apps/update_panels.test.ts:update+check+reads+server+cache+and+panel+opens+without+update | - 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。 |
 | 201 | R-b898c269 | 有闸 | test:landscape-webserver:update_script_replaces_two_slots_atomically_in_order | - 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/… |
-| 202 | R-971197c9 | 无闸待补 | — | - 更新脚本必须跑在独立 systemd transient unit 中，不能留在 `ostium.service` 的 cgroup，否则 restart 会把脚本自身杀掉；失败路径必须清 `install.lock… |
+| 202 | R-971197c9 | 有闸 | test:landscape-webserver:update_script_uses_transient_unit_and_clears_lock_on_failure | - 更新脚本必须跑在独立 systemd transient unit 中，不能留在 `ostium.service` 的 cgroup，否则 restart 会把脚本自身杀掉；失败路径必须清 `install.lock… |
 | 204 | R-1b5c184b | 有闸 | script:scripts/check_rule_static.py | - 手工 220 发布只走 `scripts/release_220.sh`；门禁通过后也必须把源码重新同步到构建副本 `~/landscape-build` 再编译，不能只依赖门禁脚本，因为门禁在仓库内跑，不会同步副本… |
 | 205 | R-6bb89386 | 有闸 | script:scripts/check_rule_static.py | - 发布脚本必须同时构建并上传前端：先 `build_webpage.sh` 生成 `output/static`，`deploy_220.sh` 必须带 `--web`。只换二进制会让 `web_index_sha25… |
 | 206 | R-c59dad9b | 有闸 | fn:check_host_disk | - 构建盘必须自限体积：`ostium-build` 的 `ext4.vhdx` 只能是**动态盘**，不允许固定大小（固定盘按虚拟容量满额占用宿主机，2026-12-20 曾以 251 GB 写爆 E 盘，并让 `--… |
@@ -87,9 +87,9 @@
 | 234 | R-98432ae6 | 无闸待补 | — | - AdGuard 缓存默认关闭；若开启，scope 切换与失效切换时必须调用 `POST /control/cache/clear`，失败只记日志、不阻断切换。 |
 | 236 | R-6ae6919a | 无闸待补 | — | - 更新/降级走指定版本：下载 → 校验 → 备份 → 原子替换 → 重启 → `--version` 校验，失败回滚；不得在页面上只留「升级到最新」。 |
 | 242 | R-4b0349ea | 有闸 | test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison | - 安装与版本只认 Debian apt：安装包 `mosquitto`、unit `mosquitto.service`；版本源展示 apt 源地址，指定版本必须是 `apt-cache madison` 真实存在的版… |
-| 243 | R-23ddcd20 | 无闸待补 | — | - 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；`persistence_location` 由 Debian 主配置提供，托管片段不得重复写。密码库固定 `… |
+| 243 | R-23ddcd20 | 有闸 | test:landscape-webserver:managed_config_and_password_file_contract | - 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；`persistence_location` 由 Debian 主配置提供，托管片段不得重复写。密码库固定 `… |
 | 244 | R-61446d12 | 有闸 | test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards | - 监听端口只允许 1024–65535，并避开面板、DNS 与 AdGuard 端口；绑定只允许 `0.0.0.0` 或 `127.0.0.1`。关闭匿名访问前必须至少有一个密码用户；删除最后一个用户时若匿名已关闭必须… |
-| 245 | R-7eb68781 | 无闸待补 | — | - 保存配置先写临时文件再原子替换；服务运行中保存会重启，重启失败必须恢复旧配置并重启旧端口。安装、指定版本更新/降级失败必须尝试回滚原版本。 |
+| 245 | R-7eb68781 | 有闸 | test:landscape-webserver:config_write_is_atomic_and_failures_roll_back | - 保存配置先写临时文件再原子替换；服务运行中保存会重启，重启失败必须恢复旧配置并重启旧端口。安装、指定版本更新/降级失败必须尝试回滚原版本。 |
 | 247 | R-59723706 | 有闸 | vitest:src/lib/apps/mosquitto_rules.test.ts:header+order+and+update+panel+fields | - 页头操作顺序同 §3：刷新 → 检查更新 → 启动/停止；状态卡只放安装、日志与卸载。更新面板必须有当前版本、最新版本、更新源、指定版本选择器、更新提醒开关；无更新也能打开，清空选择器装最新版。 |
 | 254 | R-6b13604d | 有闸 | test:landscape-webserver:parses_apt_madison_versions test:landscape-webserver:fail2ban_versions_only_come_from_apt_cache_madison | - 安装与版本只认 Debian apt：包 `fail2ban`、unit `fail2ban.service`；指定版本必须是 `apt-cache madison` 真实存在的版本，安装/降级失败回滚原版本。 |
 | 256 | R-cb81df26 | 部分 | test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches | - 固定三条 jail：`sshd`（22）、`ostium-auth`（80/443，含 Ostium 面板登录与门户上游登录失败）、`mosquitto-auth`（1883）；每条可独立启停，默认开启，任意一条配置… |
@@ -146,7 +146,7 @@
 | 366 | R-7e024789 | 无闸待补 | — | - 未安装工具、工具装了但连不上 NUT、盘不支持 SMART，三种情况都必须给出**真实原因**（`upsc`/`smartctl` 的 stderr 首行、或 `smartctl.messages[].string`… |
 | 367 | R-e93ba132 | 无闸待补 | — | - 工具存在性要即时探测，视图缓存不能与它打架：`upsc`/`smartctl` 不在时，`tool_present` 必须同步为 `false` 且原因改写成「未安装 NUT 客户端（upsc）…」「未安装 smar… |
 | 368 | R-f1b6e247 | 部分 | test:landscape-webserver:unsupported_disk_drops_placeholder_numbers test:landscape-webserver:supported_disk_keeps_numbers test:landscape-webserver:ups_view_keeps_missing_values_as_none test:landscape-webserver:smart_json_without_ata_keeps_counts_none | - 数值一律 `Option`，缺就是 `null`，前端统一显示 `—`，不用 0 顶位。`smartctl` 报 `smart_support.available=false` 时，`temperature.curr… |
-| 371 | R-952dec7c | 无闸待补 | — | - 零参 `upsc` 会报 `invalid UPS definition`：`ups_name` 留空一律按 NUT 默认段 `ups` 去查，并把实际查的段名回写 `name`，界面上看到的名字必须是真的那个。 |
+| 371 | R-952dec7c | 有闸 | test:landscape-webserver:upsc_blank_name_resolves_to_default_ups_and_writes_back | - 零参 `upsc` 会报 `invalid UPS definition`：`ups_name` 留空一律按 NUT 默认段 `ups` 去查，并把实际查的段名回写 `name`，界面上看到的名字必须是真的那个。 |
 | 374 | R-bf500b06 | 人工 | — | - 220 无 UPS、`sda` 是 QEMU 虚拟盘（`smart_support.available=false`），正样本（`on_battery`/`low_battery`、真实温度与坏道）在本机阻塞，只能验… |
 | 378 | R-a845c1ef | 部分 | test:landscape-webserver:names_must_be_iface_safe test:landscape-webserver:bond_cannot_be_its_own_slave | - 一台机器只允许一个聚合口：已存在聚合口时再建一律 `409 bonding.conflict`，换成员或换模式必须先拆再建，不做「就地改成员」。聚合口名 1–15 位 `[A-Za-z0-9_-]`，禁止 `br-l… |
 | 379 | R-c32cc8b7 | 有闸 | test:landscape-webserver:only_lacp_and_active_backup_among_all_kernel_modes test:landscape-webserver:only_two_modes_are_accepted | - 只提供两种模式：`802.3ad`（LACP，需要交换机侧 trunk/聚合组）与 `active-backup`（主备）。其余模式不提供，理由写在专题文档里（`balance-rr` 会造成报文乱序、`broadc… |
