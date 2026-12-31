@@ -293,20 +293,12 @@ fn v6_covered(ip: Ipv6Addr, cidr: &str) -> bool {
     (u128::from(ip) & mask) == (u128::from(base) & mask)
 }
 
-async fn apply(
+fn build_nft_script(
     config: &ManagementAccessConfig,
     https_port: u16,
     allow_tailscale: bool,
     allow_zerotier: bool,
-) -> Result<(), String> {
-    // Tear down the previous generation first. A missing table is the normal
-    // first-run result and is intentionally ignored.
-    let _ = run_nft_script(&format!("delete table inet {NFT_TABLE}")).await;
-
-    if !config.enabled {
-        return Ok(());
-    }
-
+) -> String {
     let mut script = String::new();
     script.push_str(&format!("add table inet {NFT_TABLE}\n"));
     script.push_str(&format!(
@@ -350,6 +342,24 @@ async fn apply(
     script.push_str(&format!(
         "add rule inet {NFT_TABLE} input tcp dport {{ 22, {https_port} }} drop\n"
     ));
+    script
+}
+
+async fn apply(
+    config: &ManagementAccessConfig,
+    https_port: u16,
+    allow_tailscale: bool,
+    allow_zerotier: bool,
+) -> Result<(), String> {
+    // Tear down the previous generation first. A missing table is the normal
+    // first-run result and is intentionally ignored.
+    let _ = run_nft_script(&format!("delete table inet {NFT_TABLE}")).await;
+
+    if !config.enabled {
+        return Ok(());
+    }
+
+    let script = build_nft_script(config, https_port, allow_tailscale, allow_zerotier);
     run_nft_script(&script).await
 }
 
@@ -438,6 +448,21 @@ mod tests {
 
         std::fs::write(&path, r#"{"panel_access":false}"#).unwrap();
         assert!(!tailscale_panel_access(dir.path()), "explicit off is honored");
+    }
+
+    #[test]
+    fn management_access_script_drops_tailscale_allow_when_disabled() {
+        let config = ManagementAccessConfig {
+            enabled: true,
+            ipv4_cidrs: vec!["10.0.0.0/24".into()],
+            ipv6_cidrs: vec![],
+        };
+        let on = build_nft_script(&config, 8443, true, false);
+        let off = build_nft_script(&config, 8443, false, false);
+        assert!(on.contains("iifname \"tailscale0\" tcp dport 8443 accept"));
+        assert!(!off.contains("tailscale0"));
+        assert!(off.contains("ip saddr @mgmt4 accept"));
+        assert!(!off.contains("iifname \"zt*\""));
     }
 
     #[test]

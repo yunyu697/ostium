@@ -572,7 +572,8 @@ async function openUpdatePanel(announce = false) {
 
 async function installVersion(version?: string) {
   const raw = version ?? targetVersion.value;
-  const target = raw.trim().replace(/^v/, "");
+  const latest = (releaseInfo.value?.latest ?? "").trim().replace(/^v/, "");
+  const target = raw.trim().replace(/^v/, "") || latest;
   if (!target) {
     message.warning(t("mosquitto.version_required"));
     return;
@@ -628,6 +629,25 @@ onMounted(async () => {
       </div>
       <div class="mq-head">
         <PageFresh @refresh="refresh" />
+        <!-- 页头顺序：刷新 → 检查更新 → 启动/停止；配置保存独立成组 -->
+        <NButton
+          v-if="snapshot.installed"
+          size="small"
+          :loading="updateBusy"
+          :disabled="updateBusy"
+          @click="openUpdatePanel(false)"
+        >
+          {{ checkUpdateText }}
+        </NButton>
+        <NButton
+          v-if="snapshot.installed"
+          size="small"
+          :disabled="Boolean(busy)"
+          :loading="busy === 'start' || busy === 'stop'"
+          @click="toggleRunning"
+        >
+          {{ snapshot.running ? t("mosquitto.stop") : t("mosquitto.start") }}
+        </NButton>
         <div class="save-line" :data-on="String(changed_count > 0)">
           <span class="save-line__t">
             {{
@@ -664,26 +684,6 @@ onMounted(async () => {
             {{ t("mosquitto.install") }}
           </NButton>
         </div>
-        <!-- 服务启停属于对象级动作，不是「账号段」的动作：放段头会被读成停账号 -->
-        <NButton
-          v-if="snapshot.installed"
-          size="small"
-          :disabled="Boolean(busy)"
-          :loading="busy === 'start' || busy === 'stop'"
-          @click="toggleRunning"
-        >
-          {{ snapshot.running ? t("mosquitto.stop") : t("mosquitto.start") }}
-        </NButton>
-        <!-- 版本入口：旧页在页头有「检查更新 / 有新版本」，四段重写时不能顺手丢掉 -->
-        <NButton
-          v-if="snapshot.installed"
-          size="small"
-          :loading="updateBusy"
-          :disabled="updateBusy"
-          @click="openUpdatePanel(false)"
-        >
-          {{ checkUpdateText }}
-        </NButton>
       </div>
     </div>
 
@@ -987,7 +987,7 @@ onMounted(async () => {
           <NButton
             type="primary"
             :loading="updateBusy"
-            :disabled="!targetVersion.trim()"
+            :disabled="!targetVersion.trim() && !releaseInfo?.latest"
             @click="installVersion()"
           >
             {{ t("mosquitto.install_target") }}

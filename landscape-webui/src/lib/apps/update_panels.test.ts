@@ -14,6 +14,7 @@ import zhAdguard from "@/i18n/zh/adguard.ts?raw";
 import enAdguard from "@/i18n/en/adguard.ts?raw";
 import zhFrp from "@/i18n/zh/frp/index.ts?raw";
 import enFrp from "@/i18n/en/frp/index.ts?raw";
+import systemUpdateApi from "@/api/systemUpdate.ts?raw";
 
 function between(source: string, start: string, end: string): string {
   const a = source.indexOf(start);
@@ -165,5 +166,32 @@ describe("update panels", () => {
     expect(appDetail).toContain('class="kh-checking"');
     expect(appDetail).toContain("apps.update.checking");
     expect(appDetail).toContain("apps.kernel.checking");
+  });
+
+  it("update check reads server cache and panel opens without update", () => {
+    expect(systemUpdateApi).toContain("refresh = false");
+    expect(systemUpdateApi).toContain(
+      'api.post("/check", { channel, refresh }',
+    );
+    expect(updateStore).toContain("function openPanel(checkNow = true)");
+    expect(updateStore).toContain("panelOpen.value = true;");
+    expect(updateStore).toContain(
+      "if (checkNow && notify.value) void check(false);",
+    );
+
+    for (const key of [
+      "about.update.channel",
+      "about.update.source",
+      "about.update.version",
+      "about.update.notify",
+      "store.job",
+      "up-job",
+    ]) {
+      expect(updatePanel, `update panel missing ${key}`).toContain(key);
+    }
+    expect(updatePanel).not.toMatch(
+      /v-if="[^"]*update_available[^"]*"[^>]*class="update-panel"/,
+    );
+    expect(updatePanel).toContain('v-model:show="store.panelOpen"');
   });
 });

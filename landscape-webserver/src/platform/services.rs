@@ -61,10 +61,21 @@ pub struct ServiceStatus {
     pub health: bool,
 }
 
+fn dpkg_status_installed(status: &str) -> bool {
+    status.lines().any(|line| {
+        let line = line.trim();
+        line == "install ok installed" || line == "Status: install ok installed"
+    })
+}
+
+fn service_health(running: bool, ports_open: &[bool]) -> bool {
+    running && ports_open.iter().all(|open| *open)
+}
+
 async fn package_installed(package: &str) -> bool {
     run_timeout("dpkg-query", &["-W", "-f=${Status}", package], 10)
         .await
-        .map(|(code, out, _)| code == 0 && out.contains("install ok installed"))
+        .map(|(code, out, _)| code == 0 && dpkg_status_installed(&out))
         .unwrap_or(false)
 }
 
@@ -90,15 +101,13 @@ async fn port_open(port: u16) -> bool {
 pub async fn status_of(p: &Preset) -> ServiceStatus {
     let installed = package_installed(p.package).await;
     let (running, enabled) = unit_state(p.unit).await;
-    let mut health = running;
-    if health {
+    let mut port_checks = Vec::with_capacity(p.ports.len());
+    if running {
         for port in p.ports {
-            if !port_open(*port).await {
-                health = false;
-                break;
-            }
+            port_checks.push(port_open(*port).await);
         }
     }
+    let health = service_health(running, &port_checks);
     ServiceStatus {
         id: p.id,
         name: p.name,
@@ -269,5 +278,20 @@ mod tests {
     fn unknown_service_is_none() {
         assert!(preset("nginx").is_none());
         assert_eq!(preset("mosquitto").unwrap().ports, &[1883]);
+    }
+
+    #[test]
+    fn health_requires_active_unit_and_open_ports() {
+        assert!(!service_health(false, &[true, true]));
+        assert!(!service_health(true, &[true, false]));
+        assert!(service_health(true, &[true, true]));
+    }
+
+    #[test]
+    fn installed_requires_dpkg_install_ok() {
+        assert!(dpkg_status_installed("install ok installed"));
+        assert!(dpkg_status_installed("Status: install ok installed\n"));
+        assert!(!dpkg_status_installed("Status: deinstall ok config-files"));
+        assert!(!dpkg_status_installed(""));
     }
 }

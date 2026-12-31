@@ -49,10 +49,10 @@
 | 132 | R-fd5a7dcc | 无闸待补 | — | 8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端… |
 | 133 | R-d9761c97 | 有闸 | script:scripts/check_rule_static.py | 9. 提交前钩子只在本机生效：新克隆或新机器必须先 `git config core.hooksPath .githooks`，否则 `tools/audit.py` 根本不会跑。钩子探测解释器按 `python3 → … |
 | 134 | R-47cf9817 | 有闸 | script:scripts/check_rule_static.py | 10. 门禁矩阵必须覆盖到**每个会跑测试的包**：`test-core-engine`=`cargo test --locked -p landscape-core`、`test-daemon`=`cargo test… |
-| 160 | R-7aeadcbf | 无闸待补 | — | - 设置中必须有“通过 Tailscale 访问 Ostium”，默认勾选；关闭时撤销对应管理面放行。 |
+| 160 | R-7aeadcbf | 有闸 | vitest:src/lib/apps/tailscale_access.test.ts:tailscale+panel+access+defaults+on+and+switches+off test:landscape-webserver:tailscale_panel_access_defaults_on_and_follows_the_profile test:landscape-webserver:management_access_script_drops_tailscale_allow_when_disabled | - 设置中必须有“通过 Tailscale 访问 Ostium”，默认勾选；关闭时撤销对应管理面放行。 |
 | 161 | R-50af201c | 无闸待补 | — | - 运行态、节点身份、网络与对端信息必须来自真实 CLI/API，不伪造在线状态。 |
-| 162 | R-64e4aceb | 无闸待补 | — | - 必须支持多个已登录 tailnet：账号列表来自 `tailscale switch --list --json`，不得在 profile 里复制多份 auth key；切换走 `tailscale switch <… |
-| 168 | R-6aa786fb | 无闸待补 | — | - 健康 = unit active 且声明端口可连；`installed` 取 `dpkg -s` 的 `Status: install ok installed`，不得只看 unit 存在。 |
+| 162 | R-64e4aceb | 有闸 | test:landscape-webserver:tailnets_come_from_tailscale_switch_list_json | - 必须支持多个已登录 tailnet：账号列表来自 `tailscale switch --list --json`，不得在 profile 里复制多份 auth key；切换走 `tailscale switch <… |
+| 168 | R-6aa786fb | 有闸 | test:landscape-webserver:health_requires_active_unit_and_open_ports test:landscape-webserver:installed_requires_dpkg_install_ok | - 健康 = unit active 且声明端口可连；`installed` 取 `dpkg -s` 的 `Status: install ok installed`，不得只看 unit 存在。 |
 | 169 | R-1f4c5eb5 | 无闸待补 | — | - Compose 项目目录固定 `LAND_HOME_PATH/compose/<name>`；名称只允许字母、数字、下划线、短横线（1–32）；保存前必须 `docker compose config -q`，失败不… |
 | 170 | R-75be5cf0 | 人工 | — | - Compose 模板（netdata / Home Assistant / Zigbee2MQTT / ESPHome）只是新建时的 YAML 起点，不替用户编配置；模板可写 `open_port` 到项目旁 `os… |
 | 171 | R-05fae775 | 无闸待补 | — | - netdata 不走 Debian apt 预设（trixie 无包），固定用 Compose 外链；默认镜像走 `docker.m.daocloud.io/netdata/netdata:stable`（上游 `n… |
@@ -67,7 +67,7 @@
 | 193 | R-7db38f7a | 无闸待补 | — | - `armed` 状态取消只清会话、不重启；`applied` 状态回滚必须先写回基线再请求重启。非 Linux 环境不提供自动重启，接口直接拒绝，不得假装成功。 |
 | 194 | R-851cb3e2 | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 会话文件损坏、id 不合法、快照缺失都必须在写任何初始化文件前拒绝；基线写入失败时不得留下半写入的 `ostium_init.toml`。 |
 | 198 | R-65d0ec8a | 部分 | test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload | - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed255… |
-| 199 | R-816294bc | 无闸待补 | — | - 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。 |
+| 199 | R-816294bc | 有闸 | vitest:src/lib/apps/update_panels.test.ts:update+check+reads+server+cache+and+panel+opens+without+update | - 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。 |
 | 201 | R-b898c269 | 无闸待补 | — | - 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/… |
 | 202 | R-971197c9 | 无闸待补 | — | - 更新脚本必须跑在独立 systemd transient unit 中，不能留在 `ostium.service` 的 cgroup，否则 restart 会把脚本自身杀掉；失败路径必须清 `install.lock… |
 | 204 | R-1b5c184b | 有闸 | script:scripts/check_rule_static.py | - 手工 220 发布只走 `scripts/release_220.sh`；门禁通过后也必须把源码重新同步到构建副本 `~/landscape-build` 再编译，不能只依赖门禁脚本，因为门禁在仓库内跑，不会同步副本… |
@@ -90,7 +90,7 @@
 | 243 | R-23ddcd20 | 无闸待补 | — | - 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；`persistence_location` 由 Debian 主配置提供，托管片段不得重复写。密码库固定 `… |
 | 244 | R-61446d12 | 有闸 | test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards | - 监听端口只允许 1024–65535，并避开面板、DNS 与 AdGuard 端口；绑定只允许 `0.0.0.0` 或 `127.0.0.1`。关闭匿名访问前必须至少有一个密码用户；删除最后一个用户时若匿名已关闭必须… |
 | 245 | R-7eb68781 | 无闸待补 | — | - 保存配置先写临时文件再原子替换；服务运行中保存会重启，重启失败必须恢复旧配置并重启旧端口。安装、指定版本更新/降级失败必须尝试回滚原版本。 |
-| 247 | R-59723706 | 无闸待补 | — | - 页头操作顺序同 §3：刷新 → 检查更新 → 启动/停止；状态卡只放安装、日志与卸载。更新面板必须有当前版本、最新版本、更新源、指定版本选择器、更新提醒开关；无更新也能打开，清空选择器装最新版。 |
+| 247 | R-59723706 | 有闸 | vitest:src/lib/apps/mosquitto_rules.test.ts:header+order+and+update+panel+fields | - 页头操作顺序同 §3：刷新 → 检查更新 → 启动/停止；状态卡只放安装、日志与卸载。更新面板必须有当前版本、最新版本、更新源、指定版本选择器、更新提醒开关；无更新也能打开，清空选择器装最新版。 |
 | 254 | R-6b13604d | 无闸待补 | — | - 安装与版本只认 Debian apt：包 `fail2ban`、unit `fail2ban.service`；指定版本必须是 `apt-cache madison` 真实存在的版本，安装/降级失败回滚原版本。 |
 | 256 | R-cb81df26 | 部分 | test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches | - 固定三条 jail：`sshd`（22）、`ostium-auth`（80/443，含 Ostium 面板登录与门户上游登录失败）、`mosquitto-auth`（1883）；每条可独立启停，默认开启，任意一条配置… |
 | 257 | R-c9acaaed | 部分 | test:landscape-webserver:formats_auth_log_line_sanitized | - Ostium 登录失败与门户上游登录失败（`POST` 路径含 `login` 的 401/403）写 `/var/log/ostium/auth.log`，单行 `YYYY-MM-DD HH:MM:SS ostiu… |

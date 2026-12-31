@@ -763,8 +763,13 @@ pub async fn tailscale_snapshot() -> serde_json::Value {
     let prefs = ts_json(&["debug", "prefs"]).await.unwrap_or(serde_json::Value::Null);
     let tailnets = ts_json(&["switch", "--list", "--json"]).await;
     let mut view = ts_view(&raw, &prefs);
-    view["tailnets"] = tailnets
-        .as_ref()
+    view["tailnets"] = json!(tailnets_view(tailnets.as_ref()));
+    view["active_tailnet"] = active_tailnet(tailnets.as_ref());
+    view
+}
+
+fn tailnets_view(tailnets: Option<&serde_json::Value>) -> Vec<serde_json::Value> {
+    tailnets
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default()
         .into_iter()
@@ -777,15 +782,15 @@ pub async fn tailscale_snapshot() -> serde_json::Value {
                 "selected": ts_bool(&t, "selected"),
             })
         })
-        .collect::<Vec<_>>()
-        .into();
-    view["active_tailnet"] = tailnets
-        .as_ref()
+        .collect()
+}
+
+fn active_tailnet(tailnets: Option<&serde_json::Value>) -> serde_json::Value {
+    tailnets
         .and_then(|v| v.as_array())
         .and_then(|a| a.iter().find(|t| ts_bool(t, "selected")))
         .map(|t| json!(ts_text(t, "id")))
-        .unwrap_or(serde_json::Value::Null);
-    view
+        .unwrap_or(serde_json::Value::Null)
 }
 
 // ---------------------------------------------------------------- ZeroTier 运行态
@@ -1711,7 +1716,10 @@ pub async fn tailscale_switch(id: &str) -> Result<serde_json::Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_resource_props, readable_update_source, zerotier_network_row, zt_port_free};
+    use super::{
+        active_tailnet, parse_resource_props, readable_update_source, tailnets_view,
+        zerotier_network_row, zt_port_free,
+    };
 
     #[test]
     fn resource_props_ignore_unset_and_unlimited() {
@@ -1772,6 +1780,27 @@ mod tests {
         let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
         assert!(!production.contains("\"zt0\""));
         assert!(production.contains(".map(|n| zerotier_network_row(&n))"));
+    }
+
+    #[test]
+    fn tailnets_come_from_tailscale_switch_list_json() {
+        let fixture = serde_json::json!([
+            {"id": "-abc", "nickname": "work", "tailnet": "x", "account": "a", "selected": false},
+            {"id": "def", "nickname": "home", "tailnet": "y", "account": "a", "selected": true}
+        ]);
+        let list = tailnets_view(Some(&fixture));
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0]["id"], "-abc");
+        assert_eq!(list[1]["selected"], true);
+        assert_eq!(active_tailnet(Some(&fixture)), serde_json::json!("def"));
+        assert!(tailnets_view(None).is_empty());
+        assert_eq!(active_tailnet(None), serde_json::Value::Null);
+
+        let src = include_str!("runtime.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(production.contains("ts_json(&[\"switch\", \"--list\", \"--json\"])"));
+        assert!(production.contains("tailnets_view(tailnets.as_ref())"));
+        assert!(production.contains("active_tailnet(tailnets.as_ref())"));
     }
 
     #[cfg(target_os = "linux")]

@@ -43,10 +43,10 @@ R-a2460268	人工		改 §1.2 状态与 wave-N tag 时机属流程
 R-fd5a7dcc	无闸待补		测｜平台层只走 /api/v1/platform/* 且状态来自 systemctl/compose/sha256
 R-d9761c97	有闸	script:scripts/check_rule_static.py	check_rule_static：core.hooksPath 必须 .githooks
 R-47cf9817	有闸	script:scripts/check_rule_static.py	check_rule_static：新增 test-rest 覆盖 gateway/metric/macro/migration/protobuf 5 包；dns/ebpf 需特权，仍为缺口（每次跑打印 ⏳）
-R-7aeadcbf	无闸待补		测｜Tailscale 设置项默认勾选，关闭撤销放行
+R-7aeadcbf	有闸	vitest:src/lib/apps/tailscale_access.test.ts:tailscale+panel+access+defaults+on+and+switches+off test:landscape-webserver:tailscale_panel_access_defaults_on_and_follows_the_profile test:landscape-webserver:management_access_script_drops_tailscale_allow_when_disabled	锁设置项默认勾选与保存载荷；后端缺省/旧档案视为放行；关闭时 nft 脚本不生成 tailscale0 放行规则
 R-50af201c	无闸待补		测｜运行态来自真实 CLI/API
-R-64e4aceb	无闸待补		测｜多 tailnet 列表来自 tailscale switch --list --json
-R-6aa786fb	无闸待补		测｜健康 = unit active 且端口可连；installed 取 dpkg -s
+R-64e4aceb	有闸	test:landscape-webserver:tailnets_come_from_tailscale_switch_list_json	锁 tailnets 从 tailscale switch --list --json 解析出 id/nickname/tailnet/account/selected，active_tailnet 取 selected 项
+R-6aa786fb	有闸	test:landscape-webserver:health_requires_active_unit_and_open_ports test:landscape-webserver:installed_requires_dpkg_install_ok	锁通用服务外壳 health = unit active 且所有声明端口可连；installed 以 dpkg Status install ok installed 判定
 R-1f4c5eb5	无闸待补		测｜compose 目录名规则与保存前 config -q
 R-75be5cf0	人工		模板不替用户编配置属产品口径
 R-05fae775	无闸待补		测｜netdata 固定 Compose 外链与默认镜像源
@@ -61,7 +61,7 @@ R-f2e0fe71	无闸待补		测｜看门狗锁目录互斥
 R-7db38f7a	无闸待补		测｜armed 取消不重启；applied 先写回基线
 R-851cb3e2	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜非法 id 已拒；会话文件损坏/快照缺失写前拒绝与基线写入失败不留半写入未覆盖
 R-65d0ec8a	部分	test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload	测｜清单 sha/架构校验与 Ed25519 验签已锁；固定 GitHub 源与 stable/beta 发布列表过滤在 async fetch 未覆盖
-R-816294bc	无闸待补		测｜检查更新无更新也打开面板
+R-816294bc	有闸	vitest:src/lib/apps/update_panels.test.ts:update+check+reads+server+cache+and+panel+opens+without+update	锁 store.openPanel 默认 check(false) 读缓存、systemUpdate API 默认 refresh=false，UpdatePanel 含当前/最新/通道/源/版本/提醒/任务进度且按 panelOpen 打开
 R-b898c269	无闸待补		测｜两槽位原子替换顺序
 R-971197c9	无闸待补		测｜更新脚本跑独立 transient unit
 R-1b5c184b	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 先 wsl_sync_tree 再 cargo build
@@ -84,7 +84,7 @@ R-4b0349ea	无闸待补		测｜mosquitto 版本只认 apt-cache madison
 R-23ddcd20	无闸待补		测｜托管配置落 /etc/mosquitto/conf.d/ostium.conf
 R-61446d12	有闸	test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards	端口范围/保留端/绑定白名单/关匿名须有用户/删最后用户须拒 均已锁
 R-7eb68781	无闸待补		测｜配置原子替换与重启失败回滚
-R-59723706	无闸待补		测｜页头按钮顺序与更新面板字段
+R-59723706	有闸	vitest:src/lib/apps/mosquitto_rules.test.ts:header+order+and+update+panel+fields	锁 Mosquitto 页头刷新→检查更新→启停顺序，日志卸载不入页头；更新面板五字段；清空选择器回退最新版
 R-6b13604d	无闸待补		测｜fail2ban 版本只认 apt-cache madison
 R-cb81df26	部分	test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches	三 jail 名/端口/默认开启/独立启停已锁；单条配置错不拖垮整服务未覆盖
 R-c9acaaed	部分	test:landscape-webserver:formats_auth_log_line_sanitized	单行格式/字段清洗/48 截断已锁；0700/0600 建文件与 portal 401/403 写日志未覆盖
