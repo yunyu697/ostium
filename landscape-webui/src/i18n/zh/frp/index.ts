@@ -89,4 +89,22 @@ export default {
   proxy_remote_required: "TCP / UDP 必须填写 1–65535 的远端端口。",
   proxy_remote_duplicate: "远端端口与其他代理重复。",
   proxy_domain_required: "HTTP / HTTPS 至少填写自定义域名或子域名。",
+  anchor_what:
+    "内网穿透：把本机或 LAN 里的服务经 frps 服务端映射到公网，外部按服务端地址加远端端口访问。",
+  anchor_layer:
+    "出向的外层通道：不参与 Flow 与防火墙判定，是一条独立的反向隧道（frpc 主动连 frps）。",
+  anchor_impact:
+    "被这条隧道暴露出去的内网服务：暴露哪几个端口、走 TCP 还是 UDP / HTTP，取决于下面的代理条目。",
+  anchor_effective_loading: "正在读取 frpc 状态…",
+  anchor_effective_unknown: "读不到 frpc 状态，先刷新或看页面顶部提示",
+  anchor_effective_unsupported: "当前主机不是 Linux，frpc 不可用",
+  anchor_effective_not_installed: "未安装：还没有 frpc 客户端",
+  anchor_effective_running:
+    "运行中 · {proxies} 个代理 · 服务端 {server}:{port}",
+  anchor_effective_stopped:
+    "已安装未运行 · 服务端 {server}:{port}（外部此刻连不上）",
+  anchor_step_service: "内网服务",
+  anchor_step_client: "frpc 客户端",
+  anchor_step_server: "frps 服务端",
+  anchor_step_public: "公网入口",
 };

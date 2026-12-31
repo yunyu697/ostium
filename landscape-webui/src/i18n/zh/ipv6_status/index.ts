@@ -106,4 +106,20 @@ export default {
   error: "读取 IPv6 状态失败",
   retry: "重试",
   empty_ifaces: "没有可显示的接口",
+  anchor_what:
+    "IPv6 地址与前缀：上游把一段前缀委派给本机（PD），本机再切给各接口，LAN 靠 RA 把地址发给设备。",
+  anchor_layer:
+    "地址层：比路由更靠前，先有前缀与地址才谈 IPv6 路由与转发；静态映射不在这页。",
+  anchor_impact:
+    "持有全局地址的接口与 LAN 设备：前缀失效或 LAN 未启用时，IPv6 侧只剩链路本地地址可用。",
+  anchor_effective_loading: "正在读取 IPv6 状态…",
+  anchor_effective_unknown: "读不到 IPv6 状态，先刷新或看页面顶部提示",
+  anchor_effective_loaded:
+    "上游 PD {pd} 条 · {ifaces}/{total} 个接口有全局地址 · LAN {lan}",
+  anchor_lan_on: "已启用",
+  anchor_lan_off: "未启用",
+  anchor_step_pd: "上游 PD 前缀",
+  anchor_step_delegate: "前缀委派",
+  anchor_step_iface: "接口全局地址",
+  anchor_step_lan: "LAN RA 下发",
 };

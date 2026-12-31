@@ -118,4 +118,21 @@ export default {
   error: "Failed to read IPv6 state",
   retry: "Retry",
   empty_ifaces: "No interfaces to show",
+  anchor_what:
+    "IPv6 prefixes and addresses: upstream delegates a prefix to this box (PD), it is split across interfaces, and LAN devices get addresses via RA.",
+  anchor_layer:
+    "Address layer: earlier than routing — prefixes and addresses come first; static mappings live elsewhere.",
+  anchor_impact:
+    "Interfaces and LAN devices holding global addresses: if the prefix expires or LAN IPv6 is off, only link-local addresses remain.",
+  anchor_effective_loading: "Reading IPv6 status…",
+  anchor_effective_unknown:
+    "IPv6 status unavailable — refresh or check the notice above",
+  anchor_effective_loaded:
+    "Upstream PD {pd} · {ifaces}/{total} interfaces with global addresses · LAN {lan}",
+  anchor_lan_on: "enabled",
+  anchor_lan_off: "disabled",
+  anchor_step_pd: "Upstream PD prefix",
+  anchor_step_delegate: "Prefix delegation",
+  anchor_step_iface: "Interface global address",
+  anchor_step_lan: "LAN RA",
 };

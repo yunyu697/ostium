@@ -73,4 +73,20 @@ export default {
   copied: "配置已复制",
   copy_failed: "浏览器不允许写剪贴板，请手动全选复制。",
   peer_not_exportable: "该对端来自系统已有配置，没有本机保存的私钥，无法导出。",
+  anchor_what:
+    "把路由器做成 WireGuard 服务端：在本机建一个隧道接口，给每个对端分配隧道地址与密钥，流量从对端经隧道进 LAN 或出 WAN。",
+  anchor_layer:
+    "隧道层最外一格：先于 Flow 与防火墙把远端设备放进网内，之后才按地址做策略与 NAT。",
+  anchor_impact:
+    "从隧道进来的对端流量：能访问哪些内网地址、能否经 WAN 出去，取决于这里的地址段与「允许访问 LAN」。",
+  anchor_effective_loading: "正在读取 WireGuard 状态…",
+  anchor_effective_unknown: "读不到 WireGuard 状态，先刷新或看页面顶部提示",
+  anchor_effective_unsupported: "当前主机不是 Linux，WireGuard 不可用",
+  anchor_effective_not_installed: "未安装：还没有隧道接口",
+  anchor_effective_running: "运行中 · {peers} 个对端 · 监听 {port}",
+  anchor_effective_stopped: "已安装未运行 · 监听 {port}（对端此刻连不上）",
+  anchor_step_tunnel: "隧道接口",
+  anchor_step_peer: "对端",
+  anchor_step_lan: "允许访问 LAN",
+  anchor_step_egress: "出口 / 策略",
 };

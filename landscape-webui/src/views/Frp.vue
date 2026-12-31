@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import {
   get_frp,
   get_frp_logs,
@@ -448,6 +449,37 @@ async function loadPanelHint() {
   }
 }
 
+/* U3-F5 概念锚点：四段解释 + 路径条，生效值只报真读数。 */
+const anchor_effective = computed(() => {
+  if (!snapshot.value.supported) {
+    return t("frp.anchor_effective_unsupported");
+  }
+  if (loading.value && !snapshot.value.installed) {
+    return t("frp.anchor_effective_loading");
+  }
+  if (loadError.value && !snapshot.value.installed) {
+    return t("frp.anchor_effective_unknown");
+  }
+  if (!snapshot.value.installed) {
+    return t("frp.anchor_effective_not_installed");
+  }
+  const key = snapshot.value.running
+    ? "frp.anchor_effective_running"
+    : "frp.anchor_effective_stopped";
+  return t(key, {
+    proxies: proxies.value.length,
+    server: snapshot.value.config.server_addr || "—",
+    port: snapshot.value.config.server_port,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("frp.anchor_step_service") },
+  { label: t("frp.anchor_step_client"), active: true },
+  { label: t("frp.anchor_step_server") },
+  { label: t("frp.anchor_step_public") },
+]);
+
 onMounted(async () => {
   await refresh();
   if (snapshot.value.installed) {
@@ -466,6 +498,14 @@ onMounted(async () => {
       </div>
       <PageFresh @refresh="refresh" />
     </div>
+
+    <ConceptAnchor
+      :what="t('frp.anchor_what')"
+      :layer="t('frp.anchor_layer')"
+      :impact="t('frp.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <div v-if="loadError" class="frp-alert">{{ loadError }}</div>
     <div v-if="!snapshot.supported" class="frp-alert">

@@ -10,6 +10,7 @@ import { useRouter } from "vue-router";
 
 import { get_route_status } from "@/api/route/status";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { useIfaceNodeStore } from "@/stores/iface_node";
 
@@ -417,6 +418,31 @@ function openOps(row: IfaceRouteRow) {
   }
   router.push({ path: "/net-settings", query: { iface: row.name } });
 }
+
+/* U3-F5 概念锚点：四段解释 + 路径条，生效值只报真读数。 */
+const anchor_effective = computed(() => {
+  if (error.value && totalEntries.value === 0) {
+    return t("routing_forward.anchor_effective_unknown");
+  }
+  if (loading.value && totalEntries.value === 0) {
+    return t("routing_forward.anchor_effective_loading");
+  }
+  if (totalEntries.value === 0) {
+    return t("routing_forward.anchor_effective_empty");
+  }
+  return t("routing_forward.anchor_effective_loaded", {
+    v4: counts.value.v4,
+    v6: counts.value.v6,
+    defaults: defaultIfaces.value.length,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("routing_forward.anchor_step_dst") },
+  { label: t("routing_forward.anchor_step_table"), active: true },
+  { label: t("routing_forward.anchor_step_iface") },
+  { label: t("routing_forward.anchor_step_default") },
+]);
 </script>
 
 <template>
@@ -429,6 +455,14 @@ function openOps(row: IfaceRouteRow) {
       <span class="pg-sp" />
       <PageFresh @refresh="refresh" />
     </div>
+
+    <ConceptAnchor
+      :what="t('routing_forward.anchor_what')"
+      :layer="t('routing_forward.anchor_layer')"
+      :impact="t('routing_forward.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <n-alert v-if="error" type="error" :title="t('routing_forward.error')">
       <n-flex align="center" justify="space-between" :size="12">

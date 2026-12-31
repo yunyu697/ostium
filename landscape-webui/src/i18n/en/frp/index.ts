@@ -92,4 +92,23 @@ export default {
   proxy_remote_required: "TCP / UDP require a remote port in 1–65535.",
   proxy_remote_duplicate: "That remote port is already used by another proxy.",
   proxy_domain_required: "HTTP / HTTPS require custom domains or a subdomain.",
+  anchor_what:
+    "Reverse proxy: services on this host or the LAN are published through an frps server, reachable from outside via the server address and remote port.",
+  anchor_layer:
+    "Outer outbound channel: not part of Flow or firewall matching — an independent reverse tunnel where frpc dials out to frps.",
+  anchor_impact:
+    "The LAN services this tunnel exposes: which ports, and TCP vs UDP / HTTP, come from the proxy entries below.",
+  anchor_effective_loading: "Reading frpc status…",
+  anchor_effective_unknown:
+    "frpc status unavailable — refresh or check the notice above",
+  anchor_effective_unsupported: "This host is not Linux — frpc is unavailable",
+  anchor_effective_not_installed: "Not installed: no frpc client yet",
+  anchor_effective_running:
+    "Running · {proxies} proxies · server {server}:{port}",
+  anchor_effective_stopped:
+    "Installed but stopped · server {server}:{port} (outside cannot connect now)",
+  anchor_step_service: "Local service",
+  anchor_step_client: "frpc client",
+  anchor_step_server: "frps server",
+  anchor_step_public: "Public entry",
 };

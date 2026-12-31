@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import {
   add_wireguard_peer,
   delete_wireguard_peer,
@@ -266,6 +267,36 @@ function formatBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
+/* U3-F5 概念锚点：四段解释 + 路径条，生效值只报真读数，未装/读不到各给一句。 */
+const anchor_effective = computed(() => {
+  if (!snapshot.value.supported) {
+    return t("wireguard.anchor_effective_unsupported");
+  }
+  if (loading.value && !snapshot.value.installed) {
+    return t("wireguard.anchor_effective_loading");
+  }
+  if (loadError.value && !snapshot.value.installed) {
+    return t("wireguard.anchor_effective_unknown");
+  }
+  if (!snapshot.value.installed) {
+    return t("wireguard.anchor_effective_not_installed");
+  }
+  const key = snapshot.value.up
+    ? "wireguard.anchor_effective_running"
+    : "wireguard.anchor_effective_stopped";
+  return t(key, {
+    peers: snapshot.value.peers.length,
+    port: snapshot.value.listen_port,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("wireguard.anchor_step_tunnel"), active: true },
+  { label: t("wireguard.anchor_step_peer") },
+  { label: t("wireguard.anchor_step_lan") },
+  { label: t("wireguard.anchor_step_egress") },
+]);
+
 onMounted(refresh);
 </script>
 
@@ -278,6 +309,14 @@ onMounted(refresh);
       </div>
       <PageFresh @refresh="refresh" />
     </div>
+
+    <ConceptAnchor
+      :what="t('wireguard.anchor_what')"
+      :layer="t('wireguard.anchor_layer')"
+      :impact="t('wireguard.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <div v-if="loadError" class="wg-alert">{{ loadError }}</div>
     <div v-if="!snapshot.supported" class="wg-alert">

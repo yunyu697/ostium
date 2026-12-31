@@ -16,6 +16,7 @@ import { get_route_status } from "@/api/route/status";
 import ListTable from "@/components/common/ListTable.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import { is_test_iface, type NetDev } from "@/lib/network/dev";
 import { link_label } from "@/lib/wan/wan_link";
 import { useIfaceNodeStore } from "@/stores/iface_node";
@@ -453,6 +454,31 @@ onMounted(async () => {
 onUnmounted(() => {
   if (timer) window.clearInterval(timer);
 });
+
+/* U3-F5 概念锚点：四段解释 + 路径条，生效值只报真读数。 */
+const anchor_effective = computed(() => {
+  if (loading.value && pdCount.value === 0 && globalIfaces.value.length === 0) {
+    return t("ipv6_status.anchor_effective_loading");
+  }
+  if (error.value && pdCount.value === 0 && globalIfaces.value.length === 0) {
+    return t("ipv6_status.anchor_effective_unknown");
+  }
+  return t("ipv6_status.anchor_effective_loaded", {
+    pd: pdCount.value,
+    ifaces: globalIfaces.value.length,
+    total: ifaceNames.value.length,
+    lan: lanEnabled.value
+      ? t("ipv6_status.anchor_lan_on")
+      : t("ipv6_status.anchor_lan_off"),
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("ipv6_status.anchor_step_pd") },
+  { label: t("ipv6_status.anchor_step_delegate"), active: true },
+  { label: t("ipv6_status.anchor_step_iface") },
+  { label: t("ipv6_status.anchor_step_lan") },
+]);
 </script>
 
 <template>
@@ -465,6 +491,14 @@ onUnmounted(() => {
       <span class="pg-sp" />
       <PageFresh @refresh="refresh" />
     </div>
+
+    <ConceptAnchor
+      :what="t('ipv6_status.anchor_what')"
+      :layer="t('ipv6_status.anchor_layer')"
+      :impact="t('ipv6_status.anchor_impact')"
+      :effective="anchor_effective"
+      :steps="anchor_steps"
+    />
 
     <NAlert v-if="error" type="error" :bordered="false" class="v6-alert">
       <div class="v6-alert__row">

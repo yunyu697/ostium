@@ -82,4 +82,23 @@ export default {
     "The browser blocked clipboard writes; select all and copy manually.",
   peer_not_exportable:
     "This peer came from an existing system config and has no local private key to export.",
+  anchor_what:
+    "Turn the router into a WireGuard server: one tunnel interface on this box, each peer gets a tunnel address and keys, and its traffic enters the LAN or leaves via WAN.",
+  anchor_layer:
+    "Outermost tunnel layer: peers are put on the network before Flow and firewall rules, so later matching sees their tunnel addresses.",
+  anchor_impact:
+    "Peer traffic arriving through the tunnel: which LAN addresses it may reach and whether it may leave via WAN depends on the subnet here and on allow-lan.",
+  anchor_effective_loading: "Reading WireGuard status…",
+  anchor_effective_unknown:
+    "WireGuard status unavailable — refresh or check the notice above",
+  anchor_effective_unsupported:
+    "This host is not Linux — WireGuard is unavailable",
+  anchor_effective_not_installed: "Not installed: no tunnel interface yet",
+  anchor_effective_running: "Running · {peers} peers · listening on {port}",
+  anchor_effective_stopped:
+    "Installed but stopped · port {port} (peers cannot connect now)",
+  anchor_step_tunnel: "Tunnel interface",
+  anchor_step_peer: "Peers",
+  anchor_step_lan: "Allow LAN access",
+  anchor_step_egress: "Egress & policy",
 };

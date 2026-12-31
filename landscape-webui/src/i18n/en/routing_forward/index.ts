@@ -79,4 +79,19 @@ export default {
 
   action_iface: "Interface settings",
   action_apps: "App management",
+  anchor_what:
+    "Routing table: which interface and next hop each destination uses. It decides where a packet goes, not whether it is allowed.",
+  anchor_layer:
+    "Kernel forwarding layer: after policy and firewall, longest-prefix match picks the egress; the default route is the 0.0.0.0/0 row.",
+  anchor_impact:
+    "Every packet forwarded by this box: a wrong egress detours or breaks it, and without a default route only directly connected subnets are reachable.",
+  anchor_effective_loading: "Reading the routing table…",
+  anchor_effective_unknown:
+    "Routing table unavailable — refresh or check the notice above",
+  anchor_effective_empty: "Routing table empty · 0 default egress",
+  anchor_effective_loaded: "IPv4 {v4} · IPv6 {v6} · {defaults} default egress",
+  anchor_step_dst: "Destination",
+  anchor_step_table: "Routing table",
+  anchor_step_iface: "Egress interface",
+  anchor_step_default: "Default route / next hop",
 };

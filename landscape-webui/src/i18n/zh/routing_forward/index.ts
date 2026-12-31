@@ -78,4 +78,19 @@ export default {
 
   action_iface: "接口设置",
   action_apps: "应用管理",
+  anchor_what:
+    "路由表：每个目的地址该从哪个接口出去、下一跳是谁；这张表决定包走哪条路，不决定它被不被允许。",
+  anchor_layer:
+    "内核转发层：排在策略与防火墙之后，按最长前缀匹配选出口，默认路由就是 0.0.0.0/0 那一行。",
+  anchor_impact:
+    "所有经过本机转发的包：选错出口就绕远或直接不通，默认路由缺失时只有直连网段可达。",
+  anchor_effective_loading: "正在读取路由表…",
+  anchor_effective_unknown: "读不到路由表，先刷新或看页面顶部提示",
+  anchor_effective_empty: "路由表为空 · 默认出口 0 个",
+  anchor_effective_loaded:
+    "IPv4 {v4} 条 · IPv6 {v6} 条 · 默认出口 {defaults} 个",
+  anchor_step_dst: "目的地址",
+  anchor_step_table: "路由表",
+  anchor_step_iface: "出接口",
+  anchor_step_default: "默认路由 / 下一跳",
 };
