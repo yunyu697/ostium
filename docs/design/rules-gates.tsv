@@ -89,16 +89,16 @@ R-6b13604d	无闸待补		测｜fail2ban 版本只认 apt-cache madison
 R-cb81df26	部分	test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches	三 jail 名/端口/默认开启/独立启停已锁；单条配置错不拖垮整服务未覆盖
 R-c9acaaed	部分	test:landscape-webserver:formats_auth_log_line_sanitized	单行格式/字段清洗/48 截断已锁；0700/0600 建文件与 portal 401/403 写日志未覆盖
 R-7b137cb9	有闸	test:landscape-webserver:default_ignoreip_covers_loopback_and_rfc1918_only	默认 loopback+RFC1918、禁 0.0.0.0/0、不含 100.64/10 均已锁
-R-4f0e0557	无闸待补		测｜门户路径 /portal 与 307 行为
-R-3a7ae94f	无闸待补		测｜portal.json id 规则与端口冲突
-R-785e2518	无闸待补		测｜票据 60 秒与 Cookie 属性
-R-f639e13f	无闸待补		测｜3xx 原样返回与 Location/Cookie 改写
+R-4f0e0557	有闸	test:landscape-webserver:portal_router_does_not_mount_spa_apps_paths test:landscape-webserver:portal_root_redirects_to_trailing_slash	测｜门户路由不占 /apps，/portal/<id> 307 补斜杠，SPA 保留 /portal 与 /apps 路由
+R-3a7ae94f	有闸	test:landscape-webserver:portal_registry_path_and_id_rules_and_port_conflict	测｜portal.json 路径、id 规则、端口冲突与更新时 id 不可改
+R-785e2518	有闸	test:landscape-webserver:portal_auth_rejects_missing_bad_expired_cross_app_and_reused_ticket test:landscape-webserver:portal_ticket_is_exchanged_for_a_scoped_cookie	测｜票据 60 秒一次性，303 换 8 小时 Scoped HttpOnly Secure SameSite=Lax Cookie，缺失/坏/过期/跨应用 401 带回门户入口
+R-f639e13f	有闸	test:landscape-webserver:portal_proxy_limits_and_client_policy_are_wired test:landscape-webserver:portal_proxy_rejects_body_over_thirty_two_mib test:landscape-webserver:portal_client_does_not_follow_upstream_redirects test:landscape-webserver:rewrite_location_adds_the_portal_prefix test:landscape-webserver:set_cookie_path_is_scoped_to_portal test:landscape-webserver:location_is_rewritten_to_portal_prefix	测｜redirect none、32 MiB 413、60 秒超时、Location/Set-Cookie 改写
 R-dbdae0cc	无闸待补		测｜直连只登记入口；127.0.0.1 上游走代理模式
 R-f6c30543	部分	test:landscape-webserver:nft_script_blocks_mac_and_addresses_but_not_management test:landscape-webserver:empty_controls_still_rebuild_empty_table	测｜脚本只建 forward 链且不含 input/管理面规则已锁；真机管理页仍可达与不改管理端口未覆盖
 R-67b083bd	部分	test:landscape-webserver:fixed_pause_deadlines_are_exact test:landscape-webserver:tomorrow_deadline_lands_on_next_local_midnight	测｜四模式互斥、隔离无到期、恢复删控制清 nft 在 async apply_action 未覆盖
 R-33667fc2	有闸	test:landscape-webserver:schedule_window_is_half_open_and_rejects_out_of_range_minutes test:landscape-webserver:schedule_window_handles_same_day_and_cross_midnight test:landscape-webserver:schedule_rejects_empty_or_equal_windows	测｜时间表窗口语义与跨午夜
 R-09562323	部分	test:landscape-webserver:quota_rejects_zero_limit	测｜用量汇总、used>=limit 立即阻断、跨日放行、查询失败保留上次状态在 async 未覆盖
-R-4adf2a62	无闸待补		测｜状态键 MAC 优先与 state.json 权限
+R-4adf2a62	有闸	test:landscape-webserver:state_key_prefers_mac_and_falls_back_to_entry_uuid test:landscape-webserver:legacy_state_without_blocked_schedule_quota_fields_still_loads test:landscape-webserver:persist_writes_state_atomically_with_private_permissions	测｜状态键 MAC 优先退化 entry:<uuid>，旧状态默认值兼容，state.json 0700/0600 原子替换
 R-5597a80e	部分	test:landscape-webserver:blocked_selection_drops_resumed_expired_and_open_controls test:landscape-webserver:next_transition_is_the_nearest_boundary test:landscape-webserver:audit_ring_keeps_only_latest_entries	测｜下发只取阻断控制与最近翻转点已锁；30 秒 tick 收敛与 schedule_blocked/open 审计写入在 async 未覆盖
 R-df03920f	无闸待补		测｜阻断权威点在 TC ingress
 R-e53d9bd3	无闸待补		测｜map 显式 pin

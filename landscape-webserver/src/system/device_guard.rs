@@ -171,6 +171,11 @@ fn default_version() -> u32 {
     1
 }
 
+/// 状态键优先 MAC，缺失才退化为 `entry:<uuid>`。
+fn state_key(mac: Option<MacAddr>, entry_id: Uuid) -> String {
+    mac.map(|mac| mac.to_string()).unwrap_or_else(|| format!("entry:{entry_id}"))
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DeviceGuardStateView {
     pub server_time: f64,
@@ -399,7 +404,7 @@ impl DeviceGuardService {
 
         let now = now_ms();
         let mac = entry.mac;
-        let key = mac.map(|mac| mac.to_string()).unwrap_or_else(|| format!("entry:{entry_id}"));
+        let key = state_key(mac, entry_id);
         let ipv4 = entry.ipv4;
         let ipv6 = entry.ipv6_addrs.keys().copied().collect::<Vec<_>>();
 
@@ -1401,5 +1406,61 @@ mod tests {
         assert!(control_is_blocked(&quota, now));
         quota.blocked = Some(false);
         assert!(!control_is_blocked(&quota, now));
+    }
+
+    #[test]
+    fn state_key_prefers_mac_and_falls_back_to_entry_uuid() {
+        let entry_id = Uuid::new_v4();
+        let mac = MacAddr(0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff);
+        assert_eq!(state_key(Some(mac), entry_id), mac.to_string());
+        assert_eq!(state_key(None, entry_id), format!("entry:{entry_id}"));
+    }
+
+    #[test]
+    fn legacy_state_without_blocked_schedule_quota_fields_still_loads() {
+        let entry_id = Uuid::new_v4();
+        let legacy_control = serde_json::json!({
+            "key": "aa:bb:cc:dd:ee:ff",
+            "entry_id": entry_id,
+            "mac": "aa:bb:cc:dd:ee:ff",
+            "ipv4": null,
+            "ipv6": [],
+            "mode": "pause",
+            "until": null,
+            "note": null,
+            "created_at": 0.0,
+            "updated_at": 0.0
+        });
+        let parsed: DeviceGuardControl = serde_json::from_value(legacy_control).unwrap();
+        assert_eq!(parsed.blocked, None);
+        assert!(parsed.schedule.is_none());
+        assert!(parsed.quota.is_none());
+        assert_eq!(parsed.used_bytes, None);
+
+        let file: GuardFile = serde_json::from_str("{}").unwrap();
+        assert_eq!(file.version, 1);
+        assert!(file.controls.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn persist_writes_state_atomically_with_private_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!("ostium-dg-test-{}", Uuid::new_v4()));
+        let path = dir.join(STATE_FILE);
+        let file = GuardFile {
+            version: 1,
+            next_audit_id: 1,
+            ..GuardFile::default()
+        };
+        persist(&path, &file).await.unwrap();
+
+        assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert!(!path.with_extension("json.tmp").exists());
+        let raw = std::fs::read_to_string(&path).unwrap();
+        assert!(raw.contains("\"version\": 1") || raw.contains("\"version\":1"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -223,6 +223,13 @@ fn normalize_app(mut app: PortalApp) -> Result<PortalApp, String> {
     Ok(app)
 }
 
+/// 更新接口只用路径里的 id：请求体自带的 id 一律忽略，id 建后不可改。
+fn apply_update_identity(path_id: &str, mut input: PortalApp) -> Result<PortalApp, String> {
+    let id = normalize_id(path_id)?;
+    input.id = id;
+    normalize_app(input)
+}
+
 fn validate_unique(
     apps: &[PortalApp],
     candidate: &PortalApp,
@@ -419,24 +426,15 @@ pub async fn create_portal_app(Json(input): Json<PortalApp>) -> Response {
     request_body = Value,
     responses((status = 200, description = "Updated app", body = Value))
 )]
-pub async fn update_portal_app(
-    Path(id): Path<String>,
-    Json(mut input): Json<PortalApp>,
-) -> Response {
+pub async fn update_portal_app(Path(id): Path<String>, Json(input): Json<PortalApp>) -> Response {
     let _guard = PORTAL_LOCK.lock().await;
-    let id = match normalize_id(&id) {
-        Ok(id) => id,
-        Err(message) => {
-            return (StatusCode::BAD_REQUEST, Json(json!({ "message": message }))).into_response();
-        }
-    };
-    input.id = id.clone();
-    let candidate = match normalize_app(input) {
+    let candidate = match apply_update_identity(&id, input) {
         Ok(app) => app,
         Err(message) => {
             return (StatusCode::BAD_REQUEST, Json(json!({ "message": message }))).into_response();
         }
     };
+    let id = candidate.id.clone();
     let mut apps = load_apps();
     let Some(index) = apps.iter().position(|app| app.id == id) else {
         return (StatusCode::NOT_FOUND, Json(json!({ "message": "应用不存在" }))).into_response();
@@ -872,12 +870,16 @@ mod tests {
 
         let router = get_portal_page_router();
         let req = Request::builder().uri("/portal/adguard?ticket=abc").body(Body::empty()).unwrap();
-        let response = router.oneshot(req).await.unwrap();
+        let response = router.clone().oneshot(req).await.unwrap();
         assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
         assert_eq!(
             response.headers().get(header::LOCATION).unwrap(),
             "/portal/adguard/?ticket=abc"
         );
+        let req = Request::builder().uri("/portal/adguard").body(Body::empty()).unwrap();
+        let response = router.oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(response.headers().get(header::LOCATION).unwrap(), "/portal/adguard/");
     }
 
     #[tokio::test]
@@ -896,8 +898,12 @@ mod tests {
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
         assert_eq!(response.headers().get(header::LOCATION).unwrap(), "/portal/adguard/");
         let cookie = response.headers().get(header::SET_COOKIE).unwrap().to_str().unwrap();
+        assert!(cookie.starts_with("ostium_portal_adguard="));
         assert!(cookie.contains("Path=/portal/adguard/"));
         assert!(cookie.contains("HttpOnly"));
+        assert!(cookie.contains("Secure"));
+        assert!(cookie.contains("SameSite=Lax"));
+        assert!(cookie.contains("Max-Age=28800"));
     }
 
     #[tokio::test]
@@ -990,5 +996,130 @@ mod tests {
     fn query_helpers_keep_other_params() {
         assert_eq!(strip_query_param(Some("ticket=abc&x=1"), "ticket"), Some("x=1".to_string()));
         assert_eq!(strip_query_param(Some("ticket=abc"), "ticket"), None);
+    }
+
+    fn portal_app(id: &str, port: u16) -> PortalApp {
+        PortalApp {
+            id: id.to_string(),
+            name: "Demo".to_string(),
+            summary: String::new(),
+            port,
+            mode: "proxy".to_string(),
+            base_path: "/".to_string(),
+            health_path: "/".to_string(),
+            enabled: true,
+        }
+    }
+
+    async fn portal_route(uri: &str) -> Response {
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        let mut req = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        req.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 12345))));
+        get_portal_page_router().oneshot(req).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn portal_router_does_not_mount_spa_apps_paths() {
+        for uri in ["/apps", "/apps/mihomo", "/api/v1/apps"] {
+            assert_eq!(portal_route(uri).await.status(), StatusCode::NOT_FOUND);
+        }
+        let spa = include_str!("../../../landscape-webui/src/router/index.ts");
+        assert!(spa.contains("path: \"/portal\""));
+        assert!(spa.contains("path: \"/apps\""));
+        assert!(spa.contains("path: \"/apps/mihomo\""));
+    }
+
+    #[test]
+    fn portal_registry_path_and_id_rules_and_port_conflict() {
+        assert_eq!(config_path(), LAND_HOME_PATH.join("platform").join("portal.json"));
+        assert_eq!(normalize_id("AdGuard").unwrap(), "adguard");
+        assert_eq!(normalize_id("a1-b2").unwrap(), "a1-b2");
+        assert!(normalize_id("a").is_err());
+        assert!(normalize_id(&"a".repeat(33)).is_err());
+        assert!(normalize_id("bad_id").is_err());
+        assert!(normalize_id("bad.id").is_err());
+
+        let apps = vec![portal_app("adguard", 3000)];
+        let err = validate_unique(&apps, &portal_app("adguard", 3001), None).unwrap_err();
+        assert!(err.contains("ID adguard"));
+        let err = validate_unique(&apps, &portal_app("newapp", 3000), None).unwrap_err();
+        assert!(err.contains("端口 3000"));
+        assert!(validate_unique(&apps, &portal_app("adguard", 3000), Some("adguard")).is_ok());
+
+        let mut body = portal_app("evil", 3001);
+        body.id = "evil".to_string();
+        let updated = apply_update_identity("adguard", body).unwrap();
+        assert_eq!(updated.id, "adguard");
+        let mut body = portal_app("evil", 3001);
+        body.id = "evil".to_string();
+        assert!(apply_update_identity("bad id", body).is_err());
+    }
+
+    #[tokio::test]
+    async fn portal_auth_rejects_missing_bad_expired_cross_app_and_reused_ticket() {
+        assert_eq!(PORTAL_TICKET_TTL, Duration::from_secs(60));
+        assert_eq!(PORTAL_SESSION_TTL, Duration::from_secs(8 * 3600));
+
+        for uri in ["/portal/adguard/", "/portal/adguard/?ticket=bogus"] {
+            let response = portal_route(uri).await;
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+            let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            assert!(String::from_utf8_lossy(&bytes).contains("href=\"/portal\""));
+        }
+
+        let cross = issue_ticket("adguard").await;
+        let response = portal_route(&format!("/portal/netdata/?ticket={cross}")).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+        PORTAL_TICKETS.lock().await.insert(
+            "expired-ticket".to_string(),
+            PortalTicket {
+                app_id: "adguard".to_string(),
+                expires: Instant::now() - Duration::from_secs(1),
+            },
+        );
+        let response = portal_route("/portal/adguard/?ticket=expired-ticket").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+        let once = issue_ticket("adguard").await;
+        assert_eq!(
+            portal_route(&format!("/portal/adguard/?ticket={once}")).await.status(),
+            StatusCode::SEE_OTHER
+        );
+        assert_eq!(
+            portal_route(&format!("/portal/adguard/?ticket={once}")).await.status(),
+            StatusCode::UNAUTHORIZED
+        );
+    }
+
+    #[test]
+    fn portal_proxy_limits_and_client_policy_are_wired() {
+        assert_eq!(PORTAL_BODY_LIMIT, 32 * 1024 * 1024);
+        assert_eq!(PORTAL_UPSTREAM_TIMEOUT, Duration::from_secs(60));
+        let src = include_str!("portal.rs");
+        assert!(src.contains(".redirect(reqwest::redirect::Policy::none())"));
+        assert!(src.contains(".timeout(PORTAL_UPSTREAM_TIMEOUT)"));
+        assert!(src.contains("to_bytes(body, PORTAL_BODY_LIMIT)"));
+    }
+
+    #[tokio::test]
+    async fn portal_proxy_rejects_body_over_thirty_two_mib() {
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        let session = issue_session("adguard").await;
+        let cookie = format!("ostium_portal_adguard={session}");
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri("/portal/adguard/api")
+            .header(header::COOKIE, cookie)
+            .body(Body::from(vec![0u8; PORTAL_BODY_LIMIT + 1]))
+            .unwrap();
+        let mut req = req;
+        req.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 12345))));
+        let response = get_portal_page_router().oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 }
