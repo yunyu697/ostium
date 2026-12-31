@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { LinkCounters, LinkInterface } from "@/api/systemLinkDiagnostics";
+import section_source from "@/components/topology/PhysicalLinkSection.vue?raw";
+import zh_topology from "@/i18n/zh/topology";
 import {
+  format_link_counter,
   format_link_speed,
+  link_duplex_kind,
+  link_duplex_text,
   link_error_count,
+  link_ethtool_notice_key,
   link_is_down,
   link_verdict,
   show_link_badge,
@@ -169,5 +175,49 @@ describe("format_link_speed", () => {
     expect(format_link_speed(2500)).toBe("2.5 Gbps");
     expect(format_link_speed(100)).toBe("100 Mbps");
     expect(format_link_speed(null)).toBe("—");
+  });
+});
+
+describe("link display helpers", () => {
+  it("formats counters with a dash for missing or non-finite values", () => {
+    expect(format_link_counter(null)).toBe("—");
+    expect(format_link_counter(undefined)).toBe("—");
+    expect(format_link_counter(Number.NaN)).toBe("—");
+    expect(format_link_counter(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(format_link_counter(0)).toBe("0");
+    expect(format_link_counter(12)).toBe("12");
+  });
+
+  it("maps duplex strings to full, half or an explicit dash", () => {
+    expect(link_duplex_kind("Full")).toBe("full");
+    expect(link_duplex_kind("half")).toBe("half");
+    expect(link_duplex_kind(null)).toBe("unknown");
+    expect(link_duplex_kind("Unknown! (255)")).toBe("unknown");
+    expect(link_duplex_text(null)).toBe("—");
+    expect(link_duplex_text(undefined)).toBe("—");
+    expect(link_duplex_text("  ")).toBe("—");
+    expect(link_duplex_text("Full")).toBe("full");
+    expect(link_duplex_text("Half")).toBe("half");
+    expect(link_duplex_text("Unknown! (255)")).toBe("Unknown! (255)");
+  });
+
+  it("shows the no-ethtool notice only when ethtool is known unavailable", () => {
+    expect(link_ethtool_notice_key(true)).toBe("");
+    expect(link_ethtool_notice_key(null)).toBe("");
+    expect(link_ethtool_notice_key(undefined)).toBe("");
+    const key = link_ethtool_notice_key(false);
+    expect(key).toBe("topology.link_diag.no_ethtool");
+    const copy = zh_topology.link_diag.no_ethtool;
+    expect(copy).toContain("速率");
+    expect(copy).toContain("双工");
+    expect(copy).toContain("CRC");
+    expect(copy).toContain("不可读");
+  });
+
+  it("wires the shared formatters and never renders backend notes in the section", () => {
+    expect(section_source).toContain("ethtool_notice_key");
+    expect(section_source).toContain("format_link_counter(value.crc_errors)");
+    expect(section_source).toContain("link_duplex_text(value)");
+    expect(section_source).not.toMatch(/\bnotes\b/);
   });
 });

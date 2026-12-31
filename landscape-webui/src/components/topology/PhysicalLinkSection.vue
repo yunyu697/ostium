@@ -4,8 +4,11 @@ import { useI18n } from "vue-i18n";
 
 import type { LinkCarrierEvent } from "@/api/systemLinkDiagnostics";
 import {
+  format_link_counter,
   format_link_speed,
+  link_duplex_text,
   link_error_count,
+  link_ethtool_notice_key,
   link_verdict,
 } from "@/lib/network/link_diag";
 import { useLinkDiagStore } from "@/stores/linkDiag";
@@ -44,18 +47,15 @@ const alert_key = computed(() => {
   return "";
 });
 
-function counter(value: number | null | undefined): string {
-  return value === null || value === undefined ? "—" : String(value);
-}
+const ethtool_notice_key = computed(() =>
+  link_ethtool_notice_key(store.snapshot?.ethtool.available),
+);
 
 function duplex_label(value: string | null | undefined): string {
-  if (value === null || value === undefined) {
-    return t("topology.link_diag.duplex_unknown");
-  }
-  const normalized = value.toLowerCase();
-  if (normalized.includes("full")) return t("topology.link_diag.duplex_full");
-  if (normalized.includes("half")) return t("topology.link_diag.duplex_half");
-  return value;
+  const text = link_duplex_text(value);
+  if (text === "full") return t("topology.link_diag.duplex_full");
+  if (text === "half") return t("topology.link_diag.duplex_half");
+  return text;
 }
 
 function carrier_label(
@@ -97,7 +97,7 @@ function event_note(event: LinkCarrierEvent): string {
   return [
     `${t("topology.link_diag.carrier")} ${carrier_label(event.carrier)}`,
     `${t("topology.link_diag.speed")} ${format_link_speed(event.speed_mbps)}`,
-    `${t("topology.link_diag.carrier_changes")} ${counter(event.carrier_changes)}`,
+    `${t("topology.link_diag.carrier_changes")} ${format_link_counter(event.carrier_changes)}`,
   ].join(" · ");
 }
 
@@ -150,7 +150,7 @@ const rows = computed(() => {
     {
       key: "mtu",
       label: t("topology.link_diag.mtu"),
-      value: counter(value.mtu),
+      value: format_link_counter(value.mtu),
       tone: value.mtu === null ? "unknown" : "muted",
     },
   ];
@@ -163,37 +163,37 @@ const counters = computed(() => {
     {
       key: "rx_errors",
       label: t("topology.link_diag.rx_errors"),
-      value: counter(value.stats.rx_errors),
+      value: format_link_counter(value.stats.rx_errors),
       bad: (value.stats.rx_errors ?? 0) > 0,
     },
     {
       key: "tx_errors",
       label: t("topology.link_diag.tx_errors"),
-      value: counter(value.stats.tx_errors),
+      value: format_link_counter(value.stats.tx_errors),
       bad: (value.stats.tx_errors ?? 0) > 0,
     },
     {
       key: "crc",
       label: t("topology.link_diag.crc"),
-      value: counter(value.crc_errors),
+      value: format_link_counter(value.crc_errors),
       bad: (value.crc_errors ?? 0) > 0,
     },
     {
       key: "dropped",
       label: t("topology.link_diag.dropped"),
-      value: `${counter(value.stats.rx_dropped)} / ${counter(value.stats.tx_dropped)}`,
+      value: `${format_link_counter(value.stats.rx_dropped)} / ${format_link_counter(value.stats.tx_dropped)}`,
       bad: false,
     },
     {
       key: "collisions",
       label: t("topology.link_diag.collisions"),
-      value: counter(value.stats.collisions),
+      value: format_link_counter(value.stats.collisions),
       bad: (value.stats.collisions ?? 0) > 0,
     },
     {
       key: "carrier_changes",
       label: t("topology.link_diag.carrier_changes"),
-      value: counter(value.stats.carrier_changes),
+      value: format_link_counter(value.stats.carrier_changes),
       bad: false,
     },
   ];
@@ -324,11 +324,8 @@ const total_errors = computed(() =>
         </div>
       </div>
 
-      <p
-        v-if="store.snapshot && !store.snapshot.ethtool.available"
-        class="ld-empty ld-ethtool"
-      >
-        {{ t("topology.link_diag.no_ethtool") }}
+      <p v-if="ethtool_notice_key" class="ld-empty ld-ethtool">
+        {{ t(ethtool_notice_key) }}
       </p>
 
       <div class="ld-subhead">

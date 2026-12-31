@@ -95,3 +95,39 @@ export function format_link_speed(mbps: number | null | undefined): string {
 export function show_link_badge(link: LinkInterface | undefined): boolean {
   return link !== undefined && link.physical;
 }
+
+/** Missing or non-finite counters render as a dash, never as an invented number. */
+export function format_link_counter(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  return String(value);
+}
+
+export type LinkDuplexKind = "full" | "half" | "unknown";
+
+export function link_duplex_kind(
+  value: string | null | undefined,
+): LinkDuplexKind {
+  if (value === null || value === undefined) return "unknown";
+  const normalized = value.toLowerCase();
+  if (normalized.includes("full")) return "full";
+  if (normalized.includes("half")) return "half";
+  return "unknown";
+}
+
+/** Returns "full"/"half" for i18n mapping, a dash for missing, or the raw value. */
+export function link_duplex_text(value: string | null | undefined): string {
+  const kind = link_duplex_kind(value);
+  if (kind === "full") return "full";
+  if (kind === "half") return "half";
+  if (value === null || value === undefined || value.trim() === "") return "—";
+  return value;
+}
+
+/** Empty string means no notice; ethtool unknown (null) must not claim it is missing. */
+export function link_ethtool_notice_key(
+  available: boolean | null | undefined,
+): string {
+  return available === false ? "topology.link_diag.no_ethtool" : "";
+}
