@@ -102,14 +102,14 @@ R-4adf2a62	无闸待补		测｜状态键 MAC 优先与 state.json 权限
 R-5597a80e	部分	test:landscape-webserver:blocked_selection_drops_resumed_expired_and_open_controls test:landscape-webserver:next_transition_is_the_nearest_boundary test:landscape-webserver:audit_ring_keeps_only_latest_entries	测｜下发只取阻断控制与最近翻转点已锁；30 秒 tick 收敛与 schedule_blocked/open 审计写入在 async 未覆盖
 R-df03920f	无闸待补		测｜阻断权威点在 TC ingress
 R-e53d9bd3	无闸待补		测｜map 显式 pin
-R-67b04d8d	无闸待补		测｜规则链解释只读，不改配置
-R-c5591eeb	无闸待补		测｜两方向与 skipped 语义
-R-e4be36cc	无闸待补		测｜命中语义与隐式默认 Flow
-R-a355c303	无闸待补		测｜运行时 effective_flow_id 优先并写 hints
-R-391a83e5	无闸待补		测｜黑名单只按 CIDR；GeoKey 未展开返 unknown
-R-d3e8b5b8	无闸待补		测｜未覆盖项写 unknown_reasons
-R-fb7020eb	无闸待补		测｜阶段命中带 rule_name
-R-35248a7f	无闸待补		测｜redirect 时 egress 写目标
+R-67b04d8d	有闸	script:scripts/check_rule_static.py	静｜check_rule_static 检查 trace_rule_chain 与 load_snapshot 块内无写调用，自测含注入红样例
+R-c5591eeb	有闸	test:landscape-webserver:stage_order_and_direction_skip_semantics test:landscape-webserver:inbound_nat_hits_and_resolves_device_target	测｜出向六段顺序与入向 Flow/Egress/DNS/Proxy 显式 skipped 已锁
+R-e4be36cc	有闸	test:landscape-webserver:same_prefix_prefers_lower_flow_id_and_default_flow_uses_scope_targets test:landscape-webserver:default_flow_without_scope_egress_is_unknown_not_allow test:landscape-webserver:ip_prefix_beats_mac_and_honours_longest_prefix test:landscape-webserver:mac_flow_beats_default_and_reports_wan_egress	测｜IP 优先于 MAC、最长前缀、同前缀取小 flow_id、Flow 0 取 default_lan scope 目标且无目标不判放行已锁
+R-a355c303	有闸	test:landscape-webserver:runtime_effective_flow_overrides_config_and_reports_hint test:landscape-webserver:unreadable_runtime_marks_config_derivation_not_fact	测｜运行时 effective_flow_id 优先且与配置推导不一致写 hints；不可读标按配置推导进 unknown_reasons 已锁
+R-391a83e5	有闸	test:landscape-webserver:unexpanded_geo_key_blacklist_is_unknown_not_miss test:landscape-webserver:inbound_source_cidr_rejects_outsider	测｜GeoKey 黑名单未展开返回 unknown 并写 unknown_reasons；入向 source_cidr 拒绝保留 NAT matched 且 blocked_by=static_nat.source_cidr 已锁
+R-d3e8b5b8	部分	test:landscape-webserver:unexpanded_geo_key_blacklist_is_unknown_not_miss test:landscape-webserver:unexpanded_geo_key_dns_rule_is_unknown_with_reason test:landscape-webserver:inbound_ipv6_marks_static_nat_v6_uncovered_in_unknown_reasons	测｜后端 unknown_reasons 已锁（GeoKey DNS、域名未解析、IPv6 静态 NAT、nft 默认策略）；前端六态原样呈现与只读说明未单测
+R-fb7020eb	有闸	test:landscape-webserver:mac_flow_beats_default_and_reports_wan_egress test:landscape-webserver:blacklist_blocks_before_nat_and_dns test:landscape-webserver:inbound_nat_hits_and_resolves_device_target test:landscape-webserver:domain_dns_rule_matches_and_redirects_to_proxy	测｜Flow/DNS/NAT 段命中带 rule_name 已锁（黑名单段同断言规则名）
+R-35248a7f	有闸	test:landscape-webserver:domain_dns_rule_matches_and_redirects_to_proxy	测｜DNS mark=redirect 时 final_verdict.summary 与 egress 优先写 redirect 目标已锁
 R-650c3234	无闸待补		测｜查询校验与六种状态原样展示
 R-7588bf10	有闸	script:scripts/check_ui_rules.py	check_ui_rules：RuleChain.vue 的 .rc-card 必须 height:auto（当前 0 违规）
 R-777a2500	有闸	test:landscape-webserver:virtual_interfaces_are_not_marked_physical vitest:src/lib/network/link_diag.test.ts:does+not+badge+virtual+or+loopback+interfaces+as+physical+links	测｜后端 physical 只认 device 目录与 ARPHRD_ETHER，前端 virtual 档不出红标、不挂徽标

@@ -465,6 +465,12 @@ fn blacklist_matches(config: &FirewallBlacklistConfig, dst: IpAddr, now: f64) ->
     })
 }
 
+fn blacklist_has_unexpanded_geo_key(config: &FirewallBlacklistConfig, now: f64) -> bool {
+    config.enable
+        && !config.is_expired_at(now)
+        && config.source.iter().any(|s| matches!(s, FirewallBlacklistSource::GeoKey(_)))
+}
+
 fn dns_rule_matches_manual(rule: &DNSRuleConfig, domain: &str) -> (bool, bool) {
     // Returns (matched, geo_only). Empty source = match all, same as the
     // builder's `match_all_if_empty` for resolve rules.
@@ -715,6 +721,9 @@ fn evaluate_lan_to_wan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
     let blacklist_hit = dst_ip.and_then(|dst| {
         snapshot.blacklists.iter().find(|b| blacklist_matches(b, dst, snapshot.now))
     });
+    let blacklist_geo_unknown = blacklist_hit.is_none()
+        && dst_ip.is_some()
+        && snapshot.blacklists.iter().any(|b| blacklist_has_unexpanded_geo_key(b, snapshot.now));
     let firewall_stage = if let Some(hit) = blacklist_hit {
         let mut s = stage(
             RuleTraceStage::Firewall,
@@ -733,6 +742,15 @@ fn evaluate_lan_to_wan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
             hit.expires_at.map(|e| e.to_string()).unwrap_or_else(|| "永久".to_string()),
         ));
         s
+    } else if blacklist_geo_unknown {
+        stage(
+            RuleTraceStage::Firewall,
+            RuleTraceStatus::Unknown,
+            format!(
+                "目的 IP {} 是否命中 GeoKey 黑名单无法离线展开",
+                dst_ip.map(|i| i.to_string()).unwrap_or_default()
+            ),
+        )
     } else if dst_ip.is_some() {
         stage(
             RuleTraceStage::Firewall,
@@ -791,6 +809,7 @@ fn evaluate_lan_to_wan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
 
     // DNS stage + proxy stage.
     let mut dns_mark: Option<FlowMark> = None;
+    let mut dns_geo_unknown = false;
     let mut dns_stage = if let Some(domain_raw) = req.dst_domain.as_deref() {
         let domain = normalize_domain_string(domain_raw.to_string());
         let mut rules = snapshot
@@ -836,6 +855,7 @@ fn evaluate_lan_to_wan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
             s.details.push(detail("mark", mark_action_label(rule.mark.action())));
             s
         } else if let Some(rule_id) = geo_only_rule {
+            dns_geo_unknown = true;
             let mut s = stage(
                 RuleTraceStage::Dns,
                 RuleTraceStatus::Unknown,
@@ -969,6 +989,16 @@ fn evaluate_lan_to_wan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
     if snapshot.runtime_match.is_none() {
         unknown_reasons.push("eBPF flow_match_map 不可读：Flow 命中为配置推导".to_string());
     }
+    if blacklist_geo_unknown {
+        unknown_reasons
+            .push("防火墙黑名单含未展开的 GeoKey 规则：目的 IP 是否命中未证明".to_string());
+    }
+    if dns_geo_unknown {
+        unknown_reasons.push(format!(
+            "域名 {} 只命中未展开的 GeoKey DNS 规则：是否命中及 mark 未证明",
+            req.dst_domain.as_deref().unwrap_or("").trim()
+        ));
+    }
     if req.dst_domain.is_some() && dst_ip.is_none() {
         unknown_reasons
             .push("只给了域名，未解析出目的 IP：DNS 后的路由与代理判定未覆盖".to_string());
@@ -985,6 +1015,8 @@ fn evaluate_lan_to_wan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
         || effective_mark.is_some_and(|m| m.action() == FlowMarkAction::Drop)
     {
         RuleTraceVerdict::Block
+    } else if blacklist_geo_unknown || dns_geo_unknown {
+        RuleTraceVerdict::Unknown
     } else if is_proxy || redirect_is_proxy {
         RuleTraceVerdict::Proxy
     } else if targets.is_empty() {
@@ -1087,7 +1119,13 @@ fn evaluate_wan_to_lan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
     stages.push(firewall_stage);
 
     let mut target_ip: Option<Ipv4Addr> = None;
-    let nat_stage = if let Some(mapping) = mapping {
+    let nat_stage = if req.dst_ipv6.is_some() {
+        stage(
+            RuleTraceStage::Nat,
+            RuleTraceStatus::Unknown,
+            "目的为 IPv6：IPv6 静态 NAT 未纳入本解释器，入向映射未证明",
+        )
+    } else if let Some(mapping) = mapping {
         let dst_port = req.dst_port.unwrap_or(0);
         let pair = mapping.mapping_pair_ports.iter().find(|p| p.wan_port == dst_port);
         let pair_text = pair
@@ -1154,13 +1192,19 @@ fn evaluate_wan_to_lan(snapshot: &RuleTraceSnapshot, req: &RuleTraceRequest) -> 
         RuleTraceVerdict::Unknown => "未命中端口转发，无法确定入向投递目标".to_string(),
         _ => String::new(),
     };
-    let unknown_reasons = if mapping.is_some() && target_ip.is_none() {
-        vec!["静态 NAT 的 LAN 目标未能解析出 IPv4".to_string()]
-    } else if mapping.is_none() {
-        vec!["入向默认策略（nft input/forward）不来自配置，未在本解释器内判定".to_string()]
-    } else {
-        Vec::new()
-    };
+    let mut unknown_reasons = Vec::new();
+    if req.dst_ipv6.is_some() {
+        unknown_reasons.push(
+            "目的为 IPv6：IPv6 静态 NAT 未纳入本解释器（只匹配 IPv4 静态 NAT），入向映射未证明"
+                .to_string(),
+        );
+    }
+    if mapping.is_some() && target_ip.is_none() {
+        unknown_reasons.push("静态 NAT 的 LAN 目标未能解析出 IPv4".to_string());
+    } else if mapping.is_none() && req.dst_ipv6.is_none() {
+        unknown_reasons
+            .push("入向默认策略（nft input/forward）不来自配置，未在本解释器内判定".to_string());
+    }
 
     RuleTraceResponse {
         direction: req.direction,
@@ -1265,6 +1309,21 @@ mod tests {
         }
     }
 
+    fn runtime_match(flow_id: u32) -> FlowMatchResult {
+        FlowMatchResult {
+            flow_id_by_mac: None,
+            flow_id_by_ip: Some(flow_id),
+            flow_id_by_ipv4: Some(flow_id),
+            flow_id_by_ipv6: Some(flow_id),
+            effective_flow_id: flow_id,
+            effective_flow_id_v4: flow_id,
+            effective_flow_id_v6: flow_id,
+            effective_flow_source: FlowMatchSource::Ipv4,
+            effective_flow_source_v4: FlowMatchSource::Ipv4,
+            effective_flow_source_v6: FlowMatchSource::Ipv4,
+        }
+    }
+
     #[test]
     fn mac_flow_beats_default_and_reports_wan_egress() {
         let wan = Uuid::new_v4();
@@ -1280,6 +1339,7 @@ mod tests {
         let resp = evaluate(&snap, &request(Some(mac()), None, "1.1.1.1".parse().unwrap()));
         assert_eq!(resp.final_verdict.verdict, RuleTraceVerdict::Allow);
         assert_eq!(resp.stages[0].status, RuleTraceStatus::Matched);
+        assert_eq!(resp.stages[0].rule_name.as_deref(), Some("flow-7"));
         assert!(resp.stages[0].summary.contains("Flow 7"));
         assert_eq!(resp.stages[1].status, RuleTraceStatus::Matched);
         assert_eq!(resp.stages[3].status, RuleTraceStatus::Matched); // NAT
@@ -1354,6 +1414,7 @@ mod tests {
         let resp = evaluate(&snap, &request(Some(mac()), None, "203.0.113.9".parse().unwrap()));
         assert_eq!(resp.final_verdict.verdict, RuleTraceVerdict::Block);
         assert_eq!(resp.stages[2].status, RuleTraceStatus::Blocked);
+        assert_eq!(resp.stages[2].rule_name.as_deref(), Some("test"));
         assert_eq!(resp.stages[3].status, RuleTraceStatus::Skipped); // NAT
         assert_eq!(resp.stages[4].status, RuleTraceStatus::Skipped); // DNS
     }
@@ -1408,6 +1469,11 @@ mod tests {
         assert_eq!(resp.final_verdict.egress.as_deref(), Some("192.168.5.35"));
         assert_eq!(resp.stages[2].status, RuleTraceStatus::Passed); // firewall
         assert_eq!(resp.stages[3].status, RuleTraceStatus::Matched); // nat
+        assert_eq!(resp.stages[3].rule_name.as_deref(), Some("web"));
+        assert_eq!(resp.stages[0].status, RuleTraceStatus::Skipped); // flow
+        assert_eq!(resp.stages[1].status, RuleTraceStatus::Skipped); // egress
+        assert_eq!(resp.stages[4].status, RuleTraceStatus::Skipped); // dns
+        assert_eq!(resp.stages[5].status, RuleTraceStatus::Skipped); // proxy
     }
 
     #[test]
@@ -1445,7 +1511,10 @@ mod tests {
         req.wan_link_id = Some(wan);
         let resp = evaluate(&snap, &req);
         assert_eq!(resp.final_verdict.verdict, RuleTraceVerdict::Block);
+        assert_eq!(resp.final_verdict.blocked_by.as_deref(), Some("static_nat.source_cidr"));
         assert_eq!(resp.stages[2].status, RuleTraceStatus::Blocked);
+        assert_eq!(resp.stages[3].status, RuleTraceStatus::Matched); // NAT stays matched
+        assert_eq!(resp.stages[3].rule_name.as_deref(), Some("web"));
     }
 
     #[test]
@@ -1493,7 +1562,10 @@ mod tests {
         assert_eq!(resp.final_verdict.verdict, RuleTraceVerdict::Proxy);
         let dns = &resp.stages[4];
         assert_eq!(dns.status, RuleTraceStatus::Matched);
+        assert_eq!(dns.rule_name.as_deref(), Some("proxy-domain"));
         assert!(dns.summary.contains("proxy-domain"));
+        assert!(resp.final_verdict.summary.contains("mihomo-tun"));
+        assert_eq!(resp.final_verdict.egress.as_deref(), Some("mihomo-tun（应用 TUN）"));
         assert_eq!(resp.stages[5].status, RuleTraceStatus::Matched);
     }
 
@@ -1505,5 +1577,190 @@ mod tests {
         assert_eq!(resp.final_verdict.verdict, RuleTraceVerdict::Unknown);
         assert_eq!(resp.stages[0].status, RuleTraceStatus::Missing);
         assert_eq!(resp.stages[1].status, RuleTraceStatus::Missing);
+    }
+
+    #[test]
+    fn stage_order_and_direction_skip_semantics() {
+        let snap = snapshot(vec![], vec![]);
+        let outbound = evaluate(&snap, &request(Some(mac()), None, "1.1.1.1".parse().unwrap()));
+        let stages = outbound.stages.iter().map(|s| s.stage).collect::<Vec<_>>();
+        assert_eq!(
+            stages,
+            vec![
+                RuleTraceStage::Flow,
+                RuleTraceStage::Egress,
+                RuleTraceStage::Firewall,
+                RuleTraceStage::Nat,
+                RuleTraceStage::Dns,
+                RuleTraceStage::Proxy,
+            ]
+        );
+
+        let mut req = request(None, None, "10.0.0.220".parse().unwrap());
+        req.direction = RuleTraceDirection::WanToLan;
+        req.dst_port = Some(18080);
+        req.protocol = Some("tcp".to_string());
+        let inbound = evaluate(&snap, &req);
+        let got = inbound.stages.iter().map(|s| (s.stage, s.status)).collect::<Vec<_>>();
+        assert_eq!(
+            got,
+            vec![
+                (RuleTraceStage::Flow, RuleTraceStatus::Skipped),
+                (RuleTraceStage::Egress, RuleTraceStatus::Skipped),
+                (RuleTraceStage::Firewall, RuleTraceStatus::Skipped),
+                (RuleTraceStage::Nat, RuleTraceStatus::Missing),
+                (RuleTraceStage::Dns, RuleTraceStatus::Skipped),
+                (RuleTraceStage::Proxy, RuleTraceStatus::Skipped),
+            ]
+        );
+    }
+
+    #[test]
+    fn same_prefix_prefers_lower_flow_id_and_default_flow_uses_scope_targets() {
+        let wan_a = Uuid::new_v4();
+        let wan_b = Uuid::new_v4();
+        let prefix_rule = || FlowEntryRule {
+            qos: None,
+            mode: FlowEntryMatchMode::Ip {
+                ip: IpAddr::V4("192.168.5.0".parse().unwrap()),
+                prefix_len: 24,
+            },
+        };
+        let flows = vec![flow(12, vec![prefix_rule()], wan_b), flow(5, vec![prefix_rule()], wan_a)];
+        let snap = snapshot(
+            flows,
+            vec![link(wan_a, "WAN-A", "ens18", false), link(wan_b, "WAN-B", "ens19", false)],
+        );
+        let resp = evaluate(
+            &snap,
+            &request(
+                Some(mac()),
+                Some("192.168.5.35".parse().unwrap()),
+                "1.1.1.1".parse().unwrap(),
+            ),
+        );
+        assert!(resp.stages[0].summary.contains("Flow 5"));
+        assert_eq!(resp.stages[0].rule_name.as_deref(), Some("flow-5"));
+        assert!(resp.stages[1].summary.contains("WAN-A（ens18）"));
+
+        let snap_default = snapshot(vec![], vec![]);
+        let out = evaluate(&snap_default, &request(Some(mac()), None, "1.1.1.1".parse().unwrap()));
+        assert_eq!(out.stages[0].status, RuleTraceStatus::Missing);
+        assert_eq!(out.stages[1].status, RuleTraceStatus::Matched);
+        assert!(out.stages[1].summary.contains("mihomo-tun（应用 TUN）"));
+        assert_eq!(out.final_verdict.verdict, RuleTraceVerdict::Proxy);
+    }
+
+    #[test]
+    fn runtime_effective_flow_overrides_config_and_reports_hint() {
+        let wan = Uuid::new_v4();
+        let flows = vec![
+            flow(
+                7,
+                vec![FlowEntryRule {
+                    qos: None,
+                    mode: FlowEntryMatchMode::Mac { mac_addr: mac() },
+                }],
+                wan,
+            ),
+            flow(9, vec![], wan),
+        ];
+        let mut snap = snapshot(flows, vec![link(wan, "WAN", "ens18", false)]);
+        snap.runtime_match = Some(runtime_match(9));
+        let out = evaluate(&snap, &request(Some(mac()), None, "1.1.1.1".parse().unwrap()));
+        assert!(out.stages[0].summary.contains("Flow 9"));
+        assert_eq!(out.stages[0].rule_name.as_deref(), Some("flow-9"));
+        assert!(out.hints.iter().any(|h| h.contains("运行时命中 Flow 9，配置推导为 Flow 7")));
+        assert!(out.stages[0].details.iter().any(|d| d.label.contains("运行时命中方式")));
+        assert!(!out.stages[0].details.iter().any(|d| d.value.contains("按配置推导")));
+    }
+
+    #[test]
+    fn unreadable_runtime_marks_config_derivation_not_fact() {
+        let wan = Uuid::new_v4();
+        let flows = vec![flow(
+            7,
+            vec![FlowEntryRule {
+                qos: None,
+                mode: FlowEntryMatchMode::Mac { mac_addr: mac() },
+            }],
+            wan,
+        )];
+        let snap = snapshot(flows, vec![link(wan, "WAN", "ens18", false)]);
+        let out = evaluate(&snap, &request(Some(mac()), None, "1.1.1.1".parse().unwrap()));
+        assert!(out.stages[0].details.iter().any(|d| d.value.contains("按配置推导")));
+        assert!(
+            out.final_verdict.unknown_reasons.iter().any(|r| r.contains("flow_match_map 不可读"))
+        );
+        assert!(!out.hints.iter().any(|h| h.contains("运行时命中 Flow")));
+    }
+
+    fn geo_key() -> landscape_common::config_service::geo::config::GeoConfigKey {
+        landscape_common::config_service::geo::config::GeoConfigKey {
+            name: "geoip".to_string(),
+            key: "cn".to_string(),
+            inverse: false,
+            attribute_key: None,
+        }
+    }
+
+    #[test]
+    fn unexpanded_geo_key_blacklist_is_unknown_not_miss() {
+        let mut snap = snapshot(vec![], vec![]);
+        snap.blacklists = vec![FirewallBlacklistConfig {
+            id: Uuid::new_v4(),
+            name: Some("geo-block".to_string()),
+            enable: true,
+            source: vec![FirewallBlacklistSource::GeoKey(geo_key())],
+            remark: String::new(),
+            update_at: 0.0,
+            expires_at: None,
+        }];
+        let out = evaluate(&snap, &request(Some(mac()), None, "1.2.3.4".parse().unwrap()));
+        assert_eq!(out.stages[2].status, RuleTraceStatus::Unknown);
+        assert_eq!(out.final_verdict.verdict, RuleTraceVerdict::Unknown);
+        assert!(out.final_verdict.unknown_reasons.iter().any(|r| r.contains("GeoKey")));
+    }
+
+    #[test]
+    fn unexpanded_geo_key_dns_rule_is_unknown_with_reason() {
+        let rule_id = Uuid::new_v4();
+        let mut snap = snapshot(vec![], vec![]);
+        snap.dns_rules = vec![DNSRuleConfig {
+            id: rule_id,
+            name: "geo-dns".to_string(),
+            index: 1,
+            enable: true,
+            filter: Default::default(),
+            upstream_id: Uuid::new_v4(),
+            mark: FlowMark::new(FlowMarkAction::Redirect, 5, false),
+            source: vec![RuleSource::GeoKey(geo_key())],
+            flow_id: 0,
+            update_at: 0.0,
+        }];
+        let mut req = request(Some(mac()), None, "1.1.1.1".parse().unwrap());
+        req.dst_ipv4 = None;
+        req.dst_domain = Some("example.org".to_string());
+        let out = evaluate(&snap, &req);
+        assert_eq!(out.stages[4].status, RuleTraceStatus::Unknown);
+        assert_eq!(out.stages[4].rule_id, Some(rule_id));
+        assert_eq!(out.final_verdict.verdict, RuleTraceVerdict::Unknown);
+        assert!(out.final_verdict.unknown_reasons.iter().any(|r| r.contains("GeoKey DNS")));
+        assert!(out.final_verdict.unknown_reasons.iter().any(|r| r.contains("只给了域名")));
+    }
+
+    #[test]
+    fn inbound_ipv6_marks_static_nat_v6_uncovered_in_unknown_reasons() {
+        let snap = snapshot(vec![], vec![]);
+        let mut req = request(None, None, "10.0.0.220".parse().unwrap());
+        req.direction = RuleTraceDirection::WanToLan;
+        req.dst_ipv4 = None;
+        req.dst_ipv6 = Some("2001:db8::220".parse().unwrap());
+        req.dst_port = Some(18080);
+        req.protocol = Some("tcp".to_string());
+        let out = evaluate(&snap, &req);
+        assert_eq!(out.stages[3].status, RuleTraceStatus::Unknown);
+        assert_eq!(out.final_verdict.verdict, RuleTraceVerdict::Unknown);
+        assert!(out.final_verdict.unknown_reasons.iter().any(|r| r.contains("IPv6 静态 NAT")));
     }
 }

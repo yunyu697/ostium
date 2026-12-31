@@ -14,6 +14,7 @@ id 与它在 AGENTS.md 的行号。为什么要它：这几条硬句此前只写
   R-1b5c184b  release_220.sh 必须先 wsl_sync_tree 同步构建副本，再 cargo build
   R-6bb89386  release_220.sh 必须构建并上传前端（build_webpage.sh + deploy --web）
   R-354eaaf9  宿主不得存在第二份构建副本缓存（~/ostium/target）
+  R-67b04d8d  规则链解释接口只读：trace_rule_chain / load_snapshot 不得含写配置或下发调用
 
 用法：
   python3 scripts/check_rule_static.py            # 体检（红 = exit 1）
@@ -35,6 +36,10 @@ AGENTS = ROOT / "AGENTS.md"
 CARGO = ROOT / "Cargo.toml"
 HOOKS_INSTALLER = ROOT / "scripts/install_hooks.sh"
 HOOK_NAMES = ("pre-commit", "pre-push")
+RULE_TRACE = ROOT / "landscape-webserver/src/services/rule_trace.rs"
+RULE_TRACE_WRITE = re.compile(
+    r"\.(?:create|update|delete|insert|upsert|save|apply|publish|reload|restart"
+    r"|set_[a-z_]+|add_[a-z_]+|remove_[a-z_]+)\s*\(")
 
 TEST_MARK = re.compile(r"#\[(?:tokio::)?test\]|#\[cfg\(test\)\]")
 
@@ -177,6 +182,29 @@ def check_build_copy(home: Path) -> list[str]:
     return []
 
 
+def _rust_fn(text: str, sig: str) -> str | None:
+    """取顶层 Rust 函数块：源码缩进决定了函数收尾是行首 `}`。"""
+    m = re.search(re.escape(sig) + r"[\s\S]*?\n}", text)
+    return m.group(0) if m else None
+
+
+def check_rule_trace_readonly(text: str) -> list[str]:
+    """R-67b04d8d：规则链解释接口只读配置与 eBPF pinned map，不得写配置或下发数据面。"""
+    errs: list[str] = []
+    for sig, what in (
+        ("async fn trace_rule_chain", "接口处理函数"),
+        ("async fn load_snapshot", "快照读取函数"),
+    ):
+        body = _rust_fn(text, sig)
+        if body is None:
+            errs.append(f"rule_trace.rs 找不到{what} {sig}")
+            continue
+        m = RULE_TRACE_WRITE.search(body)
+        if m:
+            errs.append(f"{sig} 含写操作调用 {m.group(0)}（解释器必须只读）")
+    return errs
+
+
 def scan_members() -> dict[str, bool]:
     out: dict[str, bool] = {}
     for m in _members(CARGO.read_text(encoding="utf-8")):
@@ -250,6 +278,24 @@ def self_test() -> int:
         expect("release_web", check_release_web('bash scripts/build_webpage.sh\nbash scripts/deploy_220.sh --web\n'), False)
         expect("release_web", check_release_web('bash scripts/deploy_220.sh --host x\n'), True)
 
+        rt_good = (
+            "async fn trace_rule_chain() {\n"
+            "    let snapshot = load_snapshot(&state, &req).await?;\n"
+            "    LandscapeApiResp::success(evaluate(&snapshot, &req))\n"
+            "}\n\n"
+            "async fn load_snapshot() -> Result<(), E> {\n"
+            "    let flows = state.managed.flow_rule_service.list().await?;\n"
+            "    Ok(())\n"
+            "}\n"
+        )
+        expect("rule_trace_readonly", check_rule_trace_readonly(rt_good), False)
+        rt_bad = rt_good.replace(
+            "let flows =",
+            "state.managed.flow_rule_service.update(x).await?;\n    let flows =",
+        )
+        expect("rule_trace_readonly", check_rule_trace_readonly(rt_bad), True)
+        expect("rule_trace_readonly", check_rule_trace_readonly("async fn trace_rule_chain() {}\n"), True)
+
         (Path(td2.name) / "ostium" / "target").mkdir(parents=True)
         expect("build_copy", check_build_copy(Path(td2.name)), True)
         (Path(td2.name) / "ostium" / "target").rmdir()
@@ -298,6 +344,7 @@ def main() -> int:
     report("R-1b5c184b", check_release_sync(RELEASE.read_text(encoding="utf-8")))
     report("R-6bb89386", check_release_web(RELEASE.read_text(encoding="utf-8")))
     report("R-354eaaf9", check_build_copy(Path.home()))
+    report("R-67b04d8d", check_rule_trace_readonly(RULE_TRACE.read_text(encoding="utf-8")))
     if in_ci():
         print("  ⏭ R-354eaaf9 只查宿主 home 下的旧克隆：CI runner 上恒为空，这条在 CI 是空跑（不作为覆盖凭据）")
 
