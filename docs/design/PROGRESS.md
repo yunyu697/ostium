@@ -15,6 +15,7 @@
 ④ 门禁与部署：全量 17 项绿、盖章 `sha=dad8a3a13 gates=17`；发布链 07:06:31Z 起跑、07:24:45Z 构建完成（72,715,280 B `sha256=42b0dd88…`）、07:25:03Z 部署 rc=0；220 `/api/version` 回 `26.15.3 / dad8a3a13`、`web index d19a37a1…`。
 ⑤ 机侧：六页逐页读到锚点与真实生效值——`启用 0 / 共 0 条 Flow · 1 条 WAN 出口`、`规则 1 条 · 命中区间 0 个`、`已加载 0 条 Flow · 1 条 WAN 链路 · 尚未运行查询`、`作用域 1 个 · 健康 0 个 · 接线 2 条`、`接线 2 条 · 参与分流 0 条 · 代理就绪 0 条`、`代理组 16 条 · 三类共 93 条 · 来源 mihomo`。
 ⑥ 复跑 `audit.py` 读 `TOTAL pages=27 anchor=23 lede=24`；`EgressScopes` 记在 `/egress`（`/egress-scopes` 是 404）、FlowDetail 现场只有默认 Flow 0、三档截图未拍，三条都写进 CHANGELOG 的「边界」。
+⑦ 推送与发版：文档提交 `edd55eda` 推上 main；tag `v26.15.3`（`dad8a3a1`）触发 `Build and Release` run `52925598068`，33m49s 十 job 全绿，`Code Quality Check` success，Release 22 个资产（`ostium-webserver-x86_64` 63,308,176 B `sha256 1296d36d…`、`static.zip` 2,938,065 B、`ostium-update.json` 1,453 B `version 26.15.3`、`openapi.json` 1,251,606 B、`SHASUM256sum.txt` 1,979 B 等），读数已回填 CHANGELOG。台账新增 WT-789（WSL 里带 `&` 或 `setsid nohup` 起的构建随会话被回收，长构建必须用 Windows 侧 `Start-Process wsl.exe` 持住会话），`save.ps1` 提交 `2fc4421` 推送，`未推送提交数：0`。
 
 历史 2026-12-30（R1-F7 错误文案取值统一，全仓 10 处空消息清零，`7c84e002`，纯前端未部署）：
 ① 起因：R1-F4 普查出 `NetSettings.vue` 七处内联文案拼 `e?.response?.data?.message`，而拦截器 `reject(error.response.data)`，内联退化成「创建失败：」空消息；同一写法在 `LinkQuality.vue` / `SwitchLog.vue` / `Wiring.vue` 各还有一处，合计 10 处。

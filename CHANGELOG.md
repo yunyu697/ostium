@@ -24,6 +24,7 @@
   - `/wiring`：`接线 2 条 · 参与分流 0 条 · 代理就绪 0 条`；
   - `/rules/proxy`：`代理 组 16 条 · 三类共 93 条 · 来源 mihomo`。
 - 发版：`dad8a3a1`（17 文件 +525/−15），版本 26.15.3（`Cargo.toml` workspace / `landscape-webui/package.json` / `Cargo.lock` 13 处），发布链 `release_220.sh --skip-ci` 07:06:31Z 起跑、07:24:45Z 构建完成、07:25:03Z 部署 rc=0，机上二进制 72,715,280 B `sha256=42b0dd8896a456a50c3e8da87c256f5bce81cf4a9a340a641c095eecdf19aa49`。
+- CI 与 Release：tag `v26.15.3`（`dad8a3a1`）触发 `Build and Release` run `52925598068`，33m49s 全绿（十个构建 job：`ubuntu-24.04` x86_64 / `ubuntu-24.04-arm` aarch64 原生 + aarch64·loongarch64·riscv64·s390x·x86_64 的 gnu 与 musl 交叉），`Code Quality Check`（main `edd55eda`）success，Release 22 个资产：`ostium-webserver-x86_64` 63,308,176 B（`sha256 1296d36d…`）、`ostium-webserver-x86_64-static` 61,335,056 B（`c4598c59…`）、`ostium-webserver-aarch64` 52,315,392 B、`static.zip` 2,938,065 B（`42b62399…`）、`ostium-update.json` 1,453 B（`5edb0d85…`，version 26.15.3）、`openapi.json` 1,251,606 B、`SHASUM256sum.txt` 1,979 B（`d70430c3…`）与其余架构二进制 + `redirect_pkg_handler-*`。CI x86_64（63,308,176 B）与机上（72,715,280 B）仍不同源（CI 走 gnu 目标、机上走本机 release profile），互不替代。
 - 边界：`/egress-scopes` 不是本页路由（真实路由是 `/egress`），按 `/egress` 取证；FlowDetail 现场只有默认 Flow 0，非默认 Flow 详情未取样本；三档截图本轮未拍，机侧证据是页面锚点原文 + `/api/version` 读数。
 
 ## 26.15.2 — 2026-12-31
