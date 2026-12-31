@@ -26,6 +26,10 @@ import {
   type WanQualityTargetView,
 } from "@/api/systemWanQuality";
 import { list_alerts, type AlertEvent } from "@/api/systemAlerts";
+import {
+  wan_quality_status,
+  type WanQualityStatus,
+} from "@/lib/wan/quality_status";
 
 interface TargetDraft {
   id: string;
@@ -357,27 +361,36 @@ async function probe() {
 }
 
 /* 状态不用胶囊：行内色点 + 文字（v0-list.css 的 .list-st）。一列胶囊会把表右缘变成色块。 */
+const STATUS_CLASS: Record<WanQualityStatus, string> = {
+  healthy: "",
+  degraded: "is-warn",
+  unreachable: "is-bad",
+  disabled: "is-off",
+  wait_probe: "is-off",
+};
+const STATUS_KEY: Record<WanQualityStatus, string> = {
+  healthy: "wan_quality.healthy",
+  degraded: "wan_quality.degraded",
+  unreachable: "wan_quality.unreachable",
+  disabled: "wan_quality.disabled",
+  wait_probe: "wan_quality.wait_probe",
+};
+
+function target_status(target: WanQualityTargetView): WanQualityStatus {
+  return wan_quality_status(
+    snapshot.value.enabled,
+    target.enabled,
+    target.latest?.loss_pct,
+    target.last_error,
+  );
+}
+
 function status_class(target: WanQualityTargetView): string {
-  if (!snapshot.value.enabled || !target.enabled) return "is-off";
-  if (target.latest?.loss_pct != null) {
-    if (target.latest.loss_pct >= 100) return "is-bad";
-    if (target.latest.loss_pct > 0) return "is-warn";
-    return "";
-  }
-  return target.last_error ? "is-bad" : "is-off";
+  return STATUS_CLASS[target_status(target)];
 }
 
 function status_label(target: WanQualityTargetView): string {
-  if (!snapshot.value.enabled || !target.enabled)
-    return t("wan_quality.disabled");
-  if (target.latest?.loss_pct != null) {
-    if (target.latest.loss_pct >= 100) return t("wan_quality.unreachable");
-    if (target.latest.loss_pct > 0) return t("wan_quality.degraded");
-    return t("wan_quality.healthy");
-  }
-  return target.last_error
-    ? t("wan_quality.unreachable")
-    : t("wan_quality.wait_probe");
+  return t(STATUS_KEY[target_status(target)]);
 }
 
 function format_time(sec: number | null | undefined): string {

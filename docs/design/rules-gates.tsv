@@ -132,7 +132,7 @@ R-b238ebb6	有闸	test:landscape-webserver:empty_passphrase_inherits_saved_one t
 R-2478dc96	无闸待补		测｜子进程 kill 后 wait 回收
 R-b61b885e	有闸	test:landscape-webserver:default_route_uses_lowest_metric_gateway test:landscape-webserver:default_targets_follow_detected_route test:landscape-webserver:config_bounds_targets_ids_hosts_and_iface test:landscape-webserver:rejects_interval_out_of_range test:landscape-webserver:rejects_shell_chars_in_host test:landscape-webserver:rejects_duplicate_ids	测｜默认路由解析与两默认目标、8 个上限/间隔 5–300、id 与 host 字符集、接口存在性校验均已锁
 R-636555d1	有闸	test:landscape-webserver:persist_json_writes_private_dir_and_atomic_file test:landscape-webserver:history_caps_at_max_and_view_returns_last_120 test:landscape-webserver:changed_target_ids_reset_only_when_host_or_iface_changes	测｜落盘目录 0700/文件 0600 与临时文件改名替换、720 样本上限与 120 视图、同 id 换 host/iface 清旧样本均已锁
-R-f2e9237b	无闸待补		测｜四态语义与待探测
+R-f2e9237b	有闸	vitest:src/lib/wan/quality_status.test.ts:maps+clean+and+partial+loss+samples+to+healthy+and+degraded vitest:src/lib/wan/quality_status.test.ts:maps+full+loss+to+unreachable vitest:src/lib/wan/quality_status.test.ts:maps+error-only+rounds+to+unreachable+and+empty+rounds+to+wait_probe vitest:src/lib/wan/quality_status.test.ts:never+turns+a+missing+or+non-finite+loss+into+healthy vitest:src/lib/wan/quality_status.test.ts:lets+master+or+target+disabled+win+over+any+sample	测｜四态+待探测提成纯函数并单测；Vue 只按 STATUS_CLASS/STATUS_KEY 查表
 R-2728de9d	无闸待补		测｜失败原因可见（成功+100% 丢包样本）
 R-ee621ed1	无闸待补		测｜故障转移只切 Flow 0
 R-695f09db	无闸待补		测｜探测复用 ping_host 并绑链路
