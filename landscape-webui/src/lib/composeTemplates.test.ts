@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import composeCard from "@/components/platform/ComposeWorkloadsCard.vue?raw";
 import { COMPOSE_TEMPLATES, compose_template } from "./composeTemplates";
 
 describe("compose templates", () => {
@@ -24,5 +25,22 @@ describe("compose templates", () => {
   it("resolves by id", () => {
     expect(compose_template("netdata")?.open_port).toBe(19999);
     expect(compose_template("missing")).toBeUndefined();
+  });
+
+  it("netdata uses fixed external link and default mirror image", () => {
+    const netdata = compose_template("netdata");
+    expect(netdata).toBeDefined();
+    expect(netdata?.id).toBe("netdata");
+    expect(netdata?.project).toBe("netdata");
+    expect(netdata?.open_port).toBe(19999);
+    expect(netdata?.description).toContain("外链");
+    expect(netdata?.yaml).toContain(
+      "image: docker.m.daocloud.io/netdata/netdata:stable",
+    );
+    expect(netdata?.yaml).toContain('- "0.0.0.0:19999:19999"');
+    expect(composeCard).toContain(
+      "return `http://${window.location.hostname}:${item.open_port}`;",
+    );
+    expect(composeCard).toContain('@click="openPanel(item)"');
   });
 });

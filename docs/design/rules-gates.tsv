@@ -34,7 +34,7 @@ R-42ced2d9	无闸待补		测｜e2e：窄窗口无横向滚动、按钮不裁切
 R-9f737b2c	无闸待补		测｜e2e：选中态刷新后按路由/参数恢复
 R-09b98c04	无闸待补		测｜e2e：点击后高亮保持
 R-c750c147	部分	vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton	已锁 UpdatePanel 加载态（spinner+文案，zh/en）与应用详情两更新面板（骨架+检查中文案）；其余页面首屏加载态未逐页入闸
-R-6ccd5f0f	无闸待补		测｜后端状态前端可见（状态契约测）
+R-6ccd5f0f	有闸	vitest:src/lib/apps/status_contract.test.ts:backend+status+fields+are+visible+in+app+detail	锁 Tailscale/ZeroTier 后端返回的 backend_state/device/peer_count/online_peers/exit_node/node_id/authorized_count/network_count/primary_port/direct_peers 均在 AppDetail 绑定展示
 R-d6fb2a73	人工		未获指令不改交互属流程
 R-ab2924dc	人工		逐条对照勾选属流程
 R-b011e01f	人工		验收须真实运行页截图属流程
@@ -47,10 +47,10 @@ R-7aeadcbf	有闸	vitest:src/lib/apps/tailscale_access.test.ts:tailscale+panel+a
 R-50af201c	无闸待补		测｜运行态来自真实 CLI/API
 R-64e4aceb	有闸	test:landscape-webserver:tailnets_come_from_tailscale_switch_list_json	锁 tailnets 从 tailscale switch --list --json 解析出 id/nickname/tailnet/account/selected，active_tailnet 取 selected 项
 R-6aa786fb	有闸	test:landscape-webserver:health_requires_active_unit_and_open_ports test:landscape-webserver:installed_requires_dpkg_install_ok	锁通用服务外壳 health = unit active 且所有声明端口可连；installed 以 dpkg Status install ok installed 判定
-R-1f4c5eb5	无闸待补		测｜compose 目录名规则与保存前 config -q
+R-1f4c5eb5	有闸	test:landscape-webserver:project_names_are_strict test:landscape-webserver:compose_projects_live_under_home_compose	锁 Compose 项目名合法字符与长度、项目目录位于 LAND_HOME/compose，创建按 名称校验→建目录→写临时文件→config -q→rename 顺序执行
 R-75be5cf0	人工		模板不替用户编配置属产品口径
-R-05fae775	无闸待补		测｜netdata 固定 Compose 外链与默认镜像源
-R-beec9203	无闸待补		测｜compose 启停/删除命令与二次确认文案
+R-05fae775	有闸	vitest:src/lib/composeTemplates.test.ts:netdata+uses+fixed+external+link+and+default+mirror+image	锁 netdata 模板固定 19999 外链、描述外链口径、默认镜像源 docker.m.daocloud.io/netdata/netdata:stable，卡片按 open_port 拼外链并新窗口打开
+R-beec9203	有闸	test:landscape-webserver:workload_action_maps_up_down_restart_commands vitest:src/lib/platform/compose_rules.test.ts:actions+and+delete+confirmation+copy	锁 up/down/restart 映射命令、删除先 down 再删目录；卡片动作绑定与删除二次确认中英文案
 R-8fa1c832	无闸待补		测｜快照只读导出，baseline 不重复创建
 R-67cbaf06	无闸待补		测｜恢复顺序：校验→pre-restore 快照→写文件→清锁
 R-d7fcd55c	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜路径穿越 id 已拒；坏快照/缺失快照在写文件前拒绝与恢复失败无半写入未覆盖
@@ -80,12 +80,12 @@ R-3f1a70f0	部分	test:landscape-webserver:rejects_upstream_pointing_at_builtin_
 R-db7c80c5	无闸待补		测｜开过滤前探测 5353，失败拒存；300ms 回退
 R-98432ae6	无闸待补		测｜scope 切换调 POST /control/cache/clear
 R-6ae6919a	无闸待补		测｜指定版本更新/降级与失败回滚
-R-4b0349ea	无闸待补		测｜mosquitto 版本只认 apt-cache madison
+R-4b0349ea	有闸	test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison	锁 Mosquitto 版本列表只从 apt-cache madison 解析并取候选，无 GitHub 版本源
 R-23ddcd20	无闸待补		测｜托管配置落 /etc/mosquitto/conf.d/ostium.conf
 R-61446d12	有闸	test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards	端口范围/保留端/绑定白名单/关匿名须有用户/删最后用户须拒 均已锁
 R-7eb68781	无闸待补		测｜配置原子替换与重启失败回滚
 R-59723706	有闸	vitest:src/lib/apps/mosquitto_rules.test.ts:header+order+and+update+panel+fields	锁 Mosquitto 页头刷新→检查更新→启停顺序，日志卸载不入页头；更新面板五字段；清空选择器回退最新版
-R-6b13604d	无闸待补		测｜fail2ban 版本只认 apt-cache madison
+R-6b13604d	有闸	test:landscape-webserver:parses_apt_madison_versions test:landscape-webserver:fail2ban_versions_only_come_from_apt_cache_madison	锁 fail2ban 版本列表只从 apt-cache madison 解析并取候选，无 GitHub 版本源
 R-cb81df26	部分	test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches	三 jail 名/端口/默认开启/独立启停已锁；单条配置错不拖垮整服务未覆盖
 R-c9acaaed	部分	test:landscape-webserver:formats_auth_log_line_sanitized	单行格式/字段清洗/48 截断已锁；0700/0600 建文件与 portal 401/403 写日志未覆盖
 R-7b137cb9	有闸	test:landscape-webserver:default_ignoreip_covers_loopback_and_rfc1918_only	默认 loopback+RFC1918、禁 0.0.0.0/0、不含 100.64/10 均已锁

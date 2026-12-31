@@ -119,6 +119,15 @@ fn valid_template_id(id: &str) -> bool {
         && id.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
+fn action_args(action: &str) -> Option<&'static [&'static str]> {
+    match action {
+        "up" => Some(&["up", "-d", "--remove-orphans"]),
+        "down" => Some(&["down"]),
+        "restart" => Some(&["restart"]),
+        _ => None,
+    }
+}
+
 fn write_meta(dir: &Path, meta: &WorkloadMeta) -> Result<(), String> {
     let path = meta_path(dir);
     if meta.open_port.is_none() && meta.template.is_none() {
@@ -338,14 +347,8 @@ pub async fn workload_action(AxumPath((name, action)): AxumPath<(String, String)
     let tool = detect_tool()
         .await
         .ok_or((axum::http::StatusCode::BAD_REQUEST, "未安装 docker compose".to_string()))?;
-    let args: &[&str] = match action.as_str() {
-        "up" => &["up", "-d", "--remove-orphans"],
-        "down" => &["down"],
-        "restart" => &["restart"],
-        _ => {
-            return Err((axum::http::StatusCode::BAD_REQUEST, format!("未知动作：{action}")));
-        }
-    };
+    let args = action_args(&action)
+        .ok_or_else(|| (axum::http::StatusCode::BAD_REQUEST, format!("未知动作：{action}")))?;
     let (code, out, err) = run_tool(&tool, &name, &file, args).await.map_err(internal)?;
     if code != 0 {
         return Err((
@@ -379,7 +382,7 @@ pub async fn delete_workload(AxumPath(name): AxumPath<String>) -> ApiResult {
     let file = dir.join("compose.yaml");
     if let Some(tool) = detect_tool().await {
         // 尽力停掉容器，失败也继续删目录；目录删除是不可逆操作。
-        let _ = run_tool(&tool, &name, &file, &["down"]).await;
+        let _ = run_tool(&tool, &name, &file, action_args("down").unwrap()).await;
     }
     std::fs::remove_dir_all(&dir).map_err(|e| internal(e.to_string()))?;
     ok(serde_json::json!({
@@ -463,6 +466,37 @@ mod tests {
         assert!(!valid_template_id("HomeAssistant"));
         assert!(!valid_template_id("../netdata"));
         assert!(!valid_template_id("x".repeat(33).as_str()));
+    }
+
+    #[test]
+    fn compose_projects_live_under_home_compose() {
+        let root = projects_dir();
+        assert!(root.ends_with("compose"));
+        assert_eq!(project_dir("home-stack"), root.join("home-stack"));
+        let src = include_str!("compose.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let create = production.find("pub async fn create_workload").unwrap();
+        let body = &production[create..production.find("pub async fn workload_action").unwrap()];
+        let check = body.find("if !valid_name(&body.name)").unwrap();
+        let mkdir = body.find("std::fs::create_dir_all(&dir)").unwrap();
+        let write = body.find("std::fs::write(&tmp, &body.content)").unwrap();
+        let config = body.find("run_tool(&tool, &body.name, &tmp, &[\"config\", \"-q\"])").unwrap();
+        let rename = body.find("std::fs::rename(&tmp, &target)").unwrap();
+        assert!(check < mkdir && mkdir < write && write < config && config < rename);
+    }
+
+    #[test]
+    fn workload_action_maps_up_down_restart_commands() {
+        assert_eq!(action_args("up"), Some(&["up", "-d", "--remove-orphans"][..]));
+        assert_eq!(action_args("down"), Some(&["down"][..]));
+        assert_eq!(action_args("restart"), Some(&["restart"][..]));
+        assert!(action_args("delete").is_none());
+        let src = include_str!("compose.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let delete = production.find("pub async fn delete_workload").unwrap();
+        let body = &production[delete..production.find("pub struct WorkloadLogQuery").unwrap()];
+        assert!(body.contains("action_args(\"down\").unwrap()"));
+        assert!(body.contains("remove_dir_all(&dir)"));
     }
 
     #[test]

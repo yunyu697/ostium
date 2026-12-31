@@ -40,7 +40,7 @@
 | 109 | R-9f737b2c | 无闸待补 | — | 1. 页签、筛选、开关等选中态必须在点击后保持，刷新页面后按路由/参数恢复。 |
 | 110 | R-09b98c04 | 无闸待补 | — | 2. 任何“点击后高亮消失”都视为缺陷，不允许用“点击即跳转”解释。 |
 | 111 | R-c750c147 | 部分 | vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton | 3. 加载态必须有明确文案与骨架/ spinner，不允许长时间白屏或永久“正在读取…”。 |
-| 112 | R-6ccd5f0f | 无闸待补 | — | 4. 后端已返回的状态必须在前端可见；前后端状态不一致时以修复前端请求/时序为先，不得只改文案。 |
+| 112 | R-6ccd5f0f | 有闸 | vitest:src/lib/apps/status_contract.test.ts:backend+status+fields+are+visible+in+app+detail | 4. 后端已返回的状态必须在前端可见；前后端状态不一致时以修复前端请求/时序为先，不得只改文案。 |
 | 113 | R-d6fb2a73 | 人工 | — | 5. 未获明确指令，不得改既定交互、动效、信息层级。 |
 | 127 | R-ab2924dc | 人工 | — | 3. 逐条对照本文件勾选，未做到的不允许说“已统一”。 |
 | 128 | R-b011e01f | 人工 | — | 4. 构建、单测、部署、实机验证按项目既有流程执行；UI 验收必须用真实运行页面截图，不用设计稿或拼图冒充。 |
@@ -53,10 +53,10 @@
 | 161 | R-50af201c | 无闸待补 | — | - 运行态、节点身份、网络与对端信息必须来自真实 CLI/API，不伪造在线状态。 |
 | 162 | R-64e4aceb | 有闸 | test:landscape-webserver:tailnets_come_from_tailscale_switch_list_json | - 必须支持多个已登录 tailnet：账号列表来自 `tailscale switch --list --json`，不得在 profile 里复制多份 auth key；切换走 `tailscale switch <… |
 | 168 | R-6aa786fb | 有闸 | test:landscape-webserver:health_requires_active_unit_and_open_ports test:landscape-webserver:installed_requires_dpkg_install_ok | - 健康 = unit active 且声明端口可连；`installed` 取 `dpkg -s` 的 `Status: install ok installed`，不得只看 unit 存在。 |
-| 169 | R-1f4c5eb5 | 无闸待补 | — | - Compose 项目目录固定 `LAND_HOME_PATH/compose/<name>`；名称只允许字母、数字、下划线、短横线（1–32）；保存前必须 `docker compose config -q`，失败不… |
+| 169 | R-1f4c5eb5 | 有闸 | test:landscape-webserver:project_names_are_strict test:landscape-webserver:compose_projects_live_under_home_compose | - Compose 项目目录固定 `LAND_HOME_PATH/compose/<name>`；名称只允许字母、数字、下划线、短横线（1–32）；保存前必须 `docker compose config -q`，失败不… |
 | 170 | R-75be5cf0 | 人工 | — | - Compose 模板（netdata / Home Assistant / Zigbee2MQTT / ESPHome）只是新建时的 YAML 起点，不替用户编配置；模板可写 `open_port` 到项目旁 `os… |
-| 171 | R-05fae775 | 无闸待补 | — | - netdata 不走 Debian apt 预设（trixie 无包），固定用 Compose 外链；默认镜像走 `docker.m.daocloud.io/netdata/netdata:stable`（上游 `n… |
-| 173 | R-beec9203 | 无闸待补 | — | - Compose 启停只做 `up -d --remove-orphans` / `down` / `restart`；删除项目必须停容器并不可逆移除目录，界面二次确认写明“不进回收站”。 |
+| 171 | R-05fae775 | 有闸 | vitest:src/lib/composeTemplates.test.ts:netdata+uses+fixed+external+link+and+default+mirror+image | - netdata 不走 Debian apt 预设（trixie 无包），固定用 Compose 外链；默认镜像走 `docker.m.daocloud.io/netdata/netdata:stable`（上游 `n… |
+| 173 | R-beec9203 | 有闸 | test:landscape-webserver:workload_action_maps_up_down_restart_commands vitest:src/lib/platform/compose_rules.test.ts:actions+and+delete+confirmation+copy | - Compose 启停只做 `up -d --remove-orphans` / `down` / `restart`；删除项目必须停容器并不可逆移除目录，界面二次确认写明“不进回收站”。 |
 | 180 | R-8fa1c832 | 无闸待补 | — | - 快照创建是只读导出，不得改运行中的 DB / 运行态；首次列表可自动留一份 `baseline`，不得每次刷新重复创建。 |
 | 181 | R-67cbaf06 | 无闸待补 | — | - 恢复必须先校验快照可导入，再自动创建 `pre-restore <id>` 当前配置快照，最后写 `ostium_init.toml` 并移除新旧初始化锁；接口返回 `restart_required=true`，由… |
 | 182 | R-d7fcd55c | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 坏快照、缺失快照、路径穿越 id 必须在写任何文件前拒绝；恢复失败不得留下半写入的初始化文件。 |
@@ -86,12 +86,12 @@
 | 233 | R-db7c80c5 | 无闸待补 | — | - 过滤开关默认关闭；开启前必须探测 5353 可解析，失败不允许保存。单次查询超过 300 ms 或 SERVFAIL 必须立即回退直连上游。 |
 | 234 | R-98432ae6 | 无闸待补 | — | - AdGuard 缓存默认关闭；若开启，scope 切换与失效切换时必须调用 `POST /control/cache/clear`，失败只记日志、不阻断切换。 |
 | 236 | R-6ae6919a | 无闸待补 | — | - 更新/降级走指定版本：下载 → 校验 → 备份 → 原子替换 → 重启 → `--version` 校验，失败回滚；不得在页面上只留「升级到最新」。 |
-| 242 | R-4b0349ea | 无闸待补 | — | - 安装与版本只认 Debian apt：安装包 `mosquitto`、unit `mosquitto.service`；版本源展示 apt 源地址，指定版本必须是 `apt-cache madison` 真实存在的版… |
+| 242 | R-4b0349ea | 有闸 | test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison | - 安装与版本只认 Debian apt：安装包 `mosquitto`、unit `mosquitto.service`；版本源展示 apt 源地址，指定版本必须是 `apt-cache madison` 真实存在的版… |
 | 243 | R-23ddcd20 | 无闸待补 | — | - 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；`persistence_location` 由 Debian 主配置提供，托管片段不得重复写。密码库固定 `… |
 | 244 | R-61446d12 | 有闸 | test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards | - 监听端口只允许 1024–65535，并避开面板、DNS 与 AdGuard 端口；绑定只允许 `0.0.0.0` 或 `127.0.0.1`。关闭匿名访问前必须至少有一个密码用户；删除最后一个用户时若匿名已关闭必须… |
 | 245 | R-7eb68781 | 无闸待补 | — | - 保存配置先写临时文件再原子替换；服务运行中保存会重启，重启失败必须恢复旧配置并重启旧端口。安装、指定版本更新/降级失败必须尝试回滚原版本。 |
 | 247 | R-59723706 | 有闸 | vitest:src/lib/apps/mosquitto_rules.test.ts:header+order+and+update+panel+fields | - 页头操作顺序同 §3：刷新 → 检查更新 → 启动/停止；状态卡只放安装、日志与卸载。更新面板必须有当前版本、最新版本、更新源、指定版本选择器、更新提醒开关；无更新也能打开，清空选择器装最新版。 |
-| 254 | R-6b13604d | 无闸待补 | — | - 安装与版本只认 Debian apt：包 `fail2ban`、unit `fail2ban.service`；指定版本必须是 `apt-cache madison` 真实存在的版本，安装/降级失败回滚原版本。 |
+| 254 | R-6b13604d | 有闸 | test:landscape-webserver:parses_apt_madison_versions test:landscape-webserver:fail2ban_versions_only_come_from_apt_cache_madison | - 安装与版本只认 Debian apt：包 `fail2ban`、unit `fail2ban.service`；指定版本必须是 `apt-cache madison` 真实存在的版本，安装/降级失败回滚原版本。 |
 | 256 | R-cb81df26 | 部分 | test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches | - 固定三条 jail：`sshd`（22）、`ostium-auth`（80/443，含 Ostium 面板登录与门户上游登录失败）、`mosquitto-auth`（1883）；每条可独立启停，默认开启，任意一条配置… |
 | 257 | R-c9acaaed | 部分 | test:landscape-webserver:formats_auth_log_line_sanitized | - Ostium 登录失败与门户上游登录失败（`POST` 路径含 `login` 的 401/403）写 `/var/log/ostium/auth.log`，单行 `YYYY-MM-DD HH:MM:SS ostiu… |
 | 259 | R-7b137cb9 | 有闸 | test:landscape-webserver:default_ignoreip_covers_loopback_and_rfc1918_only | - `ignoreip` 默认包含 loopback 与 RFC1918，避免管理员从局域网被锁在门外；禁止把 `0.0.0.0/0` 加入忽略表。Tailscale CGNAT `100.64.0.0/10` 未默认忽… |

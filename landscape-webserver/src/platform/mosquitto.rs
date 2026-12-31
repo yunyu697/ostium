@@ -986,4 +986,19 @@ mod tests {
         assert!(user_removal_allowed(false, 2));
         assert!(user_removal_allowed(true, 1));
     }
+
+    #[test]
+    fn versions_only_come_from_apt_cache_madison() {
+        let src = include_str!("mosquitto.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let start = production.find("async fn apt_versions").unwrap();
+        let end = production[start + 10..]
+            .find("\nasync fn ")
+            .map(|i| start + 10 + i)
+            .unwrap_or(production.len());
+        let body = &production[start..end];
+        assert!(body.contains("run_timeout(\"apt-cache\", &[\"madison\", PACKAGE], 30)"));
+        assert!(body.contains("let versions = parse_madison(&madison);"));
+        assert!(!body.contains("github.com"));
+    }
 }

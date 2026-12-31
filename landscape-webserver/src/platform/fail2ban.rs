@@ -998,4 +998,27 @@ mod tests {
         assert_eq!(truncated.chars().count(), 48);
         assert_eq!(truncated, "x".repeat(48));
     }
+
+    #[test]
+    fn parses_apt_madison_versions() {
+        let raw = "fail2ban | 1.1.0-8 | http://mirrors.ustc.edu.cn/debian trixie/main amd64 Packages\n\
+                   fail2ban | 1.1.0-8 | http://mirrors.ustc.edu.cn/debian trixie/main amd64 Packages\n";
+        assert_eq!(parse_madison(raw), vec!["1.1.0-8"]);
+    }
+
+    #[test]
+    fn fail2ban_versions_only_come_from_apt_cache_madison() {
+        let src = include_str!("fail2ban.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let start = production.find("async fn apt_versions").unwrap();
+        let end = production[start + 10..]
+            .find("\nasync fn ")
+            .or_else(|| production[start + 10..].find("\nfn "))
+            .map(|i| start + 10 + i)
+            .unwrap_or(production.len());
+        let body = &production[start..end];
+        assert!(body.contains("run_timeout(\"apt-cache\", &[\"madison\", PACKAGE], 30)"));
+        assert!(body.contains("let versions = parse_madison(&madison);"));
+        assert!(!body.contains("github.com"));
+    }
 }
