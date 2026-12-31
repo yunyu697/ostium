@@ -16,6 +16,14 @@ export default {
     cancel: "取消",
     save: "保存配置",
     saved: "CPU 平衡已保存",
+    saved_partial:
+      "CPU 平衡已保存：{side} 这一段内核写不进，已跳过，另一侧已生效",
+    both_unsupported:
+      "此网卡两侧队列核心绑定都写不进（内核拒写 xps_cpus 与 rps_cpus），无法保存。",
+    tx_unsupported:
+      "此网卡不支持发送队列核心绑定（XPS）：内核拒写 tx 队列的 xps_cpus。这一段已停用，接收队列（RPS）仍可设置。",
+    rx_unsupported:
+      "此网卡不支持接收队列核心绑定（RPS）：内核拒写 rx 队列的 rps_cpus。这一段已停用，发送队列（XPS）仍可设置。",
   },
   iface_risk_guard: {
     title: "确认对当前连接网卡进行操作",

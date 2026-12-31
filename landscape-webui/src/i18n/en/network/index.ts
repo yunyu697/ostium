@@ -16,6 +16,14 @@ export default {
     cancel: "Cancel",
     save: "Save Configuration",
     saved: "CPU balancing saved",
+    saved_partial:
+      "CPU balancing saved: the kernel refused {side}, so it was skipped and the other half took effect",
+    both_unsupported:
+      "The kernel refuses both xps_cpus and rps_cpus on this NIC, so nothing can be saved.",
+    tx_unsupported:
+      "This NIC does not support transmit-queue core affinity (XPS): the kernel refuses writes to the tx queues' xps_cpus. This section is disabled; receive-queue (RPS) affinity is still configurable.",
+    rx_unsupported:
+      "This NIC does not support receive-queue core affinity (RPS): the kernel refuses writes to the rx queues' rps_cpus. This section is disabled; transmit-queue (XPS) affinity is still configurable.",
   },
   iface_risk_guard: {
     title: "Confirm action on current access interface",

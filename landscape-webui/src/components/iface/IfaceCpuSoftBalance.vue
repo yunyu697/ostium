@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { get_iface_cpu_balance, set_iface_cpu_balance } from "@/api/iface";
 import { get_cpu_count } from "@/api/sys";
+import { errorText } from "@/lib/http/error";
 import type { IfaceCpuSoftBalance } from "@landscape-router/types/api/schemas";
 import { ref, computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -20,6 +21,62 @@ const balance_config = ref<IfaceCpuSoftBalance>({
 const cpu_count = ref(0);
 const xps_selected_cores = ref<Set<number>>(new Set());
 const rps_selected_cores = ref<Set<number>>(new Set());
+
+/* 哪一侧写不进按网口记住：内核拒写（比如 virtio 网口写不进 `tx-0/xps_cpus`）时，
+   只停用那一段，另一段照常能存。记录落 localStorage，重开弹窗/刷新页面都还记得，
+   不必每回都先撞一次失败。 */
+type BalanceSide = "xps" | "rps";
+const UNAVAILABLE_CACHE_KEY = "landscape.cpu_balance.unavailable_sides";
+const xps_blocked = ref(false);
+const rps_blocked = ref(false);
+
+function read_cache_map(): Record<string, BalanceSide[]> {
+  try {
+    const raw = localStorage.getItem(UNAVAILABLE_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return typeof parsed === "object" && parsed !== null ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function cached_unavailable(iface_name: string): BalanceSide[] {
+  const sides = read_cache_map()[iface_name];
+  return Array.isArray(sides)
+    ? sides.filter((s) => s === "xps" || s === "rps")
+    : [];
+}
+
+function remember_unavailable(iface_name: string, sides: BalanceSide[]) {
+  if (sides.length === 0) return;
+  const map = read_cache_map();
+  const merged = new Set<BalanceSide>([
+    ...cached_unavailable(iface_name),
+    ...sides,
+  ]);
+  map[iface_name] = [...merged];
+  try {
+    localStorage.setItem(UNAVAILABLE_CACHE_KEY, JSON.stringify(map));
+  } catch {
+    // 存不进就算了：本轮内存里的 blocked 标记照旧生效
+  }
+}
+
+function apply_capability_cache() {
+  const sides = cached_unavailable(props.iface_name);
+  xps_blocked.value = sides.includes("xps");
+  rps_blocked.value = sides.includes("rps");
+}
+
+/** 从 `iface.apply_failed` 的 `args.attr` 判出是哪一侧写不进；不是这类错误返回空。 */
+function sides_from_error(body: any): BalanceSide[] {
+  if (body?.error_id !== "iface.apply_failed") return [];
+  const attr = String(body?.args?.attr ?? "");
+  if (attr === "xps") return ["xps"];
+  if (attr === "rps") return ["rps"];
+  if (attr === "xps_rps") return ["xps", "rps"];
+  return [];
+}
 
 // 计算 CPU 核心选择数组
 const available_cores = computed(() => {
@@ -74,6 +131,7 @@ function toggleCore(core: number, type: "xps" | "rps") {
 }
 
 async function get_current_config() {
+  apply_capability_cache();
   try {
     // 获取 CPU 核心数
     cpu_count.value = await get_cpu_count();
@@ -92,24 +150,62 @@ async function get_current_config() {
   }
 }
 
+/** 只写还能写的那一半：跳过的侧传空串＝后端这一侧不动。 */
+async function submit_balance(skip: BalanceSide[]) {
+  await set_iface_cpu_balance(
+    props.iface_name,
+    {
+      xps: skip.includes("xps") ? "" : coresToBitmask(xps_selected_cores.value),
+      rps: skip.includes("rps") ? "" : coresToBitmask(rps_selected_cores.value),
+    },
+    { silent: true },
+  );
+}
+
+function side_label(sides: BalanceSide[]): string {
+  return sides.map((s) => (s === "xps" ? "XPS" : "RPS")).join(" / ");
+}
+
 async function save_config() {
+  const cached = cached_unavailable(props.iface_name);
+  if (cached.length === 2) {
+    // 两侧都写不进：没有可写的目标，别发一个什么都不改的请求冒充成功
+    window.$message?.error(t("network.iface_cpu_balance.both_unsupported"));
+    return;
+  }
+  loading.value = true;
   try {
-    loading.value = true;
-
-    // 计算新的位掩码值
-    const new_xps = coresToBitmask(xps_selected_cores.value);
-    const new_rps = coresToBitmask(rps_selected_cores.value);
-
-    const new_config = {
-      xps: new_xps,
-      rps: new_rps,
-    };
-    await set_iface_cpu_balance(props.iface_name, new_config);
-    // 只有设备侧真写成功才关弹窗：失败时拦截器已弹一次提示，弹窗留着让用户改完重试。
-    show_model.value = false;
-    window.$message?.success(t("network.iface_cpu_balance.saved"));
+    // 先按已知能力提一次（首次开卡时是空的，正常网卡一次就成）
+    try {
+      await submit_balance(cached);
+      show_model.value = false;
+      window.$message?.success(
+        cached.length === 0
+          ? t("network.iface_cpu_balance.saved")
+          : t("network.iface_cpu_balance.saved_partial", {
+              side: side_label(cached),
+            }),
+      );
+      return;
+    } catch (error) {
+      // 内核拒写某一侧：记住是哪一段，就地只提还能写的那一半——用户点一次就落库
+      const learned = sides_from_error(error);
+      if (learned.length === 0) throw error;
+      const skip = [...new Set([...cached, ...learned])];
+      remember_unavailable(props.iface_name, learned);
+      apply_capability_cache();
+      if (skip.length === 2) throw error;
+      await submit_balance(skip);
+      show_model.value = false;
+      window.$message?.success(
+        t("network.iface_cpu_balance.saved_partial", {
+          side: side_label(skip),
+        }),
+      );
+    }
   } catch (error) {
-    console.error(t("interface.console_save_config_failed"), error);
+    // 拦截器按 error_id 翻不出这条就自己补一条（silent 请求不弹提示）
+    window.$message?.error(errorText(error));
   } finally {
     loading.value = false;
   }
@@ -158,7 +254,10 @@ function setRpsToZero() {
         <div v-if="cpu_count > 0">
           <div class="core-selection-section">
             <h4>{{ t("network.iface_cpu_balance.tx_title") }}</h4>
-            <n-space wrap>
+            <n-alert v-if="xps_blocked" type="warning" :bordered="false">
+              {{ t("network.iface_cpu_balance.tx_unsupported") }}
+            </n-alert>
+            <n-space v-if="!xps_blocked" wrap>
               <n-tag
                 :type="xps_selected_cores.size === 0 ? 'warning' : 'default'"
                 @click="setXpsToZero"
@@ -178,7 +277,7 @@ function setRpsToZero() {
                 CPU {{ core }}
               </n-tag>
             </n-space>
-            <div class="selection-summary">
+            <div v-if="!xps_blocked" class="selection-summary">
               <n-text depth="3">
                 {{ t("network.iface_cpu_balance.selected") }}:
                 {{
@@ -197,7 +296,10 @@ function setRpsToZero() {
 
           <div class="core-selection-section">
             <h4>{{ t("network.iface_cpu_balance.rx_title") }}</h4>
-            <n-space wrap>
+            <n-alert v-if="rps_blocked" type="warning" :bordered="false">
+              {{ t("network.iface_cpu_balance.rx_unsupported") }}
+            </n-alert>
+            <n-space v-if="!rps_blocked" wrap>
               <n-tag
                 :type="rps_selected_cores.size === 0 ? 'warning' : 'default'"
                 @click="setRpsToZero"
@@ -217,7 +319,7 @@ function setRpsToZero() {
                 CPU {{ core }}
               </n-tag>
             </n-space>
-            <div class="selection-summary">
+            <div v-if="!rps_blocked" class="selection-summary">
               <n-text depth="3">
                 {{ t("network.iface_cpu_balance.selected") }}:
                 {{
@@ -250,6 +352,7 @@ function setRpsToZero() {
             </n-button>
             <n-button
               :loading="loading"
+              :disabled="xps_blocked && rps_blocked"
               round
               type="primary"
               @click="save_config"

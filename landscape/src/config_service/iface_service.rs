@@ -441,10 +441,10 @@ impl IfaceManagerService {
         match (&link_config.xps_rps, balance) {
             (_, Some(config)) => {
                 if let Err(err) = setting_iface_balance(&link_config.name, config.clone()) {
-                    tracing::error!("setting cpu balance for {} failed: {err:?}", link_config.name);
+                    tracing::error!("setting cpu balance for {} failed: {err}", link_config.name);
                     return Err(IfaceError::ApplyFailed {
                         iface_name: link_config.name,
-                        attr: "xps_rps".to_string(),
+                        attr: err.attr_label(),
                     });
                 }
                 link_config.xps_rps = Some(config);
@@ -454,10 +454,10 @@ impl IfaceManagerService {
                     &link_config.name,
                     IfaceCpuSoftBalance { xps: "0".into(), rps: "0".into() },
                 ) {
-                    tracing::error!("reset cpu balance for {} failed: {err:?}", link_config.name);
+                    tracing::error!("reset cpu balance for {} failed: {err}", link_config.name);
                     return Err(IfaceError::ApplyFailed {
                         iface_name: link_config.name,
-                        attr: "xps_rps".to_string(),
+                        attr: err.attr_label(),
                     });
                 }
                 link_config.xps_rps = None;

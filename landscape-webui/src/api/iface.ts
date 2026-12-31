@@ -21,6 +21,7 @@ export {
 export async function set_iface_cpu_balance(
   dev_name: string,
   cpu_balance: IfaceCpuSoftBalance | undefined,
+  options?: Parameters<typeof setCpuBalance>[2],
 ) {
-  return setCpuBalance(dev_name, cpu_balance ?? null);
+  return setCpuBalance(dev_name, cpu_balance ?? null, options);
 }
