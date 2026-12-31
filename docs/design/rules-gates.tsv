@@ -112,8 +112,8 @@ R-fb7020eb	无闸待补		测｜阶段命中带 rule_name
 R-35248a7f	无闸待补		测｜redirect 时 egress 写目标
 R-650c3234	无闸待补		测｜查询校验与六种状态原样展示
 R-7588bf10	有闸	script:scripts/check_ui_rules.py	check_ui_rules：RuleChain.vue 的 .rc-card 必须 height:auto（当前 0 违规）
-R-777a2500	部分	test:landscape-webserver:virtual_interfaces_are_not_marked_physical	测｜后端 physical/kind 判定（device 存在才物理、无 device 归 virtual、type 772 归 loopback）已锁；前端仅对 physical 展示链路与「虚拟接口」文案未覆盖
-R-4df1ff6f	无闸待补		测｜错误计数只累计四项
+R-777a2500	有闸	test:landscape-webserver:virtual_interfaces_are_not_marked_physical vitest:src/lib/network/link_diag.test.ts:does+not+badge+virtual+or+loopback+interfaces+as+physical+links	测｜后端 physical 只认 device 目录与 ARPHRD_ETHER，前端 virtual 档不出红标、不挂徽标
+R-4df1ff6f	部分	vitest:src/lib/network/link_diag.test.ts:adds+up+exactly+the+four+error+counters+and+leaves+drops+out vitest:src/lib/network/link_diag.test.ts:does+not+turn+dropped+packets+into+cable+errors vitest:src/lib/network/link_diag.test.ts:counts+null+error+counters+as+missing,+not+as+zero+or+one vitest:src/lib/network/link_diag.test.ts:formats+Mbps+and+Gbps+without+inventing+a+zero	测｜四项累计、丢包不红标、speed null 显 — 已锁；Vue 里 duplex/crc 的 null 展示未单测
 R-1508eed5	无闸待补		测｜无 ethtool 明写不可读
 R-da59ad7a	人工		220 Virtio 网卡读数属现场事实
 R-2d04028a	人工		载波历史语义与清理属现场说明

@@ -118,8 +118,8 @@
 | 296 | R-35248a7f | 无闸待补 | — | - DNS `mark=redirect` 改变实际出口：`summary` 与 `final_verdict.egress` 必须优先写 redirect 目标（例如 `mihomo-tun`），不能继续写原 Flow… |
 | 298 | R-650c3234 | 无闸待补 | — | - 查询至少一个来源与一个目的，空查询不得猜默认路径；MAC、IPv4、IPv6、端口 0–65535 在前端校验，入向多一个 WAN link。结果区把后端六种状态原样展示，`unknown_reasons` 与只读说… |
 | 300 | R-7588bf10 | 有闸 | script:scripts/check_ui_rules.py | - 多卡页面必须覆盖全局 `.m3-detail-card { height: 100% }`；规则链页在 `.rc-card` 上改回 `height: auto`，否则查询卡与结果卡会各自撑成一屏，1440 空态也出… |
-| 304 | R-777a2500 | 部分 | test:landscape-webserver:virtual_interfaces_are_not_marked_physical | - 链路状态只对 `physical=true` 的接口展示；桥接、TUN、veth、loopback 只能显示“虚拟接口，无物理载波”，不得给它们挂“链路断开”红标。 |
-| 306 | R-4df1ff6f | 无闸待补 | — | - 错误计数只累计 `rx_errors`、`tx_errors`、`collisions`、`crc_errors`；`rx_dropped`/`tx_dropped` 只展示，不参与红标，否则桥接接口会因正常丢包被误… |
+| 304 | R-777a2500 | 有闸 | test:landscape-webserver:virtual_interfaces_are_not_marked_physical vitest:src/lib/network/link_diag.test.ts:does+not+badge+virtual+or+loopback+interfaces+as+physical+links | - 链路状态只对 `physical=true` 的接口展示；桥接、TUN、veth、loopback 只能显示“虚拟接口，无物理载波”，不得给它们挂“链路断开”红标。 |
+| 306 | R-4df1ff6f | 部分 | vitest:src/lib/network/link_diag.test.ts:adds+up+exactly+the+four+error+counters+and+leaves+drops+out vitest:src/lib/network/link_diag.test.ts:does+not+turn+dropped+packets+into+cable+errors vitest:src/lib/network/link_diag.test.ts:counts+null+error+counters+as+missing,+not+as+zero+or+one vitest:src/lib/network/link_diag.test.ts:formats+Mbps+and+Gbps+without+inventing+a+zero | - 错误计数只累计 `rx_errors`、`tx_errors`、`collisions`、`crc_errors`；`rx_dropped`/`tx_dropped` 只展示，不参与红标，否则桥接接口会因正常丢包被误… |
 | 307 | R-1508eed5 | 无闸待补 | — | - 无 `ethtool` 时详情必须明写“速率、双工与 CRC 不可读”，不能只留空表；后端 `notes` 里的英文开发信息不进 UI。 |
 | 308 | R-da59ad7a | 人工 | — | - 220 的 `ens18`/`ens19` 是 Red Hat Virtio 网卡；装了 `ethtool` 也只报 `Speed: Unknown!`、`Duplex: Unknown! (255)`，`-S` 没… |
 | 310 | R-2d04028a | 人工 | — | - 载波历史是每 15 秒轮询的观察事件，不是内核逐次事件；窗口内多次翻转合并为一条，UI 必须写明。测试历史（veth/admin down）发布前要不可逆清理并重启，内核 `carrier_changes` 会保留累… |

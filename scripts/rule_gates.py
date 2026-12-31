@@ -16,6 +16,10 @@
   test:<crate>:<测试函数名>          单测存在且该 crate 被某个 test-* 门禁真跑
                                     （cargo test -p <crate>）——「测」类硬句用它绑定到具体单测，
                                     名字对不上、包没进门禁都算解析不到（红）
+  vitest:<相对 landscape-webui 的测试文件>:<用例标题，空格写 +>
+                                    前端用例存在（it/test 字面量标题精确匹配）且 frontend-tests
+                                    门禁跑了 `pnpm --filter landscape-webui run test`、package.json
+                                    的 test 脚本是 vitest；文件名、标题对不上或未跑前端测试都红
 
 状态：
   有闸      该条全部判据都有闸/测试
@@ -149,6 +153,42 @@ def _test_fn_exists(crate: str, fn_name: str, root: Path) -> bool:
     return False
 
 
+def frontend_tests_gated(root: Path) -> bool:
+    """frontend-tests 门禁真跑 landscape-webui 的 vitest，且 package.json 的 test 脚本就是 vitest。"""
+    text = ((root or ROOT) / "scripts/ci_local.sh").read_text(encoding="utf-8")
+    gate_ok = False
+    for name, body in _gate_fn_bodies(text):
+        if name == "frontend-tests" and "pnpm" in body and "landscape-webui" in body and "run test" in body:
+            gate_ok = True
+            break
+    if not gate_ok:
+        return False
+    pkg = (root or ROOT) / "landscape-webui/package.json"
+    if not pkg.exists():
+        return False
+    import json
+
+    try:
+        scripts = json.loads(pkg.read_text(encoding="utf-8")).get("scripts", {})
+    except ValueError:
+        return False
+    return "vitest" in str(scripts.get("test", ""))
+
+
+def _vitest_case_exists(rel: str, title: str, root: Path) -> bool:
+    """landscape-webui/<rel> 里存在写死标题为 title（令牌里空格写 +）的 it(...)/test(...) 用例。"""
+    base = (root / "landscape-webui").resolve()
+    try:
+        f = (base / rel).resolve()
+        f.relative_to(base)
+    except (ValueError, OSError):
+        return False
+    if not f.is_file():
+        return False
+    pat = re.compile(r"\b(?:it|test)\(\s*(['\"`])" + re.escape(title.replace("+", " ")) + r"\1")
+    return pat.search(f.read_text(encoding="utf-8", errors="ignore")) is not None
+
+
 def resolve(tokens: str, root: Path | None = None) -> list[str]:
     """返回解析不到的词；空列表 = 全部可解析。"""
     root = root or ROOT
@@ -169,6 +209,15 @@ def resolve(tokens: str, root: Path | None = None) -> list[str]:
         elif kind == "test":
             crate, _, fn_name = val.partition(":")
             if not crate or not fn_name or crate not in gated or not _test_fn_exists(crate, fn_name, root):
+                bad.append(tok)
+        elif kind == "vitest":
+            rel, _, title = val.partition(":")
+            if (
+                not rel
+                or not title
+                or not frontend_tests_gated(root)
+                or not _vitest_case_exists(rel, title, root)
+            ):
                 bad.append(tok)
         else:
             bad.append(tok)
@@ -213,9 +262,18 @@ def self_test() -> int:
             "\n"
             "run_gate test-other test_other\n"
             "\n"
-            "test_other() {\n    cargo test --locked -p other-crate\n}\n",
+            "test_other() {\n    cargo test --locked -p other-crate\n}\n"
+            "\n"
+            "run_gate frontend-tests frontend_tests\n"
+            "\n"
+            "frontend_tests() {\n    pnpm --filter landscape-webui run test;\n}\n",
             encoding="utf-8",
         )
+        (r / "landscape-webui/src/lib").mkdir(parents=True)
+        (r / "landscape-webui/package.json").write_text(
+            '{"scripts": {"test": "vitest run"}}\n', encoding="utf-8")
+        (r / "landscape-webui/src/lib/a.test.ts").write_text(
+            'describe("a", () => {\n  it("works case", () => {});\n});\n', encoding="utf-8")
         for member, pkg in (("crates/fake", "fake-crate"), ("crates/other", "other-crate")):
             (r / member / "src").mkdir(parents=True)
             (r / member / "Cargo.toml").write_text(
@@ -241,6 +299,17 @@ def self_test() -> int:
         # 包名写错 / 没进门禁 → 红
         expect("test_unknown_crate", resolve("test:no-such:crate_test", r), True)
         expect("test_token_malformed", resolve("test:landscape-webserver", r), True)
+        # vitest：用例标题存在且前端门禁在跑 → 绿
+        expect("vitest_ok", resolve("vitest:src/lib/a.test.ts:works+case", r), False)
+        expect("vitest_missing_title", resolve("vitest:src/lib/a.test.ts:no+such+case", r), True)
+        expect("vitest_missing_file", resolve("vitest:src/lib/none.test.ts:works+case", r), True)
+        expect("vitest_path_escape", resolve("vitest:../escape.test.ts:works+case", r), True)
+        expect("vitest_token_malformed", resolve("vitest:src/lib/a.test.ts", r), True)
+        # frontend-tests 没接线时同一令牌必须判红
+        ci = r / "scripts/ci_local.sh"
+        ci.write_text(ci.read_text(encoding="utf-8").replace("run_gate frontend-tests frontend_tests\n", ""),
+                      encoding="utf-8")
+        expect("vitest_ungated", resolve("vitest:src/lib/a.test.ts:works+case", r), True)
         # 非 test: 词本身不认识 → 红
         expect("unknown_kind", resolve("whatever:foo", r), True)
     finally:

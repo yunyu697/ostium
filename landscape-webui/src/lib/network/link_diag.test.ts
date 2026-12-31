@@ -127,6 +127,25 @@ describe("link_verdict", () => {
     });
   });
 
+  it("adds up exactly the four error counters and leaves drops out", () => {
+    const link = iface({
+      crc_errors: 4,
+      stats: counters({
+        rx_errors: 1,
+        tx_errors: 2,
+        collisions: 8,
+        rx_dropped: 100,
+        tx_dropped: 200,
+      }),
+    });
+    expect(link_error_count(link)).toBe(15);
+    expect(link_verdict(link)).toMatchObject({
+      tone: "warn",
+      issue: "errors",
+      error_count: 15,
+    });
+  });
+
   it("flags carrier/link-detection disagreement as an anomaly", () => {
     expect(
       link_verdict(iface({ carrier: true, link_detected: false })),
