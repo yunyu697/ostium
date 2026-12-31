@@ -654,6 +654,21 @@ async fn unban(jail: &str, ip: &str) -> Result<GuardStatus, String> {
     Ok(status_snapshot().await)
 }
 
+/// 审计日志字段清洗：换行/回车/空格压成 `_`，最长 48 字符（防日志注入与超长行）。
+fn clean_log_field(raw: &str) -> String {
+    raw.replace(['\n', '\r', ' '], "_").chars().take(48).collect()
+}
+
+/// 单行审计日志（AGENTS §11 fail2ban 硬句：`<ts> ostium_auth_failed ip=… service=… user=… reason=…`）。
+fn auth_log_line(ts: &str, ip: IpAddr, service: &str, user: &str, reason: &str) -> String {
+    format!(
+        "{ts} ostium_auth_failed ip={ip} service={} user={} reason={}\n",
+        clean_log_field(service),
+        clean_log_field(user),
+        clean_log_field(reason)
+    )
+}
+
 /// 供 auth / portal 写入 fail2ban 审计日志。字段中的空白会被压成 `_`，不写密码。
 pub fn record_auth_failure(ip: IpAddr, service: &str, user: &str, reason: &str) {
     let path = Path::new(AUDIT_PATH);
@@ -665,16 +680,8 @@ pub fn record_auth_failure(ip: IpAddr, service: &str, user: &str, reason: &str) 
     {
         let _ = fs::rename(path, path.with_extension("1"));
     }
-    let clean =
-        |raw: &str| -> String { raw.replace(['\n', '\r', ' '], "_").chars().take(48).collect() };
-    let line = format!(
-        "{} ostium_auth_failed ip={} service={} user={} reason={}\n",
-        Local::now().format("%Y-%m-%d %H:%M:%S"),
-        ip,
-        clean(service),
-        clean(user),
-        clean(reason)
-    );
+    let ts = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let line = auth_log_line(&ts, ip, service, user, reason);
     if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = file.write_all(line.as_bytes());
     }
@@ -921,5 +928,74 @@ mod tests {
         assert_eq!(counts.2, 1);
         assert_eq!(counts.3, 3);
         assert_eq!(counts.4, vec!["203.0.113.5", "198.51.100.7"]);
+    }
+
+    /// AGENTS §11 硬句 R-cb81df26（固定三条 jail 与端口、默认开启、可独立启停）。
+    #[test]
+    fn renders_three_fixed_jails_with_ports_and_independent_switches() {
+        assert_eq!(JAILS, &[JAIL_SSHD, JAIL_OSTIUM, JAIL_MOSQ]);
+        let defaults = GuardConfig::default();
+        assert!(defaults.sshd && defaults.ostium && defaults.mosquitto);
+        let raw = render_config(&defaults);
+        assert!(raw.contains("[sshd]\nenabled = true\nbackend = systemd"));
+        assert!(raw.contains("\nport = 22\n\n"));
+        assert!(raw.contains("[ostium-auth]\nenabled = true\nbackend = polling"));
+        assert!(raw.contains("\nport = 80,443\n\n"));
+        assert!(raw.contains("[mosquitto-auth]\nenabled = true\nbackend = systemd"));
+        assert!(raw.contains("\nport = 1883\n"));
+        // 只关一条：其余两条保持开启，且被关的那条写 enabled = false。
+        let only_mosq_off = GuardConfig { mosquitto: false, ..GuardConfig::default() };
+        let raw = render_config(&only_mosq_off);
+        assert!(raw.contains("[mosquitto-auth]\nenabled = false\n"));
+        assert!(raw.contains("[sshd]\nenabled = true\n"));
+        assert!(raw.contains("[ostium-auth]\nenabled = true\n"));
+    }
+
+    /// AGENTS §11 硬句 R-7b137cb9（ignoreip 默认含 loopback 与 RFC1918，禁 0.0.0.0/0，不含 CGNAT）。
+    #[test]
+    fn default_ignoreip_covers_loopback_and_rfc1918_only() {
+        let defaults = GuardConfig::default();
+        let raw = render_config(&defaults);
+        for cidr in ["127.0.0.1/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"] {
+            assert!(DEFAULT_IGNORE.contains(&cidr), "DEFAULT_IGNORE 缺 {cidr}");
+            assert!(raw.contains(cidr), "render_config 的 ignoreip 缺 {cidr}");
+        }
+        assert!(!defaults.ignoreip.iter().any(|c| c == "0.0.0.0/0"));
+        assert!(!defaults.ignoreip.iter().any(|c| c.contains("100.64")));
+        assert!(!raw.contains("0.0.0.0/0"));
+        assert!(!raw.contains("100.64.0.0/10"));
+        // 禁把 0.0.0.0/0 塞进忽略表。
+        let mut bad = GuardConfig::default();
+        bad.ignoreip.push("0.0.0.0/0".into());
+        assert!(validate_config(&bad).is_err());
+    }
+
+    /// AGENTS §11 硬句 R-c9acaaed（auth.log 单行格式、字段清洗、截断 48 字符）。
+    #[test]
+    fn formats_auth_log_line_sanitized() {
+        let ip: IpAddr = "192.168.1.9".parse().unwrap();
+        let line = auth_log_line("2026-12-31 12:00:00", ip, "portal", "admin", "bad_password");
+        assert_eq!(
+            line,
+            "2026-12-31 12:00:00 ostium_auth_failed ip=192.168.1.9 service=portal user=admin reason=bad_password\n"
+        );
+        // 换行 / 回车 / 空格压成 `_`，结果仍是单行（仅结尾一个换行）。
+        let dirty = auth_log_line(
+            "2026-12-31 12:00:00",
+            ip,
+            "ostium\nauth",
+            "ad\r\nmin x",
+            "line1\nline2 reason",
+        );
+        assert_eq!(dirty.matches('\n').count(), 1);
+        assert!(dirty.ends_with('\n'));
+        assert!(dirty.contains("service=ostium_auth "));
+        assert!(dirty.contains("user=ad__min_x "));
+        assert!(dirty.contains("reason=line1_line2_reason"));
+        // 超长字段截到 48 字符。
+        let long = "x".repeat(200);
+        let truncated = clean_log_field(&long);
+        assert_eq!(truncated.chars().count(), 48);
+        assert_eq!(truncated, "x".repeat(48));
     }
 }

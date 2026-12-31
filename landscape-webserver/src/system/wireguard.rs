@@ -1013,4 +1013,61 @@ mod tests {
         assert_eq!(config.peers.len(), 1);
         assert_eq!(config.peers[0].tunnel_ip, "10.66.0.2");
     }
+
+    /// AGENTS §11 硬句 R-89b6b42b：地址必须是 IPv4 CIDR 且前缀 8–30；监听端口 1024–65535；
+    /// 新对端隧道地址必须在接口网段内且不重复。（「不得与现有网卡网段重叠」在 ensure_no_overlap 里跑 `ip`，不在本测试范围。）
+    #[test]
+    fn enforces_cidr_prefix_port_range_and_unique_peer_ip() {
+        // 前缀边界：8 与 30 可以，7 与 31 不行。
+        assert!(valid_cidr("10.66.0.1/8").is_ok());
+        assert!(valid_cidr("10.66.0.1/30").is_ok());
+        assert!(valid_cidr("10.66.0.1/7").is_err());
+        assert!(valid_cidr("10.66.0.1/31").is_err());
+        assert!(valid_cidr("10.66.0.1/32").is_err());
+
+        let base = WireGuardConfig {
+            address: "10.66.0.1/24".into(),
+            listen_port: 51820,
+            ..Default::default()
+        };
+        assert!(validate_config(&base).is_ok());
+        let mut low = base.clone();
+        low.listen_port = 1023;
+        assert!(validate_config(&low).is_err());
+        low.listen_port = 1024;
+        assert!(validate_config(&low).is_ok());
+        low.listen_port = 65535;
+        assert!(validate_config(&low).is_ok());
+        let mut bad_addr = base.clone();
+        bad_addr.address = "10.66.0.0/24".into();
+        assert!(validate_config(&bad_addr).is_err());
+
+        // 新对端地址落在接口网段内，且跳过已占用地址。
+        let mut config = base.clone();
+        config.peers = vec![
+            WireGuardPeer {
+                id: "a".into(),
+                name: "a".into(),
+                public_key: "x".into(),
+                private_key: "y".into(),
+                tunnel_ip: "10.66.0.2".into(),
+                created_at: 1,
+            },
+            WireGuardPeer {
+                id: "b".into(),
+                name: "b".into(),
+                public_key: "x".into(),
+                private_key: "y".into(),
+                tunnel_ip: "10.66.0.3".into(),
+                created_at: 2,
+            },
+        ];
+        let next = next_peer_ip(&config).unwrap();
+        assert_eq!(next, "10.66.0.4");
+        let (peer_ip, prefix) = valid_cidr(&format!("{next}/24")).unwrap();
+        assert_eq!(prefix, 24);
+        assert_eq!(network_of(peer_ip, prefix), network_of("10.66.0.1".parse().unwrap(), 24));
+        assert!(config.peers.iter().all(|p| p.tunnel_ip != next));
+        assert_ne!(next, config.address.split('/').next().unwrap());
+    }
 }

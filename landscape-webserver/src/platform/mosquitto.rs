@@ -219,6 +219,16 @@ fn valid_port(port: u16) -> bool {
     port >= 1024 && !matches!(port, 80 | 443 | 3000 | 5353 | 9993 | 9994 | 41641)
 }
 
+/// 关闭匿名访问前必须至少有一个密码用户（AGENTS 硬句 R-61446d12）。
+fn anonymous_switch_allowed(allow_anonymous: bool, user_count: usize) -> bool {
+    allow_anonymous || user_count > 0
+}
+
+/// 删除最后一个用户时若匿名已关闭必须拒绝（AGENTS 硬句 R-61446d12）。
+fn user_removal_allowed(allow_anonymous: bool, user_count: usize) -> bool {
+    allow_anonymous || user_count > 1
+}
+
 fn valid_username(raw: &str) -> bool {
     let name = raw.trim();
     !name.is_empty()
@@ -505,7 +515,7 @@ async fn apply_config(input: MosquittoConfig) -> Result<MosquittoStatus, String>
         return Err(format!("监听地址只支持 0.0.0.0 或 127.0.0.1：{}", input.bind_address));
     }
     let users = read_users();
-    if !input.allow_anonymous && users.is_empty() {
+    if !anonymous_switch_allowed(input.allow_anonymous, users.len()) {
         return Err("关闭匿名访问前必须先添加至少一个密码用户".into());
     }
 
@@ -583,7 +593,7 @@ async fn remove_user(username: &str) -> Result<MosquittoStatus, String> {
     if !users.iter().any(|name| name == username) {
         return Err(format!("用户 {username} 不存在"));
     }
-    if !read_config().allow_anonymous && users.len() <= 1 {
+    if !user_removal_allowed(read_config().allow_anonymous, users.len()) {
         return Err("关闭匿名访问时不能删除最后一个用户".into());
     }
     let (code, out, stderr) = run_timeout("mosquitto_passwd", &["-D", PASSWD_PATH, username], 30)
@@ -949,5 +959,31 @@ mod tests {
         assert!(!valid_username("-bad"));
         assert!(valid_password("secret123"));
         assert!(!valid_password("a\nb"));
+    }
+
+    /// AGENTS §11 硬句 R-61446d12：端口 1024–65535 且避开面板/DNS/AdGuard 端口、绑定白名单、
+    /// 关闭匿名前须有密码用户、删最后一个用户时匿名关闭须拒。
+    #[test]
+    fn enforces_port_range_bind_whitelist_and_anonymous_guards() {
+        assert!(!valid_port(1023));
+        assert!(valid_port(1024));
+        assert!(valid_port(65535));
+        // 保留端口：面板 80/443/3000、DNS 53/5353、AdGuard 等（9993/9994 WireGuard/ZeroTier、41641 tailscale）。
+        for reserved in [53u16, 80, 443, 3000, 5353, 9993, 9994, 41641] {
+            assert!(!valid_port(reserved), "端口 {reserved} 应被保留");
+        }
+        assert!(valid_bind("0.0.0.0"));
+        assert!(valid_bind("127.0.0.1"));
+        for bad in ["::", "::1", "192.168.1.1", "localhost", ""] {
+            assert!(!valid_bind(bad), "绑定 {bad:?} 应被拒");
+        }
+        // 关匿名且无用户 → 拒；有用户 → 允。
+        assert!(!anonymous_switch_allowed(false, 0));
+        assert!(anonymous_switch_allowed(false, 1));
+        assert!(anonymous_switch_allowed(true, 0));
+        // 匿名关闭时删最后一个用户 → 拒；还有别人或匿名开着 → 允。
+        assert!(!user_removal_allowed(false, 1));
+        assert!(user_removal_allowed(false, 2));
+        assert!(user_removal_allowed(true, 1));
     }
 }

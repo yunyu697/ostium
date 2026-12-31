@@ -73,22 +73,22 @@ R-1eda8ca5	无闸待补		测｜ZeroTier 默认端口 9994 与冲突校验
 R-5a141dfb	无闸待补		测｜多网络 join/leave 与非法/重复 ID 拒绝
 R-3fc0ad4f	无闸待补		测｜网卡取 portDeviceName 不写死 zt0
 R-165eadda	人工		Media Kit 图标属视觉评审
-R-89b6b42b	无闸待补		测｜接口前缀 8–30、端口范围、对端地址校验
+R-89b6b42b	部分	test:landscape-webserver:enforces_cidr_prefix_port_range_and_unique_peer_ip	CIDR 8-30/端口 1024-65535/对端地址网段内不重复已锁；与现有网卡重叠未覆盖
 R-80c3d93b	无闸待补		测｜新增对端前先存连接地址并生成密钥
-R-bcf53d81	无闸待补		测｜AdGuard 固定 5353/3000 且不占 53/80/443
-R-3f1a70f0	无闸待补		测｜AdGuard 上游禁指 127.0.0.1:53
+R-bcf53d81	部分	test:landscape-webserver:initial_config_pins_loopback_5353_and_3000	5353/3000、只听回环、不占 53/80/443 已锁；「53 归 Ostium、不替代内置 DNS」未覆盖
+R-3f1a70f0	部分	test:landscape-webserver:rejects_upstream_pointing_at_builtin_dns	上游禁指 127.0.0.1:53/LAN:53 已锁；内置 DNS scope 出口与 mark 未覆盖
 R-db7c80c5	无闸待补		测｜开过滤前探测 5353，失败拒存；300ms 回退
 R-98432ae6	无闸待补		测｜scope 切换调 POST /control/cache/clear
 R-6ae6919a	无闸待补		测｜指定版本更新/降级与失败回滚
 R-4b0349ea	无闸待补		测｜mosquitto 版本只认 apt-cache madison
 R-23ddcd20	无闸待补		测｜托管配置落 /etc/mosquitto/conf.d/ostium.conf
-R-61446d12	无闸待补		测｜端口 1024–65535 校验与绑定地址限制
+R-61446d12	有闸	test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards	端口范围/保留端/绑定白名单/关匿名须有用户/删最后用户须拒 均已锁
 R-7eb68781	无闸待补		测｜配置原子替换与重启失败回滚
 R-59723706	无闸待补		测｜页头按钮顺序与更新面板字段
 R-6b13604d	无闸待补		测｜fail2ban 版本只认 apt-cache madison
-R-cb81df26	无闸待补		测｜固定三条 jail 与端口
-R-c9acaaed	无闸待补		测｜auth.log 单行格式
-R-7b137cb9	无闸待补		测｜ignoreip 不含 0.0.0.0/0
+R-cb81df26	部分	test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches	三 jail 名/端口/默认开启/独立启停已锁；单条配置错不拖垮整服务未覆盖
+R-c9acaaed	部分	test:landscape-webserver:formats_auth_log_line_sanitized	单行格式/字段清洗/48 截断已锁；0700/0600 建文件与 portal 401/403 写日志未覆盖
+R-7b137cb9	有闸	test:landscape-webserver:default_ignoreip_covers_loopback_and_rfc1918_only	默认 loopback+RFC1918、禁 0.0.0.0/0、不含 100.64/10 均已锁
 R-4f0e0557	无闸待补		测｜门户路径 /portal 与 307 行为
 R-3a7ae94f	无闸待补		测｜portal.json id 规则与端口冲突
 R-785e2518	无闸待补		测｜票据 60 秒与 Cookie 属性

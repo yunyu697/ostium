@@ -855,4 +855,34 @@ mod tests {
         assert!(!valid_upstream("127.0.0.1:53"));
         assert!(!valid_upstream("bad; rm -rf"));
     }
+
+    /// AGENTS §11 硬句 R-bcf53d81：AdGuard 固定 127.0.0.1:5353 / 127.0.0.1:3000，只听回环，
+    /// 不占 53/80/443，不监听 0.0.0.0。
+    #[test]
+    fn initial_config_pins_loopback_5353_and_3000() {
+        assert_eq!(DNS_PORT, 5353);
+        assert_eq!(WEB_PORT, 3000);
+        let cfg = initial_config("hash123", DEFAULT_UPSTREAM);
+        assert!(cfg.contains("address: 127.0.0.1:3000\n"));
+        assert!(cfg.contains("bind_hosts:\n    - 127.0.0.1\n"));
+        assert!(cfg.contains("port: 5353\n"));
+        assert!(cfg.contains(&format!("- \"{DEFAULT_UPSTREAM}\"\n")));
+        assert!(!cfg.contains("0.0.0.0"));
+        assert!(!cfg.contains("port: 53\n"));
+        assert!(!cfg.contains("address: 127.0.0.1:80"));
+        assert!(!cfg.contains("address: 127.0.0.1:443"));
+        assert!(!cfg.contains("127.0.0.1:53\n"));
+    }
+
+    /// AGENTS §11 硬句 R-3f1a70f0（后半）：AdGuard 上游禁止指向 127.0.0.1:53 或 <LAN IP>:53。
+    #[test]
+    fn rejects_upstream_pointing_at_builtin_dns() {
+        for bad in
+            ["127.0.0.1:53", "192.168.1.1:53", "10.0.0.1:53", "localhost:53", "172.16.5.1:53"]
+        {
+            assert!(!valid_upstream(bad), "上游 {bad} 应被拒");
+        }
+        assert!(valid_upstream("223.5.5.5"));
+        assert!(valid_upstream("https://dns.example/dns-query"));
+    }
 }

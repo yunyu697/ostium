@@ -1,7 +1,7 @@
 # AGENTS.md 硬句 → 闸 对照表
 
 > 由 `python3 scripts/rule_gates.py --md` 从 `rules-gates.tsv` 与 AGENTS.md 生成，别手改。
-> 状态：有闸（闸被门禁/发布链接上，可解析）/ 无闸待补（缺口）/ 人工（必须人判）/ 已废。
+> 状态：有闸（全部判据都有闸/测试，可解析）/ 部分（部分分句有闸，未覆盖写在 note）/ 无闸待补（缺口）/ 人工（必须人判）/ 已废。
 
 | 行 | ID | 状态 | 闸 | 硬句 |
 | --- | --- | --- | --- | --- |
@@ -79,22 +79,22 @@
 | 213 | R-5a141dfb | 无闸待补 | — | - 必须支持同时加入多个网络：网络 ID 一行一个，保存后按列表 leave 清单外、join 清单内，并为每个网络写四项权限开关；非法或重复 ID 不入库。 |
 | 215 | R-3fc0ad4f | 无闸待补 | — | - 网络列表显示：名称、网络 ID、状态、分配地址、网卡、MTU、DHCP；网卡取 `portDeviceName`，不得写死 `zt0`。 |
 | 217 | R-165eadda | 人工 | — | - 应用图标必须是官方 Media Kit 图形重绘，不得使用六边形+Z。 |
-| 223 | R-89b6b42b | 无闸待补 | — | - 接口地址必须为 IPv4 CIDR（前缀 8–30），不得与现有网卡网段重叠；监听端口 1024–65535；新对端隧道地址必须在接口网段内且不重复。 |
+| 223 | R-89b6b42b | 部分 | test:landscape-webserver:enforces_cidr_prefix_port_range_and_unique_peer_ip | - 接口地址必须为 IPv4 CIDR（前缀 8–30），不得与现有网卡网段重叠；监听端口 1024–65535；新对端隧道地址必须在接口网段内且不重复。 |
 | 224 | R-80c3d93b | 无闸待补 | — | - 新增对端前必须先保存客户端连接地址；新增时生成密钥对并分配下一个可用地址，客户端 `.conf` 只展示一次，可复制带走。 |
-| 231 | R-bcf53d81 | 无闸待补 | — | - 不替代内置 DNS。53 永远归 Ostium；AdGuard 固定 `127.0.0.1:5353`（DNS）与 `127.0.0.1:3000`（Web），不得监听 `0.0.0.0`，不得占用 53/80/44… |
-| 232 | R-3f1a70f0 | 无闸待补 | — | - 只做可选「过滤上游」：内置 DNS 按 scope 决定出口与 mark，查询再送 5353；AdGuard 上游必须是 Ostium 的外部上游，禁止指向 `127.0.0.1:53` 或 `<LAN IP>:53… |
+| 231 | R-bcf53d81 | 部分 | test:landscape-webserver:initial_config_pins_loopback_5353_and_3000 | - 不替代内置 DNS。53 永远归 Ostium；AdGuard 固定 `127.0.0.1:5353`（DNS）与 `127.0.0.1:3000`（Web），不得监听 `0.0.0.0`，不得占用 53/80/44… |
+| 232 | R-3f1a70f0 | 部分 | test:landscape-webserver:rejects_upstream_pointing_at_builtin_dns | - 只做可选「过滤上游」：内置 DNS 按 scope 决定出口与 mark，查询再送 5353；AdGuard 上游必须是 Ostium 的外部上游，禁止指向 `127.0.0.1:53` 或 `<LAN IP>:53… |
 | 233 | R-db7c80c5 | 无闸待补 | — | - 过滤开关默认关闭；开启前必须探测 5353 可解析，失败不允许保存。单次查询超过 300 ms 或 SERVFAIL 必须立即回退直连上游。 |
 | 234 | R-98432ae6 | 无闸待补 | — | - AdGuard 缓存默认关闭；若开启，scope 切换与失效切换时必须调用 `POST /control/cache/clear`，失败只记日志、不阻断切换。 |
 | 236 | R-6ae6919a | 无闸待补 | — | - 更新/降级走指定版本：下载 → 校验 → 备份 → 原子替换 → 重启 → `--version` 校验，失败回滚；不得在页面上只留「升级到最新」。 |
 | 242 | R-4b0349ea | 无闸待补 | — | - 安装与版本只认 Debian apt：安装包 `mosquitto`、unit `mosquitto.service`；版本源展示 apt 源地址，指定版本必须是 `apt-cache madison` 真实存在的版… |
 | 243 | R-23ddcd20 | 无闸待补 | — | - 托管配置固定 `/etc/mosquitto/conf.d/ostium.conf`，不覆盖发行版主配置；`persistence_location` 由 Debian 主配置提供，托管片段不得重复写。密码库固定 `… |
-| 244 | R-61446d12 | 无闸待补 | — | - 监听端口只允许 1024–65535，并避开面板、DNS 与 AdGuard 端口；绑定只允许 `0.0.0.0` 或 `127.0.0.1`。关闭匿名访问前必须至少有一个密码用户；删除最后一个用户时若匿名已关闭必须… |
+| 244 | R-61446d12 | 有闸 | test:landscape-webserver:enforces_port_range_bind_whitelist_and_anonymous_guards | - 监听端口只允许 1024–65535，并避开面板、DNS 与 AdGuard 端口；绑定只允许 `0.0.0.0` 或 `127.0.0.1`。关闭匿名访问前必须至少有一个密码用户；删除最后一个用户时若匿名已关闭必须… |
 | 245 | R-7eb68781 | 无闸待补 | — | - 保存配置先写临时文件再原子替换；服务运行中保存会重启，重启失败必须恢复旧配置并重启旧端口。安装、指定版本更新/降级失败必须尝试回滚原版本。 |
 | 247 | R-59723706 | 无闸待补 | — | - 页头操作顺序同 §3：刷新 → 检查更新 → 启动/停止；状态卡只放安装、日志与卸载。更新面板必须有当前版本、最新版本、更新源、指定版本选择器、更新提醒开关；无更新也能打开，清空选择器装最新版。 |
 | 254 | R-6b13604d | 无闸待补 | — | - 安装与版本只认 Debian apt：包 `fail2ban`、unit `fail2ban.service`；指定版本必须是 `apt-cache madison` 真实存在的版本，安装/降级失败回滚原版本。 |
-| 256 | R-cb81df26 | 无闸待补 | — | - 固定三条 jail：`sshd`（22）、`ostium-auth`（80/443，含 Ostium 面板登录与门户上游登录失败）、`mosquitto-auth`（1883）；每条可独立启停，默认开启，任意一条配置… |
-| 257 | R-c9acaaed | 无闸待补 | — | - Ostium 登录失败与门户上游登录失败（`POST` 路径含 `login` 的 401/403）写 `/var/log/ostium/auth.log`，单行 `YYYY-MM-DD HH:MM:SS ostiu… |
-| 259 | R-7b137cb9 | 无闸待补 | — | - `ignoreip` 默认包含 loopback 与 RFC1918，避免管理员从局域网被锁在门外；禁止把 `0.0.0.0/0` 加入忽略表。Tailscale CGNAT `100.64.0.0/10` 未默认忽… |
+| 256 | R-cb81df26 | 部分 | test:landscape-webserver:renders_three_fixed_jails_with_ports_and_independent_switches | - 固定三条 jail：`sshd`（22）、`ostium-auth`（80/443，含 Ostium 面板登录与门户上游登录失败）、`mosquitto-auth`（1883）；每条可独立启停，默认开启，任意一条配置… |
+| 257 | R-c9acaaed | 部分 | test:landscape-webserver:formats_auth_log_line_sanitized | - Ostium 登录失败与门户上游登录失败（`POST` 路径含 `login` 的 401/403）写 `/var/log/ostium/auth.log`，单行 `YYYY-MM-DD HH:MM:SS ostiu… |
+| 259 | R-7b137cb9 | 有闸 | test:landscape-webserver:default_ignoreip_covers_loopback_and_rfc1918_only | - `ignoreip` 默认包含 loopback 与 RFC1918，避免管理员从局域网被锁在门外；禁止把 `0.0.0.0/0` 加入忽略表。Tailscale CGNAT `100.64.0.0/10` 未默认忽… |
 | 265 | R-4f0e0557 | 无闸待补 | — | - 门户页固定 `/portal`，反代固定 `/portal/<id>/`；不得占用 SPA 的 `/apps`、`/apps/{kind}`，根路径 `/portal/<id>` 只做 307 到带斜杠路径。 |
 | 266 | R-3a7ae94f | 无闸待补 | — | - 登记表落 `LAND_HOME_PATH/platform/portal.json`；`id` 只允许小写字母、数字与短横线，建后不可改；端口不得与已登记应用冲突。 |
 | 268 | R-785e2518 | 无闸待补 | — | - 鉴权固定两段：一次性票据 60 秒 → 303 换 8 小时 HttpOnly Cookie `ostium_portal_<id>`（`Path=/portal/<id>/`、`Secure`、`SameSite=… |

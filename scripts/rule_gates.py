@@ -7,18 +7,35 @@
 本脚本把硬句逐条收进 docs/design/rules-gates.tsv，并保证：
   - 每一条硬句都必须入表（没入表 = 红）；
   - 标了「有闸」的，闸必须真实存在且被门禁/发布链接上（解析不到 = 红）；
-  - 「无闸待补」逐条列出条数，不假装通过。
+  - 「无闸待补」「部分」逐条列出条数，不假装通过。
+
+闸 token（gate 列，空格分隔，可多个）：
+  gate:<ci_local run_gate 名>      该门禁存在（cargo test / 其它命令跑在 ci_local 里）
+  script:<仓库相对路径>             脚本存在且被 ci_local / release_220 / pre-commit 调到
+  fn:<release_220.sh 函数名>        该函数定义在发布脚本里
+  test:<crate>:<测试函数名>          单测存在且该 crate 被某个 test-* 门禁真跑
+                                    （cargo test -p <crate>）——「测」类硬句用它绑定到具体单测，
+                                    名字对不上、包没进门禁都算解析不到（红）
+
+状态：
+  有闸      该条全部判据都有闸/测试
+  部分      有闸覆盖了部分分句，未覆盖分句写在 note 里（不当作已覆盖）
+  无闸待补  还没有闸
+  人工      必须人判
+  已废      规则已作废
 
 用法：
   python3 scripts/rule_gates.py            # 体检（红 = exit 1）
   python3 scripts/rule_gates.py --init     # 把新出现的硬句以「无闸待补」追加进表
-  python3 scripts/rule_gates.py --list     # 列出缺口
+  python3 scripts/rule_gates.py --list     # 列出缺口（无闸待补 + 部分）
+  python3 scripts/rule_gates.py --self-test # 喂已知违规给 test: 解析器，必须判红
 """
 from __future__ import annotations
 
 import hashlib
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +45,7 @@ CI_LOCAL = ROOT / "scripts/ci_local.sh"
 RELEASE = ROOT / "scripts/release_220.sh"
 
 HARD_RE = re.compile(r"必须|禁止|一律|不得|不允许")
-STATES = ("有闸", "无闸待补", "已废", "人工")
+STATES = ("有闸", "部分", "无闸待补", "已废", "人工")
 
 # 硬句里明写了闸的行：自动落「有闸」。只在文字确实点到那个闸时才写，不靠猜。
 AUTO = [
@@ -53,12 +70,109 @@ def rid(line: str) -> str:
     return "R-" + hashlib.sha1(line.encode("utf-8")).hexdigest()[:8]
 
 
-def gates_in_ci() -> set[str]:
+def gates_in_ci(root: Path | None = None) -> set[str]:
     names = set()
-    text = CI_LOCAL.read_text(encoding="utf-8")
+    text = ((root or ROOT) / "scripts/ci_local.sh").read_text(encoding="utf-8")
     for m in re.finditer(r"^\s*run_gate\s+(\S+)", text, re.M):
         names.add(m.group(1))
     return names
+
+
+def _gate_fn_bodies(ci_text: str):
+    """逐个产出 (run_gate 名, 函数体)。按大括号配对取，单行 `fn() { ...; }` 也算。"""
+    for m in re.finditer(r"^\s*run_gate\s+(\S+)\s+(\w+)", ci_text, re.M):
+        name, fn = m.group(1), m.group(2)
+        start = re.search(r"^%s\(\)\s*\{" % re.escape(fn), ci_text, re.M)
+        if not start:
+            continue
+        i = ci_text.index("{", start.start())
+        depth = 0
+        for j in range(i, len(ci_text)):
+            if ci_text[j] == "{":
+                depth += 1
+            elif ci_text[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    yield name, ci_text[i : j + 1]
+                    break
+
+
+def test_gated_crates(root: Path | None = None) -> set[str]:
+    """被某个 test-* 门禁以 `cargo test ... -p <crate>` 真跑的包名集合。"""
+    text = ((root or ROOT) / "scripts/ci_local.sh").read_text(encoding="utf-8")
+    out: set[str] = set()
+    for _name, body in _gate_fn_bodies(text):
+        if "cargo test" not in body:
+            continue
+        out |= set(re.findall(r"-p\s+([A-Za-z0-9_/-]+)", body))
+    return out
+
+
+def _crate_dir(crate: str, root: Path) -> Path | None:
+    """workspace 里包名 == crate 的成员目录（没有就 None）。"""
+    cargo = root / "Cargo.toml"
+    if not cargo.exists():
+        return None
+    m = re.search(r"members\s*=\s*\[(.*?)\]", cargo.read_text(encoding="utf-8"), re.S)
+    if not m:
+        return None
+    for member in re.findall(r'"([^"]+)"', m.group(1)):
+        ct = root / member / "Cargo.toml"
+        if not ct.exists():
+            continue
+        nm = re.search(r'^\s*name\s*=\s*"([^"]+)"', ct.read_text(encoding="utf-8"), re.M)
+        if nm and nm.group(1) == crate:
+            return root / member
+    return None
+
+
+def _test_fn_exists(crate: str, fn_name: str, root: Path) -> bool:
+    """crate 源码里存在 `#[test]` / `#[tokio::test...]` 标注的 fn <fn_name>。"""
+    d = _crate_dir(crate, root)
+    if d is None:
+        return False
+    pat = re.compile(r"\bfn\s+" + re.escape(fn_name) + r"\s*\(")
+    attr = re.compile(r"^#\[(?:tokio::)?test\b")
+    for f in list(d.rglob("*.rs")):
+        if "target" in f.parts:
+            continue
+        lines = f.read_text(encoding="utf-8", errors="ignore").splitlines()
+        for i, line in enumerate(lines):
+            if not pat.search(line):
+                continue
+            for j in range(i - 1, max(-1, i - 6), -1):
+                s = lines[j].strip()
+                if attr.match(s):
+                    return True
+                if s.startswith(("fn ", "pub fn ", "async fn ", "pub async fn ")):
+                    break
+    return False
+
+
+def resolve(tokens: str, root: Path | None = None) -> list[str]:
+    """返回解析不到的词；空列表 = 全部可解析。"""
+    root = root or ROOT
+    bad = []
+    ci = gates_in_ci(root)
+    gated = test_gated_crates(root)
+    for tok in tokens.split():
+        kind, _, val = tok.partition(":")
+        if kind == "gate":
+            if val not in ci:
+                bad.append(tok)
+        elif kind == "script":
+            if not (root / val).exists() or not referenced(Path(val).name):
+                bad.append(tok)
+        elif kind == "fn":
+            if not fn_defined(val):
+                bad.append(tok)
+        elif kind == "test":
+            crate, _, fn_name = val.partition(":")
+            if not crate or not fn_name or crate not in gated or not _test_fn_exists(crate, fn_name, root):
+                bad.append(tok)
+        else:
+            bad.append(tok)
+    return bad
 
 
 def referenced(needle: str) -> bool:
@@ -75,24 +189,69 @@ def fn_defined(name: str) -> bool:
     return re.search(r"^%s\(\)\s*\{" % re.escape(name), RELEASE.read_text(encoding="utf-8"), re.M) is not None
 
 
-def resolve(tokens: str) -> list[str]:
-    """返回解析不到的词；空列表 = 全部可解析。"""
-    bad = []
-    ci = gates_in_ci()
-    for tok in tokens.split():
-        kind, _, val = tok.partition(":")
-        if kind == "gate":
-            if val not in ci:
-                bad.append(tok)
-        elif kind == "script":
-            if not (ROOT / val).exists() or not referenced(Path(val).name):
-                bad.append(tok)
-        elif kind == "fn":
-            if not fn_defined(val):
-                bad.append(tok)
-        else:
-            bad.append(tok)
-    return bad
+# ── 「test:」令牌自测：喂已知违规必须判红 ──────────────────────────────
+def self_test() -> int:
+    bad = 0
+    proven: list[str] = []
+
+    def expect(name: str, errs: list[str], want_red: bool) -> None:
+        nonlocal bad
+        if bool(errs) != want_red:
+            print(f"  ✗ self-test {name}：{'应红却绿' if want_red else '应绿却红'} {errs}")
+            bad += 1
+        elif name not in proven:
+            proven.append(name)
+
+    td = tempfile.TemporaryDirectory()
+    try:
+        r = Path(td.name)
+        (r / "scripts").mkdir(parents=True)
+        (r / "scripts/ci_local.sh").write_text(
+            "run_gate test-fake test_fake\n"
+            "\n"
+            "test_fake() { cargo test --locked -p fake-crate --lib; }\n"
+            "\n"
+            "run_gate test-other test_other\n"
+            "\n"
+            "test_other() {\n    cargo test --locked -p other-crate\n}\n",
+            encoding="utf-8",
+        )
+        for member, pkg in (("crates/fake", "fake-crate"), ("crates/other", "other-crate")):
+            (r / member / "src").mkdir(parents=True)
+            (r / member / "Cargo.toml").write_text(
+                f'[package]\nname = "{pkg}"\nversion = "0.1.0"\n', encoding="utf-8")
+        (r / "Cargo.toml").write_text(
+            '[workspace]\nmembers = ["crates/fake", "crates/other"]\n', encoding="utf-8")
+        (r / "crates/fake/src/lib.rs").write_text(
+            "#[cfg(test)]\nmod tests {\n    #[test]\n    fn exists_test() {}\n"
+            "    #[tokio::test]\n    async fn async_exists() {}\n"
+            "    fn not_a_test() {}\n}\n",
+            encoding="utf-8",
+        )
+        (r / "crates/other/src/lib.rs").write_text(
+            "#[test]\nfn other_test() {}\n", encoding="utf-8")
+
+        expect("test_ok", resolve("test:fake-crate:exists_test", r), False)
+        expect("test_ok", resolve("test:fake-crate:async_exists", r), False)
+        expect("test_ok", resolve("test:other-crate:other_test", r), False)
+        # 测试函数不存在 → 红
+        expect("test_missing_fn", resolve("test:fake-crate:missing_test", r), True)
+        # 存在同名 fn 但没有 #[test] 标注 → 红（不能拿普通函数冒充测试）
+        expect("test_not_annotated", resolve("test:fake-crate:not_a_test", r), True)
+        # 包名写错 / 没进门禁 → 红
+        expect("test_unknown_crate", resolve("test:no-such:crate_test", r), True)
+        expect("test_token_malformed", resolve("test:landscape-webserver", r), True)
+        # 非 test: 词本身不认识 → 红
+        expect("unknown_kind", resolve("whatever:foo", r), True)
+    finally:
+        td.cleanup()
+
+    if bad:
+        print(f"[rule-gates] self-test 红：{bad} 项")
+        return 1
+    print(f"[rule-gates] self-test 通过：{len(proven)} 条检查红绿都验过")
+    return 0
+
 
 
 def load_registry() -> dict[str, dict[str, str]]:
@@ -120,7 +279,8 @@ def save_registry(rows: dict[str, dict[str, str]], order: list[str]) -> None:
     for r, v in rows.items():
         if r not in seen:
             out.append(f"{r}\t{v['state']}\t{v['gate']}\t{v['note']}")
-    REGISTRY.write_text("\n".join(out) + "\n", encoding="utf-8")
+    with open(REGISTRY, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out) + "\n")
 
 
 def write_md(lines: list[tuple[int, str]], rows: dict[str, dict[str, str]]) -> None:
@@ -129,7 +289,7 @@ def write_md(lines: list[tuple[int, str]], rows: dict[str, dict[str, str]]) -> N
         "# AGENTS.md 硬句 → 闸 对照表",
         "",
         "> 由 `python3 scripts/rule_gates.py --md` 从 `rules-gates.tsv` 与 AGENTS.md 生成，别手改。",
-        "> 状态：有闸（闸被门禁/发布链接上，可解析）/ 无闸待补（缺口）/ 人工（必须人判）/ 已废。",
+        "> 状态：有闸（全部判据都有闸/测试，可解析）/ 部分（部分分句有闸，未覆盖写在 note）/ 无闸待补（缺口）/ 人工（必须人判）/ 已废。",
         "",
         "| 行 | ID | 状态 | 闸 | 硬句 |",
         "| --- | --- | --- | --- | --- |",
@@ -141,12 +301,15 @@ def write_md(lines: list[tuple[int, str]], rows: dict[str, dict[str, str]]) -> N
         if len(txt) > 110:
             txt = txt[:110] + "…"
         out.append(f"| {ln} | {r} | {v['state']} | {v['gate'] or '—'} | {txt} |")
-    md.write_text("\n".join(out) + "\n", encoding="utf-8")
+    with open(md, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out) + "\n")
     print(f"[rule-gates] 写入 {md.relative_to(ROOT)}（{len(lines)} 行）")
 
 
 def main() -> int:
     args = set(sys.argv[1:])
+    if "--self-test" in args:
+        return self_test()
     lines = hard_lines()
     ids = [rid(line) for _, line in lines]
     rows = load_registry()
@@ -187,24 +350,26 @@ def main() -> int:
             errs.append(f"状态非法：{r} state={v['state']}")
             continue
         counts[v["state"]] += 1
-        if v["state"] == "有闸":
+        if v["state"] in ("有闸", "部分"):
             bad = resolve(v["gate"])
             if bad:
-                errs.append(f"有闸但解析不到：{r} → {' '.join(bad)}")
-        if v["state"] == "无闸待补":
-            gaps.append((ln, r, line[:70]))
+                errs.append(f"{v['state']}但解析不到：{r} → {' '.join(bad)}")
+        if v["state"] in ("无闸待补", "部分"):
+            gaps.append((ln, r, v["state"], line[:70]))
 
-    print("[rule-gates] 硬句 %d 条：有闸 %d / 无闸待补 %d / 人工 %d / 已废 %d"
-          % (len(lines), counts["有闸"], counts["无闸待补"], counts["人工"], counts["已废"]))
+    print("[rule-gates] 硬句 %d 条：有闸 %d / 部分 %d / 无闸待补 %d / 人工 %d / 已废 %d"
+          % (len(lines), counts["有闸"], counts["部分"], counts["无闸待补"],
+             counts["人工"], counts["已废"]))
     if "--list" in args:
-        for ln, r, t in gaps:
-            print(f"  AGENTS.md:{ln}  {r}  {t}")
+        for ln, r, st, t in gaps:
+            print(f"  AGENTS.md:{ln}  {r}  [{st}]  {t}")
     for e in errs:
         print("  ✗ " + e)
     if errs:
         print("[rule-gates] 红：%d 项，先 --init 入表或修 gate 引用" % len(errs))
         return 1
-    print("[rule-gates] 表结构通过（无闸待补的 %d 条是待办缺口，不等于已覆盖）" % counts["无闸待补"])
+    print("[rule-gates] 表结构通过（无闸待补 %d + 部分 %d 都是待办缺口，不等于已覆盖）"
+          % (counts["无闸待补"], counts["部分"]))
     return 0
 
 

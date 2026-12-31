@@ -310,7 +310,9 @@ scripts_check() {
     python3 scripts/check_nullable_docs.py --self-test >/dev/null || return 1
     python3 scripts/check_nullable_docs.py || return 1
     interceptor_check
-    # 规则→闸对照表：AGENTS.md 每条硬句都要入表，标了「有闸」的闸必须真实存在且被接上。
+    # 规则→闸对照表：AGENTS.md 每条硬句都要入表，标了「有闸/部分」的闸必须真实存在且被接上。
+    # --self-test 先跑：test:<crate>:<测试函数> 令牌的解析器自己要先证明会红。
+    python3 scripts/rule_gates.py --self-test || return 1
     python3 scripts/rule_gates.py || return 1
     # 硬句「静」类静态闸：钩子安装入口与 hooksPath、测试门禁矩阵覆盖每个含测试的包、
     # 发布链接线、旧克隆 target。同一批闸在 .github/workflows/check.yml 的 rule-gates job
