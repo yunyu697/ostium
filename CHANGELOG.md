@@ -16,6 +16,7 @@
   - 回读 `GET /api/v1/interfaces/ens18/cpu_balance` → `{"xps":"","rps":"2"}`，只写成了 RPS，与界面口径一致；
   - 恢复 `{"xps":"","rps":"0"}` → 200；全过程 `/api/version` 仍 200，管理面没断；
   - 交付包文案命中：`static/assets/index-QaCxZTQQ.js` 含「内核写不进」「两侧队列核心绑定都写不进」。
+- 发版：tag `v26.15.2`（`d7dab77b5`）触发 `Build and Release` run `52906320553`，九个构建 job 全绿（`ubuntu-24.04` x86_64 与 `ubuntu-24.04-arm` aarch64 原生，另 aarch64 / loongarch64 / riscv64 / s390x / x86_64 的 gnu+musl 交叉），05:37:08Z 出正式 Release 22 个资产：`ostium-webserver-x86_64` 63,307,792 B（`sha256 3b885d95…`）、`ostium-webserver-x86_64-static` 61,335,824 B、`ostium-webserver-aarch64` 52,315,392 B、`static.zip` 2,935,319 B（`sha256 da0c4ebf…`）、`ostium-update.json` 1,453 B（`version 26.15.2`、`sha256 83a2059a…`）、`openapi.json` 1,251,606 B、`SHASUM256sum.txt` 1,979 B 与其余架构二进制。`Code Quality Check`（main `413fc011`）success。CI 的 x86_64 与机上 72,713,456 B 仍不同源（CI 走 gnu 目标、机上走本机 release profile），互不替代。
 - 边界：**「两侧都写不进」没有真机样本**——220 只有 virtio 管理口，XPS 不可写、RPS 可写，`both_unsupported` 只由代码路径与 i18n 覆盖，不冒充已验；界面点击路径未做机侧点击取证，用与前端 `save_config` 完全相同的两次请求回放替代。
 
 ## 26.15.1 — 2026-12-31
