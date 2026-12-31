@@ -60,7 +60,7 @@ R-44635a03	部分	test:landscape-webserver:watchdog_timeout_restores_baseline_wi
 R-f2e0fe71	无闸待补		测｜看门狗锁目录互斥
 R-7db38f7a	无闸待补		测｜armed 取消不重启；applied 先写回基线
 R-851cb3e2	部分	test:landscape-webserver:invalid_session_id_is_rejected	测｜非法 id 已拒；会话文件损坏/快照缺失写前拒绝与基线写入失败不留半写入未覆盖
-R-65d0ec8a	无闸待补		测｜更新源与 Ed25519 清单校验
+R-65d0ec8a	部分	test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload	测｜清单 sha/架构校验与 Ed25519 验签已锁；固定 GitHub 源与 stable/beta 发布列表过滤在 async fetch 未覆盖
 R-816294bc	无闸待补		测｜检查更新无更新也打开面板
 R-b898c269	无闸待补		测｜两槽位原子替换顺序
 R-971197c9	无闸待补		测｜更新脚本跑独立 transient unit
@@ -123,15 +123,15 @@ R-ded0fb28	无闸待补		测｜删 VLAN 顺序与空清单删 nft
 R-20014f18	人工		只覆盖 IPv4 单桥的边界声明
 R-218cafac	部分	test:landscape-webserver:default_range_skips_gateway_and_broadcast test:landscape-webserver:default_range_starts_after_gateway	测｜地址池留空按网关后一地址到广播前一地址已锁；路由挂载、向导三步、删除二次确认与前端预览实际池未覆盖
 R-1aace541	人工		220 无无线网卡，hwsim 验收
-R-5dd9c6da	无闸待补		测｜结构化字段与 preview 不落盘
+R-5dd9c6da	部分	test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:rejects_ssid_with_newline test:landscape-webserver:rejects_channel_outside_band	测｜结构化输入校验与服务端生成 hostapd.conf 已锁；preview 不落盘与前端入口未覆盖
 R-767e8d8e	无闸待补		测｜ZoneChecker 分区校验
 R-6b72d2c2	无闸待补		测｜apply 带 update_at 防 409
 R-bd92b7bc	部分	test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:nft_rules_block_both_directions_and_respect_isolation	测｜ap_isolate=1/0 与 nft 双向 drop/无 drop 已锁；isolation=false 删表动作在 async 未覆盖
 R-218c2c15	有闸	script:scripts/check_api_interceptors.py	§11 接口层拦截器接线
 R-b238ebb6	有闸	test:landscape-webserver:empty_passphrase_inherits_saved_one test:landscape-webserver:preview_masks_inherited_passphrase test:landscape-webserver:rejects_short_passphrase	测｜空口令沿用旧配置与预演打码已锁；前端放行空口令联动未覆盖
 R-2478dc96	无闸待补		测｜子进程 kill 后 wait 回收
-R-b61b885e	无闸待补		测｜默认目标由 /proc/net/route 生成
-R-636555d1	无闸待补		测｜wan_quality 文件权限与样本上限
+R-b61b885e	有闸	test:landscape-webserver:default_route_uses_lowest_metric_gateway test:landscape-webserver:default_targets_follow_detected_route test:landscape-webserver:config_bounds_targets_ids_hosts_and_iface test:landscape-webserver:rejects_interval_out_of_range test:landscape-webserver:rejects_shell_chars_in_host test:landscape-webserver:rejects_duplicate_ids	测｜默认路由解析与两默认目标、8 个上限/间隔 5–300、id 与 host 字符集、接口存在性校验均已锁
+R-636555d1	有闸	test:landscape-webserver:persist_json_writes_private_dir_and_atomic_file test:landscape-webserver:history_caps_at_max_and_view_returns_last_120 test:landscape-webserver:changed_target_ids_reset_only_when_host_or_iface_changes	测｜落盘目录 0700/文件 0600 与临时文件改名替换、720 样本上限与 120 视图、同 id 换 host/iface 清旧样本均已锁
 R-f2e9237b	无闸待补		测｜四态语义与待探测
 R-2728de9d	无闸待补		测｜失败原因可见（成功+100% 丢包样本）
 R-ee621ed1	无闸待补		测｜故障转移只切 Flow 0

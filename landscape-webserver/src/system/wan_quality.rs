@@ -247,6 +247,29 @@ struct TargetRuntime {
     last_error: Option<String>,
 }
 
+/// 记一笔新样本并按 HISTORY_MAX 截断（AGENTS §11 硬句 R-636555d1）：每个目标最多 720 条。
+fn record_sample(runtime: &mut TargetRuntime, sample: WanQualitySample) {
+    runtime.latest = Some(sample.clone());
+    runtime.samples.push_back(sample);
+    while runtime.samples.len() > HISTORY_MAX {
+        runtime.samples.pop_front();
+    }
+}
+
+/// 同一个 id 改了 host 或 iface 的目标 id 列表：这些目标旧样本必须清空，两条 WAN 的历史不能混。
+fn changed_target_ids(previous: &[WanQualityTarget], next: &[WanQualityTarget]) -> Vec<String> {
+    next.iter()
+        .filter(|target| {
+            previous
+                .iter()
+                .find(|old| old.id == target.id)
+                .map(|old| old.host != target.host || old.iface != target.iface)
+                .unwrap_or(false)
+        })
+        .map(|target| target.id.clone())
+        .collect()
+}
+
 #[derive(Default, Serialize, Deserialize)]
 struct HistoryFile {
     targets: BTreeMap<String, Vec<WanQualitySample>>,
@@ -554,7 +577,12 @@ async fn persist_json<T: Serialize>(path: &PathBuf, value: &T) -> Result<(), Str
 }
 
 fn default_targets() -> Vec<WanQualityTarget> {
-    let Some((iface, gateway)) = detect_default_route() else {
+    default_targets_from(detect_default_route())
+}
+
+/// 由解析出的默认路由生成两个默认目标；没有默认路由时不造目标（AGENTS §11 硬句 R-b61b885e）。
+fn default_targets_from(route: Option<(String, String)>) -> Vec<WanQualityTarget> {
+    let Some((iface, gateway)) = route else {
         return Vec::new();
     };
     vec![
@@ -578,6 +606,12 @@ fn default_targets() -> Vec<WanQualityTarget> {
 /// 只读 `/proc/net/route`，取 metric 最小的 IPv4 默认路由。
 fn detect_default_route() -> Option<(String, String)> {
     let raw = fs::read_to_string("/proc/net/route").ok()?;
+    parse_default_route(&raw)
+}
+
+/// 从 `/proc/net/route` 文本里取 metric 最小的 IPv4 默认路由（`Destination=00000000` 且 flag 的
+/// `RTF_UP` 位为 1）；网关列是主机字节序的小端十六进制。
+fn parse_default_route(raw: &str) -> Option<(String, String)> {
     let mut best: Option<(u32, String, String)> = None;
     for line in raw.lines().skip(1) {
         let fields: Vec<&str> = line.split_whitespace().collect();
@@ -853,11 +887,7 @@ async fn probe_cycle() -> Result<(), String> {
                 Ok(Some(stats)) => {
                     let sample = sample_from_stats(stats);
                     let runtime = store.runtimes.entry(id.clone()).or_default();
-                    runtime.latest = Some(sample.clone());
-                    runtime.samples.push_back(sample.clone());
-                    while runtime.samples.len() > HISTORY_MAX {
-                        runtime.samples.pop_front();
-                    }
+                    record_sample(runtime, sample.clone());
                     runtime.last_error = None;
                     Some(sample)
                 }
@@ -963,20 +993,7 @@ pub async fn save_wan_quality(
         store.runtimes.retain(|id, _| ids.contains(id.as_str()));
         store.buckets.retain(|id, _| ids.contains(id.as_str()));
         // 同一个 id 换了 WAN 或探测地址就不能沿用旧样本，否则历史会把两条路径混在一起。
-        let changed: Vec<String> = config
-            .targets
-            .iter()
-            .filter(|target| {
-                store
-                    .config
-                    .targets
-                    .iter()
-                    .find(|previous| previous.id == target.id)
-                    .map(|previous| previous.host != target.host || previous.iface != target.iface)
-                    .unwrap_or(false)
-            })
-            .map(|target| target.id.clone())
-            .collect();
+        let changed = changed_target_ids(&store.config.targets, &config.targets);
         for id in changed {
             store.runtimes.insert(id.clone(), TargetRuntime::default());
             store.buckets.remove(&id);
@@ -1160,6 +1177,188 @@ mod tests {
             ],
         };
         assert!(validate_config(input).is_err());
+    }
+
+    /// AGENTS §11 硬句 R-b61b885e：`/proc/net/route` 里只认 Destination 全零且带 RTF_UP 的
+    /// IPv4 默认路由，metric 最小者胜；网关列按小端十六进制解出点分十进地址。
+    #[test]
+    fn default_route_uses_lowest_metric_gateway() {
+        let header =
+            "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n";
+        let raw = format!(
+            "{header}\
+             eth0\t00000000\t0100000A\t0003\t0\t0\t600\t00000000\t0\t0\t0\n\
+             eth1\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n\
+             eth2\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n\
+             eth3\t00000000\t0200000A\t0001\t0\t0\t1\t00000000\t0\t0\t0\n"
+        );
+        assert_eq!(
+            parse_default_route(&raw),
+            Some(("eth1".to_string(), "192.168.1.1".to_string()))
+        );
+        assert_eq!(parse_default_route(header), None);
+    }
+
+    /// AGENTS §11 硬句 R-b61b885e：默认目标固定为「默认网关」+「公网 1.1.1.1」两个、同绑该
+    /// WAN 接口；没有默认路由时不造目标。
+    #[test]
+    fn default_targets_follow_detected_route() {
+        let targets = default_targets_from(Some(("eth1".into(), "192.168.1.1".into())));
+        assert_eq!(targets.len(), 2);
+        assert_eq!(targets[0].id, "gateway");
+        assert_eq!(targets[0].label, "默认网关");
+        assert_eq!(targets[0].host, "192.168.1.1");
+        assert_eq!(targets[0].iface, "eth1");
+        assert_eq!(targets[1].id, "public");
+        assert_eq!(targets[1].label, "公网 1.1.1.1");
+        assert_eq!(targets[1].host, "1.1.1.1");
+        assert_eq!(targets[1].iface, "eth1");
+        assert!(targets.iter().all(|t| t.enabled));
+        assert!(default_targets_from(None).is_empty());
+    }
+
+    fn target_input(id: &str, host: &str, iface: Option<&str>) -> WanQualityTargetInput {
+        WanQualityTargetInput {
+            id: Some(id.into()),
+            label: format!("目标 {id}"),
+            iface: iface.map(str::to_string),
+            host: host.into(),
+            enabled: true,
+        }
+    }
+
+    /// AGENTS §11 硬句 R-b61b885e：最多 8 个目标；id 只允许小写字母/数字/短横线/下划线；
+    /// host 只允许字母数字点冒号短横线/下划线；非空接口在 Linux 下必须存在。
+    #[test]
+    fn config_bounds_targets_ids_hosts_and_iface() {
+        let nine: Vec<WanQualityTargetInput> =
+            (0..9).map(|i| target_input(&format!("t{i}"), "1.1.1.1", None)).collect();
+        assert!(
+            validate_config(WanQualityConfigInput {
+                enabled: true,
+                interval_secs: 30,
+                targets: nine,
+            })
+            .is_err()
+        );
+
+        let eight: Vec<WanQualityTargetInput> =
+            (0..8).map(|i| target_input(&format!("t{i}"), "1.1.1.1", None)).collect();
+        assert!(
+            validate_config(WanQualityConfigInput {
+                enabled: false,
+                interval_secs: 300,
+                targets: eight,
+            })
+            .is_ok()
+        );
+
+        let bad_id = validate_config(WanQualityConfigInput {
+            enabled: true,
+            interval_secs: 30,
+            targets: vec![target_input("Bad ID", "1.1.1.1", None)],
+        });
+        assert!(bad_id.is_err());
+
+        let bad_host = validate_config(WanQualityConfigInput {
+            enabled: true,
+            interval_secs: 30,
+            targets: vec![target_input("ok", "1.1.1.1|x", None)],
+        });
+        assert!(bad_host.is_err());
+
+        #[cfg(target_os = "linux")]
+        {
+            let missing_iface = validate_config(WanQualityConfigInput {
+                enabled: true,
+                interval_secs: 30,
+                targets: vec![target_input("ok", "1.1.1.1", Some("ostium-no-such-iface"))],
+            });
+            assert!(missing_iface.is_err());
+        }
+    }
+
+    /// AGENTS §11 硬句 R-636555d1：落盘目录 0700、文件 0600、临时文件改名原子替换；
+    /// 配置文件名为 `wan_quality.json`、历史为 `wan_quality_history.json`。
+    #[tokio::test]
+    async fn persist_json_writes_private_dir_and_atomic_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state").join("wan_quality.json");
+        persist_json(&path, &serde_json::json!({ "version": 1 })).await.unwrap();
+        assert!(path.is_file());
+        assert!(!path.with_extension("json.tmp").exists());
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(raw.contains("\"version\": 1"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let dir_mode =
+                fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777;
+            let file_mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(dir_mode, 0o700);
+            assert_eq!(file_mode, 0o600);
+        }
+        assert_eq!(config_path().file_name().unwrap(), "wan_quality.json");
+        assert_eq!(history_path().file_name().unwrap(), "wan_quality_history.json");
+        assert_eq!(bucket_path().file_name().unwrap(), "wan_quality_buckets.json");
+    }
+
+    /// AGENTS §11 硬句 R-636555d1：每个目标最多留 720 条样本，接口只回最近 120 条。
+    #[test]
+    fn history_caps_at_max_and_view_returns_last_120() {
+        let mut runtime = TargetRuntime::default();
+        let total = HISTORY_MAX as u64 + 5;
+        for ts in 1..=total {
+            record_sample(&mut runtime, sample_at(ts, Some(0.1), 0.0, None));
+        }
+        assert_eq!(runtime.samples.len(), HISTORY_MAX);
+        assert_eq!(runtime.samples.front().unwrap().ts, 6);
+        assert_eq!(runtime.latest.as_ref().unwrap().ts, total);
+
+        let store = Store {
+            config: WanQualityConfig {
+                enabled: true,
+                interval_secs: 30,
+                targets: vec![target_fixture()],
+            },
+            runtimes: BTreeMap::from([("public".to_string(), runtime)]),
+            ..Store::default()
+        };
+        let snapshot = snapshot_from(&store);
+        let samples = &snapshot.targets[0].samples;
+        assert_eq!(samples.len(), VIEW_SAMPLES);
+        assert_eq!(samples.first().unwrap().ts, total - VIEW_SAMPLES as u64 + 1);
+        assert_eq!(samples.last().unwrap().ts, total);
+    }
+
+    /// AGENTS §11 硬句 R-636555d1：同一个 id 改 host 或 iface 才清旧样本；只改名称、
+    /// 新增或删除目标都不触发清理。
+    #[test]
+    fn changed_target_ids_reset_only_when_host_or_iface_changes() {
+        let previous = vec![target_fixture()];
+        assert!(changed_target_ids(&previous, &previous).is_empty());
+
+        let mut renamed = target_fixture();
+        renamed.label = "换个名字".into();
+        assert!(changed_target_ids(&previous, &[renamed]).is_empty());
+
+        let mut added = previous.clone();
+        added.push(WanQualityTarget {
+            id: "second".into(),
+            label: "第二条".into(),
+            iface: "eth1".into(),
+            host: "8.8.8.8".into(),
+            enabled: true,
+        });
+        assert!(changed_target_ids(&previous, &added).is_empty());
+
+        let mut moved_host = target_fixture();
+        moved_host.host = "8.8.8.8".into();
+        assert_eq!(changed_target_ids(&previous, &[moved_host]), vec!["public".to_string()]);
+
+        let mut moved_iface = target_fixture();
+        moved_iface.iface = "eth1".into();
+        assert_eq!(changed_target_ids(&previous, &[moved_iface]), vec!["public".to_string()]);
     }
 
     fn sample_at(ts: u64, rtt: Option<f32>, loss: f32, jitter: Option<f32>) -> WanQualitySample {

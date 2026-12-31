@@ -66,7 +66,7 @@
 | 191 | R-f2e0fe71 | 无闸待补 | — | - 看门狗在服务启动后由 `resume_on_start` 重新拉起；重复启动的那个因锁目录已存在直接退出，不得出现两个看门狗同时回滚。 |
 | 193 | R-7db38f7a | 无闸待补 | — | - `armed` 状态取消只清会话、不重启；`applied` 状态回滚必须先写回基线再请求重启。非 Linux 环境不提供自动重启，接口直接拒绝，不得假装成功。 |
 | 194 | R-851cb3e2 | 部分 | test:landscape-webserver:invalid_session_id_is_rejected | - 会话文件损坏、id 不合法、快照缺失都必须在写任何初始化文件前拒绝；基线写入失败时不得留下半写入的 `ostium_init.toml`。 |
-| 198 | R-65d0ec8a | 无闸待补 | — | - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed255… |
+| 198 | R-65d0ec8a | 部分 | test:landscape-webserver:manifest_rejects_bad_sha_and_unknown_arch test:landscape-webserver:signing_payload_is_stable test:landscape-webserver:signature_matches_release_script_payload | - 更新源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取 prerelease，清单文件 `ostium-update.json` 必须带 Ed255… |
 | 199 | R-816294bc | 无闸待补 | — | - 检查更新只读服务端缓存；无更新时“检查更新”也必须打开面板，面板含当前版本、最新版本、通道、更新源、指定版本选择器、提醒开关与任务进度。 |
 | 201 | R-b898c269 | 无闸待补 | — | - 安装必须两槽位原子替换：下载到 staging → 校验 size/sha256 → 备份当前二进制与 static → 替换 → `systemctl restart ostium.service` → 轮询 `/… |
 | 202 | R-971197c9 | 无闸待补 | — | - 更新脚本必须跑在独立 systemd transient unit 中，不能留在 `ostium.service` 的 cgroup，否则 restart 会把脚本自身杀掉；失败路径必须清 `install.lock… |
@@ -129,15 +129,15 @@
 | 320 | R-20014f18 | 人工 | — | - 当前只覆盖 IPv4 与单一 `br-lan`；IPv6、多 LAN 桥、LAN 侧主动进入访客网的例外策略未实现，验收不得声称已覆盖。 |
 | 321 | R-218cafac | 部分 | test:landscape-webserver:default_range_skips_gateway_and_broadcast test:landscape-webserver:default_range_starts_after_gateway | - 页面挂在「网络」组 `routes.guest-networks`，向导三步：命名与 VLAN → 地址与租期 → 确认；删除要二次确认并写明不可恢复。地址池留空时由后端从网关后一地址算到广播前一地址；前端确认页按同… |
 | 322 | R-1aace541 | 人工 | — | - 220 无物理无线网卡（`lspci` 无 wireless），F2 验收用 `mac80211_hwsim`（`radios=3`）+ `hostapd v2.10` 走真实 mac80211/hostapd 路径… |
-| 326 | R-5dd9c6da | 无闸待补 | — | - 入口是结构化字段（SSID / 口令 / 频段 / 信道 / 隔离 / 地址池 / 租期），`hostapd.conf` 由服务端生成；`POST …/preview` 只回文本与 warnings、不落盘。裸 ho… |
+| 326 | R-5dd9c6da | 部分 | test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:rejects_ssid_with_newline test:landscape-webserver:rejects_channel_outside_band | - 入口是结构化字段（SSID / 口令 / 频段 / 信道 / 隔离 / 地址池 / 租期），`hostapd.conf` 由服务端生成；`POST …/preview` 只回文本与 warnings、不落盘。裸 ho… |
 | 328 | R-767e8d8e | 无闸待补 | — | - 写 DHCP 之前必须过分区校验：`ZoneChecker` 只认接口配置库，内核里新出现的无线网卡要先 `change_zone(Lan)` 登记（`set_iface_config` 是 crate 私有）。已在… |
 | 329 | R-6b72d2c2 | 无闸待补 | — | - `apply` 是 upsert，必须带上库里同接口 Wi-Fi / DHCP 两条配置的 `update_at`；控制器的乐观锁按它判「别人改过」，用 `0.0` 写会 `409 config.conflict`，… |
 | 330 | R-bd92b7bc | 部分 | test:landscape-webserver:hostapd_config_carries_isolation test:landscape-webserver:nft_rules_block_both_directions_and_respect_isolation | - `isolation=true` 同时落 `ap_isolate=1`（客户端间）与 nft 双向 `iifname <ap> oifname br-lan` / 反向 `counter drop`；`iifname… |
 | 334 | R-218c2c15 | 有闸 | script:scripts/check_api_interceptors.py | - 前端接口文件必须 `applyInterceptors(axios.create({...}))`，不能裸 `axios.create`：裸实例不带 `Authorization`（整页 401），也不接 401 跳… |
 | 336 | R-b238ebb6 | 有闸 | test:landscape-webserver:empty_passphrase_inherits_saved_one test:landscape-webserver:preview_masks_inherited_passphrase test:landscape-webserver:rejects_short_passphrase | - 编辑态口令留空表示「沿用已保存口令」：后端 `validate_input(input, existing)` 必须在空口令时用旧配置兜底（没有旧配置才按 8–63 位拒绝），`preview` 的 `wpa_pas… |
 | 337 | R-2478dc96 | 无闸待补 | — | - 起停 hostapd 的子进程 `kill()` 之后必须 `wait()` 回收，否则每轮重配/拆除都会留一条 `<defunct>`。 |
-| 343 | R-b61b885e | 无闸待补 | — | - 默认目标由 `/proc/net/route` 中 metric 最小的 IPv4 默认路由生成：「默认网关」+「公网 1.1.1.1」，同绑该 WAN 接口；没有默认路由时不造目标。目标上限 8 个，间隔 5–30… |
-| 344 | R-636555d1 | 无闸待补 | — | - 配置落 `LAND_HOME_PATH/wan_quality.json`，历史落 `wan_quality_history.json`，目录 `0700`、文件 `0600`、原子替换；每个目标最多 720 样本，… |
+| 343 | R-b61b885e | 有闸 | test:landscape-webserver:default_route_uses_lowest_metric_gateway test:landscape-webserver:default_targets_follow_detected_route test:landscape-webserver:config_bounds_targets_ids_hosts_and_iface test:landscape-webserver:rejects_interval_out_of_range test:landscape-webserver:rejects_shell_chars_in_host test:landscape-webserver:rejects_duplicate_ids | - 默认目标由 `/proc/net/route` 中 metric 最小的 IPv4 默认路由生成：「默认网关」+「公网 1.1.1.1」，同绑该 WAN 接口；没有默认路由时不造目标。目标上限 8 个，间隔 5–30… |
+| 344 | R-636555d1 | 有闸 | test:landscape-webserver:persist_json_writes_private_dir_and_atomic_file test:landscape-webserver:history_caps_at_max_and_view_returns_last_120 test:landscape-webserver:changed_target_ids_reset_only_when_host_or_iface_changes | - 配置落 `LAND_HOME_PATH/wan_quality.json`，历史落 `wan_quality_history.json`，目录 `0700`、文件 `0600`、原子替换；每个目标最多 720 样本，… |
 | 347 | R-f2e9237b | 无闸待补 | — | - 状态语义只允许四种：正常（丢包 0）、有丢包（0 < loss < 100）、不可达（loss=100 或本轮只有 `last_error`）、已停用（总开关或目标关闭）；没有样本且无错误显示「待探测」，不得把缺失值… |
 | 348 | R-2728de9d | 无闸待补 | — | - 无外网、目标不可达或接口不存在时必须能看见失败原因；验收至少覆盖一次真实成功样本与一次真实 100% 丢包/错误样本。 |
 | 352 | R-ee621ed1 | 无闸待补 | — | - 故障转移只切 `Flow 0` 的默认出口：内核 IPv4 默认路由与 eBPF 默认槽共用同一选择器；显式 Flow 指定的出口不受影响。IPv6 默认出口本轮不纳入，验收不得声称已覆盖 v6。 |
