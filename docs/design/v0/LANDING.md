@@ -2304,3 +2304,21 @@ errText = e?.displayed ? t("common.see_notice") : (e?.message ?? String(e))
 
 - 判死「用前端灰按钮当冲突消解」：灰掉只是这一次点不到，接口与第二套模型照样能写。
 - 判死「靠文案让用户自己推」：两套切换/两套探测并存时，不写「另一套也在探测」就等于让用户以为改一处就改了全部。
+## 6.66 R2 收口：网络写操作的「先拒」与「能回滚」（2026-12-31 · R2-F3 / R2-F4 / R2-F5）
+
+220 反复因面板写操作失联，恢复只能靠 noVNC 逐字敲。这一段把「写操作不许把管理面弄断」落成两条可机核的判据，而不是一句约定。
+
+#### 判据（新立）
+
+15. **会切断当前管理会话的写入口，必须在服务端先拒、后动**：拒绝发生在任何副作用之前，判据只取内核事实（该口内核地址前缀套请求源地址），不取配置库字段、不取前端自报。前端弹窗只是提示，不是拦截。
+   - 会错：拦在前端时，脚本、直接调 API、第 N+1 个新增入口天然绕过它；拦在后端但取配置库里的旧前缀，会把无关地址判成「承载当前会话」而拦掉正常操作，或者反过来漏判、一点保存就失去面板访问。
+   - 反例：`landscape-webserver/src/services/interfaces.rs` 的 `ensure_session_kept` / `status_change_would_lockout`（先红：把 `change_dev_status` 的守卫摘掉 → 启停矩阵单测红；后绿：复原 → 4 例绿），`409 iface.change_would_lockout` 带 `iface_name` / `source`。
+16. **每个即时生效的网络写入必须先留基线、再挂独立看门狗，确认窗口外自动回滚**；且写入口必须机器可枚举、与盘点表逐条对账——接上了的写 `guard`，不接的必须带理由写 `exempt`，不许静默留白。
+   - 会错：看门狗挂在 webserver 进程里，正是这个进程被写操作弄死，回滚逻辑跟着一起死；盘点表靠人手维护，新增写入口没人补，防御面就悄悄缩水。
+   - 反例：`landscape-webserver/src/system/safe_mode.rs` 的 `watchdog_timeout_restores_baseline_without_ostium_process`（看门狗走 `systemd-run --collect --no-block`，用 sh + `systemctl` 桩验证超时后基线写回、会话清空、`outcome=rolled_back`）；`scripts/check_network_write_guard.py`（先红：在 `/dns/rules` 新增一个未登记 handler → 红；后绿：登记后 → `guard=50 exempt=19 合计=69` 一致）。
+
+#### 判死
+
+- 判死「靠前端弹窗或灰按钮拦断线操作」：灰掉只是这一次点不到，接口与第三个入口照样能写。
+- 判死「先上机再挂个待验收」「给一条恢复命令让用户自己盯」：写操作造成失联时用户既不在场也无法及时恢复，恢复动作必须由产品自己完成。
+- 判死「盘点表靠人记」：人记的表迟早与源码脱节，脱节时既不红也不报，等于没有这张表。

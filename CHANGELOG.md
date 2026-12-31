@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.15.0 — 2026-12-31
+
+### 网络写操作全部走「留基线 → 挂看门狗 → 60 秒未确认自动回滚」（R2-F3 / R2-F4 / R2-F5）
+
+- 起因：220 反复因面板上的写操作失联，而恢复只能靠 noVNC 逐字敲命令、还要人盯着。写入口散在 `/interfaces`、`/services`、`/dns`、`/firewall`、`/nat`、`/flow`、`/upnp`、`/system` 八个域里，靠前端弹窗拦不住直接调 API；「应用配置版本」自带的安全模式只包住整份配置的版本制，不认单次写入。
+- 改法分三层：
+  1. **服务端锁线守卫**（`79ef6cef`）：会切断当前管理会话的接口写入口统一返回 `409 iface.change_would_lockout`，拒绝发生在任何副作用之前。接入 `change_dev_status`（仅禁用）、`delete_bridge`、`delete_vlan`、`set_controller`（挂载与解绑）、`change_wifi_mode`；判据取该口内核地址前缀套请求源地址（`prefix_contains`），不取配置库字段、不取前端自报。
+  2. **破坏性写入接 commit-confirm**（`f19d3b58`）：`safe_mode.rs` 新增 `begin_network_change`（写入前把 `InitConfig` 序列化成基线并占住会话）、`arm_network_rollback`（2xx 后转 `applied` 并 `systemd-run --collect --no-block` 起独立看门狗）、`cancel_network_change`（非 2xx 撤会话不重启）。60 秒未确认、或心跳超时（封顶 1800s），看门狗写回基线并重启 Ostium，不依赖 webserver 进程存活。接入 `interfaces.rs` 六个破坏性写入。
+  3. **其余网络平面统一挂中间件**（`ed11385a`）：`NetworkWriteGuard` / `network_write_guard` 按域前缀挂在 `main.rs` 的 `system` / `services` / `dns` / `firewall` / `flow` / `nat` / `upnp` 七个 router 上，请求先查盘点表 `docs/design/audit-2026-12-30-r2/network-write-guard.tsv`：`guard` 走同一组事务接口，`exempt` 直接放行，未登记路径同样放行但会被独立盘点闸拦红。
+- 盘点表与闸：盘点表 69 行 = `guard 50` + `exempt 19`，来源是机器枚举全部非 GET 的 `#[utoipa::path]` handler，不是人肉清单。`exempt` 每条都写理由（只读 probe/validate/trace、运行时缓存与服务启停、设备隔离、`management_access` 另有源地址锁线守卫、`wan-failover` / `wan-quality` / `upnp/config` 不在 `InitConfig` 基线内）。新增 `scripts/check_network_write_guard.py` 挂进 `scripts` 门禁：源码新增写入口未登记、盘点表过期、note 为空、mode 非法、重复登记都会红，`--self-test` 用未登记与过期两条反证证明会红。
+- 单测：`system::safe_mode::tests` 新增 `network_write_manifest_is_well_formed`、`network_write_manifest_guards_core_network_writes`、`network_write_path_param_matching_is_segment_aware`；R2-F4 的 `watchdog_timeout_restores_baseline_without_ostium_process` 用 sh 执行看门狗脚本 + `systemctl` 桩，验证超时后 `ostium_init.toml` 恢复为基线、会话清空、`outcome=rolled_back`。
+- 门禁：`check` 29s、`clippy` 33s、`test-webserver` 134s（492 passed / 1 ignored）、`scripts` 4s、`docs` 0s、`cformat` 1s 全绿；盘点脚本 `guard=50 exempt=19 合计=69`。
+- 边界：`InitConfig` 不含的系统 JSON（`wan_failover` / `wan_quality` / `management_access` / `upnp config`）与运行时动作不接自动回滚，已在盘点表逐条写明理由，未静默跳过。要覆盖这些 JSON，需要把安全模式基线从单一 init TOML 扩成「init TOML + JSON 状态快照」，另开批次。
+
 ## 26.14.14 — 2026-12-30
 
 ### 测速「在跑」标记改为租约复位：客户端断开不再卡「正在测速」（N70）
