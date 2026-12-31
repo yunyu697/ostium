@@ -13,13 +13,13 @@ export type BondMode = "802.3ad" | "active-backup";
 
 export interface BondSlaveView {
   name: string;
-  /** `up` / `down` / `unknown`；接口不存在时是 `missing`。 */
-  operstate: string;
-  carrier: boolean;
-  /** Mbps；读不到是 -1。 */
-  speed_mbps: number;
-  /** `full` / `half` / `unknown`。 */
-  duplex: string;
+  /** `up` / `down`；读不到是 null。 */
+  operstate: string | null;
+  carrier: boolean | null;
+  /** Mbps；读不到是 null。 */
+  speed_mbps: number | null;
+  /** `full` / `half`；读不到是 null。 */
+  duplex: string | null;
 }
 
 export interface BondView {
@@ -36,9 +36,9 @@ export interface BondView {
 
 export interface BondCandidate {
   name: string;
-  operstate: string;
-  speed_mbps: number;
-  carrier: boolean;
+  operstate: string | null;
+  speed_mbps: number | null;
+  carrier: boolean | null;
 }
 
 /** 不可选的口；reason 是固定原因码，界面按它给文案。 */

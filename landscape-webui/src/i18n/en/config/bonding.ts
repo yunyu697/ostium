@@ -45,8 +45,8 @@ export default {
   bond_members_empty: "No member yet",
   bond_member_up: "up",
   bond_member_down: "down",
-  bond_member_unknown: "unknown",
-  bond_speed_unknown: "speed unknown",
+  bond_member_unknown: "—",
+  bond_speed_unknown: "—",
   bond_time_hint:
     "Add the bond to br-lan on the bridge page before LAN traffic can use it",
   bond_unsupported: "This host does not support link aggregation",

@@ -829,6 +829,25 @@ fn zt_opt_u64(v: &serde_json::Value, key: &str) -> Option<u64> {
     v.get(key).and_then(|x| x.as_u64())
 }
 
+fn zerotier_network_row(n: &serde_json::Value) -> serde_json::Value {
+    let assigned: Vec<String> = n
+        .get("assignedAddresses")
+        .and_then(|x| x.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    json!({
+        "nwid": zt_text(n, "nwid"),
+        "name": zt_text(n, "name"),
+        "status": zt_text(n, "status"),
+        "type": zt_text(n, "type"),
+        "assigned": assigned,
+        "mac": zt_text(n, "mac"),
+        "device": zt_text(n, "portDeviceName"),
+        "mtu": zt_opt_u64(n, "mtu"),
+        "dhcp": n.get("dhcp").and_then(|x| x.as_bool()).unwrap_or(false),
+    })
+}
+
 pub async fn zerotier_snapshot() -> serde_json::Value {
     let profile = zt_profile();
     // 未安装/读不到时也返回同一张形状：界面只按字段读，不需要每种状态再分一次空值。
@@ -865,24 +884,7 @@ pub async fn zerotier_snapshot() -> serde_json::Value {
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default()
         .into_iter()
-        .map(|n| {
-            let assigned: Vec<String> = n
-                .get("assignedAddresses")
-                .and_then(|x| x.as_array())
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
-                .unwrap_or_default();
-            json!({
-                "nwid": zt_text(&n, "nwid"),
-                "name": zt_text(&n, "name"),
-                "status": zt_text(&n, "status"),
-                "type": zt_text(&n, "type"),
-                "assigned": assigned,
-                "mac": zt_text(&n, "mac"),
-                "device": zt_text(&n, "portDeviceName"),
-                "mtu": zt_opt_u64(&n, "mtu"),
-                "dhcp": n.get("dhcp").and_then(|x| x.as_bool()).unwrap_or(false),
-            })
-        })
+        .map(|n| zerotier_network_row(&n))
         .collect();
 
     let peers: Vec<serde_json::Value> = zt_json(&["-j", "listpeers"])
@@ -970,7 +972,8 @@ pub async fn zerotier_sync() -> Result<serde_json::Value, String> {
 
     let mut joined = vec![];
     let mut left = vec![];
-    for nwid in current.iter().filter(|n| !desired.contains(n)) {
+    let (to_join, to_leave) = landscape_apps::zerotier::sync_diff(&desired, &current);
+    for nwid in &to_leave {
         match zt_run(&["leave", nwid], 20).await {
             Ok((0, _, _)) => left.push(nwid.clone()),
             Ok((code, out, err)) => warnings.push(format!(
@@ -980,7 +983,7 @@ pub async fn zerotier_sync() -> Result<serde_json::Value, String> {
             Err(e) => warnings.push(format!("退出网络 {nwid} 失败：{e}")),
         }
     }
-    for nwid in desired.iter().filter(|n| !current.contains(n)) {
+    for nwid in &to_join {
         match zt_run(&["join", nwid], 30).await {
             Ok((0, _, _)) => joined.push(nwid.clone()),
             Ok((code, out, err)) => warnings.push(format!(
@@ -1708,7 +1711,7 @@ pub async fn tailscale_switch(id: &str) -> Result<serde_json::Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_resource_props, readable_update_source};
+    use super::{parse_resource_props, readable_update_source, zerotier_network_row, zt_port_free};
 
     #[test]
     fn resource_props_ignore_unset_and_unlimited() {
@@ -1737,5 +1740,56 @@ mod tests {
             readable_update_source("github/adguardhome_linux_amd64.tar.gz"),
             "GitHub 官方 Release（adguardhome_linux_amd64.tar.gz）"
         );
+    }
+
+    #[test]
+    fn zerotier_network_row_uses_port_device_name_and_never_hardcodes_zt0() {
+        let row = zerotier_network_row(&serde_json::json!({
+            "nwid": "8056c2e21c000001",
+            "name": "home",
+            "status": "OK",
+            "type": "PRIVATE",
+            "assignedAddresses": ["10.147.20.5/24"],
+            "mac": "02:aa:bb:cc:dd:ee",
+            "portDeviceName": "zt7x9abc",
+            "mtu": 2800,
+            "dhcp": true
+        }));
+        assert_eq!(row["nwid"], "8056c2e21c000001");
+        assert_eq!(row["name"], "home");
+        assert_eq!(row["status"], "OK");
+        assert_eq!(row["assigned"], serde_json::json!(["10.147.20.5/24"]));
+        assert_eq!(row["mac"], "02:aa:bb:cc:dd:ee");
+        assert_eq!(row["device"], "zt7x9abc");
+        assert_eq!(row["mtu"], 2800);
+        assert_eq!(row["dhcp"], true);
+        let missing = zerotier_network_row(&serde_json::json!({ "nwid": "8056c2e21c000002" }));
+        assert_eq!(missing["device"], "");
+        assert_ne!(missing["device"], "zt0");
+        let panel = include_str!("../../../landscape-webui/src/views/apps/ZeroTierPanel.vue");
+        assert!(panel.contains("row.device || \"—\""));
+        let src = include_str!("runtime.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(!production.contains("\"zt0\""));
+        assert!(production.contains(".map(|n| zerotier_network_row(&n))"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn zerotier_port_conflict_guard_detects_bound_tcp_and_udp() {
+        let tcp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let tcp_port = tcp.local_addr().unwrap().port();
+        assert!(zt_port_free(tcp_port).is_err());
+        drop(tcp);
+
+        let udp = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let udp_port = udp.local_addr().unwrap().port();
+        assert!(zt_port_free(udp_port).is_err());
+        drop(udp);
+
+        let mod_src = include_str!("mod.rs");
+        assert!(mod_src.contains("zt_port_free(port)"));
+        let src = include_str!("runtime.rs");
+        assert!(src.contains("zt_port_free(zt_profile().port())"));
     }
 }

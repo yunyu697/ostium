@@ -69,13 +69,13 @@ pub struct BondCreateInput {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct BondSlaveView {
     pub name: String,
-    /// `up` / `down` / `unknown`；接口不存在时是 `missing`。
-    pub operstate: String,
-    pub carrier: bool,
-    /// Mbps；读不到是 -1。
-    pub speed_mbps: i64,
-    /// `full` / `half` / `unknown`。
-    pub duplex: String,
+    /// `up` / `down`；读不到是 null。
+    pub operstate: Option<String>,
+    pub carrier: Option<bool>,
+    /// Mbps；读不到或非正数是 null。
+    pub speed_mbps: Option<i64>,
+    /// `full` / `half`；读不到是 null。
+    pub duplex: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -96,9 +96,9 @@ pub struct BondView {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct BondCandidate {
     pub name: String,
-    pub operstate: String,
-    pub speed_mbps: i64,
-    pub carrier: bool,
+    pub operstate: Option<String>,
+    pub speed_mbps: Option<i64>,
+    pub carrier: Option<bool>,
 }
 
 /// 不能当成员的口，附上一条可翻译的原因码。
@@ -317,16 +317,18 @@ fn block_reason(name: &str, in_use_addresses: bool) -> Option<&'static str> {
     block_reason_from(type_id, attached, has_upper, in_use_addresses)
 }
 
-fn slave_view(name: &str) -> BondSlaveView {
-    let dir = sysfs(name);
-    let operstate = read_trim(&dir.join("operstate")).unwrap_or_else(|| "missing".to_string());
+fn slave_view_at(dir: &Path, name: &str) -> BondSlaveView {
     BondSlaveView {
         name: name.to_string(),
-        carrier: read_i64(&dir.join("carrier")).map(|v| v == 1).unwrap_or(false),
-        speed_mbps: read_i64(&dir.join("speed")).unwrap_or(-1),
-        duplex: read_trim(&dir.join("duplex")).unwrap_or_else(|| "unknown".to_string()),
-        operstate,
+        operstate: read_trim(&dir.join("operstate")),
+        carrier: read_i64(&dir.join("carrier")).map(|v| v == 1),
+        speed_mbps: read_i64(&dir.join("speed")).filter(|v| *v > 0),
+        duplex: read_trim(&dir.join("duplex")),
     }
+}
+
+fn slave_view(name: &str) -> BondSlaveView {
+    slave_view_at(&sysfs(name), name)
 }
 
 fn bond_view(bond: &Bond) -> BondView {
@@ -474,10 +476,9 @@ async fn build_candidates() -> (Vec<BondCandidate>, Vec<BondBlocked>) {
             None => {
                 let dir = sysfs(&name);
                 candidates.push(BondCandidate {
-                    operstate: read_trim(&dir.join("operstate"))
-                        .unwrap_or_else(|| "unknown".to_string()),
-                    speed_mbps: read_i64(&dir.join("speed")).unwrap_or(-1),
-                    carrier: read_i64(&dir.join("carrier")).map(|v| v == 1).unwrap_or(false),
+                    operstate: read_trim(&dir.join("operstate")),
+                    speed_mbps: read_i64(&dir.join("speed")).filter(|v| *v > 0),
+                    carrier: read_i64(&dir.join("carrier")).map(|v| v == 1),
                     name,
                 })
             }
@@ -610,16 +611,11 @@ pub async fn delete_bonding(State(_app): State<LandscapeApp>) -> LandscapeApiRes
     let Some(bond) = config.bond.clone() else {
         // 已经拆过就再拆一次也算成功：重复点「拆分」（或网络重试导致重复请求）不该
         // 换来一句 400。顺带把内核里可能残留的同名口清掉，避免「配置空、内核有」。
-        let live = read_trim(Path::new("/sys/class/net/bonding_masters"))
-            .map(|raw| slaves_from_line(&raw))
-            .unwrap_or_default();
-        for name in &live {
-            teardown(name, &[]).await;
-        }
-        if !live.is_empty() {
-            write_config(&config).map_err(LandscapeApiError::BondingStore)?;
-        }
-        return LandscapeApiResp::success(Vec::<String>::new());
+        let live = bond_masters(read_trim(Path::new("/sys/class/net/bonding_masters")).as_deref());
+        return match clear_bond_masters(live, &mut config).await {
+            Ok(out) => LandscapeApiResp::success(out),
+            Err(error) => Err(LandscapeApiError::BondingStore(error)),
+        };
     };
     // 现场成员优先：用户可能手工加过一条腿，拆的时候要一起解绑。
     let live = read_trim(&sysfs(&bond.name).join("bonding/slaves"))
@@ -630,6 +626,24 @@ pub async fn delete_bonding(State(_app): State<LandscapeApp>) -> LandscapeApiRes
     config.bond = None;
     write_config(&config).map_err(LandscapeApiError::BondingStore)?;
     LandscapeApiResp::success(live)
+}
+
+/// 拆分时没有落盘配置也照样成功：清掉 `bonding_masters` 里的残留口，返回空列表。
+fn bond_masters(raw: Option<&str>) -> Vec<String> {
+    raw.map(slaves_from_line).unwrap_or_default()
+}
+
+async fn clear_bond_masters(
+    live: Vec<String>,
+    config: &mut BondingConfig,
+) -> Result<Vec<String>, String> {
+    for name in &live {
+        teardown(name, &[]).await;
+    }
+    if !live.is_empty() {
+        write_config(config)?;
+    }
+    Ok(Vec::new())
 }
 
 /// 启动时按落盘配置重建。失败只记日志，不让一个聚合口挡住整个面板启动。
@@ -810,5 +824,66 @@ mod tests {
         // 多重不合规时按固定顺序报第一个原因。
         assert_eq!(block_reason_from(Some(772), true, true, true), Some("not_ethernet"));
         assert_eq!(block_reason_from(Some(1), true, true, true), Some("in_bridge"));
+    }
+
+    #[test]
+    fn sysfs_member_readings_are_null_when_missing_and_never_zero() {
+        let base = std::env::temp_dir().join(format!(
+            "ostium-bond-sysfs-{}-{}",
+            std::process::id(),
+            now_secs()
+        ));
+        let absent = base.join("absent");
+        fs::create_dir_all(&absent).unwrap();
+        let empty = slave_view_at(&absent, "ens19");
+        assert_eq!(empty.operstate, None);
+        assert_eq!(empty.carrier, None);
+        assert_eq!(empty.speed_mbps, None);
+        assert_eq!(empty.duplex, None);
+
+        let present = base.join("present");
+        fs::create_dir_all(&present).unwrap();
+        fs::write(present.join("operstate"), "up\n").unwrap();
+        fs::write(present.join("carrier"), "1\n").unwrap();
+        fs::write(present.join("speed"), "1000\n").unwrap();
+        fs::write(present.join("duplex"), "full\n").unwrap();
+        let live = slave_view_at(&present, "ens19");
+        assert_eq!(live.operstate.as_deref(), Some("up"));
+        assert_eq!(live.carrier, Some(true));
+        assert_eq!(live.speed_mbps, Some(1000));
+        assert_eq!(live.duplex.as_deref(), Some("full"));
+
+        let broken = base.join("broken");
+        fs::create_dir_all(&broken).unwrap();
+        fs::write(broken.join("speed"), "-1\n").unwrap();
+        fs::write(broken.join("carrier"), "0\n").unwrap();
+        let down = slave_view_at(&broken, "ens20");
+        assert_eq!(down.speed_mbps, None);
+        assert_eq!(down.carrier, Some(false));
+
+        let src = include_str!("bonding.rs");
+        assert!(!src.contains("\"ethtool\""));
+        assert!(src.contains("bonding/slaves"));
+        assert!(src.contains("bonding/mode"));
+        assert!(src.contains("bonding/active_slave"));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn bond_masters_list_is_parsed_for_cleanup() {
+        assert!(bond_masters(None).is_empty());
+        assert!(bond_masters(Some("  \n")).is_empty());
+        assert_eq!(
+            bond_masters(Some("bond0 bond1\n")),
+            vec!["bond0".to_string(), "bond1".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn no_bond_delete_is_idempotent_success() {
+        let mut config = BondingConfig::default();
+        let out = clear_bond_masters(Vec::new(), &mut config).await;
+        assert_eq!(out.unwrap(), Vec::<String>::new());
+        assert!(config.bond.is_none());
     }
 }

@@ -69,9 +69,9 @@ R-6bb89386	有闸	script:scripts/check_rule_static.py	check_rule_static：releas
 R-c59dad9b	有闸	fn:check_host_disk	§11 构建盘宿主侧体积判据
 R-a39a388c	人工		运维按需执行 -Maintain 在线回收
 R-354eaaf9	有闸	script:scripts/check_rule_static.py	check_rule_static：~/ostium/target 不得存在
-R-1eda8ca5	无闸待补		测｜ZeroTier 默认端口 9994 与冲突校验
-R-5a141dfb	无闸待补		测｜多网络 join/leave 与非法/重复 ID 拒绝
-R-3fc0ad4f	无闸待补		测｜网卡取 portDeviceName 不写死 zt0
+R-1eda8ca5	有闸	test:landscape-apps:default_port_avoids_system_package test:landscape-apps:defaults_are_conservative test:landscape-apps:out_of_range_port_falls_back test:landscape-webserver:zerotier_port_conflict_guard_detects_bound_tcp_and_udp	测｜默认端口 9994 避开 9993，越界回退；保存改端口与启用前用 /proc/net/{tcp,tcp6,udp,udp6} 检冲突
+R-5a141dfb	有闸	test:landscape-apps:invalid_network_is_dropped_with_warning test:landscape-apps:duplicate_network_is_joined_once test:landscape-apps:every_join_is_followed_by_explicit_flags test:landscape-apps:sync_diff_joins_missing_and_leaves_extra test:landscape-apps:invalid_and_duplicate_network_ids_never_emit_commands	测｜非法/重复 ID 丢弃；sync_diff 清单外 leave、清单内 join，每网络四项权限开关显式下发
+R-3fc0ad4f	有闸	test:landscape-webserver:zerotier_network_row_uses_port_device_name_and_never_hardcodes_zt0	测｜网络行输出 nwid/name/status/assigned/mac/device/mtu/dhcp，device 取 portDeviceName，缺失为空且不写死 zt0
 R-165eadda	人工		Media Kit 图标属视觉评审
 R-89b6b42b	部分	test:landscape-webserver:enforces_cidr_prefix_port_range_and_unique_peer_ip	CIDR 8-30/端口 1024-65535/对端地址网段内不重复已锁；与现有网卡重叠未覆盖
 R-80c3d93b	无闸待补		测｜新增对端前先存连接地址并生成密钥
@@ -145,8 +145,8 @@ R-bf500b06	人工		220 无 UPS/SMART 正样本属现场
 R-a845c1ef	部分	test:landscape-webserver:names_must_be_iface_safe test:landscape-webserver:bond_cannot_be_its_own_slave	名字 1-15 位 [A-Za-z0-9_-]/禁 br-lan/禁自己列成员 已锁；409 bonding.conflict 与先拆再建在 async create_bonding 未覆盖
 R-c32cc8b7	有闸	test:landscape-webserver:only_lacp_and_active_backup_among_all_kernel_modes test:landscape-webserver:only_two_modes_are_accepted	只开放 802.3ad/active-backup、其余五种模式拒、专题文档写明理由（include_str! 锁进编译）
 R-6038e830	部分	test:landscape-webserver:slave_eligibility_requires_empty_ethernet_port	type==1/不在桥或聚合口/无 upper(VLAN)/无在用地址 已锁（判据提纯为 block_reason_from）；界面不写劝告文案未覆盖
-R-83a5cbda	无闸待补		测｜拆分幂等返回 200
-R-ee2dd8d9	无闸待补		测｜读数只走 sysfs，缺值 —
+R-83a5cbda	有闸	test:landscape-webserver:bond_masters_list_is_parsed_for_cleanup test:landscape-webserver:no_bond_delete_is_idempotent_success	测｜无聚合口拆分成功返回空列表，bonding_masters 残留名单解析后清理
+R-ee2dd8d9	有闸	test:landscape-webserver:sysfs_member_readings_are_null_when_missing_and_never_zero vitest:src/lib/network/bonding.test.ts:missing+readings+render+as+dash+and+never+zero vitest:src/lib/network/bonding.test.ts:bonding+card+renders+null+member+readings+with+the+shared+dash	测｜成员读数只读 sysfs 无 ethtool，缺值 null；前端统一渲染 — 不补 0
 R-fb7efe1c	部分	test:landscape-webserver:vip_must_be_ipv4_cidr test:landscape-webserver:vip_must_not_be_network_or_broadcast_address test:landscape-webserver:vrid_priority_and_advert_have_bounds test:landscape-webserver:auth_pass_is_eight_alnum_and_not_truncated test:landscape-webserver:fragment_declares_backup_state_and_single_vip	vrid/priority/VIP 格式与保留段/auth 1-8 位不截断/单实例 已锁；VIP 与接口同网段、≠接口现有地址、400 ha.invalid 未覆盖
 R-3db45907	部分	test:landscape-webserver:unit_state_words_are_mapped test:landscape-webserver:role_follows_last_transition_in_journal test:landscape-webserver:journal_window_starts_at_this_runs_boot	systemctl 状态词映射/journal 最后状态/启动窗口 已锁；ip -j 判 VIP 持有与 持有=master/在跑未持有=backup 兜底在 async view_of 未覆盖
 R-fc45e52a	部分	test:landscape-webserver:peer_is_observed_only_after_a_real_takeover	MASTER→BACKUP 才算 observed、单机 BACKUP→MASTER 不算 已锁；界面禁写对端离线/已高可用 未覆盖

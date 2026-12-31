@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import LabelHint from "./LabelHint.vue";
 import { useBondingStore } from "@/stores/bonding";
 import type { BondMode, BondSlaveView } from "@/api/systemBonding";
+import { bond_reading_text, bond_speed_text } from "@/lib/network/bonding";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -43,7 +44,7 @@ const name_options = computed(() =>
 
 const slave_options = computed(() =>
   (store.view?.candidates ?? []).map((candidate) => ({
-    label: `${candidate.name} · ${candidate.operstate}`,
+    label: `${candidate.name} · ${bond_reading_text(candidate.operstate)}`,
     value: candidate.name,
   })),
 );
@@ -162,11 +163,9 @@ const mode_display = computed(() =>
   bond.value?.mode === "802.3ad" ? "802.3ad（LACP）" : "active-backup",
 );
 
-/** 速率读数：-1 是内核读不到，不当 0 用。 */
+/** 速率读数：缺失是 null，界面统一显示长横线，不当 0 用。 */
 function speed_text(member: BondSlaveView): string {
-  return member.speed_mbps > 0
-    ? `${member.speed_mbps} Mbps`
-    : t("config.bond_speed_unknown");
+  return bond_speed_text(member.speed_mbps);
 }
 
 function member_state(member: BondSlaveView): { text: string; ok: boolean } {
@@ -174,7 +173,7 @@ function member_state(member: BondSlaveView): { text: string; ok: boolean } {
     return { text: t("config.bond_member_up"), ok: true };
   if (member.operstate === "down")
     return { text: t("config.bond_member_down"), ok: false };
-  return { text: t("config.bond_member_unknown"), ok: false };
+  return { text: bond_reading_text(member.operstate), ok: false };
 }
 
 onUnmounted(() => {
@@ -265,7 +264,9 @@ onUnmounted(() => {
             >{{ member_state(member).text }}</span
           >
           <span class="bond-member-speed">{{ speed_text(member) }}</span>
-          <span class="bond-member-duplex">{{ member.duplex }}</span>
+          <span class="bond-member-duplex">{{
+            bond_reading_text(member.duplex)
+          }}</span>
           <n-tag
             v-if="bond.active_slave === member.name"
             size="small"

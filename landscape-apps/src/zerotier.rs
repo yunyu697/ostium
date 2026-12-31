@@ -173,6 +173,13 @@ pub fn plan(p: &ZerotierProfile) -> ZerotierPlan {
     }
 }
 
+/// 按期望清单与当前已加入清单算差集：清单外的 leave，清单内未加入的 join。
+pub fn sync_diff(desired: &[String], current: &[String]) -> (Vec<String>, Vec<String>) {
+    let join = desired.iter().filter(|n| !current.contains(n)).cloned().collect();
+    let leave = current.iter().filter(|n| !desired.contains(n)).cloned().collect();
+    (join, leave)
+}
+
 /// 状态回读命令，webserver 解析 JSON 后取节点身份、网络与对端。
 pub fn status_command() -> Command {
     Command {
@@ -264,5 +271,47 @@ mod tests {
             p.start_args("/root/.ostium/apps/zerotier"),
             format!(" -p{DEFAULT_PRIMARY_PORT} /root/.ostium/apps/zerotier")
         );
+    }
+
+    #[test]
+    fn default_port_avoids_system_package() {
+        assert_eq!(DEFAULT_PRIMARY_PORT, 9994);
+        assert_ne!(DEFAULT_PRIMARY_PORT, 9993);
+        let p = ZerotierProfile::default();
+        assert_eq!(p.port(), 9994);
+        assert!(p.start_args("/root/.ostium/apps/zerotier").starts_with(" -p9994 "));
+    }
+
+    #[test]
+    fn sync_diff_joins_missing_and_leaves_extra() {
+        let desired = vec!["8056c2e21c000001".to_string(), "8056c2e21c000002".to_string()];
+        let current = vec!["8056c2e21c000002".to_string(), "8056c2e21c000003".to_string()];
+        let (join, leave) = sync_diff(&desired, &current);
+        assert_eq!(join, vec!["8056c2e21c000001"]);
+        assert_eq!(leave, vec!["8056c2e21c000003"]);
+        assert_eq!(sync_diff(&desired, &desired), (vec![], vec![]));
+    }
+
+    #[test]
+    fn invalid_and_duplicate_network_ids_never_emit_commands() {
+        let p = ZerotierProfile {
+            networks: vec![
+                "8056C2E21C000001".into(),
+                "not-a-network".into(),
+                "8056c2e21c000001".into(),
+                "".into(),
+            ],
+            ..Default::default()
+        };
+        let plan = plan(&p);
+        assert_eq!(plan.networks, vec!["8056c2e21c000001"]);
+        let joins: Vec<_> = plan
+            .commands
+            .iter()
+            .filter(|c| c.args.first().map(String::as_str) == Some("join"))
+            .collect();
+        assert_eq!(joins.len(), 1);
+        assert_eq!(joins[0].args[1], "8056c2e21c000001");
+        assert!(plan.commands.iter().all(|c| !c.args.iter().any(|a| a == "not-a-network")));
     }
 }
