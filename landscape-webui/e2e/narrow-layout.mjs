@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 窄窗口真机量测闸（R-42ced2d9 / AGENTS.md §8.5）：侧栏 5 状态 + 全站页面 43 路由 × 760/390 两档。
+ * 窄窗口真机量测闸（R-42ced2d9 / AGENTS.md §8.5）：侧栏 5 状态 + 全站页面 43 路由 × 1440/760/390 三档。
  *
  * 原文：「窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位。」
  * 两段口径：
@@ -16,13 +16,15 @@
  *   D 展开态分组：.rt-grp / .rt-grp--sub / .rt-obj 各类别内左右边缘与内距一致，组与行 computed border 全 0。
  *
  * 二、页面（§8.5 页面级）：src/router/index.ts 里的静态路由（去 `/`、`/login`、`/unavailable`、参数/通配路由，
- *   共 43 条）× 760×900、390×844 两档（NARROW_PAGE_WIDTHS 可覆盖），在 SPA 内逐条切路由量 `#main-content`：
+ *   共 43 条）× 1440×900、760×900、390×844 三档（NARROW_PAGE_WIDTHS 可覆盖），在 SPA 内逐条切路由量 `#main-content`：
  *   A 横向滚动：documentElement/body 或主滚动容器（.n-scrollbar-container）scrollWidth - clientWidth > 1；
  *     报告附最深的越界元素（跳过位于 overflow-x auto/scroll 祖先内的：那是组件自带的表内横滚，不算页面横溢）。
  *   B 按钮被裁切：与侧栏同判据，对象是页面内可见 button（跳过侧栏）。
  *   C 图标与文字错位：页面内 .n-button 的 .n-button__icon 与单行 .n-button__content 竖直中心差 > 2px 或横向重叠。
- *   D 左边缘：可见 .pg-page 的直接块级子项左缘两两差 > 1px。
+ *   D 左边缘：可见 .pg-page 的直接块级子项左缘两两差 > 1px；同层列表项（li、tr、item/row/entry/rule/option 类）左缘差 > 1px。
  *   E 卡片网格：含 2+ 可见卡片子项的 grid 不得 align-items: stretch/normal，同行卡片顶差 > 1px；flex-grow>0 的分栏工作区不判。
+ *   F 开关：可见 .n-switch__rail 统一 40×22（±1），不得被拉成长胶囊或压扁。
+ *   G 设置行：可见 .cfg-page .n-form-item 内距上下 16px，除末行外有底分隔。
  *
  * 量的是「仓库当前源码」而不是 220 上现役的那份构建：脚本自己起 vite dev（cwd=landscape-webui，
  * 端口 NARROW_PORT 默认 5173，strictPort），把 /api、/ws 代理到 OSTIUM_BASE（默认 220）取真数据，
@@ -582,6 +584,86 @@ function measurePage() {
       }
     }
   }
+  // F 开关（§8.5 开关不变形）：所有可见开关轨道统一 40×22，不得被拉成长胶囊或压扁
+  const switchAudit = { switches: 0, violations: [] };
+  for (const rail of Array.from(
+    host.querySelectorAll(".n-switch__rail"),
+  ).filter(visible)) {
+    switchAudit.switches++;
+    const rb = box(rail);
+    if (Math.abs(rb.w - 40) > 1 || Math.abs(rb.h - 22) > 1) {
+      switchAudit.violations.push(
+        `${sel(rail)} ${r1(rb.w)}×${r1(rb.h)} 应为 40×22`,
+      );
+    }
+  }
+  // G 设置行（§6.6）：Config 可见设置行上下内距 16px，非末行有底分隔
+  const settingRowAudit = { rows: 0, violations: [] };
+  const settingRows = Array.from(
+    host.querySelectorAll(".cfg-page .n-form-item"),
+  ).filter(visible);
+  for (let i = 0; i < settingRows.length; i++) {
+    const row = settingRows[i];
+    settingRowAudit.rows++;
+    const rcs = getComputedStyle(row);
+    if (
+      Math.abs(parseFloat(rcs.paddingTop) - 16) > 0.5 ||
+      Math.abs(parseFloat(rcs.paddingBottom) - 16) > 0.5
+    ) {
+      settingRowAudit.violations.push(
+        `${sel(row)} padding=${rcs.paddingTop}/${rcs.paddingBottom}`,
+      );
+    }
+    if (i < settingRows.length - 1 && parseFloat(rcs.borderBottomWidth) < 1) {
+      settingRowAudit.violations.push(`${sel(row)} 缺底分隔`);
+    }
+  }
+  // D2 列表项（§7.2）：同一父级下的同层列表项左缘共线
+  const listAudit = { groups: 0, items: 0, violations: [] };
+  for (const p of Array.from(host.querySelectorAll("*"))) {
+    const buckets = new Map();
+    for (const k of Array.from(p.children).filter(visible)) {
+      const tag = k.tagName.toLowerCase();
+      const cls =
+        String(k.className || "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)[0] || "";
+      if (cls.startsWith("n-form-item")) continue; // 表单项另有 settingRowAudit，不是列表
+      const isList = tag === "li" || tag === "tr";
+      const isNamedRow =
+        /(?:^|[-_])(item|row|entry|rule|option)(?:$|[-_])/i.test(cls);
+      if (!isList && !isNamedRow) continue;
+      const key = `${tag}.${cls}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(k);
+    }
+    for (const arr of buckets.values()) {
+      if (arr.length < 2) continue;
+      const boxes = arr.map(box);
+      const first = boxes[0];
+      // 横向并排的步骤条/页签/卡片列不是纵向列表，左缘天然不同，不按列表项判
+      const inColumn = boxes.slice(1).every((b) => {
+        const overlapX = Math.min(first.r, b.r) - Math.max(first.l, b.l);
+        const overlapY = Math.min(first.b, b.b) - Math.max(first.t, b.t);
+        return (
+          overlapX > Math.min(first.w, b.w) * 0.5 &&
+          overlapY < Math.min(first.h, b.h) * 0.5
+        );
+      });
+      if (!inColumn) continue;
+      listAudit.groups++;
+      for (let i = 0; i < arr.length; i++) {
+        listAudit.items++;
+        const b = boxes[i];
+        if (Math.abs(b.l - first.l) > 1) {
+          listAudit.violations.push(
+            `${sel(arr[i])} l=${r1(b.l)} vs ${sel(arr[0])} l=${r1(first.l)}`,
+          );
+        }
+      }
+    }
+  }
   return {
     overflow,
     scrolls,
@@ -591,11 +673,14 @@ function measurePage() {
     misalign,
     leftAudit,
     cardGridAudit,
+    switchAudit,
+    settingRowAudit,
+    listAudit,
   };
 }
 
 const ROUTES = staticRoutes();
-const P_WIDTHS = (process.env.NARROW_PAGE_WIDTHS || "760x900,390x844")
+const P_WIDTHS = (process.env.NARROW_PAGE_WIDTHS || "1440x900,760x900,390x844")
   .split(",")
   .map((s) => {
     const [w, h] = s.split("x").map(Number);
@@ -770,7 +855,10 @@ const bad = report.filter(
     (r.misalign && r.misalign.length) ||
     (r.groupAudit && r.groupAudit.violations.length) ||
     (r.leftAudit && r.leftAudit.violations.length) ||
-    (r.cardGridAudit && r.cardGridAudit.violations.length),
+    (r.cardGridAudit && r.cardGridAudit.violations.length) ||
+    (r.switchAudit && r.switchAudit.violations.length) ||
+    (r.settingRowAudit && r.settingRowAudit.violations.length) ||
+    (r.listAudit && r.listAudit.violations.length),
 );
 writeFileSync(OUT, JSON.stringify(report, null, 1));
 const badSide = bad.filter((r) => !isPage(r));
@@ -803,6 +891,12 @@ for (const r of bad) {
     bits.push(`left ${l}`);
   for (const c of r.cardGridAudit?.violations.slice(0, 4) || [])
     bits.push(`grid ${c}`);
+  for (const s of r.switchAudit?.violations.slice(0, 4) || [])
+    bits.push(`switch ${s}`);
+  for (const sr of r.settingRowAudit?.violations.slice(0, 4) || [])
+    bits.push(`setting ${sr}`);
+  for (const li of r.listAudit?.violations.slice(0, 4) || [])
+    bits.push(`list ${li}`);
   console.log(`  ✗ ${r.tag} ${r.route ?? r.path} · ${bits.join(" | ")}`);
 }
 for (const r of report.filter((x) => !bad.includes(x) && !isPage(x))) {

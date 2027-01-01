@@ -339,6 +339,7 @@ const stats = computed(() => ({
 }
 .panes {
   flex: 0 1 auto;
+  align-items: start;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -346,6 +347,7 @@ const stats = computed(() => ({
 }
 .panes.has-rows {
   flex: 1;
+  align-items: stretch;
 }
 .geo-pane {
   display: flex;
