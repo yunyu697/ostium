@@ -620,4 +620,16 @@ mod tests {
         clear_nft_file(&path);
         assert!(!path.exists(), "空清单必须删掉旧规则文件");
     }
+
+    /// AGENTS §11 硬句 R-218cafac（路由挂载）：三条访客网络路由挂进 OpenAPI，前端 /network/guest-networks 可达。
+    #[test]
+    fn guest_network_routes_are_mounted_in_openapi() {
+        let src = include_str!("guest_network.rs");
+        let routes = between(src, "pub fn get_guest_networks_paths()", "#[cfg(test)]");
+        for route in ["get_guest_networks", "create_guest_network", "delete_guest_network"] {
+            assert!(routes.contains(&format!("routes!({route})")), "缺路由 {route}");
+        }
+        let openapi = include_str!("../openapi.rs");
+        assert!(openapi.contains("crate::system::guest_network::get_guest_networks_paths()"));
+    }
 }

@@ -126,4 +126,29 @@ mod tests {
         assert_eq!(FILTER_TIMEOUT, Duration::from_millis(300));
         assert!(started.elapsed() < Duration::from_millis(900));
     }
+
+    /// AGENTS §11 硬句 R-3f1a70f0：内置 DNS 仍按 Flow scope 决定出口与 mark（规则 mark 与 flow_id
+    /// 合成 `SocketMark::get_dns_mark`，redirect 按目标 flow）；过滤开启时只把查询送本机
+    /// `127.0.0.1:<port>`（默认 5353）取答案，scope/mark/cache 语义仍归 Ostium。
+    #[test]
+    fn scope_marks_and_filter_hop_keep_builtin_dns_routing() {
+        assert_eq!(landscape_common::sys_config::dns::DEFAULT_ADGUARD_FILTER_PORT, 5353);
+        let me = include_str!("filter_upstream.rs");
+        assert!(me.contains("asks `127.0.0.1:<port>` for the answer first"));
+        assert!(me.contains("UdpSocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))"));
+        assert!(me.contains("send_to(&bytes, SocketAddr::from((Ipv4Addr::LOCALHOST, port)))"));
+
+        let chain = include_str!("chain.rs");
+        assert!(chain.contains("scope/mark/cache semantics stay with Ostium"));
+        assert!(chain.contains("config.adguard_filter.then_some(config.adguard_port)"));
+        assert!(chain.contains("filter_upstream::query(port, domain, query_type)"));
+
+        let rule = include_str!("rule.rs");
+        assert!(rule.contains("let dns_mark = SocketMark::get_dns_mark(mark_config, flow_id);"));
+        let builder = include_str!("../server/builder.rs");
+        assert!(builder.contains("mark: rule.mark,"));
+        assert!(builder.contains("flow_id,"));
+        assert!(builder.contains("SocketMark::get_dns_mark(FlowMark::from(0x0100), 7)"));
+        assert!(builder.contains("SocketMark::get_dns_mark(FlowMark::default(), 5)"));
+    }
 }

@@ -273,8 +273,12 @@ test_rest() {
         -p landscape-gateway -p landscape-metric -p landscape-macro -p migration \
         -p landscape-protobuf
 }
-# DNS 过滤跳回退单测：只跑 resolve::filter_upstream，不触碰需要 CAP_NET_ADMIN 的 SO_MARK 用例。
-test_dns_filter() { cargo test --locked -p landscape-dns --lib resolve::filter_upstream; }
+# DNS 过滤跳与 scope/mark 路由键单测：只跑 resolve::filter_upstream 与 server::builder，
+# 不触碰需要 CAP_NET_ADMIN 的 SO_MARK 用例。
+test_dns_filter() {
+    cargo test --locked -p landscape-dns --lib resolve::filter_upstream && \
+    cargo test --locked -p landscape-dns --lib server::builder
+}
 e2e() {
     cargo build --locked -p landscape-webserver && \
     bash scripts/config_cli_test.sh target/debug/landscape-webserver

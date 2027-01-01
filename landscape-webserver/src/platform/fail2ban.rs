@@ -1106,4 +1106,63 @@ mod tests {
         assert!(body.contains("let versions = parse_madison(&madison);"));
         assert!(!body.contains("github.com"));
     }
+
+    /// AGENTS §11 硬句 R-cb81df26：固定三条 jail 各自独立启停；任意配置错误只会在写入前被拒，
+    /// 或重载失败时恢复旧三份文件并重新加载旧配置，不得让 fail2ban 整服务起不来。
+    #[test]
+    fn jail_switches_are_independent_and_bad_config_never_breaks_service() {
+        // 8 种开关组合：三条 jail 始终保留，只有 enabled 随各自开关变；全局参数组合都过校验。
+        for mask in 0..8u8 {
+            let config = GuardConfig {
+                sshd: mask & 1 != 0,
+                ostium: mask & 2 != 0,
+                mosquitto: mask & 4 != 0,
+                ..GuardConfig::default()
+            };
+            assert!(validate_config(&config).is_ok());
+            let raw = render_config(&config);
+            for (jail, enabled) in [
+                (JAIL_SSHD, mask & 1 != 0),
+                (JAIL_OSTIUM, mask & 2 != 0),
+                (JAIL_MOSQ, mask & 4 != 0),
+            ] {
+                let marker = format!("[{jail}]\nenabled = {enabled}\n");
+                assert!(raw.contains(&marker), "组合 {mask:#05b} 缺 {marker}");
+            }
+            assert!(raw.contains("\nport = 22\n\n"));
+            assert!(raw.contains("\nport = 80,443\n\n"));
+            assert!(raw.contains("\nport = 1883\n"));
+        }
+
+        // 错误配置必须在任何文件写入前被拒（不会写出让 fail2ban 解析失败的文件）。
+        let bad = GuardConfig { maxretry: 1, ..GuardConfig::default() };
+        assert!(validate_config(&bad).is_err());
+
+        // 运行中 reload 失败必须恢复旧 config 与两份 filter，再 reload 旧配置，最后返回错误。
+        let src = include_str!("fail2ban.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let apply = &production[production.find("async fn apply_config(").unwrap()..];
+        let apply = &apply[..apply.find("\nasync fn unban(").unwrap()];
+        let validate_at = apply.find("validate_config(&input)?;").unwrap();
+        let old_config_at = apply.find("fs::read_to_string(CONFIG_PATH).ok()").unwrap();
+        let old_ostium_at = apply.find("fs::read_to_string(OSTIUM_FILTER_PATH).ok()").unwrap();
+        let old_mosq_at = apply.find("fs::read_to_string(MOSQ_FILTER_PATH).ok()").unwrap();
+        let write_at = apply.find("write_managed_files(&input)?;").unwrap();
+        let reload_at = apply.find("if running && let Err(error) = reload().await {").unwrap();
+        assert!(validate_at < old_config_at);
+        assert!(old_config_at < write_at && old_ostium_at < write_at && old_mosq_at < write_at);
+        assert!(write_at < reload_at);
+        let rollback = &apply[reload_at..];
+        assert!(rollback.contains("write_atomic(Path::new(CONFIG_PATH), &raw)"));
+        assert!(rollback.contains("write_atomic(Path::new(OSTIUM_FILTER_PATH), &raw)"));
+        assert!(rollback.contains("write_atomic(Path::new(MOSQ_FILTER_PATH), &raw)"));
+        assert!(rollback.contains("let _ = reload().await;"));
+        assert!(rollback.contains("已恢复旧配置"));
+
+        let managed = &production[production.find("fn write_managed_files(").unwrap()..];
+        let managed = &managed[..managed.find("\nasync fn package_installed").unwrap()];
+        let ensure_at = managed.find("ensure_audit_log()?;").unwrap();
+        let write_config_at = managed.find("write_atomic(Path::new(CONFIG_PATH)").unwrap();
+        assert!(ensure_at < write_config_at);
+    }
 }

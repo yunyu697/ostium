@@ -427,6 +427,12 @@ fn nft_rules(ap: &WifiGuestAp) -> String {
     body
 }
 
+/// 当前配置应下发的 nft 规则文本：只有隔离开启的已配置 AP 才写规则；
+/// 未配置或 `isolation=false` 返回 `None`，调用方必须删表并清规则文件。
+fn nft_rule_body(ap: Option<&WifiGuestAp>) -> Option<String> {
+    ap.filter(|ap| ap.isolation).map(nft_rules)
+}
+
 async fn apply_nft(ap: &Option<WifiGuestAp>) -> Result<(), String> {
     if !cfg!(target_os = "linux") {
         return Err("Wi-Fi 访客隔离只在 Linux 主机上可用".into());
@@ -434,15 +440,10 @@ async fn apply_nft(ap: &Option<WifiGuestAp>) -> Result<(), String> {
     // 先删旧表；表不存在时返回非 0 是正常的。
     let _ = run_timeout("nft", &["delete", "table", "inet", NFT_TABLE], 5).await;
     let path = nft_path();
-    let Some(ap) = ap else {
+    let Some(body) = nft_rule_body(ap.as_ref()) else {
         let _ = fs::remove_file(&path);
         return Ok(());
     };
-    if !ap.isolation {
-        let _ = fs::remove_file(&path);
-        return Ok(());
-    }
-    let body = nft_rules(ap);
     fs::write(&path, body).map_err(|e| format!("写 nft 规则失败：{e}"))?;
     let path_text = path.to_string_lossy().to_string();
     let (code, _out, err) = run_timeout("nft", &["-f", &path_text], 5)
@@ -1152,6 +1153,79 @@ mod tests {
         open.isolation = Some(false);
         let rules = nft_rules(&validate_input(&open, None).unwrap());
         assert!(!rules.contains("drop"));
+    }
+
+    /// AGENTS §11 硬句 R-bd92b7bc：isolation=false 与拆除都走删表：先 `nft delete table inet ostium_wifi_guest`，
+    /// 再删规则文件并直接返回，不得再 `nft -f` 写回规则。
+    #[test]
+    fn missing_or_open_isolation_deletes_table_and_clears_nft_file() {
+        let ap = validate_input(&input(), None).unwrap();
+        assert!(
+            nft_rule_body(Some(&ap)).expect("isolation=true 必须生成规则").contains("counter drop")
+        );
+
+        let mut open = input();
+        open.isolation = Some(false);
+        let open = validate_input(&open, None).unwrap();
+        assert!(nft_rule_body(Some(&open)).is_none(), "isolation=false 必须删表");
+        assert!(nft_rule_body(None).is_none(), "拆除后必须删表");
+
+        let src = include_str!("wifi_guest_ap.rs");
+        let body = between(src, "async fn apply_nft(", "pub async fn apply_persisted_isolation(");
+        assert_before(
+            body,
+            "run_timeout(\"nft\", &[\"delete\", \"table\", \"inet\", NFT_TABLE], 5).await;",
+            "nft_rule_body(ap.as_ref())",
+        );
+        let remove = between(body, "let Some(body) = nft_rule_body(ap.as_ref()) else {", "};");
+        assert!(remove.contains("fs::remove_file(&path)"));
+        assert!(remove.contains("return Ok(())"));
+        assert!(!remove.contains("run_timeout(\"nft\""));
+        assert_before(
+            body,
+            "let Some(body) = nft_rule_body(ap.as_ref())",
+            "fs::write(&path, body)",
+        );
+        assert_before(
+            body,
+            "fs::write(&path, body)",
+            "run_timeout(\"nft\", &[\"-f\", &path_text], 5)",
+        );
+    }
+
+    /// AGENTS §11 硬句 R-5dd9c6da：preview 只读配置并回打码文本/warnings，不写 config、不写 nft、
+    /// 不调用 wifi/DHCP 服务；四条路由挂进 OpenAPI。
+    #[test]
+    fn preview_never_persists_and_routes_are_mounted() {
+        let src = include_str!("wifi_guest_ap.rs");
+        let preview = between(
+            src,
+            "pub async fn preview_wifi_guest_ap(",
+            "pub async fn apply_wifi_guest_ap(",
+        );
+        for forbidden in [
+            "write_config(",
+            "apply_nft(",
+            "handle_service_config(",
+            "teardown(",
+            "write_atomic(",
+            "fs::write(",
+        ] {
+            assert!(!preview.contains(forbidden), "preview 不得落盘或改服务，却出现 {forbidden}");
+        }
+        assert!(preview.contains("masked_preview_config(&ap, inherited)"));
+
+        let routes = between(src, "pub fn get_wifi_guest_ap_paths()", "#[cfg(test)]");
+        for route in [
+            "get_wifi_guest_ap",
+            "preview_wifi_guest_ap",
+            "apply_wifi_guest_ap",
+            "delete_wifi_guest_ap",
+        ] {
+            assert!(routes.contains(&format!("routes!({route})")), "缺路由 {route}");
+        }
+        let openapi = include_str!("../openapi.rs");
+        assert!(openapi.contains("crate::system::wifi_guest_ap::get_wifi_guest_ap_paths()"));
     }
 
     #[test]
