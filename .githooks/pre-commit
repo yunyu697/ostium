@@ -84,6 +84,12 @@ if command -v node >/dev/null 2>&1; then
         echo "✗ 帧一致性闸未过：令牌与 screens.html 帧值不一致（见上）" >&2
         exit 1
     }
+    # 视觉基线页类闸：每帧必须与 screen-inventory.json 登记的页类/页签组一致。
+    # 拦的是「对象页没选对象 / 全局页选了对象 / 系统设置混入对象页提示 / 同组页签漂移」。
+    node landscape-webui/scripts/audit-screens.mjs || {
+        echo "✗ 视觉基线页类闸未过：先改 screen-inventory.json 再改 screens.html（见上）" >&2
+        exit 1
+    }
 else
-    echo "! 未找到 node，帧一致性闸本次未执行" >&2
+    echo "! 未找到 node，帧一致性与页类闸本次未执行" >&2
 fi

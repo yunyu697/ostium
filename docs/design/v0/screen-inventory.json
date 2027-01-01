@@ -1,0 +1,439 @@
+{
+  "schema": 1,
+  "source": "docs/design/v0/screens.html",
+  "note": "每个基线帧必须在此登记页类；新增、删除或改页类先改这里，再改 screens.html。",
+  "frames": [
+    {
+      "id": "f-t1",
+      "route": "/",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "f-t2",
+      "route": "/links",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "f-t3",
+      "route": "/links/:id",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "f-t4",
+      "route": "/links/:id/settings",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "f-t5",
+      "route": "/links/:id/quality",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "f-t6",
+      "route": "/topology",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "f-t7",
+      "route": "/alerts",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "f-t8",
+      "route": "/login /404",
+      "kind": "standalone",
+      "tabGroup": null
+    },
+    {
+      "id": "p-alert-settings",
+      "route": "/alerts/settings",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-net-settings",
+      "route": "/net-settings?iface=eth0",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-wol",
+      "route": "/wol",
+      "kind": "object",
+      "tabGroup": "LAN"
+    },
+    {
+      "id": "p-speedtest",
+      "route": "/speedtest",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "p-wireguard",
+      "route": "/wireguard",
+      "kind": "app-unlisted",
+      "tabGroup": null
+    },
+    {
+      "id": "p-frp",
+      "route": "/frp",
+      "kind": "app-unlisted",
+      "tabGroup": null
+    },
+    {
+      "id": "p-adguard",
+      "route": "/adguard",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-mosquitto",
+      "route": "/mosquitto",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-guard",
+      "route": "/guard",
+      "kind": "system-settings",
+      "tabGroup": "SYS"
+    },
+    {
+      "id": "p-capture",
+      "route": "/capture",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "p-dns-redirect",
+      "route": "/dns/redirect",
+      "kind": "object",
+      "tabGroup": "DNS"
+    },
+    {
+      "id": "p-dns-upstream",
+      "route": "/dns/upstream",
+      "kind": "object",
+      "tabGroup": "DNS"
+    },
+    {
+      "id": "p-nat-v4",
+      "route": "/firewall-nat/nat/v4",
+      "kind": "object",
+      "tabGroup": "NAT"
+    },
+    {
+      "id": "p-nat-v6",
+      "route": "/firewall-nat/nat/v6",
+      "kind": "object",
+      "tabGroup": "NAT"
+    },
+    {
+      "id": "p-upnp",
+      "route": "/firewall-nat/upnp",
+      "kind": "object",
+      "tabGroup": "NAT"
+    },
+    {
+      "id": "p-flow",
+      "route": "/flow",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-rules-direct",
+      "route": "/rules/direct",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-rules-proxy",
+      "route": "/rules/proxy",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-rules-block",
+      "route": "/rules/block",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-rule-chain",
+      "route": "/flow/rule-chain",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-flow-detail",
+      "route": "/flow/:flow_id",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-egress",
+      "route": "/egress /network/egress",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-wiring",
+      "route": "/wiring",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-switch-log",
+      "route": "/switch-log",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-docker",
+      "route": "/docker",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-apps-manage",
+      "route": "/apps/manage",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-portal",
+      "route": "/portal",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-app-mihomo",
+      "route": "/apps/mihomo",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-app-singbox",
+      "route": "/apps/sing-box",
+      "kind": "app-unlisted",
+      "tabGroup": null
+    },
+    {
+      "id": "p-app-tailscale",
+      "route": "/apps/tailscale",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-app-zerotier",
+      "route": "/apps/zerotier",
+      "kind": "app-unlisted",
+      "tabGroup": null
+    },
+    {
+      "id": "p-firewall",
+      "route": "/firewall-nat/firewall",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-geo",
+      "route": "/geo/ip /geo/domain",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-config",
+      "route": "/config",
+      "kind": "system-settings",
+      "tabGroup": "SYS"
+    },
+    {
+      "id": "p-mac-binding",
+      "route": "/mac-binding",
+      "kind": "object",
+      "tabGroup": "LAN"
+    },
+    {
+      "id": "p-dns-providers",
+      "route": "/domains/dns-providers",
+      "kind": "object",
+      "tabGroup": "DNS"
+    },
+    {
+      "id": "p-ddns",
+      "route": "/domains/ddns",
+      "kind": "object",
+      "tabGroup": "DNS"
+    },
+    {
+      "id": "p-cert-accounts",
+      "route": "/domains/cert-accounts",
+      "kind": "object",
+      "tabGroup": "DNS"
+    },
+    {
+      "id": "p-certs",
+      "route": "/domains/certs",
+      "kind": "object",
+      "tabGroup": "DNS"
+    },
+    {
+      "id": "p-gateway",
+      "route": "/gateway",
+      "kind": "object",
+      "tabGroup": "HOST"
+    },
+    {
+      "id": "p-routes",
+      "route": "/network/routes",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "p-ipv6-pd",
+      "route": "/network/ipv6-pd",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "p-lan-devices",
+      "route": "/network/lan-devices",
+      "kind": "object",
+      "tabGroup": "LAN"
+    },
+    {
+      "id": "p-guest-networks",
+      "route": "/network/guest-networks",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-wifi-guest-ap",
+      "route": "/network/wifi-guest-ap",
+      "kind": "object",
+      "tabGroup": null
+    },
+    {
+      "id": "p-wan-quality",
+      "route": "/network/wan-quality",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "p-wan-failover",
+      "route": "/network/wan-failover",
+      "kind": "object",
+      "tabGroup": "WAN"
+    },
+    {
+      "id": "p-connect-live",
+      "route": "/metrics/conn/live",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-connect-history",
+      "route": "/metrics/conn/history /metrics/conn/history-src /metrics/conn/history-dst",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-connect-iface",
+      "route": "/metrics/conn/iface",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-connect-ip",
+      "route": "/metrics/conn/src /metrics/conn/dst",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-dns-metric",
+      "route": "/metrics/dns",
+      "kind": "global",
+      "tabGroup": null
+    },
+    {
+      "id": "p-memory",
+      "route": "/self-monitor/memory",
+      "kind": "object",
+      "tabGroup": "HOST"
+    },
+    {
+      "id": "p-unavailable",
+      "route": "/unavailable",
+      "kind": "standalone",
+      "tabGroup": null
+    },
+    {
+      "id": "p-host",
+      "route": "/host",
+      "kind": "object",
+      "tabGroup": "HOST"
+    },
+    {
+      "id": "p-power-health",
+      "route": "/system/power-health",
+      "kind": "object",
+      "tabGroup": "HOST"
+    },
+    {
+      "id": "p-firmware",
+      "route": "/about",
+      "kind": "system-settings",
+      "tabGroup": "SYS"
+    },
+    {
+      "id": "p-diagnostics",
+      "route": "/system/diagnostics",
+      "kind": "system-settings",
+      "tabGroup": "SYS"
+    },
+    {
+      "id": "p-finder-all",
+      "route": "",
+      "kind": "overlay-state",
+      "tabGroup": null
+    },
+    {
+      "id": "p-finder-filtered",
+      "route": "",
+      "kind": "overlay-state",
+      "tabGroup": null
+    },
+    {
+      "id": "p-finder-empty",
+      "route": "",
+      "kind": "overlay-state",
+      "tabGroup": null
+    },
+    {
+      "id": "p-rail-filter-menu",
+      "route": "",
+      "kind": "overlay-state",
+      "tabGroup": null
+    },
+    {
+      "id": "p-rail-filtered",
+      "route": "",
+      "kind": "overlay-state",
+      "tabGroup": null
+    },
+    {
+      "id": "p-rail-empty",
+      "route": "",
+      "kind": "overlay-state",
+      "tabGroup": null
+    }
+  ]
+}
