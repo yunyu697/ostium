@@ -177,6 +177,17 @@ describe("路由唯一与点击落点（N75）", () => {
 describe("顶栏全局入口高亮（N75）", () => {
   it.each([
     ["routes.dashboard", "overview"],
+    ["routes.topology", "overview"],
+    ["routes.apps-manage", "overview"],
+    ["routes.portal", "overview"],
+    ["routes.connect-live", "overview"],
+    ["routes.connect-history", "overview"],
+    ["routes.connect-history-src", "overview"],
+    ["routes.connect-history-dst", "overview"],
+    ["routes.connect-iface", "overview"],
+    ["routes.connect-src", "overview"],
+    ["routes.connect-dst", "overview"],
+    ["routes.dns-metric", "overview"],
     ["routes.alerts", "events"],
     ["routes.alert-settings", "events"],
     ["routes.config", "system"],
@@ -191,5 +202,6 @@ describe("顶栏全局入口高亮（N75）", () => {
     expect(activeGlobalNav("routes.dns-upstream")).toBeNull();
     expect(activeGlobalNav("routes.nat-v4")).toBeNull();
     expect(activeGlobalNav("routes.links")).toBeNull();
+    expect(activeGlobalNav("routes.host")).toBeNull();
   });
 });

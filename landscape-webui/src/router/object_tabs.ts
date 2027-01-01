@@ -311,12 +311,31 @@ export const GLOBAL_NAV: GlobalNavDef[] = [
   { key: "system", labelKey: "routes.nav_system", targetName: "routes.config" },
 ];
 
-/** 顶栏当前高亮：系统设置四页只亮「系统设置」，事件日志与其设置页都亮「事件日志」。 */
+/**
+ * 顶栏当前高亮：系统设置四页只亮「系统设置」，事件日志与其设置页都亮「事件日志」。
+ * 其余全局页（拓扑、应用管理、应用门户、连接/DNS 指标）都属于「总览」这一组入口
+ * （帧 f-t6、p-apps-manage、p-portal、p-connect-*、p-dns-metric）。
+ */
+const OVERVIEW_GLOBAL_ROUTES = new Set([
+  "routes.dashboard",
+  "routes.topology",
+  "routes.apps-manage",
+  "routes.portal",
+  "routes.connect-live",
+  "routes.connect-history",
+  "routes.connect-history-src",
+  "routes.connect-history-dst",
+  "routes.connect-iface",
+  "routes.connect-src",
+  "routes.connect-dst",
+  "routes.dns-metric",
+]);
+
 export function activeGlobalNav(
   routeName: string | symbol | null | undefined,
 ): GlobalNavKey | null {
   if (typeof routeName !== "string" || !routeName) return null;
-  if (routeName === "routes.dashboard") return "overview";
+  if (OVERVIEW_GLOBAL_ROUTES.has(routeName)) return "overview";
   if (routeName === "routes.alerts" || routeName === "routes.alert-settings")
     return "events";
   if (activeObjectTab(routeName)?.group.key === "SYS") return "system";

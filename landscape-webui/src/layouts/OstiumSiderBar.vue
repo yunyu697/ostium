@@ -271,6 +271,7 @@ const wanRows = computed<RailRow[]>(() =>
       badge: wan_badge(slot.link?.link_chain_id, i + 1),
       // 帧 L16–17 的 WAN 行是链路对象，落它的家页（T2 清单，帧 f-t2）
       name: "routes.links",
+      objectRole: "wan" as const,
       reading: "wan-link" as const,
       bps,
       standby: !active,
@@ -289,6 +290,7 @@ const lanRows = computed<RailRow[]>(() =>
       label: lan_label(lanIps.value[d.name]),
       badge: LAN_BADGE,
       name: "routes.lan-devices",
+      objectRole: "lan" as const,
       reading: "lan-hosts" as const,
       filter: "link" as const,
       frame: "L5177 LAN 行",
@@ -305,6 +307,7 @@ const bridgeRows = computed<RailRow[]>(() =>
       label: bridge_label(d.name),
       badge: BRIDGE_BADGE,
       name: "routes.net-settings",
+      objectRole: "bridge" as const,
       // 桥是对象：落接口清单并定位到这张桥（同一路由的另一行是接口行，不比查询串会点谁亮谁错）
       query: { iface: d.name },
       reading: "bridge-ports" as const,
@@ -321,6 +324,9 @@ const ifaceRows = computed<RailRow[]>(() =>
     label: slot.label,
     badge: badgeOfIface(slot.facts?.name ?? slot.label, i + 1),
     name: "routes.net-settings",
+    objectRole: /^(wlan|wifi)/i.test(slot.facts?.name ?? slot.label)
+      ? ("wlan" as const)
+      : undefined,
     // 落接口清单并定位到这张口；`label` 带「· 2.5G」后缀，查询串只认接口名
     query: { iface: slot.facts?.name ?? slot.label },
     reading: "iface-port",

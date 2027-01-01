@@ -23,6 +23,9 @@ import { appRouteOf } from "@/router/navigation";
 
 export type RailFilter = "link" | "device" | "policy" | "app" | "service";
 
+/** 动态对象行的归属角色：一个对象页可能要落到不是自己路由名的动态行（如 `/speedtest` → WAN 行）。 */
+export type RailObjectRole = "wan" | "lan" | "bridge" | "wlan";
+
 export type RailReading =
   | "iface-rate" // 该接口当前上下行速率（iface_stats）
   | "iface-port" // 硬件口读数：协商速率+双工（帧 L5180）→ sysfs 差分吞吐（帧 L5181）
@@ -64,6 +67,8 @@ export interface RailRow {
   needsData?: boolean;
   /** 这一行背后是哪个网口。同一 ifindex 在左栏只许出现一次（lib/rail/iface_rows 的闸）。 */
   ifindex?: number | null;
+  /** 动态行归属角色；对象页路由按 `RAIL_OBJECT_ROUTE_ROLE` 命中它。 */
+  objectRole?: RailObjectRole;
   /** `wan-link` 读数：该链路本轮吞吐（bps）；`null` = 没采到，不出数。 */
   bps?: number | null;
   /** `wan-link` 读数：链路未启用（帧「待机」）。 */
@@ -251,14 +256,52 @@ export function badgeOfIface(name: string, index: number): string {
 /** 帧 L5201 的底注，一字不改 */
 export const RAIL_NOTE_KEY = "routes.rail_note";
 
+/** 对象页路由 → 动态对象行角色（帧里这些页都选中链路 / LAN / 桥 / 无线对象行）。 */
+export const RAIL_OBJECT_ROUTE_ROLE: Record<string, RailObjectRole> = {
+  "routes.links": "wan",
+  "routes.link": "wan",
+  "routes.link-settings": "wan",
+  "routes.link-quality": "wan",
+  "routes.speedtest": "wan",
+  "routes.capture": "wan",
+  "routes.routes": "wan",
+  "routes.ipv6-pd": "wan",
+  "routes.wan-quality": "wan",
+  "routes.wan-failover": "wan",
+  "routes.lan-devices": "lan",
+  "routes.wol": "lan",
+  "routes.mac-binding": "lan",
+  "routes.guest-networks": "bridge",
+  "routes.wifi-guest-ap": "wlan",
+};
+
+/** 对象页路由 → 左栏静态对象行 key（页不是行落点本名，但按帧仍属于这个对象）。 */
+export const RAIL_OBJECT_ROUTE_ROW: Record<string, string> = {
+  "routes.rule-chain": "flow-policy",
+  "routes.wiring": "flow-policy",
+  "routes.geo-ip": "flow-policy",
+  "routes.geo-domain": "flow-policy",
+  "routes.failover-events": "egress-ha",
+  "routes.dns-provider-profiles": "dns-upstream",
+  "routes.ddns": "dns-upstream",
+  "routes.cert-accounts": "dns-upstream",
+  "routes.certs": "dns-upstream",
+  "routes.upnp": "nat-map",
+  "routes.gateway": "host",
+  "routes.self-monitor-memory": "host",
+  "routes.power-health": "host",
+};
+
 /**
  * 某一「当前路由」是否命中这一行——左栏唯一 on 态由它判，组件里不再写一份。
  *
- * 四条判据：
+ * 判据：
  *   1. 没有落点路由的行永不 on；
- *   2. 路由名要对上（`meta.activeMenu` 让详情页也能点亮它的父页面）；
- *   3. 行上带 `params` 时必须逐个相等——规则三行同名不同 scope，不比参数会三行一起亮；
- *   4. 行上带 `query` 时也必须逐个相等——桥行与接口行同落 `/net-settings`，
+ *   2. 对象页先按 `RAIL_OBJECT_ROUTE_ROW` / `RAIL_OBJECT_ROUTE_ROLE` 找到它所属的对象行
+ *      （`/speedtest`、`/wol`、`/gateway` 这类页不属于行本名，但帧里都选中各自对象）；
+ *   3. 否则路由名对上（`meta.activeMenu` 让详情页也能点亮它的父页面）；
+ *   4. 行上带 `params` 时必须逐个相等——规则三行同名不同 scope，不比参数会三行一起亮；
+ *   5. 行上带 `query` 时也必须逐个相等——桥行与接口行同落 `/net-settings`，
  *      不比 `?iface=` 会把「点 eth0」点亮成「br-lan」；路由没带该查询串时这几行都不亮
  *      （那一页是清单，不是某个对象的家页）。
  */
@@ -270,6 +313,12 @@ export function railRowMatches(
   routeQuery: Record<string, unknown> = {},
 ): boolean {
   if (!row.name) return false;
+  if (routeName && RAIL_OBJECT_ROUTE_ROW[routeName]) {
+    return row.key === RAIL_OBJECT_ROUTE_ROW[routeName];
+  }
+  if (routeName && RAIL_OBJECT_ROUTE_ROLE[routeName]) {
+    return row.objectRole === RAIL_OBJECT_ROUTE_ROLE[routeName];
+  }
   if (!(row.name === activeMenu || row.name === routeName)) return false;
   if (row.params) {
     const ok = Object.entries(row.params).every(
