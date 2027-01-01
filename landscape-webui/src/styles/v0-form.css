@@ -142,6 +142,42 @@ html[data-skin="hig"] .form-val.is-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* 开关设置行标准件（§6.6）：与 T4 字段行同高 70、同底分隔；左文右开关，说明不得挤压开关。 */
+html[data-skin="hig"] .form-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 70px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+}
+
+html[data-skin="hig"] .form-switch-row > .form-switch-text,
+html[data-skin="hig"] .form-switch-row > .form-switch-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+html[data-skin="hig"] .form-switch-row > .n-switch {
+  flex: 0 0 auto;
+}
+
+html[data-skin="hig"] .form-switch-title {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--hig-text, #161b23);
+}
+
+html[data-skin="hig"] .form-switch-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hig-text3, #6a7480);
+}
+
 /* ── 页头保存线：改动 n 项 + 放弃改动 + 保存并生效 ───────────────────────
  * 稿 f-t4 的保存动作在顶栏（不是贴底 sticky 条），未改动时显示「无未保存改动」灰字、
  * 有改动转琥珀色并把两个按钮点亮。全站设置页共用这一条。 */

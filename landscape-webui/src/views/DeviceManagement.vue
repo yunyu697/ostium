@@ -1058,8 +1058,8 @@ async function saveManagementAccess() {
 
               <n-spin :show="mgmt_loading" :description="t('common.loading')">
                 <n-flex vertical :size="12">
-                  <div class="dm-mgmt-switch">
-                    <div>
+                  <div class="dm-mgmt-switch form-switch-row">
+                    <div class="form-switch-text">
                       <div class="dm-mgmt-title">
                         {{ t("device_mgmt.mgmt_enable") }}
                       </div>
@@ -1391,10 +1391,11 @@ async function saveManagementAccess() {
 }
 
 .dm-mgmt-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 16px;
+}
+
+.dm-mgmt-switch .dm-card-hint {
+  text-align: left;
 }
 
 .dm-mgmt-title {

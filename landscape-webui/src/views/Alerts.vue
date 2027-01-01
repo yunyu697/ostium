@@ -408,8 +408,10 @@ onMounted(() => refresh());
         </div>
       </div>
       <div class="al-form">
-        <div class="al-field al-switch">
-          <span>{{ t("alerts.webhook_enabled") }}</span>
+        <div class="al-field al-switch form-switch-row">
+          <span class="form-switch-title">{{
+            t("alerts.webhook_enabled")
+          }}</span>
           <n-switch v-model:value="webhookForm.enabled" size="small" />
         </div>
         <label class="al-field al-field-wide">
@@ -492,8 +494,8 @@ onMounted(() => refresh());
         </div>
       </div>
       <div class="al-form">
-        <div class="al-field al-switch">
-          <span>{{ t("alerts.scan_enabled") }}</span>
+        <div class="al-field al-switch form-switch-row">
+          <span class="form-switch-title">{{ t("alerts.scan_enabled") }}</span>
           <n-switch v-model:value="settingsForm.enabled" size="small" />
         </div>
         <label class="al-field">
@@ -526,8 +528,10 @@ onMounted(() => refresh());
         <span class="al-maint-state">{{ maintenanceText }}</span>
       </div>
       <div class="al-form">
-        <div class="al-field al-switch">
-          <span>{{ t("alerts.maintenance_enabled") }}</span>
+        <div class="al-field al-switch form-switch-row">
+          <span class="form-switch-title">{{
+            t("alerts.maintenance_enabled")
+          }}</span>
           <n-switch v-model:value="windowForm.enabled" size="small" />
         </div>
         <label class="al-field">
@@ -895,8 +899,8 @@ onMounted(() => refresh());
 }
 
 .al-switch {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .al-check {

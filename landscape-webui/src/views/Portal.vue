@@ -391,8 +391,8 @@ function portal_path(app: PortalApp): string {
             placeholder="/"
           />
         </label>
-        <div class="portal-field">
-          <span>{{ t("portal.field_enabled") }}</span>
+        <div class="portal-field portal-field-wide form-switch-row">
+          <span class="form-switch-title">{{ t("portal.field_enabled") }}</span>
           <div class="portal-switch-line">
             <n-switch v-model:value="form.enabled" />
             <span>{{

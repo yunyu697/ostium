@@ -374,17 +374,17 @@ const audit_cols = computed<ListColumn[]>(() => [
           <p class="up-hint">{{ t("upnp.gateway_hint") }}</p>
 
           <div class="up-form">
-            <div class="up-field">
-              <span class="up-label">{{ t("upnp.field_enabled") }}</span>
-              <div class="up-field-body">
-                <n-switch v-model:value="form.enabled" />
-              </div>
+            <div class="form-switch-row">
+              <span class="form-switch-title">{{
+                t("upnp.field_enabled")
+              }}</span>
+              <n-switch v-model:value="form.enabled" />
             </div>
-            <div class="up-field">
-              <span class="up-label">{{ t("upnp.field_natpmp") }}</span>
-              <div class="up-field-body">
-                <n-switch v-model:value="form.allow_natpmp" />
-              </div>
+            <div class="form-switch-row">
+              <span class="form-switch-title">{{
+                t("upnp.field_natpmp")
+              }}</span>
+              <n-switch v-model:value="form.allow_natpmp" />
             </div>
             <div class="up-field">
               <span class="up-label">{{ t("upnp.field_wan_link") }}</span>

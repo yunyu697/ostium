@@ -1070,6 +1070,45 @@ function measurePage() {
       settingRowAudit.violations.push(`${sel(row)} 缺底分隔`);
     }
   }
+  // G3 标准开关行（§6.6）：.form-switch-row 定高 70、gap 16、底分隔；开关必须落在已纳管设置行
+  const switchRowAudit = { rows: 0, violations: [] };
+  for (const row of Array.from(
+    host.querySelectorAll(".form-switch-row"),
+  ).filter(visible)) {
+    switchRowAudit.rows++;
+    const rc = getComputedStyle(row);
+    const minH = parseFloat(rc.minHeight);
+    const gap = parseFloat(rc.columnGap || rc.gap);
+    if (Number.isFinite(minH) && minH < 69.5) {
+      switchRowAudit.violations.push(
+        `${sel(row)} min-height=${rc.minHeight} 应 ≥70px`,
+      );
+    }
+    if (parseFloat(rc.borderBottomWidth) < 1) {
+      switchRowAudit.violations.push(`${sel(row)} 缺底分隔`);
+    }
+    if (Number.isFinite(gap) && Math.abs(gap - 16) > 0.6) {
+      switchRowAudit.violations.push(
+        `${sel(row)} 列间距 ${rc.columnGap || rc.gap} 应为 16px`,
+      );
+    }
+  }
+  for (const rail of switchRails) {
+    if (
+      rail.closest(
+        ".form-row, .form-switch-row, .mdns-switch-row, .cfg-page .n-form-item, table, .list-row",
+      )
+    )
+      continue;
+    const chain = [];
+    let p = rail.parentElement;
+    for (let i = 0; i < 4 && p; i++, p = p.parentElement) {
+      chain.push(String(p.className || p.tagName));
+    }
+    switchRowAudit.violations.push(
+      `${sel(rail)} 所在设置行未纳管：${chain.join(" < ")}`,
+    );
+  }
   // D2 列表项（§7.2）：同一父级下的同层列表项左缘共线
   const listAudit = { groups: 0, items: 0, violations: [] };
   for (const p of Array.from(host.querySelectorAll("*"))) {
@@ -1155,6 +1194,7 @@ function measurePage() {
     cardGridAudit,
     switchAudit,
     settingRowAudit,
+    switchRowAudit,
     listAudit,
     textClipAudit,
   };
@@ -1686,6 +1726,7 @@ const bad = report.filter(
     (r.cardGridAudit && r.cardGridAudit.violations.length) ||
     (r.switchAudit && r.switchAudit.violations.length) ||
     (r.settingRowAudit && r.settingRowAudit.violations.length) ||
+    (r.switchRowAudit && r.switchRowAudit.violations.length) ||
     (r.listAudit && r.listAudit.violations.length) ||
     (r.textClipAudit && r.textClipAudit.violations.length) ||
     (r.themeAudit && r.themeAudit.violations.length),
@@ -1732,6 +1773,8 @@ for (const r of bad) {
     bits.push(`switch ${s}`);
   for (const sr of r.settingRowAudit?.violations.slice(0, 4) || [])
     bits.push(`setting ${sr}`);
+  for (const sw of r.switchRowAudit?.violations.slice(0, 6) || [])
+    bits.push(`switchrow ${sw}`);
   for (const li of r.listAudit?.violations.slice(0, 4) || [])
     bits.push(`list ${li}`);
   for (const tc of r.textClipAudit?.violations.slice(0, 4) || [])

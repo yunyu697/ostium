@@ -1393,7 +1393,8 @@ const ruleCount = computed(() => {
                 v-if="caps.tun"
                 align="center"
                 justify="space-between"
-                class="app-row"
+                :size="16"
+                class="app-row form-switch-row"
               >
                 <div class="app-label">{{ t("apps.drawer.tun_label") }}</div>
                 <n-switch v-model:value="profile.tun_enabled" />
@@ -1419,7 +1420,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div class="app-label">
                       {{ t("apps.drawer.accept_routes") }}
@@ -1442,7 +1444,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row ts-ssh"
+                    :size="16"
+                    class="app-row ts-ssh form-switch-row"
                   >
                     <div class="app-label">
                       {{ t("apps.drawer.ssh_login") }}
@@ -1455,7 +1458,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div>
                       <div class="app-label">
@@ -1487,7 +1491,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div>
                       <div class="app-label">
@@ -1503,7 +1508,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div>
                       <div class="app-label">
@@ -1568,7 +1574,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div>
                       <div class="app-label">
@@ -1586,7 +1593,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div>
                       <div class="app-label">
@@ -1602,7 +1610,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div>
                       <div class="app-label">
@@ -1618,7 +1627,8 @@ const ruleCount = computed(() => {
                   <n-flex
                     align="center"
                     justify="space-between"
-                    class="app-row"
+                    :size="16"
+                    class="app-row form-switch-row"
                   >
                     <div>
                       <div class="app-label">
@@ -2797,8 +2807,11 @@ const ruleCount = computed(() => {
   letter-spacing: 0.2px;
 }
 .app-row {
-  padding: 10px 0;
   gap: 16px;
+}
+.app-row > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .app-mode {
   margin-bottom: 12px;

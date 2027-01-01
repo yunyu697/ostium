@@ -43,7 +43,6 @@ R-1eff5fb4	views/Links.vue	.links-card	overflow:hidden
 R-28cb16e9	components/GlobalTerminal.vue	.dock-header, :deep(.terminal-header)	padding:10px
 R-28cb16e9	components/apps/AppDrawer.vue	.app-inline.app-only-settings .pane	padding:22px
 R-28cb16e9	components/apps/AppDrawer.vue	.app-label	margin-bottom:6px
-R-28cb16e9	components/apps/AppDrawer.vue	.app-row	padding:10px
 R-28cb16e9	components/apps/AppDrawer.vue	.block-head	margin-top:2px
 R-28cb16e9	components/apps/AppDrawer.vue	.block-line	margin-top:2px
 R-28cb16e9	components/apps/AppDrawer.vue	.cfg-actions :deep(.n-button)	padding:6px

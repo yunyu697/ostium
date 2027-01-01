@@ -620,22 +620,26 @@ onMounted(async () => {
           </div>
 
           <div class="frp-switch-row">
-            <div class="frp-switch-field">
-              <span>{{ t("frp.field_tls") }}</span>
+            <div class="form-switch-row">
+              <span class="form-switch-title">{{ t("frp.field_tls") }}</span>
               <NSwitch
                 v-model:value="configForm.tls_enable"
                 :disabled="!snapshot.installed"
               />
             </div>
-            <div class="frp-switch-field">
-              <span>{{ t("frp.field_clear_token") }}</span>
+            <div class="form-switch-row">
+              <span class="form-switch-title">{{
+                t("frp.field_clear_token")
+              }}</span>
               <NSwitch
                 v-model:value="configForm.clear_token"
                 :disabled="!snapshot.installed || !snapshot.config.has_token"
               />
             </div>
-            <div class="frp-switch-field">
-              <span>{{ t("frp.field_login_fail_exit") }}</span>
+            <div class="form-switch-row">
+              <span class="form-switch-title">{{
+                t("frp.field_login_fail_exit")
+              }}</span>
               <NSwitch
                 v-model:value="configForm.login_fail_exit"
                 :disabled="!snapshot.installed"
@@ -1051,21 +1055,7 @@ html[data-skin="hig"] .pg-page > .frp-grid {
 .frp-switch-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-
-.frp-switch-field {
-  display: grid;
-  grid-template-columns: 160px max-content;
-  align-items: center;
-  justify-content: start;
-}
-
-.frp-switch-field > span {
-  padding-right: 12px;
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
+  gap: 0 24px;
 }
 
 .frp-card-foot,

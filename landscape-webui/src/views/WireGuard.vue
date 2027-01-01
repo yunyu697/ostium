@@ -433,15 +433,22 @@ onMounted(refresh);
             />
           </label>
 
-          <div class="wg-lan-row">
-            <div class="wg-switch-field">
-              <span>{{ t("wireguard.field_access_lan") }}</span>
-              <NSwitch
-                v-model:value="configForm.access_lan"
-                :disabled="!snapshot.installed"
-              />
-              <em>{{ t("wireguard.access_lan_hint") }}</em>
+          <div class="form-switch-row">
+            <div class="form-switch-text">
+              <div class="form-switch-title">
+                {{ t("wireguard.field_access_lan") }}
+              </div>
+              <div class="form-switch-hint">
+                {{ t("wireguard.access_lan_hint") }}
+              </div>
             </div>
+            <NSwitch
+              v-model:value="configForm.access_lan"
+              :disabled="!snapshot.installed"
+            />
+          </div>
+
+          <div class="wg-lan-row">
             <label class="wg-field">
               <span>{{ t("wireguard.field_lan") }}</span>
               <NSelect
@@ -775,31 +782,9 @@ html[data-skin="hig"] .pg-page > .wg-grid {
 
 .wg-lan-row {
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   align-items: center;
-}
-
-.wg-switch-field {
-  display: grid;
-  grid-template-columns: 160px auto;
-  align-items: center;
-}
-
-.wg-switch-field > span {
-  padding-right: 12px;
-  color: var(--hig-text3);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.wg-switch-field em {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  color: var(--hig-text3);
-  font-size: 12px;
-  font-style: normal;
-  line-height: 18px;
 }
 
 .wg-card-foot,
@@ -956,8 +941,7 @@ html[data-skin="hig"] .pg-page > .wg-grid {
 }
 
 @media (max-width: 900px) {
-  .wg-field,
-  .wg-switch-field {
+  .wg-field {
     grid-template-columns: 160px minmax(0, 1fr);
   }
 
