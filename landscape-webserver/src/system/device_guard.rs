@@ -376,11 +376,9 @@ impl DeviceGuardService {
                 .history_src_ip_stats(params)
                 .await
                 .map_err(|error| format!("配额用量查询失败：{error}"))?;
-            for row in rows {
-                total = total
-                    .saturating_add(row.total_ingress_bytes)
-                    .saturating_add(row.total_egress_bytes);
-            }
+            total = total.saturating_add(quota_total(
+                rows.into_iter().map(|row| (row.total_ingress_bytes, row.total_egress_bytes)),
+            ));
         }
         Ok(total)
     }
@@ -455,60 +453,18 @@ impl DeviceGuardService {
             self.apply_active().await?;
             return Ok(None);
         } else {
-            let (mode, until, blocked, schedule, quota, used_bytes) = match action {
-                DeviceGuardAction::Pause => {
-                    let Some(duration) = duration else {
-                        return Err(DeviceGuardError::Conflict("暂停必须带时长".into()));
-                    };
-                    (
-                        DeviceGuardMode::Pause,
-                        Some(duration.deadline_ms(now)),
-                        true,
-                        None,
-                        None,
-                        None,
-                    )
-                }
-                DeviceGuardAction::Isolate => {
-                    (DeviceGuardMode::Isolate, None, true, None, None, None)
-                }
-                DeviceGuardAction::Schedule => {
-                    let Some(schedule) = schedule else {
-                        return Err(DeviceGuardError::Conflict("时间表必须带周计划".into()));
-                    };
-                    validate_schedule(&schedule)?;
-                    let inside = schedule_inside(&schedule, now);
-                    let next = schedule_next_transition(&schedule, now);
-                    (DeviceGuardMode::Schedule, Some(next), !inside, Some(schedule), None, None)
-                }
-                DeviceGuardAction::Quota => {
-                    let Some(quota) = quota else {
-                        return Err(DeviceGuardError::Conflict("每日配额必须带限额".into()));
-                    };
-                    validate_quota(&quota)?;
-                    if quota_ips.is_empty() {
-                        return Err(DeviceGuardError::Conflict(
-                            "该设备没有可用于统计的 IP，无法启用每日配额".into(),
-                        ));
-                    }
-                    let used = quota_used.unwrap_or(0);
-                    (
-                        DeviceGuardMode::Quota,
-                        Some(tomorrow_midnight_ms(now)),
-                        used >= quota.limit_bytes,
-                        None,
-                        Some(quota),
-                        Some(used),
-                    )
-                }
-                DeviceGuardAction::Resume => unreachable!(),
-            };
-            let audit_action = match mode {
-                DeviceGuardMode::Pause => DeviceGuardAuditAction::Pause,
-                DeviceGuardMode::Isolate => DeviceGuardAuditAction::Isolate,
-                DeviceGuardMode::Schedule => DeviceGuardAuditAction::Schedule,
-                DeviceGuardMode::Quota => DeviceGuardAuditAction::Quota,
-            };
+            let spec = action_spec(
+                action,
+                duration,
+                schedule,
+                quota,
+                quota_used,
+                !quota_ips.is_empty(),
+                now,
+            )?;
+            let (mode, until, blocked, schedule, quota, used_bytes) =
+                (spec.mode, spec.until, spec.blocked, spec.schedule, spec.quota, spec.used_bytes);
+            let audit_action = mode_audit_action(mode);
             let created_at = position
                 .and_then(|index| inner.controls.get(index))
                 .map(|control| control.created_at)
@@ -529,11 +485,7 @@ impl DeviceGuardService {
                 created_at,
                 updated_at: now,
             };
-            if let Some(index) = position {
-                inner.controls[index] = control.clone();
-            } else {
-                inner.controls.push(control.clone());
-            }
+            upsert_control(&mut inner.controls, control.clone());
             let audit_id = inner.next_audit_id;
             push_audit(
                 &mut inner,
@@ -650,26 +602,16 @@ impl DeviceGuardService {
                         };
                         let inside = schedule_inside(&schedule, now);
                         let next = schedule_next_transition(&schedule, now);
-                        let blocked = !inside;
-                        if control.blocked != Some(blocked) {
-                            let (action, note) = if blocked {
-                                (
-                                    DeviceGuardAuditAction::ScheduleBlocked,
-                                    "进入时间表暂停窗口".to_string(),
-                                )
-                            } else {
-                                (
-                                    DeviceGuardAuditAction::ScheduleOpen,
-                                    "离开暂停窗口，恢复放行".to_string(),
-                                )
-                            };
+                        if let Some((blocked, action, note)) =
+                            schedule_tick_update(control.blocked, inside)
+                        {
                             transitions.push((
                                 control.entry_id,
                                 control.mac,
                                 action,
                                 DeviceGuardMode::Schedule,
                                 next,
-                                note,
+                                note.to_string(),
                             ));
                             control.blocked = Some(blocked);
                             control.updated_at = now;
@@ -684,14 +626,14 @@ impl DeviceGuardService {
                         let Some(quota) = control.quota.clone() else {
                             continue;
                         };
-                        let Some(used) =
-                            quota_usage.as_ref().and_then(|usage| usage.get(&control.key).copied())
-                        else {
-                            // 用量查询失败或设备暂时没有 IP：保留上一次状态，不能按 0 放行。
+                        // 用量查询失败或设备暂时没有 IP：保留上一次状态，不能按 0 放行。
+                        let Some((used, blocked)) = quota_tick_reading(
+                            quota_usage.as_ref().and_then(|usage| usage.get(&control.key).copied()),
+                            quota.limit_bytes,
+                        ) else {
                             continue;
                         };
                         let next = tomorrow_midnight_ms(now);
-                        let blocked = used >= quota.limit_bytes;
                         if control.used_bytes != Some(used) {
                             control.used_bytes = Some(used);
                             changed = true;
@@ -983,6 +925,134 @@ fn schedule_next_transition(schedule: &DeviceGuardSchedule, now_ms: f64) -> f64 
         }
     }
     best.unwrap_or(now_ms + 7.0 * 86_400_000.0)
+}
+
+struct DeviceGuardActionSpec {
+    mode: DeviceGuardMode,
+    until: Option<f64>,
+    blocked: bool,
+    schedule: Option<DeviceGuardSchedule>,
+    quota: Option<DeviceGuardQuota>,
+    used_bytes: Option<u64>,
+}
+
+fn quota_blocked(used: u64, limit: u64) -> bool {
+    used >= limit
+}
+
+fn mode_audit_action(mode: DeviceGuardMode) -> DeviceGuardAuditAction {
+    match mode {
+        DeviceGuardMode::Pause => DeviceGuardAuditAction::Pause,
+        DeviceGuardMode::Isolate => DeviceGuardAuditAction::Isolate,
+        DeviceGuardMode::Schedule => DeviceGuardAuditAction::Schedule,
+        DeviceGuardMode::Quota => DeviceGuardAuditAction::Quota,
+    }
+}
+
+fn action_spec(
+    action: DeviceGuardAction,
+    duration: Option<GuardPauseDuration>,
+    schedule: Option<DeviceGuardSchedule>,
+    quota: Option<DeviceGuardQuota>,
+    quota_used: Option<u64>,
+    has_quota_ips: bool,
+    now: f64,
+) -> Result<DeviceGuardActionSpec, DeviceGuardError> {
+    match action {
+        DeviceGuardAction::Pause => {
+            let Some(duration) = duration else {
+                return Err(DeviceGuardError::Conflict("暂停必须带时长".into()));
+            };
+            Ok(DeviceGuardActionSpec {
+                mode: DeviceGuardMode::Pause,
+                until: Some(duration.deadline_ms(now)),
+                blocked: true,
+                schedule: None,
+                quota: None,
+                used_bytes: None,
+            })
+        }
+        DeviceGuardAction::Isolate => Ok(DeviceGuardActionSpec {
+            mode: DeviceGuardMode::Isolate,
+            until: None,
+            blocked: true,
+            schedule: None,
+            quota: None,
+            used_bytes: None,
+        }),
+        DeviceGuardAction::Schedule => {
+            let Some(schedule) = schedule else {
+                return Err(DeviceGuardError::Conflict("时间表必须带周计划".into()));
+            };
+            validate_schedule(&schedule)?;
+            let inside = schedule_inside(&schedule, now);
+            let next = schedule_next_transition(&schedule, now);
+            Ok(DeviceGuardActionSpec {
+                mode: DeviceGuardMode::Schedule,
+                until: Some(next),
+                blocked: !inside,
+                schedule: Some(schedule),
+                quota: None,
+                used_bytes: None,
+            })
+        }
+        DeviceGuardAction::Quota => {
+            let Some(quota) = quota else {
+                return Err(DeviceGuardError::Conflict("每日配额必须带限额".into()));
+            };
+            validate_quota(&quota)?;
+            if !has_quota_ips {
+                return Err(DeviceGuardError::Conflict(
+                    "该设备没有可用于统计的 IP，无法启用每日配额".into(),
+                ));
+            }
+            let used = quota_used.unwrap_or(0);
+            Ok(DeviceGuardActionSpec {
+                mode: DeviceGuardMode::Quota,
+                until: Some(tomorrow_midnight_ms(now)),
+                blocked: quota_blocked(used, quota.limit_bytes),
+                schedule: None,
+                quota: Some(quota),
+                used_bytes: Some(used),
+            })
+        }
+        DeviceGuardAction::Resume => unreachable!(),
+    }
+}
+
+fn upsert_control(controls: &mut Vec<DeviceGuardControl>, control: DeviceGuardControl) {
+    if let Some(existing) = controls.iter_mut().find(|existing| existing.key == control.key) {
+        *existing = control;
+    } else {
+        controls.push(control);
+    }
+}
+
+/// 时间表控制每次 tick 的翻转结果；状态未变返回 None，不重复写审计。
+fn schedule_tick_update(
+    previous_blocked: Option<bool>,
+    inside: bool,
+) -> Option<(bool, DeviceGuardAuditAction, &'static str)> {
+    let blocked = !inside;
+    if previous_blocked == Some(blocked) {
+        return None;
+    }
+    if blocked {
+        Some((true, DeviceGuardAuditAction::ScheduleBlocked, "进入时间表暂停窗口"))
+    } else {
+        Some((false, DeviceGuardAuditAction::ScheduleOpen, "离开暂停窗口，恢复放行"))
+    }
+}
+
+fn quota_total<I: IntoIterator<Item = (u64, u64)>>(rows: I) -> u64 {
+    rows.into_iter()
+        .fold(0u64, |total, (ingress, egress)| total.saturating_add(ingress).saturating_add(egress))
+}
+
+/// 用量查询缺失（失败或无 IP）返回 None，调用方保留上一次阻断状态，不能按 0 放行。
+fn quota_tick_reading(usage: Option<u64>, limit: u64) -> Option<(u64, bool)> {
+    let used = usage?;
+    Some((used, quota_blocked(used, limit)))
 }
 
 /// 一条控制此刻是否处于阻断态（AGENTS §11 硬句 R-5597a80e：下发只取阻断的控制，
@@ -1334,6 +1404,235 @@ mod tests {
         }));
         assert!(validate_schedule(&day_window).is_ok());
         assert!(validate_schedule(&night_window).is_ok());
+    }
+
+    /// AGENTS §11 硬句 R-67b083bd：四模式互斥（同设备只留一条控制）；暂停必须带时长，
+    /// 隔离无到期时间；保存与恢复（Resume 删控制）都写审计并立即下发。
+    #[test]
+    fn four_modes_are_exclusive_pause_duration_isolate_no_expiry_and_resume_clears() {
+        let now =
+            Local.with_ymd_and_hms(2026, 12, 19, 10, 0, 0).single().unwrap().timestamp_millis()
+                as f64;
+        let pause = action_spec(
+            DeviceGuardAction::Pause,
+            Some(GuardPauseDuration::Hour1),
+            None,
+            None,
+            None,
+            false,
+            now,
+        )
+        .unwrap();
+        assert_eq!(pause.mode, DeviceGuardMode::Pause);
+        assert_eq!(pause.until, Some(now + 3_600_000.0));
+        assert!(pause.blocked);
+        assert!(action_spec(DeviceGuardAction::Pause, None, None, None, None, false, now).is_err());
+
+        let isolate =
+            action_spec(DeviceGuardAction::Isolate, None, None, None, None, false, now).unwrap();
+        assert_eq!(isolate.mode, DeviceGuardMode::Isolate);
+        assert_eq!(isolate.until, None);
+        assert!(isolate.blocked);
+
+        let schedule = action_spec(
+            DeviceGuardAction::Schedule,
+            None,
+            Some(DeviceGuardSchedule {
+                days: vec![5],
+                start_minute: 18 * 60,
+                end_minute: 22 * 60,
+            }),
+            None,
+            None,
+            false,
+            now,
+        )
+        .unwrap();
+        assert_eq!(schedule.mode, DeviceGuardMode::Schedule);
+        assert!(schedule.blocked);
+        assert!(schedule.until.is_some());
+
+        let quota = action_spec(
+            DeviceGuardAction::Quota,
+            None,
+            None,
+            Some(DeviceGuardQuota { limit_bytes: 100 }),
+            Some(100),
+            true,
+            now,
+        )
+        .unwrap();
+        assert_eq!(quota.mode, DeviceGuardMode::Quota);
+        assert!(quota.blocked);
+        assert_eq!(quota.used_bytes, Some(100));
+        assert_eq!(quota.until, Some(tomorrow_midnight_ms(now)));
+
+        let make = |mode: DeviceGuardMode| DeviceGuardControl {
+            key: "aa:bb:cc:dd:ee:ff".into(),
+            entry_id: Uuid::nil(),
+            mac: None,
+            ipv4: None,
+            ipv6: vec![],
+            mode,
+            until: None,
+            blocked: None,
+            schedule: None,
+            quota: None,
+            used_bytes: None,
+            note: None,
+            created_at: 0.0,
+            updated_at: 0.0,
+        };
+        let mut controls = vec![make(DeviceGuardMode::Pause)];
+        upsert_control(&mut controls, make(DeviceGuardMode::Schedule));
+        assert_eq!(controls.len(), 1);
+        assert_eq!(controls[0].mode, DeviceGuardMode::Schedule);
+        let mut other = make(DeviceGuardMode::Quota);
+        other.key = "11:22:33:44:55:66".into();
+        upsert_control(&mut controls, other);
+        assert_eq!(controls.len(), 2);
+
+        let source = include_str!("device_guard.rs");
+        let production = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(production.contains("upsert_control(&mut inner.controls, control.clone());"));
+        let apply_at = production.find("pub async fn apply_action(").unwrap();
+        let apply_tail = &production[apply_at..];
+        let resume_at = apply_tail.find("if action == DeviceGuardAction::Resume {").unwrap();
+        let spec_at = apply_tail.find("let spec = action_spec(").unwrap();
+        let resume_tail = &apply_tail[resume_at..];
+        let remove_at = resume_tail.find("inner.controls.remove(position);").unwrap();
+        let audit_at = resume_tail.find("action: DeviceGuardAuditAction::Resume,").unwrap();
+        let active_at = resume_tail.find("self.apply_active().await?;").unwrap();
+        assert!(resume_at < spec_at);
+        assert!(remove_at < audit_at && audit_at < active_at);
+        let apply_active_at = production.find("async fn apply_active(").unwrap();
+        let active_tail = &production[apply_active_at..];
+        let delete_at = active_tail.find("delete table inet {NFT_TABLE}").unwrap();
+        let render_at = active_tail.find("render_nft_script(&targets)").unwrap();
+        let ebpf_at = active_tail.find("set_device_guard_blocked_macs").unwrap();
+        assert!(render_at < delete_at && delete_at < ebpf_at);
+    }
+
+    /// AGENTS §11 硬句 R-09562323：每日配额按本地自然日累计上下行字节并按 used >= limit 阻断；
+    /// 保存时无可用 IP 拒绝，查询失败保留上次状态；until 固定为下一次本地零点，跨日重置。
+    #[test]
+    fn quota_usage_sums_and_saturates_and_tick_keeps_state_on_query_failure() {
+        assert_eq!(quota_total([(10u64, 20u64), (5, 7)]), 42);
+        assert_eq!(quota_total([(u64::MAX, 1)]), u64::MAX);
+        assert!(quota_blocked(100, 100));
+        assert!(quota_blocked(101, 100));
+        assert!(!quota_blocked(99, 100));
+        assert_eq!(quota_tick_reading(Some(99), 100), Some((99, false)));
+        assert_eq!(quota_tick_reading(Some(100), 100), Some((100, true)));
+        assert_eq!(quota_tick_reading(None, 100), None);
+
+        let now =
+            Local.with_ymd_and_hms(2026, 12, 19, 23, 59, 0).single().unwrap().timestamp_millis()
+                as f64;
+        let tomorrow = tomorrow_midnight_ms(now);
+        let at = Local.timestamp_millis_opt(tomorrow as i64).single().unwrap();
+        assert_eq!(at.date_naive(), chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap());
+        assert_eq!((at.hour(), at.minute(), at.second()), (0, 0, 0));
+        assert!(
+            action_spec(
+                DeviceGuardAction::Quota,
+                None,
+                None,
+                Some(DeviceGuardQuota { limit_bytes: 100 }),
+                Some(10),
+                false,
+                now,
+            )
+            .is_err()
+        );
+        let saved = action_spec(
+            DeviceGuardAction::Quota,
+            None,
+            None,
+            Some(DeviceGuardQuota { limit_bytes: 100 }),
+            Some(150),
+            true,
+            now,
+        )
+        .unwrap();
+        assert!(saved.blocked);
+        assert_eq!(saved.until, Some(tomorrow));
+
+        let source = include_str!("device_guard.rs");
+        let production = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let apply_at = production.find("pub async fn apply_action(").unwrap();
+        let apply_tail = &production[apply_at..];
+        assert!(
+            apply_tail
+                .contains("self.usage_for_ips(&quota_ips).await.map_err(DeviceGuardError::Apply)?")
+        );
+        let tick_at = production.find("async fn expire_and_apply(").unwrap();
+        let tick_tail = &production[tick_at..];
+        assert!(tick_tail.contains("quota_tick_reading("));
+        assert!(tick_tail.contains("保留上一次状态，不能按 0 放行"));
+        assert!(tick_tail.contains("tomorrow_midnight_ms(now)"));
+        let usage_at = production.find("async fn usage_for_ips(").unwrap();
+        let usage_tail = &production[usage_at..];
+        assert!(usage_tail.contains("local_midnight_ms(now)"));
+        assert!(usage_tail.contains("quota_total("));
+        assert!(usage_tail.contains("total_ingress_bytes"));
+        assert!(usage_tail.contains("total_egress_bytes"));
+    }
+
+    /// AGENTS §11 硬句 R-5597a80e：30 秒 tick 收敛时间表/配额边界并写翻转审计
+    /// （schedule_blocked / schedule_open），保存写 schedule / resume 审计。
+    #[test]
+    fn schedule_tick_flips_write_open_blocked_audit_and_runs_every_30s() {
+        let open = schedule_tick_update(Some(true), true).unwrap();
+        assert!(!open.0);
+        assert_eq!(open.1, DeviceGuardAuditAction::ScheduleOpen);
+        assert!(open.2.contains("恢复放行"));
+        let blocked = schedule_tick_update(Some(false), false).unwrap();
+        assert!(blocked.0);
+        assert_eq!(blocked.1, DeviceGuardAuditAction::ScheduleBlocked);
+        assert!(blocked.2.contains("暂停窗口"));
+        assert!(schedule_tick_update(Some(true), false).is_none());
+        assert!(schedule_tick_update(Some(false), true).is_none());
+        assert_eq!(mode_audit_action(DeviceGuardMode::Schedule), DeviceGuardAuditAction::Schedule);
+        assert_eq!(mode_audit_action(DeviceGuardMode::Pause), DeviceGuardAuditAction::Pause);
+        assert_eq!(mode_audit_action(DeviceGuardMode::Isolate), DeviceGuardAuditAction::Isolate);
+        assert_eq!(mode_audit_action(DeviceGuardMode::Quota), DeviceGuardAuditAction::Quota);
+
+        let now =
+            Local.with_ymd_and_hms(2026, 12, 19, 10, 0, 0).single().unwrap().timestamp_millis()
+                as f64;
+        let spec = action_spec(
+            DeviceGuardAction::Schedule,
+            None,
+            Some(DeviceGuardSchedule {
+                days: vec![5],
+                start_minute: 8 * 60,
+                end_minute: 22 * 60,
+            }),
+            None,
+            None,
+            false,
+            now,
+        )
+        .unwrap();
+        assert_eq!(mode_audit_action(spec.mode), DeviceGuardAuditAction::Schedule);
+        assert!(!spec.blocked);
+
+        let source = include_str!("device_guard.rs");
+        let production = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(
+            production.contains("let mut tick = tokio::time::interval(Duration::from_secs(30));")
+        );
+        assert!(production.contains("MissedTickBehavior::Skip"));
+        assert!(production.contains("clone.expire_and_apply(\"tick\").await;"));
+        let tick_at = production.find("async fn expire_and_apply(").unwrap();
+        let tick_tail = &production[tick_at..];
+        assert!(tick_tail.contains("schedule_tick_update(control.blocked, inside)"));
+        assert!(tick_tail.contains("transitions.push(("));
+        let apply_at = production.find("pub async fn apply_action(").unwrap();
+        let apply_tail = &production[apply_at..];
+        assert!(apply_tail.contains("action: audit_action"));
+        assert!(apply_tail.contains("action: DeviceGuardAuditAction::Resume"));
     }
 
     /// AGENTS §11 硬句 R-5597a80e（下发只取阻断的控制）：暂停过期/未到期、隔离恒阻断、

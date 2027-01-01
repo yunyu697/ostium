@@ -826,6 +826,55 @@ mod tests {
         assert_eq!(block_reason_from(Some(1), true, true, true), Some("in_bridge"));
     }
 
+    /// AGENTS §11 硬句 R-a845c1ef：一台机器只允许一个聚合口；第二个聚合一创建就
+    /// 409 bonding.conflict，改成员/模式必须先把旧的拆掉再重建，没有就地改写的入口。
+    #[test]
+    fn single_bond_conflict_maps_409_and_rejects_in_place_changes() {
+        let error =
+            LandscapeApiError::BondingConflict("已经有一个聚合口，先拆掉旧的再建新的".into());
+        assert_eq!(error.error_id(), "bonding.conflict");
+        assert_eq!(error.http_status().as_u16(), 409);
+
+        let source = include_str!("bonding.rs");
+        let production = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let validate_at = production
+            .find("validate_input(&input).map_err(LandscapeApiError::BondingInvalid)?")
+            .unwrap();
+        let config_at = production.find("if config.bond.is_some() {").unwrap();
+        let name_at = production.find("if sysfs(&bond.name).exists() {").unwrap();
+        let link_at = production.find("create_link(&bond).await").unwrap();
+        assert!(validate_at < config_at && config_at < name_at && name_at < link_at);
+        let config_tail = &production[config_at..name_at];
+        assert!(config_tail.contains("LandscapeApiError::BondingConflict"));
+        assert!(config_tail.contains("已经有一个聚合口，先拆掉旧的再建新的"));
+        let name_tail = &production[name_at..link_at];
+        assert!(name_tail.contains("LandscapeApiError::BondingConflict"));
+        assert!(name_tail.contains("接口 {} 已经存在"));
+
+        // 创建只接受新口；写配置失败时按反序拆掉刚建的口，不留半个聚合口。
+        let create_at = production.find("pub async fn create_bonding(").unwrap();
+        let create_tail = &production[create_at..];
+        let write_at = create_tail.find("if let Err(error) = write_config(&config) {").unwrap();
+        let rollback_at = create_tail.find("teardown(&bond.name, &bond.slaves).await;").unwrap();
+        assert!(write_at < rollback_at);
+
+        // 拆旧：先 teardown 再清配置落盘；只有 GET/POST/DELETE，无就地修改成员或模式的路由。
+        let delete_at = production.find("pub async fn delete_bonding(").unwrap();
+        let delete_tail = &production[delete_at..];
+        let teardown_at = delete_tail.find("teardown(&bond.name, &live).await;").unwrap();
+        let clear_at = delete_tail.find("config.bond = None;").unwrap();
+        let save_at = delete_tail.find("write_config(&config)").unwrap();
+        assert!(teardown_at < clear_at && clear_at < save_at);
+        let routes_at = production.find("pub fn get_bonding_paths()").unwrap();
+        let routes_tail = &production[routes_at..];
+        assert!(routes_tail.contains("routes!(get_bonding)"));
+        assert!(routes_tail.contains("routes!(create_bonding)"));
+        assert!(routes_tail.contains("routes!(delete_bonding)"));
+        assert!(!routes_tail.contains("update_bonding"));
+        assert!(!routes_tail.contains("patch("));
+        assert!(!routes_tail.contains("put("));
+    }
+
     #[test]
     fn sysfs_member_readings_are_null_when_missing_and_never_zero() {
         let base = std::env::temp_dir().join(format!(
