@@ -109,4 +109,26 @@
   --v0-rail-on-bar: 3px;
   --v0-rail-foot-pad: 13px 20px;
   --v0-rail-foot-fs: 11px;
+
+  /* 高级筛选弹层（帧 p-finder-all / p-finder-filtered / p-finder-empty）：
+   * 值取 v0.css `.finder*` / `.frow` / `.fchip`，N73 从稿页搬入，不按印象改。 */
+  --v0-rail-finder-r: 18px;
+  --v0-rail-finder-search-pad: 0 14px;
+  --v0-rail-finder-search-gap: 9px;
+  --v0-rail-finder-side-pad: 18px;
+  --v0-rail-finder-sec-gap: 18px;
+  --v0-rail-finder-chips-gap: 6px;
+  --v0-rail-finder-chip-pad: 0 10px;
+  --v0-rail-finder-grp-pad: 11px 18px 4px;
+  --v0-rail-finder-row-gap: 10px;
+  --v0-rail-finder-row-pad: 0 18px;
+  --v0-rail-finder-st-gap: 5px;
+  --v0-rail-fmenu-pad: 6px;
+  --v0-rail-fmi-pad: 0 9px;
+  --v0-rail-fmenu-r: 6px;
+
+  /* 对象页页签条与顶栏全局入口（N75）：值取 v0.css `.objtabbar` / `.btn`。 */
+  --v0-objtabbar-gap: 10px;
+  --v0-objtabbar-pad: 12px 14px 0;
+  --v0-topnav-btn-gap: 6px;
 }

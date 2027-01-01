@@ -16,10 +16,21 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
-const HTML = process.env.AUDIT_SCREENS_HTML || resolve(repo, "docs/design/v0/screens.html");
-const INVENTORY = process.env.AUDIT_SCREENS_INVENTORY || resolve(repo, "docs/design/v0/screen-inventory.json");
+const HTML =
+  process.env.AUDIT_SCREENS_HTML ||
+  resolve(repo, "docs/design/v0/screens.html");
+const INVENTORY =
+  process.env.AUDIT_SCREENS_INVENTORY ||
+  resolve(repo, "docs/design/v0/screen-inventory.json");
 
-const KINDS = ["object", "global", "system-settings", "app-unlisted", "overlay-state", "standalone"];
+const KINDS = [
+  "object",
+  "global",
+  "system-settings",
+  "app-unlisted",
+  "overlay-state",
+  "standalone",
+];
 
 // 截取某个 <span ...> 内的完整内容（按 span 深度配对，不能靠非贪婪正则：
 // 最后一个按钮的 </span> 会和外层 </span> 连成 </span></span>，导致标签被截断）。
@@ -55,10 +66,12 @@ try {
 } catch (e) {
   fail("screen-inventory.json 不是合法 JSON：" + e.message);
 }
-if (!Array.isArray(inv.frames) || inv.frames.length === 0) fail("screen-inventory.json 没有 frames");
+if (!Array.isArray(inv.frames) || inv.frames.length === 0)
+  fail("screen-inventory.json 没有 frames");
 const ids = new Set();
 for (const f of inv.frames) {
-  if (!f.id || !KINDS.includes(f.kind)) fail("清单条目页类无效：" + JSON.stringify(f));
+  if (!f.id || !KINDS.includes(f.kind))
+    fail("清单条目页类无效：" + JSON.stringify(f));
   if (ids.has(f.id)) fail("清单帧 id 重复：" + f.id);
   ids.add(f.id);
 }
@@ -91,22 +104,29 @@ for (const part of parts) {
   // 顶栏只认 .topnav 内部，页面其他按钮（如「全部展开」）也带 btn pd。
   const topBlock = spanBlock(chunk, '<span class="topnav"');
   const topActive = topBlock
-    ? [...topBlock.matchAll(/<span class="btn pd">([^<]*)<\/span>/g)].map((x) => x[1].trim())
+    ? [...topBlock.matchAll(/<span class="btn pd">([^<]*)<\/span>/g)].map((x) =>
+        x[1].trim(),
+      )
     : [];
 
   const barMatch = chunk.match(/<div class="objtabbar">([\s\S]*?)<\/div>/);
   const hasBar = !!barMatch;
   const bar = barMatch ? barMatch[1] : "";
   const tabLabels = hasBar
-    ? [...bar.matchAll(/<span class="chip(?: on)?">([^<]*)<\/span>/g)].map((x) => x[1].trim())
+    ? [...bar.matchAll(/<span class="chip(?: on)?">([^<]*)<\/span>/g)].map(
+        (x) => x[1].trim(),
+      )
     : [];
   const activeTabs = hasBar
-    ? [...bar.matchAll(/<span class="chip on">([^<]*)<\/span>/g)].map((x) => x[1].trim())
+    ? [...bar.matchAll(/<span class="chip on">([^<]*)<\/span>/g)].map((x) =>
+        x[1].trim(),
+      )
     : [];
   const objectOnlyHint = bar.includes("页签只属于这个对象");
 
   seen.set(id, true);
-  if (activeTabs.length > 1) errors.push(`${id}：页签条有 ${activeTabs.length} 个激活页签`);
+  if (activeTabs.length > 1)
+    errors.push(`${id}：页签条有 ${activeTabs.length} 个激活页签`);
 
   const entry = inv.frames.find((f) => f.id === id);
   if (!entry) {
@@ -114,44 +134,65 @@ for (const part of parts) {
     continue;
   }
   if ((entry.route || "") !== route) {
-    errors.push(`${id}：清单路由「${entry.route || ""}」≠ 帧 data-route「${route}」`);
+    errors.push(
+      `${id}：清单路由「${entry.route || ""}」≠ 帧 data-route「${route}」`,
+    );
   }
   if (route) {
-    if (routes.has(route)) errors.push(`${id}：路由「${route}」与 ${routes.get(route)} 重复`);
+    if (routes.has(route))
+      errors.push(`${id}：路由「${route}」与 ${routes.get(route)} 重复`);
     else routes.set(route, id);
   }
 
   if (entry.kind === "object") {
     if (!hasTree) errors.push(`${id}：对象页缺左栏对象树`);
-    if (objOn !== 1) errors.push(`${id}：对象页应恰选中 1 个对象，实际 ${objOn}`);
-    if (topActive.length !== 0) errors.push(`${id}：对象页不应高亮顶栏全局按钮（${topActive.join("/")}）`);
-    if (hasBar && activeTabs.length !== 1) errors.push(`${id}：对象页页签条应恰有 1 个激活页签`);
+    if (objOn !== 1)
+      errors.push(`${id}：对象页应恰选中 1 个对象，实际 ${objOn}`);
+    if (topActive.length !== 0)
+      errors.push(
+        `${id}：对象页不应高亮顶栏全局按钮（${topActive.join("/")}）`,
+      );
+    if (hasBar && activeTabs.length !== 1)
+      errors.push(`${id}：对象页页签条应恰有 1 个激活页签`);
   } else if (entry.kind === "global") {
     if (!hasTree) errors.push(`${id}：全局页缺左栏对象树`);
     if (objOn !== 0) errors.push(`${id}：全局页不应选中对象（实际 ${objOn}）`);
-    if (topActive.length !== 1) errors.push(`${id}：全局页应恰高亮 1 个顶栏按钮，实际 ${topActive.join("/") || "0"}`);
-    if (hasBar) errors.push(`${id}：global 页不应带对象页签条，页签页另登记页类`);
+    if (topActive.length !== 1)
+      errors.push(
+        `${id}：全局页应恰高亮 1 个顶栏按钮，实际 ${topActive.join("/") || "0"}`,
+      );
+    if (hasBar)
+      errors.push(`${id}：global 页不应带对象页签条，页签页另登记页类`);
   } else if (entry.kind === "system-settings") {
     if (!hasTree) errors.push(`${id}：系统设置页缺左栏对象树`);
-    if (objOn !== 0) errors.push(`${id}：系统设置是全局页，不应选中对象（实际 ${objOn}）`);
-    if (topActive.join("/") !== "系统设置") errors.push(`${id}：系统设置页应只高亮顶栏「系统设置」，实际 ${topActive.join("/") || "0"}`);
+    if (objOn !== 0)
+      errors.push(`${id}：系统设置是全局页，不应选中对象（实际 ${objOn}）`);
+    if (topActive.join("/") !== "系统设置")
+      errors.push(
+        `${id}：系统设置页应只高亮顶栏「系统设置」，实际 ${topActive.join("/") || "0"}`,
+      );
     if (!hasBar) errors.push(`${id}：系统设置页缺页签条`);
-    if (activeTabs.length !== 1) errors.push(`${id}：系统设置页签条应恰有 1 个激活页签`);
-    if (objectOnlyHint) errors.push(`${id}：系统设置页不得出现「页签只属于这个对象」`);
+    if (activeTabs.length !== 1)
+      errors.push(`${id}：系统设置页签条应恰有 1 个激活页签`);
+    if (objectOnlyHint)
+      errors.push(`${id}：系统设置页不得出现「页签只属于这个对象」`);
   } else if (entry.kind === "app-unlisted") {
     if (!hasTree) errors.push(`${id}：应用页缺左栏对象树`);
     if (objOn !== 0) errors.push(`${id}：未入栏应用页不应选中对象`);
-    if (topActive.length !== 0) errors.push(`${id}：未入栏应用页不应高亮顶栏全局按钮`);
+    if (topActive.length !== 0)
+      errors.push(`${id}：未入栏应用页不应高亮顶栏全局按钮`);
     if (hasBar) errors.push(`${id}：未入栏应用页不应带对象页签条`);
   } else if (entry.kind === "overlay-state") {
     if (!hasTree) errors.push(`${id}：状态帧缺左栏对象树`);
     if (objOn !== 0) errors.push(`${id}：筛选/查找状态帧不应选中对象`);
-    if (topActive.join("/") !== "总览") errors.push(`${id}：筛选/查找状态帧应只高亮顶栏「总览」`);
+    if (topActive.join("/") !== "总览")
+      errors.push(`${id}：筛选/查找状态帧应只高亮顶栏「总览」`);
     if (hasBar) errors.push(`${id}：状态帧不应带对象页签条`);
   } else if (entry.kind === "standalone") {
     if (hasTree) errors.push(`${id}：独立页不应有左栏对象树`);
     if (objOn !== 0) errors.push(`${id}：独立页不应选中对象`);
-    if (topActive.length !== 0) errors.push(`${id}：独立页不应高亮顶栏全局按钮`);
+    if (topActive.length !== 0)
+      errors.push(`${id}：独立页不应高亮顶栏全局按钮`);
     if (hasBar) errors.push(`${id}：独立页不应带对象页签条`);
   }
 
@@ -160,7 +201,10 @@ for (const part of parts) {
       errors.push(`${id}：登记在页签组 ${entry.tabGroup} 但帧内没有页签条`);
     } else {
       const sig = tabLabels.join("|");
-      if (tabsByGroup.has(entry.tabGroup) && tabsByGroup.get(entry.tabGroup).sig !== sig) {
+      if (
+        tabsByGroup.has(entry.tabGroup) &&
+        tabsByGroup.get(entry.tabGroup).sig !== sig
+      ) {
         errors.push(
           `${id}：页签组 ${entry.tabGroup} 的页签与同组不一致（${sig} ≠ ${tabsByGroup.get(entry.tabGroup).sig}）`,
         );
@@ -183,7 +227,9 @@ if (errors.length) {
   process.exit(1);
 }
 
-const counts = Object.fromEntries(KINDS.map((k) => [k, inv.frames.filter((f) => f.kind === k).length]));
+const counts = Object.fromEntries(
+  KINDS.map((k) => [k, inv.frames.filter((f) => f.kind === k).length]),
+);
 console.log(
   `✓ 视觉基线页类闸通过：${inv.frames.length} 帧登记一致（${KINDS.map((k) => `${k} ${counts[k]}`).join(" / ")}），` +
     `${tabsByGroup.size} 个页签组同组同名同序`,

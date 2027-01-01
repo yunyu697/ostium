@@ -503,7 +503,10 @@ TAB_FAMILIES = [
     ("AppDrawerSeg", "components/apps/AppDrawer.vue", ".seg__item", '.seg__item[aria-selected="true"]'),
 ]
 # 模板里 role="tab" 的静态 class 必须已登记为页签族，或在这里写明豁免理由。
-ROLE_TAB_EXEMPT = {"list-chip"}  # 段头筛选 chip（容器高 30、带描边与计数），不是 §5 的页签
+ROLE_TAB_EXEMPT = {"list-chip", "chip"}
+# list-chip：段头筛选 chip（容器高 30、带描边与计数），不是 §5 的页签。
+# chip：v0 对象页页签条（ObjTabBar）的控件库 chip —— 唯一视觉基线 v0.css `.chip` /
+# `.objtabbar`：未选中浅底 pill（line2）、选中 acc-soft + 主色字 + 600，非 §5 的 PageTabs 形态。
 TAB_BG_ON = ("--hig-selected", "--m3-primary-container")
 TAB_FG_ON = ("--hig-accent-on-tint", "--m3-on-primary-container")
 TAB_FG_IDLE = ("--hig-text2", "--m3-on-surface-variant")

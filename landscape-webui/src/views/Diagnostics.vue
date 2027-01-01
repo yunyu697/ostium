@@ -288,7 +288,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 8px;
   min-width: 0;
 }
 .bh .t {
@@ -312,7 +312,7 @@ onMounted(() => {
   border: 0;
   border-radius: 8px;
   height: 34px;
-  padding: 0 14px;
+  padding: 0 16px;
   background: var(--v0-line2);
   color: #3d4753;
   cursor: pointer;
@@ -332,7 +332,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-radius: 10px;
   background: #fdeaea;
   color: var(--v0-bad);
@@ -341,13 +341,13 @@ onMounted(() => {
 .readings {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 36px;
+  gap: 12px 32px;
   align-items: flex-end;
 }
 .kv {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .k {
@@ -385,7 +385,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 8px 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--v0-line2);
   min-width: 0;
