@@ -7,7 +7,7 @@
 | --- | --- | --- | --- | --- |
 | 4 | R-05d8223a | 人工 | — | > **每轮任务开始必须先完整读一遍本文件；收尾时逐条对照勾选。** |
 | 5 | R-bc77dc08 | 人工 | — | > 与本文件冲突的旧实现、旧截图、旧口头结论一律以本文件为准；需要变更规则时，先改本文件再改代码。 |
-| 11 | R-22008beb | 人工 | — | - 同时适用于浅色/深色主题与各皮肤；不得只为当前皮肤做一套。 |
+| 11 | R-22008beb | 部分 | vitest:src/lib/rules_batch41.test.ts:theme+palettes+cover+light+dark+and+every+accent+preset | - 同时适用于浅色/深色主题与各皮肤；不得只为当前皮肤做一套。 |
 | 15 | R-50b96605 | 有闸 | script:scripts/check_ui_rules.py | 1. **度量严守**：间距、圆角、控件高、字号只取 §7 与 `docs/design/ui-control-baseline.md` 的档位，设计稿与实现同读一套数；不得为某页临时造值。凡"量出来"的结论必须附读数（… |
 | 22 | R-e2f23c25 | 有闸 | vitest:src/lib/rules_batch39.test.ts:app+marks+use+recorded+official+shapes+without+letter+placeholders | 1. 每个应用必须使用**官方品牌图形**重绘，不得自创几何符号、不得拿首字母代替。 |
 | 26 | R-937f462e | 有闸 | script:scripts/check_ui_rules.py | 5. 官方图形来源必须可追溯，写进组件注释或本文件： |
@@ -24,7 +24,7 @@
 | 74 | R-1b04da42 | 有闸 | script:scripts/check_ui_rules.py | 1. 同一区域按钮必须统一“有轮廓”或“统一无轮廓”，不得混排。 |
 | 75 | R-0b6f2d53 | 有闸 | script:scripts/check_ui_rules.py | 2. 主按钮、次按钮、图标按钮的高度、圆角、字号、水平内边距取自同一组件，不允许页面内写死第二套。 |
 | 79 | R-5218bd71 | 部分 | vitest:src/lib/rules_batch40.test.ts:setting+rows+share+separator+spacing+and+switch+keeps+width | 6. 设置项之间用统一分隔线与统一垂直间距；说明文字不得挤压开关。 |
-| 84 | R-5808ec2e | 人工 | — | > `docs/design/ui-control-baseline.md`。任何 UI 改动开工前必须先读该文件，收尾按“现状”列核对； |
+| 84 | R-5808ec2e | 部分 | vitest:src/lib/rules_batch41.test.ts:ui+baseline+document+stays+referenced+for+pre-change+review | > `docs/design/ui-control-baseline.md`。任何 UI 改动开工前必须先读该文件，收尾按“现状”列核对； |
 | 87 | R-28cb16e9 | 有闸 | script:scripts/check_ui_rules.py | 1. 所有页面使用同一套间距 token；禁止 `margin/padding` 随手写数字导致 2px、4px 漂移。 |
 | 88 | R-7fbaf27c | 部分 | vitest:src/lib/rules_batch40.test.ts:same-level+left+edges+keep+zero+horizontal+offsets | 2. 同一层级左边缘必须对齐：页头标题、状态卡、页签、正文卡片、列表项左边缘共线。 |
 | 89 | R-74d0b1c2 | 有闸 | script:scripts/check_ui_rules.py | 3. 卡片、列表项、输入框、页签使用同一圆角档位；同类元素圆角必须一致。 |
@@ -34,7 +34,7 @@
 | 95 | R-ee98c0ed | 有闸 | script:scripts/check_ui_rules.py | 9. 表格密度只按行内容判定：单行 40、表头 36、真实主副两行 56；禁止 32/33/45/59 等 padding 凑出来的行高。副文本与相邻列重复时删副文本，不得抬成 56。单元格左右内距统一 12；窄窗口只允… |
 | 96 | R-1eff5fb4 | 有闸 | script:scripts/check_ui_rules.py | 10. 页面是纵向滚动内容，卡片不得被 flex 压缩：`.pg-page` 的直接子项必须 `flex: 0 0 auto`，卡片高度随内容增长。禁止用 `overflow: hidden` 把超出内容裁掉；发现内容被… |
 | 97 | R-f9091e00 | 有闸 | script:scripts/check_ui_rules.py | 11. 页头与状态卡的动作按钮统一 32 高点击区；`text` 型危险按钮只用于表格行内操作，不得放页头/状态卡做成 13 高点击区。 |
-| 102 | R-94a25d35 | 人工 | — | 2. 展开态分组标题、子项、分隔线的左右缩进必须统一；不允许有的分组有边框、有的没有。 |
+| 102 | R-94a25d35 | 部分 | vitest:src/lib/rules_batch41.test.ts:sidebar+groups+share+rail+tokens+without+per-group+borders | 2. 展开态分组标题、子项、分隔线的左右缩进必须统一；不允许有的分组有边框、有的没有。 |
 | 104 | R-d2ff5bd9 | 有闸 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 | 4. 侧栏每一项都可点击进入对应页面；当前项高亮必须持续，不能点完就消失。 |
 | 105 | R-42ced2d9 | 有闸 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs | 5. 窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位。 |
 | 109 | R-9f737b2c | 有闸 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 vitest:src/router/query_state.test.ts:page+filters+and+tabs+bind+their+selection+to+route+query+instead+of+a+local+ref | 1. 页签、筛选、开关等选中态必须在点击后保持，刷新页面后按路由/参数恢复。 |
@@ -43,7 +43,7 @@
 | 112 | R-6ccd5f0f | 有闸 | vitest:src/lib/apps/status_contract.test.ts:backend+status+fields+are+visible+in+app+detail | 4. 后端已返回的状态必须在前端可见；前后端状态不一致时以修复前端请求/时序为先，不得只改文案。 |
 | 113 | R-d6fb2a73 | 人工 | — | 5. 未获明确指令，不得改既定交互、动效、信息层级。 |
 | 127 | R-ab2924dc | 人工 | — | 3. 逐条对照本文件勾选，未做到的不允许说“已统一”。 |
-| 128 | R-b011e01f | 人工 | — | 4. 构建、单测、部署、实机验证按项目既有流程执行；UI 验收必须用真实运行页面截图，不用设计稿或拼图冒充。 |
+| 128 | R-b011e01f | 部分 | vitest:src/lib/rules_batch41.test.ts:acceptance+script+runs+the+real+page+from+source gate:narrow-layout | 4. 构建、单测、部署、实机验证按项目既有流程执行；UI 验收必须用真实运行页面截图，不用设计稿或拼图冒充。 |
 | 129 | R-12165094 | 有闸 | gate:docs | 5. 收尾更新进度文档与踩坑台账，记录时间、任务、条目号；改了 `docs/design/PROGRESS.md` 必须同轮跑 `python3 scripts/render_progress.py` 并把 `PROGR… |
 | 130 | R-a2460268 | 部分 | script:scripts/check_rule_static.py gate:docs | 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验… |
 | 132 | R-fd5a7dcc | 有闸 | script:scripts/check_rule_static.py | 8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端… |
@@ -123,7 +123,7 @@
 | 307 | R-1508eed5 | 有闸 | vitest:src/lib/network/link_diag.test.ts:shows+the+no-ethtool+notice+only+when+ethtool+is+known+unavailable vitest:src/lib/network/link_diag.test.ts:wires+the+shared+formatters+and+never+renders+backend+notes+in+the+section | - 无 `ethtool` 时详情必须明写“速率、双工与 CRC 不可读”，不能只留空表；后端 `notes` 里的英文开发信息不进 UI。 |
 | 308 | R-da59ad7a | 部分 | script:scripts/check_rule_static.py test:landscape-webserver:missing_sysfs_fields_remain_null vitest:src/lib/network/link_diag.test.ts:formats+Mbps+and+Gbps+without+inventing+a+zero | - 220 的 `ens18`/`ens19` 是 Red Hat Virtio 网卡；装了 `ethtool` 也只报 `Speed: Unknown!`、`Duplex: Unknown! (255)`，`-S` 没… |
 | 310 | R-2d04028a | 部分 | script:scripts/check_rule_static.py test:landscape-webserver:detects_carrier_transitions_and_flaps vitest:src/lib/rules_batch38.test.ts:carrier+history+copy+states+polling+observations+and+merge+behavior | - 载波历史是每 15 秒轮询的观察事件，不是内核逐次事件；窗口内多次翻转合并为一条，UI 必须写明。测试历史（veth/admin down）发布前要不可逆清理并重启，内核 `carrier_changes` 会保留累… |
-| 311 | R-899dc4a8 | 人工 | — | - 物理链路验收必须同时有 normal、带历史、异常三种态，各覆盖 1440/760/390；异常态要能看见红边框、红色「链路断开」与详情提示，不能只凭单测。 |
+| 311 | R-899dc4a8 | 部分 | vitest:src/lib/rules_batch41.test.ts:physical+link+error+states+expose+border+badge+and+hint | - 物理链路验收必须同时有 normal、带历史、异常三种态，各覆盖 1440/760/390；异常态要能看见红边框、红色「链路断开」与详情提示，不能只凭单测。 |
 | 317 | R-df024875 | 有闸 | test:landscape-webserver:create_vlan_transaction_orders_steps_and_propagates_link_up_failure | - 创建是事务：建 VLAN → 拉起接口 → 建 DHCP → 写清单 → 应用 nft。`create_vlan` 只建 link 不拉起，必须显式 `change_dev_status(iface, true)`，… |
 | 318 | R-ded0fb28 | 有闸 | test:landscape-webserver:delete_vlan_transaction_orders_steps_and_clears_empty_nft_file | - 删除顺序：停并删 DHCP → 删 VLAN → 移除清单 → 重算 nft；清单为空时 `apply_nft` 必须删掉 `guest_networks.nft`，不能留旧规则。 |
 | 320 | R-20014f18 | 有闸 | script:scripts/check_rule_static.py | - 当前只覆盖 IPv4 与单一 `br-lan`；IPv6、多 LAN 桥、LAN 侧主动进入访客网的例外策略未实现，验收不得声称已覆盖。 |
