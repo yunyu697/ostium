@@ -13,6 +13,7 @@
  *   B 按钮被裁切：按钮自身 overflow hidden/clip 裁了内容，或被 nav 内 hidden/clip 祖先裁掉 > 1.5px；
  *     遇到 overflow auto/scroll 的祖先该轴不再往上判。
  *   C 图标与文字错位：.rt-obj 行里徽标与名称、读数竖直中心差 > 1.5px，或两者横向重叠。
+ *   D 展开态分组：.rt-grp / .rt-grp--sub / .rt-obj 各类别内左右边缘与内距一致，组与行 computed border 全 0。
  *
  * 二、页面（§8.5 页面级）：src/router/index.ts 里的静态路由（去 `/`、`/login`、`/unavailable`、参数/通配路由，
  *   共 43 条）× 760×900、390×844 两档（NARROW_PAGE_WIDTHS 可覆盖），在 SPA 内逐条切路由量 `#main-content`：
@@ -20,6 +21,8 @@
  *     报告附最深的越界元素（跳过位于 overflow-x auto/scroll 祖先内的：那是组件自带的表内横滚，不算页面横溢）。
  *   B 按钮被裁切：与侧栏同判据，对象是页面内可见 button（跳过侧栏）。
  *   C 图标与文字错位：页面内 .n-button 的 .n-button__icon 与单行 .n-button__content 竖直中心差 > 2px 或横向重叠。
+ *   D 左边缘：可见 .pg-page 的直接块级子项左缘两两差 > 1px。
+ *   E 卡片网格：含 2+ 可见卡片子项的 grid 不得 align-items: stretch/normal，同行卡片顶差 > 1px；flex-grow>0 的分栏工作区不判。
  *
  * 量的是「仓库当前源码」而不是 220 上现役的那份构建：脚本自己起 vite dev（cwd=landscape-webui，
  * 端口 NARROW_PORT 默认 5173，strictPort），把 /api、/ws 代理到 OSTIUM_BASE（默认 220）取真数据，
@@ -268,12 +271,61 @@ function measureSidebar() {
       }
     }
   }
+  // D 展开态分组（§8.2）：标题 / 子分组 / 子项的左右边缘与内距一致，组与行不得有边框
+  const groupAudit = { groups: 0, rows: rows.length, violations: [] };
+  const edgeSig = (el) => {
+    const cs = getComputedStyle(el);
+    const b = box(el);
+    return {
+      l: r1(b.l),
+      r: r1(b.r),
+      pl: r1(parseFloat(cs.paddingLeft) || 0),
+      pr: r1(parseFloat(cs.paddingRight) || 0),
+      bw: [
+        cs.borderTopWidth,
+        cs.borderRightWidth,
+        cs.borderBottomWidth,
+        cs.borderLeftWidth,
+      ].map((v) => r1(parseFloat(v) || 0)),
+    };
+  };
+  const auditSet = (kind, els) => {
+    if (!els.length) return;
+    const first = edgeSig(els[0]);
+    for (const el of els) {
+      const s = edgeSig(el);
+      const borders = s.bw.some((w) => w > 0);
+      if (borders) groupAudit.violations.push(`${kind} 有边框`);
+      if (
+        Math.abs(s.l - first.l) > 0.5 ||
+        Math.abs(s.r - first.r) > 0.5 ||
+        Math.abs(s.pl - first.pl) > 0.5 ||
+        Math.abs(s.pr - first.pr) > 0.5
+      ) {
+        groupAudit.violations.push(
+          `${kind} 缩进不一致 ${JSON.stringify({ first, now: s })}`,
+        );
+      }
+    }
+    groupAudit.groups += els.length;
+  };
+  const allGrps = Array.from(nav.querySelectorAll(".rt-grp")).filter(visible);
+  auditSet(
+    "rt-grp",
+    allGrps.filter((e) => !e.classList.contains("rt-grp--sub")),
+  );
+  auditSet(
+    "rt-grp--sub",
+    allGrps.filter((e) => e.classList.contains("rt-grp--sub")),
+  );
+  auditSet("rt-obj", rows);
   return {
     overflow,
     buttons: buttons.length,
     rows: rows.length,
     clipped,
     misalign,
+    groupAudit,
   };
 }
 
@@ -473,6 +525,63 @@ function measurePage() {
     if (dy > 2 || overlapX)
       misalign.push({ el: "n-button", text: txt(b), dy, overlapX });
   }
+  // D 同层级左边缘（§7.2）：.pg-page 的直接块级子项左右边缘共线
+  const leftAudit = { pages: 0, blocks: 0, violations: [] };
+  const pages = Array.from(host.querySelectorAll(".pg-page")).filter(visible);
+  for (const pg of pages) {
+    leftAudit.pages++;
+    const kids = Array.from(pg.children).filter((el) => {
+      if (!visible(el)) return false;
+      const pos = getComputedStyle(el).position;
+      return pos !== "fixed" && pos !== "absolute";
+    });
+    if (kids.length < 2) continue;
+    const first = box(kids[0]);
+    for (const kid of kids) {
+      leftAudit.blocks++;
+      const b = box(kid);
+      if (Math.abs(b.l - first.l) > 1) {
+        leftAudit.violations.push(
+          `${sel(kid)} l=${r1(b.l)} vs ${sel(kids[0])} l=${r1(first.l)}`,
+        );
+      }
+    }
+  }
+  // E 同行卡片（§7.5）：卡片网格顶对齐且按各自内容高，不得 stretch 等高
+  const cardGridAudit = { grids: 0, cards: 0, violations: [] };
+  for (const g of Array.from(host.querySelectorAll("*"))) {
+    if (!visible(g) || getComputedStyle(g).display !== "grid") continue;
+    const gcs = getComputedStyle(g);
+    // 撑满剩余高度的分栏工作区（grid 自身 flex-grow > 0）不是内容驱动的卡片墙
+    if (parseFloat(gcs.flexGrow) > 0) continue;
+    const kids = Array.from(g.children).filter(
+      (e) =>
+        visible(e) &&
+        (e.matches(".n-card, .pg-card") || /card/i.test(String(e.className))),
+    );
+    if (kids.length < 2) continue;
+    cardGridAudit.grids++;
+    cardGridAudit.cards += kids.length;
+    if (gcs.alignItems === "stretch" || gcs.alignItems === "normal") {
+      cardGridAudit.violations.push(`${sel(g)} align-items=${gcs.alignItems}`);
+    }
+    for (const a of kids) {
+      const ab = box(a);
+      for (const b of kids) {
+        if (a === b) continue;
+        const bb = box(b);
+        const overlapY = Math.min(ab.b, bb.b) - Math.max(ab.t, bb.t);
+        if (
+          overlapY > Math.min(ab.h, bb.h) * 0.5 &&
+          Math.abs(ab.t - bb.t) > 1
+        ) {
+          cardGridAudit.violations.push(
+            `${sel(a)} top=${r1(ab.t)} vs ${sel(b)} top=${r1(bb.t)}`,
+          );
+        }
+      }
+    }
+  }
   return {
     overflow,
     scrolls,
@@ -480,6 +589,8 @@ function measurePage() {
     buttons: buttons.length,
     clipped,
     misalign,
+    leftAudit,
+    cardGridAudit,
   };
 }
 
@@ -656,7 +767,10 @@ const bad = report.filter(
         r.overflow.doc > 1 ||
         r.overflow.main > 1)) ||
     (r.clipped && r.clipped.length) ||
-    (r.misalign && r.misalign.length),
+    (r.misalign && r.misalign.length) ||
+    (r.groupAudit && r.groupAudit.violations.length) ||
+    (r.leftAudit && r.leftAudit.violations.length) ||
+    (r.cardGridAudit && r.cardGridAudit.violations.length),
 );
 writeFileSync(OUT, JSON.stringify(report, null, 1));
 const badSide = bad.filter((r) => !isPage(r));
@@ -684,6 +798,11 @@ for (const r of bad) {
     bits.push(
       `misalign ${m.el} "${m.text}" dy=${m.dy}${m.overlapX ? " overlapX" : ""}`,
     );
+  for (const g of r.groupAudit?.violations || []) bits.push(`group ${g}`);
+  for (const l of r.leftAudit?.violations.slice(0, 4) || [])
+    bits.push(`left ${l}`);
+  for (const c of r.cardGridAudit?.violations.slice(0, 4) || [])
+    bits.push(`grid ${c}`);
   console.log(`  ✗ ${r.tag} ${r.route ?? r.path} · ${bits.join(" | ")}`);
 }
 for (const r of report.filter((x) => !bad.includes(x) && !isPage(x))) {

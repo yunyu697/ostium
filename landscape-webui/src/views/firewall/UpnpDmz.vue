@@ -645,6 +645,7 @@ const audit_cols = computed<ListColumn[]>(() => [
 .up-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
   gap: 20px;
   margin-bottom: 20px;
 }
