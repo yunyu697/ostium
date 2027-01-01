@@ -16,7 +16,7 @@ R-2183bc79	有闸	script:scripts/check_ui_rules.py	静｜check_tabs(scheme)：�
 R-b751b965	有闸	script:scripts/check_ui_rules.py	静｜check_tabs(stable)：三族页签的选中态规则（含 .seg--sub 变体，按选择器子串匹配）不得写 height/width/padding*/border-radius*/font-weight/font-size/letter-spacing/border-width。先修实现：PageTabs .pg-tabs__item.is-on、PageSubnav .pg-subnav a.is-on、AppDrawer .seg__item[aria-selected] 与 .seg--sub 四处各删 font-weight:600（同字重，只靠底色+文字色区分）。自测 4 样例（选中加字重红、变体选中加内距红、仅配色绿、基础+选中齐绿）
 R-0c047405	人工		页签与内容区左边缘对齐属视觉
 R-1b04da42	无闸待补		测｜同区域按钮有/无轮廓不得混排：需按 .pg-head/.pg-sec__head/.btn-group 分组取 computed border，静态判不了区域归属
-R-0b6f2d53	无闸待补		测｜按钮尺寸取同一组件：取 computed height/font-size/padding，与 ui-control-baseline 档位比对；页面 :deep(.n-button) 覆写合法与否只能看渲染值
+R-0b6f2d53	有闸	script:scripts/check_ui_rules.py	静｜scan_button_geometry：.vue 样式里选择器命中 n-button（:deep(.n-button) 或挂在 <n-button> 上的类）且声明 height/min-height/border-radius/font-size/padding*/padding-inline，即「页面写死第二套按钮几何」；存量 34 条（14 个 .vue）进 scripts/ui-rules-baseline.tsv 棘轮，新写/改值即红，修掉未收基线也红；主题层 styles/*.css 是 Button 单一来源不在判据内，非 n-button 自绘 button（分段器/拓扑按钮）不判
 R-5218bd71	人工		设置项分隔线与垂直间距属视觉
 R-5808ec2e	人工		开工前读 baseline 属流程
 R-28cb16e9	有闸	script:scripts/check_ui_rules.py	check_ui_rules：页面层 margin/padding/gap 只许 4 网格 0/4/8/12/16/20/24/32（存量 1077）

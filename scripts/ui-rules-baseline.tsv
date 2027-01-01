@@ -1,4 +1,38 @@
 # rule	file	selector	prop	value	（存量债棘轮；只许减不许增）
+R-0b6f2d53	components/GlobalTerminal.vue	.float-btn	height:64px
+R-0b6f2d53	components/apps/AppDrawer.vue	.cfg-actions :deep(.n-button)	border-radius:var(--hig-r-6)
+R-0b6f2d53	components/apps/AppDrawer.vue	.cfg-actions :deep(.n-button)	font-size:12px
+R-0b6f2d53	components/apps/AppDrawer.vue	.cfg-actions :deep(.n-button)	min-height:24px
+R-0b6f2d53	components/apps/AppDrawer.vue	.cfg-actions :deep(.n-button)	padding:0 6px
+R-0b6f2d53	components/dns/CheckDomainDrawer.vue	.quick-query	padding-inline:4px
+R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	border-radius:var(--v0-r-btn, 10px)
+R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	font-size:var(--v0-fs-btn, 13px)
+R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	height:40px
+R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	padding:0 16px
+R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	height:32px
+R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	height:var(--hig-ctl-h)
+R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	min-height:32px
+R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	padding:0
+R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-button)	border-radius:var(--v0-r-btn, 10px)
+R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-button)	font-size:var(--v0-fs-btn, 13px)
+R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-button)	height:40px
+R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-button)	padding:0 16px
+R-0b6f2d53	views/Apps.vue	.app-btn	border-radius:8px
+R-0b6f2d53	views/Apps.vue	.app-btn	font-size:12px
+R-0b6f2d53	views/Apps.vue	.app-btn	height:32px
+R-0b6f2d53	views/Apps.vue	.app-btn--danger	height:28px
+R-0b6f2d53	views/Apps.vue	.app-btn--danger	padding-inline:6px
+R-0b6f2d53	views/Config.vue	.cfg-page :deep(.n-button)	border-radius:var(--hig-r-ctl)
+R-0b6f2d53	views/FlowDetail.vue	.flow-back	font-size:12px
+R-0b6f2d53	views/Login.vue	.login-foot :deep(.n-button)	font-size:11px !important
+R-0b6f2d53	views/Speedtest.vue	.pg-sec__act .list-act	font-size:12px
+R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	border-radius:9px
+R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	font-size:13.5px
+R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	height:38px
+R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	padding:0 16px
+R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	height:32px
+R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	min-height:32px
+R-0b6f2d53	views/status/EgressScopes.vue	.detail-btn	min-height:32px
 R-1eff5fb4	components/common/ResponsiveDataTable.vue	.rt-card	overflow:hidden
 R-1eff5fb4	styles/hig.css	html[data-skin="hig"] .ov-card-h .n	overflow:hidden
 R-1eff5fb4	styles/hig.css	html[data-skin="hig"] .pg-card	overflow:hidden

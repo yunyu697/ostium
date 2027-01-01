@@ -180,6 +180,47 @@ def scan_table_rows(files) -> list[tuple[str, str, str, str]]:
     return out
 
 
+# ── R-0b6f2d53：按钮几何只认主题层 Button 组件，页面不得写死第二套 ──────────
+NBTN_TAG = re.compile(r"<n-button\b[^>]*>", re.S)
+BTN_GEOM_PROPS = {"height", "min-height", "border-radius", "font-size",
+                  "padding", "padding-inline", "padding-left", "padding-right"}
+CSS_CLASS_TOK = re.compile(r"\.([A-Za-z_][\w-]*)")
+
+
+def nbutton_classes() -> set[str]:
+    """挂在 <n-button> 上的自定义类名（静态 class 与 :class 字面量）。"""
+    out: set[str] = set()
+    for f in sorted(SRC.rglob("*.vue")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        for tag in NBTN_TAG.findall(text):
+            m = re.search(r'(?:^|\s)class="([^"]*)"', tag)
+            if m:
+                out.update(m.group(1).split())
+            for d in re.finditer(r'(?:^|\s):class="([^"]*)"', tag):
+                out.update(re.findall(r"['\"]([A-Za-z_][\w-]*)['\"]", d.group(1)))
+    return out
+
+
+def scan_button_geometry(files, btn_classes: set[str]) -> list[tuple[str, str, str, str]]:
+    """R-0b6f2d53：.vue 样式给 n-button（含挂在其上的自定义类）写死几何 = 第二套按钮。
+
+    styles/*.css 是主题层（Button 组件的单一来源），不在此列。
+    """
+    targets = {"n-button"} | set(btn_classes)
+    out = []
+    for rel, text in files:
+        if not rel.endswith(".vue"):
+            continue
+        for sel, body in _rules(text):
+            if not (set(CSS_CLASS_TOK.findall(sel)) & targets):
+                continue
+            for d in DECL.finditer(body):
+                prop = d.group(1).lower()
+                if prop in BTN_GEOM_PROPS:
+                    out.append(("R-0b6f2d53", rel, sel, f"{prop}:{d.group(2).strip()}"))
+    return out
+
+
 def check_icons() -> tuple[list[str], list[tuple[str, str, str, str]]]:
     """R-937f462e：图标唯一来源可追溯 + 生成物与登记表一致 + 页面不手写 path。
 
@@ -426,6 +467,7 @@ def collect() -> tuple[list[tuple[str, str, str, str]], dict[str, list[str]]]:
     viol += scan_scale(files, "R-50b96605", {"font-size"}, FONT_OK)
     viol += scan_card_clip(files)
     viol += scan_table_rows(files)
+    viol += scan_button_geometry(files, nbutton_classes())
     icon_hard, icon_soft = check_icons()
     viol += icon_soft
     hard = {"R-1eff5fb4": check_pg_page_flex(), "R-7588bf10": check_rc_card_height(),
@@ -529,6 +571,20 @@ def self_test() -> int:
     expect("tab_stable_color_ok", tab_stable_errors("T", ".t-item.is-on", [
         ("x.vue", ".t-item.is-on", "background: var(--hig-selected); color: var(--hig-accent-on-tint);"),
     ]), False)
+
+    # 按钮几何（R-0b6f2d53）：给 n-button 或其挂载类写死几何必须红，只上色/主题层不红
+    expect("btn_geom_deep", scan_button_geometry(
+        [("x.vue", ".a :deep(.n-button) { height: 40px; }")], set()), True)
+    expect("btn_geom_custom", scan_button_geometry(
+        [("x.vue", ".app-btn { border-radius: 8px; }")], {"app-btn"}), True)
+    expect("btn_geom_pad", scan_button_geometry(
+        [("x.vue", ".app-btn--danger { padding-inline: 6px; }")], {"app-btn--danger"}), True)
+    expect("btn_geom_color_only", scan_button_geometry(
+        [("x.vue", ".app-btn { color: #fff; }")], {"app-btn"}), False)
+    expect("btn_geom_other", scan_button_geometry(
+        [("x.vue", ".foo .bar { height: 40px; }")], {"app-btn"}), False)
+    expect("btn_geom_theme", scan_button_geometry(
+        [("styles/hig.css", ".n-button { height: 32px; }")], set()), False)
 
     # 三处源码检查在临时副本上验证红绿，不改仓库。
     # 一个临时根目录装两个样本场景，创建与清理各一次（工具链要求成对显式清理）。
