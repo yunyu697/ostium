@@ -39,6 +39,10 @@
  *   C 顶栏背景=window、.n-layout 背景=canvas、可见 .n-card 背景=card；
  *   D on-accent 对 accent、accent-on-tint 对 selected 叠 card 的对比度均 ≥4.5。
  *
+ * 五、物理链路三态截图（R-899dc4a8）：/topology 注入 LinkDiagnosticsSnapshot 的 normal、带历史、断链
+ *   三态 × 1440/760/390 各截一张真实运行 PNG（9 张，写系统临时目录、不入库）；异常态校验节点/移动卡
+ *   红边框、红色「链路断开」与详情 ld-alert[data-tone=err] 提示，normal 与带历史态校验无告警条。
+ *
  * 量的是「仓库当前源码」而不是 220 上现役的那份构建：脚本自己起 vite dev（cwd=landscape-webui，
  * 端口 NARROW_PORT 默认 5173，strictPort），把 /api、/ws 代理到 OSTIUM_BASE（默认 220）取真数据，
  * 量完就关。这样改了前端还没部署时闸也能先红；220 只当数据源。NARROW_SERVE=0 则不自己起站，
@@ -73,6 +77,8 @@ const WEBUI = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SHOT_DIR =
   process.env.NARROW_SHOT_DIR || join(tmpdir(), "ostium-narrow-shots");
 const SHOT_ROUTES = ["/apps", "/apps/mihomo", "/config"];
+const LINK_DIAG_SCENARIOS = ["normal", "history", "down"];
+const LINK_DIAG_IFACE = process.env.NARROW_LINK_IFACE || "ens18";
 
 /** 截一张真实运行页面并校验 PNG 头、宽高与非空；截图只写临时目录，不入库。 */
 async function captureShot(page, name, width) {
@@ -97,6 +103,312 @@ async function captureShot(page, name, width) {
     throw new Error(`真实运行截图高度 ${h} 异常 ${name}`);
   }
   return { path, width: w, height: h, bytes: buf.length };
+}
+
+/** 把 220 真实 link-diagnostics 响应改成验收三态之一；返回被注入的物理接口名。 */
+function mutateLinkSnapshot(payload, scenario, ifaceName) {
+  const snapshot = payload?.data ?? payload;
+  if (!snapshot || !Array.isArray(snapshot.interfaces)) return "";
+  const target =
+    snapshot.interfaces.find(
+      (item) => item.name === ifaceName && item.physical === true,
+    ) || snapshot.interfaces.find((item) => item.physical === true);
+  if (!target) return "";
+  Object.assign(target, {
+    physical: true,
+    carrier: true,
+    operstate: "up",
+    link_detected: true,
+    speed_mbps: 1000,
+    duplex: "full",
+    auto_negotiation: true,
+    crc_errors: 0,
+    notes: [],
+  });
+  target.stats = {
+    ...(target.stats || {}),
+    rx_errors: 0,
+    tx_errors: 0,
+    collisions: 0,
+  };
+  snapshot.available = true;
+  snapshot.read_error = null;
+  snapshot.ethtool = { available: true, version: "6.1", reason: null };
+  snapshot.history = [];
+  snapshot.monitor = {
+    last_poll_at: Math.floor(Date.now() / 1000),
+    last_error: null,
+  };
+  if (scenario === "history") {
+    const now = Math.floor(Date.now() / 1000);
+    snapshot.history = [
+      {
+        at: now - 120,
+        iface: target.name,
+        transition: "down",
+        carrier: false,
+        carrier_changes: 3,
+        speed_mbps: null,
+        duplex: null,
+        rx_errors: 0,
+        tx_errors: 0,
+        rx_dropped: 0,
+        tx_dropped: 0,
+      },
+      {
+        at: now - 60,
+        iface: target.name,
+        transition: "up",
+        carrier: true,
+        carrier_changes: 4,
+        speed_mbps: 1000,
+        duplex: "full",
+        rx_errors: 0,
+        tx_errors: 0,
+        rx_dropped: 0,
+        tx_dropped: 0,
+      },
+    ];
+  } else if (scenario === "down") {
+    Object.assign(target, {
+      carrier: false,
+      operstate: "down",
+      link_detected: false,
+      speed_mbps: null,
+      duplex: null,
+      auto_negotiation: null,
+      crc_errors: null,
+    });
+  }
+  return target.name;
+}
+
+/** 在 /topology 打开目标接口的详情并量三态可见判据；会被序列化进浏览器。 */
+function measureLinkDiagState({ scenario, target, width }) {
+  const issues = [];
+  const visible = (el) => {
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return (
+      cs.display !== "none" &&
+      cs.visibility !== "hidden" &&
+      parseFloat(cs.opacity) !== 0 &&
+      r.width > 0 &&
+      r.height > 0
+    );
+  };
+  const colorOfVar = (name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    probe.style.display = "none";
+    document.body.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  };
+  const errColor = colorOfVar("--hig-err");
+  const section = document.querySelector(
+    '[data-testid="physical-link-section"]',
+  );
+  if (!visible(section)) issues.push("详情缺少可见的物理链路区");
+  let card = null;
+  let statusEl = null;
+  let layout = "";
+  const node =
+    Array.from(document.querySelectorAll(".topology-node")).find(
+      (item) =>
+        (item.querySelector(".topology-node__nm")?.textContent || "").trim() ===
+        target,
+    ) || null;
+  const row =
+    Array.from(document.querySelectorAll(".mt-card")).find(
+      (item) =>
+        (item.querySelector(".mt-name")?.textContent || "").trim() === target,
+    ) || null;
+  if (node) {
+    layout = "desktop";
+    card = node.querySelector(".topology-node__card") || null;
+    statusEl = node.querySelector(".topology-node__st") || null;
+  } else if (row) {
+    layout = "mobile";
+    card = row;
+    statusEl = row.querySelector(".mt-state") || null;
+  } else {
+    issues.push(`拓扑页找不到接口节点 ${target}`);
+  }
+  const tone = card?.getAttribute("data-link-tone") || "";
+  const statusText = (statusEl?.textContent || "").replace(/\s+/g, " ").trim();
+  const statusTone = statusEl?.getAttribute("data-tone") || "";
+  const statusColor = statusEl ? getComputedStyle(statusEl).color : "";
+  const cardBorder = card ? getComputedStyle(card).borderTopColor : "";
+  const badge = card?.querySelector('[data-testid="topology-link-badge"]');
+  const alert = section?.querySelector(".ld-alert") || null;
+  const alertTone = alert?.getAttribute("data-tone") || "";
+  const alertText = (alert?.textContent || "").replace(/\s+/g, " ").trim();
+  const alertBorder = alert ? getComputedStyle(alert).borderTopColor : "";
+  const historyCount = section
+    ? section.querySelectorAll('[data-testid="link-history-event"]').length
+    : 0;
+  if (scenario === "down") {
+    if (tone !== "err")
+      issues.push(`异常态节点卡 data-link-tone=${tone || "∅"} 应为 err`);
+    if (!statusText.includes("链路断开"))
+      issues.push(`异常态状态徽标「${statusText}」缺「链路断开」`);
+    if (statusTone !== "err")
+      issues.push(`异常态状态徽标 data-tone=${statusTone || "∅"} 应为 err`);
+    if (statusColor !== errColor)
+      issues.push(
+        `异常态状态徽标颜色 ${statusColor} 不是 --hig-err ${errColor}`,
+      );
+    if (!visible(alert) || alertTone !== "err")
+      issues.push("异常态详情缺 ld-alert[data-tone=err]");
+    if (!alertText.includes("物理载波断开") || !alertText.includes("网线"))
+      issues.push(`异常态详情提示「${alertText}」缺断开/网线说明`);
+  } else {
+    if (tone !== "ok")
+      issues.push(`${scenario} 态节点卡 data-link-tone=${tone || "∅"} 应为 ok`);
+    if (!visible(badge) || badge.getAttribute("data-tone") !== "ok")
+      issues.push(`${scenario} 态节点链路徽标应为可见 ok`);
+    if (visible(alert))
+      issues.push(`${scenario} 态不应出现告警条 ${alertText}`);
+    if (scenario === "history") {
+      if (historyCount < 1) issues.push("带历史态未渲染载波历史行");
+    } else if (historyCount !== 0) {
+      issues.push(`normal 态不应有载波历史行 count=${historyCount}`);
+    }
+  }
+  return {
+    scenario,
+    target,
+    width,
+    layout,
+    tone,
+    statusText,
+    statusTone,
+    statusColor,
+    cardBorder,
+    alertTone,
+    alertText,
+    alertBorder,
+    historyCount,
+    badgeTone: badge?.getAttribute("data-tone") || "",
+    violations: issues,
+  };
+}
+
+/** 断链态点击前单独量节点/移动卡红边框与红色「链路断开」；会被序列化进浏览器。 */
+function measureLinkDiagDownNode({ target }) {
+  const issues = [];
+  const visible = (el) => {
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return (
+      cs.display !== "none" &&
+      cs.visibility !== "hidden" &&
+      parseFloat(cs.opacity) !== 0 &&
+      r.width > 0 &&
+      r.height > 0
+    );
+  };
+  const probe = document.createElement("span");
+  probe.style.color = "var(--hig-err)";
+  probe.style.display = "none";
+  document.body.appendChild(probe);
+  const errColor = getComputedStyle(probe).color;
+  probe.remove();
+  const node =
+    Array.from(document.querySelectorAll(".topology-node")).find(
+      (item) =>
+        (item.querySelector(".topology-node__nm")?.textContent || "").trim() ===
+        target,
+    ) || null;
+  const row =
+    Array.from(document.querySelectorAll(".mt-card")).find(
+      (item) =>
+        (item.querySelector(".mt-name")?.textContent || "").trim() === target,
+    ) || null;
+  let layout = "";
+  let card = null;
+  let statusEl = null;
+  if (node) {
+    layout = "desktop";
+    card = node.querySelector(".topology-node__card") || null;
+    statusEl = node.querySelector(".topology-node__st") || null;
+  } else if (row) {
+    layout = "mobile";
+    card = row;
+    statusEl = row.querySelector(".mt-state") || null;
+  } else {
+    issues.push(`拓扑页找不到接口节点 ${target}`);
+  }
+  const tone = card?.getAttribute("data-link-tone") || "";
+  const statusText = (statusEl?.textContent || "").replace(/\s+/g, " ").trim();
+  const statusTone = statusEl?.getAttribute("data-tone") || "";
+  const statusColor = statusEl ? getComputedStyle(statusEl).color : "";
+  const cardBorder = card ? getComputedStyle(card).borderTopColor : "";
+  if (tone !== "err")
+    issues.push(`异常态节点卡 data-link-tone=${tone || "∅"} 应为 err`);
+  if (!statusText.includes("链路断开"))
+    issues.push(`异常态状态徽标「${statusText}」缺「链路断开」`);
+  if (statusTone !== "err")
+    issues.push(`异常态状态徽标 data-tone=${statusTone || "∅"} 应为 err`);
+  if (statusColor !== errColor)
+    issues.push(`异常态状态徽标颜色 ${statusColor} 不是 --hig-err ${errColor}`);
+  if (!visible(card)) issues.push("异常态节点卡不可见");
+  return {
+    layout,
+    tone,
+    statusText,
+    statusTone,
+    statusColor,
+    cardBorder,
+    violations: issues,
+  };
+}
+
+/** 等拓扑节点/移动卡出现并可点；返回该 ElementHandle。 */
+async function waitTopologyNode(page, target) {
+  let el = null;
+  for (let i = 0; i < 80; i++) {
+    const handle = await page.evaluateHandle((name) => {
+      const labels = Array.from(
+        document.querySelectorAll(".topology-node__nm, .mt-name"),
+      );
+      const label = labels.find(
+        (item) => (item.textContent || "").trim() === name,
+      );
+      return label?.closest(".topology-node, .mt-card") || null;
+    }, target);
+    el = handle.asElement();
+    if (el && (await el.isVisible())) break;
+    await page.waitForTimeout(100);
+  }
+  if (!el) throw new Error(`/topology 找不到接口节点 ${target}`);
+  return el;
+}
+
+/** 点开 /topology 里目标接口详情；带历史/断链态把证据滚进视口再截图。 */
+async function openLinkDiagState(page, target, scenario) {
+  const el = await waitTopologyNode(page, target);
+  await el.scrollIntoViewIfNeeded();
+  await el.click();
+  await page.waitForTimeout(250);
+  const section = page.locator('[data-testid="physical-link-section"]').first();
+  await section.waitFor({ state: "visible", timeout: 10000 });
+  if (scenario === "history") {
+    const row = page.locator('[data-testid="link-history-event"]').first();
+    await row.waitFor({ state: "visible", timeout: 5000 });
+    await row.scrollIntoViewIfNeeded();
+  } else if (scenario === "down") {
+    const alert = page.locator('.ld-alert[data-tone="err"]').first();
+    await alert.waitFor({ state: "visible", timeout: 5000 });
+    await alert.scrollIntoViewIfNeeded();
+  } else {
+    await section.scrollIntoViewIfNeeded();
+  }
+  await page.waitForTimeout(150);
 }
 
 let vite = null;
@@ -1152,6 +1464,98 @@ try {
     await ctx.close();
   }
 
+  // 物理链路三态截图：/topology 注入 link-diagnostics 响应，normal/带历史/断链 × 三档
+  for (const pw of P_WIDTHS) {
+    const scenarioState = { current: "normal", target: "" };
+    const ctx = await browser.newContext({
+      viewport: { width: pw.w, height: pw.h },
+      ignoreHTTPSErrors: true,
+      deviceScaleFactor: 1,
+    });
+    await ctx.addInitScript(
+      (v) => window.localStorage.setItem("LANDSCAPE_TOKEN", v),
+      token,
+    );
+    await ctx.route("**/api/v1/system/link-diagnostics*", async (route) => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      const target = mutateLinkSnapshot(
+        payload,
+        scenarioState.current,
+        LINK_DIAG_IFACE,
+      );
+      if (target) scenarioState.target = target;
+      const headers = response.headers();
+      delete headers["content-length"];
+      delete headers["content-encoding"];
+      await route.fulfill({
+        status: response.status(),
+        headers,
+        json: payload,
+      });
+    });
+    const page = await ctx.newPage();
+    try {
+      for (const scenario of LINK_DIAG_SCENARIOS) {
+        scenarioState.current = scenario;
+        scenarioState.target = "";
+        const tag = `link-${scenario}-${pw.w}`;
+        try {
+          await page.goto(`${PAGE_BASE}/topology`, {
+            waitUntil: "domcontentloaded",
+          });
+          await page.waitForTimeout(SETTLE);
+          for (let i = 0; i < 30 && !scenarioState.target; i++) {
+            await page.waitForTimeout(100);
+          }
+          if (!scenarioState.target) {
+            throw new Error("链路诊断接口未返回可注入的物理接口");
+          }
+          const target = scenarioState.target;
+          if (scenario === "down") {
+            const nodeEl = await waitTopologyNode(page, target);
+            await nodeEl.scrollIntoViewIfNeeded();
+            await page.waitForTimeout(150);
+            const nodeTag = `${tag}-node`;
+            const nm = await page.evaluate(measureLinkDiagDownNode, { target });
+            const nodeShot = await captureShot(page, nodeTag, pw.w);
+            report.push({
+              tag: nodeTag,
+              route: "/topology",
+              scenario: "down-node",
+              target,
+              ...nm,
+              shot: nodeShot,
+            });
+          }
+          await openLinkDiagState(page, target, scenario);
+          const m = await page.evaluate(measureLinkDiagState, {
+            scenario,
+            target,
+            width: pw.w,
+          });
+          const shot = await captureShot(page, tag, pw.w);
+          report.push({
+            tag,
+            route: "/topology",
+            scenario,
+            ...m,
+            shot,
+          });
+        } catch (e) {
+          report.push({
+            tag,
+            route: "/topology",
+            scenario,
+            error: String(e).slice(0, 200),
+          });
+        }
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+
   // 主题真实渲染：明暗 × 5 个强调色，各开一个干净上下文读 /geo/domain
   for (const mode of THEME_MODES) {
     for (const accent of THEME_ACCENTS) {
@@ -1213,6 +1617,14 @@ try {
         missingShots.push(`页面 ${pw.w} ${route}`);
       }
     }
+    for (const scenario of LINK_DIAG_SCENARIOS) {
+      if (!report.some((r) => r.tag === `link-${scenario}-${pw.w}` && r.shot)) {
+        missingShots.push(`物理链路 ${pw.w} ${scenario}`);
+      }
+    }
+    if (!report.some((r) => r.tag === `link-down-${pw.w}-node` && r.shot)) {
+      missingShots.push(`物理链路节点 ${pw.w} down`);
+    }
   }
   if (missingShots.length) {
     report.push({
@@ -1228,9 +1640,11 @@ try {
 
 const isPage = (r) => String(r.tag || "").startsWith("page-");
 const isTheme = (r) => String(r.tag || "").startsWith("theme-");
+const isLink = (r) => String(r.tag || "").startsWith("link-");
 const bad = report.filter(
   (r) =>
     r.error ||
+    (r.violations && r.violations.length) ||
     (r.overflow &&
       (r.overflow.nav > 1 ||
         r.overflow.scroll > 1 ||
@@ -1248,14 +1662,16 @@ const bad = report.filter(
     (r.themeAudit && r.themeAudit.violations.length),
 );
 writeFileSync(OUT, JSON.stringify(report, null, 1));
-const badSide = bad.filter((r) => !isPage(r) && !isTheme(r));
+const badSide = bad.filter((r) => !isPage(r) && !isTheme(r) && !isLink(r));
 const badTheme = bad.filter(isTheme);
 const badPage = bad.filter(isPage);
+const badLink = bad.filter(isLink);
 const pageRecs = report.filter(isPage);
 const themeRecs = report.filter(isTheme);
-const sideRecs = report.filter((r) => !isPage(r) && !isTheme(r));
+const linkRecs = report.filter(isLink);
+const sideRecs = report.filter((r) => !isPage(r) && !isTheme(r) && !isLink(r));
 console.log(
-  `[narrow-layout] 侧栏 ${sideRecs.length} 个状态 → 违规 ${badSide.length}；主题 ${themeRecs.length} 组 → 违规 ${badTheme.length}；页面 ${pageRecs.length} 次（${ROUTES.length} 路由 × ${P_WIDTHS.map((x) => x.w).join("/")}）→ 违规 ${badPage.length}；报告 ${OUT}`,
+  `[narrow-layout] 侧栏 ${sideRecs.length} 个状态 → 违规 ${badSide.length}；主题 ${themeRecs.length} 组 → 违规 ${badTheme.length}；页面 ${pageRecs.length} 次（${ROUTES.length} 路由 × ${P_WIDTHS.map((x) => x.w).join("/")}）→ 违规 ${badPage.length}；物理链路三态 ${linkRecs.length} 次 → 违规 ${badLink.length}；报告 ${OUT}`,
 );
 for (const r of bad) {
   const bits = [];
@@ -1291,11 +1707,12 @@ for (const r of bad) {
     bits.push(`list ${li}`);
   for (const t of r.themeAudit?.violations.slice(0, 4) || [])
     bits.push(`theme ${t}`);
+  for (const v of r.violations?.slice(0, 4) || []) bits.push(`link ${v}`);
   const who = r.route ?? r.path ?? (r.accent ? `accent=${r.accent}` : "");
   console.log(`  ✗ ${r.tag} ${who} · ${bits.join(" | ")}`);
 }
 for (const r of report.filter(
-  (x) => !bad.includes(x) && !isPage(x) && !isTheme(x),
+  (x) => !bad.includes(x) && !isPage(x) && !isTheme(x) && !isLink(x),
 )) {
   console.log(
     `  ✓ ${r.tag} ${r.path} · 按钮 ${r.buttons} 行 ${r.rows} · nav 溢出 ${r.overflow.nav} scroll 溢出 ${r.overflow.scroll}`,

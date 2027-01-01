@@ -12,7 +12,7 @@ import {
   type Peer,
 } from "@/lib/network/lldp_peers";
 import type { NetDev } from "@/lib/network/dev";
-import { link_is_down } from "@/lib/network/link_diag";
+import { link_is_down, link_verdict } from "@/lib/network/link_diag";
 import LinkDiagBadge from "./LinkDiagBadge.vue";
 import TopologyDetailDrawer from "./TopologyDetailDrawer.vue";
 
@@ -112,6 +112,10 @@ function carrierDown(dev: NetDev) {
 function linkOf(dev: NetDev) {
   return linkDiagStore.get_by_name(dev.name);
 }
+
+function linkToneOf(dev: NetDev) {
+  return link_verdict(linkOf(dev)).tone;
+}
 </script>
 
 <template>
@@ -121,12 +125,17 @@ function linkOf(dev: NetDev) {
         <span class="mt-dot" :class="zoneOf(dev)" />
         <span v-if="i < devices.length - 1" class="mt-line" />
       </div>
-      <button class="mt-card" @click="selectedIndex = dev.index">
+      <button
+        class="mt-card"
+        :data-link-tone="linkToneOf(dev)"
+        @click="selectedIndex = dev.index"
+      >
         <div class="mt-head">
           <span class="mt-name">{{ dev.name }}</span>
           <span
             class="mt-state"
             :class="{ down: dev.dev_status.t !== 'up' || carrierDown(dev) }"
+            :data-tone="carrierDown(dev) ? 'err' : undefined"
           >
             {{ stateLabel(dev) }}
           </span>
@@ -238,6 +247,12 @@ function linkOf(dev: NetDev) {
   color: var(--hig-text);
   text-align: left;
 }
+.mt-card[data-link-tone="err"] {
+  border-color: color-mix(in srgb, var(--hig-err) 48%, var(--hig-border));
+}
+.mt-card[data-link-tone="warn"] {
+  border-color: color-mix(in srgb, var(--hig-warn) 42%, var(--hig-border));
+}
 .mt-head {
   display: flex;
   align-items: center;
@@ -254,6 +269,9 @@ function linkOf(dev: NetDev) {
 }
 .mt-state.down {
   color: var(--hig-text3);
+}
+.mt-state[data-tone="err"] {
+  color: var(--hig-err);
 }
 .mt-chev {
   display: grid;
