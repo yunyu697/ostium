@@ -629,7 +629,6 @@ R-28cb16e9	views/Apps.vue	.uninstall-body	gap:10px
 R-28cb16e9	views/Capture.vue	.cap-filter	gap:2px
 R-28cb16e9	views/Capture.vue	.cap-note	gap:2px
 R-28cb16e9	views/Capture.vue	.cap-st	gap:6px
-R-28cb16e9	views/Config.vue	.cfg-page :deep(.n-form-item)	padding:18px
 R-28cb16e9	views/Config.vue	.cfg-page :deep(.n-form-item-feedback)	padding-top:2px
 R-28cb16e9	views/Config.vue	.cfg-tabs	gap:14px
 R-28cb16e9	views/DeviceManagement.vue	.dm-addr	gap:6px

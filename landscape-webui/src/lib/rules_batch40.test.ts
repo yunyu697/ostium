@@ -122,7 +122,7 @@ describe("rules batch 40", () => {
     const css = stripComments(styleOf(config));
     const row = cssRule(css, ".cfg-page :deep(.n-form-item)");
     expect(row).toMatch(/margin-bottom:\s*0\s*;/);
-    expect(row).toMatch(/padding:\s*18px 0\s*;/);
+    expect(row).toMatch(/padding:\s*16px 0\s*;/);
     expect(row).toMatch(
       /border-bottom:\s*1px solid var\(--v0-line2, #f1f4f8\)\s*;/,
     );
@@ -139,7 +139,7 @@ describe("rules batch 40", () => {
 
     const mdns = stripComments(styleOf(mdnsCard));
     const switchRow = cssRule(mdns, ".mdns-switch-row");
-    expect(switchRow).toMatch(/padding:\s*18px 0\s*;/);
+    expect(switchRow).toMatch(/padding:\s*16px 0\s*;/);
     expect(switchRow).toMatch(
       /border-bottom:\s*1px solid var\(--v0-line2, #f1f4f8\)\s*;/,
     );

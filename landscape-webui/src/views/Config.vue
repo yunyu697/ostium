@@ -317,7 +317,7 @@ onMounted(reload);
     ) !important;
   grid-template-rows: 34px auto !important;
   margin-bottom: 0;
-  padding: 18px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--v0-line2, #f1f4f8);
 }
 .cfg-page :deep(.n-form-item:last-child) {

@@ -517,7 +517,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 16px;
   margin-top: 0;
-  padding: 18px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--v0-line2, #f1f4f8);
 }
 
