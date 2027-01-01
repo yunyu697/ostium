@@ -23,14 +23,14 @@
 | 67 | R-0c047405 | 有闸 | vitest:src/lib/rules_batch40.test.ts:tabs+frame+aligns+to+content+left+edge | 4. 页签外框/分隔线与内容区左边缘对齐；不允许页签容器比内容宽或窄。 |
 | 74 | R-1b04da42 | 有闸 | script:scripts/check_ui_rules.py | 1. 同一区域按钮必须统一“有轮廓”或“统一无轮廓”，不得混排。 |
 | 75 | R-0b6f2d53 | 有闸 | script:scripts/check_ui_rules.py | 2. 主按钮、次按钮、图标按钮的高度、圆角、字号、水平内边距取自同一组件，不允许页面内写死第二套。 |
-| 79 | R-5218bd71 | 部分 | vitest:src/lib/rules_batch40.test.ts:setting+rows+share+separator+spacing+and+switch+keeps+width vitest:src/lib/rules_batch44.test.ts:switch+setting+row+and+vertical+list+audits+stay+wired | 6. 设置项之间用统一分隔线与统一垂直间距；说明文字不得挤压开关。 |
+| 79 | R-5218bd71 | 部分 | vitest:src/lib/rules_batch40.test.ts:setting+rows+share+separator+spacing+and+switch+keeps+width vitest:src/lib/rules_batch44.test.ts:switch+setting+row+and+vertical+list+audits+stay+wired vitest:src/lib/rules_batch46.test.ts:audits+page+gutters,+standard+setting+rows+and+switch+text+overlap | 6. 设置项之间用统一分隔线与统一垂直间距；说明文字不得挤压开关。 |
 | 84 | R-5808ec2e | 部分 | vitest:src/lib/rules_batch41.test.ts:ui+baseline+document+stays+referenced+for+pre-change+review | > `docs/design/ui-control-baseline.md`。任何 UI 改动开工前必须先读该文件，收尾按“现状”列核对； |
 | 87 | R-28cb16e9 | 有闸 | script:scripts/check_ui_rules.py | 1. 所有页面使用同一套间距 token；禁止 `margin/padding` 随手写数字导致 2px、4px 漂移。 |
 | 88 | R-7fbaf27c | 有闸 | vitest:src/lib/rules_batch40.test.ts:same-level+left+edges+keep+zero+horizontal+offsets vitest:src/lib/rules_batch43.test.ts:page+left+edge+runtime+audit+stays+wired gate:narrow-layout vitest:src/lib/rules_batch44.test.ts:defaults+to+1440+760+390+and+lets+geo+panes+keep+content+height+when+empty | 2. 同一层级左边缘必须对齐：页头标题、状态卡、页签、正文卡片、列表项左边缘共线。 |
 | 89 | R-74d0b1c2 | 有闸 | script:scripts/check_ui_rules.py | 3. 卡片、列表项、输入框、页签使用同一圆角档位；同类元素圆角必须一致。 |
 | 90 | R-c4ae0bd7 | 有闸 | vitest:src/lib/rules_batch40.test.ts:config+cards+use+twelve-column+spans | 4. 卡片宽度由内容决定：按 12 栏跨 5/6/7/12，禁止“比较空就一律半宽”，也禁止把两列写死成 566/566。12 栏只给确实需要横向展开的内容（4 张背景图、4 个滑杆、双列表单）；单列短表单不拉满整行。 |
 | 91 | R-70ce744c | 有闸 | vitest:src/lib/rules_batch40.test.ts:card+rows+align+to+top+with+natural+heights vitest:src/lib/rules_batch43.test.ts:card+grids+keep+natural+height+top+alignment gate:narrow-layout vitest:src/lib/rules_batch44.test.ts:defaults+to+1440+760+390+and+lets+geo+panes+keep+content+height+when+empty vitest:src/lib/rules_batch45.test.ts:only+judges+card+grids+that+actually+place+cards+on+the+same+row | 5. 同一行卡片高度按各自内容，顶部对齐；不得为凑等高把空白拉进短卡。 |
-| 94 | R-2fa5a2e2 | 部分 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs vitest:src/lib/rules_batch44.test.ts:switch+setting+row+and+vertical+list+audits+stay+wired | 8. 窄窗口必须单独验收：侧栏折叠、按钮轮廓统一、分隔线对齐、边距不被压缩、文字不截断、开关不变形。 |
+| 94 | R-2fa5a2e2 | 部分 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs script:scripts/check_ui_rules.py vitest:src/lib/rules_batch44.test.ts:switch+setting+row+and+vertical+list+audits+stay+wired vitest:src/lib/rules_batch46.test.ts:audits+page+gutters,+standard+setting+rows+and+switch+text+overlap | 8. 窄窗口必须单独验收：侧栏折叠、按钮轮廓统一、分隔线对齐、边距不被压缩、文字不截断、开关不变形。 |
 | 95 | R-ee98c0ed | 有闸 | script:scripts/check_ui_rules.py | 9. 表格密度只按行内容判定：单行 40、表头 36、真实主副两行 56；禁止 32/33/45/59 等 padding 凑出来的行高。副文本与相邻列重复时删副文本，不得抬成 56。单元格左右内距统一 12；窄窗口只允… |
 | 96 | R-1eff5fb4 | 有闸 | script:scripts/check_ui_rules.py | 10. 页面是纵向滚动内容，卡片不得被 flex 压缩：`.pg-page` 的直接子项必须 `flex: 0 0 auto`，卡片高度随内容增长。禁止用 `overflow: hidden` 把超出内容裁掉；发现内容被… |
 | 97 | R-f9091e00 | 有闸 | script:scripts/check_ui_rules.py | 11. 页头与状态卡的动作按钮统一 32 高点击区；`text` 型危险按钮只用于表格行内操作，不得放页头/状态卡做成 13 高点击区。 |
@@ -43,7 +43,7 @@
 | 112 | R-6ccd5f0f | 有闸 | vitest:src/lib/apps/status_contract.test.ts:backend+status+fields+are+visible+in+app+detail | 4. 后端已返回的状态必须在前端可见；前后端状态不一致时以修复前端请求/时序为先，不得只改文案。 |
 | 113 | R-d6fb2a73 | 人工 | — | 5. 未获明确指令，不得改既定交互、动效、信息层级。 |
 | 127 | R-ab2924dc | 人工 | — | 3. 逐条对照本文件勾选，未做到的不允许说“已统一”。 |
-| 128 | R-b011e01f | 部分 | vitest:src/lib/rules_batch41.test.ts:acceptance+script+runs+the+real+page+from+source gate:narrow-layout | 4. 构建、单测、部署、实机验证按项目既有流程执行；UI 验收必须用真实运行页面截图，不用设计稿或拼图冒充。 |
+| 128 | R-b011e01f | 有闸 | vitest:src/lib/rules_batch41.test.ts:acceptance+script+runs+the+real+page+from+source vitest:src/lib/rules_batch46.test.ts:captures+real+page+screenshots+and+validates+each+PNG+before+reporting gate:narrow-layout | 4. 构建、单测、部署、实机验证按项目既有流程执行；UI 验收必须用真实运行页面截图，不用设计稿或拼图冒充。 |
 | 129 | R-12165094 | 有闸 | gate:docs | 5. 收尾更新进度文档与踩坑台账，记录时间、任务、条目号；改了 `docs/design/PROGRESS.md` 必须同轮跑 `python3 scripts/render_progress.py` 并把 `PROGR… |
 | 130 | R-a2460268 | 部分 | script:scripts/check_rule_static.py gate:docs | 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验… |
 | 132 | R-fd5a7dcc | 有闸 | script:scripts/check_rule_static.py | 8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端… |

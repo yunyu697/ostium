@@ -22,10 +22,16 @@
  *   B 按钮被裁切：与侧栏同判据，对象是页面内可见 button（跳过侧栏）。
  *   C 图标与文字错位：页面内 .n-button 的 .n-button__icon 与单行 .n-button__content 竖直中心差 > 2px 或横向重叠。
  *   D 左边缘：可见 .pg-page 的直接块级子项左缘两两差 > 1px；同层列表项（li、tr、item/row/entry/rule/option 类）左缘差 > 1px。
+ *   D3 页边距：可见 .pg-page 相对 #main-content 左右留白各 ≥12px，不得被压缩。
  *   E 卡片网格：含 2+ 可见卡片子项的 grid，仅当存在同行卡片对时才判对齐；不得 align-items: stretch/normal，同行卡片顶差 ≤ 1px；flex-grow>0 的分栏工作区不判。
  *     卡片子项含 .n-card/.pg-card/card 类，或无 card 类名但圆角≥6、内距≥8、背景等于 --hig-card 或有阴影的自绘卡片。
- *   F 开关：可见 .n-switch__rail 统一 40×22（±1），不得被拉成长胶囊或压扁。
- *   G 设置行：可见 .cfg-page .n-form-item 内距上下 16px，除末行外有底分隔。
+ *   F 开关：可见 .n-switch__rail 统一 40×22（±1），不得被拉成长胶囊或压扁；开关轨道不得与任何可见叶子文字相交。
+ *   G 设置行：Config 可见 .cfg-page .n-form-item 上下内距 16px、非末行有底分隔；
+ *     全站标准 .form-row 行高 ≥70、flex gap=11、非 .form-grid 末行有底分隔（含统一分隔线与间距）。
+ *
+ * 四、真实运行截图（R-b011e01f）：/apps（应用列表）、/apps/mihomo（应用详情）、/config（设置页）
+ *   在 1440/760/390 三档与 1100/760/390 侧栏状态各截一张真实页面 PNG（fullPage，写系统临时目录，
+ *   不入库），逐张校验 PNG 签名、宽度等于视口、高度正常、字节非空并写入报告。
  *
  * 三、主题（R-22008beb）：light/dark × 5 个强调色预设，在 /geo/domain 真实渲染下读根变量与计算样式：
  *   A data-theme 与请求一致、data-skin=hig、meta theme-color=--hig-window；
@@ -45,7 +51,7 @@
  * 退出码：0 全过；1 有违规或起站/登录失败。报告 JSON 默认写系统临时目录。
  */
 import { chromium, request } from "@playwright/test";
-import { writeFileSync, readFileSync } from "node:fs";
+import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +70,34 @@ const OUT =
 const SERVE = process.env.NARROW_SERVE !== "0";
 const PORT = Number(process.env.NARROW_PORT || 5173);
 const WEBUI = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SHOT_DIR =
+  process.env.NARROW_SHOT_DIR || join(tmpdir(), "ostium-narrow-shots");
+const SHOT_ROUTES = ["/apps", "/apps/mihomo", "/config"];
+
+/** 截一张真实运行页面并校验 PNG 头、宽高与非空；截图只写临时目录，不入库。 */
+async function captureShot(page, name, width) {
+  const path = join(SHOT_DIR, `${name}.png`);
+  await page.screenshot({ path, fullPage: true });
+  const buf = readFileSync(path);
+  if (
+    buf.length < 10000 ||
+    buf[0] !== 0x89 ||
+    buf[1] !== 0x50 ||
+    buf[2] !== 0x4e ||
+    buf[3] !== 0x47
+  ) {
+    throw new Error(`真实运行截图无效 ${name} bytes=${buf.length}`);
+  }
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  if (w !== width) {
+    throw new Error(`真实运行截图宽度 ${w}≠${width} ${name}`);
+  }
+  if (h < 300) {
+    throw new Error(`真实运行截图高度 ${h} 异常 ${name}`);
+  }
+  return { path, width: w, height: h, bytes: buf.length };
+}
 
 let vite = null;
 /** 起 vite dev 代理到 BASE；返回可量测的页面基址。 */
@@ -556,6 +590,20 @@ function measurePage() {
       }
     }
   }
+  // D3 页边距（§8.5）：.pg-page 相对主内容区左右留白各 ≥12px，不得被压缩
+  const pageGutterAudit = { pages: 0, violations: [] };
+  const hostBox = box(host);
+  for (const pg of pages) {
+    pageGutterAudit.pages++;
+    const pb = box(pg);
+    const gl = pb.l - hostBox.l;
+    const gr = hostBox.r - pb.r;
+    if (gl < 11.5 || gr < 11.5) {
+      pageGutterAudit.violations.push(
+        `${sel(pg)} 左右页边距 ${r1(gl)}/${r1(gr)} 应 ≥12px`,
+      );
+    }
+  }
   // E 同行卡片（§7.5）：卡片网格顶对齐且按各自内容高，不得 stretch 等高
   const cardGridAudit = { grids: 0, cards: 0, violations: [] };
   const colorKey = (input) => {
@@ -624,17 +672,44 @@ function measurePage() {
       cardGridAudit.violations.push(`${sel(g)} align-items=${gcs.alignItems}`);
     }
   }
-  // F 开关（§8.5 开关不变形）：所有可见开关轨道统一 40×22，不得被拉成长胶囊或压扁
+  // F 开关（§8.5 开关不变形）：所有可见开关轨道统一 40×22，不得被拉成长胶囊或压扁；
+  // 开关轨道也不得与任何可见叶子文字相交（说明不得挤压开关）
   const switchAudit = { switches: 0, violations: [] };
-  for (const rail of Array.from(
+  const switchRails = Array.from(
     host.querySelectorAll(".n-switch__rail"),
-  ).filter(visible)) {
+  ).filter(visible);
+  const switchBoxes = [];
+  for (const rail of switchRails) {
     switchAudit.switches++;
     const rb = box(rail);
+    switchBoxes.push({ el: rail, b: rb });
     if (Math.abs(rb.w - 40) > 1 || Math.abs(rb.h - 22) > 1) {
       switchAudit.violations.push(
         `${sel(rail)} ${r1(rb.w)}×${r1(rb.h)} 应为 40×22`,
       );
+    }
+  }
+  const textLeaves = Array.from(host.querySelectorAll("*")).filter(
+    (el) =>
+      el.children.length === 0 &&
+      !el.closest(".n-switch") &&
+      visible(el) &&
+      txt(el),
+  );
+  for (const el of textLeaves) {
+    const tb = box(el);
+    for (const sw of switchBoxes) {
+      const rb = sw.b;
+      if (
+        tb.r > rb.l + 1 &&
+        tb.l < rb.r - 1 &&
+        tb.b > rb.t + 1 &&
+        tb.t < rb.b - 1
+      ) {
+        switchAudit.violations.push(
+          `${sel(el)} "${txt(el)}" 与开关 ${sel(sw.el)} 相交`,
+        );
+      }
     }
   }
   // G 设置行（§6.6）：Config 可见设置行上下内距 16px，非末行有底分隔
@@ -655,6 +730,31 @@ function measurePage() {
       );
     }
     if (i < settingRows.length - 1 && parseFloat(rcs.borderBottomWidth) < 1) {
+      settingRowAudit.violations.push(`${sel(row)} 缺底分隔`);
+    }
+  }
+  // G2 全站设置标准件（§6.6）：.form-row 行高 ≥70、flex gap=11、非 .form-grid 末行有底分隔
+  for (const row of Array.from(host.querySelectorAll(".form-row")).filter(
+    visible,
+  )) {
+    settingRowAudit.rows++;
+    const rc = getComputedStyle(row);
+    const gap = parseFloat(rc.columnGap || rc.gap);
+    const minH = parseFloat(rc.minHeight);
+    if (Number.isFinite(gap) && Math.abs(gap - 11) > 0.6) {
+      settingRowAudit.violations.push(
+        `${sel(row)} 列间距 ${rc.columnGap || rc.gap} 应为 11px`,
+      );
+    }
+    if (Number.isFinite(minH) && minH < 69.5) {
+      settingRowAudit.violations.push(
+        `${sel(row)} min-height=${rc.minHeight} 应 ≥70px`,
+      );
+    }
+    const lastGrid =
+      row.parentElement?.matches(".form-grid") &&
+      row === row.parentElement.lastElementChild;
+    if (!lastGrid && parseFloat(rc.borderBottomWidth) < 1) {
       settingRowAudit.violations.push(`${sel(row)} 缺底分隔`);
     }
   }
@@ -712,6 +812,7 @@ function measurePage() {
     clipped,
     misalign,
     leftAudit,
+    pageGutterAudit,
     cardGridAudit,
     switchAudit,
     settingRowAudit,
@@ -913,6 +1014,8 @@ if (SERVE) {
 console.log(
   `[narrow-layout] 页面 ${PAGE_BASE}（${SERVE ? "vite dev，仓库当前源码" : "外部站点"}），数据 ${BASE}`,
 );
+mkdirSync(SHOT_DIR, { recursive: true });
+console.log(`[narrow-layout] 真实运行截图目录 ${SHOT_DIR}`);
 
 const browser = await chromium.launch({
   headless: true,
@@ -930,10 +1033,19 @@ try {
       token,
     );
     const page = await ctx.newPage();
-    const record = async (path, extra = {}) => {
+    const record = async (path, extra = {}, shotName = "") => {
       try {
         const m = await page.evaluate(measureSidebar);
-        report.push({ tag: st.tag, path, ...extra, ...m });
+        const shot = shotName
+          ? await captureShot(page, shotName, st.w)
+          : undefined;
+        report.push({
+          tag: st.tag,
+          path,
+          ...extra,
+          ...m,
+          ...(shot ? { shot } : {}),
+        });
       } catch (e) {
         report.push({
           tag: st.tag,
@@ -947,7 +1059,7 @@ try {
       await page.goto(`${PAGE_BASE}/`, { waitUntil: "domcontentloaded" });
       await page.waitForTimeout(SETTLE);
       if (st.kind === "rail") {
-        await record("/#rail");
+        await record("/#rail", {}, `sidebar-${st.w}-rail`);
       } else {
         const toggle = page
           .locator(".app-header button[aria-expanded]")
@@ -961,7 +1073,7 @@ try {
         } else {
           await toggle.click();
           await page.waitForTimeout(600);
-          await record("/#drawer-tree");
+          await record("/#drawer-tree", {}, `sidebar-${st.w}-drawer`);
           const allbtn = page
             .locator("nav#primary-navigation .rt-allbtn")
             .first();
@@ -1019,7 +1131,15 @@ try {
           });
         }
         await page.waitForTimeout(PSETTLE);
+        const wantShot = SHOT_ROUTES.includes(route);
+        if (wantShot) {
+          await page.waitForTimeout(route === "/config" ? 1200 : 300);
+        }
         const m = await page.evaluate(measurePage);
+        if (wantShot) {
+          const slug = route.replace(/^\/+/, "").replace(/\//g, "-");
+          m.shot = await captureShot(page, `page-${pw.w}-${slug}`, pw.w);
+        }
         report.push({ tag: `page-${pw.w}`, route, ...m });
       } catch (e) {
         report.push({
@@ -1077,6 +1197,30 @@ try {
       await ctx.close();
     }
   }
+  const missingShots = [];
+  for (const st of STATES) {
+    if (!report.some((r) => r.tag === st.tag && r.shot)) {
+      missingShots.push(`侧栏 ${st.tag}`);
+    }
+  }
+  for (const pw of P_WIDTHS) {
+    for (const route of SHOT_ROUTES) {
+      if (
+        !report.some(
+          (r) => r.tag === `page-${pw.w}` && r.route === route && r.shot,
+        )
+      ) {
+        missingShots.push(`页面 ${pw.w} ${route}`);
+      }
+    }
+  }
+  if (missingShots.length) {
+    report.push({
+      tag: "shots",
+      path: "/",
+      error: `缺少真实运行截图：${missingShots.join("、")}`,
+    });
+  }
 } finally {
   await browser.close();
   await stopVite();
@@ -1096,6 +1240,7 @@ const bad = report.filter(
     (r.misalign && r.misalign.length) ||
     (r.groupAudit && r.groupAudit.violations.length) ||
     (r.leftAudit && r.leftAudit.violations.length) ||
+    (r.pageGutterAudit && r.pageGutterAudit.violations.length) ||
     (r.cardGridAudit && r.cardGridAudit.violations.length) ||
     (r.switchAudit && r.switchAudit.violations.length) ||
     (r.settingRowAudit && r.settingRowAudit.violations.length) ||
@@ -1134,6 +1279,8 @@ for (const r of bad) {
   for (const g of r.groupAudit?.violations || []) bits.push(`group ${g}`);
   for (const l of r.leftAudit?.violations.slice(0, 4) || [])
     bits.push(`left ${l}`);
+  for (const g of r.pageGutterAudit?.violations.slice(0, 4) || [])
+    bits.push(`gutter ${g}`);
   for (const c of r.cardGridAudit?.violations.slice(0, 4) || [])
     bits.push(`grid ${c}`);
   for (const s of r.switchAudit?.violations.slice(0, 4) || [])
