@@ -192,7 +192,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         key: "host",
         labelKey: "routes.rail_host",
         badge: "HS",
-        name: "routes.power-health",
+        name: "routes.host",
         reading: "uptime",
         filter: "service",
         frame: "L5199 主机（N76 落 /host）",

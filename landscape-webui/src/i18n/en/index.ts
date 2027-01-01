@@ -78,6 +78,8 @@ import guardUi from "./guard";
 import safeModeUi from "./safe_mode";
 import alertsUi from "./alerts/index";
 import eventLogUi from "./event_log/index";
+import hostUi from "./host/index";
+import diagnosticsUi from "./diagnostics/index";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -149,6 +151,8 @@ export default {
   safe_mode: safeModeUi,
   alerts: alertsUi,
   event_log: eventLogUi,
+  host: hostUi,
+  diagnostics: diagnosticsUi,
   // "metric" is a cross-cutting concern for metrics display pages.
   // DNS metrics here display query analytics, not DNS feature configuration.
   metric: {

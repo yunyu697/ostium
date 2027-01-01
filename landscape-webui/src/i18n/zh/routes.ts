@@ -75,6 +75,8 @@ export default {
   "cert-accounts": "ACME 账户",
   certs: "证书管理",
   gateway: "服务网关",
+  host: "主机",
+  diagnostics: "诊断",
   about: "关于",
   unavailable: "页面不可用",
   "not-found": "页面不存在",

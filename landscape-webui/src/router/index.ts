@@ -55,6 +55,8 @@ import Unavailable from "@/views/error/Unavailable.vue";
 import { useCapabilityStore } from "@/stores/capability";
 
 import PowerHealth from "@/views/PowerHealth.vue";
+import Host from "@/views/Host.vue";
+import Diagnostics from "@/views/Diagnostics.vue";
 import service_status_route from "./service_status";
 import metric_route from "./metric";
 import self_monitor_route from "./self_monitor";
@@ -64,6 +66,16 @@ const inner_zone: Array<RouteRecordRaw> = [
     path: "/system/power-health",
     name: "routes.power-health",
     component: PowerHealth,
+  },
+  {
+    path: "/host",
+    name: "routes.host",
+    component: Host,
+  },
+  {
+    path: "/system/diagnostics",
+    name: "routes.diagnostics",
+    component: Diagnostics,
   },
   {
     path: "/",

@@ -78,6 +78,8 @@ import guardUi from "./guard";
 import safeModeUi from "./safe_mode";
 import alertsUi from "./alerts/index";
 import eventLogUi from "./event_log/index";
+import hostUi from "./host/index";
+import diagnosticsUi from "./diagnostics/index";
 
 import authErr from "./error/auth";
 import configErr from "./error/config";
@@ -149,6 +151,8 @@ export default {
   safe_mode: safeModeUi,
   alerts: alertsUi,
   event_log: eventLogUi,
+  host: hostUi,
+  diagnostics: diagnosticsUi,
   // "metric" 是跨切面关注的指标展示页。
   // 此处的 DNS 指标用于查询分析展示，而非 DNS 功能配置。
   metric: {

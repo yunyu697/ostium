@@ -74,6 +74,8 @@ export default {
   "cert-accounts": "ACME Accounts",
   certs: "Certificates",
   gateway: "Service Gateway",
+  host: "Host",
+  diagnostics: "Diagnostics",
   about: "About",
   unavailable: "Page unavailable",
   "not-found": "Page not found",
