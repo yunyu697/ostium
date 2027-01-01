@@ -1116,6 +1116,33 @@ function measurePage() {
       }
     }
   }
+  // H 窄窗文字截断（§8.5）：直接承载文字的元素不得在 overflow hidden/clip 或 ellipsis 下被裁掉。
+  // 只对 760 及以下两档生效；内部横滚表格的格内文字在 max-content 列宽下应完整显示，不豁免。
+  const textClipAudit = { elements: 0, violations: [] };
+  if (vw <= 760) {
+    for (const el of Array.from(host.querySelectorAll("*"))) {
+      if (!visible(el)) continue;
+      const own = Array.from(el.childNodes).some(
+        (n) => n.nodeType === 3 && n.textContent.trim().length > 0,
+      );
+      if (!own) continue;
+      textClipAudit.elements++;
+      const cs = getComputedStyle(el);
+      const clipX = /hidden|clip/.test(cs.overflowX);
+      const clipY = /hidden|clip/.test(cs.overflowY);
+      const truncX =
+        (clipX || cs.textOverflow === "ellipsis") &&
+        el.scrollWidth > el.clientWidth + 1;
+      const truncY =
+        clipY &&
+        el.scrollHeight > el.clientHeight + 1 &&
+        cs.whiteSpace !== "nowrap";
+      if (!truncX && !truncY) continue;
+      textClipAudit.violations.push(
+        `${sel(el)} "${txt(el)}" w=${el.clientWidth}/${el.scrollWidth} h=${el.clientHeight}/${el.scrollHeight}`,
+      );
+    }
+  }
   return {
     overflow,
     scrolls,
@@ -1129,6 +1156,7 @@ function measurePage() {
     switchAudit,
     settingRowAudit,
     listAudit,
+    textClipAudit,
   };
 }
 
@@ -1659,6 +1687,7 @@ const bad = report.filter(
     (r.switchAudit && r.switchAudit.violations.length) ||
     (r.settingRowAudit && r.settingRowAudit.violations.length) ||
     (r.listAudit && r.listAudit.violations.length) ||
+    (r.textClipAudit && r.textClipAudit.violations.length) ||
     (r.themeAudit && r.themeAudit.violations.length),
 );
 writeFileSync(OUT, JSON.stringify(report, null, 1));
@@ -1705,6 +1734,8 @@ for (const r of bad) {
     bits.push(`setting ${sr}`);
   for (const li of r.listAudit?.violations.slice(0, 4) || [])
     bits.push(`list ${li}`);
+  for (const tc of r.textClipAudit?.violations.slice(0, 4) || [])
+    bits.push(`textclip ${tc}`);
   for (const t of r.themeAudit?.violations.slice(0, 4) || [])
     bits.push(`theme ${t}`);
   for (const v of r.violations?.slice(0, 4) || []) bits.push(`link ${v}`);

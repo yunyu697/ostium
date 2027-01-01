@@ -632,11 +632,11 @@ html[data-skin="hig"] .pg-page.pg-dnsup > .pg-sec--list {
   min-height: 0;
 }
 
-/* 窄窗：行表收不住就整表横向滚（390 档列宽合计 440–630，硬塞只会把页面主滚动容器撑出横滚）。
+/* 窄窗：行表收不住就整表横向滚（760/390 档列宽合计 440–630，硬塞只会把页面主滚动容器撑出横滚，或把格内文字挤成省略号）。
  * 表的列轨道 `--list-cols` 是各页按列写的（有固定 132/88/120 等），只给表头与行 `width: max-content`
  * 让表头、行、表体同宽并交给 .list-table 这一个滚动容器（表体自己不滚横向，否则表头与行对不齐）。
  * 表格放得下时 max-content 不超过 100%，min-width: 100% 兜住，外观与原来一致。 */
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .list-table {
     overflow-x: auto;
     overflow-y: hidden;

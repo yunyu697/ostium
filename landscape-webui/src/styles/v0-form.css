@@ -183,3 +183,18 @@ html[data-skin="hig"] .pg-page .save-line[data-on="true"] .save-line__t {
     min-width: 40px;
   }
 }
+
+/* 窄档：一行放不下「标签 + 控件 + 说明」，说明折到下一行并允许完整换行，不再两行截断。 */
+@media (max-width: 760px) {
+  html[data-skin="hig"] .form-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  html[data-skin="hig"] .form-hint {
+    display: block;
+    flex: 1 1 100%;
+    overflow: visible;
+    -webkit-line-clamp: none;
+  }
+}

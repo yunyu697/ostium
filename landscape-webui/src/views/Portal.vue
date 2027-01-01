@@ -742,17 +742,19 @@ function portal_path(app: PortalApp): string {
 }
 
 .portal-name strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
   font-weight: 500;
   color: var(--v0-txt);
 }
 
 .portal-name .id {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
   font-family: var(--hig-font-mono, ui-monospace, monospace);
   font-size: 11px;
   color: var(--v0-faint);
@@ -760,10 +762,11 @@ function portal_path(app: PortalApp): string {
 
 .portal-sum {
   display: block;
-  overflow: hidden;
+  overflow: visible;
+  overflow-wrap: anywhere;
   padding-right: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  white-space: normal;
   color: var(--v0-mut);
 }
 

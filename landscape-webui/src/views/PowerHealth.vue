@@ -892,4 +892,20 @@ function target_label(target: string) {
   line-height: 1.5;
   color: var(--v0-bad, #b91c1c);
 }
+
+@media (max-width: 760px) {
+  .ph-act {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 4px;
+  }
+
+  .ph-act__r {
+    flex: 1 1 100%;
+    margin-left: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+}
 </style>

@@ -595,20 +595,24 @@ async function removeMember(port: NetDev) {
 }
 .ifc-wire__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
-  height: 28px;
+  gap: 4px 8px;
+  min-height: 28px;
+  height: auto;
   color: var(--v0-mut);
   font-size: 12px;
   font-weight: 600;
 }
 .ifc-wire__desc {
-  overflow: hidden;
+  min-width: 0;
+  overflow: visible;
   color: var(--v0-faint);
   font-size: 11px;
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 16px;
+  text-overflow: clip;
+  white-space: normal;
 }
 .ifc-wire__act {
   align-self: flex-start;

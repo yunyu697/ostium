@@ -513,17 +513,19 @@ function domain_of(rule: DnsUpstreamConfig): string {
 }
 
 .up-name strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
   font-weight: 500;
   color: var(--v0-txt);
 }
 
 .up-name .sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
   font-size: 11.5px;
   color: var(--v0-faint);
 }
@@ -536,10 +538,11 @@ function domain_of(rule: DnsUpstreamConfig): string {
 
 .up-domain {
   display: block;
-  overflow: hidden;
+  overflow: visible;
+  overflow-wrap: anywhere;
   padding-right: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  white-space: normal;
   color: var(--v0-mut);
 }
 

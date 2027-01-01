@@ -1351,3 +1351,67 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-bar-lede {
 html[data-skin="hig"] .pg-page.pg-overview .ov-bar .sp {
   flex: 1;
 }
+
+/* 窄档：读数条改 2×2，值另起一行完整显示；设备清单单列；分流策略清单改卡片流，避免 6 列在 390 挤成省略号。 */
+@media (max-width: 760px) {
+  html[data-skin="hig"] .pg-page .pg-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+  }
+  html[data-skin="hig"] .pg-page .pg-stats > .pg-stat {
+    align-items: center;
+    padding: 8px 12px;
+  }
+  html[data-skin="hig"] .pg-page .pg-stats > .pg-stat + .pg-stat {
+    border-left: none;
+  }
+  html[data-skin="hig"] .pg-page .pg-stats > .pg-stat:nth-child(even) {
+    border-left: 1px solid var(--v0-line2);
+  }
+  html[data-skin="hig"] .pg-page .pg-stats > .pg-stat:nth-child(n + 3) {
+    border-top: 1px solid var(--v0-line2);
+  }
+  html[data-skin="hig"] .pg-page .pg-stats > .pg-stat .v {
+    flex: 1 1 100%;
+    margin: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+}
+@media (max-width: 760px) {
+  html[data-skin="hig"] .pg-page.dm-page .dm-head {
+    display: none;
+  }
+  html[data-skin="hig"] .pg-page.dm-page .dm-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-height: 0;
+    padding: 12px 0;
+  }
+  html[data-skin="hig"] .pg-page.flow-page .fl-head {
+    display: none;
+  }
+  html[data-skin="hig"] .pg-page.flow-page .fl-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    min-height: 0;
+    padding: 12px 16px;
+  }
+  html[data-skin="hig"] .pg-page.flow-page .fl-cell {
+    padding: 0;
+  }
+  html[data-skin="hig"] .pg-page.flow-page .fl-flow__title {
+    flex-wrap: wrap;
+  }
+  html[data-skin="hig"] .pg-page.flow-page .fl-name,
+  html[data-skin="hig"] .pg-page.flow-page .fl-flow__note,
+  html[data-skin="hig"] .pg-page.flow-page .fl-update {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+}
