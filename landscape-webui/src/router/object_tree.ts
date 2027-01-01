@@ -19,7 +19,7 @@
  */
 import type { AppKind } from "@/api/apps";
 
-export type RailFilter = "link" | "device" | "app";
+export type RailFilter = "link" | "device" | "policy" | "app" | "service";
 
 export type RailReading =
   | "iface-rate" // 该接口当前上下行速率（iface_stats）
@@ -111,6 +111,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         name: "routes.rules",
         params: { scope: "direct" },
         reading: "rules",
+        filter: "policy",
         frame: "L31 直连规则",
       },
       {
@@ -120,6 +121,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         name: "routes.rules",
         params: { scope: "proxy" },
         reading: "rules",
+        filter: "policy",
         frame: "L32 代理规则",
       },
       {
@@ -129,6 +131,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         name: "routes.rules",
         params: { scope: "block" },
         reading: "rules",
+        filter: "policy",
         frame: "L33 阻断规则",
       },
     ],
@@ -144,6 +147,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         badge: "LG",
         name: "routes.alerts",
         reading: "alerts",
+        filter: "service",
         frame: "L35 事件日志",
       },
       {
@@ -152,6 +156,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         badge: "BK",
         name: "routes.config",
         reading: "backups",
+        filter: "service",
         frame: "L36 配置备份",
       },
       {
@@ -160,6 +165,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         badge: "UP",
         name: "routes.about",
         reading: "update",
+        filter: "service",
         frame: "L37 固件更新",
       },
       {
@@ -168,6 +174,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         badge: "AB",
         name: "routes.about",
         reading: "uptime",
+        filter: "service",
         frame: "L38 关于 / 诊断",
       },
     ],
@@ -183,6 +190,7 @@ export const RAIL_GROUPS: RailGroup[] = [
         badge: "TR",
         name: "routes.topology",
         reading: "nodes",
+        filter: "service",
         frame: "L40 拓扑全图",
       },
       {

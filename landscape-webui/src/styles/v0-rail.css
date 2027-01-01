@@ -57,6 +57,143 @@ html[data-skin="hig"] .m3-rail.rt-rail {
   cursor: pointer;
 }
 
+/* 内联筛选（帧 p-rail-filter-*：类型下拉 + 实时搜索 + 计数）
+ * 值取自 docs/design/v0/v0.css L21–41：内距 12/14/8、行高 36、gap 6、
+ * 下拉宽 94、搜索框圆角 8、字号 12、菜单宽 156 / 项 32 / 圆角 10。 */
+.rt-filter {
+  position: relative;
+  z-index: 5;
+  margin: 12px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.rt-filter__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+}
+.rt-fsel {
+  width: 94px;
+  flex: 0 0 94px;
+  height: 36px;
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 8px;
+  background: var(--v0-line2, #f1f4f8);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: #37414e;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.rt-fsel svg {
+  flex: 0 0 12px;
+  color: var(--v0-faint, #98a1ad);
+}
+.rt-fsel.is-on {
+  border-color: #cfdcf7;
+  background: var(--v0-acc-soft, #e5edfd);
+  color: var(--v0-acc, #2563eb);
+  font-weight: 600;
+}
+.rt-fsel.is-on svg {
+  color: var(--v0-acc, #2563eb);
+}
+.rt-fsel__txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rt-fsearch {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 8px;
+  background: var(--v0-panel, #fff);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: var(--v0-txt, #161b23);
+  box-sizing: border-box;
+}
+.rt-fsearch svg {
+  flex: 0 0 13px;
+  color: var(--v0-faint, #98a1ad);
+}
+.rt-fsearch input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--v0-txt, #161b23);
+  padding: 0;
+}
+.rt-fsearch input::placeholder {
+  color: #8a929f;
+}
+.rt-fmeta {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 2px;
+}
+.rt-fcount {
+  color: var(--v0-faint, #98a1ad);
+  font-variant-numeric: tabular-nums;
+}
+.rt-fmenu {
+  position: absolute;
+  left: 0;
+  top: 42px;
+  width: 156px;
+  background: var(--v0-panel, #fff);
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(22, 27, 35, 0.14);
+  padding: 6px;
+  z-index: 10;
+}
+.rt-fmi {
+  width: 100%;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  font-size: 12px;
+  color: #37414e;
+  cursor: pointer;
+}
+.rt-fmi__c {
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+}
+.rt-fmi.is-on {
+  background: var(--v0-acc-soft, #e5edfd);
+  color: var(--v0-acc, #2563eb);
+  font-weight: 600;
+}
+.rt-fmi.is-on .rt-fmi__c {
+  color: var(--v0-acc, #2563eb);
+}
+
 /* 筛选行：帧 L14（4 枚 chip，14-16-8 内距、6 gap） */
 .rt-chips {
   display: flex;
@@ -209,6 +346,7 @@ html[data-skin="hig"] .m3-rail.rt-rail {
 }
 
 /* 96px 图标轨（<1200）：只留 IC 徽标，行内其它件不画 */
+.rt-rail.is-compact .rt-filter,
 .rt-rail.is-compact .rt-chips,
 .rt-rail.is-compact .rt-grp,
 .rt-rail.is-compact .rt-note,

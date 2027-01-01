@@ -1,12 +1,9 @@
 /** * 左栏 = 对象树（N2）。结构照定稿帧 `docs/design/v0/screens.html` 的 `.tree`
-段： * brand（L13）→ 4 枚筛选 chip（L14）→ 6 组（L15/20/24/30/34/39） * →
-对象行（IC 徽标 + 名称 + 右缘读数，L16–41）→ 底注（L42） * 尺寸全部走
---v0-rail-* / --v0-row-tree 令牌（帧闸 frame:check 逐条对帧校验）。 * *
-过渡期兜底（用户 2026-12-28 认可）：底注下方一行「全部页面
-·N」，展开成现有页面清单。 * 为什么要有：21 行对象树落地后，52
-页里只有少数路由能直接点到，其余页在帧里应挂在 *
-各对象的家页分区里，而那些家页还没有。没有兜底就是一次可达性倒退。 *
-退场条件：每个页面都被某个对象家页收进分区后删掉本兜底（TODO.md N2 记挂）。 */
+* 段：brand（L13）→ 内联筛选（类型下拉 + 实时搜索 + 计数，帧 p-rail-filter-*） *
+→ 对象行（IC 徽标 + 名称 + 右缘读数）→ 底注（L42）。 * 尺寸全部走 --v0-rail-* /
+--v0-row-tree 令牌（帧闸 frame:check 逐条对帧校验）。 * 过渡期兜底（用户
+2026-12-28 认可）：底注下方一行「全部页面 ·N」，展开成现有页面清单； *
+退场条件与 N72 内联筛选、高级筛选落点见 TODO.md。 */
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -380,25 +377,84 @@ function rowsOf(group: RailGroup): RailRow[] {
   return group.rows ?? [];
 }
 
-/* ─────────────── 筛选 chip（帧 L14：全部 / 链路 / 设备 / 应用） ─────────────── */
+/* ─────────────── 左栏内联筛选：类型下拉 + 实时搜索（帧 p-rail-filter-*） ─────────────── */
 
 const filter = ref<"all" | RailFilter>("all");
+const railSearch = ref("");
+const typeMenuOpen = ref(false);
+const railRoot = ref<HTMLElement | null>(null);
+
+const TYPE_KEYS: { value: "all" | RailFilter; labelKey: string }[] = [
+  { value: "all", labelKey: "routes.rail_type_all" },
+  { value: "link", labelKey: "routes.rail_link" },
+  { value: "device", labelKey: "routes.rail_device" },
+  { value: "policy", labelKey: "routes.rail_type_policy" },
+  { value: "app", labelKey: "routes.rail_app" },
+  { value: "service", labelKey: "routes.rail_type_service" },
+];
+
 const allRows = computed(() => RAIL_GROUPS.flatMap((g) => rowsOf(g)));
 const counts = computed(() => ({
   all: allRows.value.length,
   link: allRows.value.filter((r) => r.filter === "link").length,
   device: allRows.value.filter((r) => r.filter === "device").length,
+  policy: allRows.value.filter((r) => r.filter === "policy").length,
   app: allRows.value.filter((r) => r.filter === "app").length,
+  service: allRows.value.filter((r) => r.filter === "service").length,
 }));
+const typeOptions = computed(() =>
+  TYPE_KEYS.map((opt) => ({ ...opt, count: counts.value[opt.value] })),
+);
+const activeTypeLabel = computed(() =>
+  t(
+    TYPE_KEYS.find((opt) => opt.value === filter.value)?.labelKey ??
+      TYPE_KEYS[0].labelKey,
+  ),
+);
+
+function rowSearchText(row: RailRow): string {
+  return [
+    row.labelKey ? t(row.labelKey) : "",
+    row.label ?? "",
+    row.badge,
+    readingOf(row),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+function rowMatches(row: RailRow): boolean {
+  if (filter.value !== "all" && row.filter !== filter.value) return false;
+  const q = railSearch.value.trim().toLowerCase();
+  if (!q) return true;
+  return rowSearchText(row).includes(q);
+}
 
 const visibleGroups = computed(() =>
   RAIL_GROUPS.map((g) => ({
     ...g,
-    rows: rowsOf(g).filter(
-      (r) => filter.value === "all" || r.filter === filter.value,
-    ),
+    rows: rowsOf(g).filter(rowMatches),
   })).filter((g) => g.rows.length > 0),
 );
+const resultCount = computed(() =>
+  visibleGroups.value.reduce((sum, g) => sum + g.rows.length, 0),
+);
+
+function chooseType(value: "all" | RailFilter) {
+  filter.value = value;
+  typeMenuOpen.value = false;
+}
+
+function closeTypeMenuOnOutside(e: MouseEvent) {
+  if (!typeMenuOpen.value) return;
+  if (railRoot.value && !railRoot.value.contains(e.target as Node)) {
+    typeMenuOpen.value = false;
+  }
+}
+
+function closeTypeMenuOnEsc(e: KeyboardEvent) {
+  if (e.key === "Escape") typeMenuOpen.value = false;
+}
 
 /* ─────────────── 选中态与跳转 ─────────────── */
 
@@ -625,6 +681,8 @@ let portTimer: number | undefined;
 
 onMounted(() => {
   void loadObjects();
+  document.addEventListener("click", closeTypeMenuOnOutside);
+  document.addEventListener("keydown", closeTypeMenuOnEsc);
   // 速率是唯一需要持续刷的读数：5s 一次，只问 iface_stats 一个接口
   rateTimer = window.setInterval(() => {
     if (document.hidden) return;
@@ -647,6 +705,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  document.removeEventListener("click", closeTypeMenuOnOutside);
+  document.removeEventListener("keydown", closeTypeMenuOnEsc);
   if (rateTimer) window.clearInterval(rateTimer);
   if (portTimer) window.clearInterval(portTimer);
 });
@@ -682,6 +742,7 @@ watch(
   />
 
   <nav
+    ref="railRoot"
     class="m3-rail rt-rail"
     id="primary-navigation"
     tabindex="-1"
@@ -709,36 +770,80 @@ watch(
       </button>
     </div>
 
-    <div v-if="expanded && view === 'tree'" class="rt-chips">
-      <button
-        class="rt-chip"
-        :class="{ 'is-on': filter === 'all' }"
-        @click="filter = 'all'"
+    <div v-if="expanded && view === 'tree'" class="rt-filter">
+      <div class="rt-filter__row">
+        <button
+          type="button"
+          class="rt-fsel"
+          :class="{ 'is-on': filter !== 'all' }"
+          role="combobox"
+          :aria-expanded="typeMenuOpen"
+          aria-haspopup="listbox"
+          :aria-label="t('routes.rail_type_label')"
+          @click.stop="typeMenuOpen = !typeMenuOpen"
+        >
+          <span class="rt-fsel__txt">{{ activeTypeLabel }}</span>
+          <svg
+            viewBox="0 0 12 12"
+            width="12"
+            height="12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 4.5 6 7.5 9 4.5" />
+          </svg>
+        </button>
+        <label class="rt-fsearch">
+          <svg
+            viewBox="0 0 16 16"
+            width="13"
+            height="13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="7" cy="7" r="4.2" />
+            <path d="M10.3 10.3 14 14" />
+          </svg>
+          <input
+            v-model="railSearch"
+            type="search"
+            :placeholder="t('routes.rail_search_ph')"
+            :aria-label="t('routes.rail_search_ph')"
+          />
+        </label>
+      </div>
+      <div
+        v-if="typeMenuOpen"
+        class="rt-fmenu"
+        role="listbox"
+        :aria-label="t('routes.rail_type_label')"
       >
-        {{ t("routes.rail_all") }} {{ counts.all }}
-      </button>
-      <button
-        class="rt-chip"
-        :class="{ 'is-on': filter === 'link' }"
-        @click="filter = 'link'"
-      >
-        {{ t("routes.rail_link") }} {{ counts.link }}
-      </button>
-      <button
-        class="rt-chip"
-        :class="{ 'is-on': filter === 'device' }"
-        @click="filter = 'device'"
-      >
-        {{ t("routes.rail_device") }} {{ counts.device }}
-      </button>
-      <button
-        class="rt-chip"
-        :class="{ 'is-on': filter === 'app' }"
-        @click="filter = 'app'"
-      >
-        {{ t("routes.rail_app") }}
-        {{ appsCatalog.loaded ? counts.app : "—" }}
-      </button>
+        <button
+          v-for="opt in typeOptions"
+          :key="opt.value"
+          type="button"
+          class="rt-fmi"
+          :class="{ 'is-on': filter === opt.value }"
+          role="option"
+          :aria-selected="filter === opt.value"
+          @click.stop="chooseType(opt.value)"
+        >
+          <span>{{ t(opt.labelKey) }}</span>
+          <span class="rt-fmi__c">{{ opt.count }}</span>
+        </button>
+      </div>
+      <div class="rt-fmeta">
+        <span class="rt-fcount">
+          {{ t("routes.rail_count", { n: resultCount, m: counts.all }) }}
+        </span>
+      </div>
     </div>
 
     <div class="rt-scroll">
@@ -777,8 +882,12 @@ watch(
           </button>
         </div>
 
-        <p v-if="expanded && !allRows.length" class="rt-empty">
-          {{ t("routes.rail_empty") }}
+        <p v-if="expanded && !visibleGroups.length" class="rt-empty">
+          {{
+            allRows.length
+              ? t("routes.rail_search_empty")
+              : t("routes.rail_empty")
+          }}
         </p>
       </template>
 
