@@ -23,6 +23,7 @@ import {
   type DataTableColumns,
 } from "naive-ui";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
+import { useQueryState } from "@/composables/useQueryState";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
@@ -278,7 +279,12 @@ async function remove(id: string) {
 /* N19：段头状态 chip + 选中即出的上下文抽屉。
  * 分组只有三支，跟 statusOf 的三色一致：已配置（success）/ 需处理（warning）/ 手动（default）。 */
 type ProvGroup = "all" | "ok" | "warn" | "manual";
-const filter_status = ref<ProvGroup>("all");
+const filter_status = useQueryState<ProvGroup>("status", "all", [
+  "all",
+  "ok",
+  "warn",
+  "manual",
+]);
 const selected_id = ref<string | null>(null);
 
 function prov_group(row: DnsProviderProfile): Exclude<ProvGroup, "all"> {

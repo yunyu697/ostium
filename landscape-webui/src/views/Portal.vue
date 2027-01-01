@@ -24,6 +24,7 @@ import ListTable from "@/components/common/ListTable.vue";
 import DetailDrawer from "@/components/common/DetailDrawer.vue";
 import type { ListColumn } from "@/components/common/listTable";
 import { errorText, notifyError } from "@/lib/http/error";
+import { useQueryState } from "@/composables/useQueryState";
 
 const { t } = useI18n();
 const message = useMessage();
@@ -41,14 +42,28 @@ const form = reactive({
   summary: "",
   port: 3000 as number | null,
   mode: "proxy" as "proxy" | "direct",
+  upstream_bind: "loopback" as "loopback" | "lan",
   base_path: "/",
   enabled: true,
 });
 
 const modeOptions = computed(() => [
   { label: t("portal.mode_proxy"), value: "proxy" },
-  { label: t("portal.mode_direct"), value: "direct" },
+  {
+    label: t("portal.mode_direct"),
+    value: "direct",
+    disabled: form.upstream_bind === "loopback",
+  },
 ]);
+
+const bindOptions = computed(() => [
+  { label: t("portal.bind_loopback"), value: "loopback" },
+  { label: t("portal.bind_lan"), value: "lan" },
+]);
+
+function on_bind_change(value: "loopback" | "lan") {
+  if (value === "loopback" && form.mode === "direct") form.mode = "proxy";
+}
 
 const isEditing = computed(() => editingId.value.length > 0);
 const canSave = computed(() => {
@@ -62,7 +77,8 @@ const canSave = computed(() => {
     form.name.trim().length > 0 &&
     port >= 1 &&
     port <= 65535 &&
-    form.base_path.trim().startsWith("/")
+    form.base_path.trim().startsWith("/") &&
+    (form.mode === "proxy" || form.upstream_bind === "lan")
   );
 });
 
@@ -73,6 +89,7 @@ function resetForm() {
   form.summary = "";
   form.port = 3000;
   form.mode = "proxy";
+  form.upstream_bind = "loopback";
   form.base_path = "/";
   form.enabled = true;
 }
@@ -84,6 +101,7 @@ function editApp(app: PortalApp) {
   form.summary = app.summary;
   form.port = app.port;
   form.mode = app.mode;
+  form.upstream_bind = app.upstream_bind ?? "lan";
   form.base_path = app.base_path;
   form.enabled = app.enabled;
 }
@@ -119,6 +137,7 @@ async function save() {
     summary: form.summary.trim(),
     port: Number(form.port),
     mode: form.mode,
+    upstream_bind: form.upstream_bind,
     base_path: form.base_path.trim() || "/",
     health_path: "/",
     enabled: form.enabled,
@@ -200,7 +219,12 @@ function canOpen(app: PortalApp): boolean {
  * 原先这页是手写 <table>（行高 40、字号 13、12px 内边距），与同族清单页不是一套行；
  * 换 ListTable row100：名称（+ID 副行）/ 说明 / 端口 / 模式 / 状态 / 操作。 */
 type StatusKey = "all" | "proxy" | "direct" | "down";
-const status_filter = ref<StatusKey>("all");
+const status_filter = useQueryState<StatusKey>("status", "all", [
+  "all",
+  "proxy",
+  "direct",
+  "down",
+]);
 
 const status_chips = computed<{ key: StatusKey; label: string; n: number }[]>(
   () => {
@@ -347,6 +371,15 @@ function portal_path(app: PortalApp): string {
             v-model:value="form.mode"
             class="portal-mode-select"
             :options="modeOptions"
+          />
+        </label>
+        <label class="portal-field">
+          <span>{{ t("portal.field_upstream_bind") }}</span>
+          <n-select
+            v-model:value="form.upstream_bind"
+            class="portal-mode-select"
+            :options="bindOptions"
+            @update:value="on_bind_change"
           />
         </label>
         <label class="portal-field">

@@ -52,6 +52,10 @@ pub struct PortalApp {
     /// `proxy` keeps the app behind the portal path; `direct` only records a LAN link.
     #[serde(default = "default_mode")]
     pub mode: String,
+    /// `loopback` means the upstream listens on 127.0.0.1 only and must use proxy mode;
+    /// `lan` means it is reachable from the LAN. Defaults to `lan` for old config files.
+    #[serde(default = "default_upstream_bind")]
+    pub upstream_bind: String,
     #[serde(default = "default_base_path")]
     pub base_path: String,
     #[serde(default = "default_health_path")]
@@ -62,6 +66,9 @@ pub struct PortalApp {
 
 fn default_mode() -> String {
     "proxy".to_string()
+}
+fn default_upstream_bind() -> String {
+    "lan".to_string()
 }
 fn default_base_path() -> String {
     "/".to_string()
@@ -117,6 +124,7 @@ fn default_apps() -> Vec<PortalApp> {
             summary: "DNS 过滤、查询日志与拦截统计".to_string(),
             port: 3000,
             mode: "proxy".to_string(),
+            upstream_bind: "loopback".to_string(),
             base_path: "/".to_string(),
             health_path: "/".to_string(),
             enabled: true,
@@ -127,6 +135,7 @@ fn default_apps() -> Vec<PortalApp> {
             summary: "主机与容器实时监控".to_string(),
             port: 19999,
             mode: "proxy".to_string(),
+            upstream_bind: "loopback".to_string(),
             base_path: "/".to_string(),
             health_path: "/".to_string(),
             enabled: true,
@@ -137,6 +146,7 @@ fn default_apps() -> Vec<PortalApp> {
             summary: "外部主机上的智能家居面板，仅登记直连入口".to_string(),
             port: 8123,
             mode: "direct".to_string(),
+            upstream_bind: "lan".to_string(),
             base_path: "/".to_string(),
             health_path: "/".to_string(),
             enabled: false,
@@ -217,6 +227,13 @@ fn normalize_app(mut app: PortalApp) -> Result<PortalApp, String> {
     app.mode = app.mode.trim().to_ascii_lowercase();
     if app.mode != "proxy" && app.mode != "direct" {
         return Err("模式只能是 proxy 或 direct".to_string());
+    }
+    app.upstream_bind = app.upstream_bind.trim().to_ascii_lowercase();
+    if app.upstream_bind != "loopback" && app.upstream_bind != "lan" {
+        return Err("上游绑定范围只能是 loopback 或 lan".to_string());
+    }
+    if app.upstream_bind == "loopback" && app.mode == "direct" {
+        return Err("上游只监听 127.0.0.1 的应用必须使用代理模式".to_string());
     }
     app.base_path = normalize_path(&app.base_path, "上游路径")?;
     app.health_path = normalize_path(&app.health_path, "健康路径")?;
@@ -1032,6 +1049,7 @@ mod tests {
             summary: String::new(),
             port,
             mode: "proxy".to_string(),
+            upstream_bind: "loopback".to_string(),
             base_path: "/".to_string(),
             health_path: "/".to_string(),
             enabled: true,
@@ -1082,6 +1100,42 @@ mod tests {
         let mut body = portal_app("evil", 3001);
         body.id = "evil".to_string();
         assert!(apply_update_identity("bad id", body).is_err());
+    }
+
+    #[test]
+    fn loopback_only_upstream_requires_proxy_mode() {
+        let mut direct_loopback = portal_app("directapp", 8123);
+        direct_loopback.mode = "direct".to_string();
+        direct_loopback.upstream_bind = "loopback".to_string();
+        let err = normalize_app(direct_loopback).unwrap_err();
+        assert!(err.contains("127.0.0.1"));
+        assert!(err.contains("代理模式"));
+
+        let mut direct_lan = portal_app("directlan", 8123);
+        direct_lan.mode = "direct".to_string();
+        direct_lan.upstream_bind = "lan".to_string();
+        assert!(normalize_app(direct_lan).is_ok());
+
+        let mut proxy_lan = portal_app("proxylan", 3000);
+        proxy_lan.upstream_bind = "lan".to_string();
+        assert!(normalize_app(proxy_lan).is_ok());
+
+        let mut bad_bind = portal_app("badbind", 3000);
+        bad_bind.upstream_bind = "public".to_string();
+        assert!(normalize_app(bad_bind).is_err());
+
+        let defaults = default_apps();
+        for app in &defaults {
+            assert!(
+                app.mode == "proxy" || app.upstream_bind == "lan",
+                "{} 直连却声明只监听 127.0.0.1",
+                app.id
+            );
+        }
+        let legacy: PortalApp =
+            serde_json::from_str(r#"{"id":"old","name":"Old","port":8123,"mode":"direct"}"#)
+                .unwrap();
+        assert_eq!(legacy.upstream_bind, "lan");
     }
 
     #[tokio::test]

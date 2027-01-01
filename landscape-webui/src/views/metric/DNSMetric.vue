@@ -38,12 +38,13 @@ import FlowExhibit from "@/components/flow/FlowExhibit.vue";
 import CheckDomainDrawer from "@/components/dns/CheckDomainDrawer.vue";
 import { SearchLocate } from "@vicons/carbon";
 import { usePreferenceStore } from "@/stores/preference";
+import { useQueryState } from "@/composables/useQueryState";
 
 const flowId = defineModel<number | null>("flowId", { required: true });
 
 const prefStore = usePreferenceStore();
 
-const activeTab = ref("history");
+const activeTab = useQueryState("tab", "history", ["history", "dashboard"]);
 const dashboardRef = ref<InstanceType<typeof DNSDashboard> | null>(null);
 const logFailed = ref(false);
 const failed = computed(() =>

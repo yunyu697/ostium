@@ -25,6 +25,7 @@ import { useDockerStore } from "@/stores/status_docker";
 import useDockerImgTask from "@/stores/docker_img_task";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
 import { notifyError } from "@/lib/http/error";
+import { useQueryState } from "@/composables/useQueryState";
 
 const { t } = useI18n();
 const themeVars = useThemeVars();
@@ -196,7 +197,12 @@ function stateLabel(container: DockerContainerSummary): string {
 /* N19：段头状态 chip + 选中即出的上下文抽屉（容器清单页的标准件）。
  * 分组三支：运行中 / 已停止 / 需处理（restarting·paused·dead）。 */
 type DkGroup = "all" | "running" | "stopped" | "attention";
-const filter_state = ref<DkGroup>("all");
+const filter_state = useQueryState<DkGroup>("state", "all", [
+  "all",
+  "running",
+  "stopped",
+  "attention",
+]);
 const selected_id = ref<string | null>(null);
 
 function dk_key(container: DockerContainerSummary): string {

@@ -9,6 +9,7 @@ import { useObservabilityStore } from "@/stores/observability";
 import { useMdnsReflectStore } from "@/stores/mdns_reflect";
 import { useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
+import { useQueryState } from "@/composables/useQueryState";
 
 import { useTimeConfigStore } from "@/stores/time_config";
 import TimeConfigCard from "@/components/config/TimeConfigCard.vue";
@@ -50,7 +51,13 @@ const history_ref = ref<{ refresh: () => Promise<void> } | null>(null);
 
 type GroupKey = "appearance" | "access" | "data" | "network" | "monitor";
 
-const active_group = ref<GroupKey>("appearance");
+const active_group = useQueryState<GroupKey>("tab", "appearance", [
+  "appearance",
+  "access",
+  "data",
+  "network",
+  "monitor",
+]);
 
 const groups = computed<{ key: GroupKey; label: string }[]>(() => [
   {

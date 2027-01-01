@@ -21,6 +21,7 @@ import { useDialog, useMessage } from "naive-ui";
 import CertOrderEditModal from "@/components/cert/order/CertOrderEditModal.vue";
 import CertInfoModal from "@/components/cert/order/CertInfoModal.vue";
 import { useFrontEndStore } from "@/stores/front_end_config";
+import { useQueryState } from "@/composables/useQueryState";
 
 const items = ref<CertConfig[]>([]);
 const task_progress = ref<Map<string, CertTaskProgress>>(new Map());
@@ -356,7 +357,14 @@ const stats = computed(() => {
 });
 
 const query = ref("");
-const status_filter = ref("all");
+const status_filter = useQueryState<string>("status", "all", [
+  "all",
+  "valid",
+  "processing",
+  "pending",
+  "expired",
+  "invalid",
+]);
 
 /* N19：段头状态 chip（定稿 T2 段头形态）。计数取入库全量，不跟搜索走 ——
  * 搜索是缩小范围，不是改口径；chip 上的数必须与页面外面看到的读数条自洽。 */

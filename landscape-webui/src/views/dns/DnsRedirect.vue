@@ -6,6 +6,7 @@ import type { DNSRedirectRule } from "@landscape-router/types/api/schemas";
 import { computed, ref, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
+import { useQueryState } from "@/composables/useQueryState";
 
 const redirect_rules = ref<DNSRedirectRule[]>([]);
 const { t } = useI18n();
@@ -16,7 +17,7 @@ const show_edit_modal = ref(false);
 
 /* 段头按状态收窄（C25）：计数取未叠加筛选的全量，0 条的项照样显示。 */
 type RuleFilter = "all" | "on" | "off";
-const filter = ref<RuleFilter>("all");
+const filter = useQueryState<RuleFilter>("filter", "all", ["all", "on", "off"]);
 
 async function refresh_rules() {
   loading.value = true;

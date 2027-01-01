@@ -21,6 +21,7 @@ import type {
 import { formatSize } from "@/lib/util";
 import { useCapabilityStore } from "@/stores/capability";
 import { usePreferenceStore } from "@/stores/preference";
+import { useQueryState } from "@/composables/useQueryState";
 import MemLineChart from "@/components/self_monitor/mem/MemLineChart.vue";
 import MemSubsystemTable from "@/components/self_monitor/mem/MemSubsystemTable.vue";
 
@@ -33,7 +34,7 @@ const DEFAULT_TOP_N = 3;
 const hasPersistent = computed(() => capabilityStore.HAS("metric_persistent"));
 const hasMemTrack = computed(() => capabilityStore.HAS("mem_track"));
 
-const activeTab = ref("live");
+const activeTab = useQueryState("tab", "live", ["live", "history"]);
 
 const snapshot = ref<MemorySnapshot | null>(null);
 const liveResp = ref<MemorySeriesResponse | null>(null);

@@ -347,13 +347,10 @@ def check_tailscale_online_from_cli(runtime: str) -> list[str]:
     return errs
 
 
-def check_portal_direct_health(portal: str) -> list[str]:
-    """R-dbdae0cc：直连只登记入口、不接管登录；健康只报「端口可连」。
-
-    「上游只监听 127.0.0.1 的应用必须用代理模式」这半句在这里判不了：PortalApp
-    没有声明上游绑定范围的字段，代码里也没有强制点——registry 记 `部分`，不冒充
-    有闸。
-    """
+def check_portal_direct_health(portal: str, webui: dict[str, str]) -> list[str]:
+    """R-dbdae0cc：直连只登记入口、不接管登录；健康只报「端口可连」；
+    上游只监听 127.0.0.1 的应用必须用代理模式（模型声明 upstream_bind，
+    后端 normalize 拒 direct+loopback，界面在 loopback 时禁选直连）。"""
     errs: list[str] = []
     view = re.search(r"pub struct PortalAppView \{[\s\S]*?\n\}", portal)
     if view is None:
@@ -384,6 +381,48 @@ def check_portal_direct_health(portal: str) -> list[str]:
         errs.append("portal.rs 找不到 proxy_portal")
     elif 'if app.mode != "proxy"' not in proxy:
         errs.append("proxy_portal 没拒绝直连模式：直连应用会被门户代理接管登录")
+
+    app = re.search(r"pub struct PortalApp \{[\s\S]*?\n\}", portal)
+    if app is None or "upstream_bind: String" not in app.group(0):
+        errs.append("PortalApp 没有声明 upstream_bind：判不了上游是否只监听 127.0.0.1")
+    norm = _rust_fn(portal, "fn normalize_app")
+    if norm is None:
+        errs.append("portal.rs 找不到 normalize_app：上游绑定范围校验腿不在")
+    else:
+        if 'app.upstream_bind == "loopback" && app.mode == "direct"' not in norm:
+            errs.append("normalize_app 没拒绝 loopback+direct：只监听 127.0.0.1 的应用会被直连绕过代理")
+        if '"loopback"' not in norm or '"lan"' not in norm:
+            errs.append("normalize_app 没有把 upstream_bind 限定在 loopback/lan")
+    create = _rust_fn(portal, "pub async fn create_portal_app")
+    if create is None or "normalize_app(input)" not in create:
+        errs.append("create_portal_app 没经过 normalize_app：新建入口可绕过上游绑定校验")
+    update = _rust_fn(portal, "pub async fn update_portal_app")
+    if update is None or "apply_update_identity(&id, input)" not in update:
+        errs.append("update_portal_app 没经过 apply_update_identity：更新入口可绕过上游绑定校验")
+
+    api = webui.get("api/portal.ts", "")
+    if api.count('upstream_bind: "loopback" | "lan";') < 2:
+        errs.append("api/portal.ts 的 PortalApp/PortalAppInput 未同时声明 upstream_bind")
+    vue = re.sub(r"\s+", " ", webui.get("views/Portal.vue", ""))
+    for needle, msg in [
+        ('disabled: form.upstream_bind === "loopback"',
+         "Portal.vue 在 loopback 下没有禁用直连选项"),
+        ('if (value === "loopback" && form.mode === "direct") form.mode = "proxy";',
+         "Portal.vue 切回 loopback 时没有把直连改回代理"),
+        ("upstream_bind: form.upstream_bind,",
+         "Portal.vue 保存请求没带 upstream_bind"),
+        ('form.upstream_bind = app.upstream_bind ?? "lan";',
+         "Portal.vue 编辑回填没带 upstream_bind"),
+        ('t("portal.field_upstream_bind")',
+         "Portal.vue 表单没有上游监听范围字段"),
+    ]:
+        if needle not in vue:
+            errs.append(msg)
+    for lang in ("zh", "en"):
+        i18n = webui.get(f"i18n/{lang}/portal/index.ts", "")
+        for key in ("field_upstream_bind", "bind_loopback", "bind_lan"):
+            if key not in i18n:
+                errs.append(f"{lang}/portal 缺文案键 {key}")
     return errs
 
 
@@ -711,6 +750,10 @@ def self_test() -> int:
         expect("tailscale_online", check_tailscale_online_from_cli('blank("Unreachable"'), True)
 
         portal_good = (
+            "pub struct PortalApp {\n"
+            "    pub mode: String,\n"
+            "    pub upstream_bind: String,\n"
+            "}\n"
             "pub struct PortalAppView {\n"
             "    pub app: PortalApp,\n"
             "    pub upstream_open: bool,\n"
@@ -730,11 +773,38 @@ def self_test() -> int:
             "        return bad();\n"
             "    }\n"
             "}\n"
+            "fn normalize_app(mut app: PortalApp) -> Result<PortalApp, String> {\n"
+            '    if app.mode != "proxy" && app.mode != "direct" { return Err("mode".into()); }\n'
+            '    if app.upstream_bind != "loopback" && app.upstream_bind != "lan" { return Err("bind".into()); }\n'
+            '    if app.upstream_bind == "loopback" && app.mode == "direct" { return Err("127.0.0.1".into()); }\n'
+            "    Ok(app)\n"
+            "}\n"
+            "pub async fn create_portal_app(Json(input): Json<PortalApp>) -> Response {\n"
+            "    let candidate = normalize_app(input);\n"
+            "}\n"
+            "pub async fn update_portal_app(Path(id): Path<String>, Json(input): Json<PortalApp>) -> Response {\n"
+            "    let candidate = apply_update_identity(&id, input);\n"
+            "}\n"
         )
-        expect("portal_direct_health", check_portal_direct_health(portal_good), False)
+        portal_web_good = {
+            "api/portal.ts": (
+                'export interface PortalApp { upstream_bind: "loopback" | "lan"; }\n'
+                'export interface PortalAppInput { upstream_bind: "loopback" | "lan"; }\n'
+            ),
+            "views/Portal.vue": (
+                'disabled: form.upstream_bind === "loopback",\n'
+                'if (value === "loopback" && form.mode === "direct") form.mode = "proxy";\n'
+                "upstream_bind: form.upstream_bind,\n"
+                'form.upstream_bind = app.upstream_bind ?? "lan";\n'
+                '{{ t("portal.field_upstream_bind") }}\n'
+            ),
+            "i18n/zh/portal/index.ts": "field_upstream_bind bind_loopback bind_lan",
+            "i18n/en/portal/index.ts": "field_upstream_bind bind_loopback bind_lan",
+        }
+        expect("portal_direct_health", check_portal_direct_health(portal_good, portal_web_good), False)
         expect(
             "portal_direct_health",
-            check_portal_direct_health(portal_good.replace("upstream_open: bool", "healthy: bool")),
+            check_portal_direct_health(portal_good.replace("upstream_open: bool", "healthy: bool"), portal_web_good),
             True,
         )
         expect(
@@ -749,7 +819,8 @@ def self_test() -> int:
                     '    if app.mode != "proxy" {\n'
                     "        return bad();\n"
                     "    }\n",
-                )
+                ),
+                portal_web_good,
             ),
             True,
         )
@@ -762,7 +833,55 @@ def self_test() -> int:
                     "        return bad();\n"
                     "    }\n",
                     "async fn proxy_portal(path: P, req: R) -> Response {\n",
-                )
+                ),
+                portal_web_good,
+            ),
+            True,
+        )
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(
+                portal_good.replace("    pub upstream_bind: String,\n", ""),
+                portal_web_good,
+            ),
+            True,
+        )
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(
+                portal_good.replace(
+                    '    if app.upstream_bind == "loopback" && app.mode == "direct" { return Err("127.0.0.1".into()); }\n',
+                    "",
+                ),
+                portal_web_good,
+            ),
+            True,
+        )
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(
+                portal_good.replace("    let candidate = normalize_app(input);\n", ""),
+                portal_web_good,
+            ),
+            True,
+        )
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(
+                portal_good,
+                {**portal_web_good, "views/Portal.vue": portal_web_good["views/Portal.vue"].replace(
+                    'disabled: form.upstream_bind === "loopback",\n', ""
+                )},
+            ),
+            True,
+        )
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(
+                portal_good,
+                {**portal_web_good, "api/portal.ts": portal_web_good["api/portal.ts"].replace(
+                    'upstream_bind: "loopback" | "lan";', "", 1
+                ).replace('upstream_bind: "loopback" | "lan";', "")},
             ),
             True,
         )
@@ -995,13 +1114,14 @@ def main() -> int:
     if need(TS_RUNTIME):
         report("R-50af201c", check_tailscale_online_from_cli(
             TS_RUNTIME.read_text(encoding="utf-8")))
-    if need(PORTAL):
-        report("R-dbdae0cc", check_portal_direct_health(PORTAL.read_text(encoding="utf-8")))
     webui = {
         p.relative_to(WEBUI_SRC).as_posix(): p.read_text(encoding="utf-8", errors="ignore")
         for p in WEBUI_SRC.rglob("*")
         if p.suffix in {".ts", ".vue"} and "node_modules" not in p.parts
     }
+    if need(PORTAL):
+        report("R-dbdae0cc", check_portal_direct_health(
+            PORTAL.read_text(encoding="utf-8"), webui))
     if need(MAIN_RS, PLATFORM / "services.rs", PLATFORM / "compose.rs", PLATFORM / "backup.rs"):
         report("R-fd5a7dcc", check_platform_scope(
             MAIN_RS.read_text(encoding="utf-8"),

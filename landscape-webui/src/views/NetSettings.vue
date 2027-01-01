@@ -11,6 +11,7 @@ import {
 import { useI18n } from "vue-i18n";
 import { useMessage } from "naive-ui";
 import { useRoute } from "vue-router";
+import { useQueryState } from "@/composables/useQueryState";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 
 import PageFresh from "@/components/layout/PageFresh.vue";
@@ -259,7 +260,7 @@ const anchor_steps = computed(() => [
  * 原实现用表内分组行（colspan 6 的 grp 行），一旦某组只有 1 行，读者要多扫两行才知道它属于哪组；
  * 落成列之后同一行的区域与状态在同一横线上。 */
 const detailRef = ref<HTMLElement | null>(null);
-const zone_filter = ref<string>("all");
+const zone_filter = useQueryState<string>("zone", "all");
 
 const zone_chips = computed(() => [
   { key: "all", label: t("netset.chip_all"), n: devs.value.length },

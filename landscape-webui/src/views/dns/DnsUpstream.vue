@@ -14,6 +14,7 @@ import type { DnsUpstreamConfig } from "@landscape-router/types/api/schemas";
 import { computed, ref, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
+import { useQueryState } from "@/composables/useQueryState";
 
 const redirect_rules = ref<DnsUpstreamConfig[]>([]);
 const { t } = useI18n();
@@ -76,7 +77,11 @@ const show_edit_modal = ref(false);
  * 而每张卡只有 4 项定性读数 —— 压成 7 列 row100 行表，一次扫完；
  * 卡组件保留（`UpstreamExhibit` 的只读展示还在用它）。 */
 type StatusKey = "all" | "check" | "bind";
-const status_filter = ref<StatusKey>("all");
+const status_filter = useQueryState<StatusKey>("status", "all", [
+  "all",
+  "check",
+  "bind",
+]);
 
 const status_chips = computed<{ key: StatusKey; label: string; n: number }[]>(
   () => [

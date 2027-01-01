@@ -11,6 +11,7 @@ export interface PortalApp {
   summary: string;
   port: number;
   mode: "proxy" | "direct";
+  upstream_bind: "loopback" | "lan";
   base_path: string;
   health_path: string;
   enabled: boolean;
@@ -24,6 +25,7 @@ export interface PortalAppInput {
   summary: string;
   port: number;
   mode: "proxy" | "direct";
+  upstream_bind: "loopback" | "lan";
   base_path: string;
   health_path: string;
   enabled: boolean;
