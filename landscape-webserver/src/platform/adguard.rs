@@ -987,6 +987,37 @@ mod tests {
         assert!(!cfg.contains("127.0.0.1:53\n"));
     }
 
+    /// AGENTS §11 硬句 R-bcf53d81：「AdGuard 不替代内置 DNS。53 永远归 Ostium」——
+    /// 内置 DNS 监听端口固定 53；AdGuard 过滤跳端口不得等于 53 或低于 1024（挡 53/80/443），
+    /// DoH 也不得占 53；AdGuard 只作内置 DNS 的 127.0.0.1:5353 过滤跳，默认关闭，不写内置 DNS 配置。
+    #[test]
+    fn builtin_dns_keeps_53_and_adguard_is_only_a_filter_hop() {
+        assert_eq!(landscape_common::DNS_LISTEN_PORT, 53);
+        let common_lib = include_str!("../../../landscape-common/src/lib.rs");
+        assert!(common_lib.contains("pub const DNS_LISTEN_PORT: u16 = 53;"));
+        let common = include_str!("../../../landscape-common/src/sys_config/dns/runtime.rs");
+        assert!(common.contains("if port == crate::DNS_LISTEN_PORT || port < 1024"));
+        assert!(common.contains("adguard_filter: self.adguard_filter.unwrap_or(false)"));
+        assert!(common.contains(
+            "if port == crate::DNS_LISTEN_PORT {\n        Err(DnsServiceError::DohPortConflict { port })"
+        ));
+        let chain = include_str!("../../../landscape-dns/src/resolve/chain.rs");
+        assert!(chain.contains("config.adguard_filter.then_some(config.adguard_port)"));
+        let decision = include_str!("../../../docs/design/adguard-home-decision.md");
+        assert!(decision.contains("不能替代内置 DNS"));
+        assert!(decision.contains("内置 DNS 继续独占 53"));
+        let production = include_str!("adguard.rs");
+        let production = production.split("#[cfg(test)]").next().unwrap_or(production);
+        assert!(!production.contains("listen_port"), "AdGuard 不得改内置 DNS 的监听端口");
+        // 既有行为锁：只监听回环 5353/3000。
+        assert_eq!(DNS_PORT, 5353);
+        assert_eq!(WEB_PORT, 3000);
+        let cfg = initial_config("hash123", DEFAULT_UPSTREAM);
+        assert!(cfg.contains("bind_hosts:\n    - 127.0.0.1\n"));
+        assert!(cfg.contains("port: 5353\n"));
+        assert!(!cfg.contains("0.0.0.0"));
+    }
+
     /// AGENTS §11 硬句 R-98432ae6：缓存默认关闭（生成的配置写 `cache_size: 0`）；
     /// 开启后清理只能走 `POST /control/cache/clear`，鉴权与统计接口同一份管理员口令。
     #[test]

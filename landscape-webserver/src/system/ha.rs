@@ -789,6 +789,76 @@ async fn local_unicast_conflict(iface: &str, peers: &[String]) -> Option<String>
     local_peer_conflict(peers, &out)
 }
 
+fn parse_iface_ipv4_entry(entry: &serde_json::Value) -> Option<(std::net::Ipv4Addr, u8)> {
+    let local = entry.get("local").and_then(|v| v.as_str())?;
+    let addr = local.parse::<std::net::Ipv4Addr>().ok()?;
+    let prefix = entry.get("prefixlen").and_then(|v| v.as_u64())?;
+    if !(1..=32).contains(&prefix) {
+        return None;
+    }
+    Some((addr, prefix as u8))
+}
+
+/// 从 `ip -j addr show <iface>` 的 JSON 取接口上的 IPv4 地址与前缀（忽略 IPv6 与坏条目）。
+fn iface_ipv4_subnets(out: &str) -> Vec<(std::net::Ipv4Addr, u8)> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(out) else {
+        return Vec::new();
+    };
+    let mut result = Vec::new();
+    if let Some(items) = value.as_array() {
+        for item in items {
+            if let Some(addrs) = item.get("addr_info").and_then(|v| v.as_array()) {
+                for entry in addrs {
+                    if let Some(found) = parse_iface_ipv4_entry(entry) {
+                        result.push(found);
+                    }
+                }
+            }
+        }
+    } else if let Some(addrs) = value.get("addr_info").and_then(|v| v.as_array()) {
+        for entry in addrs {
+            if let Some(found) = parse_iface_ipv4_entry(entry) {
+                result.push(found);
+            }
+        }
+    }
+    result
+}
+
+/// VIP 必须落在漂移接口某个 IPv4 地址的网段内；接口没有 IPv4 地址或读不到时同样拒。
+fn vip_subnet_conflict(
+    iface: &str,
+    vip: &str,
+    vip_addr: &str,
+    iface_ip_json: &str,
+) -> Option<String> {
+    let Ok(vip_ip) = vip_addr.parse::<std::net::Ipv4Addr>() else {
+        return None;
+    };
+    let subnets = iface_ipv4_subnets(iface_ip_json);
+    if subnets.is_empty() {
+        return Some(format!("接口 {iface} 上没有 IPv4 地址，无法确认 VIP {vip} 与接口同网段"));
+    }
+    let in_subnet = subnets.iter().any(|(addr, prefix)| {
+        let mask = u32::MAX << (32 - *prefix as u32);
+        (u32::from(vip_ip) & mask) == (u32::from(*addr) & mask)
+    });
+    if in_subnet {
+        return None;
+    }
+    Some(format!("VIP {vip} 不在接口 {iface} 的网段内（必须与接口同网段）"))
+}
+
+async fn iface_subnet_conflict(iface: &str, vip: &str, vip_addr: &str) -> Option<String> {
+    let Some((code, out, _)) = run_capture("ip", &["-j", "addr", "show", iface], 10).await else {
+        return Some(format!("读取接口 {iface} 的地址失败，无法确认 VIP {vip} 与接口同网段"));
+    };
+    if code != 0 {
+        return Some(format!("读取接口 {iface} 的地址失败，无法确认 VIP {vip} 与接口同网段"));
+    }
+    vip_subnet_conflict(iface, vip, vip_addr, &out)
+}
+
 async fn snapshot_supported() -> (bool, Option<String>) {
     if !cfg!(target_os = "linux") {
         return (false, Some("双机 HA 只在 Linux 主机上提供".to_string()));
@@ -1012,6 +1082,11 @@ pub async fn create_ha(
     let Ok((_, addr, _)) = parse_vip(&cluster.vip) else {
         return Err(LandscapeApiError::HaInvalid("VIP 解析失败".to_string()));
     };
+    if let Some(message) =
+        iface_subnet_conflict(cluster.interface.as_str(), &cluster.vip, &addr).await
+    {
+        return Err(LandscapeApiError::HaInvalid(message));
+    }
     if vip_already_present(cluster.interface.as_str(), &addr).await {
         return Err(LandscapeApiError::HaInvalid(format!(
             "接口 {} 上已经有地址 {addr}，VIP 不能与现有地址相同",
@@ -1450,6 +1525,63 @@ mod tests {
             "local_unicast_conflict(cluster.interface.as_str(), &cluster.unicast_peers).await"
         ));
         assert!(source.contains("是本机接口 {} 上的地址，不能当对端"));
+    }
+
+    /// AGENTS §11 硬句 R-fb7efe1c：VIP 须与接口同网段、不得等于接口现有地址、失败一律 400
+    /// `ha.invalid`（不静默截断）。
+    #[test]
+    fn vip_must_share_interface_subnet_and_reject_with_400_ha_invalid() {
+        let iface_json = r#"[{"ifname":"br-lan","addr_info":[{"local":"192.168.5.1","prefixlen":24},{"local": "10.0.0.220","prefixlen":24},{"local":"fe80::1","prefixlen":64}]}]"#;
+        assert_eq!(
+            vip_subnet_conflict("br-lan", "192.168.5.100/24", "192.168.5.100", iface_json),
+            None
+        );
+        assert_eq!(vip_subnet_conflict("br-lan", "10.0.0.231/24", "10.0.0.231", iface_json), None);
+        let outside =
+            vip_subnet_conflict("br-lan", "192.168.6.100/24", "192.168.6.100", iface_json)
+                .expect("不同网段必须拒");
+        assert!(outside.contains("同网段"), "{outside}");
+        // 接口没有 IPv4 地址或读不到时也不能放行。
+        assert!(
+            vip_subnet_conflict(
+                "br-lan",
+                "192.168.5.100/24",
+                "192.168.5.100",
+                r#"[{"ifname":"br-lan","addr_info":[]}]"#
+            )
+            .is_some()
+        );
+        assert!(
+            vip_subnet_conflict("br-lan", "192.168.5.100/24", "192.168.5.100", "not json")
+                .is_some()
+        );
+        // /28 接口：10.0.0.15 在网段内，10.0.0.16 不在。
+        let small = r#"[{"addr_info":[{"local":"10.0.0.1","prefixlen":28}]}]"#;
+        assert_eq!(vip_subnet_conflict("br-lan", "10.0.0.15/28", "10.0.0.15", small), None);
+        assert!(vip_subnet_conflict("br-lan", "10.0.0.16/28", "10.0.0.16", small).is_some());
+
+        // 错误统一映射为 400 ha.invalid；认证口令超长也走同一映射，不截断。
+        let err = LandscapeApiError::HaInvalid("VIP 不在接口网段内".into());
+        assert_eq!(err.error_id(), "ha.invalid");
+        assert_eq!(err.http_status().as_u16(), 400);
+        let mut too_long = input();
+        too_long.auth_pass = "123456789".into();
+        let mapped = validate_input(&too_long).map_err(LandscapeApiError::HaInvalid).unwrap_err();
+        assert_eq!(mapped.error_id(), "ha.invalid");
+        assert_eq!(mapped.http_status().as_u16(), 400);
+
+        let source = include_str!("ha.rs");
+        let handler = source.split("pub async fn create_ha(").nth(1).unwrap();
+        let handler = &handler[..handler.find("\n}\n").unwrap()];
+        let validate_at =
+            handler.find("validate_input(&input).map_err(LandscapeApiError::HaInvalid)?").unwrap();
+        let subnet_at = handler
+            .find("iface_subnet_conflict(cluster.interface.as_str(), &cluster.vip, &addr).await")
+            .unwrap();
+        let existing_at =
+            handler.find("vip_already_present(cluster.interface.as_str(), &addr).await").unwrap();
+        let write_at = handler.find("write_unit_and_enable(&cluster)").unwrap();
+        assert!(validate_at < subnet_at && subnet_at < existing_at && existing_at < write_at);
     }
 
     /// AGENTS §11 硬句 R-12f46e2b：健康脚本写盘 0700、首行 shebang、只判 ostium.service；
