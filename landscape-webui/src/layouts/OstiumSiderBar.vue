@@ -1,9 +1,7 @@
-/** * 左栏 = 对象树（N2）。结构照定稿帧 `docs/design/v0/screens.html` 的 `.tree`
-* 段：brand（L13）→ 内联筛选（类型下拉 + 实时搜索 + 计数，帧 p-rail-filter-*） *
-→ 对象行（IC 徽标 + 名称 + 右缘读数）→ 底注（L42）。 * 尺寸全部走 --v0-rail-* /
---v0-row-tree 令牌（帧闸 frame:check 逐条对帧校验）。 * 过渡期兜底（用户
-2026-12-28 认可）：底注下方一行「全部页面 ·N」，展开成现有页面清单； *
-退场条件与 N72 内联筛选、高级筛选落点见 TODO.md。 */
+/** 左栏 = 对象树（N74）。结构照定稿帧 `docs/design/v0/screens.html` 的 `.tree`
+* 段（L5171–5201）：brand → 内联筛选（类型下拉 + 实时搜索 + 计数 + 高级筛选）→ *
+5 组对象（链路 / 设备·接口 / 策略 / 应用·已启用 / 服务）→ 底注。尺寸全部走 *
+--v0-rail-* / --v0-row-tree 令牌（帧闸 frame:check 逐条对帧校验）。 */
 <script setup lang="ts">
 import {
   computed,
@@ -31,11 +29,6 @@ import type { AppKind } from "@/api/apps";
 import { useAppsRuntimeStore } from "@/stores/apps_runtime";
 import { useLanDeviceStore } from "@/stores/lan_device";
 import { useSysInfo } from "@/stores/systeminfo";
-import { useSystemUpdateStore } from "@/stores/systemUpdate";
-import { useIfaceNodeStore } from "@/stores/iface_node";
-import { useLldpStore } from "@/stores/lldpNeighbors";
-import { useTopologyPeerStore } from "@/stores/topologyPeers";
-import { topology_node_count } from "@/lib/topology/node_count";
 import { ifaces } from "@/api/network";
 import { get_iface_stats } from "@/api/metric";
 import {
@@ -62,24 +55,21 @@ import {
   wan_reading,
 } from "@/lib/rail/link_rows";
 import { get_runtime_ip_addresses } from "@/api/services/ip_config";
-import { list_alerts } from "@/api/systemAlerts";
+import { getFlowRules } from "@landscape-router/types/api/flow-rules/flow-rules";
+import { get_scope_snapshot } from "@/api/wiring";
+import { get_dns_upstreams } from "@/api/dns_rule/upstream";
+import { get_firewall_blacklists } from "@/api/firewall_blacklist";
 import {
-  download_config_revision,
-  list_config_revisions,
-  type ConfigRevisionMeta,
-} from "@/api/systemConfigRevision";
+  get_static_nat_mappings_v4,
+  get_static_nat_mappings_v6,
+} from "@/api/static_nat_mapping";
 import type { NetDev } from "@/lib/network/dev";
 import type { IfaceRealtimeStat } from "@landscape-router/types/api/schemas";
 import {
-  appRouteOf,
-  navigation,
-  type NavigationItem,
-} from "@/router/navigation";
-import {
-  APP_BADGE,
   RAIL_GROUPS,
   RAIL_NOTE_KEY,
   badgeOfIface,
+  railAppRows,
   railRowMatches,
   type RailFilter,
   type RailGroup,
@@ -105,11 +95,6 @@ const appsCatalog = useAppsCatalog();
 const appsRuntime = useAppsRuntimeStore();
 const lanDevices = useLanDeviceStore();
 const sysInfo = useSysInfo();
-const updateStore = useSystemUpdateStore();
-// 拓扑读数与拓扑页共用这两个 store：节点数必须是同一份数据、同一条构图规则。
-const ifaceNodeStore = useIfaceNodeStore();
-const lldpStore = useLldpStore();
-const peerStore = useTopologyPeerStore();
 
 /* ─────────────── 读数（取不到就是「未知」，不写 0、不写占位符） ─────────────── */
 
@@ -131,9 +116,14 @@ const wanLinks = ref<
 >([]);
 /** LAN 行的运行时地址（`/services/ip/runtime-addresses/{iface}` 实读），按接口名索引。 */
 const lanIps = ref<Record<string, string>>({});
-const alarmUnacked = ref<number | null>(null);
-const revisions = ref<ConfigRevisionMeta[]>([]);
-const revisionsLoadFailed = ref(false);
+/** 策略 / 服务行的读数：各自只取页面用的同一份接口，读不到（null）就不出数。 */
+const serviceCounts = ref<{
+  flow: number | null;
+  egress: number | null;
+  dns: number | null;
+  firewall: number | null;
+  nat: number | null;
+}>({ flow: null, egress: null, dns: null, firewall: null, nat: null });
 /** 应用行读数（帧 L25–29）：一次请求就能拿到的才出，取不到就不显示读数。
  *  mihomo / sing-box 出内存（`GET /apps` 的 `resource.memory_bytes`，systemd 的 MemoryCurrent）、
  *  AdGuard 出拦截率（`/platform/adguard/stats`）、Mosquitto 出订阅数（`/platform/mosquitto/subscriptions`）、
@@ -167,12 +157,6 @@ function formatBps(bps: number | undefined): string {
 const uptimeDays = computed(() => {
   const secs = Number(sysInfo.router_status?.uptime ?? 0);
   return secs > 0 ? Math.floor(secs / 86400) : null;
-});
-
-const updateText = computed(() => {
-  if (!updateStore.status) return "未知";
-  if (updateStore.available) return t("routes.rail_update_ok");
-  return t("routes.rail_update_latest");
 });
 
 function readingOf(row: RailRow): string {
@@ -218,22 +202,8 @@ function readingOf(row: RailRow): string {
         ? t("routes.rail_app_on")
         : t("routes.rail_app_off");
     }
-    case "alerts":
-      return alarmUnacked.value === null
-        ? ""
-        : t("routes.rail_alerts", { n: alarmUnacked.value });
-    case "backups":
-      return revisionsLoadFailed.value
-        ? ""
-        : t("routes.rail_backups", { n: revisions.value.length });
-    case "update":
-      return updateText.value;
-    case "uptime":
-      return uptimeDays.value === null
-        ? ""
-        : t("routes.rail_uptime", { n: uptimeDays.value });
     case "rules": {
-      // 帧 L31–33 是规则三类条数（直连 / 代理 / 阻断）。一次 `/apps/readouts` 拿三类，
+      // 帧 L5184–5186 是规则三类条数（直连 / 代理 / 阻断）。一次 `/apps/readouts` 拿三类，
       // 「主出口内核是谁」由后端按帧的应用序位选一次，前端不自己再排一遍。
       // 没有启用的代理内核、或配置文件读不到时整组不出数——0 条是合法事实，不能拿它冒充读不到。
       const counts = ruleRail.value;
@@ -243,19 +213,30 @@ function readingOf(row: RailRow): string {
       if (row.key === "rule-block") return String(counts.block);
       return "";
     }
-    case "nodes": {
-      // 帧 L40 是「9 节点」。数与画布同源：同一份 store、同一条构图规则
-      // （`lib/topology/node_count.ts` 说明核心块何时存在）。接口还没读到时不出数——
-      // 那时画布本身也是空的。
-      if (ifaceNodeStore.loadState !== "ready") return "";
-      const nodes = topology_node_count(
-        ifaceNodeStore.visible_net_devs.length,
-        peerStore.peers.length,
-      );
-      // 画布一个节点都没有时不出数：0 个节点是「没读到」，不是一条事实。
-      if (nodes <= 0) return "";
-      return t("routes.rail_nodes", { n: nodes });
-    }
+    case "flow-rules":
+      return serviceCounts.value.flow === null
+        ? ""
+        : String(serviceCounts.value.flow);
+    case "egress-scopes":
+      return serviceCounts.value.egress === null
+        ? ""
+        : String(serviceCounts.value.egress);
+    case "dns-upstreams":
+      return serviceCounts.value.dns === null
+        ? ""
+        : String(serviceCounts.value.dns);
+    case "firewall-rules":
+      return serviceCounts.value.firewall === null
+        ? ""
+        : t("routes.rail_rule_count", { n: serviceCounts.value.firewall });
+    case "nat-mappings":
+      return serviceCounts.value.nat === null
+        ? ""
+        : t("routes.rail_rule_count", { n: serviceCounts.value.nat });
+    case "uptime":
+      return uptimeDays.value === null
+        ? ""
+        : t("routes.rail_uptime", { n: uptimeDays.value });
     default:
       return "";
   }
@@ -294,7 +275,7 @@ const wanRows = computed<RailRow[]>(() =>
       bps,
       standby: !active,
       filter: "link" as const,
-      frame: "L16–17 WAN 行",
+      frame: "L5175–5176 WAN 行",
     };
   }),
 );
@@ -310,7 +291,7 @@ const lanRows = computed<RailRow[]>(() =>
       name: "routes.lan-devices",
       reading: "lan-hosts" as const,
       filter: "link" as const,
-      frame: "L18 LAN 行",
+      frame: "L5177 LAN 行",
     })),
 );
 
@@ -329,7 +310,7 @@ const bridgeRows = computed<RailRow[]>(() =>
       reading: "bridge-ports" as const,
       ports: bridge_port_count(d.index, ifaceList.value),
       filter: "link" as const,
-      frame: "L19 桥接行",
+      frame: "L5178 桥接行",
     })),
 );
 
@@ -344,7 +325,7 @@ const ifaceRows = computed<RailRow[]>(() =>
     query: { iface: slot.facts?.name ?? slot.label },
     reading: "iface-port",
     filter: "device",
-    frame: "L21–23 接口行",
+    frame: "L5180–5182 接口行",
   })),
 );
 
@@ -357,30 +338,10 @@ const duplicatedIface = computed(() =>
   ]),
 );
 
-const appRows = computed<RailRow[]>(() =>
-  appsCatalog.enabledKinds.flatMap((kind) => {
-    const name = appRouteOf(kind);
-    if (!name) return [];
-    return [
-      {
-        key: "app-" + kind,
-        label: kind,
-        badge: APP_BADGE[kind] ?? kind.slice(0, 2),
-        name,
-        reading: "app-run" as const,
-        appKind: kind as AppKind,
-        filter: "app" as const,
-        frame: "L25–29 应用行",
-      },
-    ];
-  }),
-);
+const appRows = computed<RailRow[]>(() => railAppRows(appsCatalog.ordered));
 
-/** 组标题「应用 · 运行 N」的 N：与行内运行态同一个判据（appsRuntime.isRunning），不另算一套。 */
-const appsRunningCount = computed(
-  () =>
-    appRows.value.filter((r) => appsRuntime.isRunning(r.appKind ?? "")).length,
-);
+/** 组标题「应用 · 已启用 N」的 N：只数入树的应用行（未启用不入树）。 */
+const appsEnabledCount = computed(() => appRows.value.length);
 
 function rowsOf(group: RailGroup): RailRow[] {
   if (group.dynamic === "link")
@@ -479,7 +440,7 @@ const finderInput = ref<HTMLInputElement | null>(null);
 const finderItems = computed<RailFinderItem[]>(() =>
   RAIL_GROUPS.flatMap((g) =>
     rowsOf(g)
-      .filter((row) => !row.action && !!row.name)
+      .filter((row) => !!row.name)
       .map((row) => {
         const failed = row.filter === "app" && !!appsCatalog.error;
         const running =
@@ -661,39 +622,8 @@ function isOn(row: RailRow): boolean {
 
 function openRow(row: RailRow) {
   open.value = false;
-  if (row.action === "export-config") {
-    void exportConfig();
-    return;
-  }
   if (row.name)
     router.push({ name: row.name, params: row.params, query: row.query });
-}
-
-/** 帧「导出配置」= 取最近一份配置版本下载；没有版本就不动，并给出原因。 */
-async function exportConfig() {
-  if (!revisions.value.length) {
-    window.$message?.warning(t("routes.rail_export_none"));
-    return;
-  }
-  const latest = revisions.value[0];
-  try {
-    await download_config_revision(latest);
-  } catch {
-    window.$message?.error(t("routes.rail_export_fail"));
-  }
-}
-
-/* ─────────────── 过渡期兜底：全部页面 ─────────────── */
-
-const view = ref<"tree" | "all">("tree");
-const pageGroups = computed<NavigationItem[]>(() =>
-  navigation.filter((g) => g.children?.length || g.name),
-);
-
-function openPage(name: string) {
-  open.value = false;
-  view.value = "tree";
-  router.push({ name });
 }
 
 /* ─────────────── 数据装载 ─────────────── */
@@ -798,17 +728,15 @@ async function loadLanIps() {
 }
 
 async function loadObjects() {
-  const [list, statsResp, alertResp, diag, wan] = await Promise.all([
+  const [list, statsResp, diag, wan] = await Promise.all([
     ifaces().catch(() => null),
     get_iface_stats().catch(() => null),
-    list_alerts({ unacked: true, limit: 1 }).catch(() => null),
     // 只读 sysfs：左栏是常驻组件，不能每次刷新都起一排 ethtool 进程。
     get_link_diagnostics({ ethtool: false }).catch(() => null),
     get_all_wan_links().catch(() => null),
   ]);
   if (list) ifaceList.value = list;
   if (statsResp) ifaceStats.value = statsResp;
-  alarmUnacked.value = alertResp ? Number(alertResp.unacked ?? 0) : null;
   linkDiag.value = diag?.interfaces ?? [];
   wanLinks.value = (wan ?? []).map((l) => ({
     id: l.id,
@@ -822,14 +750,6 @@ async function loadObjects() {
   }));
   void loadLanIps();
 
-  try {
-    const rev = await list_config_revisions();
-    revisions.value = rev.revisions ?? [];
-    revisionsLoadFailed.value = false;
-  } catch {
-    revisionsLoadFailed.value = true;
-  }
-
   void appsCatalog
     .LOAD()
     .then(() => loadAppReadings())
@@ -837,7 +757,6 @@ async function loadObjects() {
   void appsRuntime.LOAD();
   void lanDevices.UPDATE_INFO().catch(() => undefined);
   void sysInfo.UPDATE_INFO().catch(() => undefined);
-  void updateStore.ensureFresh().catch(() => undefined);
 
   // 规则三类：一次请求，主出口内核由后端按帧序选，前端不重复实现这条选择。
   void get_apps_readouts()
@@ -846,14 +765,54 @@ async function loadObjects() {
     })
     .catch(() => undefined);
 
-  // 拓扑读数：和拓扑页共用 store。已经读过就不再重复拉那一串接口。
-  // 代价是首次进面板会多问一次 `ifaces()`（本函数上面已经拉过一份）；为了「同一个数
-  // 只能有一个算法」这个前提，宁可多这一次请求：拿侧栏自己那份 ifaceList 再算一遍，
-  // 就等于把画布的构图规则抄到第二处。
-  if (ifaceNodeStore.loadState !== "ready") {
-    void ifaceNodeStore.UPDATE_INFO().catch(() => undefined);
-  }
-  void lldpStore.UPDATE_INFO();
+  loadServiceCounts();
+}
+
+/** 策略 / 服务行读数：每条都取对应页面用的同一份接口；失败留空，不写 0。 */
+function loadServiceCounts() {
+  void getFlowRules()
+    .then((list) => {
+      if (Array.isArray(list))
+        serviceCounts.value = { ...serviceCounts.value, flow: list.length };
+    })
+    .catch(() => undefined);
+
+  void get_scope_snapshot()
+    .then((snap) => {
+      if (Array.isArray(snap?.items))
+        serviceCounts.value = {
+          ...serviceCounts.value,
+          egress: snap.items.length,
+        };
+    })
+    .catch(() => undefined);
+
+  void get_dns_upstreams()
+    .then((list) => {
+      if (Array.isArray(list))
+        serviceCounts.value = { ...serviceCounts.value, dns: list.length };
+    })
+    .catch(() => undefined);
+
+  void get_firewall_blacklists()
+    .then((list) => {
+      if (Array.isArray(list))
+        serviceCounts.value = {
+          ...serviceCounts.value,
+          firewall: list.length,
+        };
+    })
+    .catch(() => undefined);
+
+  void Promise.all([get_static_nat_mappings_v4(), get_static_nat_mappings_v6()])
+    .then(([v4, v6]) => {
+      if (Array.isArray(v4) && Array.isArray(v6))
+        serviceCounts.value = {
+          ...serviceCounts.value,
+          nat: v4.length + v6.length,
+        };
+    })
+    .catch(() => undefined);
 }
 
 let rateTimer: number | undefined;
@@ -950,7 +909,7 @@ watch(
       </button>
     </div>
 
-    <div v-if="expanded && view === 'tree'" class="rt-filter">
+    <div v-if="expanded" class="rt-filter">
       <div class="rt-filter__row">
         <button
           type="button"
@@ -1048,86 +1007,51 @@ watch(
     </div>
 
     <div class="rt-scroll">
-      <template v-if="view === 'tree'">
-        <div v-for="group in visibleGroups" :key="group.key" class="rt-group">
-          <div v-if="expanded" class="rt-grp">
-            {{ t(group.labelKey) }}
-            <span v-if="group.key === 'apps'">{{
-              appsCatalog.loaded ? appsRunningCount : "—"
-            }}</span>
-            <span
-              v-if="group.key === 'apps' && appsCatalog.error"
-              class="rt-err"
-              :title="appsCatalog.error"
-              >未取到</span
-            >
-          </div>
-          <button
-            v-for="row in group.rows"
-            :key="row.key"
-            class="rt-obj"
-            :class="{ 'is-on': isOn(row) }"
-            :aria-current="isOn(row) ? 'page' : undefined"
-            :title="row.labelKey ? t(row.labelKey) : row.label"
-            @click="openRow(row)"
+      <div v-for="group in visibleGroups" :key="group.key" class="rt-group">
+        <div v-if="expanded" class="rt-grp">
+          {{ t(group.labelKey) }}
+          <span v-if="group.key === 'apps'">{{
+            appsCatalog.loaded ? appsEnabledCount : "—"
+          }}</span>
+          <span
+            v-if="group.key === 'apps' && appsCatalog.error"
+            class="rt-err"
+            :title="appsCatalog.error"
+            >未取到</span
           >
-            <span class="rt-badge">{{ row.badge }}</span>
-            <span v-if="expanded" class="rt-nm">
-              {{ row.labelKey ? t(row.labelKey) : row.label }}
-            </span>
-            <span
-              v-if="expanded && row.reading && readingOf(row)"
-              class="rt-val"
-              >{{ readingOf(row) }}</span
-            >
-          </button>
         </div>
-
-        <p v-if="expanded && !visibleGroups.length" class="rt-empty">
-          {{
-            allRows.length
-              ? t("routes.rail_search_empty")
-              : t("routes.rail_empty")
-          }}
-        </p>
-      </template>
-
-      <template v-else>
-        <div class="rt-grp">{{ t("routes.rail_all_pages") }}</div>
-        <template v-for="group in pageGroups" :key="group.name">
-          <div v-if="group.children?.length" class="rt-grp rt-grp--sub">
-            {{ t(group.name) }}
-          </div>
-          <button
-            v-for="item in group.children?.length ? group.children : [group]"
-            :key="item.name"
-            class="rt-obj"
-            :class="{ 'is-on': String(item.name) === activeMenu }"
-            @click="openPage(item.name)"
+        <button
+          v-for="row in group.rows"
+          :key="row.key"
+          class="rt-obj"
+          :class="{ 'is-on': isOn(row) }"
+          :aria-current="isOn(row) ? 'page' : undefined"
+          :title="row.labelKey ? t(row.labelKey) : row.label"
+          @click="openRow(row)"
+        >
+          <span class="rt-badge">{{ row.badge }}</span>
+          <span v-if="expanded" class="rt-nm">
+            {{ row.labelKey ? t(row.labelKey) : row.label }}
+          </span>
+          <span
+            v-if="expanded && row.reading && readingOf(row)"
+            class="rt-val"
+            >{{ readingOf(row) }}</span
           >
-            <span class="rt-badge rt-badge--dot">{{
-              t(item.name).slice(0, 2)
-            }}</span>
-            <span class="rt-nm">{{ t(item.name) }}</span>
-          </button>
-        </template>
-      </template>
+        </button>
+      </div>
+
+      <p v-if="expanded && !visibleGroups.length" class="rt-empty">
+        {{
+          allRows.length
+            ? t("routes.rail_search_empty")
+            : t("routes.rail_empty")
+        }}
+      </p>
     </div>
 
     <div class="rt-foot">
-      <template v-if="expanded">
-        <p class="rt-note">{{ t(RAIL_NOTE_KEY) }}</p>
-        <button
-          class="rt-allbtn"
-          @click="view = view === 'tree' ? 'all' : 'tree'"
-        >
-          {{
-            view === "tree"
-              ? t("routes.rail_all_pages_n", { n: counts.all })
-              : t("routes.rail_back_tree")
-          }}
-        </button>
-      </template>
+      <p v-if="expanded" class="rt-note">{{ t(RAIL_NOTE_KEY) }}</p>
       <CopyRight v-if="mobile" :icon="true" />
     </div>
   </nav>

@@ -7,8 +7,10 @@ import { RAIL_GROUPS, railRowMatches } from "./object_tree";
  * 出过的错：三行同落 `/flow`，左栏只能点亮第一行——用户在「阻断规则」页上看到的是
  * 「直连规则」被选中。这里把「一对象一页」与「按参数点亮」都钉成可红的判据。
  */
-const ruleGroup = RAIL_GROUPS.find((g) => g.key === "rules");
-const ruleRows = ruleGroup?.rows ?? [];
+const ruleGroup = RAIL_GROUPS.find((g) => g.key === "policy");
+const ruleRows = (ruleGroup?.rows ?? []).filter((r) =>
+  r.key.startsWith("rule-"),
+);
 
 describe("规则三行的落点", () => {
   it("三行各自落在同一路由的不同 scope 上，落点两两不同", () => {
@@ -50,13 +52,9 @@ describe("左栏唯一 on 态", () => {
     expect(on).toHaveLength(0);
   });
 
-  it("动作行永不 on（导出配置没有页面）", () => {
-    const exportRow = RAIL_GROUPS.find((g) => g.key === "quick")?.rows?.find(
-      (r) => r.action === "export-config",
-    );
-    expect(exportRow).toBeTruthy();
-    expect(
-      railRowMatches(exportRow!, "routes.topology", {}, "routes.topology"),
-    ).toBe(false);
+  it("左栏不再保留没有页面的导出配置动作行", () => {
+    const allRows = RAIL_GROUPS.flatMap((g) => g.rows ?? []);
+    expect(allRows.some((r) => r.key === "q-export")).toBe(false);
+    for (const row of allRows) expect(row.name).toBeTruthy();
   });
 });

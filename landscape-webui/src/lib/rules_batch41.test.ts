@@ -179,7 +179,9 @@ describe("rules batch 41", () => {
     );
 
     expect(sider).toContain('<div v-if="expanded" class="rt-grp">');
-    expect(sider).toContain('class="rt-grp rt-grp--sub"');
+    // N74：左栏只留 5 组对象，旧「全部页面」兜底里的二级分组与底部切换按钮已删。
+    expect(sider).not.toContain("rt-grp--sub");
+    expect(sider).not.toContain("rt-allbtn");
     expect(sider).not.toMatch(/rt-grp--(?!sub\b)\w+/);
     expect(sider).not.toMatch(/class="rt-grp[^"]*"\s*:class/);
     expect(sider).toContain("<button");
