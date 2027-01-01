@@ -22,9 +22,16 @@
  *   B 按钮被裁切：与侧栏同判据，对象是页面内可见 button（跳过侧栏）。
  *   C 图标与文字错位：页面内 .n-button 的 .n-button__icon 与单行 .n-button__content 竖直中心差 > 2px 或横向重叠。
  *   D 左边缘：可见 .pg-page 的直接块级子项左缘两两差 > 1px；同层列表项（li、tr、item/row/entry/rule/option 类）左缘差 > 1px。
- *   E 卡片网格：含 2+ 可见卡片子项的 grid 不得 align-items: stretch/normal，同行卡片顶差 > 1px；flex-grow>0 的分栏工作区不判。
+ *   E 卡片网格：含 2+ 可见卡片子项的 grid，仅当存在同行卡片对时才判对齐；不得 align-items: stretch/normal，同行卡片顶差 ≤ 1px；flex-grow>0 的分栏工作区不判。
+ *     卡片子项含 .n-card/.pg-card/card 类，或无 card 类名但圆角≥6、内距≥8、背景等于 --hig-card 或有阴影的自绘卡片。
  *   F 开关：可见 .n-switch__rail 统一 40×22（±1），不得被拉成长胶囊或压扁。
  *   G 设置行：可见 .cfg-page .n-form-item 内距上下 16px，除末行外有底分隔。
+ *
+ * 三、主题（R-22008beb）：light/dark × 5 个强调色预设，在 /geo/domain 真实渲染下读根变量与计算样式：
+ *   A data-theme 与请求一致、data-skin=hig、meta theme-color=--hig-window；
+ *   B --hig-accent/--hig-on-accent/--hig-accent-on-tint 与 --m3-primary/--m3-on-primary 桥接一致；
+ *   C 顶栏背景=window、.n-layout 背景=canvas、可见 .n-card 背景=card；
+ *   D on-accent 对 accent、accent-on-tint 对 selected 叠 card 的对比度均 ≥4.5。
  *
  * 量的是「仓库当前源码」而不是 220 上现役的那份构建：脚本自己起 vite dev（cwd=landscape-webui，
  * 端口 NARROW_PORT 默认 5173，strictPort），把 /api、/ws 代理到 OSTIUM_BASE（默认 220）取真数据，
@@ -551,37 +558,70 @@ function measurePage() {
   }
   // E 同行卡片（§7.5）：卡片网格顶对齐且按各自内容高，不得 stretch 等高
   const cardGridAudit = { grids: 0, cards: 0, violations: [] };
+  const colorKey = (input) => {
+    const d = document.createElement("span");
+    d.style.color = input;
+    d.style.position = "absolute";
+    d.style.visibility = "hidden";
+    document.body.appendChild(d);
+    const c = getComputedStyle(d).color;
+    d.remove();
+    return c;
+  };
+  const cardColorKey = colorKey(
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--hig-card")
+      .trim(),
+  );
+  const looksLikeCard = (e) => {
+    if (e.matches(".n-card, .pg-card") || /card/i.test(String(e.className))) {
+      return true;
+    }
+    const cs = getComputedStyle(e);
+    const r = e.getBoundingClientRect();
+    const bg = cs.backgroundColor;
+    const shadow = Boolean(cs.boxShadow && cs.boxShadow !== "none");
+    return (
+      r.width >= 140 &&
+      r.height >= 48 &&
+      parseFloat(cs.borderTopLeftRadius) >= 6 &&
+      parseFloat(cs.paddingTop) >= 8 &&
+      (colorKey(bg) === cardColorKey || shadow)
+    );
+  };
   for (const g of Array.from(host.querySelectorAll("*"))) {
     if (!visible(g) || getComputedStyle(g).display !== "grid") continue;
     const gcs = getComputedStyle(g);
     // 撑满剩余高度的分栏工作区（grid 自身 flex-grow > 0）不是内容驱动的卡片墙
     if (parseFloat(gcs.flexGrow) > 0) continue;
     const kids = Array.from(g.children).filter(
-      (e) =>
-        visible(e) &&
-        (e.matches(".n-card, .pg-card") || /card/i.test(String(e.className))),
+      (e) => visible(e) && looksLikeCard(e),
     );
     if (kids.length < 2) continue;
     cardGridAudit.grids++;
     cardGridAudit.cards += kids.length;
-    if (gcs.alignItems === "stretch" || gcs.alignItems === "normal") {
-      cardGridAudit.violations.push(`${sel(g)} align-items=${gcs.alignItems}`);
-    }
+    let sameRow = false;
     for (const a of kids) {
       const ab = box(a);
       for (const b of kids) {
         if (a === b) continue;
         const bb = box(b);
         const overlapY = Math.min(ab.b, bb.b) - Math.max(ab.t, bb.t);
-        if (
-          overlapY > Math.min(ab.h, bb.h) * 0.5 &&
-          Math.abs(ab.t - bb.t) > 1
-        ) {
-          cardGridAudit.violations.push(
-            `${sel(a)} top=${r1(ab.t)} vs ${sel(b)} top=${r1(bb.t)}`,
-          );
+        if (overlapY > Math.min(ab.h, bb.h) * 0.5) {
+          sameRow = true;
+          if (Math.abs(ab.t - bb.t) > 1) {
+            cardGridAudit.violations.push(
+              `${sel(a)} top=${r1(ab.t)} vs ${sel(b)} top=${r1(bb.t)}`,
+            );
+          }
         }
       }
+    }
+    if (
+      sameRow &&
+      (gcs.alignItems === "stretch" || gcs.alignItems === "normal")
+    ) {
+      cardGridAudit.violations.push(`${sel(g)} align-items=${gcs.alignItems}`);
     }
   }
   // F 开关（§8.5 开关不变形）：所有可见开关轨道统一 40×22，不得被拉成长胶囊或压扁
@@ -686,6 +726,160 @@ const P_WIDTHS = (process.env.NARROW_PAGE_WIDTHS || "1440x900,760x900,390x844")
     const [w, h] = s.split("x").map(Number);
     return { w, h };
   });
+const THEME_MODES = ["light", "dark"];
+const THEME_ACCENTS = [
+  { id: "blue", light: "#3568d8", dark: "#7ba0ff" },
+  { id: "teal", light: "#0e7f7a", dark: "#4fc7bf" },
+  { id: "green", light: "#17784a", dark: "#52d38c" },
+  { id: "amber", light: "#a2570a", dark: "#f2ab5c" },
+  { id: "rose", light: "#b3163f", dark: "#ff7a95" },
+];
+
+/** 量当前主题/强调色真实渲染结果；会被序列化进浏览器。 */
+function measureTheme(req) {
+  const root = document.documentElement;
+  const cs = getComputedStyle(root);
+  const v = (name) => cs.getPropertyValue(name).trim();
+  const vars = {
+    window: v("--hig-window"),
+    canvas: v("--hig-canvas"),
+    card: v("--hig-card"),
+    accent: v("--hig-accent"),
+    onAccent: v("--hig-on-accent"),
+    accentOnTint: v("--hig-accent-on-tint"),
+    selected: v("--hig-selected"),
+    m3Primary: v("--m3-primary"),
+    m3OnPrimary: v("--m3-on-primary"),
+  };
+  const out = {
+    mode: root.dataset.theme || "",
+    skin: root.dataset.skin || "",
+    requestedAccent: req.accent,
+    expectedAccent: req.expectedAccent,
+    meta:
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.getAttribute("content")
+        ?.trim()
+        ?.toLowerCase() || "",
+    vars,
+    rendered: {},
+    violations: [],
+  };
+  const push = (msg) => out.violations.push(msg);
+  if (out.mode !== req.mode) push(`data-theme=${out.mode} 应为 ${req.mode}`);
+  if (out.skin !== "hig") push(`data-skin=${out.skin} 应为 hig`);
+  for (const k of [
+    "window",
+    "canvas",
+    "card",
+    "accent",
+    "onAccent",
+    "accentOnTint",
+    "selected",
+  ]) {
+    if (!vars[k]) push(`缺变量 ${k}`);
+  }
+  if (
+    req.expectedAccent &&
+    vars.accent.toLowerCase() !== req.expectedAccent.toLowerCase()
+  ) {
+    push(
+      `--hig-accent=${vars.accent} 应为 ${req.expectedAccent}（${req.mode}/${req.accent}）`,
+    );
+  }
+  if (vars.m3Primary.toLowerCase() !== vars.accent.toLowerCase()) {
+    push(`--m3-primary=${vars.m3Primary} 未桥接 --hig-accent=${vars.accent}`);
+  }
+  if (vars.m3OnPrimary.toLowerCase() !== vars.onAccent.toLowerCase()) {
+    push(
+      `--m3-on-primary=${vars.m3OnPrimary} 未桥接 --hig-on-accent=${vars.onAccent}`,
+    );
+  }
+  if (out.meta !== vars.window.toLowerCase()) {
+    push(`meta theme-color=${out.meta} 应为 --hig-window=${vars.window}`);
+  }
+  const parse = (input) => {
+    if (!input) return null;
+    const d = document.createElement("div");
+    d.style.color = input;
+    document.body.appendChild(d);
+    const c = getComputedStyle(d).color;
+    d.remove();
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(",").map((x) => parseFloat(x));
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const same = (a, b) =>
+    a &&
+    b &&
+    Math.abs(a.r - b.r) < 1.5 &&
+    Math.abs(a.g - b.g) < 1.5 &&
+    Math.abs(a.b - b.b) < 1.5;
+  const lum = (c) => {
+    const f = (x) => {
+      const y = x / 255;
+      return y <= 0.03928 ? y / 12.92 : Math.pow((y + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  const ratio = (a, b) => {
+    const la = lum(a);
+    const lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const blend = (fg, bg) => ({
+    r: fg.r * fg.a + bg.r * (1 - fg.a),
+    g: fg.g * fg.a + bg.g * (1 - fg.a),
+    b: fg.b * fg.a + bg.b * (1 - fg.a),
+    a: 1,
+  });
+  const header = document.querySelector(".app-header");
+  const layout = document.querySelector(".n-layout");
+  const cards = Array.from(document.querySelectorAll(".n-card")).filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+  const card = cards[0] || null;
+  out.rendered = {
+    headerBg: header ? getComputedStyle(header).backgroundColor : "",
+    layoutBg: layout ? getComputedStyle(layout).backgroundColor : "",
+    cardBg: card ? getComputedStyle(card).backgroundColor : "",
+    cards: cards.length,
+  };
+  if (!header) push("缺 .app-header");
+  else if (!same(parse(out.rendered.headerBg), parse(vars.window))) {
+    push(`顶栏背景 ${out.rendered.headerBg} 应为 window ${vars.window}`);
+  }
+  if (!layout) push("缺 .n-layout");
+  else if (!same(parse(out.rendered.layoutBg), parse(vars.canvas))) {
+    push(`.n-layout 背景 ${out.rendered.layoutBg} 应为 canvas ${vars.canvas}`);
+  }
+  if (!card) push("缺可见 .n-card");
+  else if (!same(parse(out.rendered.cardBg), parse(vars.card))) {
+    push(`.n-card 背景 ${out.rendered.cardBg} 应为 card ${vars.card}`);
+  }
+  const accent = parse(vars.accent);
+  const onAccent = parse(vars.onAccent);
+  const tint = parse(vars.accentOnTint);
+  const selected = parse(vars.selected);
+  const cardBg = parse(vars.card);
+  if (accent && onAccent) {
+    out.contrastOnAccent = Math.round(ratio(onAccent, accent) * 100) / 100;
+    if (out.contrastOnAccent < 4.5) {
+      push(`on-accent 对比度 ${out.contrastOnAccent} < 4.5`);
+    }
+  }
+  if (tint && selected && cardBg) {
+    out.contrastOnTint =
+      Math.round(ratio(tint, blend(selected, cardBg)) * 100) / 100;
+    if (out.contrastOnTint < 4.5) {
+      push(`accent-on-tint 对比度 ${out.contrastOnTint} < 4.5`);
+    }
+  }
+  return out;
+}
 
 const report = [];
 let token = "";
@@ -837,12 +1031,59 @@ try {
     }
     await ctx.close();
   }
+
+  // 主题真实渲染：明暗 × 5 个强调色，各开一个干净上下文读 /geo/domain
+  for (const mode of THEME_MODES) {
+    for (const accent of THEME_ACCENTS) {
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        ignoreHTTPSErrors: true,
+        deviceScaleFactor: 1,
+      });
+      await ctx.addInitScript(
+        ({ tk, m, a }) => {
+          window.localStorage.setItem("LANDSCAPE_TOKEN", tk);
+          window.localStorage.setItem(
+            "landscape.theme",
+            JSON.stringify({ mode: m }),
+          );
+          window.localStorage.setItem("landscape.accent", a);
+        },
+        { tk: token, m: mode, a: accent.id },
+      );
+      const page = await ctx.newPage();
+      try {
+        await page.goto(`${PAGE_BASE}/geo/domain`, {
+          waitUntil: "domcontentloaded",
+        });
+        await page.waitForTimeout(SETTLE);
+        const m = await page.evaluate(measureTheme, {
+          mode,
+          accent: accent.id,
+          expectedAccent: mode === "dark" ? accent.dark : accent.light,
+        });
+        report.push({
+          tag: `theme-${mode}`,
+          accent: accent.id,
+          themeAudit: m,
+        });
+      } catch (e) {
+        report.push({
+          tag: `theme-${mode}`,
+          accent: accent.id,
+          error: String(e).slice(0, 200),
+        });
+      }
+      await ctx.close();
+    }
+  }
 } finally {
   await browser.close();
   await stopVite();
 }
 
 const isPage = (r) => String(r.tag || "").startsWith("page-");
+const isTheme = (r) => String(r.tag || "").startsWith("theme-");
 const bad = report.filter(
   (r) =>
     r.error ||
@@ -858,14 +1099,18 @@ const bad = report.filter(
     (r.cardGridAudit && r.cardGridAudit.violations.length) ||
     (r.switchAudit && r.switchAudit.violations.length) ||
     (r.settingRowAudit && r.settingRowAudit.violations.length) ||
-    (r.listAudit && r.listAudit.violations.length),
+    (r.listAudit && r.listAudit.violations.length) ||
+    (r.themeAudit && r.themeAudit.violations.length),
 );
 writeFileSync(OUT, JSON.stringify(report, null, 1));
-const badSide = bad.filter((r) => !isPage(r));
+const badSide = bad.filter((r) => !isPage(r) && !isTheme(r));
+const badTheme = bad.filter(isTheme);
 const badPage = bad.filter(isPage);
 const pageRecs = report.filter(isPage);
+const themeRecs = report.filter(isTheme);
+const sideRecs = report.filter((r) => !isPage(r) && !isTheme(r));
 console.log(
-  `[narrow-layout] 侧栏 ${report.length - pageRecs.length} 个状态 → 违规 ${badSide.length}；页面 ${pageRecs.length} 次（${ROUTES.length} 路由 × ${P_WIDTHS.map((x) => x.w).join("/")}）→ 违规 ${badPage.length}；报告 ${OUT}`,
+  `[narrow-layout] 侧栏 ${sideRecs.length} 个状态 → 违规 ${badSide.length}；主题 ${themeRecs.length} 组 → 违规 ${badTheme.length}；页面 ${pageRecs.length} 次（${ROUTES.length} 路由 × ${P_WIDTHS.map((x) => x.w).join("/")}）→ 违规 ${badPage.length}；报告 ${OUT}`,
 );
 for (const r of bad) {
   const bits = [];
@@ -897,9 +1142,14 @@ for (const r of bad) {
     bits.push(`setting ${sr}`);
   for (const li of r.listAudit?.violations.slice(0, 4) || [])
     bits.push(`list ${li}`);
-  console.log(`  ✗ ${r.tag} ${r.route ?? r.path} · ${bits.join(" | ")}`);
+  for (const t of r.themeAudit?.violations.slice(0, 4) || [])
+    bits.push(`theme ${t}`);
+  const who = r.route ?? r.path ?? (r.accent ? `accent=${r.accent}` : "");
+  console.log(`  ✗ ${r.tag} ${who} · ${bits.join(" | ")}`);
 }
-for (const r of report.filter((x) => !bad.includes(x) && !isPage(x))) {
+for (const r of report.filter(
+  (x) => !bad.includes(x) && !isPage(x) && !isTheme(x),
+)) {
   console.log(
     `  ✓ ${r.tag} ${r.path} · 按钮 ${r.buttons} 行 ${r.rows} · nav 溢出 ${r.overflow.nav} scroll 溢出 ${r.overflow.scroll}`,
   );

@@ -7,7 +7,7 @@
 | --- | --- | --- | --- | --- |
 | 4 | R-05d8223a | 人工 | — | > **每轮任务开始必须先完整读一遍本文件；收尾时逐条对照勾选。** |
 | 5 | R-bc77dc08 | 人工 | — | > 与本文件冲突的旧实现、旧截图、旧口头结论一律以本文件为准；需要变更规则时，先改本文件再改代码。 |
-| 11 | R-22008beb | 部分 | vitest:src/lib/rules_batch41.test.ts:theme+palettes+cover+light+dark+and+every+accent+preset | - 同时适用于浅色/深色主题与各皮肤；不得只为当前皮肤做一套。 |
+| 11 | R-22008beb | 有闸 | vitest:src/lib/rules_batch41.test.ts:theme+palettes+cover+light+dark+and+every+accent+preset vitest:src/lib/rules_batch45.test.ts:audits+five+accent+presets+in+light+and+dark+mode+from+real+computed+styles gate:narrow-layout | - 同时适用于浅色/深色主题与各皮肤；不得只为当前皮肤做一套。 |
 | 15 | R-50b96605 | 有闸 | script:scripts/check_ui_rules.py | 1. **度量严守**：间距、圆角、控件高、字号只取 §7 与 `docs/design/ui-control-baseline.md` 的档位，设计稿与实现同读一套数；不得为某页临时造值。凡"量出来"的结论必须附读数（… |
 | 22 | R-e2f23c25 | 有闸 | vitest:src/lib/rules_batch39.test.ts:app+marks+use+recorded+official+shapes+without+letter+placeholders | 1. 每个应用必须使用**官方品牌图形**重绘，不得自创几何符号、不得拿首字母代替。 |
 | 26 | R-937f462e | 有闸 | script:scripts/check_ui_rules.py | 5. 官方图形来源必须可追溯，写进组件注释或本文件： |
@@ -29,7 +29,7 @@
 | 88 | R-7fbaf27c | 有闸 | vitest:src/lib/rules_batch40.test.ts:same-level+left+edges+keep+zero+horizontal+offsets vitest:src/lib/rules_batch43.test.ts:page+left+edge+runtime+audit+stays+wired gate:narrow-layout vitest:src/lib/rules_batch44.test.ts:defaults+to+1440+760+390+and+lets+geo+panes+keep+content+height+when+empty | 2. 同一层级左边缘必须对齐：页头标题、状态卡、页签、正文卡片、列表项左边缘共线。 |
 | 89 | R-74d0b1c2 | 有闸 | script:scripts/check_ui_rules.py | 3. 卡片、列表项、输入框、页签使用同一圆角档位；同类元素圆角必须一致。 |
 | 90 | R-c4ae0bd7 | 有闸 | vitest:src/lib/rules_batch40.test.ts:config+cards+use+twelve-column+spans | 4. 卡片宽度由内容决定：按 12 栏跨 5/6/7/12，禁止“比较空就一律半宽”，也禁止把两列写死成 566/566。12 栏只给确实需要横向展开的内容（4 张背景图、4 个滑杆、双列表单）；单列短表单不拉满整行。 |
-| 91 | R-70ce744c | 部分 | vitest:src/lib/rules_batch40.test.ts:card+rows+align+to+top+with+natural+heights vitest:src/lib/rules_batch43.test.ts:card+grids+keep+natural+height+top+alignment gate:narrow-layout vitest:src/lib/rules_batch44.test.ts:defaults+to+1440+760+390+and+lets+geo+panes+keep+content+height+when+empty | 5. 同一行卡片高度按各自内容，顶部对齐；不得为凑等高把空白拉进短卡。 |
+| 91 | R-70ce744c | 有闸 | vitest:src/lib/rules_batch40.test.ts:card+rows+align+to+top+with+natural+heights vitest:src/lib/rules_batch43.test.ts:card+grids+keep+natural+height+top+alignment gate:narrow-layout vitest:src/lib/rules_batch44.test.ts:defaults+to+1440+760+390+and+lets+geo+panes+keep+content+height+when+empty vitest:src/lib/rules_batch45.test.ts:only+judges+card+grids+that+actually+place+cards+on+the+same+row | 5. 同一行卡片高度按各自内容，顶部对齐；不得为凑等高把空白拉进短卡。 |
 | 94 | R-2fa5a2e2 | 部分 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs vitest:src/lib/rules_batch44.test.ts:switch+setting+row+and+vertical+list+audits+stay+wired | 8. 窄窗口必须单独验收：侧栏折叠、按钮轮廓统一、分隔线对齐、边距不被压缩、文字不截断、开关不变形。 |
 | 95 | R-ee98c0ed | 有闸 | script:scripts/check_ui_rules.py | 9. 表格密度只按行内容判定：单行 40、表头 36、真实主副两行 56；禁止 32/33/45/59 等 padding 凑出来的行高。副文本与相邻列重复时删副文本，不得抬成 56。单元格左右内距统一 12；窄窗口只允… |
 | 96 | R-1eff5fb4 | 有闸 | script:scripts/check_ui_rules.py | 10. 页面是纵向滚动内容，卡片不得被 flex 压缩：`.pg-page` 的直接子项必须 `flex: 0 0 auto`，卡片高度随内容增长。禁止用 `overflow: hidden` 把超出内容裁掉；发现内容被… |
