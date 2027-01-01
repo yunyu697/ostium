@@ -172,6 +172,11 @@ function standbyLabel(scope?: EgressScope | null): string {
   return egressLabel(scope.standby_egress);
 }
 
+function budgetLabel(scope?: EgressScope | null): string {
+  if (!scope || scope.switch_count_1h == null) return "—";
+  return t("wiring.budget_value", { n: scope.switch_count_1h });
+}
+
 function scopeLabel(scope: EgressScope): string {
   const key = `wiring.scope_kind_${scope.scope_kind}`;
   return te(key) ? t(key) : scope.scope_kind;
@@ -668,11 +673,7 @@ const anchor_steps = computed(() => [
               <span class="k">{{ t("wiring.switch_budget") }}</span>
             </div>
             <div class="v">
-              {{
-                t("wiring.budget_value", {
-                  n: firstScope?.switch_count_1h ?? 0,
-                })
-              }}
+              {{ budgetLabel(firstScope) }}
             </div>
             <div class="f">
               {{ t("wiring.last_switch") }}:

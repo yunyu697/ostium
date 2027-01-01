@@ -440,7 +440,7 @@ function openEdit() {
           <span class="k">{{ t("flow.detail.stat_hits") }}</span>
         </div>
         <div class="v" :class="{ 'is-text': !hitsAvailable }">
-          {{ hitsAvailable ? (hits?.total ?? 0) : "—" }}
+          {{ hitsAvailable && hits?.total != null ? hits.total : "—" }}
         </div>
         <div class="f">{{ t("flow.detail.stat_hits_foot") }}</div>
       </div>
@@ -452,7 +452,7 @@ function openEdit() {
           </span>
           <span class="k">{{ t("flow.detail.stat_targets") }}</span>
         </div>
-        <div class="v">{{ flow?.flow_targets.length ?? 0 }}</div>
+        <div class="v">{{ flow ? flow.flow_targets.length : "—" }}</div>
         <div class="f">
           {{ targetSummary(flow ?? ({ flow_targets: [] } as any)) }}
         </div>
@@ -465,7 +465,9 @@ function openEdit() {
           </span>
           <span class="k">{{ t("flow.detail.stat_updated") }}</span>
         </div>
-        <div class="v is-text">{{ clock(flow?.update_at ?? 0) }}</div>
+        <div class="v is-text">
+          {{ flow?.update_at ? clock(flow.update_at) : "—" }}
+        </div>
         <div class="f">
           {{
             isDefault

@@ -444,12 +444,11 @@ async function saveWanConfig() {
         <h1 class="pg-title">{{ t("speedtest.title") }}</h1>
         <div class="pg-lede">{{ t("speedtest.lede") }}</div>
       </div>
-      <NButton size="small" :disabled="!snapshot.supported" @click="openParams">
+      <NButton :disabled="!snapshot.supported" @click="openParams">
         {{ t("speedtest.btn_params") }}
       </NButton>
       <NButton
         type="primary"
-        size="small"
         :loading="busy"
         :disabled="!snapshot.supported"
         @click="runWan"

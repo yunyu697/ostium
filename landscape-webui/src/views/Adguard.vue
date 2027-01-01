@@ -449,7 +449,6 @@ onMounted(async () => {
         <!-- 主色只给唯一入口：本页没有保存线，所有配置都在 AdGuard 自己的面板里改 -->
         <NButton
           v-if="!snapshot.installed"
-          size="small"
           type="primary"
           :loading="busy === 'install' || updateBusy"
           @click="openUpdatePanel"
@@ -458,7 +457,6 @@ onMounted(async () => {
         </NButton>
         <NButton
           v-else
-          size="small"
           type="primary"
           :disabled="!snapshot.running"
           @click="openPortal"
@@ -468,7 +466,6 @@ onMounted(async () => {
         <!-- 服务启停是对象级动作，与入口并列，不进任何段头 -->
         <NButton
           v-if="snapshot.installed"
-          size="small"
           :disabled="Boolean(busy)"
           :loading="busy === 'start' || busy === 'stop'"
           @click="toggleRunning"
@@ -477,7 +474,6 @@ onMounted(async () => {
         </NButton>
         <NButton
           v-if="snapshot.installed"
-          size="small"
           :loading="updateBusy"
           :disabled="updateBusy"
           @click="openUpdatePanel"

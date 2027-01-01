@@ -1315,6 +1315,34 @@ mod tests {
     }
 
     #[test]
+    fn dataplane_apply_keeps_management_access_untouched() {
+        let script = render_nft_script(&[]);
+        assert_eq!(script.matches("hook ").count(), 1);
+        assert!(script.contains("hook forward"));
+        assert!(!script.contains("hook input"));
+        assert!(!script.contains("hook output"));
+        assert!(!script.contains("flush ruleset"));
+        assert!(!script.contains("ostium_mgmt"));
+        assert!(
+            script
+                .lines()
+                .filter(|line| line.contains(" drop"))
+                .all(|line| line.contains(" forward "))
+        );
+
+        // 生产代码只替换本模块的独立 nft 表；不调用管理白名单建表、不改管理端口、不整表清空。
+        let source = include_str!("device_guard.rs");
+        let production = source.split("#[cfg(test)]").next().unwrap();
+        assert!(!production.contains("ostium_mgmt"));
+        assert!(!production.contains("hook input"));
+        assert!(!production.contains("build_nft_script"));
+        assert!(!production.contains("https_port"));
+        assert!(!production.contains("listen_port"));
+        assert!(!production.contains("flush ruleset"));
+        assert!(production.contains("run_nft_script(&format!(\"delete table inet {NFT_TABLE}\"))"));
+    }
+
+    #[test]
     fn empty_controls_still_rebuild_empty_table() {
         let script = render_nft_script(&[]);
         assert!(!script.contains("delete table"));

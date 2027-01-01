@@ -332,7 +332,6 @@ async function download(item: CaptureItem) {
       <PageFresh @refresh="refresh" />
       <NButton
         type="primary"
-        size="small"
         :disabled="!snapshot.supported"
         @click="openStart"
       >

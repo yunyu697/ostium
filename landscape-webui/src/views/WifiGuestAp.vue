@@ -442,7 +442,6 @@ onUnmounted(() => {
             }}
           </span>
           <NButton
-            size="small"
             quaternary
             :disabled="changed_count === 0 || Boolean(busy)"
             @click="discard"
@@ -450,7 +449,6 @@ onUnmounted(() => {
             {{ t("wifi_guest_ap.discard") }}
           </NButton>
           <NButton
-            size="small"
             type="primary"
             :disabled="changed_count === 0"
             :loading="busy === 'apply'"

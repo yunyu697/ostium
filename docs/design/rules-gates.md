@@ -16,7 +16,7 @@
 | 43 | R-5798c6b8 | 有闸 | vitest:src/lib/apps/update_panels.test.ts:every+update+panel+shows+the+five+fields test:landscape-webserver:adguard_releases_expose_github_source test:landscape-webserver:frp_releases_expose_github_source | 4. 更新面板以 mihomo 内核面板为模板，按应用实际能力增减项目。所有面板必须包含：**当前版本、官方最新版本、更新源、指定版本选择器、更新提醒开关**。 |
 | 51 | R-866891ff | 有闸 | vitest:src/lib/apps/update_panels.test.ts:checking+locks+button+and+blocks+duplicate+clicks | 7. 检查期间按钮进入 loading，禁止重复点击；超时或失败给出可读错误。 |
 | 52 | R-469a12d1 | 人工 | — | 8. 页头按钮与图标按钮必须同高、同圆角、同内边距；不允许“有的有轮廓、有的没轮廓”。 |
-| 58 | R-c8c38162 | 部分 | vitest:src/lib/apps/status.test.ts:missing+status+reads+render+dash+not+zero vitest:src/lib/apps/status.test.ts:status+cards+show+dash+for+missing+main+values | 3. 主值缺失显示 `—`，不得把缺失值伪装成 `0` 或空字符串。 |
+| 58 | R-c8c38162 | 有闸 | vitest:src/lib/apps/status.test.ts:missing+status+reads+render+dash+not+zero vitest:src/lib/apps/status.test.ts:status+cards+show+dash+for+missing+main+values vitest:src/lib/apps/status_cards.test.ts:no+stat+card+main+value+falls+back+to+zero+or+empty | 3. 主值缺失显示 `—`，不得把缺失值伪装成 `0` 或空字符串。 |
 | 64 | R-33fa675a | 人工 | — | 1. 同一页面只允许一套页签，禁止顶部一套、正文再一套。 |
 | 65 | R-2183bc79 | 有闸 | script:scripts/check_ui_rules.py | 2. 选中态只有一种方案：**选中 = primary-container 底 + primary 文字；未选中 = 透明底 + 中性文字**。禁止有的页签“白底浅蓝字”、有的“浅蓝底白字”混用。 |
 | 66 | R-b751b965 | 有闸 | script:scripts/check_ui_rules.py | 3. 所有页签同高、同圆角、同左右内边距、同字重；选中态不得改变尺寸造成跳动。 |
@@ -33,7 +33,7 @@
 | 94 | R-2fa5a2e2 | 人工 | — | 8. 窄窗口必须单独验收：侧栏折叠、按钮轮廓统一、分隔线对齐、边距不被压缩、文字不截断、开关不变形。 |
 | 95 | R-ee98c0ed | 有闸 | script:scripts/check_ui_rules.py | 9. 表格密度只按行内容判定：单行 40、表头 36、真实主副两行 56；禁止 32/33/45/59 等 padding 凑出来的行高。副文本与相邻列重复时删副文本，不得抬成 56。单元格左右内距统一 12；窄窗口只允… |
 | 96 | R-1eff5fb4 | 有闸 | script:scripts/check_ui_rules.py | 10. 页面是纵向滚动内容，卡片不得被 flex 压缩：`.pg-page` 的直接子项必须 `flex: 0 0 auto`，卡片高度随内容增长。禁止用 `overflow: hidden` 把超出内容裁掉；发现内容被… |
-| 97 | R-f9091e00 | 部分 | script:scripts/check_ui_rules.py | 11. 页头与状态卡的动作按钮统一 32 高点击区；`text` 型危险按钮只用于表格行内操作，不得放页头/状态卡做成 13 高点击区。 |
+| 97 | R-f9091e00 | 有闸 | script:scripts/check_ui_rules.py | 11. 页头与状态卡的动作按钮统一 32 高点击区；`text` 型危险按钮只用于表格行内操作，不得放页头/状态卡做成 13 高点击区。 |
 | 102 | R-94a25d35 | 人工 | — | 2. 展开态分组标题、子项、分隔线的左右缩进必须统一；不允许有的分组有边框、有的没有。 |
 | 104 | R-d2ff5bd9 | 有闸 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 | 4. 侧栏每一项都可点击进入对应页面；当前项高亮必须持续，不能点完就消失。 |
 | 105 | R-42ced2d9 | 有闸 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs | 5. 窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位。 |
@@ -100,7 +100,7 @@
 | 268 | R-785e2518 | 有闸 | test:landscape-webserver:portal_auth_rejects_missing_bad_expired_cross_app_and_reused_ticket test:landscape-webserver:portal_ticket_is_exchanged_for_a_scoped_cookie | - 鉴权固定两段：一次性票据 60 秒 → 303 换 8 小时 HttpOnly Cookie `ostium_portal_<id>`（`Path=/portal/<id>/`、`Secure`、`SameSite=… |
 | 269 | R-f639e13f | 有闸 | test:landscape-webserver:portal_proxy_limits_and_client_policy_are_wired test:landscape-webserver:portal_proxy_rejects_body_over_thirty_two_mib test:landscape-webserver:portal_client_does_not_follow_upstream_redirects test:landscape-webserver:rewrite_location_adds_the_portal_prefix test:landscape-webserver:set_cookie_path_is_scoped_to_portal test:landscape-webserver:location_is_rewritten_to_portal_prefix | - 上游 3xx 必须原样返回：反代客户端 `redirect` 策略固定 `none`，只改写 `Location` 与 `Set-Cookie` 的 Path；禁止服务端替浏览器跟跳。请求体上限 32 MiB、上游超… |
 | 270 | R-dbdae0cc | 有闸 | script:scripts/check_rule_static.py test:landscape-webserver:loopback_only_upstream_requires_proxy_mode | - 直连模式只登记入口、不接管登录；上游只监听 `127.0.0.1` 的应用必须用代理模式。健康只看端口可连，不得把 TCP 通当成应用可用。 |
-| 275 | R-f6c30543 | 部分 | test:landscape-webserver:nft_script_blocks_mac_and_addresses_but_not_management test:landscape-webserver:empty_controls_still_rebuild_empty_table | - 管控只阻断 `forward`，不改 `input`：被暂停、隔离或时间表窗口外的设备仍必须能打开 Ostium 管理页；不得用全局断网或改管理端口实现。 |
+| 275 | R-f6c30543 | 部分 | test:landscape-webserver:nft_script_blocks_mac_and_addresses_but_not_management test:landscape-webserver:empty_controls_still_rebuild_empty_table test:landscape-webserver:dataplane_apply_keeps_management_access_untouched | - 管控只阻断 `forward`，不改 `input`：被暂停、隔离或时间表窗口外的设备仍必须能打开 Ostium 管理页；不得用全局断网或改管理端口实现。 |
 | 276 | R-67b083bd | 有闸 | test:landscape-webserver:fixed_pause_deadlines_are_exact test:landscape-webserver:tomorrow_deadline_lands_on_next_local_midnight test:landscape-webserver:four_modes_are_exclusive_pause_duration_isolate_no_expiry_and_resume_clears test:landscape-webserver:empty_controls_still_rebuild_empty_table | - 四种模式固定为 `pause` / `isolate` / `schedule` / `quota`，同一设备只能有一条控制，模式之间互斥。暂停必须带时长（30 分钟、1 小时、到明天本地零点），隔离无到期需手动恢复… |
 | 277 | R-33667fc2 | 有闸 | test:landscape-webserver:schedule_window_is_half_open_and_rejects_out_of_range_minutes test:landscape-webserver:schedule_window_handles_same_day_and_cross_midnight test:landscape-webserver:schedule_rejects_empty_or_equal_windows | - 时间表语义是“允许上网窗口”，不是“暂停窗口”：只有落在 `days`（0=周一…6=周日）与 `[start_minute, end_minute)` 内才放行；`start > end` 表示跨午夜（如 20:0… |
 | 278 | R-09562323 | 有闸 | test:landscape-webserver:quota_rejects_zero_limit test:landscape-webserver:quota_usage_sums_and_saturates_and_tick_keeps_state_on_query_failure | - 配额语义是“本地自然日字节上限”：`quota.limit_bytes` 必须大于 0；用量按设备当前 IPv4 与全部 IPv6 汇总当日连接历史的上下行字节（`ingress + egress`），`used >… |

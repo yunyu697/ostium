@@ -632,7 +632,6 @@ onMounted(async () => {
         <!-- 页头顺序：刷新 → 检查更新 → 启动/停止；配置保存独立成组 -->
         <NButton
           v-if="snapshot.installed"
-          size="small"
           :loading="updateBusy"
           :disabled="updateBusy"
           @click="openUpdatePanel(false)"
@@ -641,7 +640,6 @@ onMounted(async () => {
         </NButton>
         <NButton
           v-if="snapshot.installed"
-          size="small"
           :disabled="Boolean(busy)"
           :loading="busy === 'start' || busy === 'stop'"
           @click="toggleRunning"
@@ -656,17 +654,11 @@ onMounted(async () => {
                 : t("mosquitto.saved_none")
             }}
           </span>
-          <NButton
-            size="small"
-            quaternary
-            :disabled="changed_count === 0"
-            @click="discard"
-          >
+          <NButton quaternary :disabled="changed_count === 0" @click="discard">
             {{ t("mosquitto.discard") }}
           </NButton>
           <NButton
             v-if="snapshot.installed"
-            size="small"
             type="primary"
             :disabled="!canSave"
             :loading="busy === 'save'"
@@ -676,7 +668,6 @@ onMounted(async () => {
           </NButton>
           <NButton
             v-else
-            size="small"
             type="primary"
             :loading="busy === 'install' || updateBusy"
             @click="openUpdatePanel(false)"

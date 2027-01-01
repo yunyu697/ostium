@@ -426,7 +426,11 @@ onMounted(() => {
             <span class="k">{{ t("self_monitor.mem.total_live") }}</span>
           </div>
           <div class="v" style="color: var(--hig-ok)">
-            {{ formatSize(meta?.total_live_bytes ?? 0) }}
+            {{
+              meta?.total_live_bytes != null
+                ? formatSize(meta.total_live_bytes)
+                : "—"
+            }}
           </div>
           <div class="f">
             {{

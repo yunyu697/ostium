@@ -227,6 +227,8 @@ TAG_TOKEN = re.compile(r"<(/?)([a-zA-Z][\w-]*)")
 TABLE_HOSTS = ("n-data-table", "tr", "tbody", "td", "ListTable", "ResponsiveDataTable")
 TABLE_HOST_RE = re.compile(r"<(" + "|".join(TABLE_HOSTS) + r")\b")
 ATTR_RE = re.compile(r"([@:]?[a-zA-Z_][\w:.-]*)(?:\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+))?")
+# 仓内模板混用 PascalCase 的 <NButton> 与 kebab 的 <n-button>，两种都必须进判据。
+NBUTTON_RE = re.compile(r"<(?:n-button|NButton)\b[^>]*>", re.S)
 
 
 def _tag_end(text: str, i: int) -> int:
@@ -270,9 +272,12 @@ def _block_span(text: str, start: int, tag: str):
     return None
 
 
-def _attrs(tag: str, name: str = "n-button") -> dict[str, str | None]:
-    """拆开 <n-button ...> 的属性名→值（去引号；裸属性记 None）。"""
-    body = tag[len("<" + name):]
+def _attrs(tag: str, name: str | None = None) -> dict[str, str | None]:
+    """拆开 <n-button ...>/<NButton ...> 的属性名→值（去引号；裸属性记 None）。"""
+    if name is None:
+        tag_name = re.match(r"<([A-Za-z][\w-]*)", tag)
+        name = tag_name.group(1) if tag_name else "n-button"
+    body = tag[len(name) + 1:]
     body = body[: body.rfind(">")]
     out: dict[str, str | None] = {}
     for m in ATTR_RE.finditer(body):
@@ -291,10 +296,10 @@ def text_danger_errors() -> list[str]:
     errs: list[str] = []
     for f in sorted(SRC.rglob("*.vue")):
         text = f.read_text(encoding="utf-8", errors="ignore")
-        if "<n-button" not in text:
+        if "n-button" not in text and "NButton" not in text:
             continue
         spans = None
-        for m in re.finditer(r"<n-button\b[^>]*>", text, re.S):
+        for m in NBUTTON_RE.finditer(text):
             a = _attrs(m.group(0))
             is_text = (("text" in a and a["text"] in (None, "", "true"))
                        or (":text" in a and a[":text"] == "true"))
@@ -314,38 +319,63 @@ def text_danger_errors() -> list[str]:
 
 
 PG_HEAD_TAG = re.compile(r'<([a-zA-Z][\w-]*)\b[^>]*class="[^"]*\bpg-head\b[^"]*"')
+STATUS_CARD_TAG = re.compile(r'<([a-zA-Z][\w-]*)\b[^>]*class="([^"]*)"')
+STATUS_CSS_SEL = re.compile(r"\.(?:[\w-]+-)?status(?:-actions)?\b")
 SIZE_OFF = re.compile(r"\b(mini|tiny|small|large|huge)\b")
 
 
 def check_pg_head_buttons(files=None) -> list[str]:
-    """R-f9091e00 后半：页头动作按钮统一 32 高点击区。
+    """R-f9091e00 后半：页头与状态卡动作按钮统一 32 高点击区。
 
-    ① 模板：`.pg-head` 里的 `n-button` 不许显式 size=mini/tiny/small/large/huge
-       （medium 缺省即 32）；`text` 型文字链（返回链）不参与按钮组，豁免。
-    ② 样式：选择器同时含 `.pg-head` 与 `n-button` 的 height/min-height 必须 32 或令牌。
+    ① 模板：`.pg-head` 与状态卡（`.pg-card` 且类名以 `-status` 结尾）里的
+       `n-button`/`NButton` 不许显式 size=mini/tiny/small/large/huge
+       （medium 缺省即 32）；`text` 型文字链（返回链）豁免。
+    ② 样式：页头（含 `.pg-head`）或状态卡（含 `.xxx-status`/`.xxx-status-actions`）
+       的 `n-button` 选择器 height/min-height 必须 32 或令牌。
     """
     errs: list[str] = []
     for f in sorted(SRC.rglob("*.vue")):
         text = f.read_text(encoding="utf-8", errors="ignore")
-        if "pg-head" not in text:
+        if "pg-head" not in text and "pg-card" not in text:
             continue
+        blocks: list[tuple[int, int, str]] = []
         for m in PG_HEAD_TAG.finditer(text):
             sp = _block_span(text, m.start(), m.group(1))
-            if not sp:
-                continue
-            base = sp[0]
-            for bm in re.finditer(r"<n-button\b[^>]*>", text[base:sp[1]], re.S):
+            if sp:
+                blocks.append((sp[0], sp[1], "页头"))
+        if "pg-card" in text:
+            for m in STATUS_CARD_TAG.finditer(text):
+                classes = m.group(2).split()
+                if "pg-card" not in classes:
+                    continue
+                if not any(c == "status" or c.endswith("-status") for c in classes):
+                    continue
+                sp = _block_span(text, m.start(), m.group(1))
+                if sp:
+                    blocks.append((sp[0], sp[1], "状态卡"))
+        seen: set[tuple[int, str]] = set()
+        for start, end, where in blocks:
+            for bm in NBUTTON_RE.finditer(text[start:end]):
                 a = _attrs(bm.group(0))
                 if "text" in a or (a.get(":text") or "") == "true":
                     continue
                 size = (a.get("size") or "") + " " + (a.get(":size") or "")
                 if SIZE_OFF.search(size):
-                    line = text.count("\n", 0, base + bm.start()) + 1
-                    errs.append(f"{f.relative_to(SRC).as_posix()}:{line} 页头动作按钮写了 "
-                                f"{size.strip()!r}（28/20/36 高），页头要 32 高点击区")
+                    pos = start + bm.start()
+                    if (pos, where) in seen:
+                        continue
+                    seen.add((pos, where))
+                    line = text.count("\n", 0, pos) + 1
+                    label = "页头" if where == "页头" else "状态卡"
+                    errs.append(f"{f.relative_to(SRC).as_posix()}:{line} {label}动作按钮写了 "
+                                f"{size.strip()!r}（28/20/36 高），{label}要 32 高点击区")
     for rel, text in (files if files is not None else _files()):
         for sel, body in _rules(text):
-            if ".pg-head" not in sel or "n-button" not in sel:
+            if "n-button" not in sel:
+                continue
+            is_head = ".pg-head" in sel
+            is_status = bool(STATUS_CSS_SEL.search(sel))
+            if not (is_head or is_status):
                 continue
             for d in DECL.finditer(body):
                 prop = d.group(1).lower()
@@ -356,7 +386,8 @@ def check_pg_head_buttons(files=None) -> list[str]:
                     continue
                 for n in PX.findall(val):
                     if float(n) != 32.0:
-                        errs.append(f"{rel} · {sel} · {prop}:{n}px（页头按钮须 32 高）")
+                        where = "页头" if is_head else "状态卡"
+                        errs.append(f"{rel} · {sel} · {prop}:{n}px（{where}按钮须 32 高）")
     return errs
 
 
@@ -817,6 +848,9 @@ def self_test() -> int:
                       '<n-button text type="error">删</n-button></template></ListTable></template>\n',
                       encoding="utf-8")
         expect("danger_text_in_listtable", text_danger_errors(), False)
+        dv.write_text('<template><div class="app-card"><NButton text type="error">卸载</NButton>'
+                      '</div></template>\n', encoding="utf-8")
+        expect("danger_text_upper_card", text_danger_errors(), True)
         dv.unlink()
         # 页头动作按钮 32 高（R-f9091e00 后半）：small/large 红，缺省与 text 返回链绿，CSS 写 38 红
         hv = page / "views/HeadBtn.vue"
@@ -841,6 +875,21 @@ def self_test() -> int:
             [("x.vue", ".pg-head .pg-actions .n-button { height: var(--hig-ctl-h); }")]), False)
         expect("pghead_css_other", check_pg_head_buttons(
             [("x.vue", ".x-other .n-button { height: 38px; }")]), False)
+        hv.write_text('<template><div class="pg-head"><NButton size="small">存</NButton>'
+                      '</div></template>\n', encoding="utf-8")
+        expect("pghead_upper_small", check_pg_head_buttons([]), True)
+        hv.write_text('<template><section class="pg-card frp-status">'
+                      '<div class="frp-status-actions"><NButton size="small">启</NButton></div>'
+                      '</section></template>\n', encoding="utf-8")
+        expect("statuscard_upper_small", check_pg_head_buttons([]), True)
+        hv.write_text('<template><section class="pg-card frp-status">'
+                      '<div class="frp-status-actions"><NButton>启</NButton></div>'
+                      '</section></template>\n', encoding="utf-8")
+        expect("statuscard_default", check_pg_head_buttons([]), False)
+        expect("statuscard_css_38", check_pg_head_buttons(
+            [("x.vue", ".frp-status-actions .n-button { height: 38px; }")]), True)
+        expect("statuscard_css_32", check_pg_head_buttons(
+            [("x.vue", ".frp-status-actions .n-button { height: 32px; }")]), False)
         hv.unlink()
         # 同区按钮轮廓混排（R-1b04da42）：有轮廓 + 无轮廓红，同族绿，非动作区不判
         ov = page / "views/OutlineMix.vue"

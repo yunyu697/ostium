@@ -662,17 +662,11 @@ onMounted(async () => {
                 : t("guard.saved_none")
             }}
           </span>
-          <NButton
-            size="small"
-            quaternary
-            :disabled="changed_count === 0"
-            @click="discard"
-          >
+          <NButton quaternary :disabled="changed_count === 0" @click="discard">
             {{ t("guard.discard") }}
           </NButton>
           <NButton
             v-if="snapshot.installed"
-            size="small"
             type="primary"
             :disabled="!can_save"
             :loading="busy === 'save'"
@@ -682,7 +676,6 @@ onMounted(async () => {
           </NButton>
           <NButton
             v-else
-            size="small"
             type="primary"
             :loading="busy === 'install' || updateBusy"
             @click="openUpdatePanel(false)"
