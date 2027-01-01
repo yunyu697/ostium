@@ -51,10 +51,6 @@ const TOKEN_MAP = [
   ["--v0-rail-brand-h", "f-t1", "tree.brand.h"],
   ["--v0-rail-brand-fs", "f-t1", "tree.brand.fontSize"],
   ["--v0-rail-brand-pad-x", "f-t1", "tree.brand.paddingLeft"],
-  ["--v0-rail-chips-pad", "f-t1", "tree.chips.padding"],
-  ["--v0-rail-chips-gap", "f-t1", "tree.chips.gap"],
-  ["--v0-rail-chip-fs", "f-t1", "tree.chip.fontSize"],
-  ["--v0-rail-chip-pad-x", "f-t1", "tree.chip.paddingLeft"],
   ["--v0-rail-grp-fs", "f-t1", "tree.grp.fontSize"],
   ["--v0-rail-grp-pad", "f-t1", "tree.grp.padding"],
   ["--v0-row-tree", "f-t1", "tree.obj.h"],
@@ -66,8 +62,8 @@ const TOKEN_MAP = [
   ["--v0-rail-ic-h", "f-t1", "tree.obj.ic.h"],
   ["--v0-rail-ic-r", "f-t1", "tree.obj.ic.borderRadius"],
   ["--v0-rail-ic-fs", "f-t1", "tree.obj.ic.fontSize"],
-  ["--v0-rail-on-bg", "f-t2", "tree.obj.on.backgroundColor"],
-  ["--v0-rail-on-bar", "f-t2", "tree.obj.on.insetPx"],
+  ["--v0-rail-on-bg", "f-t3", "tree.obj.on.backgroundColor"],
+  ["--v0-rail-on-bar", "f-t3", "tree.obj.on.insetPx"],
   ["--v0-rail-foot-pad", "f-t1", "tree.foot.padding"],
   ["--v0-rail-foot-fs", "f-t1", "tree.foot.fontSize"],
 ];
@@ -118,18 +114,18 @@ async function dump() {
           return el;
         };
         put("tree", fr.querySelector(".tree"), ["paddingLeft", "fontSize"]);
-        // 左栏对象树逐件（N2）：牌 / 筛选行 / 筛选 chip / 组头 / 对象行 / 行内 IC、名称、读数 / 选中态 / 底注
+        // 左栏对象树逐件（N2）：牌 / 查找入口 / 组头 / 对象行 / 行内 IC、名称、读数 / 选中态 / 底注
         put("tree.brand", fr.querySelector(".tree .brand"), [
           "height",
           "paddingLeft",
           "fontSize",
           "fontWeight",
         ]);
-        put("tree.chips", fr.querySelector(".tree .chips"), ["padding", "gap"]);
-        put("tree.chip", fr.querySelector(".tree .chip"), [
+        put("tree.find", fr.querySelector(".tree .find"), [
           "height",
           "paddingLeft",
           "fontSize",
+          "borderRadius",
         ]);
         put("tree.grp", fr.querySelector(".tree .grp"), [
           "fontSize",
