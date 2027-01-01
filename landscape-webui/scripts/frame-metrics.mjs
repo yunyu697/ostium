@@ -114,14 +114,21 @@ async function dump() {
           return el;
         };
         put("tree", fr.querySelector(".tree"), ["paddingLeft", "fontSize"]);
-        // 左栏对象树逐件（N2）：牌 / 查找入口 / 组头 / 对象行 / 行内 IC、名称、读数 / 选中态 / 底注
+        // 左栏对象树逐件（N2）：牌 / 实时筛选行 / 组头 / 对象行 / 行内 IC、名称、读数 / 选中态 / 底注
         put("tree.brand", fr.querySelector(".tree .brand"), [
           "height",
           "paddingLeft",
           "fontSize",
           "fontWeight",
         ]);
-        put("tree.find", fr.querySelector(".tree .find"), [
+        put("tree.rsel", fr.querySelector(".tree .rsel"), [
+          "height",
+          "width",
+          "paddingLeft",
+          "fontSize",
+          "borderRadius",
+        ]);
+        put("tree.rsearch", fr.querySelector(".tree .rsearch"), [
           "height",
           "paddingLeft",
           "fontSize",

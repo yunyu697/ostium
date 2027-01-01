@@ -18,12 +18,31 @@ body{background:#d8dde6;font-family:"Inter","HarmonyOS Sans SC","Microsoft YaHei
 .chip{font-size:11.5px;color:var(--mut);background:var(--line2);border-radius:999px;padding:0 11px;height:30px;display:inline-flex;align-items:center;white-space:nowrap;flex:0 0 auto}
 .chip.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
 .tree-list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
-.find{height:38px;flex:0 0 38px;margin:14px 16px 8px;padding:0 10px;border-radius:8px;background:var(--line2);border:1px solid var(--line);display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);white-space:nowrap}
-.find svg{flex:0 0 14px;color:var(--faint)}
-.find span{flex:1;text-align:left}
-.find kbd{font:inherit;font-size:10px;color:var(--faint);border:1px solid var(--line);background:#fff;border-radius:5px;padding:2px 5px}
-.find.on{background:var(--acc-soft);border-color:#cfdcf7;color:var(--acc)}
-.find.on svg,.find.on kbd{color:var(--acc)}
+.rfilter{position:relative;z-index:5;margin:12px 14px 8px;display:flex;flex-direction:column;gap:6px}
+.rfilter-row{display:flex;align-items:center;gap:6px;height:36px}
+.rsel{width:94px;flex:0 0 94px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--line2);display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 9px;font-size:12px;color:#37414e;white-space:nowrap}
+.rsel svg{flex:0 0 12px;color:var(--faint)}
+.rsel.on{border-color:#cfdcf7;background:var(--acc-soft);color:var(--acc);font-weight:600}
+.rsel.on svg{color:var(--acc)}
+.rsearch{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;gap:6px;padding:0 9px;font-size:12px}
+.rsearch svg{flex:0 0 13px;color:var(--faint)}
+.rph{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#8a929f}
+.rx{flex:0 0 auto;color:var(--faint);font-size:14px;line-height:1}
+.rfilter-meta{display:flex;align-items:center;font-size:11px;line-height:16px;padding:0 2px}
+.rcount{color:var(--faint)}
+.rclear{color:var(--acc);white-space:nowrap}
+.radv{display:inline-flex;align-items:center;gap:4px;color:var(--mut);white-space:nowrap}
+.radv svg{color:var(--faint)}
+.radv.on{color:var(--acc);font-weight:600}
+.radv.on svg{color:var(--acc)}
+.rmenu{position:absolute;left:0;top:42px;width:156px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(22,27,35,.14);padding:6px;z-index:10}
+.rmi{height:32px;border-radius:6px;display:flex;align-items:center;justify-content:space-between;padding:0 9px;font-size:12px;color:#37414e}
+.rmi .c{font-size:11px;color:var(--faint)}
+.rmi.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.rmi.on .c{color:var(--acc)}
+.rempty{padding:56px 18px;text-align:center;color:var(--mut);font-size:11.5px;line-height:1.7;display:flex;flex-direction:column;align-items:center;gap:6px}
+.rempty .rt{font-size:13px;font-weight:650;color:var(--txt)}
+.rempty .btn{margin-top:6px}
 .grp{font-size:11px;color:var(--faint);letter-spacing:.05em;padding:15px 20px 5px}
 .obj{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;font-size:13px;color:#37414e}
 .obj .ic{width:28px;height:22px;flex:0 0 28px;border-radius:5px;background:#eef1f6;font-size:10px;color:#5c6675;display:flex;align-items:center;justify-content:center;font-weight:600}
@@ -36,6 +55,7 @@ body{background:#d8dde6;font-family:"Inter","HarmonyOS Sans SC","Microsoft YaHei
 .finder-scrim{position:absolute;inset:0;z-index:20;background:rgba(22,27,35,.3);display:flex;align-items:center;justify-content:center}
 .finder{width:1080px;height:1200px;background:var(--panel);border-radius:18px;box-shadow:0 24px 70px rgba(22,27,35,.2);display:flex;flex-direction:column;overflow:hidden}
 .finder-h{height:72px;flex:0 0 72px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line2)}
+.finder-title{flex:0 0 auto;font-size:16px;font-weight:650;color:var(--txt);white-space:nowrap}
 .finder-search{flex:1;height:44px;border:1px solid #dbe1ea;border-radius:10px;padding:0 14px;display:flex;align-items:center;gap:9px;font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden}
 .finder-body{flex:1;min-height:0;display:flex}
 .finder-side{width:244px;flex:0 0 244px;border-right:1px solid var(--line2);padding:18px;overflow:hidden}
