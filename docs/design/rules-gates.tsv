@@ -15,7 +15,7 @@ R-33fa675a	人工		页面只有一套页签属页面结构评审
 R-2183bc79	有闸	script:scripts/check_ui_rules.py	静｜check_tabs(scheme)：三族页签（PageTabs .pg-tabs__item / PageSubnav .pg-subnav a / AppDrawer .seg__item）未选中必须透明底 + 中性字（--hig-text2 或 --m3-on-surface-variant），选中必须 --hig-selected/--m3-primary-container 底 + --hig-accent-on-tint/--m3-on-primary-container 字；模板里新出现的 role=tab 族必须登记，否则红（list-chip 是段头筛选 chip，明确豁免）。自测红样例 5 个：选中底色白、选中文字白、未选中非透明底、缺选中态、未登记族
 R-b751b965	有闸	script:scripts/check_ui_rules.py	静｜check_tabs(stable)：三族页签的选中态规则（含 .seg--sub 变体，按选择器子串匹配）不得写 height/width/padding*/border-radius*/font-weight/font-size/letter-spacing/border-width。先修实现：PageTabs .pg-tabs__item.is-on、PageSubnav .pg-subnav a.is-on、AppDrawer .seg__item[aria-selected] 与 .seg--sub 四处各删 font-weight:600（同字重，只靠底色+文字色区分）。自测 4 样例（选中加字重红、变体选中加内距红、仅配色绿、基础+选中齐绿）
 R-0c047405	人工		页签与内容区左边缘对齐属视觉
-R-1b04da42	无闸待补		测｜同区域按钮有/无轮廓不得混排：需按 .pg-head/.pg-sec__head/.btn-group 分组取 computed border，静态判不了区域归属
+R-1b04da42	有闸	script:scripts/check_ui_rules.py	测｜同区域按钮不得有/无轮廓混排：scan_button_outline_mix() 取 class 含 actions/tools/btn-group/acts/ops/btns 的块内 n-button，text/quaternary/tertiary=无轮廓、default/secondary=有轮廓，实心档(primary/error/warning/info/success)不参与比较；存量 5 实例/4 键入棘轮基线
 R-0b6f2d53	有闸	script:scripts/check_ui_rules.py	静｜scan_button_geometry：.vue 样式里选择器命中 n-button（:deep(.n-button) 或挂在 <n-button> 上的类）且声明 height/min-height/border-radius/font-size/padding*/padding-inline，即「页面写死第二套按钮几何」；存量 34 条（14 个 .vue）进 scripts/ui-rules-baseline.tsv 棘轮，新写/改值即红，修掉未收基线也红；主题层 styles/*.css 是 Button 单一来源不在判据内，非 n-button 自绘 button（分段器/拓扑按钮）不判
 R-5218bd71	人工		设置项分隔线与垂直间距属视觉
 R-5808ec2e	人工		开工前读 baseline 属流程

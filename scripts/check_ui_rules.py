@@ -360,6 +360,53 @@ def check_pg_head_buttons(files=None) -> list[str]:
     return errs
 
 
+# ── R-1b04da42：同一区域的按钮统一「有轮廓」或「统一无轮廓」，不得混排 ──────
+REGION_TAG = re.compile(
+    r'<([a-zA-Z][\w-]*)\b[^>]*class="[^"]*\b([\w-]*(?:actions|tools|btn-group|acts|ops|btns)[\w-]*)\b')
+BORDERLESS_KINDS = {"text", "quaternary", "tertiary"}  # 无边框：纯文字 / 幽灵 / 浅底无框
+FILL_KINDS = ("primary", "error", "warning", "info", "success")
+
+
+def button_kind(a: dict) -> str:
+    """按变体分类：text/quaternary/tertiary 为无轮廓，default/secondary 与实心类型为有轮廓。"""
+    if "text" in a or (a.get(":text") or "") == "true":
+        return "text"
+    for k in ("quaternary", "tertiary", "secondary"):
+        if k in a or (a.get(":" + k) or "") == "true":
+            return k
+    tval = (a.get("type") or "") + " " + (a.get(":type") or "")
+    for k in FILL_KINDS:
+        if k in tval:
+            return k
+    return "default"
+
+
+def scan_button_outline_mix() -> list[tuple[str, str, str, str]]:
+    """R-1b04da42：动作区（class 含 actions/tools/btn-group/acts/ops/btns）里同时出现有轮廓与无轮廓按钮即记一条。
+
+    口径：text/quaternary/tertiary = 无轮廓；default/secondary = 有轮廓；
+    实心档（primary/error/warning/info/success）是主按钮一档，单独存在、不参与比较。
+    """
+    out = []
+    for f in sorted(SRC.rglob("*.vue")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        if "n-button" not in text:
+            continue
+        for m in REGION_TAG.finditer(text):
+            sp = _block_span(text, m.start(), m.group(1))
+            if not sp:
+                continue
+            kinds = [button_kind(_attrs(b.group(0)))
+                     for b in re.finditer(r"<n-button\b[^>]*>", text[sp[0]:sp[1]], re.S)]
+            sec = [k for k in kinds if k not in FILL_KINDS]
+            less = sorted({k for k in sec if k in BORDERLESS_KINDS})
+            bd = sorted({k for k in sec if k not in BORDERLESS_KINDS})
+            if less and bd:
+                out.append(("R-1b04da42", f.relative_to(SRC).as_posix(), "." + m.group(2),
+                            f"outline:{'+'.join(bd)}|borderless:{'+'.join(less)}"))
+    return out
+
+
 def check_icons() -> tuple[list[str], list[tuple[str, str, str, str]]]:
     """R-937f462e：图标唯一来源可追溯 + 生成物与登记表一致 + 页面不手写 path。
 
@@ -607,6 +654,7 @@ def collect() -> tuple[list[tuple[str, str, str, str]], dict[str, list[str]]]:
     viol += scan_card_clip(files)
     viol += scan_table_rows(files)
     viol += scan_button_geometry(files, nbutton_classes())
+    viol += scan_button_outline_mix()
     icon_hard, icon_soft = check_icons()
     viol += icon_soft
     hard = {"R-1eff5fb4": check_pg_page_flex(), "R-7588bf10": check_rc_card_height(),
@@ -794,6 +842,24 @@ def self_test() -> int:
         expect("pghead_css_other", check_pg_head_buttons(
             [("x.vue", ".x-other .n-button { height: 38px; }")]), False)
         hv.unlink()
+        # 同区按钮轮廓混排（R-1b04da42）：有轮廓 + 无轮廓红，同族绿，非动作区不判
+        ov = page / "views/OutlineMix.vue"
+        ov.write_text('<template><div class="pg-actions"><n-button>存</n-button>'
+                      '<n-button text>取消</n-button></div></template>\n', encoding="utf-8")
+        expect("outline_mix", scan_button_outline_mix(), True)
+        ov.write_text('<template><div class="pg-actions"><n-button type="primary">存</n-button>'
+                      '<n-button secondary>取消</n-button></div></template>\n', encoding="utf-8")
+        expect("outline_same", scan_button_outline_mix(), False)
+        ov.write_text('<template><div class="pg-actions"><n-button text>取消</n-button>'
+                      '<n-button quaternary>清</n-button></div></template>\n', encoding="utf-8")
+        expect("outline_ghost_pair", scan_button_outline_mix(), False)
+        ov.write_text('<template><div class="pg-actions"><n-button quaternary>清</n-button>'
+                      '<n-button>存</n-button></div></template>\n', encoding="utf-8")
+        expect("outline_ghost_mix", scan_button_outline_mix(), True)
+        ov.write_text('<template><div class="other-box"><n-button>存</n-button>'
+                      '<n-button text>取消</n-button></div></template>\n', encoding="utf-8")
+        expect("outline_nonregion", scan_button_outline_mix(), False)
+        ov.unlink()
 
         icons = root / "icons"
         (icons / "icons").mkdir(parents=True)

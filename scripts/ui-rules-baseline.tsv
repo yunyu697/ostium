@@ -30,6 +30,11 @@ R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	padding:0 16px
 R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	height:32px
 R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	min-height:32px
 R-0b6f2d53	views/status/EgressScopes.vue	.detail-btn	min-height:32px
+R-1b04da42	components/flow/RoutingRuleCard.vue	.actions	outline:secondary|borderless:tertiary
+R-1b04da42	components/topology/TopologyDetailPanel.vue	.actions	outline:secondary|borderless:quaternary
+R-1b04da42	views/Gateway.vue	.actions	outline:default|borderless:quaternary
+R-1b04da42	views/apps/AppDetail.vue	.acts	outline:default|borderless:quaternary
+R-1b04da42	views/apps/AppDetail.vue	.acts	outline:default|borderless:quaternary
 R-1eff5fb4	components/common/ResponsiveDataTable.vue	.rt-card	overflow:hidden
 R-1eff5fb4	styles/hig.css	html[data-skin="hig"] .ov-card-h .n	overflow:hidden
 R-1eff5fb4	styles/hig.css	html[data-skin="hig"] .pg-card	overflow:hidden
