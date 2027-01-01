@@ -312,7 +312,7 @@ async function removeFlow(flow: FlowConfig) {
       </div>
       <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button type="primary" size="small" @click="openCreate">
+        <n-button type="primary" @click="openCreate">
           {{ t("flow.page.new_flow") }}
         </n-button>
       </div>

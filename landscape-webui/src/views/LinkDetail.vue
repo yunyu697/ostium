@@ -487,10 +487,10 @@ onBeforeUnmount(clear_page_object);
       </div>
       <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button size="small" secondary @click="openH24">
+        <n-button secondary @click="openH24">
           {{ t("link_detail.act_h24") }}
         </n-button>
-        <n-button type="primary" size="small" @click="openEdit">
+        <n-button type="primary" @click="openEdit">
           {{ t("link_detail.act_edit") }}
         </n-button>
       </div>

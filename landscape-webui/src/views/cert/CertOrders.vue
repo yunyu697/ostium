@@ -513,7 +513,7 @@ const list_cols = computed<ListColumn[]>(() => [
       </div>
       <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button size="small" type="primary" @click="open_edit(null)">
+        <n-button type="primary" @click="open_edit(null)">
           {{ t("common.create") }}
         </n-button>
       </div>

@@ -994,10 +994,9 @@ function event_flow(event: {
   gap: 12px;
 }
 
-/* 页头动作按稿顶条按钮档（38 高 / 圆角 9 / 13.5px / 左右 16）：
- * naive 中号是 32 高 13px，五字按钮"保存并生效"在 65px 字区里挤成一串。 */
+/* 页头动作按钮高度归 §7.11 硬句（统一 32 高点击区），不再按稿写 38；
+ * 字号与左右内距沿用稿顶条档，五字按钮"保存并生效"不被挤成一串。 */
 .pg-head .pg-actions .n-button {
-  height: 38px;
   padding: 0 16px;
   border-radius: 9px;
   font-size: 13.5px;

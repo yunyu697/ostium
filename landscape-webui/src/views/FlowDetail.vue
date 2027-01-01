@@ -398,13 +398,12 @@ function openEdit() {
       </div>
       <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button size="small" :disabled="!flow" @click="openRuleChain">
+        <n-button :disabled="!flow" @click="openRuleChain">
           {{ t("flow.detail.rule_chain") }}
         </n-button>
         <n-button
           v-if="!readOnly"
           type="primary"
-          size="small"
           :disabled="!flow"
           @click="openEdit"
         >

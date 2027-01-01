@@ -514,7 +514,6 @@ onMounted(refresh);
       <PageFresh @refresh="refresh" />
       <div class="pg-actions">
         <n-button
-          size="small"
           type="primary"
           @click="
             resetForm();

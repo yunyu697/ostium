@@ -301,12 +301,7 @@ watch(
           placement="bottom-end"
         >
           <template #trigger>
-            <n-button
-              quaternary
-              circle
-              size="small"
-              :aria-label="t('common.settings')"
-            >
+            <n-button quaternary circle :aria-label="t('common.settings')">
               <template #icon>
                 <n-icon :component="Settings" />
               </template>
@@ -378,7 +373,7 @@ watch(
             </n-flex>
           </n-flex>
         </n-popover>
-        <n-button size="small" type="primary" @click="show_edit_modal = true">
+        <n-button type="primary" @click="show_edit_modal = true">
           {{ t("common.create") }}
         </n-button>
       </div>

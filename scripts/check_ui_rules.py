@@ -313,6 +313,53 @@ def text_danger_errors() -> list[str]:
     return errs
 
 
+PG_HEAD_TAG = re.compile(r'<([a-zA-Z][\w-]*)\b[^>]*class="[^"]*\bpg-head\b[^"]*"')
+SIZE_OFF = re.compile(r"\b(mini|tiny|small|large|huge)\b")
+
+
+def check_pg_head_buttons(files=None) -> list[str]:
+    """R-f9091e00 后半：页头动作按钮统一 32 高点击区。
+
+    ① 模板：`.pg-head` 里的 `n-button` 不许显式 size=mini/tiny/small/large/huge
+       （medium 缺省即 32）；`text` 型文字链（返回链）不参与按钮组，豁免。
+    ② 样式：选择器同时含 `.pg-head` 与 `n-button` 的 height/min-height 必须 32 或令牌。
+    """
+    errs: list[str] = []
+    for f in sorted(SRC.rglob("*.vue")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        if "pg-head" not in text:
+            continue
+        for m in PG_HEAD_TAG.finditer(text):
+            sp = _block_span(text, m.start(), m.group(1))
+            if not sp:
+                continue
+            base = sp[0]
+            for bm in re.finditer(r"<n-button\b[^>]*>", text[base:sp[1]], re.S):
+                a = _attrs(bm.group(0))
+                if "text" in a or (a.get(":text") or "") == "true":
+                    continue
+                size = (a.get("size") or "") + " " + (a.get(":size") or "")
+                if SIZE_OFF.search(size):
+                    line = text.count("\n", 0, base + bm.start()) + 1
+                    errs.append(f"{f.relative_to(SRC).as_posix()}:{line} 页头动作按钮写了 "
+                                f"{size.strip()!r}（28/20/36 高），页头要 32 高点击区")
+    for rel, text in (files if files is not None else _files()):
+        for sel, body in _rules(text):
+            if ".pg-head" not in sel or "n-button" not in sel:
+                continue
+            for d in DECL.finditer(body):
+                prop = d.group(1).lower()
+                if prop not in ("height", "min-height"):
+                    continue
+                val = d.group(2)
+                if "var(" in val:
+                    continue
+                for n in PX.findall(val):
+                    if float(n) != 32.0:
+                        errs.append(f"{rel} · {sel} · {prop}:{n}px（页头按钮须 32 高）")
+    return errs
+
+
 def check_icons() -> tuple[list[str], list[tuple[str, str, str, str]]]:
     """R-937f462e：图标唯一来源可追溯 + 生成物与登记表一致 + 页面不手写 path。
 
@@ -566,7 +613,7 @@ def collect() -> tuple[list[tuple[str, str, str, str]], dict[str, list[str]]]:
             "R-937f462e": icon_hard,
             "R-2183bc79": check_tabs("scheme"), "R-b751b965": check_tabs("stable"),
             "R-d2ff5bd9": check_sider_bar_highlight(),
-            "R-f9091e00": text_danger_errors()}
+            "R-f9091e00": text_danger_errors() + check_pg_head_buttons()}
     return viol, hard
 
 
@@ -723,6 +770,30 @@ def self_test() -> int:
                       encoding="utf-8")
         expect("danger_text_in_listtable", text_danger_errors(), False)
         dv.unlink()
+        # 页头动作按钮 32 高（R-f9091e00 后半）：small/large 红，缺省与 text 返回链绿，CSS 写 38 红
+        hv = page / "views/HeadBtn.vue"
+        hv.write_text('<template><div class="pg-head"><div class="pg-actions">'
+                      '<n-button size="small">存</n-button></div></div></template>\n', encoding="utf-8")
+        expect("pghead_btn_small", check_pg_head_buttons([]), True)
+        hv.write_text('<template><div class="pg-head"><div class="pg-actions">'
+                      '<n-button type="primary">存</n-button></div></div></template>\n', encoding="utf-8")
+        expect("pghead_btn_default", check_pg_head_buttons([]), False)
+        hv.write_text('<template><div class="pg-head"><n-button text size="small">返回</n-button>'
+                      '<div class="pg-actions"><n-button size="large">存</n-button></div></div></template>\n',
+                      encoding="utf-8")
+        expect("pghead_btn_large", check_pg_head_buttons([]), True)
+        hv.write_text('<template><div class="pg-head"><n-button text size="small">返回</n-button>'
+                      '</div></template>\n', encoding="utf-8")
+        expect("pghead_btn_text_exempt", check_pg_head_buttons([]), False)
+        expect("pghead_css_38", check_pg_head_buttons(
+            [("x.vue", ".pg-head .pg-actions .n-button { height: 38px; }")]), True)
+        expect("pghead_css_32", check_pg_head_buttons(
+            [("x.vue", ".pg-head .pg-actions .n-button { height: 32px; }")]), False)
+        expect("pghead_css_var", check_pg_head_buttons(
+            [("x.vue", ".pg-head .pg-actions .n-button { height: var(--hig-ctl-h); }")]), False)
+        expect("pghead_css_other", check_pg_head_buttons(
+            [("x.vue", ".x-other .n-button { height: 38px; }")]), False)
+        hv.unlink()
 
         icons = root / "icons"
         (icons / "icons").mkdir(parents=True)

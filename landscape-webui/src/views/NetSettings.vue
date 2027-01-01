@@ -685,7 +685,7 @@ onBeforeUnmount(clearSqmTimer);
       </div>
       <PageFresh @refresh="refreshAll" />
       <div class="pg-actions">
-        <n-button type="primary" size="small" @click="openAdd">
+        <n-button type="primary" @click="openAdd">
           {{ t("netset.add_interface") }}
         </n-button>
       </div>

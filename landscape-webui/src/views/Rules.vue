@@ -185,7 +185,6 @@ function empty_action() {
       <div class="pg-actions">
         <n-button
           type="primary"
-          size="small"
           @click="router.push({ name: 'routes.rule-chain' })"
         >
           {{ t("rules.act_rule_chain") }}

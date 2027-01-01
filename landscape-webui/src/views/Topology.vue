@@ -416,7 +416,6 @@ function refresh_all() {
       <div class="pg-actions">
         <n-button
           type="primary"
-          size="small"
           @click="router.push({ name: 'routes.net-settings' })"
         >
           {{ t("topology.act_net_settings") }}

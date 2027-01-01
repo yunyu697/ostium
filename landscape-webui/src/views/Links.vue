@@ -557,12 +557,11 @@ onMounted(refresh);
       </div>
       <PageFresh @refresh="refresh" />
       <div class="pg-actions">
-        <n-button size="small" @click="sortedDesc = !sortedDesc">
+        <n-button @click="sortedDesc = !sortedDesc">
           {{ t("links.sort") }}
         </n-button>
         <n-button
           type="primary"
-          size="small"
           @click="router.push({ name: 'routes.net-settings' })"
         >
           {{ t("links.new_link") }}

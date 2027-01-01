@@ -397,14 +397,10 @@ onMounted(() => {
         </div>
       </div>
       <div class="ev-tools">
-        <n-button size="small" secondary @click="exportCsv">{{
+        <n-button secondary @click="exportCsv">{{
           t("event_log.export")
         }}</n-button>
-        <n-button
-          size="small"
-          secondary
-          @click="router.push('/alerts/settings')"
-        >
+        <n-button secondary @click="router.push('/alerts/settings')">
           {{ t("event_log.settings") }}
         </n-button>
       </div>

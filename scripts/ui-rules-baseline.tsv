@@ -26,7 +26,6 @@ R-0b6f2d53	views/Login.vue	.login-foot :deep(.n-button)	font-size:11px !importan
 R-0b6f2d53	views/Speedtest.vue	.pg-sec__act .list-act	font-size:12px
 R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	border-radius:9px
 R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	font-size:13.5px
-R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	height:38px
 R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	padding:0 16px
 R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	height:32px
 R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	min-height:32px

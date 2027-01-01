@@ -894,7 +894,6 @@ statusTimer = setInterval(pollStatus, 5000);
               ts &&
               (ts.backend_state === 'NeedsLogin' || ts.auth_url)
             "
-            size="small"
             type="primary"
             :loading="loginBusy"
             @click="login"
@@ -903,7 +902,6 @@ statusTimer = setInterval(pollStatus, 5000);
           </n-button>
           <n-button
             v-if="installed"
-            size="small"
             :type="updateNotice ? 'primary' : 'default'"
             :title="
               updateNotice
@@ -920,7 +918,6 @@ statusTimer = setInterval(pollStatus, 5000);
             {{ updateButtonText }}
           </n-button>
           <n-button
-            size="small"
             :type="running ? 'default' : 'primary'"
             :disabled="phase === 'absent' || phase === 'residual'"
             :loading="busy"
