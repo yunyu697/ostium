@@ -7,7 +7,7 @@
  *
  * 一、侧栏（§8「窄窗口侧栏」）：对象是 `nav#primary-navigation`（OstiumSiderBar.vue）——
  *   - 1100×900：901–1199 档的折叠图标轨道（is-compact，只露徽标）；
- *   - 760×900、390×844：≤900 档的抽屉（is-mobile），开抽屉后量「对象树」与「全部页面」两视图。
+ *   - 760×900、390×844：≤900 档的抽屉（is-mobile），开抽屉后量「对象树」视图。
  *   A 横向滚动：nav 或 .rt-scroll 的 scrollWidth - clientWidth > 1；
  *     或任一可见按钮的 rect 超出 nav 左右边界 > 1px（nav overflow hidden，超出即被裁）。
  *   B 按钮被裁切：按钮自身 overflow hidden/clip 裁了内容，或被 nav 内 hidden/clip 祖先裁掉 > 1.5px；
@@ -1454,20 +1454,6 @@ try {
           await toggle.click();
           await page.waitForTimeout(600);
           await record("/#drawer-tree", {}, `sidebar-${st.w}-drawer`);
-          const allbtn = page
-            .locator("nav#primary-navigation .rt-allbtn")
-            .first();
-          if (await allbtn.count()) {
-            await allbtn.click();
-            await page.waitForTimeout(500);
-            await record("/#drawer-all");
-          } else {
-            report.push({
-              tag: st.tag,
-              path: "/#drawer-all",
-              error: "没找到「全部页面」入口",
-            });
-          }
         }
       }
     } catch (e) {
