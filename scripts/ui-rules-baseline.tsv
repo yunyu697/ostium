@@ -20,8 +20,6 @@ R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-butto
 R-0b6f2d53	views/Apps.vue	.app-btn	border-radius:8px
 R-0b6f2d53	views/Apps.vue	.app-btn	font-size:12px
 R-0b6f2d53	views/Apps.vue	.app-btn	height:32px
-R-0b6f2d53	views/Apps.vue	.app-btn--danger	height:28px
-R-0b6f2d53	views/Apps.vue	.app-btn--danger	padding-inline:6px
 R-0b6f2d53	views/Config.vue	.cfg-page :deep(.n-button)	border-radius:var(--hig-r-ctl)
 R-0b6f2d53	views/FlowDetail.vue	.flow-back	font-size:12px
 R-0b6f2d53	views/Login.vue	.login-foot :deep(.n-button)	font-size:11px !important

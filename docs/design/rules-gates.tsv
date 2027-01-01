@@ -27,7 +27,7 @@ R-70ce744c	人工		同行卡片顶对齐不拉等高属视觉
 R-2fa5a2e2	人工		窄窗口六项验收
 R-ee98c0ed	有闸	script:scripts/check_ui_rules.py	check_ui_rules：表格行/表头高度只许 36/40/56 或令牌，单元格内距只许 12（存量 8）
 R-1eff5fb4	有闸	script:scripts/check_ui_rules.py	check_ui_rules：hig.css 必须有 .pg-page>*{flex:0 0 auto}；卡片选择器禁 overflow:hidden（存量 5）
-R-f9091e00	无闸待补		测｜页头/状态卡动作按钮 32 高点击区：需实际命中区（元素 rect 而非声明值），另查 text 型危险按钮不出现在页头/状态卡
+R-f9091e00	部分	script:scripts/check_ui_rules.py	半｜check_ui_rules.py text_danger_errors()：`text` 型危险按钮（裸 text / :text=true 且 type 或 :type 含 error|warning）只许出现在表格宿主内（n-data-table / tr / tbody / td / ListTable / ResponsiveDataTable），页头、状态卡、弹层一律红；先修实现：Apps.vue 卡片「清除配置」「卸载」两个按钮 text→secondary（仓内既有描边危险按钮写法），并删掉 .app-btn--danger 的 height:28px/padding-inline:6px（R-0b6f2d53 基线 34→32）。未覆盖：页头与状态卡动作按钮统一 32 高点击区——.pg-head 里 51 个 n-button 有 23 个显式 size=small（28 高，pg-actions 内 14 个）、FlowDetail .flow-back 仍是 text 返回链，要改 14 个 .vue 并过真机三档截图
 R-94a25d35	人工		分组缩进与边框一致性属视觉
 R-d2ff5bd9	有闸	script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮	静+单测｜check_sider_bar_highlight：OstiumSiderBar.vue 的 onKey 必须是 computed、走 railRowMatches 且读 route.*；isOn(row) 只能是 row.key === onKey.value，禁止对 onKey 赋值；每个 .rt-obj 行必须有 @click，openRow 必须 router.push。vitest rail_query.test.ts 锁按 route.name/params/query 只点亮命中行
 R-42ced2d9	无闸待补		测｜e2e：窄窗口无横向滚动、按钮不裁切

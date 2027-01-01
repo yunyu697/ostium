@@ -221,6 +221,98 @@ def scan_button_geometry(files, btn_classes: set[str]) -> list[tuple[str, str, s
     return out
 
 
+# ── R-f9091e00：`text` 型危险按钮只用于表格行内，不得进页头/状态卡 ──────────
+TAG_TOKEN = re.compile(r"<(/?)([a-zA-Z][\w-]*)")
+# 表格宿主：Naive 表、原生行、以及仓内两套行表薄壳（ListTable / ResponsiveDataTable）
+TABLE_HOSTS = ("n-data-table", "tr", "tbody", "td", "ListTable", "ResponsiveDataTable")
+TABLE_HOST_RE = re.compile(r"<(" + "|".join(TABLE_HOSTS) + r")\b")
+ATTR_RE = re.compile(r"([@:]?[a-zA-Z_][\w:.-]*)(?:\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+))?")
+
+
+def _tag_end(text: str, i: int) -> int:
+    """i 指向 '<'，返回该开标签 '>' 的下标（跳过引号里的 '>'）。"""
+    quote = None
+    j = i
+    while j < len(text):
+        c = text[j]
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+        elif c == ">":
+            return j
+        j += 1
+    return -1
+
+
+def _block_span(text: str, start: int, tag: str):
+    """从 start 处的 <tag 起按同名标签配平，返回 [start, end)；不闭合返回 None。"""
+    depth = 0
+    i = start
+    while i < len(text):
+        m = TAG_TOKEN.match(text, i)
+        if not m:
+            i += 1
+            continue
+        closing, name = m.group(1), m.group(2)
+        e = _tag_end(text, i)
+        if e < 0:
+            return None
+        if name == tag:
+            if closing:
+                depth -= 1
+                if depth == 0:
+                    return (start, e + 1)
+            elif text[e - 1] != "/":
+                depth += 1
+        i = e + 1
+    return None
+
+
+def _attrs(tag: str, name: str = "n-button") -> dict[str, str | None]:
+    """拆开 <n-button ...> 的属性名→值（去引号；裸属性记 None）。"""
+    body = tag[len("<" + name):]
+    body = body[: body.rfind(">")]
+    out: dict[str, str | None] = {}
+    for m in ATTR_RE.finditer(body):
+        key = m.group(1)
+        val = m.group(2)
+        if val is not None:
+            val = val.strip()
+            if len(val) >= 2 and val[0] in "\"'" and val[-1] == val[0]:
+                val = val[1:-1]
+        out[key] = val
+    return out
+
+
+def text_danger_errors() -> list[str]:
+    """R-f9091e00：`text` 型危险按钮（text + type=error/warning）必须在表格行内。"""
+    errs: list[str] = []
+    for f in sorted(SRC.rglob("*.vue")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        if "<n-button" not in text:
+            continue
+        spans = None
+        for m in re.finditer(r"<n-button\b[^>]*>", text, re.S):
+            a = _attrs(m.group(0))
+            is_text = (("text" in a and a["text"] in (None, "", "true"))
+                       or (":text" in a and a[":text"] == "true"))
+            tval = (a.get("type") or "") + " " + (a.get(":type") or "")
+            if not (is_text and re.search(r"\b(error|warning)\b", tval)):
+                continue
+            if spans is None:
+                spans = [sp for sp in (_block_span(text, tm.start(), tm.group(1))
+                                       for tm in TABLE_HOST_RE.finditer(text))
+                         if sp]
+            if any(s <= m.start() < e for s, e in spans):
+                continue
+            line = text.count("\n", 0, m.start()) + 1
+            errs.append(f"{f.relative_to(SRC).as_posix()}:{line} text 型危险按钮出现在表格行之外"
+                        "（页头/状态卡改用描边危险按钮）")
+    return errs
+
+
 def check_icons() -> tuple[list[str], list[tuple[str, str, str, str]]]:
     """R-937f462e：图标唯一来源可追溯 + 生成物与登记表一致 + 页面不手写 path。
 
@@ -473,7 +565,8 @@ def collect() -> tuple[list[tuple[str, str, str, str]], dict[str, list[str]]]:
     hard = {"R-1eff5fb4": check_pg_page_flex(), "R-7588bf10": check_rc_card_height(),
             "R-937f462e": icon_hard,
             "R-2183bc79": check_tabs("scheme"), "R-b751b965": check_tabs("stable"),
-            "R-d2ff5bd9": check_sider_bar_highlight()}
+            "R-d2ff5bd9": check_sider_bar_highlight(),
+            "R-f9091e00": text_danger_errors()}
     return viol, hard
 
 
@@ -611,6 +704,25 @@ def self_test() -> int:
         expect("tab_unregistered", check_tab_families_registered(), True)
         (page / "views/NewTab.vue").unlink()
         expect("tab_registered", check_tab_families_registered(), False)
+        # text 型危险按钮（R-f9091e00）：表格行内合法，页头/状态卡里必须红
+        dv = page / "views/DangerBtn.vue"
+        dv.write_text('<template><n-data-table><template #action><n-button text type="error">删'
+                      '</n-button></template></n-data-table></template>\n', encoding="utf-8")
+        expect("danger_text_in_table", text_danger_errors(), False)
+        dv.write_text('<template><div class="app-card"><n-button text type="error">卸载</n-button>'
+                      '</div></template>\n', encoding="utf-8")
+        expect("danger_text_in_card", text_danger_errors(), True)
+        dv.write_text('<template><div><n-button text>取消</n-button><n-button type="error">卸载'
+                      '</n-button></div></template>\n', encoding="utf-8")
+        expect("danger_text_not_danger", text_danger_errors(), False)
+        dv.write_text('<template><div><n-button text :type="x ? \'error\' : \'default\'">卸载'
+                      '</n-button></div></template>\n', encoding="utf-8")
+        expect("danger_text_dynamic_type", text_danger_errors(), True)
+        dv.write_text('<template><ListTable :cols="c" :rows="r"><template #op="{ row }">'
+                      '<n-button text type="error">删</n-button></template></ListTable></template>\n',
+                      encoding="utf-8")
+        expect("danger_text_in_listtable", text_danger_errors(), False)
+        dv.unlink()
 
         icons = root / "icons"
         (icons / "icons").mkdir(parents=True)

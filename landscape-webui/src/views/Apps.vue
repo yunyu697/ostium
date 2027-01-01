@@ -495,7 +495,7 @@ onMounted(reload);
               v-if="phaseOf(app) === 'residual'"
               size="small"
               class="app-btn app-btn--danger"
-              text
+              secondary
               type="error"
               @click="askPurge(app)"
             >
@@ -506,7 +506,7 @@ onMounted(reload);
               v-if="app.installed"
               size="small"
               class="app-btn app-btn--danger"
-              text
+              secondary
               type="error"
               @click="askUninstall(app)"
             >
@@ -819,16 +819,13 @@ onMounted(reload);
   border-radius: 8px;
   font-size: 12px;
 }
-/* 停用是收缩动作，不用主色抢眼；卸载只是文字，靠红色说明后果 */
+/* 停用是收缩动作，不用主色抢眼；卸载/清配置用描边危险按钮，与同排按钮同 32 高 */
 .app-btn--quiet {
   --n-border: 1px solid var(--m3-outline-variant);
   color: var(--m3-on-surface-variant);
 }
 .app-btn--danger {
   margin-left: auto;
-  padding-inline: 6px;
-  /* text 型没有高度，给回 28px 才能和左边的按钮共用一条基线 */
-  height: 28px;
 }
 .uninstall-body {
   display: flex;
