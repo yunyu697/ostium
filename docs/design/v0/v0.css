@@ -76,6 +76,7 @@ body{background:#d8dde6;font-family:"Inter","HarmonyOS Sans SC","Microsoft YaHei
 
 /* 主区 */
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
+.objtabbar{display:flex;align-items:center;gap:10px;padding:12px 14px 0;flex:0 0 auto}
 .top{height:68px;flex:0 0 68px;display:flex;align-items:center;gap:18px;padding:0 22px;background:var(--panel);border-bottom:1px solid var(--line)}
 .crumb{font-size:12px;color:var(--mut)}
 .crumb b{font-size:16px;color:var(--txt);font-weight:650;margin-left:8px}
