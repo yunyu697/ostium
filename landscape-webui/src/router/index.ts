@@ -210,6 +210,7 @@ const inner_zone: Array<RouteRecordRaw> = [
   },
   {
     path: "/egress",
+    alias: "/network/egress",
     name: "routes.egress-scopes",
     component: EgressScopes,
   },

@@ -144,6 +144,22 @@ html[data-skin="hig"] .m3-rail.rt-rail {
 .rt-fsearch input::placeholder {
   color: #8a929f;
 }
+.rt-fsearch input::-webkit-search-cancel-button,
+.rt-fsearch input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+.rt-rx {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--v0-faint, #98a1ad);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
 .rt-fmeta {
   display: flex;
   align-items: center;
@@ -156,8 +172,24 @@ html[data-skin="hig"] .m3-rail.rt-rail {
   color: var(--v0-faint, #98a1ad);
   font-variant-numeric: tabular-nums;
 }
-.rt-fadv {
+.rt-factions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rt-rclear {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--v0-acc, #2563eb);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rt-fadv {
+  margin-left: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;

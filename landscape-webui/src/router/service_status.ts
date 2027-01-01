@@ -3,7 +3,6 @@ import { RouteRecordRaw } from "vue-router";
 import Ipv6Status from "@/views/status/Ipv6Status.vue";
 import IpAllocation from "@/views/status/IpAllocation.vue";
 import RoutingForward from "@/views/status/RoutingForward.vue";
-import EgressScopes from "@/views/status/EgressScopes.vue";
 import GuestNetwork from "@/views/GuestNetwork.vue";
 import WifiGuestAp from "@/views/WifiGuestAp.vue";
 import WanQuality from "@/views/WanQuality.vue";
@@ -44,11 +43,6 @@ const service_status_route: Array<RouteRecordRaw> = [
     path: "/network/wan-failover",
     name: "routes.wan-failover",
     component: WanFailover,
-  },
-  {
-    path: "/network/egress",
-    name: "routes.egress-scopes",
-    component: EgressScopes,
   },
 ];
 

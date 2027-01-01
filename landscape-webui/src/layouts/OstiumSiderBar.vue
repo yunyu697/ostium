@@ -592,6 +592,12 @@ function chooseType(value: "all" | RailFilter) {
   typeMenuOpen.value = false;
 }
 
+function clearRailFilters() {
+  filter.value = "all";
+  railSearch.value = "";
+  typeMenuOpen.value = false;
+}
+
 function closeTypeMenuOnOutside(e: MouseEvent) {
   if (!typeMenuOpen.value) return;
   if (railRoot.value && !railRoot.value.contains(e.target as Node)) {
@@ -962,6 +968,15 @@ watch(
             :placeholder="t('routes.rail_search_ph')"
             :aria-label="t('routes.rail_search_ph')"
           />
+          <button
+            v-if="railSearch"
+            type="button"
+            class="rt-rx"
+            :aria-label="t('routes.rail_search_clear')"
+            @click.prevent="railSearch = ''"
+          >
+            ×
+          </button>
         </label>
       </div>
       <div
@@ -988,27 +1003,37 @@ watch(
         <span class="rt-fcount">
           {{ t("routes.rail_count", { n: resultCount, m: counts.all }) }}
         </span>
-        <button
-          type="button"
-          class="rt-fadv"
-          :class="{ 'is-on': finderOpen }"
-          :aria-expanded="finderOpen"
-          @click="openFinder"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            aria-hidden="true"
+        <span class="rt-factions">
+          <button
+            v-if="filter !== 'all' || railSearch.trim()"
+            type="button"
+            class="rt-rclear"
+            @click="clearRailFilters"
           >
-            <path d="M2 4h4M8 4h6M2 8h8M12 8h2M2 12h2M6 12h8" />
-          </svg>
-          {{ t("routes.rail_adv_filter") }}
-        </button>
+            {{ t("routes.rail_finder_clear") }}
+          </button>
+          <button
+            type="button"
+            class="rt-fadv"
+            :class="{ 'is-on': finderOpen }"
+            :aria-expanded="finderOpen"
+            @click="openFinder"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              width="12"
+              height="12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M2 4h4M8 4h6M2 8h8M12 8h2M2 12h2M6 12h8" />
+            </svg>
+            {{ t("routes.rail_adv_filter") }}
+          </button>
+        </span>
       </div>
     </div>
 
