@@ -1,7 +1,7 @@
 {
   "_source": "docs/design/v0/screens.html（唯一视觉基线；本文件由 scripts/frame-metrics.mjs dump 生成，别手改）",
   "_generatedBy": "landscape-webui/scripts/frame-metrics.mjs",
-  "_frameSha256": "706b4ba77c9bf3ec399ed83d5d2f961ea867aae19357f5110cd062a976133cb8",
+  "_frameSha256": "387c208dcbe286d8e375c57bf529ff70aaeae9dc36877ff16c1de6c31c04257d",
   "_viewport": "2560×1440 content，deviceScaleFactor 1",
   "frames": {
     "f-t1": {
