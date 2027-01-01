@@ -1,6 +1,6 @@
 # id	state	gate	note（由 scripts/rule_gates.py --init 追加，state 手改）
-R-05d8223a	人工		每轮开工读本文件、收尾逐条勾选属流程
-R-bc77dc08	人工		文档优先级判定，需人读上下文
+R-05d8223a	人工		保留人工｜每轮开工完整读本文件、收尾逐条勾选是执行过程，仓库无运行时可观测记录；断言文字存在只能证明文案在，不能证明已读已勾，不设假闸
+R-bc77dc08	人工		保留人工｜旧实现/旧截图/旧口头结论与本文件冲突时的优先级判定、规则变更先改本文件再改代码的先后次序，均需人读会话上下文，无客观输入可自动判定
 R-22008beb	部分	vitest:src/lib/rules_batch41.test.ts:theme+palettes+cover+light+dark+and+every+accent+preset	锁 HIG_PALETTES 明暗两套字段齐全且互异、higThemeOverrides(两模式) primary/body/error/按钮文字绑定、ACCENT_PRESETS 全预设×两模式 accent 五字段与 paletteWithAccent 保留 series2、design-contract/parity 同时登记 hig light/dark 与 4 个稿文件、base.css 双 data-theme、hig.css hig 皮肤；**真实渲染下明暗与各皮肤是否都达标未截图量测**（此为部分缺口）
 R-50b96605	有闸	script:scripts/check_ui_rules.py	check_ui_rules：字号只许登记档位，禁半像素 9.5/10.5/11.5/12.5/13.5 与 9/14/18/19/21/22/25/27/32（存量 313）
 R-e2f23c25	有闸	vitest:src/lib/rules_batch39.test.ts:app+marks+use+recorded+official+shapes+without+letter+placeholders	rules_batch39.test.ts 遍历 AppKind 所有分支锁官方图形指纹（mihomo 猫脸多 path、sing-box mask、zerotier 2 rect+circle、tailscale 9 circle）、必须带官方来源注释，禁止 text/image/单字母占位；AppKind 与分支一一对应
@@ -35,8 +35,8 @@ R-9f737b2c	有闸	script:scripts/check_ui_rules.py vitest:src/router/rail_query.
 R-09b98c04	有闸	script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 vitest:src/router/query_state.test.ts:page+filters+and+tabs+bind+their+selection+to+route+query+instead+of+a+local+ref	已锁：侧栏高亮只由路由推导，点击只 router.push；页内页签改用 useQueryState 的 ?tab= 推导（Config appearance/access/data/network/monitor、DNSMetric history/dashboard、MemSelfMonitor live/history，AppDetail 原有 ?tab），点击写 query，刷新后保持选中；query_state.test.ts 锁纯函数与接入
 R-c750c147	有闸	vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton vitest:src/lib/apps/loading_states.test.ts:every+route+page+exposes+text+plus+spinner+or+skeleton vitest:src/lib/apps/loading_states.test.ts:shared+loading+indicators+always+render+message+text vitest:src/lib/apps/loading_states.test.ts:loading+flags+are+cleared+after+being+raised	锁 UpdatePanel 加载态（spinner+文案，zh/en）、应用详情骨架+检查文案；并扫描 4 份路由表导入的全部 60 个页面（登录/404/不可用 3 静态页除外）：每页须有 ListTable :loading（统一渲染 spinner+common.loading）或带 description 的 n-spin 或骨架+检查文案；同时锁 i18n common.loading 中英非空、App.vue 启动态 spinner+文案且 routeReady 在 finally 置真，以及 loading.value=true/false 成对复位；补齐 28 个缺加载态页面、17 处裸 n-spin 文案与 10 处 ListTable loading 接线
 R-6ccd5f0f	有闸	vitest:src/lib/apps/status_contract.test.ts:backend+status+fields+are+visible+in+app+detail	锁 Tailscale/ZeroTier 后端返回的 backend_state/device/peer_count/online_peers/exit_node/node_id/authorized_count/network_count/primary_port/direct_peers 均在 AppDetail 绑定展示
-R-d6fb2a73	人工		未获指令不改交互属流程
-R-ab2924dc	人工		逐条对照勾选属流程
+R-d6fb2a73	人工		保留人工｜是否「未获明确指令」取决于当轮用户指令与既定交互/动效/信息层级基线，仓库无会话授权输入可判定；改前需人确认，不设假闸
+R-ab2924dc	人工		保留人工｜是否逐条勾选达标、说「已统一」是否名副其实需对照本文件全部硬句逐项核验；静态禁词只能拦住字面，不能证明已核验，不设假闸
 R-b011e01f	部分	vitest:src/lib/rules_batch41.test.ts:acceptance+script+runs+the+real+page+from+source gate:narrow-layout	锁 e2e/narrow-layout.mjs 用 @playwright/test chromium + spawn pnpm exec vite 当前源码 WEBUI（NARROW_SERVE 可改直连 220）、量 nav#primary-navigation 与 #main-content、零 design-baseline 或 hig-light/dark 稿文件引用；ci_local 挂 gate:narrow-layout；**脚本不产截图，760/390 页面量测之外的真实运行截图（非稿图/拼图）与 1440 档仍属人工验收**（此为部分缺口）
 R-12165094	有闸	gate:docs	§10.5 改 PROGRESS.md 同轮重渲染
 R-a2460268	部分	script:scripts/check_rule_static.py gate:docs	check_rule_static.py 锁 PROGRESS.md §1.2 唯一 Wave 进度表（其他 md 禁 | Wave 表）且 Wave tag 规则在 §1.2；git for-each-ref 锁 wave-N 全为 annotated tag 且从 wave-0 连续；docs 门禁跑 render_progress --check 与 todo_count --check；**Wave 全提交且验收通过后才打 tag 的时机属人工判断，无自动闸**（此为部分缺口）
