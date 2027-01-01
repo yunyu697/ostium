@@ -433,6 +433,14 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
 fi
 
 export SSHPASS="${PASS}"
+# 发布前现场前提（R-2d04028a）：carrier 测试历史不得随部署上线。完整部署随后会重启
+# ostium（空历史生效）；--web-only 不重启，必须已有空历史文件。两种路径都在上传前拒绝脏历史。
+LINK_HISTORY_MODE="restart"
+[[ "${WEB_ONLY}" -eq 1 ]] && LINK_HISTORY_MODE="no-restart"
+bash "${ROOT}/scripts/check_link_diag_history.sh" --host "${HOST}" --password "${PASS}" --mode "${LINK_HISTORY_MODE}" || {
+    echo "[deploy] 拒绝部署：carrier 测试历史未清空；先按上面的命令清理并重启 ostium" >&2
+    exit 1
+}
 VERIFY_API="bin-reused"
 if [[ "${WEB_ONLY}" -eq 0 ]]; then
 echo "[deploy] 上传二进制 ${BIN_BYTES} B → ${HOST}:${REMOTE_BIN}"

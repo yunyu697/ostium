@@ -40,6 +40,10 @@ HEAD_SHA="${LANDSCAPE_GIT_SHA:-$(git -C "${ROOT}" rev-parse --short=9 HEAD 2>/de
 SKIP_CI=0
 SKIP_BUILD=0
 WEB_ONLY=0
+DRY_RUN=0
+CHECK_ONLY=0
+HOST="10.0.0.220"
+PASS="123456"
 BIN=""
 WEB=""
 PASSTHRU=()
@@ -49,6 +53,10 @@ while [[ $# -gt 0 ]]; do
         --skip-ci) SKIP_CI=1; shift ;;
         --skip-build) SKIP_BUILD=1; shift ;;
         --web-only) WEB_ONLY=1; shift ;;
+        --dry-run) DRY_RUN=1; PASSTHRU+=("$1"); shift ;;
+        --check-only) CHECK_ONLY=1; PASSTHRU+=("$1"); shift ;;
+        --host) HOST="${2:-}"; PASSTHRU+=("$1" "${2:-}"); shift 2 ;;
+        --password) PASS="${2:-}"; PASSTHRU+=("$1" "${2:-}"); shift 2 ;;
         --bin) BIN="${2:-}"; shift 2 ;;
         -h|--help) sed -n '/^#!/d; /^#/p' "$0"; exit 0 ;;
         *) PASSTHRU+=("$1"); shift ;;
@@ -127,8 +135,28 @@ check_host_disk() {
     log_step "host_disk_preflight ok vhd_gb=${vhd_gb} host_free_gb=${host_free_gb}"
 }
 
-# ---------- 1/3 门禁章 ----------
+# 发布前现场前提（R-2d04028a）：carrier 测试历史（veth/admin down）必须在 220 上不可逆
+# 清理并由重启复位；history.json 非空就拒绝发布，避免测试事件随正式包上线。
+check_link_diag_history() {
+    local mode=restart
+    [[ "${WEB_ONLY}" -eq 1 ]] && mode=no-restart
+    bash "${ROOT}/scripts/check_link_diag_history.sh" --host "${HOST}" --password "${PASS}" --mode "${mode}" || return 1
+    log_step "link_history PASS mode=${mode}"
+    return 0
+}
+
+if [[ "${DRY_RUN}" -eq 1 || "${CHECK_ONLY}" -eq 1 ]]; then
+    log_step "link_history SKIP dry_run_or_check_only"
+else
+    check_link_diag_history || {
+        echo "[release] carrier 测试历史未清，拒绝发布（先按上面的命令清理并重启 ostium）" >&2
+        log_step "link_history FAIL mode=$([[ "${WEB_ONLY}" -eq 1 ]] && echo no-restart || echo restart)"
+        exit 1
+    }
+fi
 check_build_disk
+
+# ---------- 1/3 门禁章 ----------
 if [[ "${SKIP_CI}" -eq 1 ]]; then
     echo "[1/3] 跳过门禁（--skip-ci，部署日志会记 ci=skipped）"
     sync_tree

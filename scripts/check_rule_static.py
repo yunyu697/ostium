@@ -531,6 +531,8 @@ HA_AUDIT = ROOT / "docs/design/audit-2026-12-27-m5/README.md"
 WIFI_AUDIT = ROOT / "docs/design/audit-2026-12-22-f3/README.md"
 LINK_DIAG = ROOT / "landscape-webserver/src/system/link_diag.rs"
 WSL_GUARD = ROOT / "scripts/wsl_disk_guard.ps1"
+DEPLOY_220 = ROOT / "scripts/deploy_220.sh"
+LINK_HISTORY_GUARD = ROOT / "scripts/check_link_diag_history.sh"
 PROGRESS_MD = ROOT / "docs/design/PROGRESS.md"
 CLAIM_NEG = ("不得", "禁止", "不允许", "不写", "不作", "不能", "不应", "未", "非", "不")
 DUAL_CLAIM_RE = re.compile(
@@ -688,6 +690,39 @@ def check_link_diag_history_contract(text: str) -> list[str]:
         errs.append("link_diag.rs 未按接口每轮最多记录一条观察事件的循环结构")
     if text.count("inner.events.push(LinkCarrierEvent {") != 1:
         errs.append("link_diag.rs 观察事件 push 点应只有 1 处（多入口绕开合并/窗口上限）")
+    return errs
+
+
+def check_link_history_release_contract(
+    release_text: str, deploy_text: str, helper_text: str
+) -> list[str]:
+    """R-2d04028a：发布/部署前必须过 carrier 历史闸，脏历史拒绝并给出清理重启命令。"""
+    errs: list[str] = []
+    release_code = "\n".join(
+        line for line in release_text.splitlines() if not line.lstrip().startswith("#"))
+    deploy_code = "\n".join(
+        line for line in deploy_text.splitlines() if not line.lstrip().startswith("#"))
+    if not re.search(r"^check_link_diag_history\(\)\s*\{", release_text, re.M):
+        errs.append("release_220.sh 缺 check_link_diag_history 函数定义")
+    call = re.search(r"(?m)^\s*check_link_diag_history\s+\|\|", release_code)
+    if not call:
+        errs.append("release_220.sh 未在发布主流程调用 check_link_diag_history")
+    elif "ci_local.sh" in release_code and call.start() > release_code.index("ci_local.sh"):
+        errs.append("release_220.sh 的 carrier 历史检查必须在门禁/构建之前")
+    if "scripts/check_link_diag_history.sh" not in release_code:
+        errs.append("release_220.sh 未调用 scripts/check_link_diag_history.sh")
+    if "scripts/check_link_diag_history.sh" not in deploy_code:
+        errs.append("deploy_220.sh 未在部署前调用 scripts/check_link_diag_history.sh")
+    if "LINK_HISTORY_MODE" not in deploy_code or "no-restart" not in deploy_code:
+        errs.append("deploy_220.sh 未区分 restart / no-restart 模式")
+    for needle, label in (
+        ("OSTIUM_LINK_HISTORY_EXISTS", "远端 history.json 探测"),
+        ("rm -f /root/.ostium/link-diagnostics/history.json", "不可逆清理命令"),
+        ("systemctl restart ostium", "重启命令"),
+        ("--mode", "模式参数"),
+    ):
+        if needle not in helper_text:
+            errs.append(f"check_link_diag_history.sh 缺「{label}」")
     return errs
 
 
@@ -1385,6 +1420,33 @@ def self_test() -> int:
             [("docs/design/PROGRESS.md", "| Wave 0 | x |\n")]), True)
         expect("wave_tags_annotated", check_wave_tag_types("wave-0 tag\nwave-1 tag\n"), False)
         expect("wave_tags_lightweight", check_wave_tag_types("wave-0 tag\nwave-1 commit\n"), True)
+        lh_rel = (
+            "check_link_diag_history() {\n"
+            "    bash \"${ROOT}/scripts/check_link_diag_history.sh\" --mode \"${mode}\"\n"
+            "}\n"
+            "check_link_diag_history || exit 1\n"
+            "bash scripts/ci_local.sh --strict\n"
+        )
+        lh_dep = (
+            "LINK_HISTORY_MODE=\"restart\"\n"
+            "[[ \"${WEB_ONLY}\" -eq 1 ]] && LINK_HISTORY_MODE=\"no-restart\"\n"
+            "bash \"${ROOT}/scripts/check_link_diag_history.sh\" --mode \"${LINK_HISTORY_MODE}\"\n"
+        )
+        lh_help = (
+            "OSTIUM_LINK_HISTORY_EXISTS\n"
+            "--mode restart no-restart\n"
+            "rm -f /root/.ostium/link-diagnostics/history.json\n"
+            "systemctl restart ostium\n"
+        )
+        expect("link_history_release_ok", check_link_history_release_contract(lh_rel, lh_dep, lh_help), False)
+        expect("link_history_release_no_call", check_link_history_release_contract(
+            lh_rel.replace("check_link_diag_history || exit 1\n", ""), lh_dep, lh_help), True)
+        expect("link_history_release_after_gate", check_link_history_release_contract(
+            "bash scripts/ci_local.sh --strict\n" + lh_rel, lh_dep, lh_help), True)
+        expect("link_history_deploy_no_guard", check_link_history_release_contract(
+            lh_rel, "WEB_ONLY=0\n", lh_help), True)
+        expect("link_history_helper_no_clean", check_link_history_release_contract(
+            lh_rel, lh_dep, lh_help.replace("rm -f /root/.ostium/link-diagnostics/history.json\n", "")), True)
     finally:
         td1.cleanup()
         td2.cleanup()
@@ -1506,8 +1568,17 @@ def main() -> int:
     report("R-bf500b06", scan_fake_ups(fake_ups_files()) + scan_ups_claims(claim_files))
     report("R-da59ad7a", scan_physical_link_claims(claim_files))
     if LINK_DIAG.is_file():
-        report("R-2d04028a", check_link_diag_history_contract(
-            LINK_DIAG.read_text(encoding="utf-8", errors="ignore")) + scan_carrier_reset_claims(claim_files))
+        link_errs = check_link_diag_history_contract(
+            LINK_DIAG.read_text(encoding="utf-8", errors="ignore")) + scan_carrier_reset_claims(claim_files)
+        if RELEASE.is_file() and DEPLOY_220.is_file() and LINK_HISTORY_GUARD.is_file():
+            link_errs += check_link_history_release_contract(
+                RELEASE.read_text(encoding="utf-8", errors="ignore"),
+                DEPLOY_220.read_text(encoding="utf-8", errors="ignore"),
+                LINK_HISTORY_GUARD.read_text(encoding="utf-8", errors="ignore"),
+            )
+        else:
+            link_errs.append("缺 release_220.sh / deploy_220.sh / check_link_diag_history.sh：发布前历史闸判不了")
+        report("R-2d04028a", link_errs)
     else:
         report("R-2d04028a", ["缺 landscape-webserver/src/system/link_diag.rs：轮询/历史判不了"])
     if WSL_GUARD.is_file():
