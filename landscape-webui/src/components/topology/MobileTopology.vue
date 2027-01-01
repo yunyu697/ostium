@@ -192,6 +192,9 @@ function linkOf(dev: NetDev) {
 
 <style scoped>
 .mobile-topo {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
   padding: 12px 14px 24px;
 }
 .mt-row {

@@ -162,3 +162,18 @@ html[data-skin="hig"] .pg-page .save-line__t {
 html[data-skin="hig"] .pg-page .save-line[data-on="true"] .save-line__t {
   color: var(--v0-warn, #b45309);
 }
+
+/* 窄窗：字段行不让控件锁死宽度（各页把 .form-ctl 锁 300 是宽档口径，390 档 120 标签 + 300 控件必撑破页面）。
+ * 未锁的 `.form-ctl` 本来就是 flex:0 1 300 可收缩；这里只压那些页内 `flex: 0 0 300px` 的覆盖。 */
+@media (max-width: 760px) {
+  /* 窄档的 .form-grid 是 1fr（min 为 auto），字段行的 min-content 会把列撑出容器；
+   * 这里收成 minmax(0, 1fr) 让行随容器收。 */
+  html[data-skin="hig"] .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-row .form-ctl {
+    flex: 1 1 0 !important;
+    min-width: 0;
+  }
+}

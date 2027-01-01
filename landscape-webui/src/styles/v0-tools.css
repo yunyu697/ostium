@@ -73,3 +73,15 @@ html[data-skin="hig"] .pg-chip.is-on {
   color: var(--v0-acc);
   font-weight: 600;
 }
+
+/* 窄窗：工具条从定高单行改为可折行的多行条，宽档装得下时与原来一致。 */
+@media (max-width: 760px) {
+  html[data-skin="hig"] .pg-tools--bar {
+    height: auto;
+    flex: 0 0 auto;
+    min-height: var(--v0-tools-bar-h);
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 8px 12px;
+  }
+}

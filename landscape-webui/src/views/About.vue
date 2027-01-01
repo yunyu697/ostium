@@ -446,7 +446,9 @@ onMounted(() => {
   display: flex;
   justify-content: center;
   align-items: flex-start;
+  min-width: 0;
   min-height: 100%;
+  box-sizing: border-box;
   padding: 40px;
   background: var(--v0-bg);
   overflow: auto;
@@ -672,6 +674,14 @@ onMounted(() => {
 }
 
 @media (max-width: 760px) {
+  .ab-page {
+    padding: 16px;
+  }
+  /* 卡宽 700 固定值在 390 档会把外层 flex 项（min-width:auto）的 min-content 撑到 732；
+   * 窄档改为随容器（760 档 728、390 档 358）。 */
+  .ab-card {
+    width: 100%;
+  }
   .ab-read {
     grid-template-columns: 1fr 1fr;
   }

@@ -1066,6 +1066,16 @@ onMounted(async () => {
   font-size: 12px;
 }
 
+/* 窄窗：用户 + 密码两格 + 添加按钮在 390 档挤不进一行（220+220+按钮），折行并把两格放宽到各占一半 */
+@media (max-width: 760px) {
+  .mq-addrow {
+    flex-wrap: wrap;
+  }
+  .mq-addfield {
+    flex: 1 1 140px;
+  }
+}
+
 .mq-note {
   margin: 0;
   color: var(--v0-mut);

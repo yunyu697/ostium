@@ -1168,4 +1168,16 @@ onMounted(() => {
     max-height: 468px;
   }
 }
+
+/* 窄窗：读数 + 4 枚严重度 chip 一行放不下，允许折行，不让页面 overflow-x:hidden 把 chip 裁掉。 */
+@media (max-width: 760px) {
+  .ev-head-left {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .ev-chips {
+    flex-wrap: wrap;
+  }
+}
 </style>

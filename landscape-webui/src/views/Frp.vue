@@ -915,6 +915,13 @@ html[data-skin="hig"] .pg-page > .frp-grid {
   min-height: 0;
 }
 
+/* 状态卡与配置卡按内容高，不随 .frp-grid 的剩余高被压扁（hig 皮肤 .pg-card 有 overflow:hidden，
+ * 压扁就直接把「安装 frpc / 保存配置」裁掉）；只有代理清单段吃剩余高度并在表内滚动。 */
+.frp-grid > .frp-status,
+.frp-grid > .frp-server {
+  flex: 0 0 auto;
+}
+
 .frp-sec-act {
   margin-left: auto;
 }
