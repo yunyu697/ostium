@@ -235,30 +235,32 @@ onMounted(reload);
 }
 
 /*
- * 两列：每段一张卡，跨度只按「半 / 整行」两档，不再按 5/7 栏硬切。
- * 稿侧 T4 是「分组导航 → 分节表单」，节与节等宽并排才对齐；窄档落一列。
+ * 12 栏：卡片按内容跨 5/6/7/12（AGENTS §7.4），不写死两列 566/566。
  */
 .cfg-grid {
   --cfg-label-w: 120px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-auto-flow: row dense;
-  gap: 24px 12px;
+  gap: 20px;
   /* 卡片高度由内容决定：同一行顶部对齐、不互相拉伸，避免短卡里出现大片空白。 */
   align-items: start;
 }
-.cfg-5,
-.cfg-6,
+.cfg-5 {
+  grid-column: span 5;
+}
+.cfg-6 {
+  grid-column: span 6;
+}
 .cfg-7 {
-  grid-column: span 1;
+  grid-column: span 7;
 }
 .cfg-12 {
   grid-column: 1 / -1;
 }
-/* 品牌图/动态需要整行；纯色只有 8 个色块和取色器，缩到半栏，
-   与上方主题卡同宽，不再用全宽把半张卡留白。 */
+/* 品牌图/动态需要整行；纯色只有 8 个色块和取色器，随上方主题卡占 7 栏。 */
 .cfg-grid > :deep(.cfg-backdrop:has(.bd-solid)) {
-  grid-column: span 1;
+  grid-column: span 7;
 }
 
 /*
@@ -409,8 +411,15 @@ onMounted(reload);
   color: var(--hig-text3);
 }
 
-/* 窄档落一列（门限与 v0-form.css 的 <1520 同口径）。 */
-@media (max-width: 1519px) {
+/* 1000–1199：12 栏内收成 6/12；641–999 落单列（ui-control-baseline §1.6）。 */
+@media (max-width: 1199px) {
+  .cfg-5,
+  .cfg-7,
+  .cfg-grid > :deep(.cfg-backdrop:has(.bd-solid)) {
+    grid-column: span 6;
+  }
+}
+@media (max-width: 999px) {
   .cfg-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
@@ -418,9 +427,7 @@ onMounted(reload);
   .cfg-5,
   .cfg-6,
   .cfg-7,
-  .cfg-12 {
-    grid-column: 1 / -1;
-  }
+  .cfg-12,
   .cfg-grid > :deep(.cfg-backdrop:has(.bd-solid)) {
     grid-column: 1 / -1;
   }

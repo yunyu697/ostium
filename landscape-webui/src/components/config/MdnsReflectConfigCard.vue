@@ -516,13 +516,17 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--hig-separator);
-  border-bottom: 1px solid var(--hig-separator);
+  margin-top: 0;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+}
+
+.mdns-switch-row > :deep(.n-switch) {
+  flex: 0 0 auto;
 }
 
 .mdns-switch-text {
+  flex: 1 1 auto;
   min-width: 0;
   cursor: pointer;
 }
