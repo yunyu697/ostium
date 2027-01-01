@@ -2535,7 +2535,6 @@ const ruleCount = computed(() => {
 .seg__item[aria-pressed="true"] {
   background: var(--m3-primary-container);
   color: var(--m3-on-primary-container);
-  font-weight: 600;
 }
 .seg__item:focus-visible {
   outline: 2px solid var(--m3-primary);
@@ -2575,7 +2574,6 @@ const ruleCount = computed(() => {
 .seg--sub .seg__item[aria-selected="true"] {
   background: var(--m3-primary-container);
   color: var(--m3-on-primary-container);
-  font-weight: 600;
 }
 
 /* ---- 分页：抬头一行字重、一行说明，再进内容 ---- */

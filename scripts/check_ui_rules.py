@@ -230,6 +230,169 @@ def check_icons() -> tuple[list[str], list[tuple[str, str, str, str]]]:
     return errs, soft
 
 
+# ── 页签族：选中态方案（R-2183bc79）与选中不改变尺寸（R-b751b965） ─────────
+# 硬句（AGENTS.md §5.2/§5.3）：
+#   选中 = primary-container 底 + primary 文字；未选中 = 透明底 + 中性文字；
+#   所有页签同高同圆角同内距同字重；选中态不得改变尺寸造成跳动。
+# 判据只读族的基础态规则与选中态规则两条（族内变体如 `.seg--sub .seg__item` 是故意的
+# 第二档，不在“同高”判据里；但它的选中态一样不许改尺寸/字重，按 on_sel 子串匹配兜住）。
+# 令牌口径见 docs/design/ui-control-baseline.md §1.7 与 src/theme/hig.ts：
+#   --hig-selected 与 --m3-primary-container 同值（p.selected），
+#   --hig-accent-on-tint 与 --m3-on-primary-container 同值（p.accentOnTint）。
+TAB_FAMILIES = [
+    ("PageTabs", "components/layout/PageTabs.vue", ".pg-tabs__item", ".pg-tabs__item.is-on"),
+    ("PageSubnav", "components/layout/PageSubnav.vue", ".pg-subnav a", ".pg-subnav a.is-on"),
+    ("AppDrawerSeg", "components/apps/AppDrawer.vue", ".seg__item", '.seg__item[aria-selected="true"]'),
+]
+# 模板里 role="tab" 的静态 class 必须已登记为页签族，或在这里写明豁免理由。
+ROLE_TAB_EXEMPT = {"list-chip"}  # 段头筛选 chip（容器高 30、带描边与计数），不是 §5 的页签
+TAB_BG_ON = ("--hig-selected", "--m3-primary-container")
+TAB_FG_ON = ("--hig-accent-on-tint", "--m3-on-primary-container")
+TAB_FG_IDLE = ("--hig-text2", "--m3-on-surface-variant")
+TAB_ON_NO_SIZE = {
+    "height", "min-height", "max-height", "width", "min-width",
+    "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+    "border-radius", "border-top-left-radius", "border-top-right-radius",
+    "border-bottom-left-radius", "border-bottom-right-radius",
+    "font-weight", "font-size", "letter-spacing", "border-width", "border",
+}
+ROLE_TAB_TAG = re.compile(r"<[a-zA-Z][\w-]*\b[^>]*>", re.S)
+
+
+def _all_css_rules() -> list[tuple[str, str, str]]:
+    """(相对路径, 选择器, 规则体) —— 与 scan_* 同一份输入。"""
+    out = []
+    for rel, text in _files():
+        for sel, body in _rules(text):
+            out.append((rel, sel, body))
+    return out
+
+
+def _decls(body: str) -> dict[str, str]:
+    return {d.group(1).lower(): d.group(2).strip() for d in DECL.finditer(body)}
+
+
+def tab_scheme_errors(fam_id: str, base_sel: str, on_sel: str, rules) -> list[str]:
+    """R-2183bc79：基础态透明底 + 中性字；选中态容器底 + 强调字。"""
+    errs: list[str] = []
+    base = next(((rel, body) for rel, sel, body in rules if sel == base_sel), None)
+    if base is None:
+        errs.append(f"{fam_id}: 找不到基础态规则 `{base_sel}`")
+    else:
+        rel, body = base
+        d = _decls(body)
+        bg = d.get("background", d.get("background-color", "transparent"))
+        if bg not in ("transparent", "none"):
+            errs.append(f"{fam_id}: 未选中态底色 `{bg}`（{rel}）——硬句要求透明底")
+        col = d.get("color", "")
+        if not any(t in col for t in TAB_FG_IDLE):
+            errs.append(f"{fam_id}: 未选中态文字 `{col}`（{rel}）——硬句要求中性文字")
+    ons = [(rel, sel, body) for rel, sel, body in rules if on_sel in sel]
+    if not ons:
+        errs.append(f"{fam_id}: 找不到选中态规则 `{on_sel}`")
+    for rel, sel, body in ons:
+        d = _decls(body)
+        bg = d.get("background", d.get("background-color", ""))
+        if not any(t in bg for t in TAB_BG_ON):
+            errs.append(f"{fam_id}: 选中态底色 `{bg}`（{rel} `{sel}`）——硬句要求 primary-container 一族")
+        col = d.get("color", "")
+        if not any(t in col for t in TAB_FG_ON):
+            errs.append(f"{fam_id}: 选中态文字 `{col}`（{rel} `{sel}`）——硬句要求 primary 一族文字")
+    return errs
+
+
+def tab_stable_errors(fam_id: str, on_sel: str, rules) -> list[str]:
+    """R-b751b965：选中态不得改尺寸/字重（改了 = 选中就跳一下）。"""
+    ons = [(rel, sel, body) for rel, sel, body in rules if on_sel in sel]
+    if not ons:
+        return [f"{fam_id}: 找不到选中态规则 `{on_sel}`"]
+    errs: list[str] = []
+    for rel, sel, body in ons:
+        for d in DECL.finditer(body):
+            prop = d.group(1).lower()
+            if prop in TAB_ON_NO_SIZE:
+                errs.append(
+                    f"{fam_id}: 选中态写了 `{prop}`（{rel} `{sel}`）——同高同圆角同内距同字重，选中不得跳动"
+                )
+    return errs
+
+
+def role_tab_classes() -> set[str]:
+    """模板里带 role="tab" 元素的静态 class（取第一个类名当族）。"""
+    out: set[str] = set()
+    for f in sorted(SRC.rglob("*.vue")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        for m in ROLE_TAB_TAG.finditer(text):
+            tag = m.group(0)
+            if 'role="tab"' not in tag:
+                continue
+            cm = re.search(r'(?<!:)\bclass="([^"]+)"', tag)
+            if cm:
+                out.add(cm.group(1).split()[0])
+    return out
+
+
+def check_tab_families_registered() -> list[str]:
+    """新出现的 role="tab" 族必须登记（不然它逃出选中态判据）。"""
+    known = {b.split()[-1].lstrip(".") for _, _, b, _ in TAB_FAMILIES} | ROLE_TAB_EXEMPT
+    return [f"未登记的 role=\"tab\" 族：`.{c}`" for c in sorted(role_tab_classes() - known)]
+
+
+def check_tabs(kind: str, rules=None) -> list[str]:
+    rules = _all_css_rules() if rules is None else rules
+    errs: list[str] = []
+    for fam_id, _file, base_sel, on_sel in TAB_FAMILIES:
+        if kind == "scheme":
+            errs += tab_scheme_errors(fam_id, base_sel, on_sel, rules)
+        else:
+            errs += tab_stable_errors(fam_id, on_sel, rules)
+    if kind == "scheme":
+        errs += check_tab_families_registered()
+    return errs
+
+
+# ── 侧栏当前项高亮（R-d2ff5bd9） ─────────────────────────────────────────
+SIDE_BAR = "layouts/OstiumSiderBar.vue"
+
+
+def check_sider_bar_highlight() -> list[str]:
+    """硬句 §8.4：侧栏每一项都可点进对应页面；当前项高亮必须持续，不能点完就消失。
+
+    结构判据：高亮只能由路由推出来（computed → railRowMatches(route.name/params/query)），
+    不能靠点击写一个本地 ref——那样刷新或跳转会掉；每个行元素都要有 @click 调导航函数。
+    """
+    f = SRC / SIDE_BAR
+    if not f.exists():
+        return [f"{SIDE_BAR} 不存在（侧栏改名了？硬句 R-d2ff5bd9 需重新认对象）"]
+    text = f.read_text(encoding="utf-8", errors="ignore")
+    errs: list[str] = []
+    m = re.search(r"const onKey = computed\(\(\) => \{(.*?)\n\}\);", text, re.S)
+    if not m:
+        errs.append(f"{SIDE_BAR} 找不到 onKey computed（高亮不来自路由就会点完就掉）")
+    else:
+        body = m.group(1)
+        if "railRowMatches(" not in body:
+            errs.append(f"{SIDE_BAR} onKey 没走 railRowMatches（路由/参数匹配函数）")
+        if "route." not in body:
+            errs.append(f"{SIDE_BAR} onKey 没读 route（高亮必须从路由推）")
+    if not re.search(r"function isOn\(row: RailRow\): boolean \{\s*return row\.key === onKey\.value;\s*\}", text):
+        errs.append(f"{SIDE_BAR} isOn(row) 不是 `row.key === onKey.value`（别把点击态混进高亮）")
+    if re.search(r"\bonKey\s*=", text.replace("const onKey = computed", "")):
+        errs.append(f"{SIDE_BAR} 有对 onKey 的赋值（高亮不得被点击改写）")
+    for m in re.finditer(r'class="rt-obj"', text):
+        start = text.rfind("<", 0, m.start())
+        end = text.find(">", m.end())
+        tag = text[start:end]
+        if "@click=" not in tag:
+            errs.append(f"{SIDE_BAR} 侧栏 .rt-obj 行缺 @click：点不进对应页面")
+            break
+    if re.search(r'class="rt-obj"', text) and "'is-on'" not in text:
+        errs.append(f"{SIDE_BAR} 侧栏行没有 is-on 绑定：当前项不会高亮")
+    if not re.search(r"function openRow\(row: RailRow\) \{.*?router\.push\(", text, re.S):
+        errs.append(f"{SIDE_BAR} openRow 没调 router.push：行点了不跳转")
+    return errs
+
+
 def icon_digest(text: str) -> str:
     """生成物的语义指纹：ICON_SET 的键值 + 每个 role 的 path 片段，忽略空白与格式。"""
     import hashlib
@@ -266,7 +429,9 @@ def collect() -> tuple[list[tuple[str, str, str, str]], dict[str, list[str]]]:
     icon_hard, icon_soft = check_icons()
     viol += icon_soft
     hard = {"R-1eff5fb4": check_pg_page_flex(), "R-7588bf10": check_rc_card_height(),
-            "R-937f462e": icon_hard}
+            "R-937f462e": icon_hard,
+            "R-2183bc79": check_tabs("scheme"), "R-b751b965": check_tabs("stable"),
+            "R-d2ff5bd9": check_sider_bar_highlight()}
     return viol, hard
 
 
@@ -331,6 +496,40 @@ def self_test() -> int:
     expect("table_row", scan_table_rows([
         ("x.css", ".fl-table .fl-row { min-height: var(--v0-row-list); }")]), False)
 
+    # 页签族（R-2183bc79 选中态方案 / R-b751b965 选中不改尺寸）：喂合成规则表
+    tab_good = [
+        ("x.vue", ".t-item",
+         "height: 28px; background: transparent; color: var(--hig-text2); font-weight: 500;"),
+        ("x.vue", ".t-item.is-on", "background: var(--hig-selected); color: var(--hig-accent-on-tint);"),
+    ]
+    expect("tab_scheme_ok", tab_scheme_errors("T", ".t-item", ".t-item.is-on", tab_good), False)
+    expect("tab_scheme_off_bg", tab_scheme_errors("T", ".t-item", ".t-item.is-on", [
+        ("x.vue", ".t-item", "background: transparent; color: var(--hig-text2);"),
+        ("x.vue", ".t-item.is-on", "background: #ffffff; color: var(--hig-accent-on-tint);"),
+    ]), True)
+    expect("tab_scheme_off_fg", tab_scheme_errors("T", ".t-item", ".t-item.is-on", [
+        ("x.vue", ".t-item", "background: transparent; color: var(--hig-text2);"),
+        ("x.vue", ".t-item.is-on", "background: var(--hig-selected); color: #ffffff;"),
+    ]), True)
+    expect("tab_scheme_idle_bg", tab_scheme_errors("T", ".t-item", ".t-item.is-on", [
+        ("x.vue", ".t-item", "background: var(--v0-panel); color: var(--hig-text2);"),
+        ("x.vue", ".t-item.is-on", "background: var(--hig-selected); color: var(--hig-accent-on-tint);"),
+    ]), True)
+    expect("tab_scheme_missing_on", tab_scheme_errors("T", ".t-item", ".t-item.is-on", [
+        ("x.vue", ".t-item", "background: transparent; color: var(--hig-text2);"),
+    ]), True)
+    expect("tab_stable_ok", tab_stable_errors("T", ".t-item.is-on", tab_good), False)
+    expect("tab_stable_weight", tab_stable_errors("T", ".t-item.is-on", [
+        ("x.vue", ".t-item.is-on",
+         "background: var(--hig-selected); color: var(--hig-accent-on-tint); font-weight: 600;"),
+    ]), True)
+    expect("tab_stable_padding", tab_stable_errors("T", ".t-item.is-on", [
+        ("x.vue", ".t--sub .t-item.is-on", "padding: 0 8px;"),
+    ]), True)
+    expect("tab_stable_color_ok", tab_stable_errors("T", ".t-item.is-on", [
+        ("x.vue", ".t-item.is-on", "background: var(--hig-selected); color: var(--hig-accent-on-tint);"),
+    ]), False)
+
     # 三处源码检查在临时副本上验证红绿，不改仓库。
     # 一个临时根目录装两个样本场景，创建与清理各一次（工具链要求成对显式清理）。
     global SRC
@@ -350,6 +549,12 @@ def self_test() -> int:
         (page / "views/RuleChain.vue").write_text(
             "<style scoped>\n.rc-card { height: auto; }\n</style>\n", encoding="utf-8")
         expect("rc_card", check_rc_card_height(), False)
+        # 新页签族没登记（不在 TAB_FAMILIES / 豁免表里）必须红：否则它逃出选中态判据
+        (page / "views/NewTab.vue").write_text(
+            '<template><button role="tab" class="zz-tab">x</button></template>\n', encoding="utf-8")
+        expect("tab_unregistered", check_tab_families_registered(), True)
+        (page / "views/NewTab.vue").unlink()
+        expect("tab_registered", check_tab_families_registered(), False)
 
         icons = root / "icons"
         (icons / "icons").mkdir(parents=True)
@@ -358,6 +563,45 @@ def self_test() -> int:
         h, s = check_icons()
         expect("icons_missing", h, True)  # 没有登记表必须红
         expect("icons_soft", s, False)
+
+        # 侧栏高亮（R-d2ff5bd9）：源码里必须是路由推导 + 行可点击
+        bar = root / "bar"
+        (bar / "layouts").mkdir(parents=True)
+        side = bar / "layouts/OstiumSiderBar.vue"
+        good_side = (
+            '<script setup lang="ts">\n'
+            "const onKey = computed(() => {\n"
+            "  const hit = allRows.value.find((r) =>\n"
+            "    railRowMatches(r, String(route.name), route.params, activeMenu.value, route.query),\n"
+            "  );\n"
+            "  return hit?.key ?? null;\n"
+            "});\n"
+            "function isOn(row: RailRow): boolean {\n"
+            "  return row.key === onKey.value;\n"
+            "}\n"
+            "function openRow(row: RailRow) {\n"
+            "  router.push({ name: row.name });\n"
+            "}\n"
+            "</script>\n"
+            '<template>\n  <button class="rt-obj" :class="{ \'is-on\': isOn(row) }" '
+            '@click="openRow(row)"></button>\n</template>\n'
+        )
+        SRC = bar
+        side.write_text(good_side, encoding="utf-8")
+        expect("sider_ok", check_sider_bar_highlight(), False)
+        side.write_text(good_side.replace(' @click="openRow(row)"', ""), encoding="utf-8")
+        expect("sider_no_click", check_sider_bar_highlight(), True)
+        side.write_text(
+            good_side.replace("return row.key === onKey.value;", "return row.key === picked.value;"),
+            encoding="utf-8")
+        expect("sider_click_state", check_sider_bar_highlight(), True)
+        side.write_text(good_side.replace("railRowMatches(r, ", "matchByLabel(r, "), encoding="utf-8")
+        expect("sider_no_route_match", check_sider_bar_highlight(), True)
+        side.write_text(good_side.replace("  return hit?.key ?? null;\n", "  return hit?.key ?? null;\n"
+                                          "});\nlet onKey = ref(null);\n", 1), encoding="utf-8")
+        expect("sider_assign_onkey", check_sider_bar_highlight(), True)
+        side.unlink()
+        expect("sider_missing_file", check_sider_bar_highlight(), True)
     finally:
         SRC = keep
         td.cleanup()

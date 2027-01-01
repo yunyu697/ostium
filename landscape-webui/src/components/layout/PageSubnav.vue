@@ -54,7 +54,6 @@ const is_on = (name: string) => route.name === name;
 .pg-subnav a.is-on {
   background: var(--hig-selected);
   color: var(--hig-accent-on-tint);
-  font-weight: 600;
   box-shadow: none;
 }
 </style>

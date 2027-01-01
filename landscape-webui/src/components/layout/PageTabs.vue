@@ -67,7 +67,6 @@ const model = defineModel<string>({ required: true });
 .pg-tabs__item.is-on {
   background: var(--hig-selected);
   color: var(--hig-accent-on-tint);
-  font-weight: 600;
   box-shadow: none;
 }
 

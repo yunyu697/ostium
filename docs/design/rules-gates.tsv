@@ -12,8 +12,8 @@ R-866891ff	有闸	vitest:src/lib/apps/update_panels.test.ts:checking+locks+butto
 R-469a12d1	人工		页头按钮与图标按钮同高同圆角属视觉一致性
 R-c8c38162	部分	vitest:src/lib/apps/status.test.ts:missing+status+reads+render+dash+not+zero vitest:src/lib/apps/status.test.ts:status+cards+show+dash+for+missing+main+values	已锁 AppDetail 四张状态卡主值（dash_missing/ratio_text：缺失显示 —，不把 null 写成 0）；其余页面状态卡主值未逐页入闸
 R-33fa675a	人工		页面只有一套页签属页面结构评审
-R-2183bc79	无闸待补		测｜页签选中态底色/文字跨页一致：需对渲染后的 tab 取 computed background/color 跨页比对（playwright），静态只能读类名猜
-R-b751b965	无闸待补		测｜页签同高同圆角同内距同字重：取 computed height/border-radius/padding/font-weight 跨页比对，选中前后各取一次防尺寸跳动
+R-2183bc79	有闸	script:scripts/check_ui_rules.py	静｜check_tabs(scheme)：三族页签（PageTabs .pg-tabs__item / PageSubnav .pg-subnav a / AppDrawer .seg__item）未选中必须透明底 + 中性字（--hig-text2 或 --m3-on-surface-variant），选中必须 --hig-selected/--m3-primary-container 底 + --hig-accent-on-tint/--m3-on-primary-container 字；模板里新出现的 role=tab 族必须登记，否则红（list-chip 是段头筛选 chip，明确豁免）。自测红样例 5 个：选中底色白、选中文字白、未选中非透明底、缺选中态、未登记族
+R-b751b965	有闸	script:scripts/check_ui_rules.py	静｜check_tabs(stable)：三族页签的选中态规则（含 .seg--sub 变体，按选择器子串匹配）不得写 height/width/padding*/border-radius*/font-weight/font-size/letter-spacing/border-width。先修实现：PageTabs .pg-tabs__item.is-on、PageSubnav .pg-subnav a.is-on、AppDrawer .seg__item[aria-selected] 与 .seg--sub 四处各删 font-weight:600（同字重，只靠底色+文字色区分）。自测 4 样例（选中加字重红、变体选中加内距红、仅配色绿、基础+选中齐绿）
 R-0c047405	人工		页签与内容区左边缘对齐属视觉
 R-1b04da42	无闸待补		测｜同区域按钮有/无轮廓不得混排：需按 .pg-head/.pg-sec__head/.btn-group 分组取 computed border，静态判不了区域归属
 R-0b6f2d53	无闸待补		测｜按钮尺寸取同一组件：取 computed height/font-size/padding，与 ui-control-baseline 档位比对；页面 :deep(.n-button) 覆写合法与否只能看渲染值
@@ -29,10 +29,10 @@ R-ee98c0ed	有闸	script:scripts/check_ui_rules.py	check_ui_rules：表格行/�
 R-1eff5fb4	有闸	script:scripts/check_ui_rules.py	check_ui_rules：hig.css 必须有 .pg-page>*{flex:0 0 auto}；卡片选择器禁 overflow:hidden（存量 5）
 R-f9091e00	无闸待补		测｜页头/状态卡动作按钮 32 高点击区：需实际命中区（元素 rect 而非声明值），另查 text 型危险按钮不出现在页头/状态卡
 R-94a25d35	人工		分组缩进与边框一致性属视觉
-R-d2ff5bd9	无闸待补		测｜侧栏当前项高亮持续且可点
+R-d2ff5bd9	有闸	script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮	静+单测｜check_sider_bar_highlight：OstiumSiderBar.vue 的 onKey 必须是 computed、走 railRowMatches 且读 route.*；isOn(row) 只能是 row.key === onKey.value，禁止对 onKey 赋值；每个 .rt-obj 行必须有 @click，openRow 必须 router.push。vitest rail_query.test.ts 锁按 route.name/params/query 只点亮命中行
 R-42ced2d9	无闸待补		测｜e2e：窄窗口无横向滚动、按钮不裁切
-R-9f737b2c	无闸待补		测｜e2e：选中态刷新后按路由/参数恢复
-R-09b98c04	无闸待补		测｜e2e：点击后高亮保持
+R-9f737b2c	部分	script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮	部分｜已覆盖：侧栏对象行选中态由 route.name/params/query 推出，刷新后按参数恢复（onKey 判据 + railRowMatches 单测）。未覆盖：页面内筛选 chip 的 filter 仍是本地 ref（DnsRedirect 的 filter 没同步到 query，刷新回默认档），开关同理，硬句未满足
+R-09b98c04	部分	script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮	部分｜已覆盖：侧栏当前项高亮只由路由推导（isOn = row.key === onKey.value，onKey 是 computed 走 railRowMatches），点击只 router.push，不改高亮态；未覆盖：页签/筛选 chip 的高亮未逐一判「点击后不消失」
 R-c750c147	部分	vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton	已锁 UpdatePanel 加载态（spinner+文案，zh/en）与应用详情两更新面板（骨架+检查中文案）；其余页面首屏加载态未逐页入闸
 R-6ccd5f0f	有闸	vitest:src/lib/apps/status_contract.test.ts:backend+status+fields+are+visible+in+app+detail	锁 Tailscale/ZeroTier 后端返回的 backend_state/device/peer_count/online_peers/exit_node/node_id/authorized_count/network_count/primary_port/direct_peers 均在 AppDetail 绑定展示
 R-d6fb2a73	人工		未获指令不改交互属流程
