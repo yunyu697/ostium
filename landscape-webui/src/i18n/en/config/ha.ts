@@ -46,7 +46,7 @@ export default {
   ha_unicast: "Unicast peers",
   ha_unicast_placeholder: "Press Enter to add a peer IPv4, up to 3",
   ha_unicast_feedback:
-    "Empty means multicast 224.0.0.18; on switches that block multicast you must fill it, each host naming the other",
+    "Empty means multicast 224.0.0.18; on switches that block multicast you must fill it. Both hosts must use the same peer list (each naming the other): configuring one side alone leaves the other side hearing nothing. The server cannot verify the peer, so filling it in does not mean the peer received it",
   ha_unicast_max: "At most 3 peers",
   ha_unicast_bad: "Needs an IPv4 address such as 10.0.0.231",
   ha_preview: "Will run",

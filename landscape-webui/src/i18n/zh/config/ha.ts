@@ -40,7 +40,7 @@ export default {
   ha_unicast: "单播对端",
   ha_unicast_placeholder: "回车添加对端 IPv4，最多 3 个",
   ha_unicast_feedback:
-    "留空走组播 224.0.0.18；交换机禁组播时必须填，两台各自填对方的地址",
+    "留空走组播 224.0.0.18；交换机禁组播时必须填。两端必须配同一份对端列表（各填对方地址），单边配置时对端听不到；服务端无法验证对端，填了不代表对端已收到",
   ha_unicast_max: "最多 3 个对端",
   ha_unicast_bad: "要像 10.0.0.231 这样的 IPv4 地址",
   ha_preview: "将执行",

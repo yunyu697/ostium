@@ -213,6 +213,22 @@ fn is_expired(session: &SafeModeSession) -> bool {
     is_expired_at(session, now_secs())
 }
 
+/// 确认接口的门槛（AGENTS §11 硬句 R-85bd004c）：会话号要对得上，且 `expires_at` 没过；
+/// 到点即拒，不再看心跳。
+fn confirm_gate(
+    session: &SafeModeSession,
+    payload_id: &str,
+    now: u64,
+) -> Result<(), LandscapeApiError> {
+    if session.id != payload_id {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式会话号不匹配".into()));
+    }
+    if is_expired_at(session, now) {
+        return Err(LandscapeApiError::SafeModeConflict("安全模式已超时，不能确认保留".into()));
+    }
+    Ok(())
+}
+
 /// 心跳把确认时限续到「现在 + 60 秒」，但不得超过开启后的 30 分钟上限
 /// （AGENTS §11 硬句 R-85bd004c）。
 fn extend_heartbeat(session: &mut SafeModeSession, now: u64) {
@@ -615,27 +631,32 @@ systemctl restart {service_q} || true
 }
 
 #[cfg(unix)]
+fn transient_unit_args(unit_prefix: &str, id: &str, script: &FsPath) -> Vec<String> {
+    vec![
+        "--unit".into(),
+        format!("{unit_prefix}-{id}"),
+        "--collect".into(),
+        // 这些单元要跑几十秒到几十分钟，必须异步排队：systemd-run 默认会等
+        // oneshot 结束，而它自己又在 ostium.service 的 cgroup 里，等待会让
+        // 重启停服务时连调用者一起卡住（实测 deactivating 40 秒以上）。
+        "--no-block".into(),
+        "--property=Type=oneshot".into(),
+        "--property=StandardOutput=null".into(),
+        "--property=StandardError=null".into(),
+        "/bin/sh".into(),
+        script.to_string_lossy().into_owned(),
+    ]
+}
+
+#[cfg(unix)]
 fn spawn_detached(unit_prefix: &str, id: &str, script: &FsPath) -> Result<(), String> {
     use std::process::{Command, Stdio};
 
     // 必须脱离 ostium.service 的 cgroup：脚本会重启它所属的服务，
     // 留在同一个 cgroup 会在 restart 时被一起杀掉。
-    let unit = format!("{unit_prefix}-{id}");
+    let args = transient_unit_args(unit_prefix, id, script);
     let out = Command::new("systemd-run")
-        .args([
-            "--unit",
-            &unit,
-            "--collect",
-            // 这些单元要跑几十秒到几十分钟，必须异步排队：systemd-run 默认会等
-            // oneshot 结束，而它自己又在 ostium.service 的 cgroup 里，等待会让
-            // 重启停服务时连调用者一起卡住（实测 deactivating 40 秒以上）。
-            "--no-block",
-            "--property=Type=oneshot",
-            "--property=StandardOutput=null",
-            "--property=StandardError=null",
-            "/bin/sh",
-        ])
-        .arg(script)
+        .args(&args)
         .output()
         .map_err(|error| format!("启动 systemd 单元失败：{error}"))?;
     if out.status.success() {
@@ -869,12 +890,7 @@ async fn confirm_safe_mode(
     let Some(session) = load_session(home) else {
         return Err(LandscapeApiError::SafeModeConflict("没有安全模式会话".into()));
     };
-    if session.id != payload.session_id {
-        return Err(LandscapeApiError::SafeModeConflict("安全模式会话号不匹配".into()));
-    }
-    if is_expired(&session) {
-        return Err(LandscapeApiError::SafeModeConflict("安全模式已超时，不能确认保留".into()));
-    }
+    confirm_gate(&session, &payload.session_id, now_secs())?;
     if session.state == "applied" {
         let _ =
             create_snapshot(&config, home, &format!("safe-mode {} confirmed", session.id)).await;
@@ -1045,6 +1061,71 @@ mod tests {
         session.max_expires_at = now + 30;
         extend_heartbeat(&mut session, now);
         assert_eq!(session.expires_at, now + 30);
+    }
+
+    /// AGENTS §11 硬句 R-85bd004c：基线落 `safe-mode/<id>.toml`；到点后确认接口直接拒。
+    #[test]
+    fn baseline_path_and_expired_confirmation_are_pinned() {
+        let dir = tempfile::tempdir().unwrap();
+        let baseline = baseline_path(dir.path(), "test-0001").unwrap();
+        assert_eq!(safe_dir(dir.path()), dir.path().join("safe-mode"));
+        assert_eq!(baseline, dir.path().join("safe-mode").join("test-0001.toml"));
+        assert_eq!(baseline.parent().unwrap(), safe_dir(dir.path()));
+
+        let now = now_secs();
+        let mut session = session_for_test();
+        session.expires_at = now;
+        let err = confirm_gate(&session, &session.id, now).unwrap_err();
+        assert!(err.to_string().contains("超时"), "{err}");
+        let err = confirm_gate(&session, "other-id", now - 1).unwrap_err();
+        assert!(err.to_string().contains("会话号不匹配"), "{err}");
+        assert!(confirm_gate(&session, &session.id, now - 1).is_ok());
+
+        // 确认接口先过这道门槛，再碰快照与 outcome。
+        assert_order(
+            function_body("confirm_safe_mode"),
+            &[
+                "load_session(home)",
+                "confirm_gate(&session, &payload.session_id, now_secs())",
+                "create_snapshot",
+                "save_outcome(",
+            ],
+        );
+    }
+
+    /// AGENTS §11 硬句 R-44635a03：apply 与启动恢复都走独立 systemd transient unit 起看门狗；
+    /// 同一会话第二个实例因锁目录直接退出由 `watchdog_lock_dir_is_exclusive` 实测。
+    #[cfg(unix)]
+    #[test]
+    fn watchdog_spawns_in_transient_unit_and_resumes_on_start() {
+        let script = std::path::Path::new("/var/lib/ostium/safe-mode/watchdog-test-0001.sh");
+        let args = transient_unit_args("ostium-safe-watch", "test-0001", script);
+        assert_eq!(args[0], "--unit");
+        assert_eq!(args[1], "ostium-safe-watch-test-0001");
+        assert!(args.contains(&"--collect".to_string()));
+        assert!(args.contains(&"--no-block".to_string()));
+        assert!(args.contains(&"--property=Type=oneshot".to_string()));
+        assert_eq!(args[args.len() - 2], "/bin/sh");
+        assert!(args.last().unwrap().ends_with("watchdog-test-0001.sh"));
+
+        assert_order(
+            function_body("spawn_detached"),
+            &["transient_unit_args(unit_prefix, id, script)", "Command::new(\"systemd-run\")"],
+        );
+        assert_order(
+            function_body("apply_safe_mode"),
+            &[
+                "load_session(home)",
+                "create_snapshot",
+                "import_init_config_content",
+                "save_session(home, &session)",
+                "spawn_watchdog(home, &session)",
+            ],
+        );
+        assert_order(
+            function_body("resume_on_start"),
+            &["load_session(home)", "state != \"applied\"", "spawn_watchdog(home, &session)"],
+        );
     }
 
     #[test]

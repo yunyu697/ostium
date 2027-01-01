@@ -430,34 +430,16 @@ fn url_candidates(url: &str) -> Vec<String> {
     }
 }
 
-async fn fetch_release_list(channel: &str) -> Result<Vec<ReleaseDoc>, String> {
-    if std::env::var("OSTIUM_UPDATE_MANIFEST_URL").is_ok() {
-        let raw = fetch_manifest_raw().await?;
-        let m: UpdateManifest =
-            serde_json::from_str(&raw).map_err(|e| format!("解析本地更新清单失败：{e}"))?;
-        return Ok(vec![ReleaseDoc {
-            tag: m.tag.clone(),
-            prerelease: m.channel == "beta",
-            published_at: m.published_at.clone(),
-            body: m.notes.clone(),
-            manifest_url: None,
-        }]);
-    }
-    let body = if channel == "stable" {
-        crate::apps::runtime::curl_text(
-            &format!("https://api.github.com/repos/{REPO}/releases/latest"),
-            30,
-        )
-        .await?
+/// 发布列表地址：源固定 `github.com/yunyu697/ostium`；stable 取 latest 正式版，beta 取列表再筛 prerelease。
+fn release_list_url(channel: &str) -> String {
+    if channel == "stable" {
+        format!("https://api.github.com/repos/{REPO}/releases/latest")
     } else {
-        crate::apps::runtime::curl_text(
-            &format!("https://api.github.com/repos/{REPO}/releases?per_page=30"),
-            30,
-        )
-        .await?
-    };
-    let value: serde_json::Value =
-        serde_json::from_str(&body).map_err(|e| format!("解析 GitHub release 失败：{e}"))?;
+        format!("https://api.github.com/repos/{REPO}/releases?per_page=30")
+    }
+}
+
+fn parse_release_list(channel: &str, value: serde_json::Value) -> Result<Vec<ReleaseDoc>, String> {
     if let Some(msg) = value["message"].as_str() {
         return Err(format!("GitHub：{msg}"));
     }
@@ -496,6 +478,25 @@ async fn fetch_release_list(channel: &str) -> Result<Vec<ReleaseDoc>, String> {
         });
     }
     Ok(out)
+}
+
+async fn fetch_release_list(channel: &str) -> Result<Vec<ReleaseDoc>, String> {
+    if std::env::var("OSTIUM_UPDATE_MANIFEST_URL").is_ok() {
+        let raw = fetch_manifest_raw().await?;
+        let m: UpdateManifest =
+            serde_json::from_str(&raw).map_err(|e| format!("解析本地更新清单失败：{e}"))?;
+        return Ok(vec![ReleaseDoc {
+            tag: m.tag.clone(),
+            prerelease: m.channel == "beta",
+            published_at: m.published_at.clone(),
+            body: m.notes.clone(),
+            manifest_url: None,
+        }]);
+    }
+    let body = crate::apps::runtime::curl_text(&release_list_url(channel), 30).await?;
+    let value: serde_json::Value =
+        serde_json::from_str(&body).map_err(|e| format!("解析 GitHub release 失败：{e}"))?;
+    parse_release_list(channel, value)
 }
 
 async fn fetch_manifest_for_tag(tag: &str) -> Result<UpdateManifest, String> {
@@ -1276,6 +1277,72 @@ mod tests {
             }],
             signature: None,
         }
+    }
+
+    /// AGENTS §11 硬句 R-65d0ec8a：更新源固定 github.com/yunyu697/ostium；
+    /// stable 取 latest 正式版，beta 取 prerelease，清单资产只认 ostium-update.json。
+    #[test]
+    fn release_list_uses_fixed_github_repo_and_filters_stable_beta() {
+        assert_eq!(REPO, "yunyu697/ostium");
+        assert_eq!(MANIFEST_ASSET, "ostium-update.json");
+        assert_eq!(
+            release_list_url("stable"),
+            "https://api.github.com/repos/yunyu697/ostium/releases/latest"
+        );
+        assert_eq!(
+            release_list_url("beta"),
+            "https://api.github.com/repos/yunyu697/ostium/releases?per_page=30"
+        );
+
+        let payload = serde_json::json!([
+            {
+                "tag_name": "v26.2.0",
+                "draft": false,
+                "prerelease": false,
+                "published_at": "2026-01-01T00:00:00Z",
+                "body": "stable notes",
+                "assets": [
+                    {"name": "other", "browser_download_url": "https://example.com/other"},
+                    {"name": "ostium-update.json", "browser_download_url": "https://example.com/v26.2.0/ostium-update.json"}
+                ]
+            },
+            {"tag_name": "v26.3.0-beta1", "draft": false, "prerelease": true, "published_at": "2026-02-01T00:00:00Z", "assets": []},
+            {"tag_name": "v26.4.0", "draft": true, "prerelease": false, "assets": []},
+            {"tag_name": "", "draft": false, "prerelease": false, "assets": []}
+        ]);
+        let stable = parse_release_list("stable", payload.clone()).unwrap();
+        assert_eq!(stable.len(), 1);
+        assert_eq!(stable[0].tag, "v26.2.0");
+        assert!(!stable[0].prerelease);
+        assert_eq!(stable[0].body.as_deref(), Some("stable notes"));
+        assert_eq!(
+            stable[0].manifest_url.as_deref(),
+            Some("https://example.com/v26.2.0/ostium-update.json")
+        );
+
+        let beta = parse_release_list("beta", payload).unwrap();
+        assert_eq!(beta.len(), 1);
+        assert_eq!(beta[0].tag, "v26.3.0-beta1");
+        assert!(beta[0].prerelease);
+
+        // latest 接口返回的是单个对象而不是数组。
+        let single = serde_json::json!({
+            "tag_name": "v26.2.0",
+            "draft": false,
+            "prerelease": false,
+            "assets": []
+        });
+        assert_eq!(parse_release_list("stable", single).unwrap().len(), 1);
+        let err =
+            parse_release_list("stable", serde_json::json!({"message": "API rate limit exceeded"}))
+                .unwrap_err();
+        assert!(err.contains("API rate limit exceeded"), "{err}");
+
+        // 拉列表必须走 release_list_url，不另拼地址。
+        assert_order(
+            function_body("fetch_release_list"),
+            &["curl_text(&release_list_url(channel), 30)", "parse_release_list(channel, value)"],
+        );
     }
 
     #[test]

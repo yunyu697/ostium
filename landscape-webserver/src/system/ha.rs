@@ -776,6 +776,19 @@ async fn vip_already_present(iface: &str, addr: &str) -> bool {
     code == 0 && addr_in_ip_json(&out, addr)
 }
 
+/// 单播对端不能指向本机接口地址：从 `ip -j addr show <iface>` 的 JSON 里挑出命中的对端。
+fn local_peer_conflict(peers: &[String], iface_ip_json: &str) -> Option<String> {
+    peers.iter().find(|peer| addr_in_ip_json(iface_ip_json, peer)).cloned()
+}
+
+async fn local_unicast_conflict(iface: &str, peers: &[String]) -> Option<String> {
+    let (code, out, _) = run_capture("ip", &["-j", "addr", "show", iface], 10).await?;
+    if code != 0 {
+        return None;
+    }
+    local_peer_conflict(peers, &out)
+}
+
 async fn snapshot_supported() -> (bool, Option<String>) {
     if !cfg!(target_os = "linux") {
         return (false, Some("双机 HA 只在 Linux 主机上提供".to_string()));
@@ -881,15 +894,19 @@ pub async fn get_ha() -> LandscapeApiResult<HaSnapshot> {
 }
 
 /// 健康脚本要可执行：`write_private` 统一按 0600 落盘，这里补一次 0700。
-fn write_health_script() -> Result<(), String> {
-    write_private(Path::new(HEALTH_SCRIPT_PATH), render_health_script().as_str())?;
+fn write_health_script_at(path: &Path) -> Result<(), String> {
+    write_private(path, render_health_script().as_str())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(HEALTH_SCRIPT_PATH, fs::Permissions::from_mode(0o700))
-            .map_err(|e| format!("设置 {HEALTH_SCRIPT_PATH} 权限失败：{e}"))?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+            .map_err(|e| format!("设置 {} 权限失败：{e}", path.display()))?;
     }
     Ok(())
+}
+
+fn write_health_script() -> Result<(), String> {
+    write_health_script_at(Path::new(HEALTH_SCRIPT_PATH))
 }
 
 async fn write_unit_and_enable(cluster: &HaCluster) -> Result<(), String> {
@@ -1002,13 +1019,13 @@ pub async fn create_ha(
         )));
     }
     // 单播对端的语义是「把通告发给另一台」，指向自己这台接口地址等于自己跟自己说话。
-    for peer in cluster.unicast_peers.clone() {
-        if vip_already_present(cluster.interface.as_str(), &peer).await {
-            return Err(LandscapeApiError::HaInvalid(format!(
-                "单播对端 {peer} 是本机接口 {} 上的地址，不能当对端",
-                cluster.interface
-            )));
-        }
+    if let Some(peer) =
+        local_unicast_conflict(cluster.interface.as_str(), &cluster.unicast_peers).await
+    {
+        return Err(LandscapeApiError::HaInvalid(format!(
+            "单播对端 {peer} 是本机接口 {} 上的地址，不能当对端",
+            cluster.interface
+        )));
     }
 
     if let Err(error) = write_unit_and_enable(&cluster).await {
@@ -1407,6 +1424,62 @@ mod tests {
         let mut empty = input();
         empty.unicast_peers = Some(vec![]);
         assert!(validate_input(&empty).unwrap().unicast_peers.is_empty());
+    }
+
+    /// AGENTS §11 硬句 R-265041c1：单播对端不得等于本机接口地址（含带空格 JSON 与精确地址匹配）。
+    #[test]
+    fn unicast_peer_cannot_be_local_iface_address() {
+        let iface_json = r#"[{"ifname":"br-lan","addr_info":[{"local":"192.168.5.1","prefixlen":24},{"local": "10.0.0.220","prefixlen":24}]}]"#;
+        assert_eq!(
+            local_peer_conflict(&["10.0.0.231".into(), "10.0.0.232".into()], iface_json),
+            None
+        );
+        assert_eq!(
+            local_peer_conflict(&["10.0.0.231".into(), "10.0.0.220".into()], iface_json).as_deref(),
+            Some("10.0.0.220")
+        );
+        assert_eq!(
+            local_peer_conflict(&["192.168.5.1".into()], iface_json).as_deref(),
+            Some("192.168.5.1")
+        );
+        // 前缀不误命中：10.0.0.2 不是 10.0.0.220。
+        assert_eq!(local_peer_conflict(&["10.0.0.2".into()], iface_json), None);
+
+        let source = include_str!("ha.rs");
+        assert!(source.contains(
+            "local_unicast_conflict(cluster.interface.as_str(), &cluster.unicast_peers).await"
+        ));
+        assert!(source.contains("是本机接口 {} 上的地址，不能当对端"));
+    }
+
+    /// AGENTS §11 硬句 R-12f46e2b：健康脚本写盘 0700、首行 shebang、只判 ostium.service；
+    /// 开启时写脚本、关闭时删旧脚本，且都在 keepalived 校验之前。
+    #[test]
+    fn health_script_file_is_private_executable_and_written_when_enabled() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ostium-health.sh");
+        write_health_script_at(&path).unwrap();
+        let body = fs::read_to_string(&path).unwrap();
+        assert!(body.starts_with("#!/bin/sh\n"), "{body}");
+        assert!(body.contains("systemctl is-active --quiet ostium.service"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o700, "健康脚本必须 0700，现在是 {mode:o}");
+        }
+
+        let source = include_str!("ha.rs");
+        let start = source.find("async fn write_unit_and_enable(").unwrap();
+        let rest = &source[start..];
+        let fn_body = &rest[..rest.find("\n}\n").unwrap()];
+        let write_at =
+            fn_body.find("if cluster.health_enabled {\n        write_health_script()?").unwrap();
+        let remove_at = fn_body.find("fs::remove_file(HEALTH_SCRIPT_PATH)").unwrap();
+        let check_at = fn_body.find("\"-t\"").unwrap();
+        assert!(write_at < remove_at && remove_at < check_at);
+        assert!(fn_body.contains("else if Path::new(HEALTH_SCRIPT_PATH).exists()"));
+        assert!(source.contains("write_health_script_at(Path::new(HEALTH_SCRIPT_PATH))"));
     }
 
     #[test]
