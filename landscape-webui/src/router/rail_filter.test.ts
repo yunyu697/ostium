@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { RAIL_GROUPS } from "./object_tree";
+import { RAIL_GROUPS, type RailRow } from "./object_tree";
+import {
+  finderItemMatches,
+  finderStatusOf,
+  type RailFinderItem,
+} from "../lib/rail/finder";
 
 describe("左栏内联类型筛选（N72）", () => {
   const rows = RAIL_GROUPS.flatMap((g) => g.rows ?? []);
@@ -24,5 +29,42 @@ describe("左栏内联类型筛选（N72）", () => {
     expect(objects.length).toBeGreaterThan(0);
     for (const row of objects) expect(row.filter).toBeTruthy();
     expect(rows.find((r) => r.key === "q-export")?.filter).toBeUndefined();
+  });
+});
+
+describe("高级筛选（N73）", () => {
+  const row = (patch: Partial<RailRow>): RailRow => ({
+    key: "x",
+    badge: "X",
+    filter: "link",
+    frame: "test",
+    ...patch,
+  });
+  const item = (patch: Partial<RailFinderItem>): RailFinderItem => ({
+    key: "x",
+    groupKey: "link",
+    groupLabelKey: "routes.group_link",
+    row: row({}),
+    status: "active",
+    searchText: "wan1 电信 862↓ 链路 链路",
+    ...patch,
+  });
+
+  it("类型、状态、关键词必须同时满足", () => {
+    const it1 = item({});
+    expect(finderItemMatches(it1, "all", "all", "")).toBe(true);
+    expect(finderItemMatches(it1, "link", "active", "wan1")).toBe(true);
+    expect(finderItemMatches(it1, "policy", "all", "wan1")).toBe(false);
+    expect(finderItemMatches(it1, "all", "standby", "wan1")).toBe(false);
+    expect(finderItemMatches(it1, "all", "all", "  WAN1 ")).toBe(true);
+    expect(finderItemMatches(it1, "all", "all", "不存在")).toBe(false);
+  });
+
+  it("状态只从行上已有事实推断，不给缺数据的行编异常", () => {
+    expect(finderStatusOf(row({ standby: true }), false)).toBe("standby");
+    expect(finderStatusOf(row({ filter: "app" }), false)).toBe("stopped");
+    expect(finderStatusOf(row({ filter: "app" }), true)).toBe("active");
+    expect(finderStatusOf(row({ filter: "app" }), false, true)).toBe("error");
+    expect(finderStatusOf(row({}), false)).toBe("active");
   });
 });

@@ -5,7 +5,14 @@
 2026-12-28 认可）：底注下方一行「全部页面 ·N」，展开成现有页面清单； *
 退场条件与 N72 内联筛选、高级筛选落点见 TODO.md。 */
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
@@ -78,6 +85,12 @@ import {
   type RailGroup,
   type RailRow,
 } from "@/router/object_tree";
+import {
+  finderItemMatches,
+  finderStatusOf,
+  type RailFinderItem,
+  type RailFinderStatus,
+} from "@/lib/rail/finder";
 
 const props = defineProps<{ mobile: boolean }>();
 const route = useRoute();
@@ -439,6 +452,173 @@ const visibleGroups = computed(() =>
 const resultCount = computed(() =>
   visibleGroups.value.reduce((sum, g) => sum + g.rows.length, 0),
 );
+
+function typeLabelKeyOf(value?: RailFilter): string {
+  return (
+    TYPE_KEYS.find((opt) => opt.value === value)?.labelKey ??
+    "routes.rail_type_service"
+  );
+}
+
+/* ─────────────── 高级筛选（帧 p-finder-*）：只列对象，不列页面 ─────────────── */
+
+const STATUS_KEYS: { value: RailFinderStatus; labelKey: string }[] = [
+  { value: "active", labelKey: "routes.rail_finder_status_active" },
+  { value: "standby", labelKey: "routes.rail_finder_status_standby" },
+  { value: "error", labelKey: "routes.rail_finder_status_error" },
+  { value: "stopped", labelKey: "routes.rail_finder_status_stopped" },
+];
+
+const finderOpen = ref(false);
+const finderQuery = ref("");
+const finderType = ref<"all" | RailFilter>("all");
+const finderStatus = ref<"all" | RailFinderStatus>("all");
+const finderActive = ref(0);
+const finderInput = ref<HTMLInputElement | null>(null);
+
+const finderItems = computed<RailFinderItem[]>(() =>
+  RAIL_GROUPS.flatMap((g) =>
+    rowsOf(g)
+      .filter((row) => !row.action && !!row.name)
+      .map((row) => {
+        const failed = row.filter === "app" && !!appsCatalog.error;
+        const running =
+          row.filter === "app" && !!row.appKind
+            ? appsRuntime.isRunning(row.appKind)
+            : false;
+        const status = finderStatusOf(row, running, failed);
+        const searchText = [
+          row.labelKey ? t(row.labelKey) : "",
+          row.label ?? "",
+          row.badge,
+          readingOf(row),
+          t(g.labelKey),
+          t(typeLabelKeyOf(row.filter)),
+          t(
+            STATUS_KEYS.find((s) => s.value === status)?.labelKey ??
+              STATUS_KEYS[0].labelKey,
+          ),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return {
+          key: row.key,
+          groupKey: g.key,
+          groupLabelKey: g.labelKey,
+          row,
+          status,
+          searchText,
+        };
+      }),
+  ),
+);
+
+const finderTypeCounts = computed<Record<"all" | RailFilter, number>>(() => ({
+  all: finderItems.value.length,
+  link: finderItems.value.filter((it) => it.row.filter === "link").length,
+  device: finderItems.value.filter((it) => it.row.filter === "device").length,
+  policy: finderItems.value.filter((it) => it.row.filter === "policy").length,
+  app: finderItems.value.filter((it) => it.row.filter === "app").length,
+  service: finderItems.value.filter((it) => it.row.filter === "service").length,
+}));
+
+const finderStatusCounts = computed<Record<"all" | RailFinderStatus, number>>(
+  () => ({
+    all: finderItems.value.length,
+    active: finderItems.value.filter((it) => it.status === "active").length,
+    standby: finderItems.value.filter((it) => it.status === "standby").length,
+    error: finderItems.value.filter((it) => it.status === "error").length,
+    stopped: finderItems.value.filter((it) => it.status === "stopped").length,
+  }),
+);
+
+const finderFilteredGroups = computed(() =>
+  RAIL_GROUPS.map((g) => ({
+    key: g.key,
+    labelKey: g.labelKey,
+    items: finderItems.value.filter(
+      (it) =>
+        it.groupKey === g.key &&
+        finderItemMatches(
+          it,
+          finderType.value,
+          finderStatus.value,
+          finderQuery.value,
+        ),
+    ),
+  })).filter((g) => g.items.length > 0),
+);
+
+const finderFlat = computed(() =>
+  finderFilteredGroups.value.flatMap((g) => g.items),
+);
+const finderActiveItem = computed(
+  () => finderFlat.value[finderActive.value] ?? null,
+);
+const finderIsFiltered = computed(
+  () =>
+    finderType.value !== "all" ||
+    finderStatus.value !== "all" ||
+    finderQuery.value.trim() !== "",
+);
+
+function statusLabelKey(status: RailFinderStatus): string {
+  return (
+    STATUS_KEYS.find((s) => s.value === status)?.labelKey ??
+    STATUS_KEYS[0].labelKey
+  );
+}
+
+function openFinder() {
+  typeMenuOpen.value = false;
+  finderOpen.value = true;
+  void nextTick(() => finderInput.value?.focus());
+}
+
+function closeFinder() {
+  finderOpen.value = false;
+}
+
+function clearFinder() {
+  finderQuery.value = "";
+  finderType.value = "all";
+  finderStatus.value = "all";
+}
+
+function setFinderActive(item: RailFinderItem) {
+  const idx = finderFlat.value.findIndex((it) => it.key === item.key);
+  if (idx >= 0) finderActive.value = idx;
+}
+
+function openFinderItem(item: RailFinderItem) {
+  closeFinder();
+  openRow(item.row);
+}
+
+function onFinderKeydown(e: KeyboardEvent) {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeFinder();
+    return;
+  }
+  if (!finderFlat.value.length) return;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    finderActive.value = (finderActive.value + 1) % finderFlat.value.length;
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    finderActive.value =
+      (finderActive.value - 1 + finderFlat.value.length) %
+      finderFlat.value.length;
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (finderActiveItem.value) openFinderItem(finderActiveItem.value);
+  }
+}
+
+watch([finderQuery, finderType, finderStatus], () => {
+  finderActive.value = 0;
+});
 
 function chooseType(value: "all" | RailFilter) {
   filter.value = value;
@@ -843,6 +1023,27 @@ watch(
         <span class="rt-fcount">
           {{ t("routes.rail_count", { n: resultCount, m: counts.all }) }}
         </span>
+        <button
+          type="button"
+          class="rt-fadv"
+          :class="{ 'is-on': finderOpen }"
+          :aria-expanded="finderOpen"
+          @click="openFinder"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            width="12"
+            height="12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M2 4h4M8 4h6M2 8h8M12 8h2M2 12h2M6 12h8" />
+          </svg>
+          {{ t("routes.rail_adv_filter") }}
+        </button>
       </div>
     </div>
 
@@ -930,4 +1131,180 @@ watch(
       <CopyRight v-if="mobile" :icon="true" />
     </div>
   </nav>
+
+  <Teleport to="body">
+    <div
+      v-if="finderOpen"
+      class="rt-finder-scrim"
+      role="presentation"
+      @click.self="closeFinder"
+    >
+      <div
+        class="rt-finder"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('routes.rail_finder_title')"
+        @keydown="onFinderKeydown"
+      >
+        <div class="rt-finder__h">
+          <div class="rt-finder__title">
+            {{ t("routes.rail_finder_title") }}
+          </div>
+          <label class="rt-finder__search">
+            <svg
+              viewBox="0 0 16 16"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="7" cy="7" r="4.2" />
+              <path d="M10.3 10.3 14 14" />
+            </svg>
+            <input
+              ref="finderInput"
+              v-model="finderQuery"
+              type="search"
+              :placeholder="t('routes.rail_finder_ph')"
+              :aria-label="t('routes.rail_finder_ph')"
+            />
+          </label>
+          <button type="button" class="rt-finder__esc" @click="closeFinder">
+            {{ t("routes.rail_finder_esc") }}
+          </button>
+        </div>
+
+        <div class="rt-finder__body">
+          <aside class="rt-finder__side">
+            <div class="rt-finder__sec">
+              <div class="rt-finder__ft">{{ t("routes.rail_type_label") }}</div>
+              <div class="rt-finder__chips">
+                <button
+                  v-for="opt in TYPE_KEYS"
+                  :key="opt.value"
+                  type="button"
+                  class="rt-fchip"
+                  :class="{ 'is-on': finderType === opt.value }"
+                  :aria-pressed="finderType === opt.value"
+                  @click="finderType = opt.value"
+                >
+                  {{ t(opt.labelKey) }} {{ finderTypeCounts[opt.value] }}
+                </button>
+              </div>
+            </div>
+            <div class="rt-finder__sec">
+              <div class="rt-finder__ft">
+                {{ t("routes.rail_finder_status") }}
+              </div>
+              <div class="rt-finder__chips">
+                <button
+                  type="button"
+                  class="rt-fchip"
+                  :class="{ 'is-on': finderStatus === 'all' }"
+                  :aria-pressed="finderStatus === 'all'"
+                  @click="finderStatus = 'all'"
+                >
+                  {{ t("routes.rail_type_all") }} {{ finderStatusCounts.all }}
+                </button>
+                <button
+                  v-for="opt in STATUS_KEYS"
+                  :key="opt.value"
+                  type="button"
+                  class="rt-fchip"
+                  :class="{ 'is-on': finderStatus === opt.value }"
+                  :aria-pressed="finderStatus === opt.value"
+                  @click="finderStatus = opt.value"
+                >
+                  {{ t(opt.labelKey) }} {{ finderStatusCounts[opt.value] }}
+                </button>
+              </div>
+            </div>
+            <div class="rt-finder__sec">
+              <div class="rt-finder__ft">{{ t("routes.rail_finder_how") }}</div>
+              <p class="rt-finder__help">{{ t("routes.rail_finder_help") }}</p>
+            </div>
+          </aside>
+
+          <div class="rt-finder__list">
+            <template v-if="finderFlat.length">
+              <template v-for="group in finderFilteredGroups" :key="group.key">
+                <div class="rt-finder__grp">{{ t(group.labelKey) }}</div>
+                <button
+                  v-for="item in group.items"
+                  :key="item.key"
+                  type="button"
+                  class="rt-frow"
+                  :class="{ 'is-active': finderActiveItem?.key === item.key }"
+                  @mouseenter="setFinderActive(item)"
+                  @click="openFinderItem(item)"
+                >
+                  <span class="rt-fic">{{ item.row.badge }}</span>
+                  <span class="rt-fnm">{{
+                    item.row.labelKey ? t(item.row.labelKey) : item.row.label
+                  }}</span>
+                  <span class="rt-fmeta2">
+                    {{ t(item.groupLabelKey) }} ·
+                    {{ t(typeLabelKeyOf(item.row.filter)) }}
+                  </span>
+                  <span class="rt-fst">
+                    <span class="rt-fdot" :class="`is-${item.status}`"></span>
+                    {{ t(statusLabelKey(item.status)) }}
+                  </span>
+                  <span class="rt-frv">{{
+                    item.row.reading ? readingOf(item.row) : ""
+                  }}</span>
+                </button>
+              </template>
+            </template>
+            <div v-else class="rt-fempty">
+              <div class="rt-fempty__t">
+                {{ t("routes.rail_finder_empty") }}
+              </div>
+              <div>
+                {{
+                  t("routes.rail_finder_empty_desc", {
+                    type: t(
+                      typeLabelKeyOf(
+                        finderType === "all" ? undefined : finderType,
+                      ),
+                    ),
+                    status:
+                      finderStatus === "all"
+                        ? t("routes.rail_type_all")
+                        : t(statusLabelKey(finderStatus)),
+                  })
+                }}
+              </div>
+              <button type="button" class="rt-fempty__btn" @click="clearFinder">
+                {{ t("routes.rail_finder_clear") }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="rt-finder__f">
+          <span>
+            {{
+              t("routes.rail_finder_foot", {
+                n: finderFlat.length,
+                m: finderItems.length,
+              })
+            }}
+            ·
+            {{
+              finderIsFiltered
+                ? t("routes.rail_finder_filtered")
+                : t("routes.rail_finder_unfiltered")
+            }}
+          </span>
+          <span class="rt-finder__hint">
+            {{ t("routes.rail_finder_hint") }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>
