@@ -16,8 +16,9 @@ id 与它在 AGENTS.md 的行号。为什么要它：这几条硬句此前只写
   R-354eaaf9  宿主不得存在第二份构建副本缓存（~/ostium/target）
   R-67b04d8d  规则链解释接口只读：trace_rule_chain / load_snapshot 不得含写配置或下发调用
   R-e53d9bd3  设备阻断 map `device_guard_blocked_mac` 不靠 `LIBBPF_PIN_BY_NAME` 自动 pin，
-              绑定写死 false 并显式 `pin_and_reuse_map` 复用已有 pin（要真跑得 CAP_BPF，
-              这条只能静态判，但判的是「重建会不会换掉正在生效的阻断」这个真实失效面）
+              由 `pin_and_reuse_map` 显式复用已有 pin（要真跑得 CAP_BPF，只能静态判；判的是
+              「重建会不会换掉正在生效的阻断」这个真实失效面。skel 判定腿要看生成物，
+              干净检出里 `src/bpf_rs/*.skel.rs` 不存在，那腿打 ⏭，权威来源是 C 头）
 
 用法：
   python3 scripts/check_rule_static.py            # 体检（红 = exit 1）
@@ -216,13 +217,20 @@ DEVICE_GUARD_PIN = re.compile(
     r"\s*&paths\.device_guard_blocked_mac\s*,?\s*\)")
 
 
-def check_device_guard_pin(header: str, skel: str, chain: str) -> list[str]:
+def check_device_guard_pin(
+    header: str, skel: str | None, chain: str
+) -> list[str]:
     """R-e53d9bd3：`device_guard_blocked_mac` 不靠 `LIBBPF_PIN_BY_NAME` 自动 pin。
 
     阻断权威点是 LAN ingress TC 上这张 map，用户态按 MAC 往里写。自动 pin 会在
     「重建 skel」时换掉已有 map（旧 pin 被覆盖、新对象从空 map 起步），正在被阻断
-    的设备就静默解封了。所以绑定必须显式 `false`，由 Rust 侧 `pin_and_reuse_map`
-    复用已有 pin。
+    的设备就静默解封了。所以 C 头不得带 `LIBBPF_PIN_BY_NAME`，由 Rust 侧
+    `pin_and_reuse_map` 复用已有 pin。
+
+    `skel` 传的是 libbpf-cargo 的生成物（`landscape-ebpf/.gitignore` 里的
+    `src/bpf_rs/*.skel.rs`），干净检出里不存在，所以只在本机有生成物时才判那一腿：
+    生成的 `map("x", true)` 与 C 里的 `LIBBPF_PIN_BY_NAME` 一一对应（实测
+    `wan_trie_arena` 就是 true），C 头才是权威来源。
     """
     errs: list[str] = []
     m = re.search(r"\}?\s*device_guard_blocked_mac\s+SEC\(\"\.maps\"\);", header)
@@ -233,10 +241,11 @@ def check_device_guard_pin(header: str, skel: str, chain: str) -> list[str]:
         mdecl = header[start if start >= 0 else 0 : m.end()]
         if "LIBBPF_PIN_BY_NAME" in mdecl:
             errs.append("device_guard_blocked_mac 带 LIBBPF_PIN_BY_NAME：重建时会换掉已有 pin map")
-    if re.search(r'map\(\s*"device_guard_blocked_mac"\s*,\s*true\s*\)', skel):
-        errs.append("skel 绑定把 device_guard_blocked_mac 的 pin_by_name 打开成了 true")
-    if not re.search(r'map\(\s*"device_guard_blocked_mac"\s*,\s*false\s*\)', skel):
-        errs.append('skel 绑定缺显式 map("device_guard_blocked_mac", false)')
+    if skel is not None:
+        if re.search(r'map\(\s*"device_guard_blocked_mac"\s*,\s*true\s*\)', skel):
+            errs.append("生成的 skel 绑定把 device_guard_blocked_mac 的 pin_by_name 打开成了 true")
+        if not re.search(r'map\(\s*"device_guard_blocked_mac"\s*,\s*false\s*\)', skel):
+            errs.append('生成的 skel 绑定缺 map("device_guard_blocked_mac", false)')
     if not DEVICE_GUARD_PIN.search(chain):
         errs.append("xdp_lan_route.rs 没有 pin_and_reuse_map(&mut ...maps.device_guard_blocked_mac, "
                     "&paths.device_guard_blocked_mac)：不是显式复用 pin")
@@ -353,6 +362,9 @@ def self_test() -> int:
             "    )?;\n"
         )
         expect("device_guard_pin", check_device_guard_pin(dg_header, dg_skel, dg_chain), False)
+        # 生成物不在干净检出里：这一腿跳过，C 头 + 链侧仍然判。
+        expect("device_guard_pin", check_device_guard_pin(dg_header, None, dg_chain), False)
+        expect("device_guard_pin", check_device_guard_pin(dg_header, None, ""), True)
         expect(
             "device_guard_pin",
             check_device_guard_pin(
@@ -428,15 +440,22 @@ def main() -> int:
     report("R-6bb89386", check_release_web(RELEASE.read_text(encoding="utf-8")))
     report("R-354eaaf9", check_build_copy(Path.home()))
     report("R-67b04d8d", check_rule_trace_readonly(RULE_TRACE.read_text(encoding="utf-8")))
-    for f in (DEVICE_GUARD_HEADER, DEVICE_GUARD_SKEL, DEVICE_GUARD_CHAIN):
+    for f in (DEVICE_GUARD_HEADER, DEVICE_GUARD_CHAIN):
         if not f.is_file():
             fails.append(f"R-e53d9bd3 缺文件：{f.relative_to(ROOT)}")
-    if all(f.is_file() for f in (DEVICE_GUARD_HEADER, DEVICE_GUARD_SKEL, DEVICE_GUARD_CHAIN)):
+    if DEVICE_GUARD_HEADER.is_file() and DEVICE_GUARD_CHAIN.is_file():
+        skel_text = (
+            DEVICE_GUARD_SKEL.read_text(encoding="utf-8") if DEVICE_GUARD_SKEL.is_file() else None
+        )
+        if skel_text is None:
+            print("  ⏭ R-e53d9bd3 生成物腿（skel 绑定 map(...,false)）不适用："
+                  "src/bpf_rs/*.skel.rs 是构建生成物、不入库，干净检出里没有；"
+                  "pin_by_name 的权威来源是 C 头是否带 LIBBPF_PIN_BY_NAME，这条仍在判")
         report(
             "R-e53d9bd3",
             check_device_guard_pin(
                 DEVICE_GUARD_HEADER.read_text(encoding="utf-8"),
-                DEVICE_GUARD_SKEL.read_text(encoding="utf-8"),
+                skel_text,
                 DEVICE_GUARD_CHAIN.read_text(encoding="utf-8"),
             ),
         )
