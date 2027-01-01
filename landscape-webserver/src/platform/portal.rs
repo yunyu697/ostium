@@ -760,11 +760,6 @@ async fn proxy_portal(
         headers.insert(HeaderName::from_static("x-forwarded-for"), value);
     }
 
-    let login_post = parts.method == Method::POST
-        && (upstream_path.contains("login")
-            || upstream_path.contains("/auth")
-            || upstream_path.contains("signin"));
-
     let method = match reqwest::Method::from_bytes(parts.method.as_str().as_bytes()) {
         Ok(method) => method,
         Err(_) => return (StatusCode::METHOD_NOT_ALLOWED, "不支持的请求方法").into_response(),
@@ -790,7 +785,7 @@ async fn proxy_portal(
 
     let status =
         StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-    if login_post && matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+    if is_portal_login_failure(&parts.method, &upstream_path, status) {
         crate::platform::fail2ban::record_auth_failure(
             peer.ip(),
             &format!("portal/{id}"),
@@ -841,9 +836,41 @@ async fn proxy_portal(
     response
 }
 
+/// 门户上游「登录失败」判定：POST 且路径含 login / /auth / signin，上游回 401 或 403。
+/// 命中才写 auth.log（fail2ban 的 ostium-auth jail 按 `ostium_auth_failed` 行判）。
+fn is_portal_login_failure(method: &Method, upstream_path: &str, status: StatusCode) -> bool {
+    *method == Method::POST
+        && (upstream_path.contains("login")
+            || upstream_path.contains("/auth")
+            || upstream_path.contains("signin"))
+        && matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// AGENTS §11 硬句 R-c9acaaed（后半）：门户上游登录失败只认 POST 且路径含 login/auth/signin 的 401/403。
+    #[test]
+    fn portal_login_failure_is_post_on_login_path_with_401_or_403() {
+        assert!(is_portal_login_failure(&Method::POST, "/login", StatusCode::UNAUTHORIZED));
+        assert!(is_portal_login_failure(&Method::POST, "/api/auth/login", StatusCode::FORBIDDEN));
+        assert!(is_portal_login_failure(&Method::POST, "/signin", StatusCode::UNAUTHORIZED));
+        assert!(!is_portal_login_failure(&Method::GET, "/login", StatusCode::UNAUTHORIZED));
+        assert!(!is_portal_login_failure(&Method::POST, "/login", StatusCode::OK));
+        assert!(!is_portal_login_failure(&Method::POST, "/login", StatusCode::BAD_GATEWAY));
+        assert!(!is_portal_login_failure(&Method::POST, "/api/status", StatusCode::UNAUTHORIZED));
+
+        // 代理处理里就得走这条判定并落到 record_auth_failure，不能另起一份条件。
+        let src = include_str!("portal.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(
+            production
+                .contains("if is_portal_login_failure(&parts.method, &upstream_path, status) {")
+        );
+        assert!(production.contains("crate::platform::fail2ban::record_auth_failure("));
+        assert!(!production.contains("let login_post"));
+    }
 
     #[test]
     fn portal_page_router_builds() {

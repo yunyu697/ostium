@@ -692,6 +692,23 @@ async fn journal_text(unit: &str) -> Option<String> {
     Some(raw)
 }
 
+/// `ip -j addr show` 的 JSON 里是否出现该地址（iproute2 紧凑与带空格两种写法都认）。
+fn addr_in_ip_json(out: &str, addr: &str) -> bool {
+    out.contains(&format!("\"local\":\"{addr}\""))
+        || out.contains(&format!("\"local\": \"{addr}\""))
+}
+
+/// journal 没给出角色时的兜底：持有 VIP = master；在跑但未持有 = backup；其余 unknown。
+fn role_fallback(held: bool, service_state: &str) -> &'static str {
+    if held {
+        "master"
+    } else if service_state == "active" {
+        "backup"
+    } else {
+        "unknown"
+    }
+}
+
 /// VIP 是否真在本机：读 `ip -j addr show <iface>` 的 JSON，不做字符串猜测以外的推断。
 async fn vip_held(cluster: &HaCluster) -> bool {
     let Ok((_, addr, _)) = parse_vip(&cluster.vip) else {
@@ -705,8 +722,7 @@ async fn vip_held(cluster: &HaCluster) -> bool {
     if code != 0 {
         return false;
     }
-    out.contains(&format!("\"local\":\"{addr}\""))
-        || out.contains(&format!("\"local\": \"{addr}\""))
+    addr_in_ip_json(&out, &addr)
 }
 
 fn iface_present(name: &str) -> bool {
@@ -757,7 +773,7 @@ async fn vip_already_present(iface: &str, addr: &str) -> bool {
     let Some((code, out, _)) = run_capture("ip", &["-j", "addr", "show", iface], 10).await else {
         return false;
     };
-    code == 0 && out.contains(&format!("\"local\":\"{addr}\""))
+    code == 0 && addr_in_ip_json(&out, addr)
 }
 
 async fn snapshot_supported() -> (bool, Option<String>) {
@@ -784,17 +800,9 @@ async fn view_of(cluster: &HaCluster, last_error: Option<String>) -> HaView {
     };
     let role = match role_from_journal(&journal) {
         Some(role) => role.to_string(),
-        None => {
-            if held {
-                "master".to_string()
-            } else if service_state == "active" {
-                // 在跑但没持 VIP：可能是备机，也可能是 FAULT（接口 down、无通告）。
-                // 界面文案不能替它下结论，所以这里只给「在跑但未持有」。
-                "backup".to_string()
-            } else {
-                "unknown".to_string()
-            }
-        }
+        // 在跑但没持 VIP：可能是备机，也可能是 FAULT（接口 down、无通告）。
+        // 界面文案不能替它下结论，所以这里只给「在跑但未持有」。
+        None => role_fallback(held, &service_state).to_string(),
     };
     let peer = if service_state != "active" {
         "unknown".to_string()
@@ -1294,6 +1302,36 @@ mod tests {
         assert_eq!(unit_active_from("inactive\n"), "inactive");
         assert_eq!(unit_active_from("failed\n"), "failed");
         assert_eq!(unit_active_from("  "), "unknown");
+    }
+
+    /// AGENTS §11 硬句 R-3db45907：VIP 持有以 `ip -j addr show` 为准；journal 没角色时
+    /// 持有 = master、在跑未持有 = backup、没跑且没持有 = unknown。
+    #[test]
+    fn vip_held_and_role_fallback_read_ip_json_and_unit_state() {
+        let compact = r#"[{"ifindex":3,"ifname":"br-lan","addr_info":[{"family":"inet","local":"192.168.5.100","prefixlen":24,"scope":"global"}]}]"#;
+        let spaced = r#"[{"ifindex":3,"ifname":"br-lan","addr_info":[{"local": "192.168.5.100", "prefixlen": 24}]}]"#;
+        let other = r#"[{"ifindex":3,"ifname":"br-lan","addr_info":[{"local":"192.168.5.101","prefixlen":24}]}]"#;
+        assert!(addr_in_ip_json(compact, "192.168.5.100"));
+        assert!(addr_in_ip_json(spaced, "192.168.5.100"));
+        assert!(!addr_in_ip_json(other, "192.168.5.100"));
+        // 不按前缀糊弄：10.0.0.2 不能命中 10.0.0.20。
+        assert!(!addr_in_ip_json(r#"[{"local":"10.0.0.20"}]"#, "10.0.0.2"));
+
+        assert_eq!(role_fallback(true, "active"), "master");
+        assert_eq!(role_fallback(true, "inactive"), "master");
+        assert_eq!(role_fallback(false, "active"), "backup");
+        assert_eq!(role_fallback(false, "inactive"), "unknown");
+        assert_eq!(role_fallback(false, "failed"), "unknown");
+
+        // view_of 先取 journal 角色，取不到才走 role_fallback（兜底不被绕过）。
+        let src = include_str!("ha.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let view = &production[production.find("async fn view_of").unwrap()..];
+        let view = &view[..view.find("\n}\n").unwrap()];
+        assert!(view.contains("role_from_journal(&journal)"));
+        assert!(view.contains("role_fallback(held, &service_state)"));
+        assert!(view.contains("let held = vip_held(cluster).await;"));
+        assert!(!view.contains("\"backup\".to_string()"), "兜底只能走 role_fallback 一份口径");
     }
 
     #[test]

@@ -560,16 +560,23 @@ fn validate_config(config: &WireGuardConfig) -> Result<(Ipv4Addr, u8), String> {
 }
 
 async fn ensure_no_overlap(config: &WireGuardConfig) -> Result<(), String> {
-    let (ip, prefix) = valid_cidr(&config.address)?;
-    let net = network_of(ip, prefix);
-    let mask = prefix_mask(prefix);
+    let _ = valid_cidr(&config.address)?;
     let Ok((code, out, _)) = run_timeout("ip", &["-4", "-o", "addr", "show"], 10).await else {
         return Ok(());
     };
     if code != 0 {
         return Ok(());
     }
-    for line in out.lines() {
+    overlap_conflict(&out, &config.address)
+}
+
+/// `ensure_no_overlap` 的判定本体：拿 `ip -4 -o addr show` 的输出逐行比对，
+/// WireGuard 网段与任一现有网卡地址（除 wg0 自身）有交集即拒。
+fn overlap_conflict(addrs_show: &str, address: &str) -> Result<(), String> {
+    let (ip, prefix) = valid_cidr(address)?;
+    let net = network_of(ip, prefix);
+    let mask = prefix_mask(prefix);
+    for line in addrs_show.lines() {
         let fields: Vec<&str> = line.split_whitespace().collect();
         if fields.len() < 4 {
             continue;
@@ -1090,6 +1097,26 @@ mod tests {
         assert_eq!(network_of(peer_ip, prefix), network_of("10.66.0.1".parse().unwrap(), 24));
         assert!(config.peers.iter().all(|p| p.tunnel_ip != next));
         assert_ne!(next, config.address.split('/').next().unwrap());
+    }
+
+    /// AGENTS §11 硬句 R-89b6b42b：WireGuard 网段不得与现有网卡地址重叠（ensure_no_overlap 判定）。
+    #[test]
+    fn wireguard_network_overlap_with_existing_iface_is_rejected() {
+        let show = "2: ens18    inet 10.0.0.220/24 brd 10.0.0.255 scope global ens18\\       valid_lft forever preferred_lft forever\n\
+                    3: br-lan    inet 192.168.5.1/24 brd 192.168.5.255 scope global br-lan\\       valid_lft forever preferred_lft forever\n";
+        // 与 10.0.0.0/24 重叠（WG 网段更小，落在现有网段内）：拒，报错点名冲突网卡与现有地址。
+        let err = overlap_conflict(show, "10.0.0.10/28").unwrap_err();
+        assert!(err.contains("ens18"), "{err}");
+        assert!(err.contains("10.0.0.220/24"), "{err}");
+        assert!(err.contains("10.0.0.0/28"), "{err}");
+        assert!(err.contains("重叠"), "{err}");
+        // 包含关系反向（WG 网段更大，把现有网段包进去）同样算重叠。
+        assert!(overlap_conflict(show, "192.168.0.1/16").is_err());
+        // 不重叠的网段放行。
+        assert!(overlap_conflict(show, "10.66.0.1/24").is_ok());
+        // wg0 自己那一行不参与比较：已有同名接口不影响判定。
+        let own = format!("{show}9: wg0    inet 10.66.0.1/24 scope global wg0\n");
+        assert!(overlap_conflict(&own, "10.66.0.1/24").is_ok());
     }
     /// AGENTS §11 硬句 R-80c3d93b：新增前必须有已保存的客户端连接地址；新增时生成密钥对、
     /// 分配下一个可用地址；客户端 .conf 首次导出即消费私钥，后续不可再次导出。

@@ -270,9 +270,18 @@ fn render_mosquitto_filter() -> &'static str {
 }
 
 fn ensure_audit_log() -> Result<(), String> {
-    let path = Path::new(AUDIT_PATH);
+    ensure_audit_log_at(Path::new(AUDIT_PATH))
+}
+
+/// 建审计日志文件并收紧权限：目录 `0700`、文件 `0600`（已存在也重新对齐）。
+fn ensure_audit_log_at(path: &Path) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("创建 {} 失败：{e}", dir.display()))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+        }
     }
     fs::OpenOptions::new()
         .create(true)
@@ -669,9 +678,15 @@ fn auth_log_line(ts: &str, ip: IpAddr, service: &str, user: &str, reason: &str) 
     )
 }
 
-/// 供 auth / portal 写入 fail2ban 审计日志。字段中的空白会被压成 `_`，不写密码。
-pub fn record_auth_failure(ip: IpAddr, service: &str, user: &str, reason: &str) {
-    let path = Path::new(AUDIT_PATH);
+/// 往指定审计日志文件追加一行登录失败记录；超过 8 MiB 先轮转到 `.1`。
+fn append_auth_failure_at(
+    path: &Path,
+    ts: &str,
+    ip: IpAddr,
+    service: &str,
+    user: &str,
+    reason: &str,
+) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
@@ -680,11 +695,15 @@ pub fn record_auth_failure(ip: IpAddr, service: &str, user: &str, reason: &str) 
     {
         let _ = fs::rename(path, path.with_extension("1"));
     }
+    let line = auth_log_line(ts, ip, service, user, reason);
+    let mut file = fs::OpenOptions::new().create(true).append(true).open(path)?;
+    file.write_all(line.as_bytes())
+}
+
+/// 供 auth / portal 写入 fail2ban 审计日志。字段中的空白会被压成 `_`，不写密码。
+pub fn record_auth_failure(ip: IpAddr, service: &str, user: &str, reason: &str) {
     let ts = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-    let line = auth_log_line(&ts, ip, service, user, reason);
-    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = file.write_all(line.as_bytes());
-    }
+    let _ = append_auth_failure_at(Path::new(AUDIT_PATH), &ts, ip, service, user, reason);
 }
 
 #[utoipa::path(
@@ -997,6 +1016,72 @@ mod tests {
         let truncated = clean_log_field(&long);
         assert_eq!(truncated.chars().count(), 48);
         assert_eq!(truncated, "x".repeat(48));
+    }
+
+    /// AGENTS §11 硬句 R-c9acaaed（后半）：auth.log 目录 0700、文件 0600；登录失败一行行追加且不回传密码。
+    #[test]
+    fn auth_log_file_is_private_and_records_failures_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let log_dir = dir.path().join("ostium");
+        let log = log_dir.join("auth.log");
+        // 先放一个权限宽松的旧目录与旧文件：建/对齐之后必须收成 0700 / 0600。
+        fs::create_dir_all(&log_dir).unwrap();
+        fs::write(&log, "old\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&log_dir, fs::Permissions::from_mode(0o755)).unwrap();
+            fs::set_permissions(&log, fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        ensure_audit_log_at(&log).unwrap();
+        assert!(log.is_file());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let d = fs::metadata(&log_dir).unwrap().permissions().mode() & 0o777;
+            let f = fs::metadata(&log).unwrap().permissions().mode() & 0o777;
+            assert_eq!(d, 0o700, "目录权限应为 0700，实际 {d:o}");
+            assert_eq!(f, 0o600, "文件权限应为 0600，实际 {f:o}");
+        }
+
+        let ip: IpAddr = "192.168.1.9".parse().unwrap();
+        append_auth_failure_at(
+            &log,
+            "2026-12-31 12:00:00",
+            ip,
+            "portal/adguard",
+            "admin",
+            "upstream-login",
+        )
+        .unwrap();
+        append_auth_failure_at(
+            &log,
+            "2026-12-31 12:00:05",
+            ip,
+            "ostium",
+            "root",
+            "invalid-credentials",
+        )
+        .unwrap();
+        let raw = fs::read_to_string(&log).unwrap();
+        let lines: Vec<&str> = raw.lines().collect();
+        assert_eq!(
+            lines,
+            vec![
+                "old",
+                "2026-12-31 12:00:00 ostium_auth_failed ip=192.168.1.9 service=portal/adguard user=admin reason=upstream-login",
+                "2026-12-31 12:00:05 ostium_auth_failed ip=192.168.1.9 service=ostium user=root reason=invalid-credentials",
+            ]
+        );
+        assert!(!raw.contains("password"));
+
+        // 建文件（ensure_audit_log_at）仍由 write_managed_files 在安装/启动/保存配置前调用。
+        let src = include_str!("fail2ban.rs");
+        let production = src.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let managed = &production[production.find("fn write_managed_files").unwrap()..];
+        let managed = &managed[..managed.find("\n}\n").unwrap()];
+        assert!(managed.contains("ensure_audit_log()?"));
+        assert!(managed.contains("render_config(config)"));
     }
 
     #[test]

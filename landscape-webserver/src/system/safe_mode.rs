@@ -1186,6 +1186,74 @@ mod tests {
         assert!(baseline_path(dir.path(), "ok-1").is_ok());
     }
 
+    /// AGENTS §11 硬句 R-d7fcd55c / R-851cb3e2：会话文件损坏、快照缺失都在写任何初始化文件之前拒绝。
+    #[test]
+    fn corrupt_session_and_missing_snapshot_reject_before_any_init_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let init = dir.path().join(landscape_common::INIT_FILE_NAME);
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        // 会话文件损坏：读出来按缺失处理（None），处理器不会拿着半个会话往下写。
+        fs::write(session_path(dir.path()), "{ this is not json").unwrap();
+        assert!(load_session(dir.path()).is_none());
+
+        // 快照缺失：回滚读基线失败即返回，ostium_init.toml 一字不动，会话与 outcome 都不动。
+        let session = session_for_test();
+        save_session(dir.path(), &session).unwrap();
+        fs::write(&init, "original").unwrap();
+        let err = rollback_to_baseline(dir.path(), &session, "heartbeat timeout").unwrap_err();
+        assert!(err.to_string().contains("读取安全模式基线失败"), "{err}");
+        assert_eq!(fs::read_to_string(&init).unwrap(), "original");
+        assert!(load_session(dir.path()).is_some());
+        assert!(load_outcome(dir.path()).is_none());
+
+        // 三个写路径都先读会话（None 即拒）再碰快照/初始化文件；回滚先读基线再写。
+        assert_order(
+            function_body("apply_safe_mode"),
+            &["load_session(home)", "create_snapshot", "import_init_config_content"],
+        );
+        assert_order(
+            function_body("rollback_safe_mode"),
+            &["load_session(home)", "rollback_to_baseline"],
+        );
+        assert_order(
+            function_body("confirm_safe_mode"),
+            &["load_session(home)", "save_outcome(", "clear_session(home)"],
+        );
+        assert_order(
+            function_body("rollback_to_baseline"),
+            &["fs::read_to_string(&baseline)", "write_init(home, &content)"],
+        );
+    }
+
+    /// AGENTS §11 硬句 R-d7fcd55c / R-851cb3e2：基线写入失败不得留下半写入的 ostium_init.toml。
+    #[test]
+    fn baseline_write_failure_leaves_no_partial_init() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = session_for_test();
+        fs::create_dir_all(safe_dir(dir.path())).unwrap();
+        // 基线内容非法：写前校验先拒，原有 ostium_init.toml 与初始化锁都保持原样。
+        let baseline = baseline_path(dir.path(), &session.id).unwrap();
+        fs::write(&baseline, "not = [valid toml").unwrap();
+        let init = dir.path().join(landscape_common::INIT_FILE_NAME);
+        fs::write(&init, "original").unwrap();
+        let lock = dir.path().join(landscape_common::OSTIUM_INIT_LOCK_FILE_NAME);
+        fs::write(&lock, "1").unwrap();
+        let listing = |p: &FsPath| {
+            let mut names: Vec<String> = fs::read_dir(p)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            names.sort();
+            names
+        };
+        let before = listing(dir.path());
+        assert!(rollback_to_baseline(dir.path(), &session, "user rolled back").is_err());
+        assert_eq!(fs::read_to_string(&init).unwrap(), "original");
+        assert_eq!(fs::read_to_string(&lock).unwrap(), "1");
+        assert!(load_outcome(dir.path()).is_none());
+        assert_eq!(listing(dir.path()), before, "失败路径不得留下临时文件或半写入文件");
+    }
+
     #[test]
     fn network_change_marks_applied_and_keeps_baseline() {
         let dir = tempfile::tempdir().unwrap();
