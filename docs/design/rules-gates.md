@@ -9,9 +9,9 @@
 | 5 | R-bc77dc08 | 人工 | — | > 与本文件冲突的旧实现、旧截图、旧口头结论一律以本文件为准；需要变更规则时，先改本文件再改代码。 |
 | 11 | R-22008beb | 人工 | — | - 同时适用于浅色/深色主题与各皮肤；不得只为当前皮肤做一套。 |
 | 15 | R-50b96605 | 有闸 | script:scripts/check_ui_rules.py | 1. **度量严守**：间距、圆角、控件高、字号只取 §7 与 `docs/design/ui-control-baseline.md` 的档位，设计稿与实现同读一套数；不得为某页临时造值。凡"量出来"的结论必须附读数（… |
-| 22 | R-e2f23c25 | 人工 | — | 1. 每个应用必须使用**官方品牌图形**重绘，不得自创几何符号、不得拿首字母代替。 |
+| 22 | R-e2f23c25 | 有闸 | vitest:src/lib/rules_batch39.test.ts:app+marks+use+recorded+official+shapes+without+letter+placeholders | 1. 每个应用必须使用**官方品牌图形**重绘，不得自创几何符号、不得拿首字母代替。 |
 | 26 | R-937f462e | 有闸 | script:scripts/check_ui_rules.py | 5. 官方图形来源必须可追溯，写进组件注释或本文件： |
-| 31 | R-2c3ea795 | 人工 | — | 6. 新增应用先取官方 SVG，再重绘；找不到官方图形时先说明，不得用近似图形冒充。 |
+| 31 | R-2c3ea795 | 部分 | vitest:src/lib/rules_batch39.test.ts:every+app+kind+has+an+official+source+mark+branch | 6. 新增应用先取官方 SVG，再重绘；找不到官方图形时先说明，不得用近似图形冒充。 |
 | 40 | R-68af02c9 | 有闸 | vitest:src/lib/apps/update_panels.test.ts:manual+check+always+opens+update+panel | - 有更新：提示“发现新版本 x（当前 y）”；无论是否支持、是否有更新，**手动点都必须打开更新面板**，不能只弹一句提示。 |
 | 43 | R-5798c6b8 | 有闸 | vitest:src/lib/apps/update_panels.test.ts:every+update+panel+shows+the+five+fields test:landscape-webserver:adguard_releases_expose_github_source test:landscape-webserver:frp_releases_expose_github_source | 4. 更新面板以 mihomo 内核面板为模板，按应用实际能力增减项目。所有面板必须包含：**当前版本、官方最新版本、更新源、指定版本选择器、更新提醒开关**。 |
 | 51 | R-866891ff | 有闸 | vitest:src/lib/apps/update_panels.test.ts:checking+locks+button+and+blocks+duplicate+clicks | 7. 检查期间按钮进入 loading，禁止重复点击；超时或失败给出可读错误。 |
@@ -30,7 +30,7 @@
 | 89 | R-74d0b1c2 | 有闸 | script:scripts/check_ui_rules.py | 3. 卡片、列表项、输入框、页签使用同一圆角档位；同类元素圆角必须一致。 |
 | 90 | R-c4ae0bd7 | 人工 | — | 4. 卡片宽度由内容决定：按 12 栏跨 5/6/7/12，禁止“比较空就一律半宽”，也禁止把两列写死成 566/566。12 栏只给确实需要横向展开的内容（4 张背景图、4 个滑杆、双列表单）；单列短表单不拉满整行。 |
 | 91 | R-70ce744c | 人工 | — | 5. 同一行卡片高度按各自内容，顶部对齐；不得为凑等高把空白拉进短卡。 |
-| 94 | R-2fa5a2e2 | 人工 | — | 8. 窄窗口必须单独验收：侧栏折叠、按钮轮廓统一、分隔线对齐、边距不被压缩、文字不截断、开关不变形。 |
+| 94 | R-2fa5a2e2 | 部分 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs | 8. 窄窗口必须单独验收：侧栏折叠、按钮轮廓统一、分隔线对齐、边距不被压缩、文字不截断、开关不变形。 |
 | 95 | R-ee98c0ed | 有闸 | script:scripts/check_ui_rules.py | 9. 表格密度只按行内容判定：单行 40、表头 36、真实主副两行 56；禁止 32/33/45/59 等 padding 凑出来的行高。副文本与相邻列重复时删副文本，不得抬成 56。单元格左右内距统一 12；窄窗口只允… |
 | 96 | R-1eff5fb4 | 有闸 | script:scripts/check_ui_rules.py | 10. 页面是纵向滚动内容，卡片不得被 flex 压缩：`.pg-page` 的直接子项必须 `flex: 0 0 auto`，卡片高度随内容增长。禁止用 `overflow: hidden` 把超出内容裁掉；发现内容被… |
 | 97 | R-f9091e00 | 有闸 | script:scripts/check_ui_rules.py | 11. 页头与状态卡的动作按钮统一 32 高点击区；`text` 型危险按钮只用于表格行内操作，不得放页头/状态卡做成 13 高点击区。 |
@@ -45,7 +45,7 @@
 | 127 | R-ab2924dc | 人工 | — | 3. 逐条对照本文件勾选，未做到的不允许说“已统一”。 |
 | 128 | R-b011e01f | 人工 | — | 4. 构建、单测、部署、实机验证按项目既有流程执行；UI 验收必须用真实运行页面截图，不用设计稿或拼图冒充。 |
 | 129 | R-12165094 | 有闸 | gate:docs | 5. 收尾更新进度文档与踩坑台账，记录时间、任务、条目号；改了 `docs/design/PROGRESS.md` 必须同轮跑 `python3 scripts/render_progress.py` 并把 `PROGR… |
-| 130 | R-a2460268 | 人工 | — | 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验… |
+| 130 | R-a2460268 | 部分 | script:scripts/check_rule_static.py gate:docs | 6. 应用路线进度只写 `docs/design/PROGRESS.md` §1.2；每轮改状态，不另起清单。一个 Wave 的代码、测试、文档全部提交后打 annotated tag `wave-N`，工作区未提交或验… |
 | 132 | R-fd5a7dcc | 有闸 | script:scripts/check_rule_static.py | 8. 平台层（服务外壳 / Compose / 备份）只走 `/api/v1/platform/*`；状态必须来自 `systemctl`、`docker compose ps`、真实文件体积与 sha256，不得用前端… |
 | 133 | R-d9761c97 | 有闸 | script:scripts/check_rule_static.py | 9. 提交前钩子只在本机生效：新克隆或新机器必须先 `git config core.hooksPath .githooks`，否则 `tools/audit.py` 根本不会跑。钩子探测解释器按 `python3 → … |
 | 134 | R-47cf9817 | 有闸 | script:scripts/check_rule_static.py | 10. 门禁矩阵必须覆盖到**每个会跑测试的包**：`test-core-engine`=`cargo test --locked -p landscape-core`、`test-daemon`=`cargo test… |
@@ -73,7 +73,7 @@
 | 204 | R-1b5c184b | 有闸 | script:scripts/check_rule_static.py | - 手工 220 发布只走 `scripts/release_220.sh`；门禁通过后也必须把源码重新同步到构建副本 `~/landscape-build` 再编译，不能只依赖门禁脚本，因为门禁在仓库内跑，不会同步副本… |
 | 205 | R-6bb89386 | 有闸 | script:scripts/check_rule_static.py | - 发布脚本必须同时构建并上传前端：先 `build_webpage.sh` 生成 `output/static`，`deploy_220.sh` 必须带 `--web`。只换二进制会让 `web_index_sha25… |
 | 206 | R-c59dad9b | 有闸 | fn:check_host_disk | - 构建盘必须自限体积：`ostium-build` 的 `ext4.vhdx` 只能是**动态盘**，不允许固定大小（固定盘按虚拟容量满额占用宿主机，2026-12-20 曾以 251 GB 写爆 E 盘，并让 `--… |
-| 207 | R-a39a388c | 人工 | — | - vhdx 默认只长不缩，但**可在线回收**：`scripts/wsl_disk_guard.ps1 -Maintain` 走「`diskpart` → `attach vdisk readonly` → `comp… |
+| 207 | R-a39a388c | 有闸 | script:scripts/check_rule_static.py | - vhdx 默认只长不缩，但**可在线回收**：`scripts/wsl_disk_guard.ps1 -Maintain` 走「`diskpart` → `attach vdisk readonly` → `comp… |
 | 208 | R-354eaaf9 | 有闸 | script:scripts/check_rule_static.py | - 构建副本只留一份：`~/landscape-build` 是发布构建树，`~/ostium` 不得再做第二份 `target`（历史上两份 target 合计 240 GB）。需要试验就先 `rm -rf` 旧 ta… |
 | 212 | R-1eda8ca5 | 有闸 | test:landscape-apps:default_port_avoids_system_package test:landscape-apps:defaults_are_conservative test:landscape-apps:out_of_range_port_falls_back test:landscape-webserver:zerotier_port_conflict_guard_detects_bound_tcp_and_udp | - 默认控制端口 9994，避开系统包 9993；端口变更与启用时必须做冲突校验。- 设置包含：网络 ID 列表、控制端口、使用公网地址、接管默认路由、允许下发 DNS、通过 ZeroTier 访问 Ostium。 |
 | 213 | R-5a141dfb | 有闸 | test:landscape-apps:invalid_network_is_dropped_with_warning test:landscape-apps:duplicate_network_is_joined_once test:landscape-apps:every_join_is_followed_by_explicit_flags test:landscape-apps:sync_diff_joins_missing_and_leaves_extra test:landscape-apps:invalid_and_duplicate_network_ids_never_emit_commands | - 必须支持同时加入多个网络：网络 ID 一行一个，保存后按列表 leave 清单外、join 清单内，并为每个网络写四项权限开关；非法或重复 ID 不入库。 |

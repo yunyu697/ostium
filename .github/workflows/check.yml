@@ -299,6 +299,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          # check_rule_static.py 要读 wave-N tag 判 annotated 与连续性，浅检出没有 tag。
+          fetch-depth: 0
 
       # 先跑 --self-test：闸自己没有会红的证据，就没资格判别人的代码。
       - name: Rule gates self-test

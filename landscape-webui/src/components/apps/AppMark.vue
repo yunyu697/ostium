@@ -18,7 +18,7 @@ const maskId = `app-mark-${useId().replace(/:/g, "")}`;
     viewBox="0 0 24 24"
     aria-hidden="true"
   >
-    <!-- 猫脸 M：双耳、中央下凹，下方保留胡须与鼻尖 -->
+    <!-- 官方仓库标识：猫脸 M（双耳、中央下凹，下方保留胡须与鼻尖） -->
     <path fill="currentColor" d="M2.2 5.1 4.7 2.1 7.8 4.4Z" />
     <path fill="currentColor" d="M21.8 5.1 19.3 2.1 16.2 4.4Z" />
     <path
@@ -40,7 +40,7 @@ const maskId = `app-mark-${useId().replace(/:/g, "")}`;
     viewBox="0 0 24 24"
     aria-hidden="true"
   >
-    <!-- 等距立方体，正/侧/顶三面用一条包装带切口：遮罩保证带子只切在立方体内 -->
+    <!-- 官方仓库标识：等距立方体，正/侧/顶三面用一条包装带切口：遮罩保证带子只切在立方体内 -->
     <defs>
       <mask :id="maskId">
         <path fill="#fff" d="M3 7.2 12 2.6l9 4.6-9 4.6Z" />
@@ -83,7 +83,7 @@ const maskId = `app-mark-${useId().replace(/:/g, "")}`;
     viewBox="0 0 24 24"
     aria-hidden="true"
   >
-    <!-- Tailscale 九点阵：中行与底中点提亮，组成 T -->
+    <!-- Tailscale 官方品牌资源：九点阵，中行与底中点提亮，组成 T -->
     <g fill="currentColor">
       <circle cx="6" cy="6" r="1.55" opacity=".52" />
       <circle cx="12" cy="6" r="1.55" opacity=".52" />

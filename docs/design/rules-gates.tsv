@@ -3,9 +3,9 @@ R-05d8223a	人工		每轮开工读本文件、收尾逐条勾选属流程
 R-bc77dc08	人工		文档优先级判定，需人读上下文
 R-22008beb	人工		浅/深主题与各皮肤视觉验收
 R-50b96605	有闸	script:scripts/check_ui_rules.py	check_ui_rules：字号只许登记档位，禁半像素 9.5/10.5/11.5/12.5/13.5 与 9/14/18/19/21/22/25/27/32（存量 313）
-R-e2f23c25	人工		品牌图形是否官方重绘需视觉评审
+R-e2f23c25	有闸	vitest:src/lib/rules_batch39.test.ts:app+marks+use+recorded+official+shapes+without+letter+placeholders	rules_batch39.test.ts 遍历 AppKind 所有分支锁官方图形指纹（mihomo 猫脸多 path、sing-box mask、zerotier 2 rect+circle、tailscale 9 circle）、必须带官方来源注释，禁止 text/image/单字母占位；AppKind 与分支一一对应
 R-937f462e	有闸	script:scripts/check_ui_rules.py	check_ui_rules：图标登记表字段齐 + lucide.gen.ts 与登记表语义一致（硬红）；24 网格图标位手写 <path d=> 记账（存量 32）
-R-2c3ea795	人工		新增应用取官方 SVG 属评审流程
+R-2c3ea795	部分	vitest:src/lib/rules_batch39.test.ts:every+app+kind+has+an+official+source+mark+branch	同一测试锁每个 AppKind 必须有分支和官方来源注释、未知应用落中性点阵且注明避免冒充；**新增应用是否真的取自官方 SVG、官方找不到时是否先说明属人工评审，无自动闸**（此为部分缺口）
 R-68af02c9	有闸	vitest:src/lib/apps/update_panels.test.ts:manual+check+always+opens+update+panel	锁 UpdateBadge、About、AppDetail 及四应用页手动检查入口：先开面板再发起检查，覆盖不支持/无更新/接口失败
 R-5798c6b8	有闸	vitest:src/lib/apps/update_panels.test.ts:every+update+panel+shows+the+five+fields test:landscape-webserver:adguard_releases_expose_github_source test:landscape-webserver:frp_releases_expose_github_source	锁 7 份更新面板（自更新、两内核/网格、AdGuard、Guard、Mosquitto、frp）当前/最新/更新源/指定版本/提醒五字段；AdGuard 与 frp 后端发布接口补 GitHub 更新源
 R-866891ff	有闸	vitest:src/lib/apps/update_panels.test.ts:checking+locks+button+and+blocks+duplicate+clicks	锁 systemUpdate.check 与 AppDetail/四应用页检查函数忙态早退，按钮 loading+disabled；UpdatePanel 与 About 检查按钮同步锁定
@@ -24,7 +24,7 @@ R-7fbaf27c	人工		同层级左边缘共线属视觉
 R-74d0b1c2	有闸	script:scripts/check_ui_rules.py	check_ui_rules：圆角只许 4/8/10/14/999 与 50%（存量 104）
 R-c4ae0bd7	人工		12 栏跨栏选择属布局评审
 R-70ce744c	人工		同行卡片顶对齐不拉等高属视觉
-R-2fa5a2e2	人工		窄窗口六项验收
+R-2fa5a2e2	部分	gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs	narrow-layout.mjs 锁 760/390 侧栏折叠、无横向溢出、按钮不裁切、图标文字不错位；**按钮轮廓统一、分隔线对齐、边距不被压缩、开关不变形仍未全自动测，且缺 220/playwright 时 gate 会 skip**（此为部分缺口）
 R-ee98c0ed	有闸	script:scripts/check_ui_rules.py	check_ui_rules：表格行/表头高度只许 36/40/56 或令牌，单元格内距只许 12（存量 8）
 R-1eff5fb4	有闸	script:scripts/check_ui_rules.py	check_ui_rules：hig.css 必须有 .pg-page>*{flex:0 0 auto}；卡片选择器禁 overflow:hidden（存量 5）
 R-f9091e00	有闸	script:scripts/check_ui_rules.py	已锁：① text_danger_errors()——text 型危险按钮（裸 text 或 :text=true 且 type/:type 含 error|warning）只许在表格宿主内，页头/状态卡/弹层一律红，兼容 n-button/NButton；② check_pg_head_buttons()——.pg-head 与状态卡（.pg-card 且类名含 -status）里的 n-button/NButton 禁显式 size=mini/tiny/small/large/huge（缺省 medium 即 32），text 型返回链豁免；页头或 .xxx-status/.xxx-status-actions 下 n-button 的 height/min-height 必须 32px 或 var 令牌。先修实现：Apps 两处 text 危险按钮改 secondary；22 个页头按钮去 size=small；WanFailover 删 height:38px；本批补修 6 个 .vue 的 17 个大写 NButton 页头按钮去 size=small（Adguard4/Capture1/Guard3/Mosquitto5/Speedtest2/WifiGuestAp2）。自测 57 条
@@ -39,7 +39,7 @@ R-d6fb2a73	人工		未获指令不改交互属流程
 R-ab2924dc	人工		逐条对照勾选属流程
 R-b011e01f	人工		验收须真实运行页截图属流程
 R-12165094	有闸	gate:docs	§10.5 改 PROGRESS.md 同轮重渲染
-R-a2460268	人工		改 §1.2 状态与 wave-N tag 时机属流程
+R-a2460268	部分	script:scripts/check_rule_static.py gate:docs	check_rule_static.py 锁 PROGRESS.md §1.2 唯一 Wave 进度表（其他 md 禁 | Wave 表）且 Wave tag 规则在 §1.2；git for-each-ref 锁 wave-N 全为 annotated tag 且从 wave-0 连续；docs 门禁跑 render_progress --check 与 todo_count --check；**Wave 全提交且验收通过后才打 tag 的时机属人工判断，无自动闸**（此为部分缺口）
 R-fd5a7dcc	有闸	script:scripts/check_rule_static.py	静｜check_platform_scope：平台路由只挂 /api/v1/platform；运行态取 systemctl is-active、installed 取 dpkg-query 的 install ok installed、Compose 取 ps --format json、备份体积与 sha256 取真实文件、卸载只 apt remove 且回 kept、前端只在 api/ 层拼前缀；Compose 删除与备份恢复各自被 n-popconfirm 包住且确认绑到实际动作。自测 5 个注入红样例（含把 popconfirm 换成裸按钮）
 R-d9761c97	有闸	script:scripts/check_rule_static.py	check_rule_static：core.hooksPath 必须 .githooks
 R-47cf9817	有闸	script:scripts/check_rule_static.py	check_rule_static：新增 test-rest 覆盖 gateway/metric/macro/migration/protobuf 5 包；dns/ebpf 需特权，仍为缺口（每次跑打印 ⏳）
@@ -67,7 +67,7 @@ R-971197c9	有闸	test:landscape-webserver:update_script_uses_transient_unit_and
 R-1b5c184b	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 先 wsl_sync_tree 再 cargo build
 R-6bb89386	有闸	script:scripts/check_rule_static.py	check_rule_static：release_220.sh 调 build_webpage.sh 且 deploy 带 --web
 R-c59dad9b	有闸	fn:check_host_disk	§11 构建盘宿主侧体积判据
-R-a39a388c	人工		运维按需执行 -Maintain 在线回收
+R-a39a388c	有闸	script:scripts/check_rule_static.py	wsl_disk_guard.ps1 已改 diskpart：check_rule_static.py 锁 select vdisk → attach vdisk readonly → compact vdisk → detach vdisk 顺序与 diskpart.exe /s、禁 wsl --manage --compact、要求 compact 前 wsl --shutdown；真实宿主机回收仍按需执行 -Maintain，CI 只锁脚本契约
 R-354eaaf9	有闸	script:scripts/check_rule_static.py	check_rule_static：~/ostium/target 不得存在
 R-1eda8ca5	有闸	test:landscape-apps:default_port_avoids_system_package test:landscape-apps:defaults_are_conservative test:landscape-apps:out_of_range_port_falls_back test:landscape-webserver:zerotier_port_conflict_guard_detects_bound_tcp_and_udp	测｜默认端口 9994 避开 9993，越界回退；保存改端口与启用前用 /proc/net/{tcp,tcp6,udp,udp6} 检冲突
 R-5a141dfb	有闸	test:landscape-apps:invalid_network_is_dropped_with_warning test:landscape-apps:duplicate_network_is_joined_once test:landscape-apps:every_join_is_followed_by_explicit_flags test:landscape-apps:sync_diff_joins_missing_and_leaves_extra test:landscape-apps:invalid_and_duplicate_network_ids_never_emit_commands	测｜非法/重复 ID 丢弃；sync_diff 清单外 leave、清单内 join，每网络四项权限开关显式下发

@@ -530,6 +530,8 @@ def check_adguard_cache_clear(adguard: str, wiring: str, failover: str) -> list[
 HA_AUDIT = ROOT / "docs/design/audit-2026-12-27-m5/README.md"
 WIFI_AUDIT = ROOT / "docs/design/audit-2026-12-22-f3/README.md"
 LINK_DIAG = ROOT / "landscape-webserver/src/system/link_diag.rs"
+WSL_GUARD = ROOT / "scripts/wsl_disk_guard.ps1"
+PROGRESS_MD = ROOT / "docs/design/PROGRESS.md"
 CLAIM_NEG = ("不得", "禁止", "不允许", "不写", "不作", "不能", "不应", "未", "非", "不")
 DUAL_CLAIM_RE = re.compile(
     r"双机(?:真机互备)?(?:已验证|实测|验收通过)|已具备双机|双机高可用已|双机真机互备已"
@@ -692,6 +694,94 @@ def check_link_diag_history_contract(text: str) -> list[str]:
 def scan_physical_link_claims(files: list[tuple[str, str]]) -> list[str]:
     """R-da59ad7a：不得声称 virtio/admin down 的现场是真实物理网卡插拔已验证。"""
     return scan_claim_docs(files, PHYSICAL_LINK_CLAIM_RE)
+
+
+
+def check_wsl_disk_guard_contract(text: str) -> list[str]:
+    """R-a39a388c：vhdx 回收走 diskpart attach readonly → compact → detach，不走 wsl --manage --compact。"""
+    errs: list[str] = []
+    code = "\n".join(
+        line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    needles = [
+        ("select vdisk file=", "select vdisk file="),
+        ('"attach vdisk readonly"', "attach vdisk readonly"),
+        ('"compact vdisk"', "compact vdisk"),
+        ('"detach vdisk"', "detach vdisk"),
+        ("& diskpart.exe /s", "diskpart.exe /s"),
+    ]
+    missing = [label for needle, label in needles if needle not in code]
+    for label in missing:
+        errs.append(f"wsl_disk_guard.ps1 缺「{label}」")
+    if not missing:
+        positions = [code.index(needle) for needle, _ in needles]
+        if positions != sorted(positions):
+            errs.append("wsl_disk_guard.ps1 diskpart 顺序必须为 select vdisk → attach readonly → compact → detach")
+    if re.search(r"wsl(?:\.exe)?\s+--manage\b[^\n]*--compact", code):
+        errs.append("wsl_disk_guard.ps1 仍走 wsl --manage --compact（该路径实测为空操作）")
+    call = "Invoke-DiskPartCompact -Path $VhdPath"
+    if call not in code:
+        errs.append("wsl_disk_guard.ps1 未调用 Invoke-DiskPartCompact")
+    elif "wsl --shutdown" not in code or code.index("wsl --shutdown") > code.index(call):
+        errs.append("wsl_disk_guard.ps1 必须先在 compact 前 wsl --shutdown 释放 vhdx 占用")
+    return errs
+
+def check_progress_single_source(files: list[tuple[str, str]]) -> list[str]:
+    """R-a2460268：应用路线进度只写 docs/design/PROGRESS.md §1.2，不另起 Wave 进度表。"""
+    errs: list[str] = []
+    by_rel = dict(files)
+    progress = by_rel.get("docs/design/PROGRESS.md")
+    if progress is None:
+        return ["缺 docs/design/PROGRESS.md：应用路线进度表判不了"]
+    if "## 1.2 应用路线状态（唯一应用进度表）" not in progress:
+        errs.append("PROGRESS.md 缺「## 1.2 应用路线状态（唯一应用进度表）」")
+    if "Wave tag 规则" not in progress:
+        errs.append("PROGRESS.md §1.2 缺 Wave tag 规则")
+    if not any(line.lstrip().startswith("| Wave") for line in progress.splitlines()):
+        errs.append("PROGRESS.md §1.2 缺 Wave 进度表")
+    for rel, text in files:
+        if rel == "docs/design/PROGRESS.md":
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if line.lstrip().startswith("| Wave"):
+                errs.append(f"{rel}:{lineno} 另起了 Wave 进度表（只允许 PROGRESS.md §1.2）")
+    return errs
+
+
+def check_wave_tag_types(tag_output: str) -> list[str]:
+    """R-a2460268：wave-N 必须是 annotated tag 且从 wave-0 连续。"""
+    errs: list[str] = []
+    rows = [line.strip() for line in tag_output.splitlines() if line.strip()]
+    if not rows:
+        return ["没有 wave-* tag：Wave 收口必须打 annotated tag"]
+    nums: list[int] = []
+    for row in rows:
+        parts = row.split()
+        if len(parts) != 2 or parts[1] != "tag":
+            errs.append(f"tag {row} 不是 annotated tag（wave-N 必须 annotated）")
+            continue
+        m = re.fullmatch(r"wave-(\d+)", parts[0])
+        if not m:
+            errs.append(f"tag 名不符合 wave-N：{parts[0]}")
+            continue
+        nums.append(int(m.group(1)))
+    if nums and sorted(nums) != list(range(len(nums))):
+        errs.append("wave-N tag 编号必须从 wave-0 连续、不跳号")
+    return errs
+
+
+def wave_tag_list() -> str:
+    # 构建副本（~/landscape-build）没有 .git；ci_local.sh 重定位前把原仓库路径塞进
+    # OSTIUM_REPO_ROOT，在副本里也能读到真实 tag 列表。CI 的 rule-gates job 用
+    # fetch-depth: 0 检出完整 tag。
+    repo = os.environ.get("OSTIUM_REPO_ROOT") or str(ROOT)
+    try:
+        return subprocess.run(
+            ["git", "-C", repo, "for-each-ref",
+             "--format=%(refname:short) %(objecttype)", "refs/tags/wave-*"],
+            capture_output=True, text=True, encoding="utf-8", errors="ignore", check=True,
+        ).stdout
+    except Exception:
+        return ""
 
 
 def doc_claim_files() -> list[tuple[str, str]]:
@@ -1262,6 +1352,39 @@ def self_test() -> int:
         expect("link_diag_history_contract_merge", check_link_diag_history_contract(
             ld_good.replace("if let Some(transition) = inner.tracked.get", "if true")
         ), True)
+        wg_good = (
+            'function Invoke-DiskPartCompact {\n'
+            '    $lines = @(\n'
+            '        "select vdisk file=`"$Path`""\n'
+            '        "attach vdisk readonly"\n'
+            '        "compact vdisk"\n'
+            '        "detach vdisk"\n'
+            '    )\n'
+            '    & diskpart.exe /s $dp\n'
+            '}\n'
+            'wsl --shutdown\n'
+            'Invoke-DiskPartCompact -Path $VhdPath\n'
+        )
+        expect("wsl_guard_diskpart", check_wsl_disk_guard_contract(wg_good), False)
+        expect("wsl_guard_order", check_wsl_disk_guard_contract(
+            wg_good.replace('        "compact vdisk"\n        "detach vdisk"', '        "detach vdisk"\n        "compact vdisk"')
+        ), True)
+        expect("wsl_guard_old_manage", check_wsl_disk_guard_contract(
+            wg_good + "\nwsl.exe --manage $Distro --compact\n"
+        ), True)
+        prog_good = (
+            "## 1.2 应用路线状态（唯一应用进度表）\n"
+            "Wave tag 规则\n"
+            "| Wave 0 | x |\n"
+        )
+        expect("progress_single_source", check_progress_single_source(
+            [("docs/design/PROGRESS.md", prog_good)]), False)
+        expect("progress_duplicate_table", check_progress_single_source(
+            [("docs/design/PROGRESS.md", prog_good), ("docs/design/x.md", "| Wave 0 | x |\n")]), True)
+        expect("progress_missing_heading", check_progress_single_source(
+            [("docs/design/PROGRESS.md", "| Wave 0 | x |\n")]), True)
+        expect("wave_tags_annotated", check_wave_tag_types("wave-0 tag\nwave-1 tag\n"), False)
+        expect("wave_tags_lightweight", check_wave_tag_types("wave-0 tag\nwave-1 commit\n"), True)
     finally:
         td1.cleanup()
         td2.cleanup()
@@ -1387,6 +1510,13 @@ def main() -> int:
             LINK_DIAG.read_text(encoding="utf-8", errors="ignore")) + scan_carrier_reset_claims(claim_files))
     else:
         report("R-2d04028a", ["缺 landscape-webserver/src/system/link_diag.rs：轮询/历史判不了"])
+    if WSL_GUARD.is_file():
+        report("R-a39a388c", check_wsl_disk_guard_contract(
+            WSL_GUARD.read_text(encoding="utf-8", errors="ignore")))
+    else:
+        report("R-a39a388c", ["缺 scripts/wsl_disk_guard.ps1：diskpart 回收契约判不了"])
+    md_claim_files = [(rel, text) for rel, text in claim_files if rel.endswith(".md")]
+    report("R-a2460268", check_progress_single_source(md_claim_files) + check_wave_tag_types(wave_tag_list()))
     if in_ci():
         print("  ⏭ R-354eaaf9 只查宿主 home 下的旧克隆：CI runner 上恒为空，这条在 CI 是空跑（不作为覆盖凭据）")
 

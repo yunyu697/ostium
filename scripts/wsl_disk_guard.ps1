@@ -7,7 +7,7 @@
 #
 # 用法（在 Windows PowerShell 里跑）：
 #   pwsh -File scripts/wsl_disk_guard.ps1                 # 体检
-#   pwsh -File scripts/wsl_disk_guard.ps1 -Maintain       # 体检 + fstrim + compact
+#   pwsh -File scripts/wsl_disk_guard.ps1 -Maintain       # 体检 + fstrim + diskpart compact
 #   pwsh -File scripts/wsl_disk_guard.ps1 -Maintain -MaxVhdGB 40 -MinFreeGB 20
 #
 # 判定口径：vhdx 超过 MaxVhdGB 或宿主盘剩余低于 MinFreeGB 即视为「需要回收」。
@@ -51,6 +51,40 @@ function Invoke-InDistro {
     $win = (Get-Item -LiteralPath $sh).FullName
     $wslPath = '/mnt/' + $win.Substring(0, 1).ToLower() + ($win.Substring(2) -replace '\\', '/')
     try { return (& wsl.exe -d $Distro -- bash $wslPath 2>$null) } finally { [IO.File]::Delete($sh) }
+}
+
+
+# 用 diskpart 的 attach vdisk readonly → compact vdisk → detach vdisk 回收；
+# `wsl --manage --compact` 在部分 WSL 版本是空操作（实测 44.05 GB 一字节没变），不再作为回收路径。
+function Invoke-DiskPartCompact {
+    param([string]$Path)
+    $dp = Join-Path $env:TEMP ('wsl-guard-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
+    $lines = @(
+        "select vdisk file=`"$Path`""
+        "attach vdisk readonly"
+        "compact vdisk"
+        "detach vdisk"
+    )
+    Set-Content -LiteralPath $dp -Value $lines -Encoding ascii
+    try {
+        $out = & diskpart.exe /s $dp 2>&1 | Out-String
+        $code = $LASTEXITCODE
+    } finally {
+        if (Test-Path -LiteralPath $dp) { [IO.File]::Delete($dp) }
+    }
+    Write-Output $out
+    if ($code -ne 0) {
+        # compact 失败时可能仍处于 readonly attach；单独再尝试 detach，不把盘留在挂载态。
+        $detach = Join-Path $env:TEMP ('wsl-guard-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
+        Set-Content -LiteralPath $detach -Value @(
+            "select vdisk file=`"$Path`""
+            "detach vdisk"
+        ) -Encoding ascii
+        try { & diskpart.exe /s $detach 2>&1 | Out-Null } finally {
+            if (Test-Path -LiteralPath $detach) { [IO.File]::Delete($detach) }
+        }
+        throw ("diskpart compact 失败（exit={0}）；若报占用先 wsl --shutdown，仍冲突则提权重启 vds 服务后重试 detach vdisk。" -f $code)
+    }
 }
 
 $info = Get-VhdInfo
@@ -98,9 +132,9 @@ wsl -d $Distro -u root -- bash -lc 'fstrim -av || true' 2>&1 | Out-String | Writ
 wsl --shutdown 2>&1 | Out-Null
 Start-Sleep -Seconds 5
 
-Write-Output '[guard] compact vhdx …'
+Write-Output '[guard] compact vhdx（diskpart attach readonly → compact → detach）…'
 $pre = Get-VhdInfo
-wsl --manage $Distro --compact 2>&1 | Out-String | Write-Output
+Invoke-DiskPartCompact -Path $VhdPath
 
 $after = Get-VhdInfo
 Write-Output ("[guard] 回收后: vhdx={0} GB, {1}: free={2} GB" -f $after.VhdGB, $after.Drive, $after.FreeGB)
@@ -108,8 +142,8 @@ Write-Output ("[guard] 回收后: vhdx={0} GB, {1}: free={2} GB" -f $after.VhdGB
 # `wsl --manage --compact` 在部分 WSL 版本上是空操作（实测 44.05 GB 一个字节没变），
 # 别把「命令没报错」当成「回收成功」。
 if (($pre.VhdGB - $after.VhdGB) -lt 0.5 -and $after.VhdGB -ge $MaxVhdGB) {
-    Write-Output '[guard] compact 未生效（vhdx 体积几乎没变）。这版 WSL 的 --manage --compact 对动态盘是空操作，'
-    Write-Output ("[guard] 需要管理员执行：Optimize-VHD -Path '{0}' -Mode Full" -f $VhdPath)
+    Write-Output '[guard] diskpart compact 未生效（vhdx 体积几乎没变）。'
+    Write-Output '[guard] 若 compact 报占用：先 wsl --shutdown；仍冲突则提权重启 vds 服务后重试 diskpart detach vdisk。'
     exit 1
 }
 if ($after.FreeGB -lt $MinFreeGB) {
