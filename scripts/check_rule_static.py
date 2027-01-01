@@ -527,6 +527,69 @@ def check_adguard_cache_clear(adguard: str, wiring: str, failover: str) -> list[
     return errs
 
 
+HA_AUDIT = ROOT / "docs/design/audit-2026-12-27-m5/README.md"
+CLAIM_NEG = ("不得", "禁止", "不允许", "不写", "不作", "不能", "不应", "未", "非", "不")
+DUAL_CLAIM_RE = re.compile(
+    r"双机(?:真机互备)?(?:已验证|实测|验收通过)|已具备双机|双机高可用已|双机真机互备已"
+)
+COVER_CLAIM_RE = re.compile(
+    r"(IPv6|多\s*LAN|多LAN|访客网[^。\n]{0,12}例外)[^。\n]{0,30}(已覆盖|覆盖完成|已验收覆盖|验收通过)"
+)
+
+
+def _claim_negated(line: str, pos: int) -> bool:
+    prefix = line[max(0, pos - 24):pos]
+    return any(tok in prefix for tok in CLAIM_NEG)
+
+
+def scan_claim_docs(files: list[tuple[str, str]], pat: re.Pattern) -> list[str]:
+    """按行扫描正向越界宣称；同一行命中词前 24 字出现否定词则豁免。"""
+    errs: list[str] = []
+    for rel, text in files:
+        for lineno, line in enumerate(text.splitlines(), 1):
+            for m in pat.finditer(line):
+                pos = m.start(m.lastindex) if m.lastindex else m.start()
+                if not _claim_negated(line, pos):
+                    errs.append(f"{rel}:{lineno} 正向越界宣称「{m.group(0)}」")
+    return errs
+
+
+def scan_dual_machine_claims(files: list[tuple[str, str]]) -> list[str]:
+    """R-3447fc47：不得把无第二台主机的现场说成「双机已验证/双机实测/双机验收通过」。"""
+    return scan_claim_docs(files, DUAL_CLAIM_RE)
+
+
+def check_ha_audit_labels(text: str) -> list[str]:
+    """R-3447fc47：合成对端验收记录必须明标「合成对端」「非第二台真机」。"""
+    errs: list[str] = []
+    if "合成对端" not in text:
+        errs.append(f"{HA_AUDIT.relative_to(ROOT)} 缺「合成对端」标注")
+    if "非第二台真机" not in text:
+        errs.append(f"{HA_AUDIT.relative_to(ROOT)} 缺「非第二台真机」标注")
+    return errs
+
+
+def scan_coverage_claims(files: list[tuple[str, str]]) -> list[str]:
+    """R-20014f18：不得声称 IPv6 / 多 LAN / 访客网例外策略已覆盖。"""
+    return scan_claim_docs(files, COVER_CLAIM_RE)
+
+
+def doc_claim_files() -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    cl = ROOT / "CHANGELOG.md"
+    if cl.is_file():
+        out.append(("CHANGELOG.md", cl.read_text(encoding="utf-8", errors="ignore")))
+    docs = ROOT / "docs"
+    if docs.is_dir():
+        for f in sorted(docs.rglob("*")):
+            if f.suffix not in {".md", ".html"} or not f.is_file():
+                continue
+            if "node_modules" in f.parts:
+                continue
+            out.append((f.relative_to(ROOT).as_posix(), f.read_text(encoding="utf-8", errors="ignore")))
+    return out
+
+
 def scan_members() -> dict[str, bool]:
     out: dict[str, bool] = {}
     for m in _members(CARGO.read_text(encoding="utf-8")):
@@ -1028,6 +1091,16 @@ def self_test() -> int:
         expect("build_copy", check_build_copy(Path(td2.name)), True)
         (Path(td2.name) / "ostium" / "target").rmdir()
         expect("build_copy", check_build_copy(Path(td2.name)), False)
+        expect("dual_claim_positive", scan_dual_machine_claims(
+            [("c.md", "验收通过：双机已验证可接管")]), True)
+        expect("dual_claim_negated", scan_dual_machine_claims(
+            [("c.md", "不得表述为「双机已验证」")]), False)
+        expect("ha_label_missing", check_ha_audit_labels("全部为合成对端"), True)
+        expect("ha_label_ok", check_ha_audit_labels("全部为合成对端，非第二台真机"), False)
+        expect("cover_claim_positive", scan_coverage_claims(
+            [("d.md", "验收记录：IPv6 已覆盖")]), True)
+        expect("cover_claim_negated", scan_coverage_claims(
+            [("d.md", "IPv6 未纳入，验收不得声称已覆盖")]), False)
     finally:
         td1.cleanup()
         td2.cleanup()
@@ -1136,6 +1209,11 @@ def main() -> int:
             WIRING.read_text(encoding="utf-8"),
             WAN_FAILOVER.read_text(encoding="utf-8"),
         ))
+    claim_files = doc_claim_files()
+    report("R-3447fc47", scan_dual_machine_claims(claim_files) + (
+        check_ha_audit_labels(HA_AUDIT.read_text(encoding="utf-8", errors="ignore"))
+        if HA_AUDIT.is_file() else ["缺 docs/design/audit-2026-12-27-m5/README.md：合成对端标注判不了"]))
+    report("R-20014f18", scan_coverage_claims(claim_files))
     if in_ci():
         print("  ⏭ R-354eaaf9 只查宿主 home 下的旧克隆：CI runner 上恒为空，这条在 CI 是空跑（不作为覆盖凭据）")
 

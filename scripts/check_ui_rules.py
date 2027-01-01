@@ -609,6 +609,43 @@ def check_tabs(kind: str, rules=None) -> list[str]:
     return errs
 
 
+# ── 同一页面只允许一套页签（R-33fa675a） ──────────────────────────────────
+def check_single_tab_set() -> list[str]:
+    """R-33fa675a：页面模板里只允许出现一套页签。
+
+    统计视图（src/views/**/*.vue）中的页签控件：PageTabs、PageSubnav、n-tabs/NTabs，
+    以及 role="tablist" 容器（class 含 list-chips 的段头筛选 chip 按 ROLE_TAB_EXEMPT 豁免）。
+    同一页合计 > 1 即红，防「顶部一套页签、正文再一套」。
+    """
+    errs: list[str] = []
+    views = SRC / "views"
+    if not views.is_dir():
+        return errs
+    for f in sorted(views.rglob("*.vue")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        found: list[str] = []
+        for name, pat in (
+            ("PageTabs", r"<PageTabs\b"),
+            ("PageSubnav", r"<PageSubnav\b"),
+            ("n-tabs", r"<n-tabs\b|<NTabs\b"),
+        ):
+            found += [name] * len(re.findall(pat, text))
+        for m in ROLE_TAB_TAG.finditer(text):
+            tag = m.group(0)
+            if 'role="tablist"' not in tag:
+                continue
+            cm = re.search(r'(?<!:)\bclass="([^"]+)"', tag)
+            classes = cm.group(1).split() if cm else []
+            if "list-chips" in classes:
+                continue
+            found.append('role="tablist"')
+        if len(found) > 1:
+            errs.append(
+                f"{f.relative_to(SRC).as_posix()} 出现 {len(found)} 套页签（{'+'.join(found)}）——同一页只允许一套"
+            )
+    return errs
+
+
 # ── 侧栏当前项高亮（R-d2ff5bd9） ─────────────────────────────────────────
 SIDE_BAR = "layouts/OstiumSiderBar.vue"
 
@@ -692,6 +729,7 @@ def collect() -> tuple[list[tuple[str, str, str, str]], dict[str, list[str]]]:
             "R-937f462e": icon_hard,
             "R-2183bc79": check_tabs("scheme"), "R-b751b965": check_tabs("stable"),
             "R-d2ff5bd9": check_sider_bar_highlight(),
+            "R-33fa675a": check_single_tab_set(),
             "R-f9091e00": text_danger_errors() + check_pg_head_buttons()}
     return viol, hard
 
@@ -830,6 +868,21 @@ def self_test() -> int:
         expect("tab_unregistered", check_tab_families_registered(), True)
         (page / "views/NewTab.vue").unlink()
         expect("tab_registered", check_tab_families_registered(), False)
+        # 同一页只允许一套页签（R-33fa675a）：两套红，单套 + 段头筛选 chip 绿
+        tv = page / "views/TabSets.vue"
+        tv.write_text(
+            '<template><PageTabs :items="a" v-model="x" /><PageSubnav :items="b" /></template>\n',
+            encoding="utf-8")
+        expect("tab_two_sets", check_single_tab_set(), True)
+        tv.write_text(
+            '<template><PageTabs :items="a" v-model="x" />'
+            '<div class="list-chips" role="tablist"><button role="tab" class="list-chip">x</button></div>'
+            '</template>\n', encoding="utf-8")
+        expect("tab_single_plus_chips", check_single_tab_set(), False)
+        tv.write_text('<template><div class="pg-switch" role="tablist"></div></template>\n',
+                      encoding="utf-8")
+        expect("tab_single_role", check_single_tab_set(), False)
+        tv.unlink()
         # text 型危险按钮（R-f9091e00）：表格行内合法，页头/状态卡里必须红
         dv = page / "views/DangerBtn.vue"
         dv.write_text('<template><n-data-table><template #action><n-button text type="error">删'
