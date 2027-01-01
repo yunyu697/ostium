@@ -408,7 +408,9 @@ onMounted(() => {
 
     <div v-if="loadError" class="ev-error">{{ loadError }}</div>
 
-    <div v-if="loading" class="ev-spin"><n-spin size="small" /></div>
+    <div v-if="loading" class="ev-spin">
+      <n-spin size="small" :description="t('common.loading')" />
+    </div>
 
     <template v-else>
       <!-- 时间砖 300（帧 L1367） -->

@@ -330,6 +330,8 @@ onMounted(() => {
         <p class="ab-note">{{ t("about.head_note") }}</p>
       </header>
 
+      <n-spin v-if="loading" :description="t('common.loading')" />
+
       <div class="ab-read">
         <button
           v-for="r in readings"

@@ -65,6 +65,7 @@ const sqmUpload = ref<number | null>(null);
 const sqmDownload = ref<number | null>(null);
 const sqmOverhead = ref<number | null>(0);
 const sqmBusy = ref(false);
+const sqmLoading = ref(true);
 const sqmError = ref("");
 const loadError = computed(() =>
   store.loadState === "failed" ? t("common.load_error") : "",
@@ -557,6 +558,7 @@ function fillSqmForm(s: SqmStatus) {
 }
 async function loadSqm() {
   sqmError.value = "";
+  sqmLoading.value = true;
   try {
     const s = await get_sqm();
     sqm.value = s;
@@ -566,6 +568,8 @@ async function loadSqm() {
     sqmError.value = t("netset.sqm_failed", {
       message: e?.displayed ? t("common.see_notice") : e?.message || "",
     });
+  } finally {
+    sqmLoading.value = false;
   }
 }
 async function submitSqm() {
@@ -746,6 +750,7 @@ onBeforeUnmount(clearSqmTimer);
           <div class="pg-list-body">
             <ListTable
               class="list-grow"
+              :loading="store.loadState === 'pending'"
               :cols="list_cols"
               :rows="list_rows"
               density="line"
@@ -926,7 +931,12 @@ onBeforeUnmount(clearSqmTimer);
 
             <div class="ns-subsec">
               <div class="ns-subsec__t">{{ t("netset.sqm_col_state") }}</div>
-              <ListTable :cols="sqm_cols" :rows="sqm_rows" density="line">
+              <ListTable
+                :loading="sqmLoading"
+                :cols="sqm_cols"
+                :rows="sqm_rows"
+                density="line"
+              >
                 <template #cell-role="{ row }">{{
                   row.role === "wan" ? "WAN" : "LAN"
                 }}</template>

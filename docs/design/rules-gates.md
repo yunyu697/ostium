@@ -39,7 +39,7 @@
 | 105 | R-42ced2d9 | 有闸 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs | 5. 窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位。 |
 | 109 | R-9f737b2c | 有闸 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 vitest:src/router/query_state.test.ts:page+filters+and+tabs+bind+their+selection+to+route+query+instead+of+a+local+ref | 1. 页签、筛选、开关等选中态必须在点击后保持，刷新页面后按路由/参数恢复。 |
 | 110 | R-09b98c04 | 有闸 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 vitest:src/router/query_state.test.ts:page+filters+and+tabs+bind+their+selection+to+route+query+instead+of+a+local+ref | 2. 任何“点击后高亮消失”都视为缺陷，不允许用“点击即跳转”解释。 |
-| 111 | R-c750c147 | 部分 | vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton | 3. 加载态必须有明确文案与骨架/ spinner，不允许长时间白屏或永久“正在读取…”。 |
+| 111 | R-c750c147 | 有闸 | vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton vitest:src/lib/apps/loading_states.test.ts:every+route+page+exposes+text+plus+spinner+or+skeleton vitest:src/lib/apps/loading_states.test.ts:shared+loading+indicators+always+render+message+text vitest:src/lib/apps/loading_states.test.ts:loading+flags+are+cleared+after+being+raised | 3. 加载态必须有明确文案与骨架/ spinner，不允许长时间白屏或永久“正在读取…”。 |
 | 112 | R-6ccd5f0f | 有闸 | vitest:src/lib/apps/status_contract.test.ts:backend+status+fields+are+visible+in+app+detail | 4. 后端已返回的状态必须在前端可见；前后端状态不一致时以修复前端请求/时序为先，不得只改文案。 |
 | 113 | R-d6fb2a73 | 人工 | — | 5. 未获明确指令，不得改既定交互、动效、信息层级。 |
 | 127 | R-ab2924dc | 人工 | — | 3. 逐条对照本文件勾选，未做到的不允许说“已统一”。 |

@@ -395,6 +395,8 @@ onMounted(reload);
       <PageFresh @refresh="reload" />
     </div>
 
+    <n-spin v-if="loading" :description="t('common.loading')" />
+
     <n-grid x-gap="16" y-gap="16" cols="1 720:2">
       <n-grid-item v-for="app in ordered" :key="app.kind" style="display: flex">
         <div class="app-card">

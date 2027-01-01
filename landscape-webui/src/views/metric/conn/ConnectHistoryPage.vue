@@ -40,7 +40,7 @@ onMounted(load);
     </div>
     <ConnectViewSwitcher />
     <div class="pg-sec__empty">
-      <n-spin v-if="state === 'loading'" />
+      <n-spin v-if="state === 'loading'" :description="$t('common.loading')" />
       <n-empty
         v-else
         :description="$t('metric.connect.history_state.' + state)"

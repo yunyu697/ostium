@@ -291,7 +291,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="insight">
-    <n-spin v-if="loading" />
+    <n-spin v-if="loading" :description="t('common.loading')" />
     <n-empty
       v-else-if="data && !data.active"
       :description="data.reason || t('apps.mihomo_insight.inactive')"

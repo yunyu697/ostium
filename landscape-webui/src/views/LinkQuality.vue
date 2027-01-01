@@ -573,7 +573,9 @@ onBeforeUnmount(clear_page_object);
       />
     </div>
 
-    <div v-else-if="loading" class="lq-spin"><n-spin size="small" /></div>
+    <div v-else-if="loading" class="lq-spin">
+      <n-spin size="small" :description="t('common.loading')" />
+    </div>
 
     <div v-else class="lq-body">
       <!-- 读数砖 150 -->

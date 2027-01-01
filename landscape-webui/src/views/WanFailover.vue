@@ -840,7 +840,7 @@ function event_flow(event: {
         </div>
       </div>
       <div class="pg-sec__body">
-        <n-spin :show="loading">
+        <n-spin :show="loading" :description="t('common.loading')">
           <div v-if="snapshot.links.length" class="wf-grid">
             <div
               v-for="item in snapshot.links"

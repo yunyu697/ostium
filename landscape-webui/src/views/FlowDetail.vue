@@ -412,6 +412,8 @@ function openEdit() {
       </div>
     </div>
 
+    <n-spin v-if="loading" :description="t('common.loading')" />
+
     <ConceptAnchor
       :what="t('flow.detail.anchor_what')"
       :layer="t('flow.detail.anchor_layer')"

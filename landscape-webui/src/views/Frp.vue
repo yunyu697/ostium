@@ -674,6 +674,7 @@ onMounted(async () => {
 
         <ListTable
           class="list-grow"
+          :loading="loading"
           :cols="proxy_cols"
           :rows="proxies"
           density="line"

@@ -838,6 +838,7 @@ onMounted(async () => {
 
         <div class="mq-table">
           <ListTable
+            :loading="loading"
             :cols="user_cols"
             :rows="user_rows"
             density="line"
@@ -888,6 +889,7 @@ onMounted(async () => {
       </div>
       <div class="pg-sec__body is-flush">
         <ListTable
+          :loading="loading"
           :cols="log_cols"
           :rows="logRows"
           density="compact"

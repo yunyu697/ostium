@@ -107,7 +107,7 @@ onMounted(loadConfig);
       </label>
     </div>
 
-    <n-spin v-if="loading" />
+    <n-spin v-if="loading" :description="t('common.loading')" />
     <n-empty
       v-else-if="settingsUnavailable"
       :description="t('metric.dns.settings_unavailable')"

@@ -618,6 +618,7 @@ onMounted(async () => {
       </div>
       <div class="pg-sec__body is-flush">
         <ListTable
+          :loading="loading"
           :cols="log_cols"
           :rows="logRows"
           density="compact"

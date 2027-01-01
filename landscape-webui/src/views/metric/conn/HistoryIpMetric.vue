@@ -257,7 +257,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <n-spin :show="loading">
+    <n-spin :show="loading" :description="t('common.loading')">
       <HistoryIpStatsList
         v-if="hasResult"
         :stats="stats"

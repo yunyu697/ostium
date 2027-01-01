@@ -523,6 +523,10 @@ onBeforeUnmount(clear_page_object);
       />
     </div>
 
+    <div v-else-if="loading" class="ld-missing">
+      <n-spin :description="t('common.loading')" />
+    </div>
+
     <div v-else class="ld-shell">
       <div class="ld-main">
         <!-- 读数带 150（帧 L540） -->

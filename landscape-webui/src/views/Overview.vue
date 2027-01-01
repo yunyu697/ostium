@@ -85,6 +85,7 @@ const events = ref<FailoverEvent[]>([]);
 const samples = ref<TrafficSample[]>([]);
 const degraded = ref(false);
 const loadError = ref("");
+const loading = ref(true);
 const powerHealth = ref<PowerHealthSnapshot | null>(null);
 const powerAlerts = ref(0);
 const onlineDevices = ref<number | null>(null);
@@ -639,11 +640,16 @@ async function load_live() {
 }
 
 async function refresh() {
-  await load_static();
-  await load_status();
-  await load_live();
-  await load_power();
-  await load_panels();
+  loading.value = true;
+  try {
+    await load_static();
+    await load_status();
+    await load_live();
+    await load_power();
+    await load_panels();
+  } finally {
+    loading.value = false;
+  }
 }
 
 let tick: ReturnType<typeof setInterval> | undefined;
@@ -692,6 +698,7 @@ onBeforeUnmount(() => {
       </n-button>
       <PageFresh @refresh="refresh" />
     </div>
+    <n-spin v-if="loading" :description="t('common.loading')" />
     <n-alert v-if="loadError" type="error" :bordered="false" class="ov-alert">
       <span>{{ loadError }}</span>
       <button type="button" class="list-act" @click="refresh()">

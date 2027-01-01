@@ -344,7 +344,7 @@ function format_lease(sec: number): string {
       </div>
     </div>
 
-    <n-spin :show="loading">
+    <n-spin :show="loading" :description="t('common.loading')">
       <div v-if="networks.length" class="gnet-grid">
         <n-card
           v-for="item in networks"

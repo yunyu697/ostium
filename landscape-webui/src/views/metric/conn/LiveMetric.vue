@@ -190,6 +190,8 @@ onMounted(() => {
       <PageFresh @refresh="refresh()" />
     </div>
 
+    <n-spin v-if="isLoading" :description="t('common.loading')" />
+
     <ConnectViewSwitcher />
 
     <n-flex v-if="mobile" align="center" size="small">

@@ -685,7 +685,7 @@ onBeforeUnmount(clear_page_object);
       />
     </div>
 
-    <n-spin v-else :show="loading">
+    <n-spin v-else :show="loading" :description="t('common.loading')">
       <div v-if="link" class="ls-body">
         <div class="ls-left">
           <!-- 节 0 · 线路标识（左栏链路行名 WAN1 电信 1000M 的两段） -->

@@ -250,7 +250,7 @@ function formatTime(seconds: number): string {
               </tr>
               <tr v-if="loading">
                 <td colspan="6">
-                  <div class="wol-empty">{{ t("common.loading") }}</div>
+                  <n-spin size="small" :description="t('common.loading')" />
                 </td>
               </tr>
             </tbody>

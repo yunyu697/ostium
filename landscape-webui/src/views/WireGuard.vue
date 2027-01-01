@@ -493,6 +493,7 @@ onMounted(refresh);
 
         <ListTable
           class="list-grow"
+          :loading="loading"
           :cols="peer_cols"
           :rows="snapshot.peers"
           density="line"

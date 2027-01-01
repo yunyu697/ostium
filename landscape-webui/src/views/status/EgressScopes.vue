@@ -1140,7 +1140,7 @@ const anchor_steps = computed(() => [
       <div class="event-modal-count">
         {{ t("wiring.events_count", { n: modalTotal }) }}
       </div>
-      <n-spin :show="modalLoading">
+      <n-spin :show="modalLoading" :description="t('common.loading')">
         <n-empty
           v-if="modalEvents.length === 0 && !modalLoading"
           :description="t('wiring.event_empty')"

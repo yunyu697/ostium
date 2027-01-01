@@ -522,6 +522,7 @@ onUnmounted(() => {
       </div>
       <div class="pg-sec__body is-flush">
         <ListTable
+          :loading="loading"
           :cols="client_cols"
           :rows="client_rows"
           density="line"

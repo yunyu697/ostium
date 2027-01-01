@@ -357,7 +357,7 @@ const audit_cols = computed<ListColumn[]>(() => [
       </div>
     </div>
 
-    <n-spin :show="loading">
+    <n-spin :show="loading" :description="t('common.loading')">
       <div class="up-grid">
         <n-card class="up-card up-card-gateway" :bordered="true">
           <div class="up-card-head">

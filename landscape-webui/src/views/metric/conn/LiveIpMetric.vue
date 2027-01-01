@@ -131,6 +131,8 @@ onMounted(() => {
       <PageFresh @refresh="refresh()" />
     </div>
 
+    <n-spin v-if="isLoading" :description="$t('common.loading')" />
+
     <ConnectViewSwitcher />
 
     <div class="ip-bar">

@@ -218,7 +218,9 @@ const stats = computed(() => ({
             <span class="pg-note">{{ rows.length }}</span>
           </span>
         </template>
-        <div v-if="loading" class="pane-state"><n-spin /></div>
+        <div v-if="loading" class="pane-state">
+          <n-spin :description="t('common.loading')" />
+        </div>
         <n-empty
           v-else-if="failed"
           class="pane-state"

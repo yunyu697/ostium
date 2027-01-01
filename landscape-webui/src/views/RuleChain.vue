@@ -506,8 +506,7 @@ onMounted(async () => {
 
       <div class="rc-result-body">
         <div v-if="loading" class="rc-state">
-          <n-spin size="small" />
-          <span>{{ t("rule_chain.querying") }}</span>
+          <n-spin size="small" :description="t('rule_chain.querying')" />
         </div>
 
         <n-alert v-else-if="requestError" type="error" class="rc-state-alert">

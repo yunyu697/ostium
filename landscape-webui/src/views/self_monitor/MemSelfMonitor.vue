@@ -676,7 +676,7 @@ onMounted(() => {
             class="mem-chart__empty"
           />
           <div v-else class="mem-chart__loading">
-            <n-spin size="small" />
+            <n-spin size="small" :description="t('common.loading')" />
           </div>
         </n-card>
       </div>

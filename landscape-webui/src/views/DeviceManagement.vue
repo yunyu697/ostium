@@ -1056,7 +1056,7 @@ async function saveManagementAccess() {
                 </div>
               </template>
 
-              <n-spin :show="mgmt_loading">
+              <n-spin :show="mgmt_loading" :description="t('common.loading')">
                 <n-flex vertical :size="12">
                   <div class="dm-mgmt-switch">
                     <div>

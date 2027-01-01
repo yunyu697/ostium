@@ -384,6 +384,8 @@ onMounted(() => refresh());
       <PageFresh @refresh="refresh()" />
     </div>
 
+    <n-spin v-if="loading" :description="t('common.loading')" />
+
     <div v-if="loadError" class="al-alert">{{ loadError }}</div>
 
     <div v-if="status?.maintenance_active" class="al-maint-banner">

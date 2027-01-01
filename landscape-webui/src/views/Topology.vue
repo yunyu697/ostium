@@ -198,14 +198,17 @@ const lldp_at = computed(() =>
     : new Date(lldpStore.snapshot.collected_at * 1000).toLocaleTimeString(),
 );
 
-const anchor_effective = computed(() => {
-  const pending =
+const loading = computed(
+  () =>
     ifaceNodeStore.loadState === "pending" ||
     linkDiagStore.load_state === "idle" ||
     linkDiagStore.load_state === "loading" ||
     lldpStore.load_state === "idle" ||
-    lldpStore.load_state === "loading";
-  if (pending) return t("topology.anchor_effective_loading");
+    lldpStore.load_state === "loading",
+);
+
+const anchor_effective = computed(() => {
+  if (loading.value) return t("topology.anchor_effective_loading");
   if (loadError.value) return t("topology.anchor_effective_unknown");
   const s = stats.value;
   return t("topology.anchor_effective", {
@@ -423,6 +426,8 @@ function refresh_all() {
       </div>
       <span class="pg-sp" />
     </div>
+
+    <n-spin v-if="loading" :description="t('common.loading')" />
 
     <ConceptAnchor
       :what="t('topology.anchor_what')"

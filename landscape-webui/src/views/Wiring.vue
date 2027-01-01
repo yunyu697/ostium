@@ -216,7 +216,7 @@ const anchor_steps = computed(() => [
       {{ error }}
     </n-alert>
 
-    <n-spin :show="loading">
+    <n-spin :show="loading" :description="t('common.loading')">
       <div class="pg-stats">
         <div class="pg-stat">
           <div class="tp">
