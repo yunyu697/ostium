@@ -53,7 +53,7 @@ CHREF=""
 PLAN=0
 # --web：只改前端页面的批次走这一类章（full=0 web=1），部署侧只认它做「静态换版」，
 # 二进制必须原封不动复用上一份；判据是部署侧比对现役 sha256 与上一条部署记录一致。
-# 为什么要有：全量 17 项 + Rust release 构建一条链 20 分钟出头，页面批次根本没动 Rust，
+# 为什么要有：全量 18 项 + Rust release 构建一条链 20 分钟出头，页面批次根本没动 Rust，
 # 却每轮都重编整份二进制（实测 12 条链 章→部署 中位 16.7 分钟，全是这一步）。
 WEB_ONLY=0
 while [[ $# -gt 0 ]]; do
@@ -86,7 +86,7 @@ fi
 if [[ "${WEB_ONLY}" -eq 1 && -z "${ONLY}" ]]; then
     # scripts 也在里面：它几秒钟就跑完（bash -n + 契约脚本的 --self-test + 部署门禁拒绝路径），
     # 而发布链本身就在 scripts/ 下——页面批次顺手改了 release/deploy 脚本同样要被抓。
-    ONLY="frontend,frontend-types,frontend-tests,frame,docs,scripts"
+    ONLY="frontend,frontend-types,frontend-tests,frame,docs,scripts,narrow-layout"
 fi
 
 # 改动面 → 门禁的映射只写在这里；pre-push 钩子不再自带一份规则（两处规则会各自跑偏）。
@@ -376,6 +376,12 @@ docs_all() { docs_progress && docs_todo; }
 # lint 纯 node 比 json ↔ 令牌，能在没有浏览器的环境里也跑。
 frame_metrics() { node landscape-webui/scripts/frame-metrics.mjs; }
 
+# ---------- narrow-layout ----------
+# AGENTS.md §8.5「窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位」只能靠渲染后量：
+# 这台机开真浏览器量侧栏（1100 折叠轨道 + 760/390 抽屉的两种视图），要 @playwright/test 与一台活着的 Ostium
+# （默认 220，可用 OSTIUM_BASE 换）；缺任一样由调用块显式 SKIP，不静默当绿。判据与阈值写在脚本头注释里。
+narrow_layout() { node landscape-webui/e2e/narrow-layout.mjs; }
+
 if command -v cargo >/dev/null 2>&1; then
     run_gate deps        deps_sqlite
     run_gate check       cargo check --locked --workspace --features metric-persistent
@@ -446,6 +452,18 @@ else
     skip_gate frame "没有 node（无法校验令牌与 screens.html 帧值一致）"
 fi
 
+# 窄窗口侧栏真机量测（R-42ced2d9）：脚本自起 vite dev 量仓库当前源码、220 只当数据源（/api 代理）。
+# 要 node + pnpm + landscape-webui 里装了 @playwright/test 与 chromium + Ostium 可达（OSTIUM_BASE，默认 220:8443）。
+# 缺任一样显式 SKIP（--strict 下算失败），不静默当绿。
+NARROW_BASE="${OSTIUM_BASE:-https://10.0.0.220:8443}"
+if command -v node >/dev/null 2>&1 && command -v pnpm >/dev/null 2>&1 \
+    && (cd landscape-webui && node -e "require.resolve('@playwright/test')" >/dev/null 2>&1) \
+    && curl -sk -m 3 -o /dev/null "${NARROW_BASE}/"; then
+    run_gate narrow-layout narrow_layout
+else
+    skip_gate narrow-layout "缺 node/pnpm/@playwright/test 或 Ostium（${NARROW_BASE}）不可达，窄窗口侧栏真机量测跑不了"
+fi
+
 echo
 echo "---- 汇总 ----"
 echo "${SUMMARY}"
@@ -457,9 +475,9 @@ stamp_pass() {
     local dir="${ORIG_ROOT}/target"
     mkdir -p "${dir}" || return 0
     # gates 的项数以这里为准（部署侧只按下界挡「少跑的章」，不再复制一份常数）。
-    printf 'result=pass\nfull=1\nweb=0\nsha=%s\ngates=17\ntime=%s\n' \
+    printf 'result=pass\nfull=1\nweb=0\nsha=%s\ngates=18\ntime=%s\n' \
         "${ORIG_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${dir}/ci-local-stamp"
-    echo "盖章: ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, 17 项全绿）"
+    echo "盖章: ${dir}/ci-local-stamp（sha=${ORIG_SHA:0:9}, 18 项全绿）"
 }
 
 # --web 的章：只证明「这套前端在该提交上过了页面相关判据」，不含 Rust 侧。

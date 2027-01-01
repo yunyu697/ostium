@@ -36,7 +36,7 @@
 | 97 | R-f9091e00 | 部分 | script:scripts/check_ui_rules.py | 11. 页头与状态卡的动作按钮统一 32 高点击区；`text` 型危险按钮只用于表格行内操作，不得放页头/状态卡做成 13 高点击区。 |
 | 102 | R-94a25d35 | 人工 | — | 2. 展开态分组标题、子项、分隔线的左右缩进必须统一；不允许有的分组有边框、有的没有。 |
 | 104 | R-d2ff5bd9 | 有闸 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 | 4. 侧栏每一项都可点击进入对应页面；当前项高亮必须持续，不能点完就消失。 |
-| 105 | R-42ced2d9 | 无闸待补 | — | 5. 窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位。 |
+| 105 | R-42ced2d9 | 有闸 | gate:narrow-layout script:landscape-webui/e2e/narrow-layout.mjs | 5. 窄窗口不得出现横向滚动、按钮被裁切、图标与文字错位。 |
 | 109 | R-9f737b2c | 部分 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 | 1. 页签、筛选、开关等选中态必须在点击后保持，刷新页面后按路由/参数恢复。 |
 | 110 | R-09b98c04 | 部分 | script:scripts/check_ui_rules.py vitest:src/router/rail_query.test.ts:点+eth0+只点亮+eth0+行，桥行不亮 | 2. 任何“点击后高亮消失”都视为缺陷，不允许用“点击即跳转”解释。 |
 | 111 | R-c750c147 | 部分 | vitest:src/lib/apps/update_panels.test.ts:loading+states+show+text+and+spinner+or+skeleton | 3. 加载态必须有明确文案与骨架/ spinner，不允许长时间白屏或永久“正在读取…”。 |
