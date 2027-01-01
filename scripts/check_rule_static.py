@@ -528,9 +528,25 @@ def check_adguard_cache_clear(adguard: str, wiring: str, failover: str) -> list[
 
 
 HA_AUDIT = ROOT / "docs/design/audit-2026-12-27-m5/README.md"
+WIFI_AUDIT = ROOT / "docs/design/audit-2026-12-22-f3/README.md"
+LINK_DIAG = ROOT / "landscape-webserver/src/system/link_diag.rs"
 CLAIM_NEG = ("不得", "禁止", "不允许", "不写", "不作", "不能", "不应", "未", "非", "不")
 DUAL_CLAIM_RE = re.compile(
     r"双机(?:真机互备)?(?:已验证|实测|验收通过)|已具备双机|双机高可用已|双机真机互备已"
+)
+WIFI_CLAIM_RE = re.compile(
+    r"物理无线网卡[^。\n]{0,16}(?:已验证|已实测|验收通过|实测通过)"
+    r"|物理射频[^。\n]{0,16}(?:已验证|已实测|验收通过|实测通过)"
+)
+UPS_FAKE_CLAIM_RE = re.compile(
+    r"(?:UPS|ups)[^。\n]{0,30}(?:正样本|在线)[^。\n]{0,20}(?:已验证|已实测|实测通过|验收通过)"
+)
+CARRIER_RESET_CLAIM_RE = re.compile(
+    r"carrier_changes[^。\n]{0,16}(已归零|已清零|归零|清零)"
+)
+PHYSICAL_LINK_CLAIM_RE = re.compile(
+    r"(?:真实网线|物理网卡|物理链路|物理端口)?(?:插拔|拔插)[^。\n]{0,16}(?:已验证|已实测|验收通过|实测通过)"
+    r"|物理(?:网卡|链路|端口)[^。\n]{0,16}(?:已验证|已实测|验收通过|实测通过)"
 )
 COVER_CLAIM_RE = re.compile(
     r"(IPv6|多\s*LAN|多LAN|访客网[^。\n]{0,12}例外)[^。\n]{0,30}(已覆盖|覆盖完成|已验收覆盖|验收通过)"
@@ -572,6 +588,110 @@ def check_ha_audit_labels(text: str) -> list[str]:
 def scan_coverage_claims(files: list[tuple[str, str]]) -> list[str]:
     """R-20014f18：不得声称 IPv6 / 多 LAN / 访客网例外策略已覆盖。"""
     return scan_claim_docs(files, COVER_CLAIM_RE)
+
+
+def scan_wifi_claims(files: list[tuple[str, str]]) -> list[str]:
+    """R-1aace541：不得把 hwsim 验收写成物理无线网卡已验证。"""
+    return scan_claim_docs(files, WIFI_CLAIM_RE)
+
+
+def check_wifi_audit_labels(text: str) -> list[str]:
+    """R-1aace541：无线验收记录必须明标「hwsim 模拟」「非物理射频」。"""
+    errs: list[str] = []
+    if "hwsim 模拟" not in text:
+        errs.append(f"{WIFI_AUDIT.relative_to(ROOT)} 缺「hwsim 模拟」标注")
+    if "非物理射频" not in text:
+        errs.append(f"{WIFI_AUDIT.relative_to(ROOT)} 缺「非物理射频」标注")
+    return errs
+
+
+def scan_ups_claims(files: list[tuple[str, str]]) -> list[str]:
+    """R-bf500b06：不得声称 UPS 在线/正样本已实测或验收通过。"""
+    return scan_claim_docs(files, UPS_FAKE_CLAIM_RE)
+
+
+def scan_fake_ups(files: list[tuple[str, str]]) -> list[str]:
+    """R-bf500b06：代码/脚本/配置里不得出现 NUT dummy-ups 伪造在线 UPS。"""
+    errs: list[str] = []
+    for rel, text in files:
+        m = re.search(r"dummy[-_]ups", text, re.I)
+        if m:
+            errs.append(f"{rel} 出现 {m.group(0)}（禁止用 dummy-ups 伪造在线 UPS）")
+    return errs
+
+
+FAKE_UPS_SUFFIXES = {
+    ".rs", ".ts", ".vue", ".js", ".mjs", ".cjs", ".py", ".sh", ".ps1",
+    ".toml", ".yaml", ".yml", ".json", ".conf", ".service", ".nft", ".c", ".h",
+}
+FAKE_UPS_SKIP_DIRS = {".git", "target", "node_modules", "docs", "dist"}
+
+
+def fake_ups_files() -> list[tuple[str, str]]:
+    """扫描纳入版本控制的代码/脚本/配置（docs 与规则/更新日志不算可运行面）。"""
+    out: list[tuple[str, str]] = []
+    rels: list[str] = []
+    try:
+        raw = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z"],
+            capture_output=True, check=True,
+        ).stdout.decode("utf-8", "ignore")
+        rels = [r for r in raw.split("\0") if r]
+    except Exception:
+        rels = []
+    if rels:
+        for rel in rels:
+            pp = Path(rel)
+            if pp.suffix not in FAKE_UPS_SUFFIXES:
+                continue
+            if rel == "scripts/check_rule_static.py":
+                continue
+            if any(part in FAKE_UPS_SKIP_DIRS for part in pp.parts):
+                continue
+            fp = ROOT / rel
+            if fp.is_file():
+                out.append((rel, fp.read_text(encoding="utf-8", errors="ignore")))
+        return out
+    for fp in ROOT.rglob("*"):
+        if not fp.is_file() or fp.suffix not in FAKE_UPS_SUFFIXES:
+            continue
+        rel = fp.relative_to(ROOT).as_posix()
+        if rel == "scripts/check_rule_static.py":
+            continue
+        if any(part in FAKE_UPS_SKIP_DIRS for part in fp.relative_to(ROOT).parts):
+            continue
+        out.append((rel, fp.read_text(encoding="utf-8", errors="ignore")))
+    return out
+
+
+def scan_carrier_reset_claims(files: list[tuple[str, str]]) -> list[str]:
+    """R-2d04028a：内核 carrier_changes 会保留累计值，不得声称测试后已归零。"""
+    return scan_claim_docs(files, CARRIER_RESET_CLAIM_RE)
+
+
+def check_link_diag_history_contract(text: str) -> list[str]:
+    """R-2d04028a：15 秒轮询、每个接口每轮最多一条观察事件、事件结构保留累计值。"""
+    errs: list[str] = []
+    if "const POLL_SECS: u64 = 15;" not in text:
+        errs.append("link_diag.rs 轮询间隔不是 15 秒（POLL_SECS 应为 15）")
+    if "Duration::from_secs(POLL_SECS)" not in text:
+        errs.append("link_diag.rs 轮询循环没有使用 POLL_SECS")
+    loop = re.search(
+        r"for iface in &interfaces \{\s*if let Some\(transition\) = inner\.tracked\.get.*?"
+        r"inner\.events\.push\(LinkCarrierEvent \{",
+        text,
+        re.S,
+    )
+    if not loop:
+        errs.append("link_diag.rs 未按接口每轮最多记录一条观察事件的循环结构")
+    if text.count("inner.events.push(LinkCarrierEvent {") != 1:
+        errs.append("link_diag.rs 观察事件 push 点应只有 1 处（多入口绕开合并/窗口上限）")
+    return errs
+
+
+def scan_physical_link_claims(files: list[tuple[str, str]]) -> list[str]:
+    """R-da59ad7a：不得声称 virtio/admin down 的现场是真实物理网卡插拔已验证。"""
+    return scan_claim_docs(files, PHYSICAL_LINK_CLAIM_RE)
 
 
 def doc_claim_files() -> list[tuple[str, str]]:
@@ -1101,6 +1221,47 @@ def self_test() -> int:
             [("d.md", "验收记录：IPv6 已覆盖")]), True)
         expect("cover_claim_negated", scan_coverage_claims(
             [("d.md", "IPv6 未纳入，验收不得声称已覆盖")]), False)
+        expect("wifi_claim_positive", scan_wifi_claims(
+            [("w.md", "验收通过：物理无线网卡已验证")]), True)
+        expect("wifi_claim_negated", scan_wifi_claims(
+            [("w.md", "不得写成物理无线网卡已验证")]), False)
+        expect("wifi_label_missing", check_wifi_audit_labels("仅写 mac80211_hwsim"), True)
+        expect("wifi_label_ok", check_wifi_audit_labels("hwsim 模拟、非物理射频"), False)
+        expect("fake_ups_usage", scan_fake_ups(
+            [("ups.conf", "[ups]\ndriver = dummy-ups")]), True)
+        expect("fake_ups_clean", scan_fake_ups(
+            [("power_health.rs", "let state = read_upsc();")]), False)
+        expect("ups_claim_positive", scan_ups_claims(
+            [("u.md", "UPS 正样本已验证")]), True)
+        expect("ups_claim_negated", scan_ups_claims(
+            [("u.md", "UPS 正样本未实测，不得声称已验收")]), False)
+        expect("physical_link_claim_positive", scan_physical_link_claims(
+            [("p.md", "真实网线插拔已验证")]), True)
+        expect("physical_link_claim_negated", scan_physical_link_claims(
+            [("p.md", "E3.1 真实网线插拔阻塞，admin down 明确不是物理插拔")]), False)
+        expect("carrier_reset_claim_positive", scan_carrier_reset_claims(
+            [("r.md", "测试后 carrier_changes 已归零")]), True)
+        expect("carrier_reset_claim_negated", scan_carrier_reset_claims(
+            [("r.md", "内核 carrier_changes 会保留累计值，不能声称已归零")]), False)
+        ld_good = (
+            "const POLL_SECS: u64 = 15;\n"
+            "tokio::time::sleep(Duration::from_secs(POLL_SECS)).await;\n"
+            "for iface in &interfaces {\n"
+            "    if let Some(transition) = inner.tracked.get(&iface.name).and_then(|prev| {\n"
+            "        detect_transition(prev.carrier, iface.carrier)\n"
+            "    }) {\n"
+            "        inner.events.push(LinkCarrierEvent {\n"
+            "            carrier_changes: iface.stats.carrier_changes,\n"
+            "        });\n"
+            "    }\n"
+            "}\n"
+        )
+        expect("link_diag_history_contract", check_link_diag_history_contract(ld_good), False)
+        expect("link_diag_history_contract_interval", check_link_diag_history_contract(
+            ld_good.replace("POLL_SECS: u64 = 15", "POLL_SECS: u64 = 30")), True)
+        expect("link_diag_history_contract_merge", check_link_diag_history_contract(
+            ld_good.replace("if let Some(transition) = inner.tracked.get", "if true")
+        ), True)
     finally:
         td1.cleanup()
         td2.cleanup()
@@ -1214,6 +1375,18 @@ def main() -> int:
         check_ha_audit_labels(HA_AUDIT.read_text(encoding="utf-8", errors="ignore"))
         if HA_AUDIT.is_file() else ["缺 docs/design/audit-2026-12-27-m5/README.md：合成对端标注判不了"]))
     report("R-20014f18", scan_coverage_claims(claim_files))
+    if WIFI_AUDIT.is_file():
+        report("R-1aace541", scan_wifi_claims(claim_files) + check_wifi_audit_labels(
+            WIFI_AUDIT.read_text(encoding="utf-8", errors="ignore")))
+    else:
+        report("R-1aace541", ["缺 docs/design/audit-2026-12-22-f3/README.md：无线验收标注判不了"])
+    report("R-bf500b06", scan_fake_ups(fake_ups_files()) + scan_ups_claims(claim_files))
+    report("R-da59ad7a", scan_physical_link_claims(claim_files))
+    if LINK_DIAG.is_file():
+        report("R-2d04028a", check_link_diag_history_contract(
+            LINK_DIAG.read_text(encoding="utf-8", errors="ignore")) + scan_carrier_reset_claims(claim_files))
+    else:
+        report("R-2d04028a", ["缺 landscape-webserver/src/system/link_diag.rs：轮询/历史判不了"])
     if in_ci():
         print("  ⏭ R-354eaaf9 只查宿主 home 下的旧克隆：CI runner 上恒为空，这条在 CI 是空跑（不作为覆盖凭据）")
 

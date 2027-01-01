@@ -33,6 +33,6 @@
 
 ## 环境口径
 
-- 220 无物理无线网卡，验收用 `mac80211_hwsim radios=3`（`wlan0/wlan1/wlan2`，均 `supports_ap`），
+- 口径：hwsim 模拟、非物理射频。\n- 220 无物理无线网卡，验收用 `mac80211_hwsim radios=3`（`wlan0/wlan1/wlan2`，均 `supports_ap`），
   属「软件射频 + 真实 mac80211/hostapd 路径」，不得写成物理无线网卡已验证。
 - 验收结束时已拆除 AP（`ap=null`）、nft 表已删、STA 已断开；`hostapd` 仅剩此前遗留的 zombie，新版回收后不再新增。
