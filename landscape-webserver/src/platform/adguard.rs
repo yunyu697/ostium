@@ -861,6 +861,57 @@ pub async fn adguard_stats() -> LandscapeApiResult<AdguardStats> {
     })
 }
 
+/// 过滤缓存清理：`POST /control/cache/clear`（AGENTS §11 硬句 R-98432ae6）。
+///
+/// 生成的配置写死 `cache_size: 0`，缓存默认关闭；一旦开启，scope 切换与失效切换
+/// 必须清一次，否则换出口前解析出来的地址还会被复用。清理是尽力而为：没装、
+/// 没运行、清单里没有管理员密码都直接跳过；返回 `()`，失败只在本地记日志，
+/// 调用方不得因此阻断切换。
+pub async fn clear_cache(reason: &str) {
+    if !bin_path().is_file() {
+        return;
+    }
+    let (running, _) = unit_state().await;
+    if !running {
+        return;
+    }
+    let Some(password) = read_manifest().admin_password else {
+        tracing::warn!(reason, "清单里没有 AdGuard 管理员密码，跳过过滤缓存清理");
+        return;
+    };
+    let cred = format!("admin:{password}");
+    let args = clear_cache_args(&cred);
+    let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+    match run_timeout("curl", &argv, 10).await {
+        Ok((0, _, _)) => tracing::debug!(reason, "AdGuard 过滤缓存已清理"),
+        Ok((code, out, err)) => {
+            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+            tracing::warn!(
+                reason,
+                code,
+                detail,
+                "清理 AdGuard 过滤缓存失败（只记日志，不阻断切换）"
+            );
+        }
+        Err(e) => tracing::warn!(reason, %e, "curl 无法执行，跳过 AdGuard 过滤缓存清理"),
+    }
+}
+
+/// `curl` 参数单独成函数：门禁与单测按它判 `POST /control/cache/clear`，不去真跑 curl。
+fn clear_cache_args(cred: &str) -> Vec<String> {
+    vec![
+        "-s".to_string(),
+        "-S".to_string(),
+        "-m".to_string(),
+        "5".to_string(),
+        "-X".to_string(),
+        "POST".to_string(),
+        "-u".to_string(),
+        cred.to_string(),
+        format!("http://127.0.0.1:{WEB_PORT}/control/cache/clear"),
+    ]
+}
+
 pub fn get_adguard_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_adguard))
@@ -934,6 +985,43 @@ mod tests {
         assert!(!cfg.contains("address: 127.0.0.1:80"));
         assert!(!cfg.contains("address: 127.0.0.1:443"));
         assert!(!cfg.contains("127.0.0.1:53\n"));
+    }
+
+    /// AGENTS §11 硬句 R-98432ae6：缓存默认关闭（生成的配置写 `cache_size: 0`）；
+    /// 开启后清理只能走 `POST /control/cache/clear`，鉴权与统计接口同一份管理员口令。
+    #[test]
+    fn cache_clear_posts_control_cache_clear_and_cache_is_off_by_default() {
+        let cfg = initial_config("hash123", DEFAULT_UPSTREAM);
+        assert!(cfg.contains("cache_size: 0\n"), "缓存必须默认关闭");
+
+        let args = clear_cache_args("admin:pw");
+        let method = args.iter().position(|a| a == "-X").expect("缺 -X");
+        assert_eq!(args[method + 1], "POST", "清理必须是 POST");
+        assert_eq!(
+            args.last().map(String::as_str),
+            Some(format!("http://127.0.0.1:{WEB_PORT}/control/cache/clear").as_str()),
+            "清理只打回环的 /control/cache/clear"
+        );
+        assert!(
+            args.windows(2).any(|w| w[0] == "-u" && w[1] == "admin:pw"),
+            "要带管理员 Basic Auth"
+        );
+    }
+
+    /// 清理失败不得把切换带崩：函数签名是 `()`，错误只在内部 `tracing::warn!` 落地。
+    #[test]
+    fn cache_clear_swallows_failures() {
+        let production = include_str!("adguard.rs");
+        let body = production
+            .split("pub async fn clear_cache(reason: &str) {")
+            .nth(1)
+            .expect("缺 clear_cache");
+        let body = body.split("\n}\n").next().unwrap_or(body);
+        assert!(!body.contains("-> Result"), "清理不得把错误往外抛");
+        assert!(body.contains("tracing::warn!"), "失败只记日志");
+        assert!(
+            body.contains("/control/cache/clear") || production.contains("clear_cache_args(&cred)")
+        );
     }
 
     /// AGENTS §11 硬句 R-3f1a70f0（后半）：AdGuard 上游禁止指向 127.0.0.1:53 或 <LAN IP>:53。

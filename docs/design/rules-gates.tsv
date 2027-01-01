@@ -40,11 +40,11 @@ R-ab2924dc	人工		逐条对照勾选属流程
 R-b011e01f	人工		验收须真实运行页截图属流程
 R-12165094	有闸	gate:docs	§10.5 改 PROGRESS.md 同轮重渲染
 R-a2460268	人工		改 §1.2 状态与 wave-N tag 时机属流程
-R-fd5a7dcc	无闸待补		测｜平台层只走 /api/v1/platform/* 且状态来自 systemctl/compose/sha256
+R-fd5a7dcc	有闸	script:scripts/check_rule_static.py	静｜check_platform_scope：平台路由只挂 /api/v1/platform；运行态取 systemctl is-active、installed 取 dpkg-query 的 install ok installed、Compose 取 ps --format json、备份体积与 sha256 取真实文件、卸载只 apt remove 且回 kept、前端只在 api/ 层拼前缀；Compose 删除与备份恢复各自被 n-popconfirm 包住且确认绑到实际动作。自测 5 个注入红样例（含把 popconfirm 换成裸按钮）
 R-d9761c97	有闸	script:scripts/check_rule_static.py	check_rule_static：core.hooksPath 必须 .githooks
 R-47cf9817	有闸	script:scripts/check_rule_static.py	check_rule_static：新增 test-rest 覆盖 gateway/metric/macro/migration/protobuf 5 包；dns/ebpf 需特权，仍为缺口（每次跑打印 ⏳）
 R-7aeadcbf	有闸	vitest:src/lib/apps/tailscale_access.test.ts:tailscale+panel+access+defaults+on+and+switches+off test:landscape-webserver:tailscale_panel_access_defaults_on_and_follows_the_profile test:landscape-webserver:management_access_script_drops_tailscale_allow_when_disabled	锁设置项默认勾选与保存载荷；后端缺省/旧档案视为放行；关闭时 nft 脚本不生成 tailscale0 放行规则
-R-50af201c	无闸待补		测｜运行态来自真实 CLI/API
+R-50af201c	有闸	script:scripts/check_rule_static.py	静｜check_tailscale_online_from_cli：运行态只取 `status --json`、tailnet 列表只取 `switch --list --json`、对端 online 取 CLI 的 Online，禁硬编码 online:true，读不到回 Unreachable。自测 4 个注入红样例
 R-64e4aceb	有闸	test:landscape-webserver:tailnets_come_from_tailscale_switch_list_json	锁 tailnets 从 tailscale switch --list --json 解析出 id/nickname/tailnet/account/selected，active_tailnet 取 selected 项
 R-6aa786fb	有闸	test:landscape-webserver:health_requires_active_unit_and_open_ports test:landscape-webserver:installed_requires_dpkg_install_ok	锁通用服务外壳 health = unit active 且所有声明端口可连；installed 以 dpkg Status install ok installed 判定
 R-1f4c5eb5	有闸	test:landscape-webserver:project_names_are_strict test:landscape-webserver:compose_projects_live_under_home_compose	锁 Compose 项目名合法字符与长度、项目目录位于 LAND_HOME/compose，创建按 名称校验→建目录→写临时文件→config -q→rename 顺序执行
@@ -78,7 +78,7 @@ R-80c3d93b	有闸	test:landscape-webserver:peer_add_requires_saved_endpoint_and_
 R-bcf53d81	部分	test:landscape-webserver:initial_config_pins_loopback_5353_and_3000	5353/3000、只听回环、不占 53/80/443 已锁；「53 归 Ostium、不替代内置 DNS」未覆盖
 R-3f1a70f0	部分	test:landscape-webserver:rejects_upstream_pointing_at_builtin_dns	上游禁指 127.0.0.1:53/LAN:53 已锁；内置 DNS scope 出口与 mark 未覆盖
 R-db7c80c5	有闸	test:landscape-common:filter_defaults_off_and_runtime_port_is_5353 test:landscape-common:probe_accepts_an_answering_hop_and_rejects_a_dead_port test:landscape-webserver:enabling_filter_probes_port_and_refuses_save_when_unreachable test:landscape-dns:filter_answer_is_used_when_the_hop_responds test:landscape-dns:servfail_falls_back test:landscape-dns:stopped_hop_times_out_quickly	默认关闭/保存前探测 5353/300ms 与 SERVFAIL 回退单测（新增 test-dns-filter 门禁）
-R-98432ae6	无闸待补		测｜scope 切换调 POST /control/cache/clear
+R-98432ae6	有闸	script:scripts/check_rule_static.py test:landscape-webserver:cache_clear_posts_control_cache_clear_and_cache_is_off_by_default	先补实现：新增 adguard::clear_cache 走 POST /control/cache/clear（返回 ()，没装/没运行/没密码直接跳过，失败只 tracing::warn!），接到 apply_scope_switch 与失效切换换出口之后；initial_config 保 cache_size: 0。闸：静判调用点与默认关闭（自测 5 个注入红样例）+ 单测验 POST/URL/Basic Auth
 R-6ae6919a	有闸	test:landscape-webserver:targeted_version_update_verifies_running_version_and_reports_real_rollback vitest:src/lib/rules_batch18.test.ts:adguard+update+panel+keeps+explicit+target+version+while+offering+latest	锁指定版本按 下载→官方sha256与二进制版本校验→备份→原子替换→重启→--version 对目标复验，失败回滚校验旧服务并如实报回滚失败；更新面板保留指定版本与最新版入口
 R-4b0349ea	有闸	test:landscape-webserver:parses_apt_madison_and_candidate test:landscape-webserver:versions_only_come_from_apt_cache_madison	锁 Mosquitto 版本列表只从 apt-cache madison 解析并取候选，无 GitHub 版本源
 R-23ddcd20	有闸	test:landscape-webserver:managed_config_and_password_file_contract	锁托管片段 /etc/mosquitto/conf.d/ostium.conf 不写 persistence_location；密码库固定 /etc/mosquitto/passwd，首用户 -c -b、chmod 640 + chown root:mosquitto 失败返错，状态不回显密码哈希
@@ -93,15 +93,15 @@ R-4f0e0557	有闸	test:landscape-webserver:portal_router_does_not_mount_spa_apps
 R-3a7ae94f	有闸	test:landscape-webserver:portal_registry_path_and_id_rules_and_port_conflict	测｜portal.json 路径、id 规则、端口冲突与更新时 id 不可改
 R-785e2518	有闸	test:landscape-webserver:portal_auth_rejects_missing_bad_expired_cross_app_and_reused_ticket test:landscape-webserver:portal_ticket_is_exchanged_for_a_scoped_cookie	测｜票据 60 秒一次性，303 换 8 小时 Scoped HttpOnly Secure SameSite=Lax Cookie，缺失/坏/过期/跨应用 401 带回门户入口
 R-f639e13f	有闸	test:landscape-webserver:portal_proxy_limits_and_client_policy_are_wired test:landscape-webserver:portal_proxy_rejects_body_over_thirty_two_mib test:landscape-webserver:portal_client_does_not_follow_upstream_redirects test:landscape-webserver:rewrite_location_adds_the_portal_prefix test:landscape-webserver:set_cookie_path_is_scoped_to_portal test:landscape-webserver:location_is_rewritten_to_portal_prefix	测｜redirect none、32 MiB 413、60 秒超时、Location/Set-Cookie 改写
-R-dbdae0cc	无闸待补		测｜直连只登记入口；127.0.0.1 上游走代理模式
+R-dbdae0cc	部分	script:scripts/check_rule_static.py	部分｜已锁：portal_ticket 把直连模式挡在发票据之前、proxy_portal 拒绝直连（不接管登录）；健康只报 upstream_open（TcpStream 端口探测 + 600ms 超时），不许叫 healthy/available。未锁：上游只听 127.0.0.1 必须代理模式——PortalApp 没有声明上游绑定范围的字段，代码里也没有强制点
 R-f6c30543	部分	test:landscape-webserver:nft_script_blocks_mac_and_addresses_but_not_management test:landscape-webserver:empty_controls_still_rebuild_empty_table	测｜脚本只建 forward 链且不含 input/管理面规则已锁；真机管理页仍可达与不改管理端口未覆盖
 R-67b083bd	部分	test:landscape-webserver:fixed_pause_deadlines_are_exact test:landscape-webserver:tomorrow_deadline_lands_on_next_local_midnight	测｜四模式互斥、隔离无到期、恢复删控制清 nft 在 async apply_action 未覆盖
 R-33667fc2	有闸	test:landscape-webserver:schedule_window_is_half_open_and_rejects_out_of_range_minutes test:landscape-webserver:schedule_window_handles_same_day_and_cross_midnight test:landscape-webserver:schedule_rejects_empty_or_equal_windows	测｜时间表窗口语义与跨午夜
 R-09562323	部分	test:landscape-webserver:quota_rejects_zero_limit	测｜用量汇总、used>=limit 立即阻断、跨日放行、查询失败保留上次状态在 async 未覆盖
 R-4adf2a62	有闸	test:landscape-webserver:state_key_prefers_mac_and_falls_back_to_entry_uuid test:landscape-webserver:legacy_state_without_blocked_schedule_quota_fields_still_loads test:landscape-webserver:persist_writes_state_atomically_with_private_permissions	测｜状态键 MAC 优先退化 entry:<uuid>，旧状态默认值兼容，state.json 0700/0600 原子替换
 R-5597a80e	部分	test:landscape-webserver:blocked_selection_drops_resumed_expired_and_open_controls test:landscape-webserver:next_transition_is_the_nearest_boundary test:landscape-webserver:audit_ring_keeps_only_latest_entries	测｜下发只取阻断控制与最近翻转点已锁；30 秒 tick 收敛与 schedule_blocked/open 审计写入在 async 未覆盖
-R-df03920f	无闸待补		测｜阻断权威点在 TC ingress
-R-e53d9bd3	有闸	script:scripts/check_rule_static.py	check_rule_static 静态判：device_guard_blocked_mac 不带 LIBBPF_PIN_BY_NAME、由 pin_and_reuse_map 复用已有 pin（skel 绑定腿只在有生成物时判；生成物不入库，权威来源是 C 头。ebpf 需 CAP_BPF，运行态不在门禁矩阵），自测含 4 个注入红样例
+R-df03920f	有闸	script:scripts/check_rule_static.py	静｜check_device_guard_authority：TC 程序 include device_guard.h 且两条 ingress 路径都判 device_guard_mac_blocked(skb)；下发同时调 render_nft_script(&targets) 与 set_device_guard_blocked_macs；nft forward 兜底 drop 不许删。自测 4 个注入红样例
+R-e53d9bd3	有闸	script:scripts/check_rule_static.py	check_rule_static 静态判两半：不带 LIBBPF_PIN_BY_NAME、由 pin_and_reuse_map 复用已有 pin（skel 绑定腿只在有生成物时判，权威来源是 C 头）；下发按内核截断名 device_guard_bl 遍历活动 map 实例镜像（第二十一批补上的后半，自测 4 个注入红样例）
 R-67b04d8d	有闸	script:scripts/check_rule_static.py	静｜check_rule_static 检查 trace_rule_chain 与 load_snapshot 块内无写调用，自测含注入红样例
 R-c5591eeb	有闸	test:landscape-webserver:stage_order_and_direction_skip_semantics test:landscape-webserver:inbound_nat_hits_and_resolves_device_target	测｜出向六段顺序与入向 Flow/Egress/DNS/Proxy 显式 skipped 已锁
 R-e4be36cc	有闸	test:landscape-webserver:same_prefix_prefers_lower_flow_id_and_default_flow_uses_scope_targets test:landscape-webserver:default_flow_without_scope_egress_is_unknown_not_allow test:landscape-webserver:ip_prefix_beats_mac_and_honours_longest_prefix test:landscape-webserver:mac_flow_beats_default_and_reports_wan_egress	测｜IP 优先于 MAC、最长前缀、同前缀取小 flow_id、Flow 0 取 default_lan scope 目标且无目标不判放行已锁

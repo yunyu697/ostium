@@ -2613,6 +2613,10 @@ async fn apply_scope_switch(
     )
     .await;
 
+    // AGENTS §11 硬句 R-98432ae6：出口换了，过滤上游缓存里按旧 scope 解析出来的
+    // 地址就得作废。清理是尽力而为——失败只记日志，切换照常算成功。
+    crate::platform::adguard::clear_cache("scope-switch").await;
+
     scope_switch_result(&db, scope_id, published, false).await
 }
 

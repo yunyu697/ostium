@@ -1014,6 +1014,9 @@ async fn run_cycle(app: &LandscapeApp) -> Result<(), String> {
         app.route_service
             .set_wan_default_selection(Some(vec![RouteOwner::Link(applied.expect("active"))]))
             .await;
+        // AGENTS §11 硬句 R-98432ae6：失效切换换掉了默认出口，过滤上游的解析缓存
+        // 作废。清理失败只记日志，切换照常算成功。
+        crate::platform::adguard::clear_cache("wan-failover").await;
     }
     check_egress_route(app, applied, now).await;
     let store = STORE.lock().await;

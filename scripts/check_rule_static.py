@@ -44,6 +44,17 @@ RULE_TRACE = ROOT / "landscape-webserver/src/services/rule_trace.rs"
 DEVICE_GUARD_HEADER = ROOT / "landscape-ebpf/src/bpf/route/device_guard.h"
 DEVICE_GUARD_SKEL = ROOT / "landscape-ebpf/src/bpf_rs/tc_lan_ingress_route.skel.rs"
 DEVICE_GUARD_CHAIN = ROOT / "landscape-ebpf/src/chain/xdp_lan_route.rs"
+DEVICE_GUARD_TC = ROOT / "landscape-ebpf/src/bpf/tc_lan_ingress_route.bpf.c"
+DEVICE_GUARD_APPLY = ROOT / "landscape-webserver/src/system/device_guard.rs"
+DEVICE_GUARD_MIRROR = ROOT / "landscape-ebpf/src/maps/route/wan.rs"
+TS_RUNTIME = ROOT / "landscape-webserver/src/apps/runtime.rs"
+PORTAL = ROOT / "landscape-webserver/src/platform/portal.rs"
+MAIN_RS = ROOT / "landscape-webserver/src/main.rs"
+PLATFORM = ROOT / "landscape-webserver/src/platform"
+WEBUI_SRC = ROOT / "landscape-webui/src"
+ADGUARD = ROOT / "landscape-webserver/src/platform/adguard.rs"
+WIRING = ROOT / "landscape-webserver/src/apps/wiring.rs"
+WAN_FAILOVER = ROOT / "landscape-webserver/src/system/wan_failover.rs"
 RULE_TRACE_WRITE = re.compile(
     r"\.(?:create|update|delete|insert|upsert|save|apply|publish|reload|restart"
     r"|set_[a-z_]+|add_[a-z_]+|remove_[a-z_]+)\s*\(")
@@ -254,6 +265,229 @@ def check_device_guard_pin(
     return errs
 
 
+def _between(text: str, start: str, end: str) -> str:
+    i = text.find(start)
+    if i < 0:
+        return ""
+    j = text.find(end, i + len(start))
+    return text[i:] if j < 0 else text[i:j]
+
+
+DEVICE_GUARD_TC_USE = re.compile(r"device_guard_mac_blocked\(\s*skb\s*\)")
+
+
+def check_device_guard_mirror(mirror: str) -> list[str]:
+    """R-e53d9bd3 后半：下发必须镜像到所有同名 `device_guard_bl` 活动 map 实例。
+
+    map 名在内核里截到 15 字节（`device_guard_blocked_mac` → `device_guard_bl`），
+    skeleton 可能让 TC 程序落在没复用 pin 的匿名实例上；只写 pinned 路径就会出现
+    「nft 已阻断、TC 仍放行」的假生效。这条是上一批漏掉的另一半：当时只判了
+    「不靠自动 pin」，没判「写的时候找齐所有活动实例」。
+    """
+    body = _rust_fn(mirror, "pub fn set_device_guard_blocked_macs")
+    if body is None:
+        return ["wan.rs 找不到 set_device_guard_blocked_macs：下发入口不在，镜像无从谈起"]
+    errs: list[str] = []
+    if "bpf_map_get_next_id" not in body or "from_map_id" not in body:
+        errs.append("set_device_guard_blocked_macs 没有遍历内核活动 map id"
+                    "（缺 bpf_map_get_next_id / from_map_id）")
+    if 'starts_with("device_guard_bl")' not in body:
+        errs.append('set_device_guard_blocked_macs 没按内核截断名 "device_guard_bl" 找活动实例')
+    if "key_size() == 6" not in body or "value_size() == 1" not in body:
+        errs.append("set_device_guard_blocked_macs 没按 key 6 / value 1 的形状过滤实例："
+                    "会写错同前缀的别的 map")
+    return errs
+
+
+def check_device_guard_authority(tc_c: str, apply: str) -> list[str]:
+    """R-df03920f：阻断权威点在 LAN ingress TC，nft 只是兜底与记录。
+
+    包在 `tc_lan_ingress_route` 里就被分流/重定向，进不了 netfilter 的 `forward`
+    钩子，所以「nft 里加了 drop 就算阻断」是假生效。判据三条：TC 程序真的读这张
+    集合；下发时 nft 与 eBPF 集合一起写；nft 的 forward 兜底规则不能删。
+    """
+    errs: list[str] = []
+    if '#include "route/device_guard.h"' not in tc_c:
+        errs.append("tc_lan_ingress_route.bpf.c 没 include route/device_guard.h："
+                    "TC ingress 侧根本没读阻断集合")
+    hits = len(DEVICE_GUARD_TC_USE.findall(tc_c))
+    if hits < 2:
+        errs.append(f"tc_lan_ingress_route.bpf.c 只有 {hits} 处判 device_guard_mac_blocked(skb)"
+                    "：两条 ingress 主路径都要判")
+    nft = _rust_fn(apply, "fn render_nft_script")
+    if nft is None:
+        errs.append("device_guard.rs 找不到 render_nft_script：nft 记录腿不在")
+    else:
+        if "blocked_mac" not in nft:
+            errs.append("render_nft_script 没有 blocked_mac 集合：nft 记录腿丢了")
+        if "forward ether saddr @blocked_mac drop" not in nft:
+            errs.append("render_nft_script 不再保留 forward 兜底 drop 规则")
+    idx = apply.find("render_nft_script(&targets)")
+    if idx < 0:
+        errs.append("device_guard.rs 下发时没有调 render_nft_script(&targets)")
+    elif "set_device_guard_blocked_macs(" not in apply[idx: idx + 4000]:
+        errs.append("下发时只写 nft、没同时写 eBPF 集合 set_device_guard_blocked_macs："
+                    "这就是「nft 已阻断、TC 仍放行」的假生效")
+    return errs
+
+
+def check_tailscale_online_from_cli(runtime: str) -> list[str]:
+    """R-50af201c：Tailscale 运行态/节点身份/对端信息只从 CLI JSON 取，不编在线状态。"""
+    errs: list[str] = []
+    if 'ts_json(&["status", "--json"])' not in runtime:
+        errs.append('runtime.rs 没有 `tailscale status --json`：运行态与对端只能来自 CLI')
+    if 'ts_json(&["switch", "--list", "--json"])' not in runtime:
+        errs.append("runtime.rs 没有 `tailscale switch --list --json`：tailnet 列表来源不在")
+    if '"online": ts_bool(p, "Online")' not in runtime:
+        errs.append("对端在线字段不是取 status --json 的 Online：等于自己编在线状态")
+    if re.search(r'"online"\s*:\s*true', runtime):
+        errs.append('出现硬编码 "online": true：伪造在线状态')
+    if 'blank("Unreachable"' not in runtime:
+        errs.append("读不到 tailscaled 时没有回 Unreachable：会把读失败糊成在线")
+    return errs
+
+
+def check_portal_direct_health(portal: str) -> list[str]:
+    """R-dbdae0cc：直连只登记入口、不接管登录；健康只报「端口可连」。
+
+    「上游只监听 127.0.0.1 的应用必须用代理模式」这半句在这里判不了：PortalApp
+    没有声明上游绑定范围的字段，代码里也没有强制点——registry 记 `部分`，不冒充
+    有闸。
+    """
+    errs: list[str] = []
+    view = re.search(r"pub struct PortalAppView \{[\s\S]*?\n\}", portal)
+    if view is None:
+        errs.append("portal.rs 找不到 PortalAppView：端口可连这一栏的名字判不了")
+    elif "upstream_open: bool" not in view.group(0):
+        errs.append("PortalAppView 不再用 upstream_open 命名端口可连："
+                    "叫 healthy/available 就是把 TCP 通当成应用可用")
+    probe = _rust_fn(portal, "async fn upstream_open")
+    if probe is None:
+        errs.append("portal.rs 找不到 upstream_open：健康探测腿不在")
+    else:
+        if "TcpStream::connect" not in probe:
+            errs.append("upstream_open 不是端口探测")
+        if "timeout(" not in probe:
+            errs.append("upstream_open 没有超时：一个不回 SYN 的端口会把面板拖住")
+    ticket = _rust_fn(portal, "pub async fn portal_ticket")
+    if ticket is None:
+        errs.append("portal.rs 找不到 portal_ticket")
+    else:
+        direct = ticket.find('if app.mode != "proxy"')
+        issue = ticket.find("issue_ticket")
+        if direct < 0:
+            errs.append("portal_ticket 没把直连模式挡在发票据之前")
+        elif issue >= 0 and direct > issue:
+            errs.append("portal_ticket 先发票再判模式：直连模式也会被门户接管登录")
+    proxy = _rust_fn(portal, "async fn proxy_portal(")
+    if proxy is None:
+        errs.append("portal.rs 找不到 proxy_portal")
+    elif 'if app.mode != "proxy"' not in proxy:
+        errs.append("proxy_portal 没拒绝直连模式：直连应用会被门户代理接管登录")
+    return errs
+
+
+def check_platform_scope(
+    main_rs: str, services: str, compose: str, backup: str, webui: dict[str, str]
+) -> list[str]:
+    """R-fd5a7dcc：平台层只走 `/api/v1/platform/*`，状态来自真实命令与真实文件。
+
+    「Compose 删除与备份恢复必须二次确认」这半句还没有实现（界面 remove/restore
+    直接调接口），registry 记 `部分`，不冒充有闸。
+    """
+    errs: list[str] = []
+    v1 = _between(main_rs, "// /api/v1", "// /api/ws")
+    if '.nest("/platform", platform_router)' not in v1:
+        errs.append('main.rs 的 /api/v1 段里没有 .nest("/platform", platform_router)')
+
+    if 'run_timeout("systemctl", &["is-active"' not in services:
+        errs.append("services.rs 的运行态不是 `systemctl is-active`")
+    if "dpkg-query" not in services or "install ok installed" not in services:
+        errs.append("services.rs 的 installed 不是取 `dpkg-query -W -f=${Status}` 的 install ok installed")
+    uninstall = _rust_fn(services, "pub async fn uninstall_service")
+    if uninstall is None:
+        errs.append("services.rs 找不到 uninstall_service")
+    else:
+        if "apt-get remove" not in uninstall:
+            errs.append("uninstall_service 没走 `apt-get remove`")
+        if "purge" in uninstall:
+            errs.append("uninstall_service 用了 purge：数据目录会被删掉")
+        if "remove_dir_all" in uninstall:
+            errs.append("uninstall_service 删了数据目录：卸载只 apt remove")
+        if '"kept"' not in uninstall:
+            errs.append('uninstall_service 没有回 "kept"（数据目录保留清单）')
+
+    if '"ps"' not in compose or '"--format"' not in compose:
+        errs.append("compose.rs 的工作负载状态不是 `docker compose ps --format json`")
+    if "std::fs::metadata" not in backup:
+        errs.append("backup.rs 备份体积不是取真实文件 metadata")
+    if "sha256sum" not in backup:
+        errs.append("backup.rs 备份校验不是真 sha256")
+
+    hits = [(rel, txt) for rel, txt in webui.items() if "/api/v1/platform" in txt]
+    if not hits:
+        errs.append("前端没有任何 /api/v1/platform 调用：平台层接口没接线")
+    for rel, _ in hits:
+        if not rel.startswith("api/"):
+            errs.append(f"{rel} 直接拼了 /api/v1/platform：平台调用必须走 api/ 层")
+    for rel in (
+        "api/platform.ts",
+        "api/platformAdguard.ts",
+        "api/platformFail2ban.ts",
+        "api/platformMosquitto.ts",
+        "api/portal.ts",
+    ):
+        txt = webui.get(rel)
+        if txt is None:
+            errs.append(f"缺 {rel}")
+        elif 'baseURL: "/api/v1/platform' not in txt:
+            errs.append(f"{rel} 的 baseURL 不是 /api/v1/platform/*")
+    for rel, action in (
+        ("components/platform/ComposeWorkloadsCard.vue", "remove(item)"),
+        ("components/platform/AppDataBackupCard.vue", "restore(current, file)"),
+    ):
+        txt = webui.get(rel)
+        if txt is None:
+            errs.append(f"缺 {rel}")
+        elif "<n-popconfirm" not in txt:
+            errs.append(f"{rel} 没有 n-popconfirm：Compose 删除与备份恢复不可逆，必须二次确认")
+        elif action not in txt:
+            errs.append(f"{rel} 的确认气泡没有绑到 {action}：确认框成了摆设")
+    return errs
+
+
+def check_adguard_cache_clear(adguard: str, wiring: str, failover: str) -> list[str]:
+    """R-98432ae6：过滤缓存默认关闭；scope 切换与失效切换必须清 `POST /control/cache/clear`。
+
+    清理是尽力而为：函数返回 `()`，没装/没运行/没密码都直接返回，失败只
+    `tracing::warn!` 落地——切换不能因为清缓存失败而算失败。
+    """
+    errs: list[str] = []
+    if "cache_size: 0" not in adguard:
+        errs.append("initial_config 里没有 `cache_size: 0`：缓存默认关闭被改掉了")
+    if "/control/cache/clear" not in adguard:
+        errs.append("adguard.rs 里没有 `/control/cache/clear`：清理接口没接")
+    body = _rust_fn(adguard, "pub async fn clear_cache")
+    if body is None:
+        errs.append("adguard.rs 找不到 clear_cache")
+    else:
+        if "-> Result" in body:
+            errs.append("clear_cache 返回 Result：调用方会被迫阻断切换")
+        if "tracing::warn!" not in body:
+            errs.append("clear_cache 失败没有 tracing::warn!：失败就静默了")
+        if "unit_state()" not in body:
+            errs.append("clear_cache 没先判 unit 在跑：没运行时去打接口只会脏日志")
+    switch = _rust_fn(wiring, "async fn apply_scope_switch")
+    if switch is None:
+        errs.append("wiring.rs 找不到 apply_scope_switch")
+    elif 'adguard::clear_cache("scope-switch")' not in switch:
+        errs.append("apply_scope_switch 没清 AdGuard 过滤缓存：换出口后旧解析结果还留着")
+    apply_block = _between(failover, "if should_apply_selection {", "check_egress_route")
+    if 'adguard::clear_cache("wan-failover")' not in apply_block:
+        errs.append("wan_failover 换默认出口后没清 AdGuard 过滤缓存")
+    return errs
+
+
 def scan_members() -> dict[str, bool]:
     out: dict[str, bool] = {}
     for m in _members(CARGO.read_text(encoding="utf-8")):
@@ -391,6 +625,286 @@ def self_test() -> int:
             True,
         )
 
+        mirror_good = (
+            "pub fn set_device_guard_blocked_macs(paths: &P, macs: &[[u8; 6]]) -> Result<(), String> {\n"
+            "    loop {\n"
+            "        let ret = unsafe { libbpf_sys::bpf_map_get_next_id(id, &mut next) };\n"
+            "    }\n"
+            "    if let Ok(map) = libbpf_rs::MapHandle::from_map_id(id)\n"
+            '        && map.name().to_string_lossy().starts_with("device_guard_bl")\n'
+            "        && map.key_size() == 6\n"
+            "        && map.value_size() == 1\n"
+            "    {\n"
+            "    }\n"
+            "}\n"
+        )
+        expect("device_guard_mirror", check_device_guard_mirror(mirror_good), False)
+        expect("device_guard_mirror", check_device_guard_mirror(""), True)
+        expect(
+            "device_guard_mirror",
+            check_device_guard_mirror(mirror_good.replace("bpf_map_get_next_id", "bpf_map_get_fd_by_id")),
+            True,
+        )
+        expect(
+            "device_guard_mirror",
+            check_device_guard_mirror(
+                mirror_good.replace('starts_with("device_guard_bl")', 'starts_with("device_guard")')
+            ),
+            True,
+        )
+
+        tc_good = (
+            '#include "route/device_guard.h"\n'
+            "    if (unlikely(device_guard_mac_blocked(skb))) {\n"
+            "        return TC_ACT_SHOT;\n"
+            "    }\n"
+            "    if (unlikely(device_guard_mac_blocked(skb))) {\n"
+            "        return TC_ACT_SHOT;\n"
+            "    }\n"
+        )
+        apply_good = (
+            "fn render_nft_script(targets: &T) -> String {\n"
+            '    script.push_str("add set inet T blocked_mac { type ether_addr; }\\n");\n'
+            '    script.push_str("add rule inet T forward ether saddr @blocked_mac drop\\n");\n'
+            "}\n"
+            "async fn apply_active(&self) -> Result<(), E> {\n"
+            "    let script = render_nft_script(&targets);\n"
+            "    let ebpf_result = landscape_ebpf::maps::route::set_device_guard_blocked_macs(&p, &m);\n"
+            "}\n"
+        )
+        expect("device_guard_authority", check_device_guard_authority(tc_good, apply_good), False)
+        expect("device_guard_authority", check_device_guard_authority("", apply_good), True)
+        expect(
+            "device_guard_authority",
+            check_device_guard_authority(
+                tc_good, apply_good.replace("set_device_guard_blocked_macs(&p, &m)", "nft_only()")
+            ),
+            True,
+        )
+        expect(
+            "device_guard_authority",
+            check_device_guard_authority(
+                tc_good,
+                apply_good.replace("forward ether saddr @blocked_mac drop", "drop"),
+            ),
+            True,
+        )
+
+        ts_good = (
+            '    let Some(raw) = ts_json(&["status", "--json"]).await else {\n'
+            '        return blank("Unreachable", "读不到");\n'
+            "    };\n"
+            '    let tailnets = ts_json(&["switch", "--list", "--json"]).await;\n'
+            '            "online": ts_bool(p, "Online"),\n'
+        )
+        expect("tailscale_online", check_tailscale_online_from_cli(ts_good), False)
+        expect(
+            "tailscale_online",
+            check_tailscale_online_from_cli(ts_good.replace('ts_bool(p, "Online")', "true")),
+            True,
+        )
+        expect(
+            "tailscale_online",
+            check_tailscale_online_from_cli(ts_good + '            "online": true,\n'),
+            True,
+        )
+        expect("tailscale_online", check_tailscale_online_from_cli('blank("Unreachable"'), True)
+
+        portal_good = (
+            "pub struct PortalAppView {\n"
+            "    pub app: PortalApp,\n"
+            "    pub upstream_open: bool,\n"
+            "}\n"
+            "async fn upstream_open(port: u16) -> bool {\n"
+            "    tokio::time::timeout(Duration::from_millis(600), TcpStream::connect(&addr))\n"
+            "        .await.is_some()\n"
+            "}\n"
+            "pub async fn portal_ticket(Path(id): Path<String>) -> Response {\n"
+            '    if app.mode != "proxy" {\n'
+            "        return bad();\n"
+            "    }\n"
+            "    let ticket = issue_ticket(&id).await;\n"
+            "}\n"
+            "async fn proxy_portal(path: P, req: R) -> Response {\n"
+            '    if app.mode != "proxy" {\n'
+            "        return bad();\n"
+            "    }\n"
+            "}\n"
+        )
+        expect("portal_direct_health", check_portal_direct_health(portal_good), False)
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(portal_good.replace("upstream_open: bool", "healthy: bool")),
+            True,
+        )
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(
+                portal_good.replace(
+                    '    if app.mode != "proxy" {\n'
+                    "        return bad();\n"
+                    "    }\n"
+                    "    let ticket = issue_ticket(&id).await;\n",
+                    '    let ticket = issue_ticket(&id).await;\n'
+                    '    if app.mode != "proxy" {\n'
+                    "        return bad();\n"
+                    "    }\n",
+                )
+            ),
+            True,
+        )
+        expect(
+            "portal_direct_health",
+            check_portal_direct_health(
+                portal_good.replace(
+                    'async fn proxy_portal(path: P, req: R) -> Response {\n'
+                    '    if app.mode != "proxy" {\n'
+                    "        return bad();\n"
+                    "    }\n",
+                    "async fn proxy_portal(path: P, req: R) -> Response {\n",
+                )
+            ),
+            True,
+        )
+
+        main_good = (
+            "    // /api/v1 — all authenticated HTTP routes (Bearer token)\n"
+            "    let v1_route = Router::new()\n"
+            '        .nest("/platform", platform_router)\n'
+            "        .route_layer(mw);\n"
+            "    // /api/ws — WebSocket routes\n"
+        )
+        svc_good = (
+            '    let running = run_timeout("systemctl", &["is-active", unit], 10);\n'
+            '    let installed = run_timeout("dpkg-query", &["-W", "-f=${Status}", pkg], 10);\n'
+            '    let want = "install ok installed";\n'
+            "pub async fn uninstall_service(Path(id): Path<String>) -> ApiResult {\n"
+            '    let script = format!("DEBIAN_FRONTEND=noninteractive apt-get remove -y {}", p.package);\n'
+            '    ok(json!({ "kept": p.data_dirs }))\n'
+            "}\n"
+        )
+        compose_good = 'match run_tool(t, &name, &file, &["ps", "--format", "json"]).await {\n}\n'
+        backup_good = (
+            "    let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);\n"
+            '    run_timeout("sha256sum", &[&f], 60).await;\n'
+        )
+        webui_good = {
+            "api/platform.ts": 'axios.create({ baseURL: "/api/v1/platform", timeout: 1 });\n',
+            "api/platformAdguard.ts": 'axios.create({ baseURL: "/api/v1/platform/adguard" });\n',
+            "api/platformFail2ban.ts": 'axios.create({ baseURL: "/api/v1/platform/fail2ban" });\n',
+            "api/platformMosquitto.ts": 'axios.create({ baseURL: "/api/v1/platform/mosquitto" });\n',
+            "api/portal.ts": 'axios.create({ baseURL: "/api/v1/platform/portal" });\n',
+            "components/platform/ComposeWorkloadsCard.vue": (
+                '<n-popconfirm @positive-click="() => remove(item)">\n</n-popconfirm>\n'
+            ),
+            "components/platform/AppDataBackupCard.vue": (
+                '<n-popconfirm @positive-click="restore(current, file)">\n</n-popconfirm>\n'
+            ),
+        }
+        expect(
+            "platform_scope",
+            check_platform_scope(main_good, svc_good, compose_good, backup_good, webui_good),
+            False,
+        )
+        expect(
+            "platform_scope",
+            check_platform_scope(
+                main_good.replace('.nest("/platform", platform_router)', ""),
+                svc_good,
+                compose_good,
+                backup_good,
+                webui_good,
+            ),
+            True,
+        )
+        expect(
+            "platform_scope",
+            check_platform_scope(
+                main_good,
+                svc_good.replace("apt-get remove", "apt-get purge"),
+                compose_good,
+                backup_good,
+                webui_good,
+            ),
+            True,
+        )
+        expect(
+            "platform_scope",
+            check_platform_scope(
+                main_good,
+                svc_good,
+                compose_good,
+                backup_good,
+                {**webui_good, "views/About.vue": 'fetch("/api/v1/platform/backups")\n'},
+            ),
+            True,
+        )
+        expect(
+            "platform_scope",
+            check_platform_scope(
+                main_good,
+                svc_good,
+                compose_good,
+                backup_good,
+                {
+                    **webui_good,
+                    "components/platform/AppDataBackupCard.vue": (
+                        '<n-button @click="restore(current, file)">恢复</n-button>\n'
+                    ),
+                },
+            ),
+            True,
+        )
+
+        ad_good = (
+            '    "dns:\\n  cache_size: 0\\n"\n'
+            '    let url = format!("http://127.0.0.1:{WEB_PORT}/control/cache/clear");\n'
+            "pub async fn clear_cache(reason: &str) {\n"
+            "    let (running, _) = unit_state().await;\n"
+            '    tracing::warn!(reason, "清理失败只记日志");\n'
+            "}\n"
+        )
+        wiring_good = (
+            "async fn apply_scope_switch(state: &S) -> ApiResult<Json<Value>> {\n"
+            '    crate::platform::adguard::clear_cache("scope-switch").await;\n'
+            "}\n"
+        )
+        failover_good = (
+            "    if should_apply_selection {\n"
+            '        crate::platform::adguard::clear_cache("wan-failover").await;\n'
+            "    }\n"
+            "    check_egress_route(app, applied, now).await;\n"
+        )
+        expect("adguard_cache_clear", check_adguard_cache_clear(ad_good, wiring_good, failover_good), False)
+        expect(
+            "adguard_cache_clear",
+            check_adguard_cache_clear(
+                ad_good.replace("cache_size: 0", "cache_size: 4096"), wiring_good, failover_good
+            ),
+            True,
+        )
+        expect(
+            "adguard_cache_clear",
+            check_adguard_cache_clear(
+                ad_good.replace("tracing::warn!", "let _ ="), wiring_good, failover_good
+            ),
+            True,
+        )
+        expect(
+            "adguard_cache_clear",
+            check_adguard_cache_clear(
+                ad_good, wiring_good.replace("clear_cache(", "noop("), failover_good
+            ),
+            True,
+        )
+        expect(
+            "adguard_cache_clear",
+            check_adguard_cache_clear(
+                ad_good, wiring_good, failover_good.replace("clear_cache(", "noop(")
+            ),
+            True,
+        )
+
         (Path(td2.name) / "ostium" / "target").mkdir(parents=True)
         expect("build_copy", check_build_copy(Path(td2.name)), True)
         (Path(td2.name) / "ostium" / "target").rmdir()
@@ -457,8 +971,51 @@ def main() -> int:
                 DEVICE_GUARD_HEADER.read_text(encoding="utf-8"),
                 skel_text,
                 DEVICE_GUARD_CHAIN.read_text(encoding="utf-8"),
+            )
+            + (
+                check_device_guard_mirror(DEVICE_GUARD_MIRROR.read_text(encoding="utf-8"))
+                if DEVICE_GUARD_MIRROR.is_file()
+                else ["缺 landscape-ebpf/src/maps/route/wan.rs：镜像腿判不了"]
             ),
         )
+
+    def need(*paths: Path) -> bool:
+        ok = True
+        for p in paths:
+            if not p.is_file():
+                fails.append(f"缺文件：{p.relative_to(ROOT)}")
+                ok = False
+        return ok
+
+    if need(DEVICE_GUARD_TC, DEVICE_GUARD_APPLY):
+        report("R-df03920f", check_device_guard_authority(
+            DEVICE_GUARD_TC.read_text(encoding="utf-8"),
+            DEVICE_GUARD_APPLY.read_text(encoding="utf-8"),
+        ))
+    if need(TS_RUNTIME):
+        report("R-50af201c", check_tailscale_online_from_cli(
+            TS_RUNTIME.read_text(encoding="utf-8")))
+    if need(PORTAL):
+        report("R-dbdae0cc", check_portal_direct_health(PORTAL.read_text(encoding="utf-8")))
+    webui = {
+        p.relative_to(WEBUI_SRC).as_posix(): p.read_text(encoding="utf-8", errors="ignore")
+        for p in WEBUI_SRC.rglob("*")
+        if p.suffix in {".ts", ".vue"} and "node_modules" not in p.parts
+    }
+    if need(MAIN_RS, PLATFORM / "services.rs", PLATFORM / "compose.rs", PLATFORM / "backup.rs"):
+        report("R-fd5a7dcc", check_platform_scope(
+            MAIN_RS.read_text(encoding="utf-8"),
+            (PLATFORM / "services.rs").read_text(encoding="utf-8"),
+            (PLATFORM / "compose.rs").read_text(encoding="utf-8"),
+            (PLATFORM / "backup.rs").read_text(encoding="utf-8"),
+            webui,
+        ))
+    if need(ADGUARD, WIRING, WAN_FAILOVER):
+        report("R-98432ae6", check_adguard_cache_clear(
+            ADGUARD.read_text(encoding="utf-8"),
+            WIRING.read_text(encoding="utf-8"),
+            WAN_FAILOVER.read_text(encoding="utf-8"),
+        ))
     if in_ci():
         print("  ⏭ R-354eaaf9 只查宿主 home 下的旧克隆：CI runner 上恒为空，这条在 CI 是空跑（不作为覆盖凭据）")
 
