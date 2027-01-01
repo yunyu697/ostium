@@ -1,0 +1,79 @@
+/* 对象页 / 系统设置页签条与顶栏全局入口（N75）
+ *
+ * 值照唯一视觉基线 docs/design/v0/screens.html + v0.css：
+ *   .objtabbar：padding 12px 14px 0、gap 10、flex 0 0 auto（v0.css L79）
+ *   .chip：11.5 / line2 / pill / 高 30 / 左右 11；.chip.on：acc-soft + acc + 600（L18–19）
+ *   .btn：12.5 / 高 38 / 圆角 8 / 左右 16 / line2；.btn.pd：acc-soft + acc（L86–88）
+ */
+.objtabbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px 0;
+  flex: 0 0 auto;
+}
+.objtabbar .chip {
+  font-family: inherit;
+  font-size: var(--v0-fs-cap, 11.5px);
+  color: var(--v0-mut, #6a7480);
+  background: var(--v0-line2, #f1f4f8);
+  border: 0;
+  border-radius: var(--v0-r-pill, 999px);
+  padding: 0 11px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+.objtabbar .chip.on {
+  background: var(--v0-acc-soft, #e5edfd);
+  color: var(--v0-acc, #2563eb);
+  font-weight: 600;
+}
+.objtabbar .chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.objtabbar__sp {
+  flex: 1 1 auto;
+}
+.objtabbar__hint {
+  font-size: 11.5px;
+  color: var(--v0-faint, #98a1ad);
+  white-space: nowrap;
+}
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.topnav__btn {
+  font-family: inherit;
+  font-size: 12.5px;
+  border: 0;
+  border-radius: 8px;
+  height: 38px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--v0-line2, #f1f4f8);
+  color: #3d4753;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.topnav__btn.is-on {
+  background: var(--v0-acc-soft, #e5edfd);
+  color: var(--v0-acc, #2563eb);
+}
+@media (max-width: 1000px) {
+  .topnav {
+    display: none;
+  }
+}

@@ -2,6 +2,8 @@
 import { onMounted, onUnmounted, ref, watch, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import RouteTabs from "@/components/layout/header/RouteTabs.vue";
+import ObjTabBar from "@/components/layout/ObjTabBar.vue";
+import GlobalTopNav from "@/components/layout/GlobalTopNav.vue";
 
 import { useI18n } from "vue-i18n";
 import { Menu } from "@vicons/carbon";
@@ -106,6 +108,7 @@ function focusRegion(id: string) {
               <template #icon><n-icon :component="Menu" /></template>
             </n-button>
             <RouteTabs v-if="!mobile" />
+            <GlobalTopNav v-if="!mobile" />
 
             <n-flex :size="[4, 0]" class="header-actions">
               <ThemeMenu />
@@ -159,12 +162,15 @@ function focusRegion(id: string) {
           <n-layout
             :native-scrollbar="false"
             class="layout-content"
-            content-style="flex:1; display: flex; height: 100%;"
+            content-style="flex:1; display: flex; flex-direction: column; height: 100%; min-height: 0;"
             content-class="main-body"
             id="main-content"
             tabindex="-1"
           >
-            <RouterView :key="route.name" />
+            <ObjTabBar />
+            <div class="main-view">
+              <RouterView :key="route.name" />
+            </div>
           </n-layout>
         </div>
       </n-layout>
@@ -219,6 +225,12 @@ function focusRegion(id: string) {
   min-height: 0;
   display: flex;
   padding: 0 var(--m3-header-inset, 16px);
+}
+.main-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
 }
 @media (max-width: 768px) {
   .app-header {
