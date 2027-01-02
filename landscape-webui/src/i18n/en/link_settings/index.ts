@@ -123,7 +123,7 @@ export default {
   s5_loaded: "current config",
   s5_no_prev: "No earlier snapshot",
   s5_restore: "Revert to previous",
-  s5_export: "Export config",
+  s5_export: "Export yaml",
   s5_restart_yes: "needs reboot",
   s5_restart_no: "{n}s · no reboot",
   s5_restore_ok: "Reverted; takes effect after reboot",

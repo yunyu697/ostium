@@ -125,7 +125,7 @@ export default {
   s5_loaded: "当前配置",
   s5_no_prev: "没有更早的快照",
   s5_restore: "回到上一版",
-  s5_export: "导出配置",
+  s5_export: "导出 yaml",
   s5_restart_yes: "需重启",
   s5_restart_no: "{n} 秒 · 不用重启",
   s5_restore_ok: "已回到上一版，重启后生效",
