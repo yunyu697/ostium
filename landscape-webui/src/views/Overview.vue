@@ -69,11 +69,9 @@ import {
 } from "@/lib/overview";
 import { numOrNull, sumOrNull } from "@/lib/network/aggregate";
 import { errorText } from "@/lib/http/error";
-import { useSysInfo } from "@/stores/systeminfo";
 
 const { t } = useI18n({ useScope: "global" });
 const router = useRouter();
-const sysinfo = useSysInfo();
 
 const info = ref<LandscapeSystemInfo>();
 const versionInfo = ref<LandscapeVersionInfo | null>(null);
@@ -203,22 +201,6 @@ const heroLoss = computed(() => {
   return v === null || v === undefined ? "—" : v.toFixed(1);
 });
 const heroExit = computed(() => activeWiring.value?.iface_name || "—");
-
-/** 顶栏读数：与「这台设备」砖同源同口径，没采样时给 -- 不写 0。 */
-const topHasSample = computed(() => sysinfo.lastSampleAt !== undefined);
-const topCpuText = computed(() => {
-  if (!topHasSample.value) return "--";
-  const raw = Number(sysinfo.router_status.global_cpu_info ?? NaN);
-  if (!Number.isFinite(raw)) return "--";
-  return `${Math.round(Math.max(0, Math.min(100, raw)))}%`;
-});
-const topMemText = computed(() => {
-  if (!topHasSample.value) return "--";
-  const mem = sysinfo.router_status.mem;
-  const total = mem?.total_mem ?? 0;
-  if (total <= 0) return "--";
-  return `${Math.round(Math.min(100, ((mem?.used_mem ?? 0) / total) * 100))}%`;
-});
 
 // ───────────────────────────────────────────── 出口砖
 
@@ -697,26 +679,6 @@ onBeforeUnmount(() => {
 
 <template>
   <n-flex vertical :wrap="false" class="pg-page pg-overview">
-    <Teleport to="#page-topbar-extra">
-      <div class="ov-top-extra">
-        <div class="mini">
-          <span class="dot ok"></span>{{ heroExit }} <b>{{ heroDown }}</b> ↓
-          <b>{{ heroUp }}</b> ↑
-          <span class="unit">{{ heroUnit }}</span>
-        </div>
-        <div class="mini">
-          CPU <b>{{ topCpuText }}</b> · 内存 <b>{{ topMemText }}</b>
-        </div>
-        <div class="mini">
-          <span
-            class="dot"
-            :class="alertTotals.unacked > 0 ? 'warn' : 'ok'"
-          ></span>
-          待处理 <b>{{ alertTotals.unacked }}</b>
-        </div>
-        <PageFresh @refresh="refresh" />
-      </div>
-    </Teleport>
     <div class="ov-bar">
       <h1 class="ov-bar-t">{{ t("routes.dashboard") }}</h1>
       <span class="ov-bar-lede">{{ t("sysinfo.overview_lede") }}</span>
@@ -887,48 +849,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ov-top-extra {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
-.ov-top-extra .mini {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--v0-mut, #6b7280);
-  white-space: nowrap;
-}
-.ov-top-extra .mini b {
-  color: var(--v0-txt, #222b36);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.ov-top-extra .mini .unit {
-  color: var(--v0-faint, #98a1ad);
-  font-size: 11px;
-}
-.ov-top-extra .dot {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--v0-idle, #94a3b8);
-}
-.ov-top-extra .dot.ok {
-  background: var(--v0-ok, #22a06b);
-}
-.ov-top-extra .dot.warn {
-  background: var(--v0-warn, #d97706);
-}
-@media (max-width: 1919.98px) {
-  .ov-top-extra {
-    display: none;
-  }
-}
 .ov-target-link {
   flex: none;
 }

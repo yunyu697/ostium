@@ -36,10 +36,10 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-grid {
   html[data-skin="hig"] .pg-page.pg-overview {
     padding-bottom: 12px !important;
   }
-  /* 稿 f-t1：顶栏已经有页面标题与读数，页面内不再保留第二条页头；
-     动作与读数已由 Overview Teleport 到主顶栏，页面从 y=80 起砖墙。 */
+  /* 稿 f-t1：顶栏已经给出页面标题，页面内不再保留第二条页头；
+     窄屏仍保留 .ov-bar 承载页头动作，宽屏砖墙从 y=80 起铺满。 */
   html[data-skin="hig"] .pg-page.pg-overview > .ov-bar {
-    display: none;
+    display: none !important;
   }
   html[data-skin="hig"] .pg-page.pg-overview > .ov-grid {
     flex: 0 0 auto !important;
