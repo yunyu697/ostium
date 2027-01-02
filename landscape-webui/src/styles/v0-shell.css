@@ -33,6 +33,11 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-grid {
 /* 2560 基线 f-t1：首屏砖墙铺满视口高度，三行 1.1fr / 1fr / 1fr，
    砖块拉伸等高；「继续看」在首屏下方的页面滚动区里，不再挤进首屏。 */
 @media (min-width: 1920px) {
+  /* 2560 视觉基线稿（72 帧）各页均无概念锚点块；宽屏按基线隐藏，
+     窄屏保留供小屏解释概念。模板与单测契约不动，只控显示。 */
+  html[data-skin="hig"] .concept-anchor {
+    display: none !important;
+  }
   html[data-skin="hig"] .pg-page.pg-overview {
     padding-bottom: 12px !important;
   }

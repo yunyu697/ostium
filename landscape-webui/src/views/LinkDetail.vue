@@ -82,6 +82,7 @@ const lanOnline = ref(0);
 const lanIfaceHosts = ref<Map<string, number>>(new Map());
 
 const selectedId = ref<string | null>(null);
+let initialSelectDone = false;
 
 const wanTypeShort = (l: {
   kind?: { t?: string };
@@ -443,6 +444,12 @@ async function refresh() {
   } finally {
     loading.value = false;
   }
+  /* 视觉基线 f-t3：首屏默认选中第一条端口转发并展开右侧 420 面板；
+     只在首次载入自动选中一次，用户手动关闭后刷新不再抢回。 */
+  if (!initialSelectDone && ports.value.length > 0) {
+    initialSelectDone = true;
+    selectedId.value = ports.value[0].key;
+  }
 }
 
 function openH24() {
@@ -458,6 +465,7 @@ function openNat() {
 onMounted(refresh);
 watch(link_id, () => {
   selectedId.value = null;
+  initialSelectDone = false;
   refresh();
 });
 onBeforeUnmount(clear_page_object);
