@@ -16,7 +16,7 @@ import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
  *   3) 段内「这 3 次断开都在这一段」：断开不在分段的字段里 → 段行只写最差点；
  *   4) 「导出 CSV」：后端无导出接口 → 用本页 24 小时桶在本地生成。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { NButton, NSpin, useMessage } from "naive-ui";
@@ -35,6 +35,7 @@ import {
 import { list_alerts, type AlertEvent } from "@/api/systemAlerts";
 import type { WanLink } from "@/lib/wan/wan_link";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 import { qualityNowKind, qualityTone } from "@/lib/links/quality";
 
 const { t, locale } = useI18n();
@@ -506,8 +507,57 @@ async function load() {
   loading.value = false;
 }
 
+/* 视觉基线 f-t5：实时状态、窗口、近 7 天/导出 CSV/调阈值在顶条，宽屏隐藏页内重复页头。 */
+watch(
+  () => [
+    link.value?.name,
+    nowText.value,
+    nowTone.value,
+    Boolean(chart.value),
+    locale.value,
+  ],
+  () => {
+    if (!link.value) {
+      clear_page_topbar();
+      return;
+    }
+    set_page_topbar({
+      statusText: nowText.value,
+      statusTone: nowTone.value,
+      meta: [`${t("link_quality.win_label")} ${t("link_quality.win_24h")}`],
+      metrics: [],
+      note: "",
+      actions: [
+        {
+          key: "win7d",
+          label: t("link_quality.win_7d"),
+          disabled: true,
+          onClick: () => undefined,
+        },
+        {
+          key: "export",
+          label: t("link_quality.export_csv"),
+          disabled: !chart.value,
+          onClick: exportCsv,
+        },
+        {
+          key: "thresholds",
+          label: t("link_quality.act_thresholds"),
+          primary: true,
+          onClick: () => router.push({ name: "routes.wan-quality" }),
+        },
+      ],
+      refresh: null,
+    });
+  },
+  { immediate: true },
+);
+
 onMounted(load);
-onBeforeUnmount(clear_page_object);
+onBeforeUnmount(() => {
+  clear_page_object();
+  clear_page_topbar();
+});
 </script>
 
 <template>

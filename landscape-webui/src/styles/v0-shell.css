@@ -1504,6 +1504,9 @@ html[data-skin="hig"] .m3-tabs .page-location__meta {
   html[data-skin="hig"] .pg-page.ls-page > .ls-head {
     display: none !important;
   }
+  html[data-skin="hig"] .pg-page.lq-page > .lq-head {
+    display: none !important;
+  }
 }
 @media (max-width: 1919.98px) {
   html[data-skin="hig"] .page-topbar-actions,
