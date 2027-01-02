@@ -1453,3 +1453,59 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-bar .sp {
     white-space: normal;
   }
 }
+
+/* 顶条对象状态与页头动作（页面登记到 stores/pageTopbar 后由 MainLayout 渲染）。 */
+html[data-skin="hig"] .m3-tabs .page-location__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--v0-mut);
+  white-space: nowrap;
+}
+html[data-skin="hig"] .m3-tabs .page-location__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 999px;
+  background: var(--v0-faint);
+}
+html[data-skin="hig"] .m3-tabs .page-location__state.is-ok .page-location__dot {
+  background: #16a34a;
+}
+html[data-skin="hig"]
+  .m3-tabs
+  .page-location__state.is-warn
+  .page-location__dot {
+  background: #f59e0b;
+}
+html[data-skin="hig"]
+  .m3-tabs
+  .page-location__state.is-bad
+  .page-location__dot {
+  background: #ef4444;
+}
+html[data-skin="hig"] .m3-tabs .page-location__meta {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--v0-faint);
+  white-space: nowrap;
+}
+@media (min-width: 1920px) {
+  /* 视觉基线 f-t3 等对象家页：对象状态、刷新时间与页头动作在顶条，
+     页面内重复页头在宽屏隐藏；窄屏仍由页内页头承载。 */
+  html[data-skin="hig"] .pg-page.ld-page > .ld-head {
+    display: none !important;
+  }
+}
+@media (max-width: 1919.98px) {
+  html[data-skin="hig"] .page-topbar-actions,
+  html[data-skin="hig"] .m3-tabs .page-location__state,
+  html[data-skin="hig"] .m3-tabs .page-location__meta {
+    display: none !important;
+  }
+}

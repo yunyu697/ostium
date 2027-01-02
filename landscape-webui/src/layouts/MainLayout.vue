@@ -4,6 +4,7 @@ import { useRouter, useRoute } from "vue-router";
 import RouteTabs from "@/components/layout/header/RouteTabs.vue";
 import ObjTabBar from "@/components/layout/ObjTabBar.vue";
 import GlobalTopNav from "@/components/layout/GlobalTopNav.vue";
+import PageTopbarActions from "@/components/layout/header/PageTopbarActions.vue";
 
 import { useI18n } from "vue-i18n";
 import { Menu } from "@vicons/carbon";
@@ -111,6 +112,7 @@ function focusRegion(id: string) {
             <GlobalTopNav v-if="!mobile" />
 
             <n-flex :size="[4, 0]" class="header-actions">
+              <PageTopbarActions v-if="!mobile" />
               <ThemeMenu />
               <PresentationMode></PresentationMode>
               <UpdateBadge />

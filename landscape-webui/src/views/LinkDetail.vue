@@ -41,6 +41,7 @@ import { get_static_nat_mappings_v4 } from "@/api/static_nat_mapping";
 import type { StaticNatMappingV4ConfigView } from "@landscape-router/types/api/schemas";
 import { useSysInfo } from "@/stores/systeminfo";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 import { rateReading, rateWithUnit } from "@/lib/links/rate";
 import { errorText } from "@/lib/http/error";
 
@@ -462,13 +463,61 @@ function openNat() {
   router.push({ name: "routes.nat-v4" });
 }
 
+/* 视觉基线 f-t3：状态行、更新时间/刷新、看 24 小时与编辑在顶条，
+   页面内的重复页头在宽屏隐藏；窄屏仍用页内页头。 */
+watch(
+  () => [
+    link.value?.name,
+    link.value?.typeShort,
+    link.value?.attach,
+    stateLabel.value,
+    stateDot.value,
+    connSecs.value,
+    connParts.value?.v,
+    connParts.value?.unit,
+  ],
+  () => {
+    if (!link.value) {
+      clear_page_topbar();
+      return;
+    }
+    const conn = connParts.value
+      ? `${connParts.value.v}${connParts.value.unit}`
+      : "—";
+    const statusText =
+      connSecs.value === null
+        ? stateLabel.value
+        : `${stateLabel.value} · ${t("link_detail.mini_conn", { d: conn })}`;
+    const tone = stateDot.value;
+    set_page_topbar({
+      statusText,
+      statusTone: tone === "g" ? "idle" : tone,
+      meta: [`${link.value.typeShort} · ${link.value.attach}`],
+      actions: [
+        { key: "h24", label: t("link_detail.act_h24"), onClick: openH24 },
+        {
+          key: "edit",
+          label: t("link_detail.act_edit"),
+          primary: true,
+          onClick: openEdit,
+        },
+      ],
+      refresh,
+    });
+  },
+  { immediate: true },
+);
+
 onMounted(refresh);
 watch(link_id, () => {
   selectedId.value = null;
   initialSelectDone = false;
   refresh();
 });
-onBeforeUnmount(clear_page_object);
+onBeforeUnmount(() => {
+  clear_page_object();
+  clear_page_topbar();
+});
 </script>
 
 <template>

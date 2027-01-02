@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { page_object } from "@/stores/pageObject";
+import { page_topbar } from "@/stores/pageTopbar";
 
 const route = useRoute();
 const { t, te } = useI18n();
@@ -34,6 +35,19 @@ const page_title = computed(() => {
         <span class="page-location__current">{{ page_title }}</span>
       </template>
       <span v-else class="page-location__current">{{ page_title }}</span>
+      <span
+        v-if="page_topbar.statusText"
+        class="page-location__state"
+        :class="`is-${page_topbar.statusTone}`"
+      >
+        <i class="page-location__dot"></i>{{ page_topbar.statusText }}
+      </span>
+      <span
+        v-for="(item, i) in page_topbar.meta"
+        :key="i"
+        class="page-location__meta"
+        >{{ item }}</span
+      >
     </div>
   </div>
 </template>
