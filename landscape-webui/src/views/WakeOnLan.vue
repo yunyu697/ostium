@@ -773,6 +773,10 @@ function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
   .wol-page > .wol-pg-head {
     display: none !important;
   }
+  .wol-page > .wol-panel {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+  }
   .pg-page.wol-page {
     flex: 1 1 auto;
     height: 100%;
