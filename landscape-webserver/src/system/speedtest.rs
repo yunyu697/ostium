@@ -20,7 +20,7 @@ use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::args::LAND_HOME_PATH;
 use landscape_common::config::ConfigId;
-use landscape_common::service::controller::{ConfigStoreController, ConfigStoreServiceController};
+use landscape_common::service::controller::ConfigStoreController;
 use landscape_common::wan_link::WanLinkConfig;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
@@ -45,7 +45,6 @@ const MAX_STREAMS: u16 = 16;
 const MIN_WAN_BYTES: u64 = 1_000_000;
 const MAX_WAN_BYTES: u64 = 100_000_000;
 const MAX_URL_LEN: usize = 2048;
-const WAN_CURL_TIMEOUT_SECS: u64 = 120;
 const WAN_HISTORY_LEN: usize = 5;
 
 static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
@@ -500,10 +499,6 @@ fn parse_curl_metrics(out: &str) -> HashMap<String, f64> {
         }
     }
     metrics
-}
-
-fn metric(metrics: &HashMap<String, f64>, key: &str) -> Result<f64, String> {
-    metrics.get(key).copied().ok_or_else(|| format!("curl 输出缺少 {key}"))
 }
 
 fn extract_iperf3(
