@@ -42,6 +42,24 @@ export interface AdguardStats {
   blocked: number;
   /** 拦截率百分比（0–100，一位小数）；查询数为 0 时是 null。 */
   blocked_percent: number | null;
+  /** 今日查询数（服务器本地时间 0 点起）；取不到为 null。 */
+  today_queries?: number | null;
+  /** 本次运行天数；取不到为 null。 */
+  uptime_days?: number | null;
+  note: string;
+}
+
+export interface AdguardRecentRow {
+  time: string;
+  kind: "dns" | "upstream" | "service" | string;
+  blocked: boolean;
+  text: string;
+  elapsed_ms: number | null;
+}
+
+export interface AdguardRecent {
+  available: boolean;
+  rows: AdguardRecentRow[];
   note: string;
 }
 
@@ -89,5 +107,10 @@ export async function get_adguard_logs(): Promise<AdguardLogs> {
 
 export async function get_adguard_stats(): Promise<AdguardStats> {
   const body: any = await api.get("/stats");
+  return body?.data ?? body;
+}
+
+export async function get_adguard_recent(): Promise<AdguardRecent> {
+  const body: any = await api.get("/recent");
   return body?.data ?? body;
 }

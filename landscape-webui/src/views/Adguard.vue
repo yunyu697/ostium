@@ -1,39 +1,47 @@
 <script lang="ts" setup>
 import PageFresh from "@/components/layout/PageFresh.vue";
-import ListTable from "@/components/common/ListTable.vue";
-import type { ListColumn } from "@/components/common/listTable";
 import {
   get_adguard,
   get_adguard_logs,
+  get_adguard_recent,
   get_adguard_releases,
+  get_adguard_stats,
   install_adguard,
   start_adguard,
   stop_adguard,
   uninstall_adguard,
+  type AdguardRecent,
+  type AdguardRecentRow,
   type AdguardReleases,
+  type AdguardStats,
   type AdguardStatus,
 } from "@/api/platformAdguard";
+import { get_dns_upstreams } from "@/api/dns_rule/upstream";
 import { get_portal_ticket } from "@/api/portal";
-import { computed, onMounted, ref } from "vue";
+import { errorText, notifyError } from "@/lib/http/error";
+import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import {
   NAlert,
   NButton,
   NInput,
   NModal,
+  NSpin,
   NSwitch,
   useDialog,
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
-import { errorText, notifyError } from "@/lib/http/error";
 
 const { t } = useI18n();
 const message = useMessage();
 const dialog = useDialog();
+const router = useRouter();
 
 const NOTIFY_KEY = "ostium.adguard.update.notify";
 const CHECKED_KEY = "ostium.adguard.update.checkedAt";
-/* 更新缓存落 localStorage：放 sessionStorage 时刷新即丢，6h 窗口内再进页读不到缓存。 */
 const CACHE_KEY = "ostium.adguard.release.cache";
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 
@@ -51,8 +59,22 @@ const emptyStatus = (): AdguardStatus => ({
   upstream: "",
 });
 
+const emptyStats = (): AdguardStats => ({
+  available: false,
+  queries: 0,
+  blocked: 0,
+  blocked_percent: null,
+  today_queries: null,
+  uptime_days: null,
+  note: "",
+});
+
 const snapshot = ref<AdguardStatus>(emptyStatus());
+const stats = ref<AdguardStats>(emptyStats());
+const recent = ref<AdguardRecent>({ available: false, rows: [], note: "" });
+const dnsUpstreamIps = ref<string[] | null>(null);
 const loading = ref(false);
+const loaded = ref(false);
 const loadError = ref("");
 const busy = ref("");
 
@@ -72,99 +94,154 @@ const logsOpen = ref(false);
 const logsLoading = ref(false);
 const logsRaw = ref("");
 
-const service_text = computed(() => {
-  if (!snapshot.value.installed) return t("adguard.val_missing");
-  return snapshot.value.running
-    ? t("adguard.val_running")
-    : t("adguard.val_stopped");
-});
-
-const service_tone = computed(() => {
-  if (!snapshot.value.installed) return "is-off";
-  return snapshot.value.running ? "" : "is-warn";
-});
-
-const dns_text = computed(() =>
-  snapshot.value.installed
-    ? `127.0.0.1:${snapshot.value.dns_port}`
-    : t("adguard.val_dash"),
-);
-
-const web_text = computed(() =>
-  snapshot.value.installed
-    ? `127.0.0.1:${snapshot.value.web_port}`
-    : t("adguard.val_dash"),
-);
-
-/* 上游指回回环或 :53 会把 Ostium 的内置 DNS 绕成自己的上游，属于配置错误。 */
-const upstream_warn = computed(() => {
-  const value = snapshot.value.upstream;
-  return (
-    value.includes("127.0.0.1") ||
-    value.includes("localhost") ||
-    value.endsWith(":53")
-  );
-});
-
-const upstream_text = computed(() => {
-  if (!snapshot.value.installed) return t("adguard.val_dash");
-  return snapshot.value.upstream || t("adguard.val_upstream_none");
-});
-
-const upstream_tone = computed(() => {
-  if (!snapshot.value.installed) return "is-off";
-  return upstream_warn.value ? "is-warn" : "";
-});
-
-const now_items = computed(() => [
-  {
-    k: t("adguard.stat_service"),
-    v: service_text.value,
-    tone: service_tone.value,
-  },
-  {
-    k: t("adguard.stat_dns"),
-    v: dns_text.value,
-    tone: snapshot.value.installed ? "" : "is-off",
-  },
-  {
-    k: t("adguard.stat_web"),
-    v: web_text.value,
-    tone: snapshot.value.installed ? "" : "is-off",
-  },
-  {
-    k: t("adguard.stat_upstream"),
-    v: upstream_text.value,
-    tone: upstream_tone.value,
-  },
-]);
-
-const run_note_text = computed(() =>
-  snapshot.value.installed ? t("adguard.run_note") : t("adguard.run_off_note"),
-);
-
-const panel_url = computed(() =>
-  snapshot.value.installed
-    ? `http://127.0.0.1:${snapshot.value.web_port}`
-    : t("adguard.val_dash"),
-);
-
-function read_value(raw: string): string {
-  if (!snapshot.value.installed) return t("adguard.val_dash");
-  return raw || t("adguard.val_dash");
+function formatCompact(n: number): string {
+  if (n >= 1_000_000) {
+    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
+  }
+  if (n >= 1000) {
+    return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  }
+  return String(n);
 }
+
+function flattenUpstreamIps(
+  rules: Array<{ ips?: string[] | null; mode?: any }>,
+): string[] {
+  const out: string[] = [];
+  for (const rule of rules) {
+    const ips = (rule.ips ?? []).filter(Boolean);
+    if (ips.length) {
+      out.push(...ips);
+    } else if (rule.mode?.domain) {
+      out.push(rule.mode.domain);
+    }
+  }
+  return out;
+}
+
+const readings = computed(() => {
+  const s = stats.value;
+  const available = s.available;
+  const today =
+    available && s.today_queries != null
+      ? formatCompact(s.today_queries)
+      : t("adguard.unavailable");
+  const blocked =
+    available && s.blocked_percent != null
+      ? String(s.blocked_percent)
+      : available
+        ? t("adguard.val_dash")
+        : t("adguard.unavailable");
+  const upstream =
+    dnsUpstreamIps.value === null
+      ? t("adguard.unavailable")
+      : String(dnsUpstreamIps.value.length);
+  const uptime =
+    available && s.uptime_days != null
+      ? String(s.uptime_days)
+      : t("adguard.unavailable");
+  const version =
+    snapshot.value.installed && snapshot.value.current_version
+      ? snapshot.value.current_version
+      : t("adguard.unavailable");
+  return [
+    {
+      key: "today",
+      label: t("adguard.read_today"),
+      value: today,
+      unit: available && s.today_queries != null ? t("adguard.unit_times") : "",
+      big: false,
+    },
+    {
+      key: "blocked",
+      label: t("adguard.read_blocked"),
+      value: blocked,
+      unit:
+        available && s.blocked_percent != null ? t("adguard.unit_percent") : "",
+      big: true,
+    },
+    {
+      key: "upstream",
+      label: t("adguard.read_upstream"),
+      value: upstream,
+      unit: dnsUpstreamIps.value !== null ? t("adguard.unit_upstream") : "",
+      big: false,
+    },
+    {
+      key: "uptime",
+      label: t("adguard.read_uptime"),
+      value: uptime,
+      unit: available && s.uptime_days != null ? t("adguard.unit_days") : "",
+      big: false,
+    },
+    {
+      key: "version",
+      label: t("adguard.read_version"),
+      value: version,
+      unit: "",
+      big: false,
+    },
+  ];
+});
+
+const listenText = computed(() =>
+  snapshot.value.installed
+    ? `${snapshot.value.web_port} / ${t("adguard.listen_local")}`
+    : t("adguard.unavailable"),
+);
+
+const upstreamText = computed(() => {
+  if (dnsUpstreamIps.value === null) return t("adguard.unavailable");
+  if (!dnsUpstreamIps.value.length) return t("adguard.val_upstream_none");
+  return dnsUpstreamIps.value.join(" / ");
+});
+
+const runStateText = computed(() => {
+  if (!snapshot.value.installed) return t("adguard.state_missing");
+  return snapshot.value.running
+    ? t("adguard.state_active")
+    : t("adguard.state_inactive");
+});
+
+const runDotClass = computed(() => {
+  if (!snapshot.value.installed) return "is-idle";
+  return snapshot.value.running ? "is-ok" : "is-warn";
+});
+
+const recentRows = computed(() =>
+  recent.value.rows.map((row: AdguardRecentRow, index: number) => {
+    const objectLabel =
+      row.kind === "dns"
+        ? t("adguard.obj_dns")
+        : row.kind === "upstream"
+          ? t("adguard.obj_upstream")
+          : t("adguard.obj_service");
+    const resultText =
+      row.kind === "dns"
+        ? row.blocked
+          ? t("adguard.recent_blocked", { target: row.text })
+          : t("adguard.recent_allowed", { target: row.text })
+        : row.text;
+    return {
+      key: `${index}-${row.time}-${row.kind}`,
+      time: row.time,
+      objectLabel,
+      resultText,
+      elapsedText: row.elapsed_ms != null ? `${row.elapsed_ms} ms` : "—",
+    };
+  }),
+);
+
+const recentEmptyText = computed(() => {
+  if (loading.value) return t("adguard.recent_loading");
+  return recent.value.note || t("adguard.recent_empty");
+});
 
 const hasUpdate = computed(() => {
   const latest = releaseInfo.value?.latest;
   const current = snapshot.value.current_version;
   return Boolean(latest && current && latest !== current);
 });
-
-const checkUpdateText = computed(() =>
-  hasUpdate.value && notify.value && releaseInfo.value?.latest
-    ? t("adguard.has_update", { v: releaseInfo.value.latest })
-    : t("adguard.check_updates"),
-);
 
 const versionChips = computed(() =>
   (releaseInfo.value?.versions ?? [])
@@ -176,16 +253,47 @@ function applySnapshot(next: AdguardStatus) {
   snapshot.value = next;
 }
 
+function syncTopbar() {
+  set_page_object(t("adguard.crumb_parent"), "AdGuard Home");
+  set_page_topbar({
+    meta: [t("adguard.topbar_note")],
+    actions: [
+      {
+        key: "manage_apps",
+        label: t("adguard.manage_apps"),
+        onClick: () => void router.push("/apps/manage"),
+      },
+    ],
+  });
+}
+
 async function refresh() {
   loading.value = true;
   loadError.value = "";
   try {
     applySnapshot(await get_adguard());
-    if (snapshot.value.installed) await loadLogs();
+    const [statsResult, recentResult, upstreamResult] =
+      await Promise.allSettled([
+        get_adguard_stats(),
+        get_adguard_recent(),
+        get_dns_upstreams(),
+      ]);
+    stats.value =
+      statsResult.status === "fulfilled" ? statsResult.value : emptyStats();
+    recent.value =
+      recentResult.status === "fulfilled"
+        ? recentResult.value
+        : { available: false, rows: [], note: "" };
+    dnsUpstreamIps.value =
+      upstreamResult.status === "fulfilled"
+        ? flattenUpstreamIps(upstreamResult.value)
+        : null;
+    if (snapshot.value.installed) void loadLogs();
   } catch (error) {
     loadError.value = errorText(error);
   } finally {
     loading.value = false;
+    loaded.value = true;
   }
 }
 
@@ -194,6 +302,7 @@ async function run(name: string, action: () => Promise<AdguardStatus>) {
   busy.value = name;
   try {
     applySnapshot(await action());
+    await refresh();
   } catch (error) {
     notifyError(message, error);
   } finally {
@@ -281,7 +390,6 @@ async function toggleRunning() {
   await run(snapshot.value.running ? "stop" : "start", () =>
     snapshot.value.running ? stop_adguard() : start_adguard(),
   );
-  if (snapshot.value.installed) await loadLogs();
 }
 
 function confirmUninstall() {
@@ -328,93 +436,6 @@ async function copyPassword() {
   }
 }
 
-/* ---------- D 段：journald 行解析 ---------- */
-
-interface LogRow {
-  id: string;
-  time: string;
-  level: string;
-  source: string;
-  detail: string;
-  tone: string;
-}
-
-const LEVELS: Record<string, string> = {
-  info: "adguard.lvl_info",
-  warn: "adguard.lvl_warn",
-  warning: "adguard.lvl_warn",
-  error: "adguard.lvl_error",
-  fatal: "adguard.lvl_error",
-  debug: "adguard.lvl_debug",
-};
-
-function level_tone(level: string): string {
-  if (level === "error" || level === "fatal") return "is-bad";
-  if (level === "warn" || level === "warning") return "is-warn";
-  if (level === "debug") return "is-off";
-  return "";
-}
-
-/* AdGuard Home 的 journald 行形如 `2026/12/28 10:00:01.123 [info] dnsproxy: ...`。
- * 时间只取时刻（日期进不了 96 宽的列），级别认不出来就写「—」、整行原文进「说明」——
- * 不给假时间，也不把 `[info]` 之外的行硬归成某一级。 */
-function classify(line: string, id: string): LogRow {
-  const head = line.match(
-    /^(\d{4}\/\d{2}\/\d{2})\s+(\d{2}:\d{2}:\d{2})(?:\.\d+)?\s+\[([A-Za-z]+)\]\s*(.*)$/,
-  );
-  if (!head) {
-    return {
-      id,
-      time: t("adguard.val_dash"),
-      level: t("adguard.val_dash"),
-      source: t("adguard.val_dash"),
-      detail: line,
-      tone: "is-off",
-    };
-  }
-  const level = head[3].toLowerCase();
-  const body = head[4].trim();
-  const src = body.match(/^([A-Za-z][\w.-]*):\s*(.*)$/);
-  return {
-    id,
-    time: head[2],
-    level: LEVELS[level] ? t(LEVELS[level]) : head[3],
-    source: src ? src[1] : t("adguard.val_dash"),
-    detail: src ? src[2] : body,
-    tone: level_tone(level),
-  };
-}
-
-const logRows = computed<LogRow[]>(() => {
-  const lines = logsRaw.value
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const tail = lines.slice(-5);
-  return tail
-    .map((line, i) => classify(line, `log-${tail.length - i}`))
-    .reverse();
-});
-
-const log_cols = computed<ListColumn[]>(() => [
-  { key: "time", label: t("adguard.col_time"), w: "96px" },
-  { key: "level", label: t("adguard.col_level"), w: "96px" },
-  { key: "source", label: t("adguard.col_source"), w: "160px" },
-  { key: "detail", label: t("adguard.col_detail"), w: "minmax(0, 1fr)" },
-]);
-
-const log_empty_title = computed(() => {
-  if (!snapshot.value.installed) return t("adguard.log_empty_missing_title");
-  if (!snapshot.value.running) return t("adguard.log_empty_off_title");
-  return t("adguard.log_empty_title");
-});
-
-const log_empty_hint = computed(() => {
-  if (!snapshot.value.installed) return t("adguard.log_empty_missing_hint");
-  if (!snapshot.value.running) return t("adguard.log_empty_off_hint");
-  return t("adguard.log_empty_hint");
-});
-
 async function loadLogs() {
   try {
     const body = await get_adguard_logs();
@@ -432,55 +453,25 @@ async function openLogs() {
 }
 
 onMounted(async () => {
+  syncTopbar();
   await refresh();
   if (snapshot.value.installed) await autoCheck();
+});
+
+onUnmounted(() => {
+  clear_page_object();
+  clear_page_topbar();
 });
 </script>
 
 <template>
   <div class="pg-page ad-page">
-    <div class="pg-head">
+    <div class="pg-head ad-pg-head">
       <div>
-        <h1 class="pg-title">{{ t("adguard.title") }}</h1>
+        <h2 class="pg-title">{{ t("adguard.title") }}</h2>
         <div class="pg-lede">{{ t("adguard.lede") }}</div>
       </div>
-      <div class="ad-head">
-        <PageFresh @refresh="refresh" />
-        <!-- 主色只给唯一入口：本页没有保存线，所有配置都在 AdGuard 自己的面板里改 -->
-        <NButton
-          v-if="!snapshot.installed"
-          type="primary"
-          :loading="busy === 'install' || updateBusy"
-          @click="openUpdatePanel"
-        >
-          {{ t("adguard.install") }}
-        </NButton>
-        <NButton
-          v-else
-          type="primary"
-          :disabled="!snapshot.running"
-          @click="openPortal"
-        >
-          {{ t("adguard.open") }}
-        </NButton>
-        <!-- 服务启停是对象级动作，与入口并列，不进任何段头 -->
-        <NButton
-          v-if="snapshot.installed"
-          :disabled="Boolean(busy)"
-          :loading="busy === 'start' || busy === 'stop'"
-          @click="toggleRunning"
-        >
-          {{ snapshot.running ? t("adguard.stop") : t("adguard.start") }}
-        </NButton>
-        <NButton
-          v-if="snapshot.installed"
-          :loading="updateBusy"
-          :disabled="updateBusy"
-          @click="openUpdatePanel"
-        >
-          {{ checkUpdateText }}
-        </NButton>
-      </div>
+      <PageFresh @refresh="refresh" />
     </div>
 
     <NAlert v-if="loadError" type="error" :bordered="false" class="ad-alert">
@@ -494,155 +485,145 @@ onMounted(async () => {
     >
       {{ t("adguard.unsupported") }}
     </NAlert>
-    <NAlert
-      v-else-if="snapshot.installed && !snapshot.running"
-      type="warning"
-      :bordered="false"
-      class="ad-alert"
-    >
-      {{ t("adguard.alert_off") }}
-    </NAlert>
-    <NAlert
-      v-else-if="snapshot.running && !snapshot.enabled"
-      type="warning"
-      :bordered="false"
-      class="ad-alert"
-    >
-      {{ t("adguard.alert_not_enabled") }}
-    </NAlert>
-    <NAlert
-      v-else-if="!snapshot.installed"
-      type="info"
-      :bordered="false"
-      class="ad-alert"
-    >
-      {{ t("adguard.alert_missing") }}
-    </NAlert>
 
-    <!-- A 现场读数 -->
-    <div class="pg-stats ad-stats">
-      <div v-for="item in now_items" :key="item.k" class="pg-stat">
-        <div class="tp">
-          <span class="k">{{ item.k }}</span>
-        </div>
-        <span class="v" :class="item.tone">{{ item.v }}</span>
-      </div>
+    <div v-if="loading && !loaded" class="ad-loading">
+      <n-spin :description="t('common.loading')" />
     </div>
-
-    <!-- B 运行参数（只读：后端没有配置写接口） -->
-    <section class="pg-sec pg-sec--panel ad-run">
-      <div class="pg-sec__head">
-        {{ t("adguard.section_run") }}
-        <span class="pg-note">{{ run_note_text }}</span>
-      </div>
-      <div class="pg-sec__body">
-        <div class="form-group">{{ t("adguard.group_listen") }}</div>
-        <div class="form-grid is-single">
-          <div class="form-row">
-            <span class="form-label">{{ t("adguard.field_dns") }}</span>
-            <div class="form-val is-mono">{{ dns_text }}</div>
-          </div>
-          <div class="form-row">
-            <span class="form-label">{{ t("adguard.field_web") }}</span>
-            <div class="form-val is-mono">{{ web_text }}</div>
-          </div>
-          <div class="form-row">
-            <span class="form-label">{{ t("adguard.field_upstream") }}</span>
-            <div class="form-val is-mono">
-              {{ read_value(snapshot.upstream) }}
-            </div>
+    <div v-else class="ad-body">
+      <section class="ad-brick ad-readings">
+        <div class="ad-bh">
+          <span class="ad-bh-t">{{ t("adguard.readings_title") }}</span>
+          <span class="ad-bh-s">{{ t("adguard.readings_note") }}</span>
+        </div>
+        <div class="ad-kvs">
+          <div v-for="item in readings" :key="item.key" class="ad-kv">
+            <span class="ad-kv-k">{{ item.label }}</span>
+            <span class="ad-kv-v" :class="{ 'is-big': item.big }">
+              {{ item.value
+              }}<span v-if="item.unit" class="ad-kv-unit">{{ item.unit }}</span>
+            </span>
           </div>
         </div>
+      </section>
 
-        <div class="form-group">{{ t("adguard.group_files") }}</div>
-        <div class="form-grid is-single">
-          <div class="form-row">
-            <span class="form-label">{{ t("adguard.field_config") }}</span>
-            <div class="form-val is-mono">
-              {{ read_value(snapshot.config_path) }}
+      <div class="ad-mid">
+        <section class="ad-brick ad-config">
+          <div class="ad-bh">
+            <span class="ad-bh-t">{{ t("adguard.cfg_title") }}</span>
+            <span class="ad-bh-s">{{ t("adguard.cfg_note") }}</span>
+          </div>
+          <div class="ad-cfg-rows">
+            <div class="ad-cfg-row">
+              <span class="ad-cfg-label">{{ t("adguard.cfg_listen") }}</span>
+              <span class="ad-cfg-val">{{ listenText }}</span>
+              <span class="ad-cfg-hint">{{
+                t("adguard.cfg_listen_hint")
+              }}</span>
+            </div>
+            <div class="ad-cfg-row">
+              <span class="ad-cfg-label">{{ t("adguard.cfg_upstream") }}</span>
+              <span class="ad-cfg-val ad-ell" :title="upstreamText">{{
+                upstreamText
+              }}</span>
+              <span class="ad-cfg-hint">{{
+                t("adguard.cfg_upstream_hint")
+              }}</span>
+            </div>
+            <div class="ad-cfg-row">
+              <span class="ad-cfg-label">{{ t("adguard.cfg_run") }}</span>
+              <span class="ad-cfg-val"
+                ><i class="ad-dot" :class="runDotClass"></i
+                >{{ runStateText }}</span
+              >
+              <span class="ad-cfg-hint">{{ t("adguard.cfg_only_read") }}</span>
             </div>
           </div>
-          <div class="form-row">
-            <span class="form-label">{{ t("adguard.field_binary") }}</span>
-            <div class="form-val is-mono">
-              {{ read_value(snapshot.binary_path) }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <!-- C 管理员入口 -->
-    <section class="pg-sec pg-sec--panel ad-admin">
-      <div class="pg-sec__head">
-        {{ t("adguard.section_admin") }}
-        <span class="pg-note">{{ t("adguard.admin_note") }}</span>
+        <section class="ad-brick ad-action">
+          <div class="ad-bh">
+            <span class="ad-bh-t">{{ t("adguard.action_title") }}</span>
+            <span class="ad-bh-s">{{ t("adguard.action_note") }}</span>
+          </div>
+          <div class="ad-action-body">{{ t("adguard.action_body") }}</div>
+          <div class="ad-action-foot">
+            <NButton
+              v-if="!snapshot.installed"
+              type="primary"
+              :loading="busy === 'install' || updateBusy"
+              @click="openUpdatePanel"
+            >
+              {{ t("adguard.install") }}
+            </NButton>
+            <NButton
+              v-else
+              type="primary"
+              :disabled="!snapshot.running"
+              @click="openPortal"
+            >
+              {{ t("adguard.open") }}
+            </NButton>
+            <button
+              v-if="snapshot.installed"
+              type="button"
+              class="ad-act"
+              :disabled="Boolean(busy)"
+              @click="toggleRunning"
+            >
+              {{ snapshot.running ? t("adguard.stop") : t("adguard.start") }}
+            </button>
+            <button
+              type="button"
+              class="ad-act"
+              :disabled="updateBusy"
+              @click="openUpdatePanel"
+            >
+              {{ t("adguard.action_update") }}
+            </button>
+            <button
+              v-if="snapshot.installed"
+              type="button"
+              class="ad-act is-danger"
+              :disabled="Boolean(busy)"
+              @click="confirmUninstall"
+            >
+              {{ t("adguard.action_uninstall") }}
+            </button>
+          </div>
+        </section>
       </div>
-      <div class="pg-sec__body">
-        <div class="form-grid is-single">
-          <div class="form-row">
-            <span class="form-label">{{ t("adguard.field_panel") }}</span>
-            <div class="form-val is-mono">{{ panel_url }}</div>
-          </div>
-          <div class="form-row">
-            <span class="form-label">{{ t("adguard.field_user") }}</span>
-            <div class="form-val is-mono">{{ read_value("admin") }}</div>
-          </div>
-        </div>
-        <p class="ad-note">{{ t("adguard.pass_src") }}</p>
 
-        <div v-if="snapshot.installed" class="ad-danger">
-          <span class="ad-danger__t">{{ t("adguard.uninstall_note") }}</span>
-          <button
-            class="list-act is-danger"
-            :disabled="Boolean(busy)"
-            @click="confirmUninstall"
-          >
-            {{ t("adguard.uninstall") }}
+      <section class="ad-brick flat ad-recent">
+        <div class="ad-recent-head">
+          <span class="ad-bh-t">{{ t("adguard.recent_title") }}</span>
+          <span class="ad-bh-s">{{ t("adguard.recent_note") }}</span>
+          <span class="ad-recent-sp"></span>
+          <button type="button" class="ad-act" @click="openLogs">
+            {{ t("adguard.recent_full_logs") }}
           </button>
         </div>
-      </div>
-    </section>
-
-    <!-- D 最近事件 -->
-    <section class="pg-sec pg-sec--panel ad-log">
-      <div class="pg-sec__head">
-        {{ t("adguard.section_log") }}
-        <span class="pg-note">{{ t("adguard.log_note") }}</span>
-        <div class="pg-sec__act">
-          <span class="list-chip">{{ logRows.length }}</span>
-          <button class="list-act" @click="openLogs">
-            {{ t("adguard.logs_open") }}
-          </button>
+        <div class="ad-tblh">
+          <span class="ad-c-time">{{ t("adguard.col_time") }}</span>
+          <span class="ad-c-object">{{ t("adguard.col_object") }}</span>
+          <span class="ad-c-result">{{ t("adguard.col_result") }}</span>
+          <span class="ad-c-elapsed">{{ t("adguard.col_elapsed") }}</span>
         </div>
-      </div>
-      <div class="pg-sec__body is-flush">
-        <ListTable
-          :loading="loading"
-          :cols="log_cols"
-          :rows="logRows"
-          density="compact"
-          :row-key="(row: any) => String(row.id)"
-          :empty-title="log_empty_title"
-          :empty-hint="log_empty_hint"
-        >
-          <template #cell-time="{ row }">
-            <span class="ad-mono">{{ row.time }}</span>
-          </template>
-          <template #cell-level="{ row }">
-            <span class="list-st" :class="row.tone">{{ row.level }}</span>
-          </template>
-          <template #cell-source="{ row }">
-            <span class="ad-mono">{{ row.source }}</span>
-          </template>
-          <template #cell-detail="{ row }">
-            <span class="ad-dim ad-ell" :title="row.detail">{{
-              row.detail
-            }}</span>
-          </template>
-        </ListTable>
-      </div>
-    </section>
+        <div v-if="loading" class="ad-empty">
+          {{ t("adguard.recent_loading") }}
+        </div>
+        <div v-else-if="!recentRows.length" class="ad-empty">
+          {{ recentEmptyText }}
+        </div>
+        <div v-for="row in recentRows" :key="row.key" class="ad-trow">
+          <span class="ad-c-time">{{ row.time }}</span>
+          <span class="ad-c-object">{{ row.objectLabel }}</span>
+          <span class="ad-c-result" :title="row.resultText">{{
+            row.resultText
+          }}</span>
+          <span class="ad-c-elapsed">{{ row.elapsedText }}</span>
+        </div>
+      </section>
+    </div>
 
     <NModal
       v-model:show="updateOpen"
@@ -777,177 +758,418 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
 }
-
-.ad-page > * {
+.ad-alert {
   flex: 0 0 auto;
 }
-
-.ad-head {
+.ad-loading {
+  flex: 1 1 auto;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ad-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ad-brick {
+  background: var(--v0-panel, #ffffff);
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.ad-brick.flat {
+  padding: 0;
+}
+.ad-bh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex: 0 0 auto;
+}
+.ad-bh-t {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--v0-txt, #161b23);
+}
+.ad-bh-s {
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+}
+.ad-readings {
+  height: 150px;
+  flex: 0 0 150px;
+}
+.ad-kvs {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  flex: 1;
+  min-height: 0;
+}
+.ad-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ad-kv-k {
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+  white-space: nowrap;
+}
+.ad-kv-v {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--v0-txt, #161b23);
+  white-space: nowrap;
+}
+.ad-kv-v.is-big {
+  font-size: 30px;
+  font-weight: 700;
+}
+.ad-kv-unit {
+  font-size: 12px;
+  color: var(--v0-mut, #6a7480);
+  margin-left: 4px;
+  font-weight: 500;
+}
+.ad-mid {
+  display: flex;
+  gap: 12px;
+  flex: 0 0 250px;
+  min-height: 0;
+}
+.ad-config {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ad-action {
+  flex: 0 0 620px;
+}
+.ad-cfg-rows {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ad-cfg-row {
+  flex: 1;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 12px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
 }
-
-/* 读数条：颜色只承担状态。未安装的「—」不能读成读数。 */
-.ad-stats .v.is-off {
-  color: var(--v0-mut);
+.ad-cfg-row:last-child {
+  border-bottom: 0;
 }
-
-.ad-stats .v.is-warn {
-  color: var(--v0-warn);
-}
-
-.ad-stats .v.is-bad {
-  color: var(--v0-bad);
-}
-
-.ad-note {
-  margin: 0;
-  color: var(--v0-mut);
+.ad-cfg-label {
+  width: 120px;
+  flex: 0 0 120px;
   font-size: 12px;
-  line-height: 1.6;
+  color: var(--v0-mut, #6a7480);
 }
-
-.ad-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-}
-
-.ad-dim {
-  color: var(--v0-mut);
-  font-size: 12.5px;
-}
-
-.ad-ell {
-  display: block;
+.ad-cfg-val {
+  flex: 0 0 300px;
   min-width: 0;
+  height: 40px;
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--v0-txt, #161b23);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ad-cfg-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ad-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ad-dot.is-ok {
+  background: var(--v0-ok, #15803d);
+}
+.ad-dot.is-warn {
+  background: var(--v0-warn, #b45309);
+}
+.ad-dot.is-idle {
+  background: #b9c2ce;
+}
+.ad-action-body {
+  flex: 1;
+  min-height: 0;
+  font-size: 13px;
+  color: var(--v0-mut, #6a7480);
+  line-height: 1.7;
+}
+.ad-action-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+.ad-act {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--v0-acc, #2563eb);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ad-act:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.ad-act:disabled {
+  color: var(--v0-faint, #98a1ad);
+  cursor: not-allowed;
+}
+.ad-act.is-danger {
+  color: var(--v0-bad, #b91c1c);
+}
+.ad-recent {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+}
+.ad-recent-head {
+  height: 52px;
+  flex: 0 0 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
+}
+.ad-recent-sp {
+  flex: 1;
+}
+.ad-tblh,
+.ad-trow {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.ad-tblh {
+  height: 36px;
+  background: var(--v0-line2, #f1f4f8);
+  color: var(--v0-faint, #98a1ad);
+  font-size: 11px;
+}
+.ad-trow {
+  min-height: 56px;
+  border-top: 1px solid var(--v0-line2, #eef0f3);
+  font-size: 13px;
+  color: var(--v0-txt, #161b23);
+}
+.ad-tblh > span,
+.ad-trow > span {
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 0 0 auto;
+}
+.ad-c-time {
+  width: 120px;
+}
+.ad-c-object {
+  width: 200px;
+}
+.ad-c-result {
+  flex: 1 1 0 !important;
+  min-width: 0;
+}
+.ad-c-elapsed {
+  width: 100px;
+}
+.ad-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--v0-mut, #6a7480);
+  font-size: 13px;
+  padding: 24px;
+}
+.ad-ell {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* 危险区：一屏只这一处红。 */
-.ad-danger {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--v0-line, #e4e8ed);
-}
-
-.ad-danger__t {
-  min-width: 0;
-  color: var(--v0-mut, #6a7480);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.ad-danger .list-act {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
-
-/* 空态留白压到 28：默认 56 会把两句顶到段底。 */
-.ad-log :deep(.list-empty) {
-  padding: 28px 20px;
-}
-
 .ad-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
-
 .ad-panel-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  min-height: 32px;
   font-size: 13px;
 }
-
-.ad-panel-row > span {
-  color: var(--v0-mut);
+.ad-panel-row strong {
+  font-weight: 600;
+  word-break: break-all;
 }
-
-.ad-panel-row > strong {
-  margin-left: auto;
-  color: var(--v0-txt);
-}
-
 .ad-panel-stack {
-  align-items: flex-start;
   flex-direction: column;
-  gap: 6px;
+  align-items: stretch;
+  gap: 8px;
 }
-
-.ad-panel-stack > strong,
-.ad-panel-stack :deep(.n-input) {
-  width: 100%;
-  margin-left: 0;
-}
-
 .ad-version-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
 }
-
-.ad-msg {
-  padding: 10px 12px;
-  border: 1px solid var(--v0-line2, #dfe4ea);
-  border-radius: 10px;
-  color: var(--v0-mut);
-  font-size: 12.5px;
-  line-height: 1.6;
+.ad-password-row,
+.ad-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-
-.ad-msg.is-bad {
-  border-color: var(--v0-bad);
-  color: var(--v0-bad);
-}
-
 .ad-modal-foot {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--v0-line, #e4e8ed);
+  margin-top: 16px;
+  flex-wrap: wrap;
 }
-
-.ad-modal-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.ad-password-row {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
-
-.ad-password-row :deep(.n-input) {
-  flex: 1 1 auto;
-}
-
-.ad-logs {
-  max-height: 420px;
+.ad-note {
   margin: 0;
-  padding: 12px;
-  overflow: auto;
-  border-radius: 10px;
-  background: var(--v0-soft, #f6f8fa);
-  color: var(--v0-txt);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  line-height: 1.65;
+  color: var(--v0-mut, #6a7480);
+  line-height: 1.6;
+}
+.ad-msg {
+  font-size: 12px;
+  color: var(--v0-mut, #6a7480);
+}
+.ad-msg.is-bad {
+  color: var(--v0-bad, #b91c1c);
+}
+.ad-logs {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 10px;
+  background: var(--v0-line2, #f4f6f8);
+  color: var(--v0-txt, #161b23);
+  font-family: var(--hig-font-mono, "Fira Code", monospace);
+  font-size: 12px;
+  line-height: 18px;
   white-space: pre-wrap;
   word-break: break-all;
+}
+@media (min-width: 1920px) {
+  .ad-page > .ad-pg-head {
+    display: none !important;
+  }
+  .ad-page > .ad-body {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+  }
+  .pg-page.ad-page {
+    flex: 1 1 auto;
+    height: 100%;
+    overflow: hidden;
+  }
+}
+@media (max-width: 1519px) {
+  .pg-page.ad-page {
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .ad-readings {
+    height: auto;
+    flex: 0 0 auto;
+  }
+  .ad-kvs {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .ad-mid {
+    flex: 0 0 auto;
+    flex-direction: column;
+  }
+  .ad-action {
+    flex: 0 0 auto;
+  }
+  .ad-brick {
+    overflow: visible;
+  }
+  .ad-recent {
+    flex: 0 0 auto !important;
+    min-height: 320px !important;
+  }
+}
+@media (max-width: 1100px) {
+  .ad-tblh {
+    display: none;
+  }
+  .ad-trow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 12px 16px;
+  }
+  .ad-trow > span {
+    padding: 0;
+    overflow: visible;
+    white-space: normal;
+    word-break: break-all;
+  }
+  .ad-trow .ad-c-result {
+    grid-column: 1 / -1;
+  }
+  .ad-trow .ad-c-elapsed {
+    width: auto;
+    text-align: right;
+  }
+  .ad-cfg-row {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+  .ad-cfg-val {
+    flex: 1 1 0;
+  }
+  .ad-cfg-hint {
+    flex: 1 1 100%;
+  }
 }
 </style>

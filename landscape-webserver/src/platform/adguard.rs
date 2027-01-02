@@ -790,7 +790,33 @@ pub struct AdguardStats {
     pub blocked: u64,
     /// 拦截率百分比（0–100，一位小数）。查询数为 0 时给 `None`：分母为 0 不是 0%。
     pub blocked_percent: Option<f64>,
+    /// 今日（服务器本地时间 0 点起）的查询数，来自 `/control/stats` 的小时桶。
+    pub today_queries: Option<u64>,
+    /// AdGuard 进程本次已运行天数，来自 `/control/status` 的 `start_time`。
+    pub uptime_days: Option<u64>,
     /// 读不到时的一句话，读到了就是空串。
+    pub note: String,
+}
+
+/// 最近记录里的一行：DNS 查询日志与 journald 服务事件按时间倒序合并。
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AdguardRecentRow {
+    /// 服务器本地时间 `HH:MM`。
+    pub time: String,
+    /// `dns` / `upstream` / `service`。
+    pub kind: String,
+    /// 仅 `dns` 行有意义：是否被过滤拦截。
+    pub blocked: bool,
+    /// 域名（DNS 行）或日志正文（服务/上游行）。
+    pub text: String,
+    /// 仅 DNS 查询带耗时（毫秒）。
+    pub elapsed_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct AdguardRecent {
+    pub available: bool,
+    pub rows: Vec<AdguardRecentRow>,
     pub note: String,
 }
 
@@ -800,6 +826,135 @@ fn stats_unavailable(note: &str) -> AdguardStats {
         queries: 0,
         blocked: 0,
         blocked_percent: None,
+        today_queries: None,
+        uptime_days: None,
+        note: note.to_string(),
+    }
+}
+
+async fn control_get(password: &str, path: &str) -> Result<String, String> {
+    let url = format!("http://127.0.0.1:{WEB_PORT}{path}");
+    let cred = format!("admin:{password}");
+    match run_timeout("curl", &["-s", "-S", "-m", "5", "-u", &cred, &url], 10).await {
+        Ok((0, out, _)) if !out.trim().is_empty() => Ok(out),
+        Ok((code, out, err)) => {
+            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+            Err(format!("接口返回 {code}：{detail}"))
+        }
+        Err(e) => Err(format!("curl 无法执行：{e}")),
+    }
+}
+
+fn parse_hhmm(value: &str) -> String {
+    value.get(11..16).filter(|s| s.as_bytes().get(2) == Some(&b':')).unwrap_or("—").to_string()
+}
+
+fn parse_elapsed_ms(value: Option<&Value>) -> Option<u64> {
+    let value = value?;
+    if let Some(ms) = value.as_u64() {
+        return Some(ms);
+    }
+    let ms = value.as_str()?.trim().parse::<f64>().ok()?;
+    if ms.is_finite() && ms >= 0.0 { Some(ms.round() as u64) } else { None }
+}
+
+/// `/control/stats` 的 `dns_queries` 是截至当前小时的 24 个小时桶；从尾部取
+/// `hour + 1` 个即本地时间今天 0 点以来的查询数。时间单位不是小时时不出数。
+fn today_queries_from_stats(stats: &Value, hour: u32) -> Option<u64> {
+    if stats.get("time_units").and_then(Value::as_str) != Some("hours") {
+        return None;
+    }
+    let buckets = stats.get("dns_queries")?.as_array()?;
+    if buckets.is_empty() {
+        return None;
+    }
+    let take = (hour as usize + 1).min(buckets.len());
+    Some(buckets.iter().rev().take(take).filter_map(Value::as_u64).sum())
+}
+
+fn uptime_days_from_status(status: &Value, now_ms: u64) -> Option<u64> {
+    let start = status.get("start_time")?.as_f64()?;
+    if start <= 0.0 || start > now_ms as f64 {
+        return None;
+    }
+    Some(((now_ms as f64 - start) / 86_400_000.0).floor() as u64)
+}
+
+fn parse_querylog_rows(body: &Value) -> Vec<(String, AdguardRecentRow)> {
+    let Some(entries) = body.get("data").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let raw_time = entry.get("time").and_then(Value::as_str)?;
+            let domain = entry
+                .get("question")
+                .and_then(|q| q.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("—")
+                .to_string();
+            let reason = entry.get("reason").and_then(Value::as_str).unwrap_or("");
+            let blocked = reason.starts_with("Filtered");
+            let row = AdguardRecentRow {
+                time: parse_hhmm(raw_time),
+                kind: "dns".to_string(),
+                blocked,
+                text: domain,
+                elapsed_ms: parse_elapsed_ms(entry.get("elapsedMs")),
+            };
+            Some((raw_time.to_string(), row))
+        })
+        .collect()
+}
+
+fn parse_journal_rows(text: &str) -> Vec<(String, AdguardRecentRow)> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            let (stamp, rest) = line.split_once(' ')?;
+            if stamp.len() < 16 || stamp.as_bytes().get(10) != Some(&b'T') {
+                return None;
+            }
+            let body = rest.split_once("]: ").map(|(_, body)| body).unwrap_or(rest);
+            let body = body.trim();
+            let (level, message) = match body.find('[') {
+                Some(open) => match body[open..].find(']') {
+                    Some(close) => (&body[open + 1..open + close], body[open + close + 1..].trim()),
+                    None => ("", body),
+                },
+                None => ("", body),
+            };
+            if message.is_empty() || level.eq_ignore_ascii_case("debug") {
+                return None;
+            }
+            let lower = message.to_ascii_lowercase();
+            let kind = if lower.contains("dnsproxy")
+                && (lower.contains("error")
+                    || lower.contains("fail")
+                    || lower.contains("timeout")
+                    || lower.contains("too slow"))
+            {
+                "upstream"
+            } else {
+                "service"
+            };
+            let row = AdguardRecentRow {
+                time: parse_hhmm(stamp),
+                kind: kind.to_string(),
+                blocked: false,
+                text: message.to_string(),
+                elapsed_ms: None,
+            };
+            Some((stamp.to_string(), row))
+        })
+        .collect()
+}
+
+fn recent_unavailable(note: &str) -> AdguardRecent {
+    AdguardRecent {
+        available: false,
+        rows: Vec::new(),
         note: note.to_string(),
     }
 }
@@ -825,19 +980,9 @@ pub async fn adguard_stats() -> LandscapeApiResult<AdguardStats> {
             "安装时没保存管理员密码，重装一次 AdGuard 即可读到拦截率",
         ));
     };
-    let url = format!("http://127.0.0.1:{WEB_PORT}/control/stats");
-    let cred = format!("admin:{password}");
-    let body = match run_timeout("curl", &["-s", "-S", "-m", "5", "-u", &cred, &url], 10).await {
-        Ok((0, out, _)) if !out.trim().is_empty() => out,
-        Ok((code, out, err)) => {
-            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
-            return LandscapeApiResp::success(stats_unavailable(&format!(
-                "统计接口返回 {code}：{detail}"
-            )));
-        }
-        Err(e) => {
-            return LandscapeApiResp::success(stats_unavailable(&format!("curl 无法执行：{e}")));
-        }
+    let body = match control_get(&password, "/control/stats").await {
+        Ok(body) => body,
+        Err(e) => return LandscapeApiResp::success(stats_unavailable(&format!("统计{e}"))),
     };
     let value: Value = match serde_json::from_str(&body) {
         Ok(v) => v,
@@ -852,11 +997,72 @@ pub async fn adguard_stats() -> LandscapeApiResult<AdguardStats> {
     } else {
         None
     };
+    let hour = chrono::Timelike::hour(&chrono::Local::now());
+    let today_queries = today_queries_from_stats(&value, hour);
+    let uptime_days = match control_get(&password, "/control/status").await {
+        Ok(status) => serde_json::from_str::<Value>(&status)
+            .ok()
+            .and_then(|v| uptime_days_from_status(&v, now_secs().saturating_mul(1000))),
+        Err(_) => None,
+    };
     LandscapeApiResp::success(AdguardStats {
         available: true,
         queries,
         blocked,
         blocked_percent: percent,
+        today_queries,
+        uptime_days,
+        note: String::new(),
+    })
+}
+
+#[utoipa::path(
+    get,
+    path = "/adguard/recent",
+    tag = "Platform",
+    operation_id = "adguard_recent",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<AdguardRecent>)))
+)]
+pub async fn adguard_recent() -> LandscapeApiResult<AdguardRecent> {
+    if !bin_path().is_file() {
+        return LandscapeApiResp::success(recent_unavailable("AdGuard 还没安装"));
+    }
+    let (running, _) = unit_state().await;
+    if !running {
+        return LandscapeApiResp::success(recent_unavailable("AdGuard 没在运行"));
+    }
+    let Some(password) = read_manifest().admin_password else {
+        return LandscapeApiResp::success(recent_unavailable(
+            "安装时没保存管理员密码，重装一次 AdGuard 即可读到查询日志",
+        ));
+    };
+    let body = match control_get(&password, "/control/querylog?limit=20").await {
+        Ok(body) => body,
+        Err(e) => return LandscapeApiResp::success(recent_unavailable(&format!("查询日志{e}"))),
+    };
+    let value: Value = match serde_json::from_str(&body) {
+        Ok(v) => v,
+        Err(e) => {
+            return LandscapeApiResp::success(recent_unavailable(&format!(
+                "查询日志不是 JSON：{e}"
+            )));
+        }
+    };
+    let mut rows = parse_querylog_rows(&value);
+    if let Ok((_, logs, _)) = run_timeout(
+        "journalctl",
+        &["-u", UNIT_NAME, "-n", "20", "--no-pager", "-o", "short-iso"],
+        20,
+    )
+    .await
+    {
+        rows.extend(parse_journal_rows(&logs));
+    }
+    rows.sort_by(|a, b| b.0.cmp(&a.0));
+    rows.truncate(5);
+    LandscapeApiResp::success(AdguardRecent {
+        available: true,
+        rows: rows.into_iter().map(|(_, row)| row).collect(),
         note: String::new(),
     })
 }
@@ -922,6 +1128,7 @@ pub fn get_adguard_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(uninstall_adguard))
         .routes(routes!(adguard_logs))
         .routes(routes!(adguard_stats))
+        .routes(routes!(adguard_recent))
 }
 
 #[cfg(test)]
@@ -1145,6 +1352,66 @@ mod tests {
         );
         assert!(!apply.contains("let _ = fs::copy(backup_bin()"));
         assert!(!apply.contains("let _ = run_timeout(\"systemctl\", &[\"start\""));
+    }
+
+    #[test]
+    fn today_queries_uses_local_hour_buckets() {
+        let mut buckets = vec![0u64; 24];
+        buckets[22] = 10;
+        buckets[23] = 7;
+        let stats = json!({ "time_units": "hours", "dns_queries": buckets });
+        assert_eq!(today_queries_from_stats(&stats, 23), Some(17));
+        assert_eq!(today_queries_from_stats(&stats, 0), Some(7));
+        assert_eq!(today_queries_from_stats(&json!({ "time_units": "days" }), 23), None);
+    }
+
+    #[test]
+    fn uptime_days_reads_start_time() {
+        let now = 1_000_000_000_000u64;
+        let status = json!({ "start_time": (now as f64) - 2.5 * 86_400_000.0 });
+        assert_eq!(uptime_days_from_status(&status, now), Some(2));
+        assert_eq!(uptime_days_from_status(&json!({ "start_time": now as f64 + 1.0 }), now), None);
+    }
+
+    #[test]
+    fn querylog_rows_mark_filtered_as_blocked_and_parse_elapsed() {
+        let body = json!({
+            "data": [
+                {
+                    "time": "2027-01-02T23:44:19.179614245+08:00",
+                    "question": { "name": "ads.example.net" },
+                    "reason": "FilteredBlackList",
+                    "elapsedMs": "1.2"
+                },
+                {
+                    "time": "2027-01-02T23:43:19+08:00",
+                    "question": { "name": "github.com" },
+                    "reason": "NotFilteredNotFound",
+                    "elapsedMs": "18.4"
+                }
+            ]
+        });
+        let rows = parse_querylog_rows(&body);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].1.time, "23:44");
+        assert!(rows[0].1.blocked);
+        assert_eq!(rows[0].1.elapsed_ms, Some(1));
+        assert!(!rows[1].1.blocked);
+        assert_eq!(rows[1].1.elapsed_ms, Some(18));
+    }
+
+    #[test]
+    fn journal_rows_map_dnsproxy_failure_to_upstream_and_skip_debug() {
+        let text = "\
+2027-01-02T23:43:42+08:00 host AdGuardHome[1]: 2027/01/02 23:43:42.4 [info] dnsproxy: exchanging with 223.5.5.5:53 is too slow
+2027-01-02T23:43:41+08:00 host AdGuardHome[1]: 2027/01/02 23:43:41.1 [debug] debug line
+2027-01-02T23:43:40+08:00 host AdGuardHome[1]: 2027/01/02 23:43:40.1 [info] filtering: filter updated id=1";
+        let rows = parse_journal_rows(text);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].1.kind, "upstream");
+        assert_eq!(rows[0].1.time, "23:43");
+        assert!(rows[0].1.elapsed_ms.is_none());
+        assert_eq!(rows[1].1.kind, "service");
     }
 
     fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
