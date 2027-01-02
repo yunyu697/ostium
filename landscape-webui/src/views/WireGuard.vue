@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import PageFresh from "@/components/layout/PageFresh.vue";
+import ConceptAnchor from "@/components/common/ConceptAnchor.vue";
 import {
   add_wireguard_peer,
   delete_wireguard_peer,
@@ -200,6 +201,35 @@ const canImport = computed(
   () => snapshot.value.installed && importText.value.trim().length > 0,
 );
 
+const anchor_effective = computed(() => {
+  if (!snapshot.value.supported) {
+    return t("wireguard.anchor_effective_unsupported");
+  }
+  if (loading.value && !snapshot.value.installed) {
+    return t("wireguard.anchor_effective_loading");
+  }
+  if (loadError.value && !snapshot.value.installed) {
+    return t("wireguard.anchor_effective_unknown");
+  }
+  if (!snapshot.value.installed) {
+    return t("wireguard.anchor_effective_not_installed");
+  }
+  const key = snapshot.value.up
+    ? "wireguard.anchor_effective_running"
+    : "wireguard.anchor_effective_stopped";
+  return t(key, {
+    peers: snapshot.value.peers.length,
+    port: snapshot.value.listen_port,
+  });
+});
+
+const anchor_steps = computed(() => [
+  { label: t("wireguard.anchor_step_tunnel"), active: true },
+  { label: t("wireguard.anchor_step_peer") },
+  { label: t("wireguard.anchor_step_lan") },
+  { label: t("wireguard.anchor_step_egress") },
+]);
+
 function syncTopbar() {
   set_page_object(t("wireguard.crumb_parent"), "WireGuard");
   set_page_topbar({
@@ -365,9 +395,7 @@ async function createPeer() {
     stampNow();
     message.success(t("wireguard.peer_added"));
     showAddPeer.value = false;
-    const created = snapshot.value.peers.find(
-      (peer) => !beforeIds.has(peer.id),
-    );
+    const created = next.peers.find((peer) => !beforeIds.has(peer.id));
     if (created) {
       clientConfig.value = await get_wireguard_peer_config(created.id);
       const inView = snapshot.value.peers.find(
@@ -738,6 +766,13 @@ function peerStatusText(peer: WireGuardPeerView): string {
     >
       <n-drawer-content :title="t('wireguard.edit_server_title')" closable>
         <div class="wg-form">
+          <ConceptAnchor
+            :what="t('wireguard.anchor_what')"
+            :layer="t('wireguard.anchor_layer')"
+            :impact="t('wireguard.anchor_impact')"
+            :effective="anchor_effective"
+            :steps="anchor_steps"
+          />
           <div class="wg-form-note wg-status-line">
             <i class="wg-dot" :class="{ 'is-ok': snapshot.up }"></i>
             <span>{{ statusText }}</span>
@@ -765,12 +800,12 @@ function peerStatusText(peer: WireGuardPeerView): string {
               :placeholder="t('wireguard.endpoint_ph')"
             />
           </label>
-          <div class="wg-switch-row">
-            <div>
-              <div class="wg-switch-title">
+          <div class="form-switch-row">
+            <div class="form-switch-text">
+              <div class="form-switch-title">
                 {{ t("wireguard.field_access_lan") }}
               </div>
-              <div class="wg-form-note">
+              <div class="form-switch-hint">
                 {{ t("wireguard.access_lan_hint") }}
               </div>
             </div>
@@ -1229,17 +1264,6 @@ function peerStatusText(peer: WireGuardPeerView): string {
   color: var(--v0-mut, #6a7480);
   font-size: 12px;
   line-height: 18px;
-}
-.wg-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 0;
-}
-.wg-switch-title {
-  font-size: 13px;
-  color: var(--v0-txt, #161b23);
 }
 .wg-detail-row {
   display: grid;

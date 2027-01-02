@@ -31,7 +31,7 @@ describe("batch 18 rule gates", () => {
     const create = between(
       wireguard,
       "async function createPeer()",
-      "async function removePeer",
+      "function openPeerDetail",
     );
     expectOrder(create, [
       "new Set(snapshot.value.peers.map",
@@ -40,25 +40,31 @@ describe("batch 18 rule gates", () => {
       "next.peers.find((peer) => !beforeIds.has(peer.id))",
       "await get_wireguard_peer_config(created.id)",
       "inView.exportable = false",
-      "clientOpen.value = true",
+      "showClient.value = true",
     ]);
     const copy = between(
       wireguard,
       "async function copyClientConfig()",
-      "function formatHandshake",
+      "async function removeSelectedPeer",
     );
     expect(copy).toContain(
       "navigator.clipboard.writeText(clientConfig.value.content)",
     );
-    const ops = between(
+    const exportPeer = between(
       wireguard,
-      '<template #cell-ops="{ row }">',
-      "</template>",
+      "async function exportSelectedPeer()",
+      "async function copyClientConfig()",
     );
-    expect(ops).toContain('v-if="row.exportable"');
-    expect(ops).toContain('@click.stop="showPeerConfig(row)"');
-    expect(ops).not.toContain(":disabled");
-    const modal = between(wireguard, 'v-model:show="clientOpen"', "</NModal>");
+    expect(exportPeer).toContain("if (!peer.exportable)");
+    expect(exportPeer).toContain(
+      'message.warning(t("wireguard.peer_not_exportable"))',
+    );
+    expect(wireguard).toContain('@click="exportSelectedPeer"');
+    const modal = between(
+      wireguard,
+      'v-model:show="showClient"',
+      "</n-drawer>",
+    );
     expect(modal).toContain("{{ clientConfig?.content }}");
     expect(modal).toContain('@click="copyClientConfig"');
     expect(zhWireguard).toContain("只显示这一次");
