@@ -1495,7 +1495,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding-left: 172px;
 }
 .frp-panel-note {
   margin: 0;
@@ -1637,9 +1636,6 @@ onBeforeUnmount(() => {
     min-height: 42px;
     flex-wrap: wrap;
     padding: 8px 16px;
-  }
-  .frp-version-chips {
-    padding-left: 0;
   }
 }
 </style>
