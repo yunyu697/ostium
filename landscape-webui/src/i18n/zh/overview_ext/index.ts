@@ -69,6 +69,11 @@ const overviewExt = {
   next_alerts: "去处理告警",
   next_wiring: "看接线",
   split_empty_action: "看分流规则",
+  top_net: "网速",
+  top_cpu: "CPU",
+  top_mem: "内存",
+  top_pending: "待处理",
+  expand_all: "全部展开",
 };
 
 export default overviewExt;

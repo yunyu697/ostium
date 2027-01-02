@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PageFresh from "@/components/layout/PageFresh.vue";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
@@ -67,11 +67,14 @@ import {
   sumIfaceStats,
   wiringHealthy,
 } from "@/lib/overview";
+import { useSysInfo } from "@/stores/systeminfo";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 import { numOrNull, sumOrNull } from "@/lib/network/aggregate";
 import { errorText } from "@/lib/http/error";
 
-const { t } = useI18n({ useScope: "global" });
+const { t, locale } = useI18n({ useScope: "global" });
 const router = useRouter();
+const sysinfo = useSysInfo();
 
 const info = ref<LandscapeSystemInfo>();
 const versionInfo = ref<LandscapeVersionInfo | null>(null);
@@ -201,6 +204,26 @@ const heroLoss = computed(() => {
   return v === null || v === undefined ? "—" : v.toFixed(1);
 });
 const heroExit = computed(() => activeWiring.value?.iface_name || "—");
+
+/** 顶条 CPU / 内存读数与「这台设备」砖同源，缺采样给破折号。 */
+const topCpu = computed(() => {
+  if (sysinfo.lastSampleAt === undefined) return "—";
+  const raw = Number(sysinfo.router_status.global_cpu_info ?? NaN);
+  if (!Number.isFinite(raw)) return "—";
+  return `${Math.round(Math.max(0, Math.min(100, raw)))}%`;
+});
+const topMem = computed(() => {
+  const mem = sysinfo.router_status.mem;
+  const total = Number(mem?.total_mem ?? 0);
+  const used = Number(mem?.used_mem ?? 0);
+  if (!(total > 0)) return "—";
+  return `${Math.round(Math.min(100, (used / total) * 100))}%`;
+});
+function expandOverview() {
+  document
+    .querySelector(".pg-overview .ov-more")
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 // ───────────────────────────────────────────── 出口砖
 
@@ -658,6 +681,48 @@ let eventTick: ReturnType<typeof setInterval> | undefined;
 let powerTick: ReturnType<typeof setInterval> | undefined;
 let panelTick: ReturnType<typeof setInterval> | undefined;
 
+/* 视觉基线 f-t1：顶条读数（网速/CPU/内存/待处理）与时间刷新、全部展开。 */
+watch(
+  () => [
+    heroDown.value,
+    heroUp.value,
+    heroUnit.value,
+    topCpu.value,
+    topMem.value,
+    alertTotals.value.unacked,
+    locale.value,
+  ],
+  () => {
+    set_page_topbar({
+      statusText: "",
+      meta: [],
+      metrics: [
+        {
+          key: "net",
+          label: t("overview_ext.top_net"),
+          value: `${heroDown.value}↓ ${heroUp.value}↑ ${heroUnit.value}`,
+        },
+        { key: "cpu", label: t("overview_ext.top_cpu"), value: topCpu.value },
+        { key: "mem", label: t("overview_ext.top_mem"), value: topMem.value },
+        {
+          key: "pending",
+          label: t("overview_ext.top_pending"),
+          value: String(alertTotals.value.unacked),
+        },
+      ],
+      actions: [
+        {
+          key: "expand",
+          label: t("overview_ext.expand_all"),
+          onClick: expandOverview,
+        },
+      ],
+      refresh,
+    });
+  },
+  { immediate: true },
+);
+
 onMounted(async () => {
   await refresh();
   tick = window.setInterval(load_live, 1000);
@@ -669,6 +734,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  clear_page_topbar();
   if (tick) window.clearInterval(tick);
   if (statusTick) window.clearInterval(statusTick);
   if (eventTick) window.clearInterval(eventTick);

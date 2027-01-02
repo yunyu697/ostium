@@ -9,10 +9,17 @@ export interface PageTopbarAction {
   onClick: () => void;
 }
 
+export interface PageTopbarMetric {
+  key: string;
+  label: string;
+  value: string;
+}
+
 interface PageTopbarState {
   statusText: string;
   statusTone: PageTopbarTone;
   meta: string[];
+  metrics: PageTopbarMetric[];
   actions: PageTopbarAction[];
   refresh: (() => void) | null;
 }
@@ -21,6 +28,7 @@ export const page_topbar = reactive<PageTopbarState>({
   statusText: "",
   statusTone: "idle",
   meta: [],
+  metrics: [],
   actions: [],
   refresh: null,
 });
@@ -35,6 +43,7 @@ export function clear_page_topbar() {
     statusText: "",
     statusTone: "idle",
     meta: [],
+    metrics: [],
     actions: [],
     refresh: null,
   });

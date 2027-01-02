@@ -5,9 +5,21 @@ import { page_topbar } from "@/stores/pageTopbar";
 
 <template>
   <div
-    v-if="page_topbar.actions.length || page_topbar.refresh"
+    v-if="
+      page_topbar.metrics.length ||
+      page_topbar.actions.length ||
+      page_topbar.refresh
+    "
     class="page-topbar-actions"
   >
+    <span
+      v-for="metric in page_topbar.metrics"
+      :key="metric.key"
+      class="page-topbar-metric"
+    >
+      <span class="page-topbar-metric__k">{{ metric.label }}</span>
+      <b class="page-topbar-metric__v">{{ metric.value }}</b>
+    </span>
     <PageFresh v-if="page_topbar.refresh" @refresh="page_topbar.refresh?.()" />
     <n-button
       v-for="action in page_topbar.actions"
@@ -28,5 +40,22 @@ import { page_topbar } from "@/stores/pageTopbar";
   align-items: center;
   gap: 8px;
   flex: none;
+}
+.page-topbar-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+.page-topbar-metric__k {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--hig-text3, #6a7480);
+}
+.page-topbar-metric__v {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 650;
+  color: var(--hig-text, #222b36);
 }
 </style>

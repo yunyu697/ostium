@@ -71,6 +71,11 @@ const overviewExt = {
   next_alerts: "Review alerts",
   next_wiring: "Check wiring",
   split_empty_action: "View split rules",
+  top_net: "Net",
+  top_cpu: "CPU",
+  top_mem: "Memory",
+  top_pending: "Pending",
+  expand_all: "Expand all",
 };
 
 export default overviewExt;
