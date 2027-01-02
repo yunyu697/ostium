@@ -333,7 +333,7 @@ function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
 
 <template>
   <div class="pg-page wol-page">
-    <div class="pg-head">
+    <div class="pg-head wol-pg-head">
       <div>
         <h2 class="pg-title">{{ t("wol.title") }}</h2>
         <div class="pg-lede">{{ t("wol.lede") }}</div>
@@ -605,8 +605,8 @@ function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
   min-width: 0;
 }
 .wol-thead {
-  flex: 0 0 36px;
-  height: 36px;
+  flex: 0 0 34px;
+  height: 34px;
   background: var(--v0-line2, #f4f6f8);
   color: var(--v0-faint, #98a1ad);
   font-size: 12px;
@@ -767,6 +767,14 @@ function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
   align-items: center;
   gap: 8px;
   width: 100%;
+}
+@media (min-width: 1920px) {
+  .wol-page > .wol-pg-head {
+    display: none !important;
+  }
+  .wol-page {
+    overflow: hidden;
+  }
 }
 @media (min-width: 1520px) {
   .pg-page.wol-page {
