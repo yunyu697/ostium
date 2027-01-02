@@ -43,6 +43,7 @@ import { useSysInfo } from "@/stores/systeminfo";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
 import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 import { rateReading, rateWithUnit } from "@/lib/links/rate";
+import { wan_link_label } from "@/lib/rail/link_rows";
 import { errorText } from "@/lib/http/error";
 
 const { t } = useI18n();
@@ -377,8 +378,8 @@ async function refresh() {
         }
       : null;
 
-    if (link.value) {
-      set_page_object(t("link_detail.crumb_parent"), link.value.name);
+    if (found) {
+      set_page_object(t("link_detail.crumb_parent"), wan_link_label(found));
     } else {
       clear_page_object();
     }

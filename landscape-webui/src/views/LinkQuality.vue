@@ -37,6 +37,7 @@ import type { WanLink } from "@/lib/wan/wan_link";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
 import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 import { qualityNowKind, qualityTone } from "@/lib/links/quality";
+import { wan_link_label } from "@/lib/rail/link_rows";
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -452,10 +453,7 @@ async function load() {
     const hit = (linksR.value ?? []).find((l) => l.id === linkId.value) ?? null;
     link.value = hit;
     if (hit) {
-      set_page_object(
-        t("link_quality.crumb_parent"),
-        `${shortName(hit)} ${t("link_quality.crumb_current")}`,
-      );
+      set_page_object(t("link_quality.crumb_parent"), wan_link_label(hit));
     }
   } else {
     loadError.value = String(
@@ -524,8 +522,14 @@ watch(
     set_page_topbar({
       statusText: nowText.value,
       statusTone: nowTone.value,
-      meta: [`${t("link_quality.win_label")} ${t("link_quality.win_24h")}`],
-      metrics: [],
+      meta: [],
+      metrics: [
+        {
+          key: "win",
+          label: t("link_quality.win_label"),
+          value: t("link_quality.win_24h"),
+        },
+      ],
       note: "",
       actions: [
         {
@@ -539,12 +543,6 @@ watch(
           label: t("link_quality.export_csv"),
           disabled: !chart.value,
           onClick: exportCsv,
-        },
-        {
-          key: "thresholds",
-          label: t("link_quality.act_thresholds"),
-          primary: true,
-          onClick: () => router.push({ name: "routes.wan-quality" }),
         },
       ],
       refresh: null,

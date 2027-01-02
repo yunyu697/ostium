@@ -71,6 +71,7 @@ import type {
   WanLinkStatus,
 } from "@landscape-router/types/api/schemas";
 import { WanLink } from "@/lib/wan/wan_link";
+import { wan_link_label } from "@/lib/rail/link_rows";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
 import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 
@@ -335,12 +336,6 @@ const diagPing = computed(() => {
 });
 const diagDns = computed(() => dnsAvg.value);
 
-/** 帧顶条 crumb 是「WAN1 设置」：只取名称首段，不用整条长名 */
-function shortName(l: WanLink): string {
-  const full = (l.name || l.attach_iface_name || "").trim();
-  return full.split(/\s+/)[0] || full;
-}
-
 function fmtAt(at: number): string {
   const d = new Date(ms(at));
   const p = (n: number) => String(n).padStart(2, "0");
@@ -455,10 +450,7 @@ async function load() {
     const hit = linksOwned.value.find((l) => l.id === linkId.value) ?? null;
     link.value = hit;
     if (hit)
-      set_page_object(
-        t("link_settings.crumb_parent"),
-        t("link_settings.crumb_current", { name: shortName(hit) }),
-      );
+      set_page_object(t("link_settings.crumb_parent"), wan_link_label(hit));
   } else {
     loadError.value = String(
       (linksR as PromiseRejectedResult).reason?.message ?? linksR,
