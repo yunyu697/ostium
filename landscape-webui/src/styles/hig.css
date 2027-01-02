@@ -869,13 +869,24 @@ html[data-skin="hig"] .pg-page {
   padding: var(--hig-gutter) 0;
   min-width: 0;
   width: 100%;
-  /* 全站页面同一宽度上限：从侧栏后 20px 起算，与顶栏标题同一竖线；
-     宽屏多余空间留在右侧，不把页面做成漂浮的居中岛。
-     画布类页面（网络拓扑）用 .pg-wide 显式豁免。 */
-  max-width: 1600px;
+  /* 宽屏直接铺满主区：基线 2560 帧（f-t1 等）砖墙右缘到视口 12px 边距，
+     不再把内容限制在 1600 的居中岛里。窄屏由布局断点自己收缩。 */
+  max-width: none;
   margin-inline: 0 auto;
   flex: 1 1 auto;
   box-sizing: border-box;
+}
+/* 宽屏壳层与 v0.css 对齐：画布灰底、主区左右 12px、页内容上下 12px
+   （基线 .wall padding:12 / .top 68）。只改 px 级留白，不动窄屏与移动端。 */
+@media (min-width: 1920px) {
+  html[data-skin="hig"] .layout-content {
+    padding: 0 12px;
+    background: var(--v0-bg) !important;
+  }
+  html[data-skin="hig"] .pg-page {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
 }
 /* 页内节奏只由容器的 gap 决定；页面自带的 margin 一律清零，避免“这页有间距、那页没有”。
    同时禁止纵向收缩：.pg-page 是 flex 列，默认 flex-shrink:1 会把卡片压到比内容还矮，

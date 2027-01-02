@@ -11,7 +11,7 @@
 /* ---------------- T1 系统概览：砖墙 ---------------- */
 
 html[data-skin="hig"] .pg-page.pg-overview {
-  gap: var(--v0-wall-gap);
+  gap: var(--v0-wall-gap) !important;
   /* 主区壳层（.main-body）是 height:100% 的 flex，内容超出会被直接裁掉、滚不动；
    * 概览首屏之外还有「继续看」一段，所以本页自己承担纵向滚动。
    * 只加在 pg-overview，不动壳层，避免影响抽屉页的撑满布局。 */
@@ -19,6 +19,19 @@ html[data-skin="hig"] .pg-page.pg-overview {
   overflow-x: hidden;
   scrollbar-width: thin;
   padding-bottom: var(--hig-gutter);
+}
+/* 2560 基线 f-t1：首屏是满高 3 行砖墙（.wall 1.1fr 1fr 1fr + padding 12），
+   「继续看」在首屏下方滚动可达。只在宽屏生效，窄档仍按响应式单列堆叠。 */
+@media (min-width: 1920px) {
+  html[data-skin="hig"] .pg-page.pg-overview {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  html[data-skin="hig"] .pg-page.pg-overview > .ov-grid {
+    flex: 1 1 0 !important;
+    min-height: 0;
+    grid-template-rows: 1.1fr 1fr 1fr;
+  }
 }
 
 /*
