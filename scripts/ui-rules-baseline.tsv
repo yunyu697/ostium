@@ -675,13 +675,6 @@ R-28cb16e9	views/FlowDetail.vue	.hit-map__empty	padding:18px
 R-28cb16e9	views/FlowDetail.vue	.hit-map__empty-desc	margin-top:6px
 R-28cb16e9	views/FlowDetail.vue	.rule-kind	padding:2px
 R-28cb16e9	views/FlowDetail.vue	.rule-table td::before	margin-bottom:3px
-R-28cb16e9	views/Frp.vue	.frp-alert	padding:10px
-R-28cb16e9	views/Frp.vue	.frp-alert	padding:14px
-R-28cb16e9	views/Frp.vue	.frp-empty	padding:18px
-R-28cb16e9	views/Frp.vue	.frp-logs	padding:14px
-R-28cb16e9	views/Frp.vue	.frp-status	padding:18px
-R-28cb16e9	views/Frp.vue	.frp-status-main	gap:10px
-R-28cb16e9	views/Frp.vue	.frp-version-chips	padding-left:172px
 R-28cb16e9	views/Gateway.vue	.gw-chip	gap:6px
 R-28cb16e9	views/Gateway.vue	.gw-chip	padding:9px
 R-28cb16e9	views/Gateway.vue	.gw-sec-head	gap:10px
@@ -1252,7 +1245,6 @@ R-50b96605	views/EventLog.vue	.ev-out-none	font-size:11.5px
 R-50b96605	views/EventLog.vue	.ev-rest-head .s	font-size:11.5px
 R-50b96605	views/EventLog.vue	.ev-rows	font-size:10.5px
 R-50b96605	views/FlowDetail.vue	.flow-detail .pg-title	font-size:22px
-R-50b96605	views/Frp.vue	.frp-mono	font-size:12.5px
 R-50b96605	views/Guard.vue	.gd-act__none	font-size:12.5px
 R-50b96605	views/Guard.vue	.gd-act__t	font-size:12.5px
 R-50b96605	views/Guard.vue	.gd-danger__t	font-size:12.5px

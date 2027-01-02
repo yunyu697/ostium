@@ -13,6 +13,8 @@ export interface FrpProxyView {
   remote_port: number | null;
   custom_domains: string;
   subdomain: string;
+  enabled: boolean;
+  online: boolean;
 }
 
 export interface FrpConfigView {
@@ -98,9 +100,24 @@ export async function stop_frp(): Promise<FrpStatus> {
   return body?.data ?? body;
 }
 
+export async function export_frp_config(): Promise<FrpConfigExport> {
+  const body: any = await api.get("/config/export");
+  return body?.data ?? body;
+}
+
+export async function reconnect_frp(): Promise<FrpStatus> {
+  const body: any = await api.post("/reconnect");
+  return body?.data ?? body;
+}
+
 export async function get_frp_logs(tail = 120): Promise<FrpLogs> {
   const body: any = await api.get("/logs", { params: { tail } });
   return body?.data ?? body;
+}
+
+export interface FrpConfigExport {
+  filename: string;
+  content: string;
 }
 
 export async function get_frp_panel_hint(): Promise<{

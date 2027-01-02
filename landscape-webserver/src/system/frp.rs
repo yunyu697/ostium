@@ -39,6 +39,7 @@ const UNIT_PATH: &str = "/etc/systemd/system/ostium-frpc.service";
 const DEFAULT_SERVER_PORT: u16 = 7000;
 const FRP_REPO: &str = "fatedier/frp";
 const PANEL_PORT: u16 = 6443;
+const ADMIN_PORT: u16 = 7400;
 
 static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
@@ -85,6 +86,8 @@ pub struct FrpProxy {
     pub custom_domains: String,
     #[serde(default)]
     pub subdomain: String,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -97,6 +100,8 @@ pub struct FrpProxyView {
     pub remote_port: Option<u16>,
     pub custom_domains: String,
     pub subdomain: String,
+    pub enabled: bool,
+    pub online: bool,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -249,6 +254,8 @@ fn render_conf(config: &FrpConfig) -> String {
     let mut out = String::new();
     out.push_str(&format!("serverAddr = {}\n", toml_string(config.server_addr.trim())));
     out.push_str(&format!("serverPort = {}\n", config.server_port));
+    out.push_str("webServer.addr = \"127.0.0.1\"\n");
+    out.push_str(&format!("webServer.port = {ADMIN_PORT}\n"));
     out.push_str(&format!("loginFailExit = {}\n", config.login_fail_exit));
     out.push_str(&format!("transport.protocol = {}\n", toml_string(&config.transport)));
     out.push_str(&format!("transport.tls.enable = {}\n", config.tls_enable));
@@ -256,7 +263,7 @@ fn render_conf(config: &FrpConfig) -> String {
     if !config.token.trim().is_empty() {
         out.push_str(&format!("auth.token = {}\n", toml_string(config.token.trim())));
     }
-    for proxy in &config.proxies {
+    for proxy in config.proxies.iter().filter(|proxy| proxy.enabled) {
         out.push_str("\n[[proxies]]\n");
         out.push_str(&format!("name = {}\n", toml_string(&proxy.name)));
         out.push_str(&format!("type = {}\n", toml_string(&proxy.kind)));
@@ -367,7 +374,7 @@ fn validate_config(config: &FrpConfig) -> Result<(), String> {
     Ok(())
 }
 
-fn view_config(config: &FrpConfig) -> FrpConfigView {
+fn view_config(config: &FrpConfig, online: &std::collections::HashSet<String>) -> FrpConfigView {
     FrpConfigView {
         server_addr: config.server_addr.clone(),
         server_port: config.server_port,
@@ -387,6 +394,8 @@ fn view_config(config: &FrpConfig) -> FrpConfigView {
                 remote_port: p.remote_port,
                 custom_domains: p.custom_domains.clone(),
                 subdomain: p.subdomain.clone(),
+                enabled: p.enabled,
+                online: p.enabled && online.contains(&p.name),
             })
             .collect(),
         updated_at: config.updated_at,
@@ -422,10 +431,54 @@ async fn current_version() -> String {
     out.lines().next().unwrap_or("").trim().trim_start_matches('v').to_string()
 }
 
+async fn fetch_running_proxy_names() -> std::collections::HashSet<String> {
+    let mut names = std::collections::HashSet::new();
+    let url = format!("http://127.0.0.1:{ADMIN_PORT}/api/status");
+    let Ok(client) = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(std::time::Duration::from_millis(1500))
+        .build()
+    else {
+        return names;
+    };
+    let Ok(resp) = client.get(url).send().await else {
+        return names;
+    };
+    if !resp.status().is_success() {
+        return names;
+    }
+    let Ok(text) = resp.text().await else {
+        return names;
+    };
+    let Ok(body) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return names;
+    };
+    let Some(groups) = body.as_object() else {
+        return names;
+    };
+    for group in groups.values() {
+        let Some(items) = group.as_array() else {
+            continue;
+        };
+        for item in items {
+            let name = item.get("name").and_then(|v| v.as_str());
+            let status = item.get("status").and_then(|v| v.as_str());
+            if let (Some(name), Some(status)) = (name, status)
+                && status == "running"
+            {
+                names.insert(name.to_string());
+            }
+        }
+    }
+    names
+}
+
 async fn status_snapshot() -> FrpStatus {
     let config = read_config();
     let installed = bin_path().exists();
     let running = installed && unit_active().await;
+    let online =
+        if running { fetch_running_proxy_names().await } else { std::collections::HashSet::new() };
     let enabled = installed && unit_enabled().await;
     let current_version = if installed { current_version().await } else { String::new() };
     FrpStatus {
@@ -437,7 +490,7 @@ async fn status_snapshot() -> FrpStatus {
         binary_path: bin_path().to_string_lossy().into_owned(),
         config_path: toml_path().to_string_lossy().into_owned(),
         unit: UNIT_NAME.to_string(),
-        config: view_config(&config),
+        config: view_config(&config, &online),
         last_error: String::new(),
     }
 }
@@ -874,6 +927,68 @@ pub async fn frp_panel_hint() -> LandscapeApiResult<serde_json::Value> {
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/frp/config/export",
+    tag = "System Config",
+    operation_id = "export_frp_config",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<serde_json::Value>)))
+)]
+pub async fn export_frp_config() -> LandscapeApiResult<serde_json::Value> {
+    let _guard = LOCK.lock().await;
+    let config = read_config();
+    LandscapeApiResp::success(serde_json::json!({
+        "filename": "frpc.toml",
+        "content": render_conf(&config),
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/frp/reconnect",
+    tag = "System Config",
+    operation_id = "reconnect_frp",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<FrpStatus>)))
+)]
+pub async fn reconnect_frp() -> LandscapeApiResult<FrpStatus> {
+    let _guard = LOCK.lock().await;
+    if !bin_path().exists() {
+        return Err(LandscapeApiError::Frp("frpc 尚未安装".into()));
+    }
+    let config = read_config();
+    validate_config(&config).map_err(LandscapeApiError::Frp)?;
+    if config.server_addr.trim().is_empty() {
+        return Err(LandscapeApiError::Frp("请先填写 frps 地址再重连".into()));
+    }
+    write_toml(&config).map_err(LandscapeApiError::Frp)?;
+    if unit_active().await {
+        restart_unit().await.map_err(LandscapeApiError::Frp)?;
+    } else {
+        let (code, out, err) = run_timeout("systemctl", &["enable", "--now", UNIT_NAME], 60)
+            .await
+            .map_err(|e| LandscapeApiError::Frp(format!("启动 {UNIT_NAME} 失败：{e}")))?;
+        if code != 0 {
+            let detail = if err.trim().is_empty() { out.trim() } else { err.trim() };
+            return Err(LandscapeApiError::Frp(format!("启动 {UNIT_NAME} 失败：{detail}")));
+        }
+        tk_sleep().await;
+        if !unit_active().await {
+            let (_, logs, _) = run_timeout(
+                "journalctl",
+                &["-u", UNIT_NAME, "-n", "20", "--no-pager", "-o", "cat"],
+                20,
+            )
+            .await
+            .unwrap_or((0, String::new(), String::new()));
+            return Err(LandscapeApiError::Frp(format!(
+                "{UNIT_NAME} 未进入 active。最近日志：{}",
+                logs.trim()
+            )));
+        }
+    }
+    LandscapeApiResp::success(status_snapshot().await)
+}
+
 pub fn get_frp_paths() -> OpenApiRouter<LandscapeApp> {
     OpenApiRouter::new()
         .routes(routes!(get_frp))
@@ -882,6 +997,8 @@ pub fn get_frp_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(save_frp_config))
         .routes(routes!(start_frp))
         .routes(routes!(stop_frp))
+        .routes(routes!(export_frp_config))
+        .routes(routes!(reconnect_frp))
         .routes(routes!(frp_logs))
         .routes(routes!(frp_panel_hint))
 }
@@ -899,6 +1016,7 @@ mod tests {
             remote_port,
             custom_domains: String::new(),
             subdomain: String::new(),
+            enabled: true,
         }
     }
 
@@ -944,6 +1062,7 @@ mod tests {
                     remote_port: Some(6000),
                     custom_domains: String::new(),
                     subdomain: String::new(),
+                    enabled: true,
                 },
                 FrpProxy {
                     name: "web".into(),
@@ -953,6 +1072,7 @@ mod tests {
                     remote_port: None,
                     custom_domains: "a.example.com,b.example.com".into(),
                     subdomain: String::new(),
+                    enabled: true,
                 },
             ],
             ..Default::default()
@@ -963,6 +1083,22 @@ mod tests {
         assert!(text.contains("transport.tls.enable = true"));
         assert!(text.contains("remotePort = 6000"));
         assert!(text.contains("customDomains = [\"a.example.com\", \"b.example.com\"]"));
+    }
+
+    #[test]
+    fn skips_disabled_proxies_in_rendered_toml() {
+        let mut disabled = proxy("old-rdp", "tcp", Some(23389));
+        disabled.enabled = false;
+        let config = FrpConfig {
+            server_addr: "frps.example.com".into(),
+            proxies: vec![proxy("nas-ssh", "tcp", Some(22001)), disabled],
+            ..Default::default()
+        };
+        let text = render_conf(&config);
+        assert!(text.contains("name = \"nas-ssh\""));
+        assert!(!text.contains("name = \"old-rdp\""));
+        assert!(text.contains("webServer.addr = \"127.0.0.1\""));
+        assert!(text.contains("webServer.port = 7400"));
     }
 
     #[test]
