@@ -9,10 +9,6 @@ R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	border-ra
 R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	font-size:var(--v0-fs-btn, 13px)
 R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	height:40px
 R-0b6f2d53	components/feedback/StatusPage.vue	.sp-act :deep(.n-button)	padding:0 16px
-R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	height:32px
-R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	height:var(--hig-ctl-h)
-R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	min-height:32px
-R-0b6f2d53	components/layout/PageFresh.vue	.pg-fresh__btn	padding:0
 R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-button)	border-radius:var(--v0-r-btn, 10px)
 R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-button)	font-size:var(--v0-fs-btn, 13px)
 R-0b6f2d53	views/About.vue	.ab-diag :deep(.n-button), .ab-upd-act :deep(.n-button)	height:40px
@@ -27,8 +23,6 @@ R-0b6f2d53	views/Speedtest.vue	.pg-sec__act .list-act	font-size:12px
 R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	border-radius:9px
 R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	font-size:13.5px
 R-0b6f2d53	views/WanFailover.vue	.pg-head .pg-actions .n-button	padding:0 16px
-R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	height:32px
-R-0b6f2d53	views/apps/AppDetail.vue	.app-head__tools :deep(.pg-fresh__btn)	min-height:32px
 R-0b6f2d53	views/status/EgressScopes.vue	.detail-btn	min-height:32px
 R-1b04da42	components/flow/RoutingRuleCard.vue	.actions	outline:secondary|borderless:tertiary
 R-1b04da42	components/topology/TopologyDetailPanel.vue	.actions	outline:secondary|borderless:quaternary
@@ -198,7 +192,6 @@ R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-row	padding:10px
 R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-state	padding:1px
 R-28cb16e9	components/lan_ipv6/PrefixGroupCard.vue	.summary-text	margin-top:2px
 R-28cb16e9	components/lan_ipv6/PrefixGroupEditorModal.vue	.kind-switch-extra	margin-top:10px
-R-28cb16e9	components/layout/PageFresh.vue	.pg-fresh	gap:10px
 R-28cb16e9	components/layout/PageSubnav.vue	.pg-subnav	gap:2px
 R-28cb16e9	components/layout/PageSubnav.vue	.pg-subnav	margin-bottom:14px
 R-28cb16e9	components/layout/PageSubnav.vue	.pg-subnav	padding:3px

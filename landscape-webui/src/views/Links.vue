@@ -13,7 +13,7 @@
  *   3) 24 小时走查过没有「按接口的流量历史」接口（帧里那组竖条是吞吐），
  *      这一列照帧的空态文案写「无 24 小时数据」，不拿别的序列顶替。
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import PageFresh from "@/components/layout/PageFresh.vue";
@@ -23,22 +23,49 @@ import {
   get_all_wan_links,
   get_wan_link_status,
 } from "@/api/services/wan_link";
-import type { WanLinkStatus } from "@landscape-router/types/api/schemas";
+import type {
+  StaticNatMappingV4ConfigView,
+  WanLinkStatus,
+} from "@landscape-router/types/api/schemas";
 import { ifaces } from "@/api/network";
 import { NetDev } from "@/lib/network/dev";
 import { get_iface_stats } from "@/api/metric";
-import { get_wan_quality } from "@/api/systemWanQuality";
+import {
+  get_wan_quality,
+  get_wan_quality_history,
+  probe_wan_quality,
+  type WanQualityHistory,
+  type WanQualityTargetView,
+} from "@/api/systemWanQuality";
 import { get_link_diagnostics } from "@/api/systemLinkDiagnostics";
+import type { LinkDiagnosticsSnapshot } from "@/api/systemLinkDiagnostics";
 import { get_lan_devices } from "@/api/lan_device";
 import { get_status as get_app_status } from "@/api/apps";
 import type { TailscaleStatus } from "@/api/apps";
 import { get_docker_networks } from "@/api/docker";
 import type { DockerNetworkInfo } from "@/api/docker";
 import {
+  get_wan_failover,
+  type WanFailoverSnapshot,
+} from "@/api/systemWanFailover";
+import {
+  list_config_revisions,
+  type ConfigRevisionMeta,
+} from "@/api/systemConfigRevision";
+import { get_static_nat_mappings_v4 } from "@/api/static_nat_mapping";
+import {
   docker_bridge_rows,
   tailscale_sub_parts,
 } from "@/lib/links/extra_rows";
-import { compareRate, ratePairText, rateSortValue } from "@/lib/links/rate";
+import {
+  compareRate,
+  ratePairText,
+  rateReading,
+  rateSortValue,
+} from "@/lib/links/rate";
+import { wan_link_label } from "@/lib/rail/link_rows";
+import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -69,13 +96,24 @@ const wanLinks = ref<
   {
     id: string;
     name: string;
+    label: string;
     iface: string;
     attach: string;
     typeLabel: string;
     typeShort: string;
+    mssEnable: boolean;
+    mssClamp: number;
   }[]
 >([]);
 const statuses = ref<Map<string, WanLinkStatus>>(new Map());
+const diagSnap = ref<LinkDiagnosticsSnapshot | null>(null);
+const qualityTargets = ref<WanQualityTargetView[]>([]);
+const selectedWanId = ref<string | null>(null);
+const failover = ref<WanFailoverSnapshot | null>(null);
+const revisions = ref<ConfigRevisionMeta[]>([]);
+const natRules = ref<StaticNatMappingV4ConfigView[]>([]);
+const panelHistory = ref<WanQualityHistory | null>(null);
+const panelHistoryLoading = ref(false);
 const devs = ref<NetDev[]>([]);
 const rateByIface = ref<
   Map<string, { down: number | null; up: number | null }>
@@ -183,7 +221,7 @@ const rows = computed<LinkRow[]>(() => {
     const drop = dropsByIface.value.get(link.iface);
     out.push({
       key: "wan:" + link.id,
-      name: link.name,
+      name: link.label,
       sub: `${link.typeShort} · ${link.attach}`,
       type: link.typeLabel,
       state: wanState(statuses.value.get(link.id), statusOk.value),
@@ -414,18 +452,33 @@ const emptyHint = computed(() =>
 async function refresh() {
   loading.value = true;
   try {
-    const [links, st, devList, stats, quality, diag, lanDev, tsApp, dkNet] =
-      await Promise.allSettled([
-        get_all_wan_links(),
-        get_wan_link_status(),
-        ifaces(),
-        get_iface_stats(),
-        get_wan_quality(),
-        get_link_diagnostics(),
-        get_lan_devices(),
-        get_app_status("tailscale"),
-        get_docker_networks(),
-      ]);
+    const [
+      links,
+      st,
+      devList,
+      stats,
+      quality,
+      diag,
+      lanDev,
+      tsApp,
+      dkNet,
+      fo,
+      rev,
+      nat,
+    ] = await Promise.allSettled([
+      get_all_wan_links(),
+      get_wan_link_status(),
+      ifaces(),
+      get_iface_stats(),
+      get_wan_quality(),
+      get_link_diagnostics(),
+      get_lan_devices(),
+      get_app_status("tailscale"),
+      get_docker_networks(),
+      get_wan_failover(),
+      list_config_revisions(),
+      get_static_nat_mappings_v4(),
+    ]);
 
     tsStatus.value =
       tsApp.status === "fulfilled" ? (tsApp.value?.tailscale ?? null) : null;
@@ -440,14 +493,24 @@ async function refresh() {
         ? links.value.map((l) => ({
             id: l.id,
             name: l.name || l.attach_iface_name || l.id,
+            label: wan_link_label(l),
             iface: l.section_iface_name(),
             attach: l.attach_iface_name || l.section_iface_name(),
             typeLabel: wanTypeLabel(l),
             typeShort: wanTypeShort(l),
+            mssEnable: !!l.mss?.enable,
+            mssClamp: Number(l.mss?.clamp_size ?? 0),
           }))
         : [];
     statuses.value = st.status === "fulfilled" ? st.value : new Map();
     devs.value = devList.status === "fulfilled" ? devList.value : [];
+    diagSnap.value = diag.status === "fulfilled" ? diag.value : null;
+    qualityTargets.value =
+      quality.status === "fulfilled" ? (quality.value.targets ?? []) : [];
+    failover.value = fo.status === "fulfilled" ? fo.value : null;
+    revisions.value =
+      rev.status === "fulfilled" ? (rev.value.revisions ?? []) : [];
+    natRules.value = nat.status === "fulfilled" ? nat.value : [];
 
     // 读数缺字段就是未知，在源头就写 null——否则下游三态又被这里的 0 抹平
     const rate = new Map<string, { down: number | null; up: number | null }>();
@@ -530,11 +593,325 @@ async function refresh() {
   }
 }
 
-function onSelect(key: string) {
+const ms = (at: number) => (at > 1e12 ? at : at * 1000);
+
+const selectedMeta = computed(
+  () => wanLinks.value.find((l) => l.id === selectedWanId.value) ?? null,
+);
+const selectedStatus = computed(() =>
+  selectedWanId.value ? statuses.value.get(selectedWanId.value) : undefined,
+);
+const selectedState = computed<RowState>(() =>
+  wanState(selectedStatus.value, statusOk.value),
+);
+const selectedRate = computed(() =>
+  selectedMeta.value
+    ? rateByIface.value.get(selectedMeta.value.iface)
+    : undefined,
+);
+const selectedQuality = computed(() =>
+  selectedMeta.value
+    ? qualityByIface.value.get(selectedMeta.value.iface)
+    : undefined,
+);
+const selectedDrop = computed(() =>
+  selectedMeta.value
+    ? dropsByIface.value.get(selectedMeta.value.iface)
+    : undefined,
+);
+
+/** 本次连接：与链路详情同一口径，取该接口最近一次 carrier=up 的观察时刻。 */
+const connSecs = computed<number | null>(() => {
+  const d = diagSnap.value;
+  const m = selectedMeta.value;
+  if (!d || !m) return null;
+  const names = [m.iface, m.attach];
+  const ups = (d.history ?? []).filter(
+    (e) => names.includes(e.iface) && e.carrier === true,
+  );
+  if (ups.length === 0) return null;
+  const last = Math.max(...ups.map((e) => ms(e.at)));
+  return Math.max(0, Math.floor((Date.now() - last) / 1000));
+});
+
+const panelMetrics = computed(() => {
+  const m = selectedMeta.value;
+  if (!m) return [];
+  const rate = selectedRate.value;
+  const q = selectedQuality.value;
+  const downR = rateReading(rate?.down);
+  const upR = rateReading(rate?.up);
+  let connValue = "—";
+  let connUnit = "";
+  const s = connSecs.value;
+  if (s !== null) {
+    if (s >= 86400) {
+      connValue = String(Math.floor(s / 86400));
+      connUnit = t("link_detail.unit.days");
+    } else if (s >= 3600) {
+      connValue = String(Math.floor(s / 3600));
+      connUnit = t("link_detail.unit.hours");
+    } else {
+      connValue = String(Math.max(1, Math.floor(s / 60)));
+      connUnit = t("link_detail.unit.minutes");
+    }
+  }
+  const mtuOn = m.mssEnable && m.mssClamp > 0;
+  return [
+    {
+      key: "down",
+      label: t("link_detail.k.down"),
+      value: downR.text,
+      unit: downR.kind === "unknown" ? "" : "Mbps",
+    },
+    {
+      key: "up",
+      label: t("link_detail.k.up"),
+      value: upR.text,
+      unit: upR.kind === "unknown" ? "" : "Mbps",
+    },
+    {
+      key: "rtt",
+      label: t("link_detail.k.rtt"),
+      value: q?.rtt === null || q?.rtt === undefined ? "—" : q.rtt.toFixed(1),
+      unit: q?.rtt === null || q?.rtt === undefined ? "" : "ms",
+    },
+    {
+      key: "loss",
+      label: t("link_detail.k.loss"),
+      value:
+        q?.loss === null || q?.loss === undefined ? "—" : q.loss.toFixed(1),
+      unit: q?.loss === null || q?.loss === undefined ? "" : "%",
+    },
+    {
+      key: "conn",
+      label: t("link_detail.k.conn"),
+      value: connValue,
+      unit: connUnit,
+    },
+    {
+      key: "mtu",
+      label: t("link_detail.k.mtu"),
+      value: mtuOn ? String(m.mssClamp) : "—",
+      unit: mtuOn ? t("link_detail.unit.mtu") : "",
+    },
+  ];
+});
+
+const standbyLink = computed(() => {
+  const fo = failover.value;
+  if (!fo?.enabled) return null;
+  const id = (fo.standby_link_ids ?? []).find((x) => x !== selectedWanId.value);
+  return wanLinks.value.find((l) => l.id === id) ?? null;
+});
+const standbyShort = computed(
+  () => standbyLink.value?.label.split(/\s+/)[0] ?? null,
+);
+const impactText = computed(() => {
+  if (!selectedMeta.value) return "";
+  const stand = standbyLink.value;
+  if (stand) {
+    return t("links.panel.impact_auto", {
+      name: stand.label,
+      n: failover.value?.failure_rounds ?? 0,
+    });
+  }
+  return t("links.panel.impact_manual");
+});
+
+interface PanelPort {
+  key: string;
+  ext: string;
+  use: string;
+  on: boolean;
+}
+const panelPorts = computed<PanelPort[]>(() =>
+  natRules.value
+    .filter((r) => String(r.wan_link_id ?? "") === selectedWanId.value)
+    .map((r) => {
+      const pair = r.mapping_pair_ports?.[0];
+      return {
+        key: String(r.id),
+        ext: pair ? String(pair.wan_port) : "—",
+        use: r.name || r.remark || t("link_detail.use_unfilled"),
+        on: !!r.enable,
+      };
+    }),
+);
+
+const panelRevisions = computed(() =>
+  [...revisions.value]
+    .sort((a, b) => ms(b.created_at) - ms(a.created_at))
+    .slice(0, 3)
+    .map((r) => ({
+      key: r.id,
+      time: new Date(ms(r.created_at)).toLocaleString("zh-CN", {
+        hour12: false,
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      text: r.reason || r.version || r.id.slice(0, 8),
+    })),
+);
+
+const panelHistoryTarget = computed(() => {
+  const m = selectedMeta.value;
+  if (!m) return null;
+  return (
+    qualityTargets.value.find(
+      (tg) => tg.iface === m.iface || tg.iface === m.attach,
+    ) ?? null
+  );
+});
+let historySeq = 0;
+watch(
+  [selectedWanId, qualityTargets],
+  async () => {
+    const target = panelHistoryTarget.value;
+    const seq = ++historySeq;
+    if (!target) {
+      panelHistory.value = null;
+      panelHistoryLoading.value = false;
+      return;
+    }
+    panelHistoryLoading.value = true;
+    try {
+      const h = await get_wan_quality_history(target.id, 86400);
+      if (seq === historySeq) panelHistory.value = h;
+    } catch {
+      if (seq === historySeq) panelHistory.value = null;
+    } finally {
+      if (seq === historySeq) panelHistoryLoading.value = false;
+    }
+  },
+  { immediate: true },
+);
+
+const spark = computed(() => {
+  const h = panelHistory.value;
+  if (!h || !h.series.some((b) => b.rtt_avg_ms !== null)) return null;
+  const W = 380;
+  const H = 68;
+  const nowSec = Date.now() / 1000;
+  const startSec = nowSec - 86400;
+  const sec = (v: number) => (v > 1e12 ? v / 1000 : v);
+  const vals = h.series
+    .filter((b) => b.rtt_avg_ms !== null)
+    .map((b) => ({ x: sec(b.start), v: b.rtt_avg_ms as number }));
+  if (vals.length === 0) return null;
+  const peak = Math.max(h.thresholds.rtt_ms, ...vals.map((v) => v.v), 1);
+  const points = vals
+    .map((p) => {
+      const x = Math.max(0, Math.min(1, (p.x - startSec) / 86400)) * W;
+      const y = H - (p.v / peak) * H;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  return { W, H, points, peak: Math.ceil(peak) };
+});
+
+const wanCounts = computed(() => {
+  let running = 0;
+  let idle = 0;
+  for (const l of wanLinks.value) {
+    const s = statuses.value.get(l.id);
+    if (s?.state === "running") running += 1;
+    else if (s?.state === "idle" || s?.state === "degraded") idle += 1;
+  }
+  return { all: wanLinks.value.length, running, idle };
+});
+
+watch(
+  [wanLinks, loading],
+  () => {
+    if (loading.value) return;
+    if (
+      selectedWanId.value &&
+      wanLinks.value.some((l) => l.id === selectedWanId.value)
+    ) {
+      return;
+    }
+    const running = wanLinks.value.find(
+      (l) => statuses.value.get(l.id)?.state === "running",
+    );
+    selectedWanId.value = (running ?? wanLinks.value[0])?.id ?? null;
+  },
+  { immediate: true },
+);
+
+watch(
+  [selectedMeta, selectedState, wanCounts, sortedDesc],
+  () => {
+    set_page_object(
+      t("links.crumb_parent"),
+      selectedMeta.value?.label ?? t("links.title"),
+    );
+    set_page_topbar({
+      statusText: "",
+      statusTone:
+        selectedState.value === "running"
+          ? "ok"
+          : selectedState.value === "failed" || selectedState.value === "down"
+            ? "bad"
+            : "idle",
+      meta: [t("links.mini", wanCounts.value)],
+      metrics: [],
+      note: "",
+      actions: [
+        {
+          key: "sort",
+          label: t("links.sort"),
+          onClick: () => {
+            sortedDesc.value = !sortedDesc.value;
+          },
+        },
+        {
+          key: "new",
+          label: t("links.new_link"),
+          primary: true,
+          onClick: () => router.push({ name: "routes.net-settings" }),
+        },
+      ],
+      refresh,
+    });
+  },
+  { immediate: true },
+);
+
+const probeLoading = ref(false);
+async function probeOnce() {
+  if (probeLoading.value) return;
+  probeLoading.value = true;
+  try {
+    await probe_wan_quality();
+    await refresh();
+  } catch {
+    /* 失败由 refresh 后的读数/状态体现 */
+  } finally {
+    probeLoading.value = false;
+  }
+}
+
+function enterRow(key: string) {
   const row = rows.value.find((r) => r.key === key);
   if (!row) return;
   router.push(row.to);
 }
+
+function onSelect(key: string) {
+  if (key.startsWith("wan:")) {
+    selectedWanId.value = key.slice(4);
+    return;
+  }
+  enterRow(key);
+}
+
+onBeforeUnmount(() => {
+  clear_page_object();
+  clear_page_topbar();
+});
 
 onMounted(refresh);
 </script>
@@ -570,102 +947,302 @@ onMounted(refresh);
     </div>
 
     <div class="links-body">
-      <div class="links-card">
-        <!-- 帧 L266：58 高工具条，chip 30，右缘一句「按带宽 ↓ · 显示 n / n」 -->
-        <div class="pg-tools pg-tools--bar links-tools">
-          <!-- 帧 L268 只有三枚 chip（在用 / 待机 / 停用），没有「全部」；
+      <div class="links-main">
+        <div class="links-card">
+          <!-- 帧 L266：58 高工具条，chip 30，右缘一句「按带宽 ↓ · 显示 n / n」 -->
+          <div class="pg-tools pg-tools--bar links-tools">
+            <!-- 帧 L268 只有三枚 chip（在用 / 待机 / 停用），没有「全部」；
                首枚带 on，再点一次取消筛选 -->
+            <button
+              type="button"
+              class="pg-chip"
+              :class="{ 'is-on': stateFilter === 'running' }"
+              @click="
+                stateFilter = stateFilter === 'running' ? 'all' : 'running'
+              "
+            >
+              {{ t("links.chip.running", { n: counts.running }) }}
+            </button>
+            <button
+              type="button"
+              class="pg-chip"
+              :class="{ 'is-on': stateFilter === 'idle' }"
+              @click="stateFilter = stateFilter === 'idle' ? 'all' : 'idle'"
+            >
+              {{ t("links.chip.idle", { n: counts.idle }) }}
+            </button>
+            <button
+              type="button"
+              class="pg-chip"
+              :class="{ 'is-on': stateFilter === 'stop' }"
+              @click="stateFilter = stateFilter === 'stop' ? 'all' : 'stop'"
+            >
+              {{ t("links.chip.stop", { n: counts.stop }) }}
+            </button>
+            <span class="pg-tools__gap"></span>
+            <span class="pg-tools__meta">
+              {{
+                t("links.tools_show", {
+                  sort: sortedDesc
+                    ? t("links.sort_bw_desc")
+                    : t("links.sort_bw_asc"),
+                  shown: shown.length,
+                  total: rows.length,
+                })
+              }}
+            </span>
+          </div>
+
+          <ListTable
+            :cols="cols"
+            :rows="shown"
+            density="obj"
+            :selected="selectedWanId ? 'wan:' + selectedWanId : null"
+            :loading="loading"
+            :empty-title="emptyTitle"
+            :empty-hint="emptyHint"
+            :empty-to="linksOk ? '/net-settings' : ''"
+            :empty-label="linksOk ? t('links.new_link') : t('common.retry')"
+            :empty-clickable="!linksOk"
+            @empty-action="refresh"
+            @select="onSelect"
+          >
+            <template #cell-obj="{ row }">
+              <div class="lk-obj">
+                <span class="lk-obj__name">{{ row.name }}</span>
+                <span class="lk-obj__sub">{{ row.sub }}</span>
+              </div>
+            </template>
+            <template #cell-type="{ row }">
+              <span class="lk-type">{{ row.type }}</span>
+            </template>
+            <template #cell-state="{ row }">
+              <span class="lk-state">
+                <span
+                  class="lk-dot"
+                  :class="`is-${stateDot(row.state)}`"
+                ></span>
+                {{ stateLabel(row.state) }}
+              </span>
+            </template>
+            <template #cell-bw="{ row }">
+              <span class="lk-bw">{{ row.bwText }}</span>
+            </template>
+            <template #cell-q="{ row }">
+              <span v-if="row.quality">{{ row.quality }}</span>
+              <span v-else class="lk-mut">{{ t("links.q_unprobed") }}</span>
+            </template>
+            <template #cell-drop="{ row }">
+              <span :class="{ 'lk-mut': row.drops === '—' }">{{
+                row.drops
+              }}</span>
+            </template>
+            <template #cell-hosts="{ row }">
+              <span :class="{ 'lk-mut': row.hosts === '—' }">{{
+                row.hosts
+              }}</span>
+            </template>
+            <template #cell-hour>
+              <span class="lk-mut lk-hour">{{ t("links.hour_empty") }}</span>
+            </template>
+            <template #cell-go="{ row }">
+              <button
+                type="button"
+                class="lk-go"
+                @click.stop="enterRow(row.key)"
+              >
+                {{ t("links.enter") }}
+              </button>
+            </template>
+          </ListTable>
+        </div>
+      </div>
+      <aside v-if="selectedMeta" class="links-side">
+        <div class="lp-head">
+          <div class="lp-head__text">
+            <div class="lp-title">{{ selectedMeta.label }}</div>
+            <div class="lp-sub">
+              {{ selectedMeta.typeShort }} · {{ selectedMeta.attach }}
+            </div>
+          </div>
           <button
             type="button"
-            class="pg-chip"
-            :class="{ 'is-on': stateFilter === 'running' }"
-            @click="stateFilter = stateFilter === 'running' ? 'all' : 'running'"
+            class="lp-close"
+            :aria-label="t('links.panel.close')"
+            @click="selectedWanId = null"
           >
-            {{ t("links.chip.running", { n: counts.running }) }}
+            ×
           </button>
-          <button
-            type="button"
-            class="pg-chip"
-            :class="{ 'is-on': stateFilter === 'idle' }"
-            @click="stateFilter = stateFilter === 'idle' ? 'all' : 'idle'"
-          >
-            {{ t("links.chip.idle", { n: counts.idle }) }}
-          </button>
-          <button
-            type="button"
-            class="pg-chip"
-            :class="{ 'is-on': stateFilter === 'stop' }"
-            @click="stateFilter = stateFilter === 'stop' ? 'all' : 'stop'"
-          >
-            {{ t("links.chip.stop", { n: counts.stop }) }}
-          </button>
-          <span class="pg-tools__gap"></span>
-          <span class="pg-tools__meta">
-            {{
-              t("links.tools_show", {
-                sort: sortedDesc
-                  ? t("links.sort_bw_desc")
-                  : t("links.sort_bw_asc"),
-                shown: shown.length,
-                total: rows.length,
-              })
-            }}
-          </span>
         </div>
 
-        <ListTable
-          :cols="cols"
-          :rows="shown"
-          density="obj"
-          :loading="loading"
-          :empty-title="emptyTitle"
-          :empty-hint="emptyHint"
-          :empty-to="linksOk ? '/net-settings' : ''"
-          :empty-label="linksOk ? t('links.new_link') : t('common.retry')"
-          :empty-clickable="!linksOk"
-          @empty-action="refresh"
-          @select="onSelect"
-        >
-          <template #cell-obj="{ row }">
-            <div class="lk-obj">
-              <span class="lk-obj__name">{{ row.name }}</span>
-              <span class="lk-obj__sub">{{ row.sub }}</span>
+        <div class="lp-sec">
+          <div class="lp-sec__t">{{ t("links.panel.now") }}</div>
+          <div class="lp-metrics">
+            <div v-for="m in panelMetrics" :key="m.key" class="lp-metric">
+              <span class="lp-metric__l">{{ m.label }}</span>
+              <span class="lp-metric__v">
+                {{ m.value }}
+                <small v-if="m.unit">{{ m.unit }}</small>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-impact">
+          <b>{{ t("links.panel.impact_title") }}</b>
+          <p>{{ impactText }}</p>
+        </div>
+
+        <div class="lp-sec">
+          <div class="lp-sec__t">{{ t("links.panel.h24") }}</div>
+          <div v-if="spark" class="lp-spark">
+            <svg
+              :viewBox="`0 0 ${spark.W} ${spark.H + 2}`"
+              preserveAspectRatio="none"
+              class="lp-spark__svg"
+            >
+              <polyline
+                :points="spark.points"
+                fill="none"
+                stroke="var(--v0-acc, #2563eb)"
+                stroke-width="1.5"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+            <div class="lp-axis">
+              <span>00</span><span>06</span><span>12</span><span>18</span>
+              <span>{{ t("links.panel.axis_now") }}</span>
+            </div>
+          </div>
+          <div v-else class="lp-empty">
+            {{
+              panelHistoryLoading ? t("common.loading") : t("links.hour_empty")
+            }}
+          </div>
+        </div>
+
+        <div class="lp-sec">
+          <div class="lp-sec__t">{{ t("links.panel.hosts_title") }}</div>
+          <div class="lp-empty">{{ t("links.panel.hosts_none") }}</div>
+        </div>
+
+        <div class="lp-sec">
+          <div class="lp-sec__t">{{ t("links.panel.rev_title") }}</div>
+          <div v-if="panelRevisions.length" class="lp-rows">
+            <div v-for="r in panelRevisions" :key="r.key" class="lp-row">
+              <span class="lp-row__time">{{ r.time }}</span>
+              <span class="lp-row__text">{{ r.text }}</span>
+            </div>
+          </div>
+          <div v-else class="lp-empty">{{ t("links.panel.rev_none") }}</div>
+        </div>
+
+        <div class="lp-sec">
+          <div class="lp-sec__t">
+            {{ t("links.panel.ports_title", { n: panelPorts.length }) }}
+          </div>
+          <template v-if="panelPorts.length">
+            <div class="lp-rows">
+              <div
+                v-for="p in panelPorts.slice(0, 3)"
+                :key="p.key"
+                class="lp-row"
+              >
+                <span class="lp-row__time">{{ p.ext }}</span>
+                <span class="lp-row__text">{{ p.use }}</span>
+                <span class="lp-row__tag">
+                  {{
+                    p.on ? t("link_detail.port_on") : t("link_detail.port_off")
+                  }}
+                </span>
+              </div>
+            </div>
+            <div v-if="panelPorts.length > 3" class="lp-more">
+              {{ t("links.panel.ports_more", { n: panelPorts.length - 3 }) }}
             </div>
           </template>
-          <template #cell-type="{ row }">
-            <span class="lk-type">{{ row.type }}</span>
-          </template>
-          <template #cell-state="{ row }">
-            <span class="lk-state">
-              <span class="lk-dot" :class="`is-${stateDot(row.state)}`"></span>
-              {{ stateLabel(row.state) }}
-            </span>
-          </template>
-          <template #cell-bw="{ row }">
-            <span class="lk-bw">{{ row.bwText }}</span>
-          </template>
-          <template #cell-q="{ row }">
-            <span v-if="row.quality">{{ row.quality }}</span>
-            <span v-else class="lk-mut">{{ t("links.q_unprobed") }}</span>
-          </template>
-          <template #cell-drop="{ row }">
-            <span :class="{ 'lk-mut': row.drops === '—' }">{{
-              row.drops
-            }}</span>
-          </template>
-          <template #cell-hosts="{ row }">
-            <span :class="{ 'lk-mut': row.hosts === '—' }">{{
-              row.hosts
-            }}</span>
-          </template>
-          <template #cell-hour>
-            <span class="lk-mut lk-hour">{{ t("links.hour_empty") }}</span>
-          </template>
-          <template #cell-go>
-            <span class="lk-go">{{ t("links.enter") }}</span>
-          </template>
-        </ListTable>
-      </div>
+          <div v-else class="lp-empty">{{ t("links.panel.ports_none") }}</div>
+          <p class="lp-note">{{ t("links.panel.ports_note") }}</p>
+        </div>
+
+        <div class="lp-sec">
+          <div class="lp-sec__t">{{ t("links.panel.go_title") }}</div>
+          <div class="lp-links">
+            <button
+              type="button"
+              class="lp-link"
+              @click="
+                router.push({
+                  name: 'routes.link-settings',
+                  params: { id: selectedWanId ?? '' },
+                })
+              "
+            >
+              <span class="lp-link__main">{{
+                t("links.panel.go_settings")
+              }}</span>
+              <span class="lp-link__sub">{{
+                t("links.panel.go_settings_sub")
+              }}</span>
+              <span class="lp-link__go">→</span>
+            </button>
+            <button
+              type="button"
+              class="lp-link"
+              @click="router.push({ name: 'routes.nat-v4' })"
+            >
+              <span class="lp-link__main">{{ t("links.panel.go_ports") }}</span>
+              <span class="lp-link__sub">
+                {{ t("links.panel.ports_title", { n: panelPorts.length }) }}
+              </span>
+              <span class="lp-link__go">→</span>
+            </button>
+            <button
+              type="button"
+              class="lp-link"
+              @click="
+                router.push({
+                  name: 'routes.link-quality',
+                  params: { id: selectedWanId ?? '' },
+                })
+              "
+            >
+              <span class="lp-link__main">{{
+                t("links.panel.go_quality")
+              }}</span>
+              <span class="lp-link__sub">{{
+                t("links.panel.go_quality_sub")
+              }}</span>
+              <span class="lp-link__go">→</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lp-actions">
+          <n-button size="small" :loading="probeLoading" @click="probeOnce">
+            {{ t("links.panel.probe") }}
+          </n-button>
+          <n-button
+            size="small"
+            @click="
+              router.push({
+                name: 'routes.link-quality',
+                params: { id: selectedWanId ?? '' },
+              })
+            "
+          >
+            {{ t("link_detail.act_h24") }}
+          </n-button>
+          <n-button
+            size="small"
+            type="error"
+            secondary
+            :disabled="!standbyLink"
+          >
+            {{ t("links.panel.cut_to", { name: standbyShort ?? "WAN2" }) }}
+          </n-button>
+        </div>
+      </aside>
     </div>
   </div>
 </template>
@@ -674,12 +1251,25 @@ onMounted(refresh);
 .links-page {
   min-height: 100%;
 }
+@media (min-width: 1920px) {
+  .links-page > .pg-head {
+    display: none;
+  }
+}
 .links-head__text {
   min-width: 0;
 }
 .links-body {
   display: flex;
+  flex-direction: row;
+  gap: 12px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.links-main {
+  display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
 }
@@ -763,7 +1353,209 @@ onMounted(refresh);
   font-size: 11px;
 }
 .lk-go {
+  border: 0;
+  padding: 0;
+  background: transparent;
   color: var(--v0-acc, #2563eb);
   font-size: 12.5px;
+  cursor: pointer;
+}
+.links-side {
+  display: none;
+  flex-direction: column;
+  width: 420px;
+  flex: 0 0 420px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  gap: 12px;
+  background: var(--v0-panel, #fff);
+  border: 1px solid var(--v0-line, #e2e7ee);
+  border-radius: 14px;
+}
+@media (min-width: 2100px) {
+  .links-side {
+    display: flex;
+  }
+}
+.lp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lp-head__text {
+  min-width: 0;
+}
+.lp-title {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--v0-text, #1f2733);
+}
+.lp-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-close {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--v0-faint, #98a1ad);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lp-sec__t {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--v0-text, #1f2733);
+}
+.lp-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.lp-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--v0-line2, #f1f4f8);
+  border-radius: 8px;
+}
+.lp-metric__l {
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-metric__v {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--v0-text, #1f2733);
+}
+.lp-metric__v small {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-impact {
+  padding: 12px;
+  border: 1px solid #f5d9b0;
+  border-radius: 8px;
+  background: #fff8ec;
+}
+.lp-impact b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #9a5b0b;
+}
+.lp-impact p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--v0-text, #1f2733);
+}
+.lp-spark__svg {
+  width: 100%;
+  height: 68px;
+  display: block;
+}
+.lp-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-empty {
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+}
+.lp-row__time {
+  flex: none;
+  min-width: 44px;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--v0-text, #1f2733);
+}
+.lp-row__tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-more,
+.lp-note {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-note {
+  margin: 0;
+}
+.lp-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lp-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--v0-line2, #f1f4f8);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.lp-link__main {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v0-text, #1f2733);
+}
+.lp-link__sub {
+  grid-column: 1;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+}
+.lp-link__go {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--v0-acc, #2563eb);
+}
+.lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
 }
 </style>

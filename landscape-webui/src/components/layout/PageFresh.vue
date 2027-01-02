@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import AppIcon from "@/components/icons/AppIcon.vue";
 import { useFetchIntervalStore } from "@/stores/fetch_interval";
 
 const props = withDefaults(defineProps<{ hideAction?: boolean }>(), {
@@ -13,7 +12,7 @@ const emit = defineEmits<{ refresh: [] }>();
 const { t } = useI18n();
 const fetchIntervalStore = useFetchIntervalStore();
 
-/** 原型页头右侧固定是「更新于 HH:MM:SS + 刷新」这一对。
+/** 基线顶条固定是「HH:MM:SS 刷新」纯文本。
  *  时间取自全局轮询最近一次成功完成的时刻，不拿初始渲染时间冒充。 */
 const stamp = computed(() => {
   const ts = fetchIntervalStore.last_update;
@@ -24,13 +23,10 @@ const stamp = computed(() => {
 
 <template>
   <div class="pg-fresh">
-    <span class="pg-fresh__label">
-      {{ t("common.updated_at") }} {{ stamp }}
-    </span>
-    <n-button
+    <span class="pg-fresh__label">{{ stamp }}</span>
+    <button
       v-if="!props.hideAction"
-      size="small"
-      secondary
+      type="button"
       class="pg-fresh__btn"
       :aria-label="t('common.refresh')"
       @click="
@@ -38,11 +34,8 @@ const stamp = computed(() => {
         emit('refresh');
       "
     >
-      <template #icon>
-        <AppIcon role="refresh" :size="14" />
-      </template>
-      <span class="pg-fresh__text">{{ t("common.refresh") }}</span>
-    </n-button>
+      {{ t("common.refresh") }}
+    </button>
   </div>
 </template>
 
@@ -50,32 +43,31 @@ const stamp = computed(() => {
 .pg-fresh {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   flex: none;
-}
-.pg-fresh__label {
   font-size: 12px;
   line-height: 16px;
   color: var(--hig-text3);
+}
+.pg-fresh__label {
   white-space: nowrap;
 }
 .pg-fresh__btn {
-  height: var(--hig-ctl-h);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--hig-text3);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
 }
-/* 窄屏只留一个图标按钮：更新时间不单独占一行页头。 */
+.pg-fresh__btn:hover {
+  color: var(--hig-text1);
+}
 @media (max-width: 640px) {
-  .pg-fresh {
-    gap: 0;
-  }
-  .pg-fresh__label,
-  .pg-fresh__text {
+  .pg-fresh__label {
     display: none;
-  }
-  .pg-fresh__btn {
-    width: 32px;
-    height: 32px;
-    min-height: 32px;
-    padding: 0;
   }
 }
 </style>
