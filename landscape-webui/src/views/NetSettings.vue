@@ -10,7 +10,7 @@ import {
 } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMessage } from "naive-ui";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useQueryState } from "@/composables/useQueryState";
 import { IfaceZoneType } from "@landscape-router/types/api/schemas";
 
@@ -28,7 +28,22 @@ import {
   get_sqm,
   type SqmStatus,
 } from "@/api/systemSqm";
-import { create_wan_link } from "@/api/services/wan_link";
+import {
+  create_wan_link,
+  get_all_wan_links,
+  get_wan_link_status,
+} from "@/api/services/wan_link";
+import { get_wan_quality } from "@/api/systemWanQuality";
+import { get_lan_devices } from "@/api/lan_device";
+import { get_link_diagnostics } from "@/api/systemLinkDiagnostics";
+import { list_config_revisions } from "@/api/systemConfigRevision";
+import { pick_ipv4, wan_link_label } from "@/lib/rail/link_rows";
+import { get_runtime_ip_addresses } from "@/api/services/ip_config";
+import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
+import type { WanLinkStatus } from "@landscape-router/types/api/schemas";
+import type { WanQualityTargetView } from "@landscape-router/types/api/schemas";
+import type { LinkDiagnosticsSnapshot } from "@/api/systemLinkDiagnostics";
 import { default_ethernet_link } from "@/lib/wan/wan_link";
 import { NetDev } from "@/lib/network/dev";
 import { useIfaceNodeStore } from "@/stores/iface_node";
@@ -41,6 +56,9 @@ const store = useIfaceNodeStore();
 const { submitZoneChange } = useZoneChange();
 
 const selectedName = ref<string | null>(null);
+const showDetail = ref(false);
+const detailReadonly = ref(false);
+const showSqm = ref(false);
 const showAdd = ref(false);
 const addType = ref<"bridge" | "vlan" | "pppoe">("bridge");
 const bridgeName = ref("");
@@ -80,6 +98,224 @@ const devs = computed(() =>
 );
 
 const appMap = computed(() => store.app_wiring_by_iface);
+
+/* ---------------- 内外网对象表（p-net-settings 视觉基线） ---------------- */
+const wanLinks = ref<Awaited<ReturnType<typeof get_all_wan_links>>>([]);
+const wanStatuses = ref<Map<string, WanLinkStatus>>(new Map());
+const wanTargets = ref<WanQualityTargetView[]>([]);
+const linkDiag = ref<LinkDiagnosticsSnapshot | null>(null);
+const onlineCount = ref<number | null>(null);
+const lanIp = ref<string | null>(null);
+const revisions = ref<{ created_at?: number }[]>([]);
+const netTab = ref<"all" | "link" | "iface">("all");
+const lastRefreshAt = ref("");
+
+function wanTypeShort(l: {
+  kind?: { t?: string };
+  v4?: { model?: { t?: string } };
+}): string {
+  const k = l.kind?.t;
+  if (k === "pppd" || k === "pppoe_native") return "PPPoE";
+  const m = l.v4?.model?.t;
+  if (m === "ipcp") return "PPPoE";
+  if (m === "dhcp_client") return "DHCP";
+  if (m === "static") return t("netset.type_static");
+  return t("netset.type_eth");
+}
+function wanAddr(l: (typeof wanLinks.value)[number]): string {
+  const m = l.v4?.model;
+  if (m?.t === "static") {
+    return `${m.ipv4 || "—"}/${m.ipv4_mask || "—"}`;
+  }
+  if (m?.t === "ipcp") {
+    return l.mss?.enable ? `PPPoE / ${l.mss.clamp_size}` : "PPPoE";
+  }
+  if (m?.t === "dhcp_client") return `0.0.0.0 / ${t("netset.addr_auto")}`;
+  return "—";
+}
+function wanReading(l: (typeof wanLinks.value)[number]): string {
+  const names = [l.section_iface_name(), l.attach_iface_name];
+  const target = wanTargets.value.find(
+    (q) => q.enabled && names.includes(q.iface) && q.latest,
+  );
+  const latest = target?.latest;
+  if (!latest) return t("netset.reading_unprobed");
+  const rtt =
+    latest.rtt_avg_ms === null || latest.rtt_avg_ms === undefined
+      ? "—"
+      : `${latest.rtt_avg_ms.toFixed(1)} ms`;
+  const loss = `${latest.loss_pct.toFixed(1)}%`;
+  return `${rtt} · ${loss}`;
+}
+function ifaceSpeed(name: string): string {
+  const iface = linkDiag.value?.interfaces?.find((i) => i.name === name);
+  const speed = Number(iface?.speed_mbps ?? 0);
+  if (!(speed > 0)) return iface?.mtu ? `MTU ${iface.mtu}` : "—";
+  return speed >= 1000
+    ? `${(speed / 1000).toFixed(speed % 1000 === 0 ? 0 : 1)} Gbps`
+    : `${speed} Mbps`;
+}
+
+type NetRow = {
+  key: string;
+  cat: "link" | "iface";
+  kind: "wan" | "lan" | "bridge" | "iface";
+  name: string;
+  type: string;
+  addr: string;
+  status: string;
+  tone: "ok" | "warn" | "off";
+  reading: string;
+  action: string;
+  devName?: string;
+  readonly?: boolean;
+  to?: { name: string; params: { id: string } };
+};
+
+const netRows = computed<NetRow[]>(() => {
+  const rows: NetRow[] = [];
+  for (const l of wanLinks.value) {
+    const st = wanStatuses.value.get(l.id)?.state;
+    const running = st === "running";
+    rows.push({
+      key: `wan:${l.id}`,
+      cat: "link",
+      kind: "wan",
+      name: wan_link_label(l),
+      type: `WAN · ${wanTypeShort(l)}`,
+      addr: wanAddr(l),
+      status: running ? t("netset.state_in_use") : t("netset.state_standby"),
+      tone: running ? "ok" : "warn",
+      reading: wanReading(l),
+      action: t("netset.action_edit"),
+      to: { name: "routes.link-settings", params: { id: l.id } },
+    });
+  }
+  const lanDev = devs.value.find((d) => d.zone_type === IfaceZoneType.lan);
+  const bridges = devs.value.filter((d) => d.dev_kind === "bridge");
+  if (lanDev) {
+    const up = lanDev.dev_status.t === "up";
+    rows.push({
+      key: `lan:${lanDev.name}`,
+      cat: "link",
+      kind: "lan",
+      name: "LAN",
+      type: "LAN",
+      addr: lanIp.value ?? "—",
+      status: up ? t("netset.state_in_use") : t("netset.state_down"),
+      tone: up ? "ok" : "off",
+      reading:
+        onlineCount.value === null
+          ? "—"
+          : `${onlineCount.value} ${t("netset.host_unit")}`,
+      action: t("netset.action_edit"),
+      devName: lanDev.name,
+    });
+  }
+  for (const d of bridges) {
+    const members = devs.value.filter((x) => x.controller_name === d.name);
+    const up = d.dev_status.t === "up";
+    rows.push({
+      key: `bridge:${d.name}`,
+      cat: "link",
+      kind: "bridge",
+      name: d.name,
+      type: t("netset.type_bridge_short"),
+      addr: t("netset.bridge_ports", { n: members.length }),
+      status: up ? t("netset.state_in_use") : t("netset.state_down"),
+      tone: up ? "ok" : "off",
+      reading:
+        members
+          .map((m) => m.name)
+          .slice(0, 2)
+          .join(" / ") || "—",
+      action: t("netset.action_edit"),
+      devName: d.name,
+    });
+  }
+  for (const d of devs.value) {
+    if (d.dev_kind === "bridge") continue;
+    const up = d.dev_status.t === "up";
+    const managed = appMap.value.has(d.name);
+    rows.push({
+      key: `iface:${d.name}`,
+      cat: "iface",
+      kind: "iface",
+      name: d.name,
+      type:
+        d.dev_kind === "tun"
+          ? "TUN"
+          : d.wifi_info
+            ? "Wi-Fi"
+            : t("netset.type_phys"),
+      addr: ifaceSpeed(d.name),
+      status: up ? t("netset.state_in_use") : t("netset.state_down"),
+      tone: up ? "ok" : "off",
+      reading: managed ? t("netset.app_managed") : d.dev_type || "—",
+      action: t("netset.action_view"),
+      devName: d.name,
+      readonly: true,
+    });
+  }
+  return rows;
+});
+const netTabs = computed(() => [
+  { key: "all" as const, label: t("netset.tab_all"), n: netRows.value.length },
+  {
+    key: "link" as const,
+    label: t("netset.tab_link"),
+    n: netRows.value.filter((r) => r.cat === "link").length,
+  },
+  {
+    key: "iface" as const,
+    label: t("netset.tab_iface"),
+    n: netRows.value.filter((r) => r.cat === "iface").length,
+  },
+]);
+const filteredRows = computed(() =>
+  netTab.value === "all"
+    ? netRows.value
+    : netRows.value.filter((r) => r.cat === netTab.value),
+);
+const netCols = computed<ListColumn[]>(() => [
+  { key: "name", label: t("netset.col_object"), w: "minmax(0, 220px)" },
+  { key: "type", label: t("netset.col_type"), w: "140px" },
+  { key: "addr", label: t("netset.col_addr"), w: "minmax(0, 300px)" },
+  { key: "status", label: t("netset.col_status"), w: "150px" },
+  { key: "reading", label: t("netset.col_reading"), w: "minmax(0, 220px)" },
+  { key: "act", label: t("netset.col_action"), w: "minmax(0, 1fr)" },
+]);
+const lastSavedText = computed(() => {
+  const times = revisions.value
+    .map((r) => Number(r.created_at ?? 0))
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .map((v) => (v > 1e12 ? v : v * 1000));
+  if (!times.length) return "—";
+  const d = new Date(Math.max(...times));
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+});
+const netCrumb = computed(() => {
+  const q = queryIface.value;
+  const hit = netRows.value.find((r) => r.name === q || r.devName === q);
+  const name =
+    hit?.name ||
+    (selected.value?.name ?? devs.value[0]?.name ?? t("netset.title"));
+  return `${name} · ${t("netset.crumb_title")}`;
+});
+function onNetRow(key: string) {
+  const row = netRows.value.find((r) => r.key === key);
+  if (!row) return;
+  if (row.kind === "wan" && row.to) {
+    router.push(row.to);
+    return;
+  }
+  if (row.devName) {
+    selectedName.value = row.devName;
+    detailReadonly.value = !!row.readonly;
+    showDetail.value = true;
+  }
+}
+const router = useRouter();
 
 const sqmWanOptions = computed(() =>
   devs.value
@@ -517,6 +753,33 @@ async function submitAdd() {
   }
 }
 async function refreshAll() {
+  const [links, statuses, quality, diag, lanDevs, revs] = await Promise.all([
+    get_all_wan_links().catch(() => null),
+    get_wan_link_status().catch(() => null),
+    get_wan_quality().catch(() => null),
+    get_link_diagnostics().catch(() => null),
+    get_lan_devices().catch(() => null),
+    list_config_revisions().catch(() => null),
+  ]);
+  if (links) wanLinks.value = links;
+  if (statuses) wanStatuses.value = statuses;
+  if (quality) wanTargets.value = quality.targets ?? [];
+  if (diag) linkDiag.value = diag;
+  if (lanDevs) onlineCount.value = lanDevs.filter((d) => d.online).length;
+  if (revs) revisions.value = revs.revisions ?? [];
+  const d = new Date();
+  lastRefreshAt.value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const bridgeLan = devs.value.find(
+    (d) => d.dev_kind === "bridge" && d.zone_type === IfaceZoneType.lan,
+  );
+  if (bridgeLan) {
+    const addrs = await get_runtime_ip_addresses(bridgeLan.name).catch(
+      () => null,
+    );
+    lanIp.value = pick_ipv4(addrs);
+  } else {
+    lanIp.value = null;
+  }
   await Promise.allSettled([store.UPDATE_INFO(), loadSqm()]);
 }
 
@@ -675,10 +938,20 @@ watch(queryIface, (want) => {
     selectedName.value = want;
 });
 
+function syncTopbar() {
+  set_page_object(t("netset.crumb_device"), netCrumb.value);
+  set_page_topbar({ meta: [t("netset.page_note")] });
+}
+watch(netCrumb, syncTopbar);
 onMounted(async () => {
+  syncTopbar();
   await refreshAll();
 });
-onBeforeUnmount(clearSqmTimer);
+onBeforeUnmount(() => {
+  clearSqmTimer();
+  clear_page_object();
+  clear_page_topbar();
+});
 </script>
 
 <template>
@@ -711,6 +984,108 @@ onBeforeUnmount(clearSqmTimer);
         {{ t("common.retry") }}
       </button>
     </n-alert>
+
+    <div class="net-panel">
+      <div class="net-panel__bar">
+        <button
+          v-for="tab in netTabs"
+          :key="tab.key"
+          type="button"
+          class="list-chip"
+          :class="{ 'is-on': netTab === tab.key }"
+          @click="netTab = tab.key"
+        >
+          {{ tab.label }} {{ tab.n }}
+        </button>
+        <span class="net-panel__sp"></span>
+        <span class="net-panel__meta">
+          {{
+            t("netset.show_count", {
+              shown: filteredRows.length,
+              total: netRows.length,
+            })
+          }}
+          · {{ t("netset.last_saved", { time: lastSavedText }) }}
+        </span>
+      </div>
+      <div class="net-thead">
+        <span class="net-c-obj">{{ t("netset.col_object") }}</span>
+        <span class="net-c-type">{{ t("netset.col_type") }}</span>
+        <span class="net-c-addr">{{ t("netset.col_addr") }}</span>
+        <span class="net-c-status">{{ t("netset.col_status") }}</span>
+        <span class="net-c-reading">{{ t("netset.col_reading") }}</span>
+        <span class="net-c-act">{{ t("netset.col_action") }}</span>
+      </div>
+      <div v-if="!filteredRows.length" class="net-empty-state">
+        <p>{{ t("netset.empty") }}</p>
+        <button type="button" class="list-act" @click="openAdd">
+          {{ t("netset.add_interface") }}
+        </button>
+      </div>
+      <div
+        v-for="row in filteredRows"
+        :key="row.key"
+        class="net-row"
+        :class="{ 'is-on': showDetail && selectedName === row.devName }"
+        @click="onNetRow(row.key)"
+      >
+        <span class="net-c-obj">{{ row.name }}</span>
+        <span class="net-c-type">{{ row.type }}</span>
+        <span class="net-c-addr">{{ row.addr }}</span>
+        <span class="net-c-status"
+          ><i class="net-dot" :class="`is-${row.tone}`"></i
+          >{{ row.status }}</span
+        >
+        <span class="net-c-reading">{{ row.reading }}</span>
+        <span class="net-c-act">
+          <RouterLink v-if="row.to" :to="row.to" class="net-act" @click.stop>{{
+            row.action
+          }}</RouterLink>
+          <button
+            v-else
+            type="button"
+            class="net-act net-act--btn"
+            @click.stop="onNetRow(row.key)"
+          >
+            {{ row.action }}
+          </button>
+        </span>
+      </div>
+      <div class="net-panel__foot">
+        <span>{{
+          t("netset.show_count", {
+            shown: filteredRows.length,
+            total: netRows.length,
+          })
+        }}</span>
+        <span>{{
+          t("netset.recent_update", { time: lastRefreshAt || "—" })
+        }}</span>
+        <span class="net-panel__sp"></span>
+        <span>{{ t("netset.action_right") }}</span>
+      </div>
+    </div>
+
+    <div class="net-notes">
+      <div class="net-notes__head">
+        <span class="t">{{ t("netset.notes_title") }}</span>
+        <span class="s">{{ t("netset.notes_sub") }}</span>
+      </div>
+      <div class="net-notes__grid">
+        <div class="net-note">
+          <b>{{ t("netset.note_entry_t") }}</b>
+          <p>{{ t("netset.note_entry_b") }}</p>
+        </div>
+        <div class="net-note">
+          <b>{{ t("netset.note_related_t") }}</b>
+          <p>{{ t("netset.note_related_b") }}</p>
+        </div>
+        <div class="net-note">
+          <b>{{ t("netset.note_edge_t") }}</b>
+          <p>{{ t("netset.note_edge_b") }}</p>
+        </div>
+      </div>
+    </div>
 
     <div class="netset-body">
       <div class="netset-main">
@@ -1019,6 +1394,33 @@ onBeforeUnmount(clearSqmTimer);
         </div>
       </div>
     </div>
+    <n-drawer v-model:show="showDetail" :width="620" placement="right">
+      <n-drawer-content
+        :title="
+          selected
+            ? `${selected.name} · ${t('netset.detail_title')}`
+            : t('netset.detail_title')
+        "
+      >
+        <IfaceSettingsForm
+          v-if="selected"
+          :key="selected.index"
+          :node="selected"
+          :devs="devs"
+          :app-map="appMap"
+          :readonly="selectedIsApp || detailReadonly"
+          @refresh="refreshAll"
+          @select="selectNode"
+        />
+        <div v-else class="netset-detail-empty">
+          <p>{{ t("netset.detail_empty") }}</p>
+          <button type="button" class="list-act" @click="openAdd">
+            {{ t("netset.add_interface") }}
+          </button>
+        </div>
+      </n-drawer-content>
+    </n-drawer>
+
     <n-modal v-model:show="showAdd" :mask-closable="!creating">
       <n-card
         class="add-card"
@@ -1580,5 +1982,195 @@ onBeforeUnmount(clearSqmTimer);
   font-size: 13px;
   line-height: 18px;
   color: var(--v0-txt, #161b23);
+}
+
+/* ---------------- p-net-settings 视觉基线：统一对象表 + 入口与边界 ---------------- */
+.netset-page {
+  gap: 12px;
+}
+.netset-page > .netset-body {
+  display: none !important;
+}
+.netset-page :deep(.concept-anchor) {
+  display: none !important;
+}
+@media (min-width: 1920px) {
+  .netset-page > .pg-head {
+    display: none;
+  }
+}
+.netset-page > .net-panel {
+  flex: 1 1 auto !important;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 14px;
+}
+.net-panel__bar {
+  flex: 0 0 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
+}
+.net-panel__sp {
+  flex: 1;
+}
+.net-panel__meta {
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+  white-space: nowrap;
+}
+.net-thead,
+.net-row {
+  display: grid;
+  grid-template-columns: 220px 140px 300px 150px 220px minmax(0, 1fr);
+  align-items: center;
+  padding: 0 20px;
+  min-width: 0;
+}
+.net-thead {
+  flex: 0 0 36px;
+  height: 36px;
+  background: var(--v0-line2, #f4f6f8);
+  color: var(--v0-faint, #98a1ad);
+  font-size: 12px;
+}
+.net-row {
+  min-height: 100px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
+  font-size: 13px;
+  color: var(--v0-txt, #161b23);
+  cursor: pointer;
+}
+.net-row:hover {
+  background: var(--v0-hover, #f7f9fc);
+}
+.net-row.is-on {
+  background: var(--v0-hover, #f7f9fc);
+}
+.net-thead > span,
+.net-row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 12px;
+}
+.net-c-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.net-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+  background: var(--v0-faint, #98a1ad);
+}
+.net-dot.is-ok {
+  background: #16a34a;
+}
+.net-dot.is-warn {
+  background: #d97706;
+}
+.net-dot.is-off {
+  background: var(--v0-faint, #98a1ad);
+}
+.net-act {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--v0-acc, #2563eb);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.net-act:hover {
+  text-decoration: underline;
+}
+.net-panel__foot {
+  flex: 0 0 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  border-top: 1px solid var(--v0-line2, #eef0f3);
+  color: var(--v0-faint, #98a1ad);
+  font-size: 12px;
+}
+.net-empty-state,
+.netset-detail-empty {
+  padding: 32px 20px;
+  color: var(--v0-mut, #6a7480);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.net-notes {
+  flex: 0 0 auto;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 14px;
+  padding: 12px 20px 16px;
+}
+.net-notes__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.net-notes__head .t {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--v0-txt, #161b23);
+}
+.net-notes__head .s {
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+}
+.net-notes__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.net-note {
+  min-height: 132px;
+  padding: 12px 16px;
+  border: 1px solid #f1e1cf;
+  border-radius: 10px;
+  background: #fbf3e9;
+  color: #7c4a24;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.net-note b {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: #8a4b22;
+  margin-bottom: 4px;
+}
+.net-note p {
+  margin: 0;
+}
+/* 新增按钮所在旧头在宽屏隐藏，但窄屏保留；Detail 表单仍在抽屉里。 */
+@media (max-width: 1519px) {
+  .net-thead,
+  .net-row {
+    grid-template-columns: 180px 120px 220px 120px 160px minmax(120px, 1fr);
+  }
+  .net-panel {
+    overflow-x: auto;
+  }
 }
 </style>
