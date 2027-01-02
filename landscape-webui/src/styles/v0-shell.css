@@ -30,6 +30,34 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-grid {
   gap: var(--v0-wall-gap);
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
+/* 2560 基线 f-t1：首屏砖墙铺满视口高度，三行 1.1fr / 1fr / 1fr，
+   砖块拉伸等高；「继续看」在首屏下方的页面滚动区里，不再挤进首屏。 */
+@media (min-width: 1920px) {
+  html[data-skin="hig"] .pg-page.pg-overview {
+    padding-bottom: 12px !important;
+  }
+  html[data-skin="hig"] .pg-page.pg-overview > .ov-grid {
+    flex: 0 0 auto !important;
+    height: calc(100vh - 68px - 24px - 44px - 12px);
+    min-height: 0;
+    grid-template-rows: 1.1fr 1fr 1fr;
+    align-items: stretch;
+  }
+  html[data-skin="hig"] .pg-page.pg-overview > .ov-grid > .ov-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  html[data-skin="hig"]
+    .pg-page.pg-overview
+    > .ov-grid
+    > .ov-card
+    > .ov-card-b {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
 html[data-skin="hig"] .pg-page.pg-overview .ov-span-1 {
   grid-column: span 3;
 }
