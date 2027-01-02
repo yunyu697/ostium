@@ -614,6 +614,62 @@ fn curl_iface_args(args: &mut Vec<String>, iface: Option<&str>) {
     }
 }
 
+async fn download_stream(
+    download_url: String,
+    iface: Option<String>,
+    duration_secs: u32,
+) -> Result<f64, String> {
+    let started = Instant::now();
+    let mut total_bytes = 0.0_f64;
+    let dl_format =
+        "http=%{http_code} size=%{size_download} speed=%{speed_download} time=%{time_total}";
+    loop {
+        let elapsed = started.elapsed().as_secs_f64();
+        if elapsed >= duration_secs as f64 {
+            break;
+        }
+        let remain = (duration_secs as f64 - elapsed).max(0.2);
+        let max_time = format!("{remain:.2}");
+        let mut args: Vec<String> = vec![
+            "-L".into(),
+            "-sS".into(),
+            "--max-time".into(),
+            max_time.clone(),
+            "-o".into(),
+            "/dev/null".into(),
+            "-w".into(),
+            dl_format.into(),
+        ];
+        curl_iface_args(&mut args, iface.as_deref());
+        args.push(download_url.clone());
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        let timeout = remain.ceil() as u64 + 5;
+        let (code, out, err) =
+            run_timeout("curl", &refs, timeout).await.map_err(|e| format!("下载测速失败：{e}"))?;
+        if code != 0 && code != 28 {
+            return Err(format!("下载测速失败：{}", err.trim()));
+        }
+        let metrics = parse_curl_metrics(&out);
+        if let Some(http) = metrics.get("http")
+            && !(200.0..400.0).contains(http)
+        {
+            return Err(format!("下载测速返回 HTTP {http:.0}"));
+        }
+        let size = metrics.get("size").copied().unwrap_or(0.0);
+        total_bytes += size;
+        if code == 28 {
+            break;
+        }
+        if size <= 0.0 {
+            return Err("下载测速没有拿到有效数据".into());
+        }
+    }
+    if total_bytes <= 0.0 {
+        return Err("下载测速没有拿到有效数据".into());
+    }
+    Ok(total_bytes)
+}
+
 async fn upload_stream(
     upload_url: String,
     data_arg: String,
@@ -682,57 +738,25 @@ async fn run_wan_speed(
     target: &WanTarget,
     options: WanRunOptions,
 ) -> Result<WanResult, String> {
-    let download_url = config.wan_download_url.replace("{bytes}", "1000000000");
+    let download_url = config
+        .wan_download_url
+        .replace("{bytes}", &config.wan_download_bytes.min(90_000_000).to_string());
     let upload_url = config.wan_upload_url.trim().to_string();
     let latency_url = config.wan_latency_url.replace("{bytes}", "0");
     if !valid_url(&download_url) || !valid_url(&upload_url) || !valid_url(&latency_url) {
         return Err("测速 URL 必须是 http/https 地址".into());
     }
     let duration_secs = options.duration_secs;
-    let dur_text = duration_secs.to_string();
-    let dl_format =
-        "http=%{http_code} size=%{size_download} speed=%{speed_download} time=%{time_total}";
-    let dl_tasks = (0..options.streams).map(|_| {
-        let url = download_url.clone();
-        let dur_text = dur_text.clone();
-        let iface = target.iface.clone();
-        async move {
-            let mut args: Vec<String> = vec![
-                "-L".into(),
-                "-sS".into(),
-                "--max-time".into(),
-                dur_text,
-                "-o".into(),
-                "/dev/null".into(),
-                "-w".into(),
-                dl_format.into(),
-            ];
-            curl_iface_args(&mut args, iface.as_deref());
-            args.push(url);
-            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-            run_timeout("curl", &refs, duration_secs as u64 + 10).await
-        }
-    });
+    let download_started = Instant::now();
+    let dl_tasks = (0..options.streams)
+        .map(|_| download_stream(download_url.clone(), target.iface.clone(), duration_secs));
     let dl_results = futures::future::join_all(dl_tasks).await;
+    let download_secs = download_started.elapsed().as_secs_f64().max(0.001);
     let mut download_bytes = 0.0_f64;
-    let mut download_speed_sum = 0.0_f64;
-    let mut download_secs = 0.0_f64;
     for result in dl_results {
-        let (code, out, err) = result.map_err(|e| format!("下载测速失败：{e}"))?;
-        if code != 0 && code != 28 {
-            return Err(format!("下载测速失败：{}", err.trim()));
-        }
-        let metrics = parse_curl_metrics(&out);
-        if let Some(http) = metrics.get("http")
-            && !(200.0..400.0).contains(http)
-        {
-            return Err(format!("下载测速返回 HTTP {http:.0}"));
-        }
-        download_bytes += metrics.get("size").copied().unwrap_or(0.0);
-        download_speed_sum += metrics.get("speed").copied().unwrap_or(0.0);
-        download_secs = download_secs.max(metrics.get("time").copied().unwrap_or(0.0));
+        download_bytes += result?;
     }
-    if download_bytes <= 0.0 || download_speed_sum <= 0.0 {
+    if download_bytes <= 0.0 {
         return Err("下载测速没有拿到有效数据".into());
     }
 
@@ -788,7 +812,7 @@ async fn run_wan_speed(
         error: None,
         link_id: target.link_id.clone(),
         link_name: target.link_name.clone(),
-        download_mbps: download_speed_sum * 8.0 / 1_000_000.0,
+        download_mbps: download_bytes * 8.0 / download_secs / 1_000_000.0,
         upload_mbps: upload_bytes * 8.0 / upload_secs / 1_000_000.0,
         latency_ms: latency * 1000.0,
         download_bytes: download_bytes as u64,
