@@ -1344,7 +1344,7 @@ function peerStatusText(peer: WireGuardPeerView): string {
     display: none;
   }
   .wg-panel {
-    overflow-x: visible;
+    overflow: visible;
   }
   .wg-row {
     min-width: 0;
@@ -1401,6 +1401,7 @@ function peerStatusText(peer: WireGuardPeerView): string {
     grid-template-columns: 1fr;
   }
   .wg-panel__bar {
+    flex: 0 0 auto;
     height: auto;
     min-height: 58px;
     flex-wrap: wrap;
@@ -1410,6 +1411,7 @@ function peerStatusText(peer: WireGuardPeerView): string {
     white-space: normal;
   }
   .wg-panel__foot {
+    flex: 0 0 auto;
     height: auto;
     min-height: 42px;
     flex-wrap: wrap;
