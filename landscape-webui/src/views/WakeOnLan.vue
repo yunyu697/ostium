@@ -563,6 +563,7 @@ function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
 }
 .wol-alert {
   display: flex;
@@ -772,14 +773,10 @@ function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
   .wol-page > .wol-pg-head {
     display: none !important;
   }
-  .wol-page {
-    overflow: hidden;
-  }
-}
-@media (min-width: 1520px) {
   .pg-page.wol-page {
+    flex: 1 1 auto;
     height: 100%;
-    min-height: 0;
+    overflow: hidden;
   }
 }
 @media (max-width: 1519px) {
