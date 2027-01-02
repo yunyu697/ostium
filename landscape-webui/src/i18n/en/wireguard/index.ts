@@ -45,7 +45,7 @@ export default {
   col_ip: "Tunnel IP",
   col_key: "Public key",
   col_handshake: "Latest handshake",
-  col_traffic: "Received / sent",
+  col_traffic: "Traffic",
   col_actions: "Actions",
   online: "online",
   offline: "offline",

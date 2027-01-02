@@ -43,7 +43,7 @@ export default {
   col_ip: "隧道地址",
   col_key: "公钥",
   col_handshake: "最近握手",
-  col_traffic: "接收 / 发送",
+  col_traffic: "流量",
   col_actions: "操作",
   online: "在线",
   offline: "离线",
