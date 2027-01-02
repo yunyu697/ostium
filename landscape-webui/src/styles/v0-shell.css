@@ -20,19 +20,6 @@ html[data-skin="hig"] .pg-page.pg-overview {
   scrollbar-width: thin;
   padding-bottom: var(--hig-gutter);
 }
-/* 2560 基线 f-t1：首屏是满高 3 行砖墙（.wall 1.1fr 1fr 1fr + padding 12），
-   「继续看」在首屏下方滚动可达。只在宽屏生效，窄档仍按响应式单列堆叠。 */
-@media (min-width: 1920px) {
-  html[data-skin="hig"] .pg-page.pg-overview {
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-  html[data-skin="hig"] .pg-page.pg-overview > .ov-grid {
-    flex: 1 1 0 !important;
-    min-height: 0;
-    grid-template-rows: 1.1fr 1fr 1fr;
-  }
-}
 
 /*
  * 砖墙用 6 列栅格：一砖宽 = 2 列（1/3），半宽砖 = 3 列，整行 = 6 列。
