@@ -697,6 +697,8 @@ async fn upload_stream(
             "-X".into(),
             "POST".into(),
             "-H".into(),
+            "Expect:".into(),
+            "-H".into(),
             "Content-Type: application/octet-stream".into(),
             "--data-binary".into(),
             data_arg.clone(),
@@ -713,18 +715,19 @@ async fn upload_stream(
             return Err(format!("上传测速失败：{}", err.trim()));
         }
         let metrics = parse_curl_metrics(&out);
-        if let Some(http) = metrics.get("http")
-            && !(200.0..400.0).contains(http)
+        let size = metrics.get("size").copied().unwrap_or(0.0);
+        if let Some(http) = metrics.get("http").copied()
+            && http > 0.0
+            && !(200.0..400.0).contains(&http)
         {
             return Err(format!("上传测速返回 HTTP {http:.0}"));
         }
-        let size = metrics.get("size").copied().unwrap_or(0.0);
+        if size <= 0.0 {
+            return Err("上传测速没有拿到有效数据".into());
+        }
         total_bytes += size;
         if code == 28 {
             break;
-        }
-        if size <= 0.0 {
-            return Err("上传测速没有拿到有效数据".into());
         }
     }
     if total_bytes <= 0.0 {
