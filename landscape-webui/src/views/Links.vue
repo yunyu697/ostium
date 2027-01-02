@@ -1264,7 +1264,7 @@ onMounted(refresh);
   flex-direction: row;
   gap: 12px;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 1 auto !important;
 }
 .links-main {
   display: flex;
