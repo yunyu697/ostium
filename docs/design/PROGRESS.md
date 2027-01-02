@@ -6,7 +6,7 @@
 
 最后更新：2027-01-02（最终视觉基线 N72–N77 六批全部落成并发布 26.15.5）：左栏改为「静态分组标题 + 真实对象」5 组 21 行，未启用应用不入树；顶部类型下拉 + 实时搜索替代旧筛选 chip，原查找器降为高级筛选弹层；对象页与系统设置共用 6 组 28 枚页签条，顶栏只留总览 / 事件日志 / 系统设置；新增 /host 与 /system/diagnostics；72 帧 43 路由 220 两档逐页验收 issues=0（详见下方 2027-01-02 历史条）。
 
-当前待办：现役 **26.15.5**（部署 6bb9127bd，git/web_git 同一提交，18 项全量门禁全绿、CI 双绿（Code Quality Check 9 job + Build and Release 11 job），/api/version 26.15.5 / git 6bb9127bd / web_index 94ade708…）｜最终视觉基线 screens.html 72 帧已全部落成并有页类闸：object 45 / global 11 / system-settings 4 / app-unlisted 4 / overlay-state 6 / standalone 2；N72–N76 待验收、N77 已完成｜下一动作：待用户验收 N72–N76 与 U1（F1 已完成、F2/F3 已于 2027-01-02 补 220 两档巡检）；剩余 TODO 进行中 N16、挂账 11 条按表推进。
+当前待办：现役 **26.15.5**（部署 6bb9127bd，git/web_git 同一提交，18 项全量门禁全绿、CI 双绿（Code Quality Check 9 job + Build and Release 11 job），/api/version 26.15.5 / git 6bb9127bd / web_index 94ade708…）｜最终视觉基线 screens.html 72 帧已全部落成并有页类闸：object 45 / global 11 / system-settings 4 / app-unlisted 4 / overlay-state 6 / standalone 2；N72–N76 待验收、N77 已完成｜下一动作：待用户验收 N72–N76 与 U1（F1 已完成、F2/F3 已于 2027-01-02 补 220 两档巡检）；剩余 TODO 进行中 0（N16 已按历史记录改待验收）、挂账 11 条按表推进。
 
 历史 2027-01-02（N72–N77 最终视觉基线落成 + 26.15.5，6bb9127b）：
 ① 左栏对象树：object_tree.ts 重排为 5 组 21 行（链路 4 / 设备·接口 3 / 策略 5 / 应用·已启用 5 / 服务 4），未启用应用不入树；删系统 / 快捷组与「全部页面」兜底，旧入口落对象页分区或顶栏系统设置。
