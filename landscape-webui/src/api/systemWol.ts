@@ -26,6 +26,7 @@ export interface WolSnapshot {
   devices: WolDevice[];
   ifaces: WolIface[];
   supported: boolean;
+  online_macs?: string[];
 }
 
 export interface WolDeviceInput {

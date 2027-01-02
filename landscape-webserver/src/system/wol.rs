@@ -29,6 +29,7 @@ use crate::error::{LandscapeApiError, LandscapeApiResult};
 const CONFIG_FILE: &str = "wol.json";
 const DEFAULT_PORT: u16 = 9;
 const MAX_NAME: usize = 64;
+const WAKE_PACKETS: u32 = 3;
 
 static LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
@@ -71,6 +72,7 @@ pub struct WolSnapshot {
     pub devices: Vec<WolDevice>,
     pub ifaces: Vec<WolIface>,
     pub supported: bool,
+    pub online_macs: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -226,6 +228,38 @@ async fn list_ifaces() -> Result<Vec<WolIface>, String> {
     Ok(ifaces)
 }
 
+/// 读取内核邻居表（ARP）里已学会的 MAC，用于页面区分在线 / 离线。
+async fn list_online_macs() -> Vec<String> {
+    if !cfg!(target_os = "linux") {
+        return vec![];
+    }
+    let Ok((code, out, _)) = run_timeout("ip", &["-4", "neigh", "show"], 5).await else {
+        return vec![];
+    };
+    if code != 0 {
+        return vec![];
+    }
+    let mut macs = Vec::new();
+    for line in out.lines() {
+        if line.contains("FAILED") || line.contains("INCOMPLETE") {
+            continue;
+        }
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        let Some(idx) = tokens.iter().position(|t| *t == "lladdr") else {
+            continue;
+        };
+        let Some(mac) = tokens.get(idx + 1) else {
+            continue;
+        };
+        if let Ok(mac) = normalize_mac(mac) {
+            macs.push(mac);
+        }
+    }
+    macs.sort();
+    macs.dedup();
+    macs
+}
+
 async fn iface_broadcast(iface: &str) -> Result<(Ipv4Addr, Ipv4Addr), String> {
     let (code, out, err) = run_timeout("ip", &["-4", "-o", "addr", "show", "dev", iface], 5)
         .await
@@ -257,10 +291,13 @@ async fn send_magic(device: &WolDevice) -> Result<WolWakeResult, String> {
     let socket = UdpSocket::bind((local, 0)).await.map_err(|e| format!("绑定 UDP 失败：{e}"))?;
     socket.set_broadcast(true).map_err(|e| format!("开启广播失败：{e}"))?;
     let target = format!("{broadcast}:{}", device.port);
-    socket
-        .send_to(&magic_packet(mac), &target)
-        .await
-        .map_err(|e| format!("发送魔术包失败：{e}"))?;
+    let packet = magic_packet(mac);
+    for index in 0..WAKE_PACKETS {
+        socket.send_to(&packet, &target).await.map_err(|e| format!("发送魔术包失败：{e}"))?;
+        if index + 1 < WAKE_PACKETS {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+    }
     Ok(WolWakeResult {
         sent: true,
         mac: device.mac.clone(),
@@ -280,10 +317,12 @@ async fn send_magic(device: &WolDevice) -> Result<WolWakeResult, String> {
 pub async fn get_wol() -> LandscapeApiResult<WolSnapshot> {
     let config = load_config();
     let ifaces = list_ifaces().await.unwrap_or_default();
+    let online_macs = list_online_macs().await;
     LandscapeApiResp::success(WolSnapshot {
         devices: config.devices,
         ifaces,
         supported: cfg!(target_os = "linux"),
+        online_macs,
     })
 }
 

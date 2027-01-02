@@ -10,31 +10,53 @@ import {
   type WolDeviceInput,
   type WolSnapshot,
 } from "@/api/systemWol";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import {
+  NAlert,
   NButton,
+  NDrawer,
+  NDrawerContent,
   NInput,
   NInputNumber,
   NPopconfirm,
   NSelect,
+  NSpin,
   useMessage,
 } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import { errorText, notifyError } from "@/lib/http/error";
+import { IfaceZoneType } from "@landscape-router/types/api/schemas";
+import { get_runtime_ip_addresses } from "@/api/services/ip_config";
+import { lan_label, pick_ipv4 } from "@/lib/rail/link_rows";
+import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
+import { useIfaceNodeStore } from "@/stores/iface_node";
+
+type WolFilter = "all" | "online" | "offline";
 
 const { t } = useI18n();
 const message = useMessage();
+const store = useIfaceNodeStore();
 
 const snapshot = ref<WolSnapshot>({
   devices: [],
   ifaces: [],
   supported: true,
+  online_macs: [],
 });
 const loading = ref(true);
 const loadError = ref("");
 const saving = ref(false);
 const wakingIds = ref<Set<string>>(new Set());
+const showEditor = ref(false);
 const editingId = ref<string | null>(null);
+const filter = ref<WolFilter>("all");
+const lastRefreshAt = ref("");
+const lanIp = ref<string | null>(null);
+const cooldownUntil = reactive<Record<string, number>>({});
+const clock = ref(Date.now());
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 const form = reactive<WolDeviceInput>({
   name: "",
@@ -50,6 +72,51 @@ const ifaceOptions = computed(() =>
   })),
 );
 
+const onlineSet = computed(
+  () =>
+    new Set((snapshot.value.online_macs ?? []).map((mac) => mac.toUpperCase())),
+);
+
+function isOnline(device: WolDevice): boolean {
+  return onlineSet.value.has(device.mac.toUpperCase());
+}
+
+const onlineCount = computed(
+  () => snapshot.value.devices.filter((d) => isOnline(d)).length,
+);
+const offlineCount = computed(
+  () => snapshot.value.devices.length - onlineCount.value,
+);
+const filteredDevices = computed(() => {
+  if (filter.value === "online") {
+    return snapshot.value.devices.filter((d) => isOnline(d));
+  }
+  if (filter.value === "offline") {
+    return snapshot.value.devices.filter((d) => !isOnline(d));
+  }
+  return snapshot.value.devices;
+});
+
+const lanCrumb = computed(() => lan_label(lanIp.value));
+
+const filterTabs = computed(() => [
+  {
+    key: "all" as WolFilter,
+    label: t("wol.filter_all"),
+    n: snapshot.value.devices.length,
+  },
+  {
+    key: "online" as WolFilter,
+    label: t("wol.filter_online"),
+    n: onlineCount.value,
+  },
+  {
+    key: "offline" as WolFilter,
+    label: t("wol.filter_offline"),
+    n: offlineCount.value,
+  },
+]);
+
 const canSave = computed(
   () =>
     snapshot.value.supported &&
@@ -59,11 +126,37 @@ const canSave = computed(
     form.port > 0,
 );
 
-async function refresh() {
-  loading.value = true;
+function syncTopbar() {
+  set_page_object(t("wol.crumb_parent"), lanCrumb.value);
+  set_page_topbar({ meta: [t("wol.topbar_note")] });
+}
+
+async function loadLanIp() {
+  await store.UPDATE_INFO().catch(() => undefined);
+  const bridge = store.visible_net_devs.find(
+    (d) => d.dev_kind === "bridge" && d.zone_type === IfaceZoneType.lan,
+  );
+  if (!bridge) {
+    lanIp.value = null;
+    return;
+  }
+  const addrs = await get_runtime_ip_addresses(bridge.name).catch(() => null);
+  lanIp.value = pick_ipv4(addrs);
+}
+
+function stampNow() {
+  const d = new Date();
+  lastRefreshAt.value = `${String(d.getHours()).padStart(2, "0")}:${String(
+    d.getMinutes(),
+  ).padStart(2, "0")}`;
+}
+
+async function load(silent = false) {
+  if (!silent) loading.value = true;
   loadError.value = "";
   try {
-    snapshot.value = await get_wol();
+    const next = await get_wol();
+    snapshot.value = { ...next, online_macs: next.online_macs ?? [] };
     if (!form.iface && snapshot.value.ifaces.length > 0) {
       form.iface = snapshot.value.ifaces[0].name;
     }
@@ -73,14 +166,44 @@ async function refresh() {
     ) {
       form.iface = snapshot.value.ifaces[0]?.name ?? "";
     }
+    stampNow();
   } catch (error) {
     loadError.value = errorText(error);
   } finally {
-    loading.value = false;
+    await loadLanIp();
+    syncTopbar();
+    if (!silent) loading.value = false;
   }
 }
 
-onMounted(refresh);
+function ensureClock() {
+  if (clockTimer !== null) return;
+  clockTimer = window.setInterval(() => {
+    clock.value = Date.now();
+    const active = Object.values(cooldownUntil).some(
+      (until) => until > clock.value,
+    );
+    if (!active && clockTimer !== null) {
+      window.clearInterval(clockTimer);
+      clockTimer = null;
+    }
+  }, 1000);
+}
+
+onMounted(() => {
+  syncTopbar();
+  void load(false);
+  pollTimer = window.setInterval(() => {
+    void load(true);
+  }, 15000);
+});
+
+onBeforeUnmount(() => {
+  if (clockTimer !== null) window.clearInterval(clockTimer);
+  if (pollTimer !== null) window.clearInterval(pollTimer);
+  clear_page_object();
+  clear_page_topbar();
+});
 
 function resetForm() {
   editingId.value = null;
@@ -90,12 +213,18 @@ function resetForm() {
   form.iface = snapshot.value.ifaces[0]?.name ?? "";
 }
 
-function editDevice(device: WolDevice) {
+function openCreate() {
+  resetForm();
+  showEditor.value = true;
+}
+
+function openEdit(device: WolDevice) {
   editingId.value = device.id;
   form.name = device.name;
   form.mac = device.mac;
   form.iface = device.iface;
   form.port = device.port;
+  showEditor.value = true;
 }
 
 function normalizeMac(value: string): string {
@@ -124,8 +253,9 @@ async function save() {
       await create_wol_device(payload);
       message.success(t("wol.saved_create"));
     }
+    showEditor.value = false;
     resetForm();
-    await refresh();
+    await load(true);
   } catch (error) {
     notifyError(message, error);
   } finally {
@@ -133,25 +263,39 @@ async function save() {
   }
 }
 
-async function remove(device: WolDevice) {
+async function remove() {
+  const id = editingId.value;
+  if (!id) return;
   try {
-    await delete_wol_device(device.id);
-    if (editingId.value === device.id) resetForm();
+    await delete_wol_device(id);
     message.success(t("wol.deleted"));
-    await refresh();
+    showEditor.value = false;
+    resetForm();
+    await load(true);
   } catch (error) {
     notifyError(message, error);
   }
 }
 
+function canWake(device: WolDevice): boolean {
+  return (
+    !wakingIds.value.has(device.id) &&
+    !((cooldownUntil[device.id] ?? 0) > clock.value)
+  );
+}
+
 async function wake(device: WolDevice) {
+  if (!canWake(device)) return;
   wakingIds.value = new Set(wakingIds.value).add(device.id);
   try {
     const result = await wake_wol_device(device.id);
     message.success(
       t("wol.wake_sent", { target: result.target, mac: result.mac }),
     );
-    await refresh();
+    cooldownUntil[device.id] = Date.now() + 30000;
+    clock.value = Date.now();
+    ensureClock();
+    await load(true);
   } catch (error) {
     notifyError(message, error);
   } finally {
@@ -161,114 +305,187 @@ async function wake(device: WolDevice) {
   }
 }
 
-function formatTime(seconds: number): string {
+function formatLastWoken(seconds: number): string {
   if (!seconds) return "—";
   const date = new Date(seconds * 1000);
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
+}
+
+function broadcastOf(device: WolDevice): string {
+  const iface = snapshot.value.ifaces.find((i) => i.name === device.iface);
+  if (!iface || !iface.broadcast) return "—";
+  return `${iface.broadcast}:${device.port}`;
+}
+
+function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
+  if (isOnline(device)) {
+    return { label: t("wol.status_online"), tone: "ok" };
+  }
+  if (device.last_woken_at > 0) {
+    return { label: t("wol.status_woken"), tone: "ok" };
+  }
+  return { label: t("wol.status_offline"), tone: "off" };
 }
 </script>
 
 <template>
-  <div class="pg-page">
+  <div class="pg-page wol-page">
     <div class="pg-head">
       <div>
-        <h1 class="pg-title">{{ t("wol.title") }}</h1>
+        <h2 class="pg-title">{{ t("wol.title") }}</h2>
         <div class="pg-lede">{{ t("wol.lede") }}</div>
       </div>
-      <PageFresh @refresh="refresh" />
+      <PageFresh @refresh="load(false)" />
     </div>
 
-    <div v-if="loadError" class="wol-alert">{{ loadError }}</div>
-    <div v-if="!snapshot.supported" class="wol-alert">
+    <n-alert v-if="loadError" type="error" class="wol-alert">
+      <span>{{ t("wol.load_error", { err: loadError }) }}</span>
+      <button type="button" class="wol-act" @click="load(false)">
+        {{ t("common.retry") }}
+      </button>
+    </n-alert>
+    <n-alert v-if="!snapshot.supported" type="warning" class="wol-alert">
       {{ t("wol.unsupported") }}
+    </n-alert>
+
+    <div class="wol-panel">
+      <div class="wol-panel__bar">
+        <button
+          v-for="tab in filterTabs"
+          :key="tab.key"
+          type="button"
+          class="list-chip"
+          :class="{ 'is-on': filter === tab.key }"
+          @click="filter = tab.key"
+        >
+          {{ tab.label }} {{ tab.n }}
+        </button>
+        <span class="wol-panel__sp"></span>
+        <span class="wol-panel__meta">
+          {{
+            t("wol.show_count", {
+              shown: filteredDevices.length,
+              total: snapshot.devices.length,
+            })
+          }}
+          · {{ t("wol.meta_wait") }}
+        </span>
+      </div>
+
+      <div class="wol-thead">
+        <span class="wol-c-device">{{ t("wol.col_device") }}</span>
+        <span class="wol-c-mac">{{ t("wol.col_mac") }}</span>
+        <span class="wol-c-bcast">{{ t("wol.col_broadcast") }}</span>
+        <span class="wol-c-last">{{ t("wol.col_last_wake") }}</span>
+        <span class="wol-c-status">{{ t("wol.col_status") }}</span>
+        <span class="wol-c-act">{{ t("wol.col_actions") }}</span>
+      </div>
+
+      <div v-if="loading" class="wol-empty-state">
+        <n-spin size="small" :description="t('common.loading')" />
+      </div>
+      <div v-else-if="filteredDevices.length === 0" class="wol-empty-state">
+        <p>
+          {{
+            snapshot.devices.length === 0
+              ? t("wol.empty")
+              : t("wol.empty_filter")
+          }}
+        </p>
+        <button type="button" class="wol-act" @click="openCreate">
+          {{ t("wol.add_device") }}
+        </button>
+      </div>
+      <div
+        v-for="device in filteredDevices"
+        :key="device.id"
+        class="wol-row"
+        :class="{ 'is-on': editingId === device.id && showEditor }"
+        @click="openEdit(device)"
+      >
+        <span class="wol-c-device" :data-label="t('wol.col_device')">{{
+          device.name
+        }}</span>
+        <span class="wol-c-mac" :data-label="t('wol.col_mac')">{{
+          device.mac
+        }}</span>
+        <span class="wol-c-bcast" :data-label="t('wol.col_broadcast')">{{
+          broadcastOf(device)
+        }}</span>
+        <span class="wol-c-last" :data-label="t('wol.col_last_wake')">{{
+          formatLastWoken(device.last_woken_at)
+        }}</span>
+        <span class="wol-c-status" :data-label="t('wol.col_status')">
+          <i class="wol-dot" :class="`is-${statusOf(device).tone}`"></i
+          >{{ statusOf(device).label }}
+        </span>
+        <span class="wol-c-act" :data-label="t('wol.col_actions')">
+          <button
+            type="button"
+            class="wol-act"
+            :disabled="!canWake(device)"
+            @click.stop="wake(device)"
+          >
+            {{ t("wol.wake") }}
+          </button>
+        </span>
+      </div>
+
+      <div class="wol-panel__foot">
+        <span>
+          {{
+            t("wol.show_count", {
+              shown: filteredDevices.length,
+              total: snapshot.devices.length,
+            })
+          }}
+        </span>
+        <span>{{
+          t("wol.recent_update", { time: lastRefreshAt || "—" })
+        }}</span>
+        <span class="wol-panel__sp"></span>
+        <button type="button" class="wol-act" @click="openCreate">
+          {{ t("wol.add_device") }}
+        </button>
+        <span>{{ t("wol.action_right") }}</span>
+      </div>
     </div>
 
-    <div class="wol-grid">
-      <section class="pg-card wol-main">
-        <div class="wol-card-head">
-          <div>
-            <strong>{{ t("wol.list_title") }}</strong>
-            <span class="wol-sub">{{ t("wol.list_desc") }}</span>
-          </div>
-          <span class="wol-count">{{
-            t("wol.count", { n: snapshot.devices.length })
-          }}</span>
+    <div class="wol-notes">
+      <div class="wol-notes__head">
+        <span class="t">{{ t("wol.notes_title") }}</span>
+        <span class="s">{{ t("wol.notes_sub") }}</span>
+      </div>
+      <div class="wol-notes__grid">
+        <div class="wol-note">
+          <b>{{ t("wol.note_entry_t") }}</b>
+          <p>{{ t("wol.note_entry_b") }}</p>
         </div>
-
-        <div class="wol-table-wrap">
-          <table class="wol-table">
-            <thead>
-              <tr>
-                <th>{{ t("wol.col_name") }}</th>
-                <th>{{ t("wol.col_mac") }}</th>
-                <th>{{ t("wol.col_iface") }}</th>
-                <th class="num">{{ t("wol.col_port") }}</th>
-                <th>{{ t("wol.col_last") }}</th>
-                <th class="act">{{ t("wol.col_actions") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="device in snapshot.devices" :key="device.id">
-                <td class="name" :title="device.name">{{ device.name }}</td>
-                <td class="mono">{{ device.mac }}</td>
-                <td class="mono">{{ device.iface }}</td>
-                <td class="num">{{ device.port }}</td>
-                <td class="time">{{ formatTime(device.last_woken_at) }}</td>
-                <td class="act">
-                  <div class="wol-actions">
-                    <button
-                      type="button"
-                      class="list-act is-muted"
-                      :disabled="wakingIds.has(device.id)"
-                      @click="wake(device)"
-                    >
-                      {{ t("wol.wake") }}
-                    </button>
-                    <button
-                      type="button"
-                      class="list-act is-muted"
-                      @click="editDevice(device)"
-                    >
-                      {{ t("wol.edit") }}
-                    </button>
-                    <n-popconfirm @positive-click="remove(device)">
-                      <template #trigger>
-                        <button type="button" class="list-act is-danger">
-                          {{ t("common.delete") }}
-                        </button>
-                      </template>
-                      {{ t("wol.delete_confirm", { name: device.name }) }}
-                    </n-popconfirm>
-                  </div>
-                </td>
-              </tr>
-              <tr v-if="!loading && snapshot.devices.length === 0">
-                <td colspan="6">
-                  <div class="wol-empty">{{ t("wol.empty") }}</div>
-                </td>
-              </tr>
-              <tr v-if="loading">
-                <td colspan="6">
-                  <n-spin size="small" :description="t('common.loading')" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="wol-note">
+          <b>{{ t("wol.note_act_t") }}</b>
+          <p>{{ t("wol.note_act_b") }}</p>
         </div>
-      </section>
-
-      <section class="pg-card wol-form-card">
-        <div class="wol-card-head">
-          <div>
-            <strong>{{
-              editingId ? t("wol.edit_title") : t("wol.add_title")
-            }}</strong>
-            <span class="wol-sub">{{ t("wol.form_desc") }}</span>
-          </div>
+        <div class="wol-note">
+          <b>{{ t("wol.note_edge_t") }}</b>
+          <p>{{ t("wol.note_edge_b") }}</p>
         </div>
+      </div>
+    </div>
 
+    <n-drawer
+      v-model:show="showEditor"
+      placement="right"
+      width="min(420px, 100vw)"
+    >
+      <n-drawer-content
+        :title="editingId ? t('wol.edit_title') : t('wol.add_title')"
+        closable
+      >
         <div class="wol-form">
+          <div class="wol-form-note">{{ t("wol.form_desc") }}</div>
           <label class="wol-field">
             <span>{{ t("wol.field_name") }}</span>
             <n-input
@@ -303,209 +520,239 @@ function formatTime(seconds: number): string {
               :show-button="false"
             />
           </label>
-
-          <div v-if="ifaceOptions.length === 0" class="wol-form-hint">
+          <div v-if="ifaceOptions.length === 0" class="wol-form-note">
             {{ t("wol.no_iface") }}
           </div>
-
-          <div class="wol-form-actions">
-            <n-button v-if="editingId" size="small" @click="resetForm">{{
-              t("common.cancel")
-            }}</n-button>
+        </div>
+        <template #footer>
+          <div class="wol-drawer-actions">
+            <n-popconfirm v-if="editingId" @positive-click="remove">
+              <template #trigger>
+                <n-button size="small" type="error" ghost>
+                  {{ t("common.delete") }}
+                </n-button>
+              </template>
+              {{
+                t("wol.delete_confirm", {
+                  name: form.name || t("wol.field_name"),
+                })
+              }}
+            </n-popconfirm>
+            <span class="wol-panel__sp"></span>
+            <n-button size="small" @click="showEditor = false">
+              {{ t("common.cancel") }}
+            </n-button>
             <n-button
               size="small"
               type="primary"
               :loading="saving"
               :disabled="!canSave"
               @click="save"
-              >{{
-                editingId ? t("common.save") : t("wol.add_action")
-              }}</n-button
             >
+              {{ editingId ? t("common.save") : t("wol.add_action") }}
+            </n-button>
           </div>
-        </div>
-      </section>
-    </div>
+        </template>
+      </n-drawer-content>
+    </n-drawer>
   </div>
 </template>
 
 <style scoped>
+.wol-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .wol-alert {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid
-    color-mix(in srgb, var(--hig-warn) 40%, var(--hig-separator));
-  border-radius: var(--hig-r-ctl);
-  background: color-mix(in srgb, var(--hig-warn) 8%, var(--hig-card));
-  color: var(--hig-text2);
-  font-size: 13px;
-  line-height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-
-.wol-grid {
+.wol-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 14px;
+}
+.wol-panel__bar {
+  flex: 0 0 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
+}
+.wol-panel__sp {
+  flex: 1;
+}
+.wol-panel__meta {
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+  white-space: nowrap;
+}
+.wol-thead,
+.wol-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 16px;
-  align-items: start;
-}
-
-.wol-main,
-.wol-form-card {
+  grid-template-columns: 240px 200px 220px 180px 140px minmax(0, 1fr);
+  align-items: center;
+  padding: 0 20px;
   min-width: 0;
 }
-
-.wol-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--hig-separator);
-}
-
-.wol-card-head strong {
-  display: block;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--hig-text);
-}
-
-.wol-sub {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--hig-text3);
-}
-
-.wol-count {
-  margin-left: auto;
-  flex: none;
-  font-size: 12px;
-  color: var(--hig-text3);
-  white-space: nowrap;
-}
-
-.wol-table-wrap {
-  margin: 0;
-  overflow-x: auto;
-}
-
-.wol-table {
-  width: 100%;
-  min-width: 640px;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.wol-table th {
+.wol-thead {
+  flex: 0 0 36px;
   height: 36px;
-  padding: 0 12px;
-  background: var(--hig-field);
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text3);
+  background: var(--v0-line2, #f4f6f8);
+  color: var(--v0-faint, #98a1ad);
   font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
 }
-
-.wol-table th:first-child,
-.wol-table td:first-child {
-  padding-left: 20px;
+.wol-row {
+  min-height: 100px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
+  font-size: 13px;
+  color: var(--v0-txt, #161b23);
+  cursor: pointer;
 }
-
-.wol-table th:last-child,
-.wol-table td:last-child {
-  padding-right: 20px;
+.wol-row:hover,
+.wol-row.is-on {
+  background: var(--v0-hover, #f7f9fc);
 }
-
-.wol-table td {
-  height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--hig-separator);
-  color: var(--hig-text2);
-  vertical-align: middle;
-}
-
-.wol-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.wol-table th:nth-child(1) {
-  width: 20%;
-}
-
-.wol-table th:nth-child(2) {
-  width: 20%;
-}
-
-.wol-table th:nth-child(3) {
-  width: 12%;
-}
-
-.wol-table th:nth-child(4) {
-  width: 8%;
-}
-
-.wol-table th:nth-child(5) {
-  width: 20%;
-}
-
-.wol-table th:nth-child(6) {
-  width: 20%;
-}
-
-.wol-table .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.wol-table .act {
-  text-align: right;
-}
-
-.wol-table .mono {
-  font-family: var(--hig-font-mono, "Fira Code", monospace);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.wol-table .name {
-  color: var(--hig-text);
+.wol-thead > span,
+.wol-row > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  padding-right: 12px;
 }
-
-.wol-table .time {
-  color: var(--hig-text3);
+.wol-c-mac,
+.wol-c-bcast {
+  font-family: var(--hig-font-mono, "Fira Code", monospace);
+  font-size: 12px;
+}
+.wol-c-last {
+  color: var(--v0-mut, #6a7480);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
-
-.wol-actions {
-  display: flex;
-  justify-content: flex-end;
+.wol-c-status {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 20px;
+}
+.wol-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+  background: var(--v0-faint, #98a1ad);
+}
+.wol-dot.is-ok {
+  background: #16a34a;
+}
+.wol-dot.is-off {
+  background: var(--v0-faint, #98a1ad);
+}
+.wol-c-act {
+  text-align: left;
+}
+.wol-act {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--v0-acc, #2563eb);
+  cursor: pointer;
+  text-decoration: none;
   white-space: nowrap;
 }
-
-.wol-empty {
-  padding: 22px 0;
-  text-align: center;
-  color: var(--hig-text3);
+.wol-act:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.wol-act:disabled {
+  color: var(--v0-faint, #98a1ad);
+  cursor: not-allowed;
+}
+.wol-panel__foot {
+  flex: 0 0 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  border-top: 1px solid var(--v0-line2, #eef0f3);
+  color: var(--v0-faint, #98a1ad);
+  font-size: 12px;
+}
+.wol-empty-state {
+  padding: 32px 20px;
+  color: var(--v0-mut, #6a7480);
   font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-
-.wol-form {
-  padding-top: 12px;
+.wol-empty-state p {
+  margin: 0;
 }
-
+.wol-notes {
+  flex: 0 0 auto;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 14px;
+  padding: 12px 20px 16px;
+}
+.wol-notes__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.wol-notes__head .t {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--v0-txt, #161b23);
+}
+.wol-notes__head .s {
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+}
+.wol-notes__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.wol-note {
+  min-height: 132px;
+  padding: 12px 16px;
+  border: 1px solid #f1e1cf;
+  border-radius: 10px;
+  background: #fbf3e9;
+  color: #7c4a24;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.wol-note b {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: #8a4b22;
+  margin-bottom: 4px;
+}
+.wol-note p {
+  margin: 0;
+}
+.wol-form-note {
+  margin-bottom: 12px;
+  color: var(--v0-faint, #98a1ad);
+  font-size: 12px;
+  line-height: 18px;
+}
 .wol-field {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
@@ -513,30 +760,110 @@ function formatTime(seconds: number): string {
   gap: 12px;
   margin-bottom: 12px;
   font-size: 13px;
-  color: var(--hig-text2);
+  color: var(--v0-txt, #161b23);
 }
-
-.wol-field > span {
-  text-align: left;
-}
-
-.wol-form-hint {
-  margin: -2px 0 12px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--hig-text3);
-}
-
-.wol-form-actions {
+.wol-drawer-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
-  padding-top: 4px;
+  width: 100%;
 }
-
+@media (min-width: 1520px) {
+  .pg-page.wol-page {
+    height: 100%;
+    min-height: 0;
+  }
+}
+@media (max-width: 1519px) {
+  .pg-page.wol-page {
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .wol-panel {
+    overflow-x: auto;
+  }
+  .wol-thead,
+  .wol-row {
+    min-width: 980px;
+  }
+}
 @media (max-width: 1100px) {
-  .wol-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .wol-thead {
+    display: none;
+  }
+  .wol-panel {
+    overflow-x: visible;
+  }
+  .wol-row {
+    min-width: 0;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "device status"
+      "mac mac"
+      "bcast bcast"
+      "last act";
+    gap: 4px 12px;
+    padding: 12px 16px;
+  }
+  .wol-row > span {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: break-all;
+    padding-right: 0;
+  }
+  .wol-row > span::before {
+    content: attr(data-label) " ";
+    color: var(--v0-faint, #98a1ad);
+    font-family: inherit;
+    font-size: 12px;
+  }
+  .wol-c-device {
+    grid-area: device;
+  }
+  .wol-c-device::before {
+    content: none !important;
+  }
+  .wol-c-mac {
+    grid-area: mac;
+  }
+  .wol-c-bcast {
+    grid-area: bcast;
+  }
+  .wol-c-last {
+    grid-area: last;
+  }
+  .wol-c-status {
+    grid-area: status;
+  }
+  .wol-c-status::before {
+    content: none !important;
+  }
+  .wol-c-act {
+    grid-area: act;
+    justify-self: end;
+  }
+  .wol-c-act::before {
+    content: none !important;
+  }
+  .wol-notes__grid {
+    grid-template-columns: 1fr;
+  }
+  .wol-panel__bar {
+    height: auto;
+    min-height: 58px;
+    flex-wrap: wrap;
+    padding: 8px 16px;
+  }
+  .wol-panel__meta {
+    white-space: normal;
+  }
+  .wol-panel__foot {
+    height: auto;
+    min-height: 42px;
+    flex-wrap: wrap;
+    padding: 8px 16px;
   }
 }
 </style>

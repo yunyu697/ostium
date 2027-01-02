@@ -875,10 +875,6 @@ R-28cb16e9	views/Topology.vue	.pg-sel__rows	gap:6px
 R-28cb16e9	views/Topology.vue	.pg-tools	gap:2px
 R-28cb16e9	views/Topology.vue	.pg-tools	padding:2px
 R-28cb16e9	views/Topology.vue	.pg-tools button	padding:10px
-R-28cb16e9	views/WakeOnLan.vue	.wol-alert	padding:10px
-R-28cb16e9	views/WakeOnLan.vue	.wol-empty	padding:22px
-R-28cb16e9	views/WakeOnLan.vue	.wol-form-hint	margin:-2px
-R-28cb16e9	views/WakeOnLan.vue	.wol-sub	margin-top:2px
 R-28cb16e9	views/WanFailover.vue	.wf-event-item	padding:10px
 R-28cb16e9	views/WanFailover.vue	.wf-kpi	gap:2px
 R-28cb16e9	views/WanFailover.vue	.wf-link-card	padding:14px
@@ -1546,7 +1542,5 @@ R-937f462e	views/status/RoutingForward.vue	svg[viewBox=0 0 24 24]	<path d=>æ‰‹å†
 R-ee98c0ed	views/FlowDetail.vue	.rule-table td	padding:16px
 R-ee98c0ed	views/FlowDetail.vue	.rule-table th	padding:16px
 R-ee98c0ed	views/LinkSettings.vue	.ls-trow--42	height:42px
-R-ee98c0ed	views/WakeOnLan.vue	.wol-table th:first-child, .wol-table td:first-child	padding-left:20px
-R-ee98c0ed	views/WakeOnLan.vue	.wol-table th:last-child, .wol-table td:last-child	padding-right:20px
 R-ee98c0ed	views/domain/DdnsJobs.vue	.ddns-detail-table th, .ddns-detail-table td	padding:10px
 R-ee98c0ed	views/domain/DdnsJobs.vue	.ddns-detail-table th, .ddns-detail-table td	padding:8px
