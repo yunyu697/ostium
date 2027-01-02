@@ -660,9 +660,9 @@ watch(selectedIface, (value) => {
 });
 
 onMounted(() => {
-  ifaceNodeStore.UPDATE_INFO();
+  void ifaceNodeStore.UPDATE_INFO().catch(() => {});
   topologyMetrics.active = true;
-  topologyMetrics.UPDATE_INFO();
+  void topologyMetrics.UPDATE_INFO()?.catch(() => {});
   // 从其它页进入时接口数据通常已在 store 里：watch 不会为初值触发，
   // nodes-initialized 也可能不再发，所以在挂载后主动做一次首帧适配。
   void fitOnInitialRender();

@@ -14,6 +14,7 @@ export const useTopologyMetricsStore = defineStore("topology_metrics", () => {
       .then((stats) => {
         iface_stats.value = stats;
       })
+      .catch(() => {})
       .finally(() => {
         pending = undefined;
       });
