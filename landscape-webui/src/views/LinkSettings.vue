@@ -72,8 +72,9 @@ import type {
 } from "@landscape-router/types/api/schemas";
 import { WanLink } from "@/lib/wan/wan_link";
 import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const message = useMessage();
@@ -613,12 +614,69 @@ async function exportCurrent() {
   }
 }
 
+/* 视觉基线 f-t4：状态行、未保存提示与放弃/保存按钮在顶条，宽屏隐藏页内重复页头。 */
+watch(
+  () => [
+    link.value?.name,
+    link.value?.attach_iface_name,
+    stateText.value,
+    stateDot.value,
+    connText.value,
+    changeKeys.value.length,
+    changeLabels.value,
+    saving.value,
+    locale.value,
+  ],
+  () => {
+    if (!link.value) {
+      clear_page_topbar();
+      return;
+    }
+    const tone = stateDot.value;
+    const dirty = changeKeys.value.length > 0;
+    set_page_topbar({
+      statusText: `${stateText.value} · ${t("link_settings.mini_conn", {
+        d: connText.value,
+      })}`,
+      statusTone: tone === "g" ? "idle" : tone,
+      meta: [link.value.attach_iface_name],
+      metrics: [],
+      note: dirty
+        ? t("link_settings.dirty_n", { n: changeKeys.value.length })
+        : t("link_settings.saved_none"),
+      actions: [
+        {
+          key: "discard",
+          label: t("link_settings.discard"),
+          disabled: saving.value || !dirty,
+          onClick: discard,
+        },
+        {
+          key: "save",
+          label: saving.value
+            ? t("link_settings.saving")
+            : t("link_settings.save_apply"),
+          primary: true,
+          disabled: !dirty || saving.value,
+          loading: saving.value,
+          onClick: save,
+        },
+      ],
+      refresh: null,
+    });
+  },
+  { immediate: true },
+);
+
 onMounted(load);
 watch(linkId, () => {
   link.value = null;
   load();
 });
-onBeforeUnmount(clear_page_object);
+onBeforeUnmount(() => {
+  clear_page_object();
+  clear_page_topbar();
+});
 </script>
 
 <template>
