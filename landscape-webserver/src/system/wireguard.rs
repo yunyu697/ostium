@@ -56,6 +56,10 @@ pub struct WireGuardConfig {
     pub updated_at: u64,
 }
 
+fn default_enabled() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WireGuardPeer {
     pub id: String,
@@ -64,6 +68,8 @@ pub struct WireGuardPeer {
     pub private_key: String,
     pub tunnel_ip: String,
     pub created_at: u64,
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -88,6 +94,7 @@ pub struct WireGuardPeerView {
     pub tx_bytes: u64,
     pub online: bool,
     pub exportable: bool,
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -104,6 +111,8 @@ pub struct WireGuardStatus {
     pub public_key: String,
     pub server_address: String,
     pub listen_port: u16,
+    pub iface_rx_bytes: u64,
+    pub iface_tx_bytes: u64,
     pub config: WireGuardConfigView,
     pub peers: Vec<WireGuardPeerView>,
     pub ifaces: Vec<WireGuardIface>,
@@ -127,6 +136,16 @@ pub struct WireGuardConfigInput {
 #[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
 pub struct WireGuardPeerInput {
     pub name: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
+pub struct WireGuardPeerEnabledInput {
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
+pub struct WireGuardConfigImportInput {
+    pub content: String,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -197,7 +216,16 @@ fn parse_system_conf(raw: &str) -> WireGuardConfig {
     let mut current: Option<WireGuardPeer> = None;
     for line in raw.lines() {
         let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(comment) = line.strip_prefix('#') {
+            if section == "[Peer]"
+                && let Some(peer) = current.as_mut()
+                && peer.name.is_empty()
+            {
+                peer.name = comment.trim().to_string();
+            }
             continue;
         }
         if line.starts_with('[') {
@@ -213,6 +241,7 @@ fn parse_system_conf(raw: &str) -> WireGuardConfig {
                     private_key: String::new(),
                     tunnel_ip: String::new(),
                     created_at: now_secs(),
+                    enabled: true,
                 });
             }
             continue;
@@ -325,7 +354,7 @@ fn render_conf(config: &WireGuardConfig) -> Result<String, String> {
     }
     out.push('\n');
     for peer in &config.peers {
-        if peer.public_key.is_empty() || peer.tunnel_ip.is_empty() {
+        if !peer.enabled || peer.public_key.is_empty() || peer.tunnel_ip.is_empty() {
             continue;
         }
         out.push_str("[Peer]\n");
@@ -459,10 +488,19 @@ async fn list_ifaces() -> Vec<WireGuardIface> {
         .collect()
 }
 
+fn iface_counter(name: &str) -> u64 {
+    fs::read_to_string(format!("/sys/class/net/{IFACE_NAME}/statistics/{name}"))
+        .ok()
+        .and_then(|raw| raw.trim().parse().ok())
+        .unwrap_or(0)
+}
+
 async fn status_snapshot() -> WireGuardStatus {
     let config = load_config();
     let installed = command_exists("wg").await && command_exists("wg-quick").await;
     let up = installed && interface_up().await;
+    let iface_rx_bytes = if up { iface_counter("rx_bytes") } else { 0 };
+    let iface_tx_bytes = if up { iface_counter("tx_bytes") } else { 0 };
     let public_key = if installed {
         wg_public_key(&config.private_key).await.unwrap_or_default()
     } else {
@@ -496,8 +534,9 @@ async fn status_snapshot() -> WireGuardStatus {
                 handshake_secs: handshake,
                 rx_bytes: rx,
                 tx_bytes: tx,
-                online: handshake > 0 && now.saturating_sub(handshake) <= 180,
+                online: model.enabled && handshake > 0 && now.saturating_sub(handshake) <= 180,
                 exportable: !model.private_key.is_empty(),
+                enabled: model.enabled,
             });
         }
     }
@@ -514,6 +553,7 @@ async fn status_snapshot() -> WireGuardStatus {
                     tx_bytes: 0,
                     online: false,
                     exportable: !model.private_key.is_empty(),
+                    enabled: model.enabled,
                 });
             }
         }
@@ -524,6 +564,8 @@ async fn status_snapshot() -> WireGuardStatus {
         up,
         server_address: config.address.clone(),
         listen_port: config.listen_port,
+        iface_rx_bytes,
+        iface_tx_bytes,
         public_key,
         config: WireGuardConfigView {
             address: config.address.clone(),
@@ -839,6 +881,91 @@ pub async fn down_wireguard() -> LandscapeApiResult<WireGuardStatus> {
     LandscapeApiResp::success(status_snapshot().await)
 }
 
+#[utoipa::path(
+    post,
+    path = "/wireguard/config/export",
+    tag = "System Config",
+    operation_id = "export_wireguard_config",
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<WireGuardClientConfig>)))
+)]
+pub async fn export_wireguard_config() -> LandscapeApiResult<WireGuardClientConfig> {
+    let _guard = LOCK.lock().await;
+    let config = load_config();
+    if config.private_key.trim().is_empty() {
+        return Err(LandscapeApiError::WireGuard("服务端私钥为空，无法导出配置".into()));
+    }
+    let content = render_conf(&config).map_err(LandscapeApiError::WireGuard)?;
+    LandscapeApiResp::success(WireGuardClientConfig {
+        filename: format!("{IFACE_NAME}.conf"),
+        content,
+    })
+}
+
+#[utoipa::path(
+    post,
+    path = "/wireguard/config/import",
+    tag = "System Config",
+    operation_id = "import_wireguard_config",
+    request_body = WireGuardConfigImportInput,
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<WireGuardStatus>)))
+)]
+pub async fn import_wireguard_config(
+    Json(req): Json<WireGuardConfigImportInput>,
+) -> LandscapeApiResult<WireGuardStatus> {
+    let _guard = LOCK.lock().await;
+    if !(command_exists("wg").await && command_exists("wg-quick").await) {
+        return Err(LandscapeApiError::WireGuard("WireGuard 尚未安装".into()));
+    }
+    if req.content.trim().is_empty() {
+        return Err(LandscapeApiError::WireGuard("导入的配置内容为空".into()));
+    }
+    let previous = load_config();
+    let mut next = parse_system_conf(&req.content);
+    next.updated_at = now_secs();
+    validate_config(&next).map_err(LandscapeApiError::WireGuard)?;
+    ensure_no_overlap(&next).await.map_err(LandscapeApiError::WireGuard)?;
+    if next.private_key.trim().is_empty() {
+        let (private, _) = generate_keypair().await.map_err(LandscapeApiError::WireGuard)?;
+        next.private_key = private;
+    }
+    let was_up = interface_up().await;
+    write_and_restart(&previous, &next, was_up).await.map_err(LandscapeApiError::WireGuard)?;
+    write_json(&next).map_err(LandscapeApiError::WireGuard)?;
+    LandscapeApiResp::success(status_snapshot().await)
+}
+
+#[utoipa::path(
+    post,
+    path = "/wireguard/peers/{id}/enabled",
+    tag = "System Config",
+    operation_id = "set_wireguard_peer_enabled",
+    params(("id" = String, Path, description = "对端 ID")),
+    request_body = WireGuardPeerEnabledInput,
+    responses((status = 200, description = "Success", body = inline(CommonApiResp<WireGuardStatus>)))
+)]
+pub async fn set_wireguard_peer_enabled(
+    Path(id): Path<String>,
+    Json(req): Json<WireGuardPeerEnabledInput>,
+) -> LandscapeApiResult<WireGuardStatus> {
+    let _guard = LOCK.lock().await;
+    let previous = load_config();
+    let Some(peer) = previous.peers.iter().find(|p| p.id == id) else {
+        return Err(LandscapeApiError::WireGuardNotFound("对端不存在".into()));
+    };
+    if peer.enabled == req.enabled {
+        return LandscapeApiResp::success(status_snapshot().await);
+    }
+    let mut next = previous.clone();
+    if let Some(target) = next.peers.iter_mut().find(|p| p.id == id) {
+        target.enabled = req.enabled;
+    }
+    next.updated_at = now_secs();
+    let was_up = interface_up().await;
+    write_and_restart(&previous, &next, was_up).await.map_err(LandscapeApiError::WireGuard)?;
+    write_json(&next).map_err(LandscapeApiError::WireGuard)?;
+    LandscapeApiResp::success(status_snapshot().await)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PeerExportError {
     NotFound,
@@ -901,6 +1028,7 @@ pub async fn add_wireguard_peer(
         private_key,
         tunnel_ip,
         created_at: now_secs(),
+        enabled: true,
     });
     next.updated_at = now_secs();
     let was_up = interface_up().await;
@@ -968,6 +1096,9 @@ pub fn get_wireguard_paths() -> OpenApiRouter<LandscapeApp> {
         .routes(routes!(save_wireguard_config))
         .routes(routes!(up_wireguard))
         .routes(routes!(down_wireguard))
+        .routes(routes!(export_wireguard_config))
+        .routes(routes!(import_wireguard_config))
+        .routes(routes!(set_wireguard_peer_enabled))
         .routes(routes!(add_wireguard_peer))
         .routes(routes!(delete_wireguard_peer))
         .routes(routes!(get_wireguard_peer_config))
@@ -997,6 +1128,7 @@ mod tests {
                 private_key: "y".into(),
                 tunnel_ip: "10.66.0.2".into(),
                 created_at: 1,
+                enabled: true,
             }],
             ..Default::default()
         };
@@ -1019,6 +1151,7 @@ mod tests {
                 private_key: "priv".into(),
                 tunnel_ip: "10.66.0.2".into(),
                 created_at: 1,
+                enabled: true,
             }],
             ..Default::default()
         };
@@ -1080,6 +1213,7 @@ mod tests {
                 private_key: "y".into(),
                 tunnel_ip: "10.66.0.2".into(),
                 created_at: 1,
+                enabled: true,
             },
             WireGuardPeer {
                 id: "b".into(),
@@ -1088,6 +1222,7 @@ mod tests {
                 private_key: "y".into(),
                 tunnel_ip: "10.66.0.3".into(),
                 created_at: 2,
+                enabled: true,
             },
         ];
         let next = next_peer_ip(&config).unwrap();
@@ -1133,6 +1268,7 @@ mod tests {
                 private_key: "peer-private".into(),
                 tunnel_ip: "10.66.0.2".into(),
                 created_at: 1,
+                enabled: true,
             }],
             ..Default::default()
         };

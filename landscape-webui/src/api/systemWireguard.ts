@@ -25,6 +25,7 @@ export interface WireGuardPeerView {
   tx_bytes: number;
   online: boolean;
   exportable: boolean;
+  enabled: boolean;
 }
 
 export interface WireGuardIface {
@@ -39,6 +40,8 @@ export interface WireGuardStatus {
   public_key: string;
   server_address: string;
   listen_port: number;
+  iface_rx_bytes: number;
+  iface_tx_bytes: number;
   config: WireGuardConfigView;
   peers: WireGuardPeerView[];
   ifaces: WireGuardIface[];
@@ -97,6 +100,26 @@ export async function delete_wireguard_peer(
   id: string,
 ): Promise<WireGuardStatus> {
   const body: any = await api.delete(`/peers/${id}`);
+  return body?.data ?? body;
+}
+
+export async function set_wireguard_peer_enabled(
+  id: string,
+  enabled: boolean,
+): Promise<WireGuardStatus> {
+  const body: any = await api.post(`/peers/${id}/enabled`, { enabled });
+  return body?.data ?? body;
+}
+
+export async function export_wireguard_config(): Promise<WireGuardClientConfig> {
+  const body: any = await api.post("/config/export");
+  return body?.data ?? body;
+}
+
+export async function import_wireguard_config(
+  content: string,
+): Promise<WireGuardStatus> {
+  const body: any = await api.post("/config/import", { content });
   return body?.data ?? body;
 }
 
