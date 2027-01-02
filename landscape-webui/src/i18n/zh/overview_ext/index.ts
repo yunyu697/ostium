@@ -1,7 +1,7 @@
 const overviewExt = {
   hero_rtt: "延迟",
   hero_loss: "丢包",
-  hero_exit: "出口",
+  hero_exit: "经它出去",
   egress_title: "出口",
   egress_note: "{total} 条 · 在用 {active} · 待机 {standby}",
   egress_active: "在用",

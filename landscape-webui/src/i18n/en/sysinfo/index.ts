@@ -62,6 +62,16 @@ export default {
     web_git: "Page",
     bandwidth: "Live bandwidth",
     bandwidth_note: "Last 60 s · 1 s samples · all reporting interfaces",
+    hero_link: "This link",
+    hero_no_wan: "No WAN link configured",
+    hero_type_multi: "Dual uplink",
+    hero_type_static: "Static",
+    hero_mss: "MSS {n}",
+    hero_conn_days: "Connected {n} d",
+    hero_conn_hours: "Connected {n} h",
+    hero_hosts_unit: "devices",
+    hero_drops_none: "No drops today",
+    hero_drops: "{n} drops today {times}",
     source_iface:
       "Real samples: /api/v1/metrics/connections/iface_stats; the page keeps the latest 60 1 s samples and never fabricates interfaces without samples",
     source_dst:

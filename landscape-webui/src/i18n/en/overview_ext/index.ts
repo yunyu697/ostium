@@ -1,7 +1,7 @@
 const overviewExt = {
   hero_rtt: "Latency",
   hero_loss: "Loss",
-  hero_exit: "Egress",
+  hero_exit: "Via it",
   egress_title: "Egress",
   egress_note: "{total} total · {active} active · {standby} standby",
   egress_active: "Active",

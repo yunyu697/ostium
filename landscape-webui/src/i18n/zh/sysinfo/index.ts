@@ -61,6 +61,16 @@ export default {
     web_git: "页面",
     bandwidth: "实时带宽",
     bandwidth_note: "近 60 秒 · 1 s 采样 · 有采样的接口合计",
+    hero_link: "这条链路",
+    hero_no_wan: "未配置 WAN 链路",
+    hero_type_multi: "双上行",
+    hero_type_static: "静态",
+    hero_mss: "单包 {n}",
+    hero_conn_days: "本次连接 {n} 天",
+    hero_conn_hours: "本次连接 {n} 小时",
+    hero_hosts_unit: "台",
+    hero_drops_none: "今日暂无断开记录",
+    hero_drops: "今日断开 {n} 次 {times}",
     source_iface:
       "真实采样：来源 /api/v1/metrics/connections/iface_stats；页内保留最近 60 个 1 s 样本，当前只有 WAN 有采样时不伪造其他接口",
     source_dst:

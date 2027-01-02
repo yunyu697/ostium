@@ -985,6 +985,36 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-hero-kv .kv .v em {
   color: var(--v0-mut);
   margin-left: 5px;
 }
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-head .ov-hero-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-link {
+  font-size: 12px;
+  color: var(--v0-acc);
+  text-decoration: none;
+  white-space: nowrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-link:hover {
+  text-decoration: underline;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+html[data-skin="hig"] .pg-page.pg-overview .ov-hero-scope {
+  flex: 1;
+  min-width: 0;
+}
 
 /* 出口：一条一行 36 高，进度条按全场最大那条归一。 */
 html[data-skin="hig"] .pg-page.pg-overview .ov-eg-list,

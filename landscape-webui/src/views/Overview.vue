@@ -10,12 +10,14 @@ import type {
   LanDeviceTrafficView,
   LanDeviceView,
   ServiceStatus,
+  WanLinkStatus,
 } from "@landscape-router/types/api/schemas";
 import type { LandscapeUnitState, LandscapeVersionInfo } from "@/api/sys";
 import type { AppInsight, AppSummary } from "@/api/apps";
 import type { AppWiring, EgressScope, FailoverEvent } from "@/api/wiring";
 import type { PowerHealthSnapshot } from "@/api/systemPowerHealth";
 import type { WanQualitySample } from "@/api/systemWanQuality";
+import type { LinkDiagnosticsSnapshot } from "@/api/systemLinkDiagnostics";
 import type { ConfigRevisionMeta } from "@/api/systemConfigRevision";
 import type { AlertEvent } from "@/api/systemAlerts";
 import type { AdguardStatus } from "@/api/platformAdguard";
@@ -55,6 +57,12 @@ import { get_power_health } from "@/api/systemPowerHealth";
 import { get_lan_devices, get_lan_device_traffic } from "@/api/lan_device";
 import { list_alerts } from "@/api/systemAlerts";
 import { get_wan_quality } from "@/api/systemWanQuality";
+import {
+  get_all_wan_links,
+  get_wan_link_status,
+} from "@/api/services/wan_link";
+import { get_link_diagnostics } from "@/api/systemLinkDiagnostics";
+import { wan_link_label } from "@/lib/rail/link_rows";
 import { list_config_revisions } from "@/api/systemConfigRevision";
 import { get_adguard } from "@/api/platformAdguard";
 import { get_mosquitto } from "@/api/platformMosquitto";
@@ -115,6 +123,9 @@ const insight = ref<AppInsight | null>(null);
 const revisions = ref<ConfigRevisionMeta[]>([]);
 const revisionMax = ref(0);
 const wanQuality = ref<WanQualitySample | null>(null);
+const wanLinks = ref<Awaited<ReturnType<typeof get_all_wan_links>>>([]);
+const wanStatuses = ref<Map<string, WanLinkStatus>>(new Map());
+const linkDiag = ref<LinkDiagnosticsSnapshot | null>(null);
 const adguard = ref<AdguardStatus | null>(null);
 const mosquitto = ref<MosquittoStatus | null>(null);
 const dockerHost = ref<DockerHostStatus | null>(null);
@@ -203,7 +214,113 @@ const heroLoss = computed(() => {
   const v = wanQuality.value?.loss_pct;
   return v === null || v === undefined ? "—" : v.toFixed(1);
 });
-const heroExit = computed(() => activeWiring.value?.iface_name || "—");
+/** f-t1 首砖属于一条真实 WAN 链路：优先在用，其次第一条。 */
+const primaryWanLink = computed(() => {
+  const links = wanLinks.value;
+  if (!links.length) return null;
+  return (
+    links.find((l) => wanStatuses.value.get(l.id)?.state === "running") ||
+    links[0]
+  );
+});
+const heroWanTitle = computed(() =>
+  primaryWanLink.value
+    ? wan_link_label(primaryWanLink.value)
+    : t("sysinfo.overview.bandwidth"),
+);
+const heroWanTypeShort = computed(() => {
+  const l = primaryWanLink.value;
+  if (!l) return "";
+  const k = l.kind?.t;
+  if (k === "pppd" || k === "pppoe_native") return "PPPoE";
+  const m = l.v4?.model?.t;
+  if (m === "ipcp") return "PPPoE";
+  if (m === "dhcp_client") return "DHCP";
+  if (m === "static") return t("sysinfo.overview.hero_type_static");
+  return "WAN";
+});
+const heroWanConnSecs = computed<number | null>(() => {
+  const l = primaryWanLink.value;
+  const hist = linkDiag.value?.history;
+  if (!l || !hist?.length) return null;
+  const names = [l.section_iface_name(), l.attach_iface_name].filter(Boolean);
+  const evs = hist
+    .filter((h) => h.carrier && names.includes(h.iface))
+    .map((h) => {
+      const raw = Number(h.at);
+      return raw > 1e12 ? raw : raw * 1000;
+    })
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .sort((a, b) => b - a);
+  if (!evs.length) return null;
+  const secs = Math.max(0, (Date.now() - evs[0]) / 1000);
+  return secs;
+});
+const heroWanSub = computed(() => {
+  const l = primaryWanLink.value;
+  if (!l) return t("sysinfo.overview.hero_no_wan");
+  const parts = [
+    heroWanTypeShort.value,
+    l.attach_iface_name || l.section_iface_name(),
+  ];
+  if (l.mss?.enable && l.mss.clamp_size) {
+    parts.push(t("sysinfo.overview.hero_mss", { n: l.mss.clamp_size }));
+  }
+  if (heroWanConnSecs.value !== null) {
+    const d = Math.floor(heroWanConnSecs.value / 86400);
+    if (d >= 1) parts.push(t("sysinfo.overview.hero_conn_days", { n: d }));
+    else
+      parts.push(
+        t("sysinfo.overview.hero_conn_hours", {
+          n: Math.max(1, Math.floor(heroWanConnSecs.value / 3600)),
+        }),
+      );
+  }
+  return parts.filter(Boolean).join(" · ");
+});
+const heroWanTo = computed(() =>
+  primaryWanLink.value
+    ? { name: "routes.link", params: { id: primaryWanLink.value.id } }
+    : null,
+);
+/** 单 WAN 时在线设备都经它出去；多 WAN 无按链路归属字段，不编造数字。 */
+const heroHosts = computed(() => {
+  const l = primaryWanLink.value;
+  if (!l || onlineDevices.value === null) return "—";
+  if (wanStatuses.value.get(l.id)?.state !== "running") return "—";
+  if (wanLinks.value.length !== 1) return "—";
+  return String(onlineDevices.value);
+});
+const heroHostsUnit = computed(() =>
+  heroHosts.value === "—" ? "" : t("sysinfo.overview.hero_hosts_unit"),
+);
+const heroDropsText = computed(() => {
+  const l = primaryWanLink.value;
+  const hist = linkDiag.value?.history;
+  if (!l || !hist) return "—";
+  const names = [l.section_iface_name(), l.attach_iface_name].filter(Boolean);
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const times = hist
+    .filter((h) => !h.carrier && names.includes(h.iface))
+    .map((h) => {
+      const raw = Number(h.at);
+      return raw > 1e12 ? raw : raw * 1000;
+    })
+    .filter((v) => Number.isFinite(v) && v >= midnight.getTime())
+    .sort((a, b) => a - b)
+    .map((v) => {
+      const d = new Date(v);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    });
+  if (!times.length) return t("sysinfo.overview.hero_drops_none");
+  const shown = times.slice(0, 3).join(" / ");
+  const more = times.length > 3 ? ` +${times.length - 3}` : "";
+  return t("sysinfo.overview.hero_drops", {
+    n: times.length,
+    times: shown + more,
+  });
+});
 
 /** 顶条 CPU / 内存读数与「这台设备」砖同源，缺采样给破折号。 */
 const topCpu = computed(() => {
@@ -563,6 +680,9 @@ async function load_panels() {
     docker,
     dockerList,
     insightSnap,
+    allWanLinks,
+    statusMap,
+    diagSnap,
   ] = await Promise.all([
     list_alerts({ unacked: true, limit: 5 }).catch(() => null),
     list_config_revisions().catch(() => null),
@@ -572,6 +692,9 @@ async function load_panels() {
     get_docker_host().catch(() => null),
     get_docker_container_summarys().catch(() => null),
     get_insight("mihomo").catch(() => null),
+    get_all_wan_links().catch(() => null),
+    get_wan_link_status().catch(() => null),
+    get_link_diagnostics().catch(() => null),
   ]);
 
   alertsDegraded.value = alertList === null;
@@ -593,6 +716,9 @@ async function load_panels() {
     const target = quality.targets?.find((item) => item.latest) ?? null;
     wanQuality.value = target?.latest ?? null;
   }
+  if (allWanLinks) wanLinks.value = allWanLinks;
+  if (statusMap) wanStatuses.value = statusMap;
+  if (diagSnap) linkDiag.value = diagSnap;
 
   adguard.value = ag;
   mosquitto.value = mq;
@@ -773,10 +899,13 @@ onBeforeUnmount(() => {
     </n-alert>
     <div class="ov-grid">
       <section class="ov-card ov-span-hero ov-hero">
-        <div class="ov-card-h">
-          <div class="t">{{ t("sysinfo.overview.bandwidth") }}</div>
-          <span class="n">{{ t("sysinfo.overview.bandwidth_note") }}</span>
+        <div class="ov-card-h ov-hero-head">
+          <div class="t">{{ heroWanTitle }}</div>
+          <span class="n ov-hero-sub">{{ heroWanSub }}</span>
           <span class="sp"></span>
+          <RouterLink v-if="heroWanTo" class="ov-hero-link" :to="heroWanTo"
+            >{{ t("sysinfo.overview.hero_link") }} →</RouterLink
+          >
         </div>
         <div class="ov-card-b">
           <div class="ov-hero-kv">
@@ -802,13 +931,21 @@ onBeforeUnmount(() => {
             </div>
             <div class="kv">
               <span class="k">{{ t("overview_ext.hero_exit") }}</span>
-              <span class="v mid is-text">{{ heroExit }}</span>
+              <span class="v mid"
+                >{{ heroHosts
+                }}<em v-if="heroHostsUnit">{{ heroHostsUnit }}</em></span
+              >
             </div>
           </div>
           <BandwidthChart :samples="samples" />
-          <div class="ov-cap">
-            <span class="ov-dot is-mint"></span>
-            {{ t("sysinfo.overview.band_scope") }}
+          <div class="ov-cap ov-hero-foot">
+            <span class="ov-hero-scope"
+              ><span class="ov-dot is-mint"></span
+              >{{ t("sysinfo.overview.band_scope") }}</span
+            >
+            <span class="ov-hero-drops"
+              ><span class="ov-dot is-bad"></span>{{ heroDropsText }}</span
+            >
           </div>
         </div>
       </section>
