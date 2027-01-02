@@ -43,7 +43,7 @@ export default {
   proxies_title: "代理规则",
   proxies_desc: "共 {n} 条；每条代理对应 frps 上的一个入口。",
   add_proxy: "新增代理",
-  col_name: "名称",
+  col_name: "代理名",
   col_type: "类型",
   col_local: "本地目标",
   col_remote: "远端入口",

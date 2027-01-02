@@ -45,7 +45,7 @@ export default {
   proxies_title: "Proxy rules",
   proxies_desc: "{n} total; each rule maps to an entry point on frps.",
   add_proxy: "Add proxy",
-  col_name: "Name",
+  col_name: "Proxy",
   col_type: "Type",
   col_local: "Local target",
   col_remote: "Remote entry",
