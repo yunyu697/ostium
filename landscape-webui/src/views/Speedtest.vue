@@ -116,14 +116,14 @@ const linkTech = computed(() => {
       link.kind?.t ??
       "",
   ).toLowerCase();
-  if (raw.includes("pppoe") || raw.includes("ppp")) return "PPPoE";
-  return t("speedtest.ps_tech_connection");
+  if (raw.includes("pppoe") || raw.includes("ppp")) return "pppoe";
+  return "connection";
 });
 const actionText = computed(() =>
   t("speedtest.ps_action_text", {
     name: selectedLabel.value,
     secs: durationSecs.value,
-    tech: linkTech.value,
+    keep: t(`speedtest.ps_keep_${linkTech.value}`),
   }),
 );
 

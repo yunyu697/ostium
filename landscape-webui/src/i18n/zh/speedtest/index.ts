@@ -21,8 +21,9 @@ export default {
   ps_action_title: "动作与代价",
   ps_action_note: "先写代价与边界",
   ps_action_text:
-    "向 {name} 发 {secs} 秒测速流量，会让本机出口短暂占满带宽；不断开 {tech}，也不切链路。",
-  ps_tech_connection: "连接",
+    "向 {name} 发 {secs} 秒测速流量，会让本机出口短暂占满带宽；{keep}，也不切链路。",
+  ps_keep_pppoe: "不断开 PPPoE",
+  ps_keep_connection: "不断开当前连接",
   ps_hist_title: "最近记录",
   ps_hist_note: "只列最近 5 条",
   ps_col_time: "时间",

@@ -21,8 +21,9 @@ export default {
   ps_action_title: "Action and cost",
   ps_action_note: "Cost and boundary first",
   ps_action_text:
-    "Sends {secs}s of test traffic via {name}; the host egress will briefly saturate. It does not disconnect {tech} or switch links.",
-  ps_tech_connection: "the connection",
+    "Sends {secs}s of test traffic via {name}; the host egress will briefly saturate. {keep}, and links are not switched.",
+  ps_keep_pppoe: "PPPoE stays connected",
+  ps_keep_connection: "The connection stays up",
   ps_hist_title: "Recent runs",
   ps_hist_note: "Latest 5 only",
   ps_col_time: "Time",
