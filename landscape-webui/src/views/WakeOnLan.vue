@@ -605,8 +605,8 @@ function statusOf(device: WolDevice): { label: string; tone: "ok" | "off" } {
   min-width: 0;
 }
 .wol-thead {
-  flex: 0 0 34px;
-  height: 34px;
+  flex: 0 0 36px;
+  height: 36px;
   background: var(--v0-line2, #f4f6f8);
   color: var(--v0-faint, #98a1ad);
   font-size: 12px;
