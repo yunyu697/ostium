@@ -109,6 +109,11 @@ function focusRegion(id: string) {
             </n-button>
             <RouteTabs v-if="!mobile" />
             <GlobalTopNav v-if="!mobile" />
+            <div
+              v-if="!mobile"
+              id="page-topbar-extra"
+              class="page-topbar-extra"
+            ></div>
 
             <n-flex :size="[4, 0]" class="header-actions">
               <ThemeMenu />
@@ -190,6 +195,16 @@ function focusRegion(id: string) {
 }
 .app-header .header-actions {
   flex: 0 0 auto;
+}
+.page-topbar-extra {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.page-topbar-extra:empty {
+  display: none;
 }
 .header-sep {
   width: 1px;

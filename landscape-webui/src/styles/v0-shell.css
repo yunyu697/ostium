@@ -36,9 +36,14 @@ html[data-skin="hig"] .pg-page.pg-overview .ov-grid {
   html[data-skin="hig"] .pg-page.pg-overview {
     padding-bottom: 12px !important;
   }
+  /* 稿 f-t1：顶栏已经有页面标题与读数，页面内不再保留第二条页头；
+     动作与读数已由 Overview Teleport 到主顶栏，页面从 y=80 起砖墙。 */
+  html[data-skin="hig"] .pg-page.pg-overview > .ov-bar {
+    display: none;
+  }
   html[data-skin="hig"] .pg-page.pg-overview > .ov-grid {
     flex: 0 0 auto !important;
-    height: calc(100vh - 68px - 24px - 44px - 12px);
+    height: calc(100vh - 68px - 24px);
     min-height: 0;
     grid-template-rows: 1.1fr 1fr 1fr;
     align-items: stretch;
