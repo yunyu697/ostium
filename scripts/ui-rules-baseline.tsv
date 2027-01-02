@@ -1567,7 +1567,6 @@ R-937f462e	views/status/RoutingForward.vue	svg[viewBox=0 0 24 24]	<path d=>æ‰‹å†
 R-ee98c0ed	views/FlowDetail.vue	.rule-table td	padding:16px
 R-ee98c0ed	views/FlowDetail.vue	.rule-table th	padding:16px
 R-ee98c0ed	views/LinkSettings.vue	.ls-trow--42	height:42px
-R-ee98c0ed	views/LinkSettings.vue	.ls-trow--72	height:72px
 R-ee98c0ed	views/WakeOnLan.vue	.wol-table th:first-child, .wol-table td:first-child	padding-left:20px
 R-ee98c0ed	views/WakeOnLan.vue	.wol-table th:last-child, .wol-table td:last-child	padding-right:20px
 R-ee98c0ed	views/domain/DdnsJobs.vue	.ddns-detail-table th, .ddns-detail-table td	padding:10px

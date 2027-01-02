@@ -1626,7 +1626,7 @@ onBeforeUnmount(() => {
 }
 
 .ls-trow--72 {
-  height: 72px;
+  height: 40px;
 }
 .ls-trow--42 {
   height: 42px;
