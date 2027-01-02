@@ -769,6 +769,7 @@ async function refreshAll() {
   if (revs) revisions.value = revs.revisions ?? [];
   const d = new Date();
   lastRefreshAt.value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  await Promise.allSettled([store.UPDATE_INFO(), loadSqm()]);
   const bridgeLan = devs.value.find(
     (d) => d.dev_kind === "bridge" && d.zone_type === IfaceZoneType.lan,
   );
@@ -780,7 +781,6 @@ async function refreshAll() {
   } else {
     lanIp.value = null;
   }
-  await Promise.allSettled([store.UPDATE_INFO(), loadSqm()]);
 }
 
 function defaultSqmWan() {
