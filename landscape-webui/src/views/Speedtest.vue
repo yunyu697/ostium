@@ -1,76 +1,60 @@
-<script lang="ts" setup>
+<script setup lang="ts">
+/**
+ * `/speedtest` — 链路 · 测速（帧 `docs/design/v0/screens.html` p-speedtest）。
+ *
+ * 页骨架：
+ *   现场读数（下行 / 上行 / 延迟 / 丢包 / 上次测速；取不到就写「未取到」）
+ *   配置（测试链路 / 下载时长 / 并发连接） + 动作与代价（开始测速）
+ *   最近记录（只列最近 5 条：时间 / 对象 / 结果 / 耗时）
+ *
+ * 数据全部来自真实接口：`GET /speedtest`（历史与上次结果）、WAN 链路清单、
+ * 链路质量探测（丢包）。「开始测速」把三项配置原样交给 `POST /speedtest/wan/run`，
+ * 由后端按所选链路接口、下载时长和并发连接实跑，失败也写入最近记录。
+ */
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { NButton, NInputNumber, NSelect, useMessage } from "naive-ui";
+
 import PageFresh from "@/components/layout/PageFresh.vue";
-import ListTable from "@/components/common/ListTable.vue";
-import type { ListColumn } from "@/components/common/listTable";
 import {
   get_speedtest,
-  install_iperf3,
-  run_iperf3_client,
   run_wan_speed,
-  save_speedtest_config,
-  start_iperf3_server,
-  stop_iperf3_server,
-  type Iperf3Result,
-  type SpeedtestConfig,
   type SpeedtestSnapshot,
   type WanResult,
 } from "@/api/systemSpeedtest";
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { errorText, notifyError } from "@/lib/http/error";
+import { get_all_wan_links } from "@/api/services/wan_link";
 import {
-  NAlert,
-  NButton,
-  NInput,
-  NInputNumber,
-  NModal,
-  NSelect,
-  NSwitch,
-  useMessage,
-} from "naive-ui";
-import { useI18n } from "vue-i18n";
-
-/**
- * 测速页（N68）：按 T5 单功能页骨架（帧 f-t5）重排。
- *
- * 旧页是两张 `pg-card` 上下堆：iperf3 卡把服务器与客户端九条字段全摊在页面上，
- * WAN 卡把体积、折叠端点与历史表挤在一起，页头只有标题没有动作，主色键埋在砖里。
- * 帧 f-t5 的形态是「页头两枚按钮（一枚主色）→ 读数砖（kv 标签 + big/mid 数值）
- * → 段体清单」，所以：
- *   段 1「最近一次」只放下行/上行/延迟/时刻四个真值；
- *   段 2「历史」用 T2 的行表（ListTable line 档，段头 44 / 表头 36 / 行 56）；
- *   段 3「iperf3 局域网」只留状态行与上次结果，服务器与客户端参数各自收进 560 弹窗。
- * 参数弹窗用 T4 字段行（70 / 标签 120 / 控件 300 / 输入 40），页面上不再出现表单。
- */
+  get_wan_quality,
+  type WanQualitySnapshot,
+} from "@/api/systemWanQuality";
+import type { WanLink } from "@/lib/wan/wan_link";
+import { wan_link_active, wan_link_label } from "@/lib/rail/link_rows";
+import { clear_page_object, set_page_object } from "@/stores/pageObject";
+import { clear_page_topbar, set_page_topbar } from "@/stores/pageTopbar";
 
 const { t } = useI18n();
 const message = useMessage();
 
-const HISTORY_LEN = 5;
-
-function config_defaults(): SpeedtestConfig {
-  return {
+const EMPTY_SNAPSHOT: SpeedtestSnapshot = {
+  supported: false,
+  installed: false,
+  config: {
     iperf3_port: 5201,
     iperf3_iface: "",
     iperf3_autostart: false,
-    wan_download_url: "https://speed.cloudflare.com/__down?bytes={bytes}",
-    wan_upload_url: "https://speed.cloudflare.com/__up",
-    wan_latency_url: "https://speed.cloudflare.com/__down?bytes=0",
-    wan_download_bytes: 25_000_000,
-    wan_upload_bytes: 10_000_000,
+    wan_download_url: "",
+    wan_upload_url: "",
+    wan_latency_url: "",
+    wan_download_bytes: 0,
+    wan_upload_bytes: 0,
     updated_at: 0,
-  };
-}
-
-const snapshot = ref<SpeedtestSnapshot>({
-  supported: true,
-  installed: false,
-  config: config_defaults(),
+  },
   ifaces: [],
   server: {
     installed: false,
     running: false,
-    unit: "ostium-iperf3-server",
-    port: 5201,
+    unit: "",
+    port: 0,
     iface: "",
     bind_ip: "",
     pid: null,
@@ -83,860 +67,567 @@ const snapshot = ref<SpeedtestSnapshot>({
   iperf3_running: false,
   wan_running: false,
   now: 0,
-});
+};
 
 const loading = ref(true);
 const loadError = ref("");
-const installing = ref(false);
-const serverBusy = ref(false);
-const clientBusy = ref(false);
-const wanBusy = ref(false);
-const wanLoaded = ref(false);
-const clientLoaded = ref(false);
+const snapshot = ref<SpeedtestSnapshot>(EMPTY_SNAPSHOT);
+const links = ref<WanLink[]>([]);
+const quality = ref<WanQualitySnapshot | null>(null);
+const selectedLinkId = ref("");
+const durationSecs = ref(10);
+const streams = ref(4);
+const running = ref(false);
+let pollTimer: number | null = null;
 
-const paramsOpen = ref(false);
-const serverOpen = ref(false);
-const clientOpen = ref(false);
-
-const serverForm = reactive({
-  iface: "",
-  port: 5201,
-  autostart: false,
-});
-
-const clientForm = reactive({
-  host: "",
-  port: 5201,
-  duration_secs: 10,
-  streams: 1,
-  direction: "upload" as "upload" | "download",
-  bind_iface: "",
-});
-
-const wanForm = reactive({
-  wan_download_url: "",
-  wan_upload_url: "",
-  wan_latency_url: "",
-  wan_download_bytes: 25_000_000,
-  wan_upload_bytes: 10_000_000,
-});
-
-let pollTimer: number | undefined;
-let busySince = 0;
-const POLL_MAX_MS = 10 * 60 * 1000;
-
-const ifaceOptions = computed(() =>
-  snapshot.value.ifaces.map((item) => ({
-    label: `${item.name} · ${item.ipv4}`,
-    value: item.name,
+const selectedLink = computed<WanLink | null>(
+  () => links.value.find((item) => item.id === selectedLinkId.value) ?? null,
+);
+const selectedLabel = computed(() =>
+  selectedLink.value ? wan_link_label(selectedLink.value) : "—",
+);
+const linkOptions = computed(() =>
+  links.value.map((item) => ({
+    label: wan_link_label(item),
+    value: item.id,
   })),
 );
-
-const bindOptions = computed(() => [
-  { label: t("speedtest.bind_none"), value: "" },
-  ...ifaceOptions.value,
-]);
-
-const directionOptions = computed(() => [
-  { label: t("speedtest.direction_upload"), value: "upload" },
-  { label: t("speedtest.direction_download"), value: "download" },
-]);
-
-const serverCanStart = computed(
-  () =>
-    snapshot.value.supported &&
-    snapshot.value.installed &&
-    serverForm.iface.length > 0 &&
-    Number(serverForm.port) >= 1024,
+const durationOptions = computed(() =>
+  [5, 10, 15, 30, 60].map((n) => ({
+    label: t("speedtest.ps_duration_value", { n }),
+    value: n,
+  })),
 );
-
-const clientCanRun = computed(
-  () =>
-    clientForm.host.trim().length > 0 &&
-    Number(clientForm.port) > 0 &&
-    Number(clientForm.duration_secs) > 0 &&
-    Number(clientForm.streams) > 0,
-);
-
-const wanCanSave = computed(() => {
-  const urls = [
-    wanForm.wan_download_url,
-    wanForm.wan_upload_url,
-    wanForm.wan_latency_url,
-  ];
-  if (urls.some((url) => url.trim().length === 0)) return false;
-  const sizeOk = (bytes: number) => bytes >= 1_000_000 && bytes <= 100_000_000;
-  return (
-    sizeOk(Number(wanForm.wan_download_bytes)) &&
-    sizeOk(Number(wanForm.wan_upload_bytes))
-  );
+const selectedHint = computed(() => {
+  const link = selectedLink.value;
+  if (!link) return "";
+  return wan_link_active(link)
+    ? t("speedtest.ps_link_hint_active")
+    : t("speedtest.ps_link_hint_standby");
 });
-
-const serverState = computed(() => {
-  if (!snapshot.value.installed) return t("speedtest.server_not_installed");
-  return snapshot.value.server.running
-    ? t("speedtest.server_running")
-    : t("speedtest.server_stopped");
+const linkTech = computed(() => {
+  const link = selectedLink.value as any;
+  if (!link) return "";
+  const raw = String(
+    link.kind?.kind ??
+      link.kind?.t?.t ??
+      link.ppp?.t ??
+      link.v4?.model?.t ??
+      link.kind?.t ??
+      "",
+  ).toLowerCase();
+  if (raw.includes("pppoe") || raw.includes("ppp")) return "PPPoE";
+  return t("speedtest.ps_tech_connection");
 });
-
-// 段 3 的状态行：把「未运行 / 运行中 接口 · IP:端口 · PID」拼成一句，空值不占位。
-const iperfNote = computed(() => {
-  const server = snapshot.value.server;
-  if (!snapshot.value.installed) return t("speedtest.iperf3_not_installed");
-  if (!server.running) {
-    return t("speedtest.iperf3_stopped_note", {
-      unit: server.unit,
-      port: server.port,
-    });
-  }
-  const where = [server.iface, server.bind_ip].filter(Boolean).join(" · ");
-  return t("speedtest.iperf3_running_note", {
-    where,
-    port: String(server.port),
-    pid: server.pid === null ? "—" : String(server.pid),
-  });
-});
-
-const histMeta = computed(() =>
-  t("speedtest.hist_meta", {
-    shown: snapshot.value.wan_history.length,
-    total: snapshot.value.wan_history.length,
-    cap: HISTORY_LEN,
+const actionText = computed(() =>
+  t("speedtest.ps_action_text", {
+    name: selectedLabel.value,
+    secs: durationSecs.value,
+    tech: linkTech.value,
   }),
 );
 
-const histCols = computed<ListColumn[]>(() => [
-  { key: "time", label: t("speedtest.col_time"), w: "190px" },
-  { key: "down", label: t("speedtest.col_down"), w: "120px", align: "right" },
-  { key: "up", label: t("speedtest.col_up"), w: "120px", align: "right" },
-  {
-    key: "latency",
-    label: t("speedtest.col_latency"),
-    w: "100px",
-    align: "right",
-  },
-  {
-    key: "down_size",
-    label: t("speedtest.col_down_size"),
-    w: "120px",
-    align: "right",
-  },
-  {
-    key: "up_size",
-    label: t("speedtest.col_up_size"),
-    w: "120px",
-    align: "right",
-  },
-  // 尾列吃掉剩余宽度：读数按顺序贴着左缘排，不在 2560 档被平摊成一排孤立的数字。
-  { key: "pad", label: "" },
-]);
+const linkHistory = computed<WanResult[]>(() => {
+  const list = snapshot.value.wan_history ?? [];
+  if (!selectedLinkId.value) return list;
+  return list.filter(
+    (row) => !row.link_id || row.link_id === selectedLinkId.value,
+  );
+});
+const lastOk = computed<WanResult | null>(
+  () => linkHistory.value.find((row) => row.ok) ?? null,
+);
 
-const histRows = computed<WanResult[]>(() => snapshot.value.wan_history);
-
-const busy = computed(() => wanBusy.value || snapshot.value.wan_running);
-
-function applySnapshot(next: SpeedtestSnapshot) {
-  snapshot.value = next;
-  serverForm.iface = next.server.iface || next.ifaces[0]?.name || "";
-  serverForm.port = next.server.port;
-  serverForm.autostart = next.server.autostart;
-
-  if (!clientLoaded.value) {
-    clientForm.host = next.server.bind_ip || next.ifaces[0]?.ipv4 || "";
-    clientForm.port = next.server.port;
-    clientLoaded.value = true;
+function ifaceNames(link: WanLink | null): string[] {
+  if (!link) return [];
+  const anyLink = link as any;
+  const names: string[] = [];
+  for (const value of [
+    typeof anyLink.section_iface_name === "function"
+      ? anyLink.section_iface_name()
+      : anyLink.section_iface_name,
+    typeof anyLink.attach_iface_name === "function"
+      ? anyLink.attach_iface_name()
+      : anyLink.attach_iface_name,
+  ]) {
+    const text = String(value ?? "").trim();
+    if (text && !names.includes(text)) names.push(text);
   }
-  if (!wanLoaded.value) {
-    wanForm.wan_download_url = next.config.wan_download_url;
-    wanForm.wan_upload_url = next.config.wan_upload_url;
-    wanForm.wan_latency_url = next.config.wan_latency_url;
-    wanForm.wan_download_bytes = next.config.wan_download_bytes;
-    wanForm.wan_upload_bytes = next.config.wan_upload_bytes;
-    wanLoaded.value = true;
-  }
+  return names;
 }
 
-async function refresh(silent = false) {
-  if (!silent) loading.value = true;
-  loadError.value = "";
-  try {
-    applySnapshot(await get_speedtest());
-  } catch (error) {
-    loadError.value = errorText(error);
-  } finally {
-    if (!silent) loading.value = false;
-  }
-}
-
-onMounted(async () => {
-  await refresh();
-  pollTimer = window.setInterval(() => {
-    if (document.hidden || loading.value) return;
-    const running = snapshot.value.wan_running || snapshot.value.iperf3_running;
-    if (!running) {
-      busySince = 0;
-      return;
-    }
-    if (!busySince) busySince = Date.now();
-    // 后端最慢一轮（下载 120s + 上传 120s + 延迟 30s）也到不了 10 分钟，
-    // 超过就不再打接口：万一后端把「在跑」写坏，界面不该跟着无限轮询。
-    if (Date.now() - busySince > POLL_MAX_MS) return;
-    void refresh(true);
-  }, 5000);
+const selectedLoss = computed<string | null>(() => {
+  const names = ifaceNames(selectedLink.value);
+  if (!names.length) return null;
+  const target = (quality.value?.targets ?? []).find(
+    (item) => item.enabled && names.includes(item.iface) && item.latest,
+  );
+  const loss = target?.latest?.loss_pct;
+  return typeof loss === "number" && Number.isFinite(loss)
+    ? loss.toFixed(1)
+    : null;
 });
 
-onBeforeUnmount(() => {
-  if (pollTimer) window.clearInterval(pollTimer);
+const live = computed(() => {
+  const row = lastOk.value;
+  return {
+    down: row ? formatBig(row.download_mbps) : null,
+    up: row ? formatBig(row.upload_mbps) : null,
+    latency: row ? formatLatency(row.latency_ms) : null,
+    loss: selectedLoss.value,
+    at: row ? formatTime(row.tested_at, false) : null,
+  };
 });
 
-function formatTime(seconds: number): string {
-  if (!seconds) return "—";
-  const date = new Date(seconds * 1000);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+const history = computed(() => linkHistory.value.slice(0, 5));
+
+function formatBig(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "";
+  if (value >= 100) return String(Math.round(value));
+  return value.toFixed(1);
 }
 
-// 大数只给一位小数：40px 字号里两位小数会把下行读数挤到换行。
-function formatMbps(value: number): string {
-  return value > 0 ? value.toFixed(1) : "—";
+function formatShortMbps(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0M";
+  if (value >= 100) return `${Math.round(value)}M`;
+  return `${value.toFixed(1)}M`;
 }
 
 function formatLatency(value: number): string {
-  return value > 0 ? value.toFixed(0) : "—";
+  if (!Number.isFinite(value) || value <= 0) return "";
+  return value.toFixed(1);
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return "—";
-  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(2)} GB`;
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
-  if (bytes >= 1_000) return `${(bytes / 1_000).toFixed(1)} KB`;
-  return `${bytes} B`;
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
 }
 
-function directionText(direction: string): string {
-  return direction === "download"
-    ? t("speedtest.direction_download")
-    : t("speedtest.direction_upload");
+function formatTime(seconds: number, withDate = true): string {
+  if (!seconds) return "—";
+  const date = new Date(seconds * 1000);
+  if (Number.isNaN(date.getTime())) return "—";
+  const now = new Date();
+  const hm = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (!withDate || sameDay) return hm;
+  return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${hm}`;
+}
+
+function rowResult(row: WanResult): string {
+  if (row.ok === false) {
+    const raw = String(row.error ?? "").trim();
+    const text = raw
+      .replace(/^(下载测速失败|上传测速失败|延迟探测失败)[：:]\s*/, "")
+      .split("\n")[0]
+      .slice(0, 28);
+    return t("speedtest.ps_failed", { error: text || t("common.unknown") });
+  }
+  return t("speedtest.ps_result_line", {
+    down: formatShortMbps(row.download_mbps),
+    up: formatShortMbps(row.upload_mbps),
+    latency:
+      Number.isFinite(row.latency_ms) && row.latency_ms > 0
+        ? row.latency_ms.toFixed(1)
+        : "—",
+  });
+}
+
+function rowDuration(row: WanResult): string {
+  const secs =
+    row.duration_secs && row.duration_secs > 0
+      ? row.duration_secs
+      : Math.max(
+          1,
+          Math.round((row.download_secs ?? 0) + (row.upload_secs ?? 0)),
+        );
+  return t("speedtest.ps_seconds", { n: secs });
+}
+
+function rowObject(row: WanResult): string {
+  if (row.link_name) return row.link_name;
+  const hit = links.value.find((item) => item.id === row.link_id);
+  return hit ? wan_link_label(hit) : selectedLabel.value;
+}
+
+function rowKey(row: WanResult, index: number): string {
+  return `${row.tested_at}-${row.link_id ?? "none"}-${index}`;
+}
+
+const canRun = computed(
+  () =>
+    snapshot.value.supported &&
+    !running.value &&
+    !snapshot.value.wan_running &&
+    !!selectedLinkId.value,
+);
+const busy = computed(() => running.value || snapshot.value.wan_running);
+
+function syncTopbar() {
+  if (selectedLink.value) {
+    set_page_object(t("speedtest.ps_crumb_parent"), selectedLabel.value);
+    set_page_topbar({
+      meta: [t("speedtest.ps_topbar_note", { name: selectedLabel.value })],
+    });
+  } else {
+    clear_page_object();
+    clear_page_topbar();
+  }
+}
+
+function pickDefaultLink() {
+  if (links.value.some((item) => item.id === selectedLinkId.value)) return;
+  const active = links.value.find((item) => wan_link_active(item));
+  selectedLinkId.value = (active ?? links.value[0])?.id ?? "";
+}
+
+async function loadAll(silent = false) {
+  if (!silent) loading.value = true;
+  loadError.value = "";
+  const [snapRes, linksRes, qualityRes] = await Promise.allSettled([
+    get_speedtest(),
+    get_all_wan_links(),
+    get_wan_quality(),
+  ]);
+  if (snapRes.status === "fulfilled") {
+    snapshot.value = snapRes.value;
+  } else {
+    loadError.value =
+      (snapRes.reason as any)?.message ?? String(snapRes.reason);
+  }
+  if (linksRes.status === "fulfilled") {
+    links.value = linksRes.value ?? [];
+  } else if (!loadError.value) {
+    loadError.value =
+      (linksRes.reason as any)?.message ?? String(linksRes.reason);
+  }
+  if (qualityRes.status === "fulfilled") {
+    quality.value = qualityRes.value;
+  }
+  pickDefaultLink();
+  syncTopbar();
+  if (!silent) loading.value = false;
+}
+
+async function refresh() {
+  await loadAll(false);
+  if (!loadError.value) message.success(t("speedtest.ps_refreshed"));
 }
 
 async function runWan() {
-  if (!snapshot.value.supported || busy.value) return;
-  wanBusy.value = true;
+  if (!canRun.value) return;
+  running.value = true;
   try {
-    await run_wan_speed();
-    message.success(t("speedtest.wan_ok"));
-  } catch (error) {
-    // 30s axios 超时先到、后端还在跑时不报错刷屏：刷新一次看现场。
-    notifyError(message, error);
-  } finally {
-    wanBusy.value = false;
-    await refresh();
-  }
-}
-
-function openServer() {
-  serverOpen.value = true;
-}
-
-function openClient() {
-  clientOpen.value = true;
-}
-
-function openParams() {
-  paramsOpen.value = true;
-}
-
-async function install() {
-  installing.value = true;
-  try {
-    applySnapshot(await install_iperf3());
-    message.success(t("speedtest.install_ok"));
-  } catch (error) {
-    notifyError(message, error);
-  } finally {
-    installing.value = false;
-  }
-}
-
-async function startServer() {
-  if (!serverCanStart.value) {
-    message.warning(t("speedtest.server_form_incomplete"));
-    return;
-  }
-  serverBusy.value = true;
-  try {
-    applySnapshot(
-      await start_iperf3_server({
-        port: Number(serverForm.port),
-        iface: serverForm.iface,
-        autostart: serverForm.autostart,
-      }),
-    );
-    message.success(t("speedtest.server_started"));
-  } catch (error) {
-    notifyError(message, error);
-  } finally {
-    serverBusy.value = false;
-  }
-}
-
-async function stopServer() {
-  serverBusy.value = true;
-  try {
-    applySnapshot(await stop_iperf3_server());
-    message.success(t("speedtest.server_stopped_ok"));
-  } catch (error) {
-    notifyError(message, error);
-  } finally {
-    serverBusy.value = false;
-  }
-}
-
-async function runClient() {
-  if (!clientCanRun.value) {
-    message.warning(t("speedtest.client_form_incomplete"));
-    return;
-  }
-  clientBusy.value = true;
-  try {
-    const result: Iperf3Result = await run_iperf3_client({
-      host: clientForm.host.trim(),
-      port: Number(clientForm.port),
-      duration_secs: Number(clientForm.duration_secs),
-      streams: Number(clientForm.streams),
-      direction: clientForm.direction,
-      bind_iface: clientForm.bind_iface,
+    await run_wan_speed({
+      link_id: selectedLinkId.value,
+      duration_secs: durationSecs.value,
+      streams: streams.value,
     });
-    snapshot.value.last_iperf3 = result;
-    message.success(t("speedtest.client_ok"));
-    clientOpen.value = false;
-  } catch (error) {
-    notifyError(message, error);
+    message.success(t("speedtest.ps_done"));
+  } catch (err: any) {
+    message.error(err?.message ?? String(err));
   } finally {
-    clientBusy.value = false;
+    running.value = false;
+    await loadAll(true);
   }
 }
 
-async function saveWanConfig() {
-  if (!wanCanSave.value) {
-    message.warning(t("speedtest.config_incomplete"));
-    return;
-  }
-  try {
-    applySnapshot(
-      await save_speedtest_config({
-        ...snapshot.value.config,
-        ...wanForm,
-      }),
-    );
-    message.success(t("speedtest.config_saved"));
-    paramsOpen.value = false;
-  } catch (error) {
-    notifyError(message, error);
-  }
-}
+watch(selectedLabel, syncTopbar);
+watch(
+  () => busy.value,
+  (value) => {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    if (value && !running.value) {
+      pollTimer = window.setInterval(() => {
+        void loadAll(true);
+      }, 4000);
+    }
+  },
+);
+
+onMounted(() => {
+  void loadAll(false);
+});
+
+onBeforeUnmount(() => {
+  if (pollTimer !== null) window.clearInterval(pollTimer);
+  clear_page_object();
+  clear_page_topbar();
+});
 </script>
 
 <template>
   <div class="pg-page spt-page">
-    <div class="pg-head">
+    <div class="pg-head spt-pg-head">
       <div>
-        <h1 class="pg-title">{{ t("speedtest.title") }}</h1>
+        <h2 class="pg-title">{{ t("speedtest.title") }}</h2>
         <div class="pg-lede">{{ t("speedtest.lede") }}</div>
       </div>
-      <NButton :disabled="!snapshot.supported" @click="openParams">
-        {{ t("speedtest.btn_params") }}
-      </NButton>
-      <NButton
-        type="primary"
-        :loading="busy"
-        :disabled="!snapshot.supported"
-        @click="runWan"
-      >
-        {{ busy ? t("speedtest.running") : t("speedtest.btn_run") }}
-      </NButton>
-      <PageFresh @refresh="refresh()" />
+      <PageFresh @refresh="refresh" />
+      <div class="pg-actions">
+        <n-button
+          type="primary"
+          :loading="busy"
+          :disabled="!canRun"
+          @click="runWan"
+        >
+          {{ busy ? t("speedtest.running") : t("speedtest.btn_run") }}
+        </n-button>
+      </div>
     </div>
 
-    <NAlert v-if="loadError" type="error" :bordered="false">
-      <span>{{ loadError }}</span>
-      <button type="button" class="list-act" @click="refresh()">
-        {{ t("common.retry") }}
-      </button>
-    </NAlert>
-    <NAlert v-else-if="!snapshot.supported" type="warning" :bordered="false">
-      {{ t("speedtest.unsupported") }}
-    </NAlert>
+    <div v-if="loading" class="spt-loading">
+      <n-spin size="small" :description="t('common.loading')" />
+    </div>
 
-    <!-- 段 1 最近一次：帧 f-t5 的读数砖——kv 标签 11 号 + big 40 下行 / mid 26 其余 -->
-    <section class="pg-sec pg-sec--panel spt-last">
-      <div class="pg-sec__head">
-        {{ t("speedtest.sec_last") }}
-        <span class="pg-note">{{ t("speedtest.sec_last_note") }}</span>
+    <div v-if="loadError" class="spt-empty">
+      <span>{{ t("speedtest.ps_load_error", { err: loadError }) }}</span>
+      <n-button size="small" @click="refresh">
+        {{ t("common.retry") }}
+      </n-button>
+    </div>
+
+    <div v-if="!loading && !snapshot.supported" class="spt-empty">
+      <span>{{ t("speedtest.unsupported") }}</span>
+      <n-button size="small" @click="refresh">
+        {{ t("common.refresh") }}
+      </n-button>
+    </div>
+
+    <div class="spt-brick spt-live">
+      <div class="spt-bh">
+        <span class="t">{{ t("speedtest.ps_live_title") }}</span>
+        <span class="s">{{ t("speedtest.ps_live_note") }}</span>
       </div>
-      <div class="pg-sec__body">
-        <div v-if="snapshot.wan" class="spt-kv">
-          <div class="kv">
-            <span class="k">{{ t("speedtest.kv_down") }}</span>
-            <span class="v is-big"
-              >{{ formatMbps(snapshot.wan.download_mbps)
-              }}<span class="unit">Mbps</span></span
-            >
-          </div>
-          <div class="kv">
-            <span class="k">{{ t("speedtest.kv_up") }}</span>
-            <span class="v is-mid"
-              >{{ formatMbps(snapshot.wan.upload_mbps)
-              }}<span class="unit">Mbps</span></span
-            >
-          </div>
-          <div class="kv">
-            <span class="k">{{ t("speedtest.kv_latency") }}</span>
-            <span class="v is-mid"
-              >{{ formatLatency(snapshot.wan.latency_ms)
-              }}<span class="unit">ms</span></span
-            >
-          </div>
-          <div class="kv">
-            <span class="k">{{ t("speedtest.kv_at") }}</span>
-            <span class="v is-text">{{
-              formatTime(snapshot.wan.tested_at)
-            }}</span>
-          </div>
+      <div class="spt-live__row">
+        <div class="spt-kv">
+          <span class="k">{{ t("speedtest.kv_down") }}</span>
+          <span v-if="live.down" class="big">
+            {{ live.down }}<span class="unit">Mbps</span>
+          </span>
+          <span v-else class="big spt-na">
+            {{ t("speedtest.ps_missing") }}
+          </span>
         </div>
-        <p v-else-if="wanBusy" class="spt-empty">
-          {{ t("speedtest.last_busy") }}
-          <button type="button" class="list-act" @click="refresh()">
-            {{ t("common.refresh") }}
-          </button>
-        </p>
-        <p v-else class="spt-empty">
-          {{ t("speedtest.last_empty") }}
-          <button
-            type="button"
-            class="list-act"
-            :disabled="!snapshot.supported"
+        <div class="spt-kv">
+          <span class="k">{{ t("speedtest.kv_up") }}</span>
+          <span v-if="live.up" class="big">
+            {{ live.up }}<span class="unit">Mbps</span>
+          </span>
+          <span v-else class="big spt-na">
+            {{ t("speedtest.ps_missing") }}
+          </span>
+        </div>
+        <div class="spt-kv">
+          <span class="k">{{ t("speedtest.kv_latency") }}</span>
+          <span v-if="live.latency" class="mid">
+            {{ live.latency }}<span class="unit">ms</span>
+          </span>
+          <span v-else class="mid spt-na">
+            {{ t("speedtest.ps_missing") }}
+          </span>
+        </div>
+        <div class="spt-kv">
+          <span class="k">{{ t("speedtest.ps_loss") }}</span>
+          <span v-if="live.loss !== null" class="mid">
+            {{ live.loss }}<span class="unit">%</span>
+          </span>
+          <span v-else class="mid spt-na">
+            {{ t("speedtest.ps_missing") }}
+          </span>
+        </div>
+        <div class="spt-kv">
+          <span class="k">{{ t("speedtest.ps_last_at") }}</span>
+          <span v-if="live.at" class="mid">{{ live.at }}</span>
+          <span v-else class="mid spt-na">
+            {{ t("speedtest.ps_missing") }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="!links.length && !loading" class="spt-empty">
+      <span>{{ t("speedtest.ps_no_links") }}</span>
+      <RouterLink :to="{ name: 'routes.links' }" class="spt-link">
+        {{ t("speedtest.ps_go_links") }}
+      </RouterLink>
+    </div>
+
+    <div class="spt-mid">
+      <div class="spt-brick spt-config">
+        <div class="spt-bh">
+          <span class="t">{{ t("speedtest.ps_cfg_title") }}</span>
+          <span class="s">{{ t("speedtest.ps_cfg_note") }}</span>
+        </div>
+        <div class="spt-field">
+          <span class="lbl">{{ t("speedtest.ps_link") }}</span>
+          <n-select
+            class="spt-ctl"
+            :value="selectedLinkId || null"
+            :options="linkOptions"
+            :placeholder="t('speedtest.ps_link_placeholder')"
+            :disabled="busy || !links.length"
+            @update:value="(v) => (selectedLinkId = String(v ?? ''))"
+          />
+          <span class="hint">{{ selectedHint }}</span>
+        </div>
+        <div class="spt-field">
+          <span class="lbl">{{ t("speedtest.ps_duration") }}</span>
+          <n-select
+            class="spt-ctl"
+            :value="durationSecs"
+            :options="durationOptions"
+            :disabled="busy"
+            @update:value="(v) => (durationSecs = Number(v ?? 10))"
+          />
+          <span class="hint">{{ t("speedtest.ps_duration_hint") }}</span>
+        </div>
+        <div class="spt-field">
+          <span class="lbl">{{ t("speedtest.ps_streams") }}</span>
+          <n-input-number
+            class="spt-ctl"
+            :value="streams"
+            :min="1"
+            :max="16"
+            :show-button="false"
+            :disabled="busy"
+            @update:value="(v) => (streams = Number(v ?? 4))"
+          />
+          <span class="hint">{{ t("speedtest.ps_streams_hint") }}</span>
+        </div>
+      </div>
+
+      <div class="spt-brick spt-action">
+        <div class="spt-bh">
+          <span class="t">{{ t("speedtest.ps_action_title") }}</span>
+          <span class="s">{{ t("speedtest.ps_action_note") }}</span>
+        </div>
+        <div class="spt-action__text">{{ actionText }}</div>
+        <div>
+          <n-button
+            type="primary"
+            class="spt-run"
+            size="large"
+            :loading="busy"
+            :disabled="!canRun"
             @click="runWan"
           >
-            {{ t("speedtest.btn_run") }}
-          </button>
-        </p>
-        <p v-if="snapshot.server.last_error" class="spt-err">
-          {{ t("speedtest.last_err", { err: snapshot.server.last_error }) }}
-        </p>
+            {{ busy ? t("speedtest.running") : t("speedtest.btn_run") }}
+          </n-button>
+        </div>
       </div>
-    </section>
+    </div>
 
-    <!-- 段 2 历史：T2 行表，段头 44 + 表头 36 + 行 56；按内容高，不把段 3 顶到屏幕底 -->
-    <section class="pg-sec pg-sec--panel spt-hist">
-      <div class="pg-sec__head">
-        {{ t("speedtest.sec_hist") }}
-        <span class="pg-note">{{
-          t("speedtest.sec_hist_note", { n: HISTORY_LEN })
-        }}</span>
-        <div class="pg-sec__act">
-          <span class="spt-meta">{{ histMeta }}</span>
-        </div>
+    <div class="spt-brick spt-hist">
+      <div class="spt-hist__head">
+        <span class="t">{{ t("speedtest.ps_hist_title") }}</span>
+        <span class="s">{{ t("speedtest.ps_hist_note") }}</span>
       </div>
-      <div class="pg-sec__body is-flush">
-        <ListTable
-          :cols="histCols"
-          :rows="histRows"
-          density="line"
-          :loading="loading"
-          :empty-title="t('speedtest.hist_empty_title')"
-          :empty-hint="t('speedtest.hist_empty_hint', { n: HISTORY_LEN })"
-          :empty-label="t('speedtest.btn_run')"
-          empty-clickable
-          @empty-action="runWan"
-        >
-          <template #cell-time="{ row }">
-            <span class="spt-mono spt-dim">{{
-              formatTime(row.tested_at)
-            }}</span>
-          </template>
-          <template #cell-down="{ row }">
-            <span class="spt-num">{{ formatMbps(row.download_mbps) }}</span>
-          </template>
-          <template #cell-up="{ row }">
-            <span class="spt-num">{{ formatMbps(row.upload_mbps) }}</span>
-          </template>
-          <template #cell-latency="{ row }">
-            <span class="spt-num">{{ formatLatency(row.latency_ms) }}</span>
-          </template>
-          <template #cell-down_size="{ row }">
-            <span class="spt-num">{{ formatBytes(row.download_bytes) }}</span>
-          </template>
-          <template #cell-up_size="{ row }">
-            <span class="spt-num">{{ formatBytes(row.upload_bytes) }}</span>
-          </template>
-        </ListTable>
+      <div class="spt-thead">
+        <span class="c-time">{{ t("speedtest.ps_col_time") }}</span>
+        <span class="c-obj">{{ t("speedtest.ps_col_obj") }}</span>
+        <span class="c-res">{{ t("speedtest.ps_col_result") }}</span>
+        <span class="c-dur">{{ t("speedtest.ps_col_duration") }}</span>
       </div>
-    </section>
-
-    <!-- 段 3 iperf3：只留状态与上次结果，参数收进两枚弹窗 -->
-    <section class="pg-sec pg-sec--panel spt-iperf">
-      <div class="pg-sec__head">
-        {{ t("speedtest.sec_iperf") }}
-        <span class="pg-note">{{ iperfNote }}</span>
-        <div class="pg-sec__act">
-          <button type="button" class="list-act" @click="openServer">
-            {{ t("speedtest.act_server") }}
-          </button>
-          <button
-            type="button"
-            class="list-act"
-            :disabled="!snapshot.installed"
-            @click="openClient"
-          >
-            {{ t("speedtest.act_client") }}
-          </button>
-        </div>
+      <div v-if="!history.length" class="spt-empty spt-empty--hist">
+        <span>{{ t("speedtest.ps_hist_empty") }}</span>
+        <n-button size="small" :disabled="!canRun" @click="runWan">
+          {{ t("speedtest.btn_run") }}
+        </n-button>
       </div>
-      <div class="pg-sec__body">
-        <div v-if="snapshot.last_iperf3" class="spt-kv">
-          <div class="kv">
-            <span class="k">{{ t("speedtest.kv_mbps") }}</span>
-            <span class="v is-mid"
-              >{{ formatMbps(snapshot.last_iperf3.mbps)
-              }}<span class="unit">Mbps</span></span
-            >
-          </div>
-          <div class="kv">
-            <span class="k">{{ t("speedtest.retransmits") }}</span>
-            <span class="v is-text">{{
-              snapshot.last_iperf3.retransmits
-            }}</span>
-          </div>
-          <div class="kv">
-            <span class="k">{{ t("speedtest.bytes") }}</span>
-            <span class="v is-text">{{
-              formatBytes(snapshot.last_iperf3.bytes)
-            }}</span>
-          </div>
-          <div class="kv">
-            <span class="k">{{ t("speedtest.kv_at") }}</span>
-            <span class="v is-text">{{
-              formatTime(snapshot.last_iperf3.tested_at)
-            }}</span>
-          </div>
-        </div>
-        <p v-else class="spt-empty">
-          {{ t("speedtest.iperf_empty") }}
-          <button
-            type="button"
-            class="list-act"
-            :disabled="!snapshot.installed"
-            @click="openClient"
-          >
-            {{ t("speedtest.act_client") }}
-          </button>
-        </p>
-        <p v-if="snapshot.last_iperf3" class="spt-foot">
-          {{
-            t("speedtest.iperf_last", {
-              host: snapshot.last_iperf3.host,
-              direction: directionText(snapshot.last_iperf3.direction),
-              streams: snapshot.last_iperf3.streams,
-              secs: snapshot.last_iperf3.seconds,
-            })
-          }}
-        </p>
+      <div
+        v-for="(row, index) in history"
+        :key="rowKey(row, index)"
+        class="spt-trow"
+      >
+        <span class="c-time">{{ formatTime(row.tested_at, true) }}</span>
+        <span class="c-obj">{{ rowObject(row) }}</span>
+        <span class="c-res">{{ rowResult(row) }}</span>
+        <span class="c-dur">{{ rowDuration(row) }}</span>
       </div>
-    </section>
-
-    <!-- 弹窗 A 测速参数（T4 字段行 70 / 标签 120 / 控件 300 / 输入 40） -->
-    <NModal
-      v-model:show="paramsOpen"
-      preset="card"
-      :title="t('speedtest.p_title')"
-      style="width: 560px"
-      :mask-closable="false"
-    >
-      <div class="form-grid is-single">
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.p_down_bytes") }}</span>
-          <div class="form-ctl is-auto">
-            <NInputNumber
-              v-model:value="wanForm.wan_download_bytes"
-              :min="1000000"
-              :max="100000000"
-              :step="1000000"
-              :show-button="false"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.p_up_bytes") }}</span>
-          <div class="form-ctl is-auto">
-            <NInputNumber
-              v-model:value="wanForm.wan_upload_bytes"
-              :min="1000000"
-              :max="100000000"
-              :step="1000000"
-              :show-button="false"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.p_down_url") }}</span>
-          <div class="form-ctl is-auto">
-            <NInput v-model:value="wanForm.wan_download_url" />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.p_up_url") }}</span>
-          <div class="form-ctl is-auto">
-            <NInput v-model:value="wanForm.wan_upload_url" />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.p_latency_url") }}</span>
-          <div class="form-ctl is-auto">
-            <NInput v-model:value="wanForm.wan_latency_url" />
-          </div>
-        </div>
-      </div>
-      <p class="spt-hint">{{ t("speedtest.p_hint") }}</p>
-      <div class="spt-foot-acts">
-        <NButton @click="paramsOpen = false">
-          {{ t("speedtest.close") }}
-        </NButton>
-        <NButton type="primary" :disabled="!wanCanSave" @click="saveWanConfig">
-          {{ t("speedtest.p_save") }}
-        </NButton>
-      </div>
-    </NModal>
-
-    <!-- 弹窗 B iperf3 服务器 -->
-    <NModal
-      v-model:show="serverOpen"
-      preset="card"
-      :title="t('speedtest.s_title')"
-      style="width: 560px"
-      :mask-closable="false"
-    >
-      <div class="spt-state">
-        <span class="spt-dot" :class="{ on: snapshot.server.running }"></span>
-        <span>{{ serverState }}</span>
-        <span v-if="snapshot.server.bind_ip" class="spt-meta">{{
-          t("speedtest.s_bind", {
-            iface: snapshot.server.iface,
-            ip: snapshot.server.bind_ip,
-            port: snapshot.server.port,
-          })
-        }}</span>
-      </div>
-      <div class="form-grid is-single">
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_iface") }}</span>
-          <div class="form-ctl">
-            <NSelect
-              v-model:value="serverForm.iface"
-              :options="ifaceOptions"
-              :placeholder="t('speedtest.iface_ph')"
-              :disabled="snapshot.server.running || ifaceOptions.length === 0"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_port") }}</span>
-          <div class="form-ctl">
-            <NInputNumber
-              v-model:value="serverForm.port"
-              :min="1024"
-              :max="65535"
-              :show-button="false"
-              :disabled="snapshot.server.running"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.autostart") }}</span>
-          <div class="form-ctl">
-            <NSwitch
-              v-model:value="serverForm.autostart"
-              :disabled="snapshot.server.running"
-            />
-          </div>
-        </div>
-      </div>
-      <p class="spt-hint">
-        {{ t("speedtest.autostart_hint") }}
-      </p>
-      <p v-if="snapshot.server.last_error" class="spt-err">
-        {{ snapshot.server.last_error }}
-      </p>
-      <p v-if="ifaceOptions.length === 0" class="spt-hint">
-        {{ t("speedtest.no_iface") }}
-      </p>
-      <div class="spt-foot-acts">
-        <NButton @click="serverOpen = false">
-          {{ t("speedtest.close") }}
-        </NButton>
-        <NButton
-          v-if="!snapshot.installed"
-          type="primary"
-          :loading="installing"
-          :disabled="!snapshot.supported"
-          @click="install"
-        >
-          {{ t("speedtest.install") }}
-        </NButton>
-        <NButton
-          v-else-if="!snapshot.server.running"
-          type="primary"
-          :loading="serverBusy"
-          :disabled="!serverCanStart"
-          @click="startServer"
-        >
-          {{ t("speedtest.start_server") }}
-        </NButton>
-        <NButton v-else :loading="serverBusy" @click="stopServer">
-          {{ t("speedtest.stop_server") }}
-        </NButton>
-      </div>
-    </NModal>
-
-    <!-- 弹窗 C iperf3 客户端 -->
-    <NModal
-      v-model:show="clientOpen"
-      preset="card"
-      :title="t('speedtest.c_title')"
-      style="width: 560px"
-      :mask-closable="false"
-    >
-      <div class="form-grid is-single">
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_host") }}</span>
-          <div class="form-ctl">
-            <NInput
-              v-model:value="clientForm.host"
-              :placeholder="t('speedtest.host_ph')"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_port") }}</span>
-          <div class="form-ctl">
-            <NInputNumber
-              v-model:value="clientForm.port"
-              :min="1"
-              :max="65535"
-              :show-button="false"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_duration") }}</span>
-          <div class="form-ctl">
-            <NInputNumber
-              v-model:value="clientForm.duration_secs"
-              :min="1"
-              :max="60"
-              :show-button="false"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_streams") }}</span>
-          <div class="form-ctl">
-            <NInputNumber
-              v-model:value="clientForm.streams"
-              :min="1"
-              :max="16"
-              :show-button="false"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_direction") }}</span>
-          <div class="form-ctl">
-            <NSelect
-              v-model:value="clientForm.direction"
-              :options="directionOptions"
-            />
-          </div>
-        </div>
-        <div class="form-row">
-          <span class="form-label">{{ t("speedtest.field_bind") }}</span>
-          <div class="form-ctl">
-            <NSelect
-              v-model:value="clientForm.bind_iface"
-              :options="bindOptions"
-            />
-          </div>
-        </div>
-      </div>
-      <p class="spt-hint">{{ t("speedtest.client_desc") }}</p>
-      <div class="spt-foot-acts">
-        <NButton @click="clientOpen = false">
-          {{ t("speedtest.close") }}
-        </NButton>
-        <NButton
-          type="primary"
-          :loading="clientBusy"
-          :disabled="!clientCanRun || !snapshot.installed"
-          @click="runClient"
-        >
-          {{ t("speedtest.run_client") }}
-        </NButton>
-      </div>
-    </NModal>
+    </div>
   </div>
 </template>
 
 <style scoped>
-/* 读数砖：帧 f-t5 的 kv 行——五项横排、gap 40、标签 11 号 faint，
-   数值 big 40/700 与 mid 26/650（字距 -0.02em / -0.01em），单位 12 号 mut。 */
-.spt-last .pg-sec__body {
-  /* 帧 f-t5 的读数砖整高 150：段头 44 + 段体 106，读数在段体里垂直居中。 */
-  min-height: 106px;
+.spt-page {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+}
+.spt-page > * {
+  flex: 0 0 auto;
+}
+.spt-brick {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 12px 20px;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 14px;
+}
+.spt-bh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.spt-bh .t {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--v0-txt, #222b36);
+}
+.spt-bh .s {
+  font-size: 12px;
+  color: var(--v0-faint, #98a1ad);
+}
+.spt-live {
+  flex: 0 0 150px;
+  height: 150px;
+}
+.spt-live__row {
+  display: flex;
+  gap: 32px;
+  align-items: flex-end;
+  flex: 1;
+  min-height: 0;
 }
 .spt-kv {
   display: flex;
-  align-items: flex-end;
-  gap: 40px;
-  flex-wrap: wrap;
-}
-.spt-kv .kv {
-  display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 .spt-kv .k {
   font-size: 11px;
-  line-height: 1.2;
   color: var(--v0-faint, #98a1ad);
   white-space: nowrap;
 }
-.spt-kv .v {
-  font-size: 19px;
-  font-weight: 650;
-  line-height: 1.1;
-  color: var(--v0-txt, #161b23);
-  font-variant-numeric: tabular-nums;
-}
-.spt-kv .v.is-big {
-  font-size: 40px;
+.spt-kv .big {
+  font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
+  color: var(--v0-txt, #161b23);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.spt-kv .v.is-mid {
-  font-size: 26px;
+.spt-kv .mid {
+  font-size: 24px;
   font-weight: 650;
   letter-spacing: -0.01em;
   line-height: 1;
-}
-.spt-kv .v.is-text {
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.1;
+  color: var(--v0-txt, #161b23);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .spt-kv .unit {
   margin-left: 5px;
@@ -944,91 +635,216 @@ async function saveWanConfig() {
   font-weight: 500;
   color: var(--v0-mut, #6a7480);
 }
-.spt-empty {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 18px;
+.spt-kv .spt-na {
+  font-size: 20px;
+  font-weight: 600;
   color: var(--v0-faint, #98a1ad);
+  letter-spacing: 0;
 }
-.spt-err {
-  margin: 10px 0 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--v0-bad, #b91c1c);
-  overflow-wrap: anywhere;
+.spt-mid {
+  display: flex;
+  gap: 12px;
+  flex: 0 0 250px;
+  height: 250px;
 }
-.spt-foot {
-  margin: 10px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--v0-line2, #f1f4f8);
-  font-size: 11.5px;
-  line-height: 16px;
-  color: var(--v0-faint, #98a1ad);
+.spt-config {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 0;
 }
-.spt-meta {
-  font-size: 11.5px;
-  color: var(--v0-faint, #98a1ad);
-  white-space: nowrap;
-}
-.spt-mono {
-  font-family: var(--font-mono);
-  font-size: var(--v0-fs-cap);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.spt-dim {
-  color: var(--v0-mut, #6a7480);
-}
-.spt-num {
-  font-size: var(--v0-fs-cap);
-  color: var(--v0-mut, #6a7480);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-/* 段体里的段头动作：两枚文字链，与行内动作用同一套颜色 */
-.pg-sec__act {
+.spt-field {
   display: flex;
   align-items: center;
   gap: 12px;
+  height: 70px;
+  flex: 0 0 70px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
 }
-.pg-sec__act .list-act {
+.spt-field .lbl {
+  width: 120px;
+  flex: 0 0 120px;
+  font-size: 12px;
+  color: #4a545f;
+}
+.spt-field .hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--v0-faint, #98a1ad);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spt-ctl {
+  flex: 0 0 300px;
+  width: 300px;
+  max-width: 300px;
+}
+.spt-ctl :deep(.n-base-selection) {
+  min-height: 40px;
+  height: 40px;
+  border-radius: 8px;
+  --n-border-radius: 8px;
+}
+.spt-ctl :deep(.n-base-selection-label),
+.spt-ctl :deep(.n-base-selection-input) {
+  height: 40px;
+  line-height: 40px;
   font-size: 12px;
 }
-.pg-sec__act .list-act:disabled {
-  color: var(--v0-faint, #98a1ad);
-  cursor: not-allowed;
-  text-decoration: none;
+.spt-ctl :deep(.n-input) {
+  height: 40px;
+  border-radius: 8px;
+  font-size: 12px;
 }
-/* 弹窗里的状态行与脚注 */
-.spt-state {
+.spt-action {
+  flex: 0 0 620px;
+  width: 620px;
+  padding-bottom: 16px;
+}
+.spt-action__text {
+  flex: 1;
+  min-height: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #4a545f;
+}
+.spt-run {
+  font-weight: 600;
+}
+.spt-hist {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+}
+.spt-hist__head {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  font-size: 12.5px;
-  color: var(--v0-txt, #161b23);
+  height: 52px;
+  flex: 0 0 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--v0-line2, #eef0f3);
 }
-.spt-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--v0-idle, #b9c2ce);
-  flex: none;
+.spt-hist__head .t {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--v0-txt, #222b36);
 }
-.spt-dot.on {
-  background: var(--v0-ok, #15803d);
-}
-.spt-hint {
-  margin: 12px 0 0;
-  font-size: 11.5px;
-  line-height: 16px;
+.spt-hist__head .s {
+  font-size: 12px;
   color: var(--v0-faint, #98a1ad);
 }
-.spt-foot-acts {
+.spt-thead,
+.spt-trow {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
+  align-items: center;
+  min-width: 0;
+}
+.spt-thead {
+  height: 36px;
+  flex: 0 0 36px;
+  padding: 0 8px;
+  background: var(--v0-line2, #f4f6f8);
+  color: var(--v0-faint, #98a1ad);
+  font-size: 11px;
+}
+.spt-trow {
+  height: 56px;
+  flex: 0 0 56px;
+  border-top: 1px solid var(--v0-line2, #eef0f3);
+  font-size: 12px;
+  color: var(--v0-txt, #161b23);
+}
+.spt-thead span,
+.spt-trow span {
+  padding: 0 12px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spt-thead .c-time,
+.spt-trow .c-time {
+  width: 120px;
+  flex: 0 0 120px;
+}
+.spt-thead .c-obj,
+.spt-trow .c-obj {
+  width: 200px;
+  flex: 0 0 200px;
+}
+.spt-thead .c-res,
+.spt-trow .c-res {
+  flex: 1 1 auto;
+}
+.spt-thead .c-dur,
+.spt-trow .c-dur {
+  width: 100px;
+  flex: 0 0 100px;
+}
+.spt-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  color: var(--v0-mut, #6a7480);
+  font-size: 13px;
+}
+.spt-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--v0-panel, #ffffff);
+  border: 1px solid var(--v0-line, #e6e8ec);
+  border-radius: 14px;
+  color: var(--v0-mut, #6a7480);
+  font-size: 13px;
+}
+.spt-empty--hist {
+  border: 0;
+  border-radius: 0;
+  padding: 24px 20px;
+  background: transparent;
+}
+.spt-link {
+  color: var(--v0-acc, #2563eb);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.spt-link:hover {
+  text-decoration: underline;
+}
+@media (min-width: 1920px) {
+  .spt-page > .spt-pg-head {
+    display: none !important;
+  }
+  .spt-page {
+    flex: 1 1 auto;
+    height: 100%;
+    overflow: hidden;
+  }
+}
+@media (max-width: 1519px) {
+  .spt-mid {
+    flex: 0 0 auto;
+    height: auto;
+    flex-direction: column;
+  }
+  .spt-action {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 160px;
+  }
+  .spt-live__row {
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .spt-live {
+    flex: 0 0 auto;
+    height: auto;
+  }
 }
 </style>

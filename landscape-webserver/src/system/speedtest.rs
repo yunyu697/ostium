@@ -13,11 +13,15 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::Json;
+use axum::extract::State;
 use landscape_common::api_response::LandscapeApiResp as CommonApiResp;
 use landscape_common::args::LAND_HOME_PATH;
+use landscape_common::config::ConfigId;
+use landscape_common::service::controller::{ConfigStoreController, ConfigStoreServiceController};
+use landscape_common::wan_link::WanLinkConfig;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -161,6 +165,14 @@ pub struct Iperf3Result {
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct WanResult {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub link_id: Option<String>,
+    #[serde(default)]
+    pub link_name: String,
     pub download_mbps: f64,
     pub upload_mbps: f64,
     pub latency_ms: f64,
@@ -168,9 +180,59 @@ pub struct WanResult {
     pub upload_bytes: u64,
     pub download_secs: f64,
     pub upload_secs: f64,
+    #[serde(default)]
+    pub duration_secs: u32,
+    #[serde(default)]
+    pub streams: u16,
     pub tested_at: u64,
     pub download_url: String,
     pub upload_url: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct WanRunRequest {
+    #[serde(default)]
+    pub link_id: Option<String>,
+    #[serde(default)]
+    pub duration_secs: Option<u32>,
+    #[serde(default)]
+    pub streams: Option<u16>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct WanRunOptions {
+    duration_secs: u32,
+    streams: u16,
+}
+
+#[derive(Clone, Debug)]
+struct WanTarget {
+    link_id: Option<String>,
+    link_name: String,
+    iface: Option<String>,
+}
+
+fn wan_link_display_name(link: &WanLinkConfig) -> String {
+    let named = link.name.trim();
+    if !named.is_empty() {
+        return named.to_string();
+    }
+    let mut parts: Vec<String> = Vec::new();
+    if link.link_chain_id > 0 {
+        parts.push(format!("WAN{}", link.link_chain_id));
+    }
+    let isp = link.isp.trim();
+    if !isp.is_empty() {
+        parts.push(isp.to_string());
+    }
+    if link.rated_mbps > 0 {
+        parts.push(format!("{}M", link.rated_mbps));
+    }
+    if parts.is_empty() {
+        let fallback = link.attach_iface_name.trim().to_uppercase();
+        return if fallback.is_empty() { "WAN".to_string() } else { fallback };
+    }
+    parts.join(" ")
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -550,48 +612,132 @@ async fn run_iperf3_client(req: Iperf3RunRequest) -> Result<Iperf3Result, String
     extract_iperf3(&value, &req, port)
 }
 
-async fn run_wan_speed(config: &SpeedtestConfig) -> Result<WanResult, String> {
-    let download_url =
-        config.wan_download_url.replace("{bytes}", &config.wan_download_bytes.to_string());
+fn curl_iface_args(args: &mut Vec<String>, iface: Option<&str>) {
+    if let Some(iface) = iface.filter(|value| !value.trim().is_empty()) {
+        args.push("--interface".to_string());
+        args.push(iface.to_string());
+    }
+}
+
+async fn upload_stream(
+    upload_url: String,
+    data_arg: String,
+    iface: Option<String>,
+    duration_secs: u32,
+) -> Result<f64, String> {
+    let started = Instant::now();
+    let mut total_bytes = 0.0_f64;
+    let up_format =
+        "http=%{http_code} size=%{size_upload} speed=%{speed_upload} time=%{time_total}";
+    loop {
+        let elapsed = started.elapsed().as_secs_f64();
+        if elapsed >= duration_secs as f64 {
+            break;
+        }
+        let remain = (duration_secs as f64 - elapsed).max(0.2);
+        let max_time = format!("{remain:.2}");
+        let mut args: Vec<String> = vec![
+            "-L".into(),
+            "-sS".into(),
+            "--max-time".into(),
+            max_time.clone(),
+            "-o".into(),
+            "/dev/null".into(),
+            "-X".into(),
+            "POST".into(),
+            "-H".into(),
+            "Content-Type: application/octet-stream".into(),
+            "--data-binary".into(),
+            data_arg.clone(),
+            "-w".into(),
+            up_format.into(),
+        ];
+        curl_iface_args(&mut args, iface.as_deref());
+        args.push(upload_url.clone());
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        let timeout = remain.ceil() as u64 + 5;
+        let (code, out, err) =
+            run_timeout("curl", &refs, timeout).await.map_err(|e| format!("上传测速失败：{e}"))?;
+        if code != 0 && code != 28 {
+            return Err(format!("上传测速失败：{}", err.trim()));
+        }
+        let metrics = parse_curl_metrics(&out);
+        if let Some(http) = metrics.get("http")
+            && !(200.0..400.0).contains(http)
+        {
+            return Err(format!("上传测速返回 HTTP {http:.0}"));
+        }
+        let size = metrics.get("size").copied().unwrap_or(0.0);
+        total_bytes += size;
+        if code == 28 {
+            break;
+        }
+        if size <= 0.0 {
+            return Err("上传测速没有拿到有效数据".into());
+        }
+    }
+    if total_bytes <= 0.0 {
+        return Err("上传测速没有拿到有效数据".into());
+    }
+    Ok(total_bytes)
+}
+
+async fn run_wan_speed(
+    config: &SpeedtestConfig,
+    target: &WanTarget,
+    options: WanRunOptions,
+) -> Result<WanResult, String> {
+    let download_url = config.wan_download_url.replace("{bytes}", "1000000000");
     let upload_url = config.wan_upload_url.trim().to_string();
     let latency_url = config.wan_latency_url.replace("{bytes}", "0");
     if !valid_url(&download_url) || !valid_url(&upload_url) || !valid_url(&latency_url) {
         return Err("测速 URL 必须是 http/https 地址".into());
     }
-
+    let duration_secs = options.duration_secs;
+    let dur_text = duration_secs.to_string();
     let dl_format =
         "http=%{http_code} size=%{size_download} speed=%{speed_download} time=%{time_total}";
-    let max_time = WAN_CURL_TIMEOUT_SECS.to_string();
-    let (code, out, err) = run_timeout(
-        "curl",
-        &[
-            "-L",
-            "-sS",
-            "--fail",
-            "--max-time",
-            &max_time,
-            "-o",
-            "/dev/null",
-            "-w",
-            dl_format,
-            &download_url,
-        ],
-        WAN_CURL_TIMEOUT_SECS + 10,
-    )
-    .await
-    .map_err(|e| format!("下载测速失败：{e}"))?;
-    if code != 0 {
-        return Err(format!("下载测速失败：{}", err.trim()));
+    let dl_tasks = (0..options.streams).map(|_| {
+        let url = download_url.clone();
+        let dur_text = dur_text.clone();
+        let iface = target.iface.clone();
+        async move {
+            let mut args: Vec<String> = vec![
+                "-L".into(),
+                "-sS".into(),
+                "--max-time".into(),
+                dur_text,
+                "-o".into(),
+                "/dev/null".into(),
+                "-w".into(),
+                dl_format.into(),
+            ];
+            curl_iface_args(&mut args, iface.as_deref());
+            args.push(url);
+            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            run_timeout("curl", &refs, duration_secs as u64 + 10).await
+        }
+    });
+    let dl_results = futures::future::join_all(dl_tasks).await;
+    let mut download_bytes = 0.0_f64;
+    let mut download_speed_sum = 0.0_f64;
+    let mut download_secs = 0.0_f64;
+    for result in dl_results {
+        let (code, out, err) = result.map_err(|e| format!("下载测速失败：{e}"))?;
+        if code != 0 && code != 28 {
+            return Err(format!("下载测速失败：{}", err.trim()));
+        }
+        let metrics = parse_curl_metrics(&out);
+        if let Some(http) = metrics.get("http")
+            && !(200.0..400.0).contains(http)
+        {
+            return Err(format!("下载测速返回 HTTP {http:.0}"));
+        }
+        download_bytes += metrics.get("size").copied().unwrap_or(0.0);
+        download_speed_sum += metrics.get("speed").copied().unwrap_or(0.0);
+        download_secs = download_secs.max(metrics.get("time").copied().unwrap_or(0.0));
     }
-    let dl = parse_curl_metrics(&out);
-    let http = metric(&dl, "http")?;
-    if !(200.0..400.0).contains(&http) {
-        return Err(format!("下载测速返回 HTTP {http:.0}"));
-    }
-    let download_bytes = metric(&dl, "size")? as u64;
-    let download_speed = metric(&dl, "speed")?;
-    let download_secs = metric(&dl, "time")?;
-    if download_bytes == 0 || download_speed <= 0.0 {
+    if download_bytes <= 0.0 || download_speed_sum <= 0.0 {
         return Err("下载测速没有拿到有效数据".into());
     }
 
@@ -608,80 +754,54 @@ async fn run_wan_speed(config: &SpeedtestConfig) -> Result<WanResult, String> {
         let _ = fs::remove_file(&temp_path);
         return Err(e);
     }
-
-    let up_format =
-        "http=%{http_code} size=%{size_upload} speed=%{speed_upload} time=%{time_total}";
-    let max_time = WAN_CURL_TIMEOUT_SECS.to_string();
     let data_arg = format!("@{}", temp_path.display());
-    let (code, out, err) = run_timeout(
-        "curl",
-        &[
-            "-L",
-            "-sS",
-            "--fail",
-            "--max-time",
-            &max_time,
-            "-o",
-            "/dev/null",
-            "-X",
-            "POST",
-            "-H",
-            "Content-Type: application/octet-stream",
-            "--data-binary",
-            &data_arg,
-            "-w",
-            up_format,
-            &upload_url,
-        ],
-        WAN_CURL_TIMEOUT_SECS + 10,
-    )
-    .await
-    .map_err(|e| format!("上传测速失败：{e}"))?;
+    let upload_started = Instant::now();
+    let up_tasks = (0..options.streams).map(|_| {
+        upload_stream(upload_url.clone(), data_arg.clone(), target.iface.clone(), duration_secs)
+    });
+    let up_results = futures::future::join_all(up_tasks).await;
     let _ = fs::remove_file(&temp_path);
-    if code != 0 {
-        return Err(format!("上传测速失败：{}", err.trim()));
+    let mut upload_bytes = 0.0_f64;
+    for result in up_results {
+        upload_bytes += result?;
     }
-    let up = parse_curl_metrics(&out);
-    let http = metric(&up, "http")?;
-    if !(200.0..400.0).contains(&http) {
-        return Err(format!("上传测速返回 HTTP {http:.0}"));
-    }
-    let upload_bytes = metric(&up, "size")? as u64;
-    let upload_speed = metric(&up, "speed")?;
-    let upload_secs = metric(&up, "time")?;
-    if upload_bytes == 0 || upload_speed <= 0.0 {
-        return Err("上传测速没有拿到有效数据".into());
-    }
+    let upload_secs = upload_started.elapsed().as_secs_f64().max(0.001);
 
-    let latency = run_timeout(
-        "curl",
-        &[
-            "-L",
-            "-sS",
-            "--max-time",
-            "30",
-            "-o",
-            "/dev/null",
-            "-w",
-            "http=%{http_code} connect=%{time_connect} tls=%{time_appconnect} first=%{time_starttransfer}",
-            &latency_url,
-        ],
-        40,
-    )
-    .await
-    .ok()
-    .and_then(|(code, out, _)| (code == 0).then_some(out))
-    .and_then(|out| parse_curl_metrics(&out).get("connect").copied())
-    .unwrap_or(0.0);
+    let mut latency_args: Vec<String> = vec![
+        "-L".into(),
+        "-sS".into(),
+        "--max-time".into(),
+        "30".into(),
+        "-o".into(),
+        "/dev/null".into(),
+        "-w".into(),
+        "http=%{http_code} connect=%{time_connect} tls=%{time_appconnect} first=%{time_starttransfer}"
+            .into(),
+    ];
+    curl_iface_args(&mut latency_args, target.iface.as_deref());
+    latency_args.push(latency_url);
+    let latency_refs: Vec<&str> = latency_args.iter().map(String::as_str).collect();
+    let latency = run_timeout("curl", &latency_refs, 40)
+        .await
+        .ok()
+        .and_then(|(code, out, _)| (code == 0).then_some(out))
+        .and_then(|out| parse_curl_metrics(&out).get("connect").copied())
+        .unwrap_or(0.0);
 
     Ok(WanResult {
-        download_mbps: download_speed * 8.0 / 1_000_000.0,
-        upload_mbps: upload_speed * 8.0 / 1_000_000.0,
+        ok: true,
+        error: None,
+        link_id: target.link_id.clone(),
+        link_name: target.link_name.clone(),
+        download_mbps: download_speed_sum * 8.0 / 1_000_000.0,
+        upload_mbps: upload_bytes * 8.0 / upload_secs / 1_000_000.0,
         latency_ms: latency * 1000.0,
-        download_bytes,
-        upload_bytes,
+        download_bytes: download_bytes as u64,
+        upload_bytes: upload_bytes as u64,
         download_secs,
         upload_secs,
+        duration_secs,
+        streams: options.streams,
         tested_at: now_secs(),
         download_url,
         upload_url,
@@ -705,7 +825,7 @@ async fn status_snapshot() -> SpeedtestSnapshot {
     let bind_ip = iface_ip(&ifaces, &iface).unwrap_or_default();
     let last_iperf3 = LAST_IPERF3.read().await.clone();
     let wan_history = WAN_HISTORY.read().await.clone();
-    let wan = wan_history.first().cloned();
+    let wan = wan_history.iter().find(|item| item.ok).cloned();
     let last_error = LAST_ERROR.read().await.clone();
     SpeedtestSnapshot {
         supported: is_linux(),
@@ -974,8 +1094,37 @@ pub async fn run_iperf3_client_handler(
     }
 }
 
-async fn run_wan_speed_task(config: SpeedtestConfig, lease: RunLease) -> Result<WanResult, String> {
-    let result = run_wan_speed(&config).await;
+async fn resolve_wan_target(
+    state: &LandscapeApp,
+    link_id: Option<&str>,
+) -> Result<WanTarget, String> {
+    let links = state
+        .managed
+        .wan_link_service
+        .list()
+        .await
+        .map_err(|e| format!("读取链路清单失败：{e:?}"))?;
+    let link = if let Some(raw) = link_id.map(str::trim).filter(|value| !value.is_empty()) {
+        let id = ConfigId::parse_str(raw).map_err(|_| "测试链路 ID 无效".to_string())?;
+        links.into_iter().find(|item| item.id == id).ok_or_else(|| "测试链路不存在".to_string())?
+    } else {
+        links.into_iter().next().ok_or_else(|| "没有可测速的 WAN 链路".to_string())?
+    };
+    let iface = link.section_iface_name().trim().to_string();
+    Ok(WanTarget {
+        link_id: Some(link.id.to_string()),
+        link_name: wan_link_display_name(&link),
+        iface: (!iface.is_empty()).then_some(iface),
+    })
+}
+
+async fn run_wan_speed_task(
+    config: SpeedtestConfig,
+    target: WanTarget,
+    options: WanRunOptions,
+    lease: RunLease,
+) -> Result<WanResult, String> {
+    let result = run_wan_speed(&config, &target, options).await;
     drop(lease);
     match &result {
         Ok(result) => {
@@ -986,7 +1135,34 @@ async fn run_wan_speed_task(config: SpeedtestConfig, lease: RunLease) -> Result<
             }
             set_last_error("").await;
         }
-        Err(e) => set_last_error(e.clone()).await,
+        Err(e) => {
+            {
+                let mut history = WAN_HISTORY.write().await;
+                history.insert(
+                    0,
+                    WanResult {
+                        ok: false,
+                        error: Some(e.clone()),
+                        link_id: target.link_id.clone(),
+                        link_name: target.link_name.clone(),
+                        download_mbps: 0.0,
+                        upload_mbps: 0.0,
+                        latency_ms: 0.0,
+                        download_bytes: 0,
+                        upload_bytes: 0,
+                        download_secs: 0.0,
+                        upload_secs: 0.0,
+                        duration_secs: options.duration_secs,
+                        streams: options.streams,
+                        tested_at: now_secs(),
+                        download_url: config.wan_download_url.clone(),
+                        upload_url: config.wan_upload_url.clone(),
+                    },
+                );
+                history.truncate(WAN_HISTORY_LEN);
+            }
+            set_last_error(e.clone()).await;
+        }
     }
     result
 }
@@ -996,13 +1172,31 @@ async fn run_wan_speed_task(config: SpeedtestConfig, lease: RunLease) -> Result<
     path = "/speedtest/wan/run",
     tag = "System Config",
     operation_id = "run_wan_speed",
+    request_body = WanRunRequest,
     responses((status = 200, description = "Success", body = inline(CommonApiResp<WanResult>)))
 )]
-pub async fn run_wan_speed_handler() -> LandscapeApiResult<WanResult> {
+pub async fn run_wan_speed_handler(
+    State(state): State<LandscapeApp>,
+    Json(req): Json<WanRunRequest>,
+) -> LandscapeApiResult<WanResult> {
+    let duration_secs = req.duration_secs.unwrap_or(10);
+    if !(5..=MAX_DURATION_SECS).contains(&duration_secs) {
+        return Err(LandscapeApiError::Speedtest(format!(
+            "下载时长必须在 5-{MAX_DURATION_SECS} 秒之间"
+        )));
+    }
+    let streams = req.streams.unwrap_or(4);
+    if streams == 0 || streams > MAX_STREAMS {
+        return Err(LandscapeApiError::Speedtest(format!("并发连接必须在 1-{MAX_STREAMS} 之间")));
+    }
+    let target = resolve_wan_target(&state, req.link_id.as_deref())
+        .await
+        .map_err(LandscapeApiError::Speedtest)?;
     let lease = RunLease::acquire(&WAN_RUNNING)
         .map_err(|_| LandscapeApiError::SpeedtestConflict("已有 WAN 测速在运行".into()))?;
     let config = load_config();
-    match tokio::spawn(run_wan_speed_task(config, lease)).await {
+    let options = WanRunOptions { duration_secs, streams };
+    match tokio::spawn(run_wan_speed_task(config, target, options, lease)).await {
         Ok(Ok(result)) => LandscapeApiResp::success(result),
         Ok(Err(e)) => Err(LandscapeApiError::Speedtest(e)),
         Err(e) => Err(LandscapeApiError::Speedtest(format!("WAN 测速任务异常退出：{e}"))),

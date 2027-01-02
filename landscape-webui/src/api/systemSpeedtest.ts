@@ -47,6 +47,10 @@ export interface Iperf3Result {
 }
 
 export interface WanResult {
+  ok?: boolean;
+  error?: string | null;
+  link_id?: string | null;
+  link_name?: string;
   download_mbps: number;
   upload_mbps: number;
   latency_ms: number;
@@ -54,9 +58,17 @@ export interface WanResult {
   upload_bytes: number;
   download_secs: number;
   upload_secs: number;
+  duration_secs?: number;
+  streams?: number;
   tested_at: number;
   download_url: string;
   upload_url: string;
+}
+
+export interface WanRunInput {
+  link_id?: string | null;
+  duration_secs?: number;
+  streams?: number;
 }
 
 export interface SpeedtestSnapshot {
@@ -124,7 +136,9 @@ export async function run_iperf3_client(
   return body?.data ?? body;
 }
 
-export async function run_wan_speed(): Promise<WanResult> {
-  const body: any = await api.post("/wan/run");
+export async function run_wan_speed(
+  input: WanRunInput = {},
+): Promise<WanResult> {
+  const body: any = await api.post("/wan/run", input, { timeout: 300_000 });
   return body?.data ?? body;
 }
