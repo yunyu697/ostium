@@ -3,7 +3,7 @@
 > 口径来源：`TODO.md` U1 行、`docs/design/refocus-2026-12-27.md` §3.2（L58–61）与 §4 P4（L81）。
 > 范围 = 「上网 + 安全」两区 18 个页面（与 `audit-2026-12-30-r3/README.md` §1 同一批：`views/` 下 Overview、Links、LinkDetail、LinkQuality、LinkSettings、NetSettings、WanQuality、WanFailover、Speedtest、Topology、RuleChain、Rules、Guard、Capture、WifiGuestAp、GuestNetwork、Config、Gateway）。
 > 本段只做静态盘点与模板取证，**不改产品代码、不改文案**；待修项按单项开 `U1-F*`，一项一批。
-> 源码基线 `ded0e297`（R2-c）。机侧取证统一在 220 上做；220 当前不可达（`DT-2825`），凡标「待真机」的条目均在 220 恢复后补。
+> 源码基线 `ded0e297`（R2-c）。机侧取证统一在 220 上做；2027-01-02 220 已恢复并部署 `26.15.5`（`git 6bb9127bd`），F1/F2/F3 代码+闸+两档机侧巡检已齐，待验收。
 > 复跑：`python docs/design/audit-2026-12-31-u1/audit.py`（加 `--selftest` 做内存回放）。
 
 ## 0 结论摘要
@@ -148,8 +148,8 @@
 | 编号 | 事项 | 出处 | 出口判据 | 状态 |
 | --- | --- | --- | --- | --- |
 | U1-F1 | C1 首屏主行动：5 页缺 + 1 页弱（Overview / LinkQuality / Topology / Rules / Config / NetSettings） | §2.1 | 18 页逐页：`pg-head`（概览 `.ov-bar`）内可见 `type="primary"` 恰好 1 个（互斥对算 1）；闸会红；两档截图 | 已完成（2026-12-31 落地，见 §6；机侧两档实测已补齐） |
-| U1-F2 | C2 空态给动作：页面级 37 块里 31 块无动作（+ 概览 12 块纯文本） | §2.2 | 空态块内均有可点控件（`OverviewEmpty` 的 `to`+`label` 或 `clickable`+`label` / `ListTable` 的 `empty-label` 配合 `empty-to` 或 `empty-clickable` / `n-empty` 的 `#extra`）；闸会红 | 待验收（2026-12-31 代码+闸落地，见 §7；220 未部署、未做两档目视） |
-| U1-F3 | C3 异常态给下一步：LinkQuality / LinkSettings 无刷新；Overview / LinkDetail / Topology 无页级异常态；其余页重试不在报错块内 | §2.3 | 每页取数失败时同屏有可点重试；闸会红 | 待验收（2026-12-31 代码+闸落地，见 §8；220 未部署、未做两档目视） |
+| U1-F2 | C2 空态给动作：页面级 37 块里 31 块无动作（+ 概览 12 块纯文本） | §2.2 | 空态块内均有可点控件（`OverviewEmpty` 的 `to`+`label` 或 `clickable`+`label` / `ListTable` 的 `empty-label` 配合 `empty-to` 或 `empty-clickable` / `n-empty` 的 `#extra`）；闸会红 | 待验收（2026-12-31 代码+闸落地，见 §7；2027-01-02 已在 220 `26.15.5` 做两档自然态/失败态巡检，自然态可见空态 12/12 带动作） |
+| U1-F3 | C3 异常态给下一步：LinkQuality / LinkSettings 无刷新；Overview / LinkDetail / Topology 无页级异常态；其余页重试不在报错块内 | §2.3 | 每页取数失败时同屏有可点重试；闸会红 | 待验收（2026-12-31 代码+闸落地，见 §8；2027-01-02 已在 220 `26.15.5` 做两档 18 页失败态巡检，每页均有带内联重试错误块） |
 
 **U1-F1 的每页候选（写出来供拍板；未定标未定）**
 
@@ -260,7 +260,7 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
 - 新增 `landscape-webui/src/lib/ui/pageEmptyAction.test.ts`（进 `frontend-tests`）：与 `audit.py` 同判据；表驱动 18 页预期块数与 15 个概览组件预期块数，块缺失、改类名、丢动作或出现未登记组件文件都红；回放 4 例（抹 Links `empty-label`、抹 GuestNetwork `#extra`、抹 NetSettings `empty-clickable`、抹 OverviewAppsCard `router-link`）。
 - `python docs/design/audit-2026-12-31-u1/audit.py --selftest`：`TOTAL page-level C2=36 action=36`、`overview: total=15 action=15`；4 条回放全部命中预期（C1 1→0、GuestNetwork True→False、NetSettings ListTable True→False、WiFiC3 读数不变）。
 - 门禁：`scripts/ci_local.sh --only frontend-types` PASS（31s）；`--only frontend-tests` PASS（9s，44 文件全过）。
-- 未做：220 未部署本批改动，未做机侧两档目视；按项目口径记「待验收」，出口判据「闸会红 + 36/36 与 15/15 带动作」已满足，只缺 220 部署目视。
+- 220 机侧两档验收（2027-01-02，线上 `26.15.5 / git 6bb9127bd / web_git 6bb9127bd`，Playwright 2560×1440 与 1440×900）：18 页自然态 + 强制全量 API HTTP 500 失败态各 1 张，共 72 张；自然态可见空态 12 块（9 页）全部带可点动作（`naturalNoAction=0`），其余 9 页 220 现网无空条件、由 `pageEmptyAction.test.ts` 静态闸覆盖 36/36 与概览 15/15。证据在本机 `target/u1-26155/`，截图不提交。出口判据满足，待验收。
 
 ## 8 U1-F3 落地（2026-12-31）
 
@@ -295,4 +295,4 @@ python docs\design\audit-2026-12-31-u1\audit.py --selftest # 内存回放：两�
 - 新增 `landscape-webui/src/lib/ui/pageErrorNextStep.test.ts`（进 `frontend-tests`）：与 `audit.py` 同判据，按 18 页表驱动取数错误块数（共 21 块）与块内真实控件标签；Links / Rules 单独断言 `ListTable` 读失败动作与 `common.retry` 分支；回放 6 例（抹 LinkQuality / Overview / Topology / NetSettings 重试按钮、抹 Links `empty-clickable`、Rules 失败态返回非重试文案）均会红。
 - `python docs/design/audit-2026-12-31-u1/audit.py --selftest`：`TOTAL page-level C2=36 action=36`、`TOTAL page-level C3=21 action=21`、`overview: total=15 action=15`；新回放全部命中（WifiGuestAp / Overview C3 `(1, 1) -> (1, 0)`）。
 - 门禁：`scripts/ci_local.sh --only frontend-types` PASS 35s；`--only frontend-tests` PASS 9s（45 文件全过）。
-- 未做：220 未部署本批改动，未做机侧两档目视；按项目口径记「待验收」，出口判据「闸会红 + C3 21/21 带内联重试」已满足，只缺 220 部署目视。
+- 220 机侧两档验收（2027-01-02，同上）：失败态 18 页均有带内联重试的错误块；`errorNoAction=6` 逐条归因为两档各 1 条 WanQuality/WanFailover 环境提示（本机无 ping）与 NetSettings SQM 空白占位（同页有 `add-err` 重试），非 C3 缺口；RuleChain 填源/目的字段后再点「开始解读」可触发 `rc-state-alert`（含 `重试`，两档 0 pageerror）；Topology 在强制 500 下出现 1 个未处理 rejection（`pageerror: Object`，不影响同屏 `.topo-alert` 重试，留作次生观察）；C3 21/21 静态闸 + 18 页失败态机侧通过。证据在本机 `target/u1-26155/`，截图不提交。待验收。
