@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.15.5 — 2027-01-02
+
+### 最终视觉基线 N72–N77 落地：对象树导航、内联筛选 + 高级筛选、对象页与系统设置页签
+
+- 起因：旧左栏是 6 组分级导航加「全部页面」兜底，页面与对象混在同一列，全局页、对象页与系统设置之间没有稳定边界；多轮讨论后以 `docs/design/v0/screens.html`（72 帧）为唯一视觉基线，并确定「左栏只放静态分组标题 + 真实对象；非对象页面由顶栏与对象页页签承载」。
+- 左栏对象树（N74）：改为 5 组（链路 4 / 设备·接口 3 / 策略 5 / 应用·已启用 5 / 服务 4），补齐分流策略、出口与双活、DNS 上游、防火墙、NAT 与映射、主机 6 个对象行；未启用应用不入树；删除系统 / 快捷组与「全部页面」兜底，旧入口逐一落到对象页分区或顶栏系统设置。
+- 顶部内联筛选（N72）：类型下拉（全部类型 / 链路 / 设备 / 策略 / 应用 / 服务）+ 右侧实时搜索同排，实时过滤左栏并显示「显示 N / M」；搜索清空 `×` 只清搜索词，「清除条件」同时清类型与搜索词；空态给「没有匹配对象」；窄轨（<1200）隐藏筛选条。
+- 高级筛选（N73）：原查找器降为计数行右侧「高级筛选」入口（`.rt-fadv`），弹层只列对象不列页面，支持类型 / 状态 chips 与多字段组合、空态一键清除、Esc 关闭、↑↓ / Enter 进入对象页；placeholder 对齐基线「搜索对象：名称 / 别名 / IP / MAC / 接口 / 端口 / 标签」。
+- 对象页与系统设置页签（N75）：共享 `.objtabbar` 覆盖 6 组 28 枚页签（WAN / DNS / NAT / LAN / HOST / SYS），同组同名同序、当前页高亮、刷新保持；顶栏只留总览 / 事件日志 / 系统设置三入口；对象页不出现全局页，系统设置 4 页只高亮「系统设置」。
+- 主机与诊断（N76）：新增 `/host` 主机对象家页与 `/system/diagnostics` 系统诊断页；`/system/power-health` 归 HOST 对象页签，`/about` 归 SYS 页签；未知读数保持 null 显示未接入，诊断摘要自动脱敏。
+- 路由修复与静态闸：`src/router/service_status.ts` 重复注册 `/network/egress` 与 `src/router/index.ts` 的 `/egress` 同名，后注册把先注册的 matcher 覆盖成 404；删除重复记录并给 `/egress` 补 `alias: "/network/egress"`，新增 `route_names.test.ts` 锁死路由名全局唯一与 alias 约束。
+- 逐页验收（N77）：7 项前端静态门禁全绿后以 `web_git=dbbbddc76` 上 220 两档（2560×1440 / 1440×900）72 帧 43 路由 144 run：issues=0、overflowX 全 0、0 pageerror、无占位假按钮；六类页类与 `screen-inventory.json` 一致（object 45 / global 11 / system-settings 4 / app-unlisted 4 / overlay-state 6 / standalone 2）；覆盖态 78 checks 全过；两档共 158 张原图。环境数据缺口 4 项（220 无无线网卡致 `p-wifi-guest-ap` 无左栏选中对象、无 flow rules 致 `/flow/1` 明细 404）与 Docker 503 / 更新源 400 降级已记入报告，不计页面缺陷。
+- 发版（26.15.5）：提交 `6bb9127b` 版本进位（`Cargo.toml` / `Cargo.lock` 13 处 / `landscape-webui/package.json`）；全量 18 项门禁全绿并盖章 `sha=6bb9127bd`；`release_220.sh` 16m21s 构建完成，机上二进制 72,756,176 B `sha256=5e4c8d1745a393a34c9e937a74c65dd28947074df3dcaebebcdd022b9af6e988`，部署 rc=0，`/api/version` 回 `26.15.5 / git=6bb9127bd / web_git=6bb9127bd / web_index=94ade7082338…`，回滚点 `bak-deploy-6bb9127bd-20270102-083150`；tag `v26.15.5`（`6bb9127bd`）已推远端。部署后以线上 26.15.5 复跑两档基线审计：route runs=144 issues=0 dataGaps=4、overlay checks=78 failed=0（`target/n77-26155`）。CI：`Code Quality Check` run `53224373670` 8m21s 9 job 全绿；`Build and Release` run `53224391237` 31m08s 11 job 全绿，Release `v26.15.5` 22 资产：`ostium-webserver-x86_64` 63,332,304 B（`sha256 6f20eef7…`）、`static.zip` 2,957,396 B（`sha256 db5b05e3…`）、`ostium-update.json` 1,453 B（`version 26.15.5`，`sha256 d34410d6…`）。CI 的 x86_64 资产与机上 72,756,176 B 不同源（CI 走 gnu 目标、机上走本机 release profile）。
+
 ## 26.15.4 — 2026-12-31
 
 ### 隧道与协议 4 页给概念锚点，U3 的 27 页至此全部有锚点（U3-F5）
