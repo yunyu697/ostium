@@ -738,46 +738,6 @@ onBeforeUnmount(() => {
     <n-spin v-else :show="loading" :description="t('common.loading')">
       <div v-if="link" class="ls-body">
         <div class="ls-left">
-          <!-- 节 0 · 线路标识（左栏链路行名 WAN1 电信 1000M 的两段） -->
-          <section class="ls-brick">
-            <div class="ls-bh">
-              <span class="ls-bh__t">{{ t("link_settings.s0_t") }}</span>
-              <span class="ls-bh__s">{{ t("link_settings.s0_s") }}</span>
-            </div>
-            <div class="form-grid">
-              <div class="form-row">
-                <span class="form-label">{{
-                  t("link_settings.ident_isp")
-                }}</span>
-                <div class="form-ctl is-auto">
-                  <n-input
-                    v-model:value="draft.isp"
-                    :maxlength="16"
-                    :placeholder="t('link_settings.ident_isp_ph')"
-                  />
-                </div>
-              </div>
-              <div class="form-row">
-                <span class="form-label">{{
-                  t("link_settings.ident_mbps")
-                }}</span>
-                <div class="form-ctl is-auto">
-                  <n-input-number
-                    v-model:value="draft.ratedMbps"
-                    :min="1"
-                    :max="100000"
-                    :show-button="false"
-                    :placeholder="'—'"
-                  >
-                    <template #suffix>
-                      <span class="form-hint">Mbps</span>
-                    </template>
-                  </n-input-number>
-                </div>
-              </div>
-            </div>
-          </section>
-
           <!-- 节 1 · 拨号（帧 L790） -->
           <section class="ls-brick">
             <div class="ls-bh">
@@ -855,16 +815,6 @@ onBeforeUnmount(() => {
                     v-model:value="draft.acName"
                     :placeholder="t('link_settings.dial_service_ph')"
                   />
-                </div>
-              </div>
-              <div v-if="draft.kindT === 'ethernet'" class="form-row is-span-2">
-                <span class="form-label">{{
-                  t("link_settings.dial_kind")
-                }}</span>
-                <div class="form-ctl is-auto">
-                  <span class="form-hint">{{
-                    t("link_settings.dial_no_kind")
-                  }}</span>
                 </div>
               </div>
             </div>
