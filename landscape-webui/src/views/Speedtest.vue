@@ -847,4 +847,24 @@ onBeforeUnmount(() => {
     height: auto;
   }
 }
+@media (max-width: 759px) {
+  .spt-thead .c-obj,
+  .spt-trow .c-obj {
+    display: none;
+  }
+  .spt-thead .c-time,
+  .spt-trow .c-time {
+    width: 88px;
+    flex: 0 0 88px;
+  }
+  .spt-thead .c-dur,
+  .spt-trow .c-dur {
+    width: 64px;
+    flex: 0 0 64px;
+  }
+  .spt-thead span,
+  .spt-trow span {
+    padding: 0 8px;
+  }
+}
 </style>
